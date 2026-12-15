@@ -405,6 +405,9 @@ describe('the options of an entry', () => {
     const stuckBecause: RefusalView = {
       source: { by: 'structure' },
       reason: 'the engine says why\nand more',
+      statement: null,
+      detail: null,
+      polars: null,
     };
     const view: OptionsView = {
       options: [

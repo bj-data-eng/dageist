@@ -1,5 +1,6 @@
 //! A step document as Polars-style text: [`write()`] gives the text of a document, and [`read`]
-//! reads a text back, strictly, as the same document.
+//! reads a text back, strictly, as the same document. [`write_expression`] gives the text of one
+//! expression of a document, on one line, as [`write()`] writes it there.
 //!
 //! The text is a chain of Polars calls on `lf`, the table the steps run on, one step to a line:
 //!
@@ -64,4 +65,4 @@ mod write;
 
 pub use error::{Problem, ReadError, WriteError};
 pub use read::read;
-pub use write::write;
+pub use write::{write, write_expression};

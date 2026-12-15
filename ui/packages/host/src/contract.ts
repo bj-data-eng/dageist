@@ -773,10 +773,33 @@ export type RefusalSourceView =
   /** The shape of an expression: a step is not part of one, a method needs a value before it. */
   | { readonly by: 'structure' };
 
-/** Why a call may not stand somewhere: Polars' reason, or the rule's statement. */
+/**
+ * Why a call may not stand somewhere: the whole reason, which a list shows the first line of, and
+ * its parts, which the step editor draws each on a line of its own. A part is `null` where the
+ * reason has none.
+ */
 export interface RefusalView {
   readonly source: RefusalSourceView;
   readonly reason: string;
+  /**
+   * The rule's statement, or dageist's own words that begin a reason of Polars; `null` for a
+   * refusal of the shape of an expression and for Polars' error alone.
+   */
+  readonly statement: string | null;
+  /** dageist's own words of the case after the statement, such as a rule's clause. */
+  readonly detail: string | null;
+  /** Polars' or Python's own error, as it said it. */
+  readonly polars: string | null;
+}
+
+/**
+ * What a refused call was applied to: the text of an expression as the text form writes it and its
+ * dtype, or the name of a parameter that holds no expression, which has no dtype. Mirrors
+ * `CaseView` in crates/dageist-tauri/src/report/case.rs.
+ */
+export interface CaseView {
+  readonly text: string;
+  readonly dtype: string | null;
 }
 
 /** Whether an expression may end where it does. */
@@ -839,6 +862,8 @@ export interface WalkRefusalView {
   readonly refusal: RefusalView;
   /** Whether the expression there may not end where it does, and not that a call may not stand. */
   readonly atEnd: boolean;
+  /** What the refused call was applied to, with its dtype; `null` where the place is the step itself. */
+  readonly case: CaseView | null;
 }
 
 /** What the tables of allowed combinations say of a step. */
@@ -904,8 +929,16 @@ export type OutcomeView =
       readonly columns: readonly FieldView[];
       readonly changes: readonly ColumnChangeView[];
     }
-  /** The step was refused, here, for this reason. */
-  | { readonly status: 'refused'; readonly place: PlaceView; readonly cause: CauseView }
+  /**
+   * The step was refused, here, for this reason. `case` is what the refused call was applied to,
+   * with its dtype; `null` where the place is the step itself.
+   */
+  | {
+      readonly status: 'refused';
+      readonly place: PlaceView;
+      readonly cause: CauseView;
+      readonly case: CaseView | null;
+    }
   /**
    * The step holds something still to be picked, at this place, which is the
    * start of the expression that is a hole. It was walked up to it and not

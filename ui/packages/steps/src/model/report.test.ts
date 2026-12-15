@@ -52,6 +52,11 @@ function selectAfter(dtype: string, shape: 'one' | 'many' | 'counted') {
   } as const;
 }
 
+/** What the editor says of a step in one line, with nothing beneath it. */
+function said(text: string): { readonly text: string; readonly parts: readonly [] } {
+  return { text, parts: [] };
+}
+
 describe('the columns the editor shows after each step', () => {
   it('are the engine’s columns of the step, and the columns a step is given are the step before’s', () => {
     expect(prepared.source).toEqual(held.run.source);
@@ -166,7 +171,7 @@ describe('a step the engine did not run on the rows because an earlier step fail
   it('is said as a matter beside its row, as a step that failed there is', () => {
     expect(sayingOf(stepOf(after('failed'), 'later'))).toEqual({
       says: 'problem',
-      lines: ['Not run on the sample rows: step 1 failed on them.'],
+      lines: [said('Not run on the sample rows: step 1 failed on them.')],
     });
   });
 });
@@ -263,6 +268,13 @@ describe('a refusal', () => {
     expect(stepOf(run, 'total').problem).toBe('`sum` operation not supported for dtype `str`');
   });
 
+  it('says beneath it what the sum was applied to, and not Polars error a second time', () => {
+    // The reason is Polars' error alone, which is the line itself.
+    expect(stepOf(run, 'total').problemParts).toEqual([
+      { kind: 'case', text: 'pl.col("document_id")', dtype: 'String' },
+    ]);
+  });
+
   it('gives the step the columns it was given, and the next step is not run', () => {
     const total = stepOf(run, 'total');
 
@@ -343,6 +355,33 @@ describe('what the engine says of why it refused', () => {
     expect(stepOf(run, 'rule').problem).toBe('the reason');
     expect(stepOf(run, 'rows_stage').problem).toBe('the reason');
     expect(stepOf(run, 'polars').problem).toBe('the reason');
+  });
+
+  it('is the statement of a refusal that has one, with the case, the detail and Polars error beneath', () => {
+    expect(stepOf(run, 'ruled').problem).toBe('the statement');
+    expect(stepOf(run, 'ruled').problemParts).toEqual([
+      { kind: 'case', text: 'pl.col("a")', dtype: 'Int64' },
+      { kind: 'detail', text: 'the detail' },
+      { kind: 'polars', text: 'the error' },
+    ]);
+  });
+
+  it('is the reason of a refusal that has no statement, with the case alone beneath', () => {
+    // A refusal of a rule its parts were not found in is drawn whole, as it was.
+    expect(stepOf(run, 'rule').problemParts).toEqual([
+      { kind: 'case', text: 'pl.col("a")', dtype: null },
+    ]);
+    expect(stepOf(run, 'rows_stage').problemParts).toEqual([
+      { kind: 'case', text: 'pl.col("a")', dtype: null },
+    ]);
+    expect(stepOf(run, 'parameter')).toMatchObject({
+      problem: 'There is no table "nope".',
+      problemParts: [{ kind: 'case', text: 'other', dtype: null }],
+    });
+  });
+
+  it('says nothing beneath a refusal of the step itself, which has no case', () => {
+    expect(stepOf(run, 'at_the_step')).toMatchObject({ problem: 'the reason', problemParts: [] });
   });
 });
 
@@ -482,28 +521,36 @@ describe('what the editor says of a step beside its row', () => {
   });
 
   it('is what is the matter, for a step Polars refused, and for a step with something still to be picked', () => {
-    expect(sayingOf(stepOf(refusedRun, 'total')).says).toBe('problem');
+    expect(sayingOf(stepOf(refusedRun, 'total'))).toEqual({
+      says: 'problem',
+      lines: [
+        {
+          text: '`sum` operation not supported for dtype `str`',
+          parts: [{ kind: 'case', text: 'pl.col("document_id")', dtype: 'String' }],
+        },
+      ],
+    });
     expect(sayingOf(stepOf(incompleteRun, 'later'))).toEqual({
       says: 'problem',
-      lines: ['Something in this step is still to be picked.'],
+      lines: [said('Something in this step is still to be picked.')],
     });
   });
 
   it('is that a step before it was refused, or has something to be picked, for a step that was not run', () => {
     expect(sayingOf(stepOf(refusedRun, 'after'))).toEqual({
       says: 'problem',
-      lines: ['Not run: step 2 was refused.'],
+      lines: [said('Not run: step 2 was refused.')],
     });
     expect(sayingOf(stepOf(incompleteRun, 'after'))).toEqual({
       says: 'problem',
-      lines: ['Not run: step 2 still has something to be picked.'],
+      lines: [said('Not run: step 2 still has something to be picked.')],
     });
   });
 
   it('is what went wrong on the sample rows, for a step Polars accepts and the engine could not run there', () => {
     expect(sayingOf(stepOf(variantsRun, 'failed'))).toEqual({
       says: 'problem',
-      lines: ['Could not be run on the sample rows: no rows'],
+      lines: [said('Could not be run on the sample rows: no rows')],
     });
   });
 

@@ -19,7 +19,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained then"
+          "reason": "this continues a condition that is at its chained then",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -34,7 +37,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained then"
+          "reason": "this continues a condition that is at its chained then",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -49,7 +55,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained when"
+          "reason": "this continues a condition that is at its chained when",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -65,7 +74,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`abs` operation not supported for dtype `datetime[μs]`"
+          "reason": "`abs` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`abs` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -109,7 +121,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected boolean input for 'all_ignore_nulls()' (got datetime[μs])"
+          "reason": "expected boolean input for 'all_ignore_nulls()' (got datetime[μs])",
+          "statement": null,
+          "detail": null,
+          "polars": "expected boolean input for 'all_ignore_nulls()' (got datetime[μs])"
         }
       },
       "argument": null,
@@ -125,7 +140,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "& not allowed on datetime[μs] and i8"
+          "reason": "& not allowed on datetime[μs] and i8",
+          "statement": null,
+          "detail": null,
+          "polars": "& not allowed on datetime[μs] and i8"
         }
       },
       "argument": null,
@@ -141,7 +159,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected boolean input for 'any_ignore_nulls()' (got datetime[μs])"
+          "reason": "expected boolean input for 'any_ignore_nulls()' (got datetime[μs])",
+          "statement": null,
+          "detail": null,
+          "polars": "expected boolean input for 'any_ignore_nulls()' (got datetime[μs])"
         }
       },
       "argument": null,
@@ -199,7 +220,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -215,7 +239,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -231,7 +258,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -247,7 +277,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -263,7 +296,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -279,7 +315,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -337,7 +376,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "filter predicate must be of type `Boolean`, got `datetime[μs]`"
+          "reason": "filter predicate must be of type `Boolean`, got `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "filter predicate must be of type `Boolean`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -367,7 +409,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -383,7 +428,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -399,7 +447,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -415,7 +466,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -431,7 +485,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -447,7 +504,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -463,7 +523,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -479,7 +542,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -495,7 +561,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -511,7 +580,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -527,7 +599,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -543,7 +618,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -559,7 +637,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -575,7 +656,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -591,7 +675,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -607,7 +694,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -623,7 +713,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -639,7 +732,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -655,7 +751,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -671,7 +770,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -687,7 +789,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -703,7 +808,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -719,7 +827,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -735,7 +846,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -751,7 +865,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -767,7 +884,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -783,7 +903,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -799,7 +922,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -815,7 +941,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -831,7 +960,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected Array datatype for array operation, got: Datetime('μs')"
+          "reason": "expected Array datatype for array operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected Array datatype for array operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -861,7 +993,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "dtype datetime[μs] not supported in 'and' operation"
+          "reason": "dtype datetime[μs] not supported in 'and' operation",
+          "statement": null,
+          "detail": null,
+          "polars": "dtype datetime[μs] not supported in 'and' operation"
         }
       },
       "argument": null,
@@ -877,7 +1012,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "dtype datetime[μs] not supported in 'count_ones' operation"
+          "reason": "dtype datetime[μs] not supported in 'count_ones' operation",
+          "statement": null,
+          "detail": null,
+          "polars": "dtype datetime[μs] not supported in 'count_ones' operation"
         }
       },
       "argument": null,
@@ -893,7 +1031,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "dtype datetime[μs] not supported in 'count_zeros' operation"
+          "reason": "dtype datetime[μs] not supported in 'count_zeros' operation",
+          "statement": null,
+          "detail": null,
+          "polars": "dtype datetime[μs] not supported in 'count_zeros' operation"
         }
       },
       "argument": null,
@@ -909,7 +1050,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "dtype datetime[μs] not supported in 'leading_ones' operation"
+          "reason": "dtype datetime[μs] not supported in 'leading_ones' operation",
+          "statement": null,
+          "detail": null,
+          "polars": "dtype datetime[μs] not supported in 'leading_ones' operation"
         }
       },
       "argument": null,
@@ -925,7 +1069,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "dtype datetime[μs] not supported in 'leading_zeros' operation"
+          "reason": "dtype datetime[μs] not supported in 'leading_zeros' operation",
+          "statement": null,
+          "detail": null,
+          "polars": "dtype datetime[μs] not supported in 'leading_zeros' operation"
         }
       },
       "argument": null,
@@ -941,7 +1088,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "dtype datetime[μs] not supported in 'or' operation"
+          "reason": "dtype datetime[μs] not supported in 'or' operation",
+          "statement": null,
+          "detail": null,
+          "polars": "dtype datetime[μs] not supported in 'or' operation"
         }
       },
       "argument": null,
@@ -957,7 +1107,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "dtype datetime[μs] not supported in 'trailing_ones' operation"
+          "reason": "dtype datetime[μs] not supported in 'trailing_ones' operation",
+          "statement": null,
+          "detail": null,
+          "polars": "dtype datetime[μs] not supported in 'trailing_ones' operation"
         }
       },
       "argument": null,
@@ -973,7 +1126,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "dtype datetime[μs] not supported in 'trailing_zeros' operation"
+          "reason": "dtype datetime[μs] not supported in 'trailing_zeros' operation",
+          "statement": null,
+          "detail": null,
+          "polars": "dtype datetime[μs] not supported in 'trailing_zeros' operation"
         }
       },
       "argument": null,
@@ -989,7 +1145,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "dtype datetime[μs] not supported in 'xor' operation"
+          "reason": "dtype datetime[μs] not supported in 'xor' operation",
+          "statement": null,
+          "detail": null,
+          "polars": "dtype datetime[μs] not supported in 'xor' operation"
         }
       },
       "argument": null,
@@ -1054,7 +1213,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "the schema says Datetime(us) and the rows give Float64"
+          "reason": "the schema says Datetime(us) and the rows give Float64",
+          "statement": "the schema says Datetime(us) and the rows give Float64",
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -1070,7 +1232,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`ceil` operation not supported for dtype `datetime[μs]` (expected: numeric)"
+          "reason": "`ceil` operation not supported for dtype `datetime[μs]` (expected: numeric)",
+          "statement": null,
+          "detail": null,
+          "polars": "`ceil` operation not supported for dtype `datetime[μs]` (expected: numeric)"
         }
       },
       "argument": null,
@@ -1100,7 +1265,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -1116,7 +1284,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -1132,7 +1303,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -1204,7 +1378,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`cum_prod` operation not supported for dtype `datetime[μs]`"
+          "reason": "`cum_prod` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`cum_prod` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -1220,7 +1397,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`cum_sum` operation not supported for dtype `datetime[μs]`"
+          "reason": "`cum_sum` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`cum_sum` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -1236,7 +1416,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -1273,7 +1456,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "* not allowed on datetime[μs] and i8"
+          "reason": "* not allowed on datetime[μs] and i8",
+          "statement": null,
+          "detail": null,
+          "polars": "* not allowed on datetime[μs] and i8"
         }
       },
       "argument": null,
@@ -1331,7 +1517,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`base_utc_offset` operation not supported for dtype `datetime[μs]` (expected: time-zone-aware datetime)"
+          "reason": "`base_utc_offset` operation not supported for dtype `datetime[μs]` (expected: time-zone-aware datetime)",
+          "statement": null,
+          "detail": null,
+          "polars": "`base_utc_offset` operation not supported for dtype `datetime[μs]` (expected: time-zone-aware datetime)"
         }
       },
       "argument": null,
@@ -1445,7 +1634,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`dst_offset` operation not supported for dtype `datetime[μs]` (expected: time-zone-aware datetime)"
+          "reason": "`dst_offset` operation not supported for dtype `datetime[μs]` (expected: time-zone-aware datetime)",
+          "statement": null,
+          "detail": null,
+          "polars": "`dst_offset` operation not supported for dtype `datetime[μs]` (expected: time-zone-aware datetime)"
         }
       },
       "argument": null,
@@ -1797,7 +1989,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -1813,7 +2008,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -1829,7 +2027,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -1845,7 +2046,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -1861,7 +2065,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -1877,7 +2084,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -1893,7 +2103,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -1965,7 +2178,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`entropy` operation not supported for dtype `datetime[μs]` as argument 0"
+          "reason": "`entropy` operation not supported for dtype `datetime[μs]` as argument 0",
+          "statement": null,
+          "detail": null,
+          "polars": "`entropy` operation not supported for dtype `datetime[μs]` as argument 0"
         }
       },
       "argument": null,
@@ -2009,7 +2225,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`erf` operation not supported for dtype `datetime[μs]` as argument 0"
+          "reason": "`erf` operation not supported for dtype `datetime[μs]` as argument 0",
+          "statement": null,
+          "detail": null,
+          "polars": "`erf` operation not supported for dtype `datetime[μs]` as argument 0"
         }
       },
       "argument": null,
@@ -2025,7 +2244,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`erfc` operation not supported for dtype `datetime[μs]` as argument 0"
+          "reason": "`erfc` operation not supported for dtype `datetime[μs]` as argument 0",
+          "statement": null,
+          "detail": null,
+          "polars": "`erfc` operation not supported for dtype `datetime[μs]` as argument 0"
         }
       },
       "argument": null,
@@ -2041,7 +2263,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "the schema says Datetime(us) and the rows give Float64"
+          "reason": "the schema says Datetime(us) and the rows give Float64",
+          "statement": "the schema says Datetime(us) and the rows give Float64",
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -2057,7 +2282,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "expected series to be Float64, Float32, Float16, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, or UInt32 (got series of type datetime[μs] and `by` of type i8)"
+          "reason": "expected series to be Float64, Float32, Float16, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, or UInt32 (got series of type datetime[μs] and `by` of type i8)",
+          "statement": null,
+          "detail": null,
+          "polars": "expected series to be Float64, Float32, Float16, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, or UInt32 (got series of type datetime[μs] and `by` of type i8)"
         }
       },
       "argument": null,
@@ -2073,7 +2301,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "the schema says Datetime(us) and the rows give Float64"
+          "reason": "the schema says Datetime(us) and the rows give Float64",
+          "statement": "the schema says Datetime(us) and the rows give Float64",
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -2089,7 +2320,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "the schema says Datetime(us) and the rows give Float64"
+          "reason": "the schema says Datetime(us) and the rows give Float64",
+          "statement": "the schema says Datetime(us) and the rows give Float64",
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -2105,7 +2339,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "expected series to be Float64, Float32, Float16, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, or UInt32 (got series of type datetime[μs] and `by` of type i8)"
+          "reason": "expected series to be Float64, Float32, Float16, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, or UInt32 (got series of type datetime[μs] and `by` of type i8)",
+          "statement": null,
+          "detail": null,
+          "polars": "expected series to be Float64, Float32, Float16, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, or UInt32 (got series of type datetime[μs] and `by` of type i8)"
         }
       },
       "argument": null,
@@ -2121,7 +2358,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "the schema says Datetime(us) and the rows give Float64"
+          "reason": "the schema says Datetime(us) and the rows give Float64",
+          "statement": "the schema says Datetime(us) and the rows give Float64",
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -2137,7 +2377,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`exp` operation not supported for dtype `datetime[μs]` as argument 0"
+          "reason": "`exp` operation not supported for dtype `datetime[μs]` as argument 0",
+          "statement": null,
+          "detail": null,
+          "polars": "`exp` operation not supported for dtype `datetime[μs]` as argument 0"
         }
       },
       "argument": null,
@@ -2181,7 +2424,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "failed to determine supertype of datetime[μs] and i8"
+          "reason": "failed to determine supertype of datetime[μs] and i8",
+          "statement": null,
+          "detail": null,
+          "polars": "failed to determine supertype of datetime[μs] and i8"
         }
       },
       "argument": null,
@@ -2239,7 +2485,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`floor` operation not supported for dtype `datetime[μs]` (expected: numeric)"
+          "reason": "`floor` operation not supported for dtype `datetime[μs]` (expected: numeric)",
+          "statement": null,
+          "detail": null,
+          "polars": "`floor` operation not supported for dtype `datetime[μs]` (expected: numeric)"
         }
       },
       "argument": null,
@@ -2255,7 +2504,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "// not allowed on datetime[μs] and i8"
+          "reason": "// not allowed on datetime[μs] and i8",
+          "statement": null,
+          "detail": null,
+          "polars": "// not allowed on datetime[μs] and i8"
         }
       },
       "argument": null,
@@ -2488,7 +2740,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`is_finite` operation not supported for dtype `datetime[μs]`"
+          "reason": "`is_finite` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`is_finite` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2532,7 +2787,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`is_infinite` operation not supported for dtype `datetime[μs]`"
+          "reason": "`is_infinite` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`is_infinite` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2562,7 +2820,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`is_nan` operation not supported for dtype `datetime[μs]`"
+          "reason": "`is_nan` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`is_nan` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2578,7 +2839,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`is_not_nan` operation not supported for dtype `datetime[μs]`"
+          "reason": "`is_not_nan` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`is_not_nan` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2727,7 +2991,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "list.agg operation not supported for dtype `datetime[μs]`"
+          "reason": "list.agg operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "list.agg operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2743,7 +3010,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "list.agg operation not supported for dtype `datetime[μs]`"
+          "reason": "list.agg operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "list.agg operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2759,7 +3029,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2775,7 +3048,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2805,7 +3081,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2821,7 +3100,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2837,7 +3119,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "list.diff operation not supported for dtype `datetime[μs]`"
+          "reason": "list.diff operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "list.diff operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2853,7 +3138,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2883,7 +3171,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2899,7 +3190,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2915,7 +3209,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2931,7 +3228,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2947,7 +3247,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2963,7 +3266,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "attempted list to_struct on non-list dtype: datetime[μs]"
+          "reason": "attempted list to_struct on non-list dtype: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "attempted list to_struct on non-list dtype: datetime[μs]"
         }
       },
       "argument": null,
@@ -2979,7 +3285,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -2995,7 +3304,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3011,7 +3323,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3027,7 +3342,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List or Array type, got dtype: datetime[μs]"
+          "reason": "expected List or Array type, got dtype: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List or Array type, got dtype: datetime[μs]"
         }
       },
       "argument": null,
@@ -3043,7 +3361,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List or Array type, got dtype: datetime[μs]"
+          "reason": "expected List or Array type, got dtype: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List or Array type, got dtype: datetime[μs]"
         }
       },
       "argument": null,
@@ -3059,7 +3380,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3075,7 +3399,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "list.agg operation not supported for dtype `datetime[μs]`"
+          "reason": "list.agg operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "list.agg operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -3091,7 +3418,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "list.eval operation not supported for dtype `datetime[μs]`"
+          "reason": "list.eval operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "list.eval operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -3107,7 +3437,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3123,7 +3456,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3139,7 +3475,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3155,7 +3494,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3171,7 +3513,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3187,7 +3532,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3203,7 +3551,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3219,7 +3570,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3235,7 +3589,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3251,7 +3608,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List or Array type, got dtype: datetime[μs]"
+          "reason": "expected List or Array type, got dtype: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List or Array type, got dtype: datetime[μs]"
         }
       },
       "argument": null,
@@ -3267,7 +3627,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3283,7 +3646,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3299,7 +3665,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "attempted list to_struct on non-list dtype: datetime[μs]"
+          "reason": "attempted list to_struct on non-list dtype: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "attempted list to_struct on non-list dtype: datetime[μs]"
         }
       },
       "argument": null,
@@ -3315,7 +3684,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "list.eval operation not supported for dtype `datetime[μs]`"
+          "reason": "list.eval operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "list.eval operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -3331,7 +3703,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected List data type for list operation, got: Datetime('μs')"
+          "reason": "expected List data type for list operation, got: Datetime('μs')",
+          "statement": null,
+          "detail": null,
+          "polars": "expected List data type for list operation, got: Datetime('μs')"
         }
       },
       "argument": null,
@@ -3347,7 +3722,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`log` operation not supported for dtype `datetime[μs]` as argument 0"
+          "reason": "`log` operation not supported for dtype `datetime[μs]` as argument 0",
+          "statement": null,
+          "detail": null,
+          "polars": "`log` operation not supported for dtype `datetime[μs]` as argument 0"
         }
       },
       "argument": null,
@@ -3363,7 +3741,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`log` operation not supported for dtype `datetime[μs]` as argument 0"
+          "reason": "`log` operation not supported for dtype `datetime[μs]` as argument 0",
+          "statement": null,
+          "detail": null,
+          "polars": "`log` operation not supported for dtype `datetime[μs]` as argument 0"
         }
       },
       "argument": null,
@@ -3379,7 +3760,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`log1p` operation not supported for dtype `datetime[μs]` as argument 0"
+          "reason": "`log1p` operation not supported for dtype `datetime[μs]` as argument 0",
+          "statement": null,
+          "detail": null,
+          "polars": "`log1p` operation not supported for dtype `datetime[μs]` as argument 0"
         }
       },
       "argument": null,
@@ -3507,7 +3891,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "% not allowed on datetime[μs] and i8"
+          "reason": "% not allowed on datetime[μs] and i8",
+          "statement": null,
+          "detail": null,
+          "polars": "% not allowed on datetime[μs] and i8"
         }
       },
       "argument": null,
@@ -3537,7 +3924,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "* not allowed on datetime[μs] and i8"
+          "reason": "* not allowed on datetime[μs] and i8",
+          "statement": null,
+          "detail": null,
+          "polars": "* not allowed on datetime[μs] and i8"
         }
       },
       "argument": null,
@@ -3595,7 +3985,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "prefix_fields operation not supported for dtype `datetime[μs]` (expected: Struct)"
+          "reason": "prefix_fields operation not supported for dtype `datetime[μs]` (expected: Struct)",
+          "statement": null,
+          "detail": null,
+          "polars": "prefix_fields operation not supported for dtype `datetime[μs]` (expected: Struct)"
         }
       },
       "argument": null,
@@ -3667,7 +4060,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "suffix_fields operation not supported for dtype `datetime[μs]` (expected: Struct)"
+          "reason": "suffix_fields operation not supported for dtype `datetime[μs]` (expected: Struct)",
+          "statement": null,
+          "detail": null,
+          "polars": "suffix_fields operation not supported for dtype `datetime[μs]` (expected: Struct)"
         }
       },
       "argument": null,
@@ -3767,7 +4163,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`neg` operation not supported for dtype `datetime[μs]`"
+          "reason": "`neg` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`neg` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -3783,7 +4182,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "dtype Datetime('μs') not supported in 'not' operation"
+          "reason": "dtype Datetime('μs') not supported in 'not' operation",
+          "statement": null,
+          "detail": null,
+          "polars": "dtype Datetime('μs') not supported in 'not' operation"
         }
       },
       "argument": null,
@@ -3813,7 +4215,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "| not allowed on datetime[μs] and i8"
+          "reason": "| not allowed on datetime[μs] and i8",
+          "statement": null,
+          "detail": null,
+          "polars": "| not allowed on datetime[μs] and i8"
         }
       },
       "argument": null,
@@ -3892,7 +4297,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`pow` operation not supported for dtype `datetime[μs]` as base"
+          "reason": "`pow` operation not supported for dtype `datetime[μs]` as base",
+          "statement": null,
+          "detail": null,
+          "polars": "`pow` operation not supported for dtype `datetime[μs]` as base"
         }
       },
       "argument": null,
@@ -3908,7 +4316,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`product` operation not supported for dtype `datetime[μs]`"
+          "reason": "`product` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`product` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -3938,7 +4349,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -3968,7 +4382,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "cannot reinterpret non-numeric input dtype 'Datetime('μs')'. Consider casting instead."
+          "reason": "cannot reinterpret non-numeric input dtype 'Datetime('μs')'. Consider casting instead.",
+          "statement": null,
+          "detail": null,
+          "polars": "cannot reinterpret non-numeric input dtype 'Datetime('μs')'. Consider casting instead."
         }
       },
       "argument": null,
@@ -4054,7 +4471,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`rolling_kurtosis` operation not supported for dtype `datetime[μs]`"
+          "reason": "`rolling_kurtosis` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`rolling_kurtosis` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -4238,7 +4658,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`rolling_skew` operation not supported for dtype `datetime[μs]`"
+          "reason": "`rolling_skew` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`rolling_skew` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -4254,7 +4677,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "the schema says Datetime(us) and the rows give Float64"
+          "reason": "the schema says Datetime(us) and the rows give Float64",
+          "statement": "the schema says Datetime(us) and the rows give Float64",
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -4270,7 +4696,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "unsupported data type: i8 for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time"
+          "reason": "unsupported data type: i8 for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time",
+          "statement": null,
+          "detail": null,
+          "polars": "unsupported data type: i8 for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time"
         }
       },
       "argument": null,
@@ -4286,7 +4715,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "rolling_sum operation not supported for dtype `datetime[μs]`"
+          "reason": "rolling_sum operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "rolling_sum operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -4302,7 +4734,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "rolling_sum_by operation not supported for dtype `datetime[μs]`"
+          "reason": "rolling_sum_by operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "rolling_sum_by operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -4318,7 +4753,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "the schema says Datetime(us) and the rows give Float64"
+          "reason": "the schema says Datetime(us) and the rows give Float64",
+          "statement": "the schema says Datetime(us) and the rows give Float64",
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -4334,7 +4772,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "unsupported data type: i8 for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time"
+          "reason": "unsupported data type: i8 for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time",
+          "statement": null,
+          "detail": null,
+          "polars": "unsupported data type: i8 for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time"
         }
       },
       "argument": null,
@@ -4350,7 +4791,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "rounding ('half_to_even') operation not supported for dtype `datetime[μs]` (expected: numeric)"
+          "reason": "rounding ('half_to_even') operation not supported for dtype `datetime[μs]` (expected: numeric)",
+          "statement": null,
+          "detail": null,
+          "polars": "rounding ('half_to_even') operation not supported for dtype `datetime[μs]` (expected: numeric)"
         }
       },
       "argument": null,
@@ -4366,7 +4810,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "`round_sig_figs` operation not supported for dtype `datetime[μs]` (expected: numeric)"
+          "reason": "`round_sig_figs` operation not supported for dtype `datetime[μs]` (expected: numeric)",
+          "statement": null,
+          "detail": null,
+          "polars": "`round_sig_figs` operation not supported for dtype `datetime[μs]` (expected: numeric)"
         }
       },
       "argument": null,
@@ -4459,7 +4906,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`sign` operation not supported for dtype `datetime[μs]` as argument 0"
+          "reason": "`sign` operation not supported for dtype `datetime[μs]` as argument 0",
+          "statement": null,
+          "detail": null,
+          "polars": "`sign` operation not supported for dtype `datetime[μs]` as argument 0"
         }
       },
       "argument": null,
@@ -4475,7 +4925,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -4491,7 +4944,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -4563,7 +5019,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "the schema says Datetime(us) and the rows give Float64"
+          "reason": "the schema says Datetime(us) and the rows give Float64",
+          "statement": "the schema says Datetime(us) and the rows give Float64",
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -4579,7 +5038,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`std` operation not supported for dtype `datetime[μs]`"
+          "reason": "`std` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`std` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -4595,7 +5057,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected String type, got: datetime[μs]"
+          "reason": "expected String type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected String type, got: datetime[μs]"
         }
       },
       "argument": null,
@@ -4611,7 +5076,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list."
+          "reason": "`str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.",
+          "statement": null,
+          "detail": null,
+          "polars": "`str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list."
         }
       },
       "argument": null,
@@ -4627,7 +5095,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4643,7 +5114,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4659,7 +5133,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected String type, got: datetime[μs]"
+          "reason": "expected String type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected String type, got: datetime[μs]"
         }
       },
       "argument": null,
@@ -4675,7 +5152,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4691,7 +5171,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected String type, got: datetime[μs]"
+          "reason": "expected String type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected String type, got: datetime[μs]"
         }
       },
       "argument": null,
@@ -4707,7 +5190,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4723,7 +5209,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4739,7 +5228,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list."
+          "reason": "`str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.",
+          "statement": null,
+          "detail": null,
+          "polars": "`str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list."
         }
       },
       "argument": null,
@@ -4755,7 +5247,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected String type, got: datetime[μs]"
+          "reason": "expected String type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected String type, got: datetime[μs]"
         }
       },
       "argument": null,
@@ -4771,7 +5266,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list."
+          "reason": "`str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.",
+          "statement": null,
+          "detail": null,
+          "polars": "`str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list."
         }
       },
       "argument": null,
@@ -4787,7 +5285,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "expected an integer code point, got datetime[μs]"
+          "reason": "expected an integer code point, got datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected an integer code point, got datetime[μs]"
         }
       },
       "argument": null,
@@ -4803,7 +5304,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4833,7 +5337,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4849,7 +5356,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4865,7 +5375,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4881,7 +5394,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4897,7 +5413,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4913,7 +5432,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4929,7 +5451,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected String type, got: datetime[μs]"
+          "reason": "expected String type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected String type, got: datetime[μs]"
         }
       },
       "argument": null,
@@ -4945,7 +5470,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected String type, got: datetime[μs]"
+          "reason": "expected String type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected String type, got: datetime[μs]"
         }
       },
       "argument": null,
@@ -4961,7 +5489,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`str.replace_many` with a flat i8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list."
+          "reason": "`str.replace_many` with a flat i8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.",
+          "statement": null,
+          "detail": null,
+          "polars": "`str.replace_many` with a flat i8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list."
         }
       },
       "argument": null,
@@ -4977,7 +5508,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -4993,7 +5527,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5009,7 +5546,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5025,7 +5565,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5041,7 +5584,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5057,7 +5603,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "expected String type, got: datetime[μs]"
+          "reason": "expected String type, got: datetime[μs]",
+          "statement": null,
+          "detail": null,
+          "polars": "expected String type, got: datetime[μs]"
         }
       },
       "argument": null,
@@ -5073,7 +5622,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5089,7 +5641,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5105,7 +5660,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5121,7 +5679,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5137,7 +5698,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5153,7 +5717,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5169,7 +5736,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5185,7 +5755,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5201,7 +5774,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5217,7 +5793,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5233,7 +5812,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5249,7 +5831,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5265,7 +5850,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5281,7 +5869,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5297,7 +5888,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5313,7 +5907,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "statement": null,
+          "detail": null,
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
         }
       },
       "argument": null,
@@ -5329,7 +5926,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "struct.drop operation not supported for dtype `datetime[μs]` (expected: Struct)"
+          "reason": "struct.drop operation not supported for dtype `datetime[μs]` (expected: Struct)",
+          "statement": null,
+          "detail": null,
+          "polars": "struct.drop operation not supported for dtype `datetime[μs]` (expected: Struct)"
         }
       },
       "argument": null,
@@ -5345,7 +5945,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "field not found: x"
+          "reason": "field not found: x",
+          "statement": null,
+          "detail": null,
+          "polars": "field not found: x"
         }
       },
       "argument": null,
@@ -5375,7 +5978,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "rename_fields operation not supported for dtype `datetime[μs]` (expected: Struct)"
+          "reason": "rename_fields operation not supported for dtype `datetime[μs]` (expected: Struct)",
+          "statement": null,
+          "detail": null,
+          "polars": "rename_fields operation not supported for dtype `datetime[μs]` (expected: Struct)"
         }
       },
       "argument": null,
@@ -5391,7 +5997,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "struct.field operation not supported for dtype `datetime[μs]`"
+          "reason": "struct.field operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "struct.field operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5421,7 +6030,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`sum` operation not supported for dtype `datetime[μs]`"
+          "reason": "`sum` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`sum` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5458,7 +6070,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5474,7 +6089,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "trigonometry operation not supported for dtype `datetime[μs]`"
+          "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "trigonometry operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5539,7 +6157,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "division of 'Datetime' datatype is not allowed"
+          "reason": "division of 'Datetime' datatype is not allowed",
+          "statement": null,
+          "detail": null,
+          "polars": "division of 'Datetime' datatype is not allowed"
         }
       },
       "argument": null,
@@ -5555,7 +6176,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "truncation ('to_zero') operation not supported for dtype `datetime[μs]` (expected: numeric)"
+          "reason": "truncation ('to_zero') operation not supported for dtype `datetime[μs]` (expected: numeric)",
+          "statement": null,
+          "detail": null,
+          "polars": "truncation ('to_zero') operation not supported for dtype `datetime[μs]` (expected: numeric)"
         }
       },
       "argument": null,
@@ -5571,7 +6195,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "trunc_div not allowed on datetime[μs] and i8"
+          "reason": "trunc_div not allowed on datetime[μs] and i8",
+          "statement": null,
+          "detail": null,
+          "polars": "trunc_div not allowed on datetime[μs] and i8"
         }
       },
       "argument": null,
@@ -5643,7 +6270,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`var` operation not supported for dtype `datetime[μs]`"
+          "reason": "`var` operation not supported for dtype `datetime[μs]`",
+          "statement": null,
+          "detail": null,
+          "polars": "`var` operation not supported for dtype `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5659,7 +6289,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "`x_log_y` operation not supported for dtype `datetime[μs]` as argument 0"
+          "reason": "`x_log_y` operation not supported for dtype `datetime[μs]` as argument 0",
+          "statement": null,
+          "detail": null,
+          "polars": "`x_log_y` operation not supported for dtype `datetime[μs]` as argument 0"
         }
       },
       "argument": null,
@@ -5675,7 +6308,10 @@
             "by": "polars",
             "stage": "schema"
           },
-          "reason": "^ not allowed on datetime[μs] and i8"
+          "reason": "^ not allowed on datetime[μs] and i8",
+          "statement": null,
+          "detail": null,
+          "polars": "^ not allowed on datetime[μs] and i8"
         }
       },
       "argument": null,
@@ -5690,7 +6326,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its then"
+          "reason": "this continues a condition that is at its then",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5705,7 +6344,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its then"
+          "reason": "this continues a condition that is at its then",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5720,7 +6362,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its when"
+          "reason": "this continues a condition that is at its when",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5735,7 +6380,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5750,7 +6398,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5765,7 +6416,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5780,7 +6434,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5795,7 +6452,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5810,7 +6470,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5825,7 +6488,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5840,7 +6506,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5855,7 +6524,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5870,7 +6542,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5885,7 +6560,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5900,7 +6578,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5915,7 +6596,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5930,7 +6614,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5945,7 +6632,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5960,7 +6650,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5975,7 +6668,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -5990,7 +6686,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6005,7 +6704,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6020,7 +6722,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6035,7 +6740,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6050,7 +6758,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6065,7 +6776,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6080,7 +6794,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6095,7 +6812,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6110,7 +6830,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6125,7 +6848,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6140,7 +6866,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6155,7 +6884,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6170,7 +6902,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6185,7 +6920,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6200,7 +6938,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6215,7 +6956,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6230,7 +6974,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6245,7 +6992,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6260,7 +7010,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6275,7 +7028,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6290,7 +7046,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6305,7 +7064,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6320,7 +7082,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6335,7 +7100,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6350,7 +7118,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "`polars.when` starts an expression and follows nothing"
+          "reason": "`polars.when` starts an expression and follows nothing",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,
@@ -6365,7 +7136,10 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value"
+          "reason": "an expression starts here only once: a start cannot follow a value",
+          "statement": null,
+          "detail": null,
+          "polars": null
         }
       },
       "argument": null,

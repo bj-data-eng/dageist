@@ -286,6 +286,19 @@ describe('the report of a document with a step the tables refuse', () => {
     expect(outcome.cause.refusal.reason).toBe('`sum` operation not supported for dtype `str`');
   });
 
+  it('splits the reason into Polars error alone, and names the column the sum was applied to', () => {
+    const outcome = stepNamed(run, 'total').outcome;
+    if (outcome.status !== 'refused' || outcome.cause.kind !== 'notAllowed') {
+      throw new Error('the step was not refused by the tables');
+    }
+    expect(outcome.cause.refusal).toMatchObject({
+      statement: null,
+      detail: null,
+      polars: '`sum` operation not supported for dtype `str`',
+    });
+    expect(outcome.case).toEqual({ text: 'pl.col("document_id")', dtype: 'String' });
+  });
+
   it('does not run the step after it, and names the one that blocked it', () => {
     expect(stepNamed(run, 'after').outcome).toEqual({ status: 'notRun', blockedBy: 'total' });
     expect(stepNamed(run, 'sort').outcome.status).toBe('valid');
@@ -306,8 +319,12 @@ describe('the report of a document with a step the tables refuse', () => {
       refusal: {
         source: { by: 'polars', stage: 'schema' },
         reason: '`sum` operation not supported for dtype `str`',
+        statement: null,
+        detail: null,
+        polars: '`sum` operation not supported for dtype `str`',
       },
       atEnd: false,
+      case: { text: 'pl.col("document_id")', dtype: 'String' },
     });
     // The expression is walked to the call that is refused and no further, so it has no end.
     expect(walk.expressions[0]?.ending).toBeNull();
@@ -385,7 +402,13 @@ describe('the report built by hand for the variants no document gives together',
         follows: { kind: 'condition', state: 'chainedWhen' },
         verdict: {
           kind: 'refused',
-          refusal: { source: { by: 'structure' }, reason: 'the reason' },
+          refusal: {
+            source: { by: 'structure' },
+            reason: 'the reason',
+            statement: null,
+            detail: null,
+            polars: null,
+          },
         },
       },
       { follows: { kind: 'condition', state: 'chainedThen' }, verdict: null },
@@ -420,14 +443,49 @@ describe('the report built by hand for the variants no document gives together',
       refusal: {
         source: { by: 'rule', rule: 'element-only-in-pivot-aggregate' },
         reason: 'the reason',
+        statement: null,
+        detail: null,
+        polars: null,
       },
     });
     expect(refusedCause('rows_stage')).toEqual({
       kind: 'notAllowed',
-      refusal: { source: { by: 'polars', stage: 'rows' }, reason: 'the reason' },
+      refusal: {
+        source: { by: 'polars', stage: 'rows' },
+        reason: 'the reason',
+        statement: null,
+        detail: null,
+        polars: 'the reason',
+      },
+    });
+    expect(refusedCause('ruled')).toEqual({
+      kind: 'notAllowed',
+      refusal: {
+        source: { by: 'rule', rule: 'element-only-in-pivot-aggregate' },
+        reason: 'the statement: the detail',
+        statement: 'the statement',
+        detail: 'the detail',
+        polars: 'the error',
+      },
     });
     // Polars refuses a step that the tables allow, which a step the tables refuse never comes to.
     expect(refusedCause('polars')).toEqual({ kind: 'polars', reason: 'the reason' });
+  });
+
+  it('reads the case of a refusal, with or without a dtype, and none at the step itself', () => {
+    const caseOf = (id: string): unknown => {
+      const outcome = stepNamed(run, id).outcome;
+      return outcome.status === 'refused' ? outcome.case : undefined;
+    };
+    expect(caseOf('ruled')).toEqual({ text: 'pl.col("a")', dtype: 'Int64' });
+    expect(caseOf('parameter')).toEqual({ text: 'other', dtype: null });
+    expect(caseOf('at_the_step')).toBeNull();
+    const atTheStep = stepNamed(run, 'at_the_step').outcome;
+    expect(atTheStep.status === 'refused' && atTheStep.place.path).toEqual([]);
+    expect(stepNamed(run, 'variants').walk.refusal?.case).toEqual({
+      text: 'pl.col("a")',
+      dtype: 'Int64',
+    });
   });
 
   it('places a refusal at the start of an expression', () => {
@@ -490,6 +548,30 @@ describe('a report that is not what the host sends', () => {
     expect(
       refusal(replaced(report, ['steps', 4, 'expressions', 0, 'start'], { kind: 'maybe' })).path,
     ).toBe('$.steps[4].expressions[0].start.kind');
+  });
+
+  it('is refused where a part of a refusal or its case is not text or null', () => {
+    const refusalAt = ['steps', 1, 'walk', 'refusal', 'refusal'];
+    for (const part of ['statement', 'detail', 'polars']) {
+      expect(refusal(replaced(refused, [...refusalAt, part], 3)).message).toBe(
+        `$.steps[1].walk.refusal.refusal.${part}: must be a string, not a number`,
+      );
+      expect(refusal(without(refused, refusalAt, part)).message).toBe(
+        `$.steps[1].walk.refusal.refusal: is missing the field "${part}"`,
+      );
+    }
+    expect(refusal(replaced(refused, ['steps', 1, 'outcome', 'case'], 'pl.col')).message).toBe(
+      '$.steps[1].outcome.case: must be an object, not a string',
+    );
+    expect(
+      refusal(replaced(refused, ['steps', 1, 'outcome', 'case', 'dtype'], ['String'])).message,
+    ).toBe('$.steps[1].outcome.case.dtype: must be a string, not a list');
+    expect(
+      refusal(replaced(refused, ['steps', 1, 'walk', 'refusal', 'case', 'text'], null)).message,
+    ).toBe('$.steps[1].walk.refusal.case.text: must be a string, not null');
+    expect(refusal(without(refused, ['steps', 1, 'outcome'], 'case')).message).toBe(
+      '$.steps[1].outcome: is missing the field "case"',
+    );
   });
 
   it('is refused where a field is one the contract lacks or is missing one it has', () => {

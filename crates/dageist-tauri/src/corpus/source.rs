@@ -196,5 +196,5 @@ pub(super) fn run(document: &Document) -> RunView {
     let report = document
         .run_on(&inputs(&right), &working, context)
         .expect("the schema of the corpus table is worked out");
-    RunView::of_report(&report)
+    RunView::of_report(&report, document)
 }

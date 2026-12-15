@@ -50,7 +50,10 @@
               "by": "rule",
               "rule": "is-in-takes-a-list"
             },
-            "reason": "is_in must be given a list or an array to look the value up in, or a collection imploded, and not a collection nested as deeply as the value it follows, as a column of its own dtype is: Polars deprecates that form as ambiguous (pola-rs/polars#22149) and panics on one value looked up in another, so give a list, or the collection imploded: Int64 is looked up in String, which is nested as the value is"
+            "reason": "is_in must be given a list or an array to look the value up in, or a collection imploded, and not a collection nested as deeply as the value it follows, as a column of its own dtype is: Polars deprecates that form as ambiguous (pola-rs/polars#22149) and panics on one value looked up in another, so give a list, or the collection imploded: Int64 is looked up in String, which is nested as the value is",
+            "statement": "is_in must be given a list or an array to look the value up in, or a collection imploded, and not a collection nested as deeply as the value it follows, as a column of its own dtype is: Polars deprecates that form as ambiguous (pola-rs/polars#22149) and panics on one value looked up in another, so give a list, or the collection imploded",
+            "detail": "Int64 is looked up in String, which is nested as the value is",
+            "polars": null
           }
         }
       }

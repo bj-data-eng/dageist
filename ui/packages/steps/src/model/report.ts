@@ -9,6 +9,7 @@
 
 import type {
   CallView,
+  CaseView,
   CauseView,
   ColumnChangeView,
   CountView,
@@ -91,8 +92,13 @@ export interface PreparedStep {
    * it failed there, or a step before it did. `null` where there is none.
    */
   readonly rowsProblem: string | null;
-  /** What is the matter with the step, in words, or `null`. */
+  /**
+   * What is the matter with the step, in words, or `null`: a refusal's statement, or what is said
+   * of the refusal where it has none.
+   */
   readonly problem: string | null;
+  /** The lines that say more of the problem beneath it, in the order they are drawn. */
+  readonly problemParts: readonly ProblemPart[];
   /** Where in the step the matter is, as a way from the step, or `null` where it is the whole step. */
   readonly problemAt: Path | null;
   /** The dtypes of each expression of the step, by the key of the way to it. */
@@ -177,7 +183,32 @@ function firstParagraph(reason: string): string {
   return (reason.split('\n\n')[0] ?? reason).trim();
 }
 
-/** Returns what a cause says, in words. */
+/** One line that says more of what is the matter with a step, beneath what it is. */
+export type ProblemPart =
+  /** What the refused call was applied to: an expression and its dtype, or a parameter's name. */
+  | { readonly kind: 'case'; readonly text: string; readonly dtype: string | null }
+  /** dageist's own words of the case after the statement, such as a rule's clause. */
+  | { readonly kind: 'detail'; readonly text: string }
+  /** Polars' own error, quoted. */
+  | { readonly kind: 'polars'; readonly text: string };
+
+/**
+ * Returns the lines that say more of a refusal for `cause` at a place whose case is `found`: the
+ * case, then dageist's words of it and Polars' error where the refusal has a statement. A refusal
+ * with no statement is drawn as its whole reason, which already holds them.
+ */
+function partsOf(cause: CauseView, found: CaseView | null): ProblemPart[] {
+  const parts: ProblemPart[] = [];
+  if (found !== null) parts.push({ kind: 'case', text: found.text, dtype: found.dtype });
+  if (cause.kind === 'notAllowed' && cause.refusal.statement !== null) {
+    const { detail, polars } = cause.refusal;
+    if (detail !== null) parts.push({ kind: 'detail', text: detail });
+    if (polars !== null) parts.push({ kind: 'polars', text: polars });
+  }
+  return parts;
+}
+
+/** Returns what a cause says, in words: a refusal's statement where it has one. */
 function causeWords(cause: CauseView): string {
   switch (cause.kind) {
     case 'unknownTable':
@@ -187,7 +218,7 @@ function causeWords(cause: CauseView): string {
     case 'build':
       return firstParagraph(cause.reason);
     case 'notAllowed':
-      return cause.refusal.reason;
+      return cause.refusal.statement ?? cause.refusal.reason;
     case 'polars':
       return firstParagraph(cause.reason);
     default:
@@ -281,6 +312,7 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
           after: outcome.columns,
           changes: outcome.changes,
           problem: null,
+          problemParts: [],
           problemAt: null,
         };
         break;
@@ -291,6 +323,7 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
           after: before,
           changes: [],
           problem: causeWords(outcome.cause),
+          problemParts: partsOf(outcome.cause, outcome.case),
           problemAt: wayOf(outcome.place),
         };
         break;
@@ -302,6 +335,7 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
           after: before,
           changes: [],
           problem: STILL_TO_PICK,
+          problemParts: [],
           problemAt: wayOf(outcome.place),
         };
         break;
@@ -316,6 +350,7 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
             outcome.blockedBy,
             incomplete.has(outcome.blockedBy),
           ),
+          problemParts: [],
           problemAt: null,
         };
         break;
@@ -333,21 +368,30 @@ export function isChanged(changes: readonly ColumnChangeView[], name: string): b
   return changes.some((change) => change.name === name);
 }
 
+/** One thing the editor says is the matter with a step, and the lines that say more of it. */
+export interface ProblemSaid {
+  readonly text: string;
+  readonly parts: readonly ProblemPart[];
+}
+
 /** What the editor says of a step beside its row. */
 export type Saying =
   /** The engine ran the step on the rows and counted them, so the rows say what it did. */
   | { readonly says: 'rows' }
-  /** Something is the matter, said in these lines. */
-  | { readonly says: 'problem'; readonly lines: readonly string[] }
+  /** Something is the matter, said in these lines, each with the lines that say more of it. */
+  | { readonly says: 'problem'; readonly lines: readonly ProblemSaid[] }
   /** The step was not counted and nothing is said to be the matter: the row says nothing of it. */
   | { readonly says: 'nothing' };
 
 /**
- * Returns what the editor says of `step` beside its row: the matter with it and what went wrong
- * running it on the sample rows, one line each, or that its rows were counted, or nothing.
+ * Returns what the editor says of `step` beside its row: the matter with it, with the lines that
+ * say more of it, and what went wrong running it on the sample rows, or that its rows were counted,
+ * or nothing.
  */
 export function sayingOf(step: PreparedStep): Saying {
-  const lines = [step.problem, step.rowsProblem].flatMap((line) => (line === null ? [] : [line]));
+  const lines: ProblemSaid[] = [];
+  if (step.problem !== null) lines.push({ text: step.problem, parts: step.problemParts });
+  if (step.rowsProblem !== null) lines.push({ text: step.rowsProblem, parts: [] });
   if (lines.length > 0) return { says: 'problem', lines };
   return step.rows === null ? { says: 'nothing' } : { says: 'rows' };
 }

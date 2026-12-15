@@ -31,7 +31,7 @@ mod tree;
 
 pub use error::{MAX_DEPTH, SyntaxError, SyntaxProblem};
 pub use parse::{KEYWORDS, parse};
-pub use print::{WIDTH, print};
+pub use print::{WIDTH, print, print_line};
 pub use span::{Position, Span};
 pub use tree::{
     Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, Source,

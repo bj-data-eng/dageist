@@ -37,3 +37,29 @@ export function Line({
     <span className={cx('dg-line', problem && 'font-sans text-xs text-wrong')}>{children}</span>
   );
 }
+
+/**
+ * Quiet lines beneath a line that says what is wrong, each a label and what it says: the labels
+ * stand in a column of their own, so that what the lines say starts in one place, and a long one
+ * wraps within its own column.
+ */
+export function Notes({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+  return <span className="dg-notes font-sans text-xs text-muted">{children}</span>;
+}
+
+/** One line of {@link Notes}: its label, or none, and what it says. */
+export function Note({
+  label = null,
+  children,
+}: {
+  /** The label, such as `At:`, or `null` for a line that goes on from the one before it. */
+  readonly label?: string | null;
+  readonly children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <>
+      <span className="dg-note-label">{label}</span>
+      <span className="dg-note-text">{children}</span>
+    </>
+  );
+}

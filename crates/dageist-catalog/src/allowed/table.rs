@@ -643,6 +643,12 @@ impl OptionTable {
         self.groups.get(&(key.0, key.1))?.get(key.2.as_slice())
     }
 
+    /// What every line of the table says, in no order.
+    #[cfg(test)]
+    pub(crate) fn outcomes(&self) -> impl Iterator<Item = &Outcome> {
+        self.groups.values().flat_map(HashMap::values)
+    }
+
     /// The lines for `entry` on `receiver`, each as the options it sets and what it says.
     pub fn of(
         &self,

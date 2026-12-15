@@ -7,7 +7,8 @@ use super::place::{After, OfferPlace};
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{
-    Context, Loose, Representative, ResultDtype, could_be_taken_by_a_number,
+    Context, Loose, ReasonParts, Representative, ResultDtype, could_be_taken_by_a_number,
+    reason_parts,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, Refusal, RefusalSource, Stage};
@@ -178,13 +179,80 @@ pub(crate) fn refused_as_ambiguous(
     let After::Value { dtype, .. } = place.after() else {
         return None;
     };
-    (entry.id().as_str() == "Expr.fill_null" && follows_a_moment(place)).then(|| Refusal::backend(
-        Stage::Schema,
-        format!(
-            "{parameter} of {} is a number typed without a dtype, which has the dtype of a number \
-             it follows and none beside {}: Polars finds the dtypes ambiguous",
-            entry.id().as_str(),
-            dtype.name()
-        ),
-    ))
+    (entry.id().as_str() == "Expr.fill_null" && follows_a_moment(place)).then(|| {
+        Refusal::backend(
+            Stage::Schema,
+            format!(
+                "{parameter} of {}{AMBIGUOUS_NUMBER}{}{AMBIGUOUS_DTYPES}",
+                entry.id().as_str(),
+                dtype.name()
+            ),
+        )
+    })
+}
+
+/// What [`refused_as_ambiguous`] says of the number, between the method it is given to and the
+/// dtype it follows.
+const AMBIGUOUS_NUMBER: &str = " is a number typed without a dtype, which has the dtype of a \
+                                number it follows and none beside ";
+
+/// How the words of [`refused_as_ambiguous`] end.
+const AMBIGUOUS_DTYPES: &str = ": Polars finds the dtypes ambiguous";
+
+/// The parts of the reason of `refusal`, as the step editor draws them: the reason of
+/// [`refused_as_ambiguous`], which is dageist's own words entirely, is a statement alone, and any
+/// other is split by [`reason_parts`].
+#[must_use]
+pub fn refusal_parts(refusal: &Refusal) -> ReasonParts {
+    let reason = refusal.reason();
+    let ambiguous = matches!(refusal.source(), RefusalSource::Polars(_))
+        && reason
+            .strip_suffix(AMBIGUOUS_DTYPES)
+            .is_some_and(|before| before.contains(AMBIGUOUS_NUMBER));
+    if ambiguous {
+        ReasonParts::own_words(reason)
+    } else {
+        reason_parts(refusal)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fill_null() -> &'static Entry {
+        dageist_catalog::entry("Expr.fill_null").expect("the catalogue has fill_null")
+    }
+
+    fn after(dtype: Representative) -> OfferPlace {
+        OfferPlace::new(
+            Context::step(dageist_catalog::allowed::Outer::Select),
+            After::Value {
+                dtype,
+                shape: Shape::Many,
+            },
+        )
+    }
+
+    #[test]
+    fn the_refusal_of_an_ambiguous_number_is_a_statement_alone() {
+        let refusal = refused_as_ambiguous(fill_null(), &after(Representative::Date), "value")
+            .expect("a number after a date is ambiguous");
+        let words = "value of Expr.fill_null is a number typed without a dtype, which has the \
+                     dtype of a number it follows and none beside Date: Polars finds the dtypes \
+                     ambiguous";
+        assert_eq!(refusal.reason(), words);
+        let parts = refusal_parts(&refusal);
+        assert_eq!(parts.statement(), Some(words));
+        assert_eq!(parts.detail(), None);
+        assert_eq!(parts.polars(), None);
+    }
+
+    #[test]
+    fn a_refusal_of_polars_other_than_an_ambiguous_number_is_polars_error() {
+        let said = "`sum` operation not supported for dtype `str`";
+        let parts = refusal_parts(&Refusal::backend(Stage::Schema, said.to_owned()));
+        assert_eq!(parts.statement(), None);
+        assert_eq!(parts.polars(), Some(said));
+    }
 }

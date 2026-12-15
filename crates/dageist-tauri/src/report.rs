@@ -15,14 +15,20 @@ use dageist_catalog::Laziness;
 use dageist_catalog::allowed::{
     Context, Nested, Outer, Representative, ResultDtype, Shape, dtype_name,
 };
-use dageist_editor::allowed::{After, ConditionState, Ending, Fields, OfferPlace, Verdict};
-use dageist_editor::document::{Outcome, Report, StepReport, Walk, WalkRefusal, WalkedExpression};
+use dageist_editor::allowed::{
+    After, ConditionState, Ending, Fields, OfferPlace, Verdict, refusal_parts,
+};
+use dageist_editor::document::{
+    Document, Outcome, Report, StepReport, Walk, WalkRefusal, WalkedExpression,
+};
 use dageist_engine_contract::FirstValues;
 use dageist_engine_contract::{
     Change, ColumnChange, ColumnDescription, ColumnValues, EmptyStepId, ExpressionDtypes, Place,
     Refusal, RefusalSource, Resolution, RunCause, Segment, Stage, StepId, StepRows,
 };
 use serde::{Deserialize, Serialize};
+
+use self::case::{CaseView, case_of};
 
 /// A column and the short name of its dtype.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -403,15 +409,27 @@ pub(crate) enum RefusalSourceView {
     Structure,
 }
 
-/// Why a call may not stand somewhere.
+/// Why a call may not stand somewhere: the whole reason, which a list shows the first line of,
+/// and its parts, which the step editor draws each on a line of its own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct RefusalView {
     source: RefusalSourceView,
     reason: String,
+    /// The rule's statement, or dageist's own words that begin a reason of Polars; none for a
+    /// refusal of the shape of an expression and for Polars' error alone.
+    statement: Option<String>,
+    /// dageist's own words of the case after the statement, such as a rule's clause.
+    detail: Option<String>,
+    /// Polars' or Python's own error, as it said it.
+    polars: Option<String>,
 }
 
 pub(crate) fn refusal_view(refusal: &Refusal) -> RefusalView {
+    let parts = refusal_parts(refusal);
     RefusalView {
+        statement: parts.statement().map(str::to_owned),
+        detail: parts.detail().map(str::to_owned),
+        polars: parts.polars().map(str::to_owned),
         source: match refusal.source() {
             RefusalSource::Polars(stage) => RefusalSourceView::Polars {
                 stage: stage_view(stage),
@@ -573,13 +591,22 @@ struct WalkRefusalView {
     /// Whether the expression there may not end where it does, and not that a
     /// call may not stand.
     at_end: bool,
+    /// What the refused call was applied to, with its dtype; none where the place is the step
+    /// itself.
+    case: Option<CaseView>,
 }
 
-fn walk_refusal_view(refusal: &WalkRefusal) -> WalkRefusalView {
+fn walk_refusal_view(
+    refusal: &WalkRefusal,
+    step: &StepReport,
+    document: &Document,
+    received: &[ColumnDescription],
+) -> WalkRefusalView {
     WalkRefusalView {
         place: place_view(refusal.place()),
         refusal: refusal_view(refusal.refusal()),
         at_end: refusal.at_end(),
+        case: case_of(document, step, received, refusal.place(), refusal.at_end()),
     }
 }
 
@@ -593,14 +620,21 @@ struct WalkView {
     not_known: Option<String>,
 }
 
-fn walk_view(walk: &Walk) -> WalkView {
+fn walk_view(
+    walk: &Walk,
+    step: &StepReport,
+    document: &Document,
+    received: &[ColumnDescription],
+) -> WalkView {
     WalkView {
         expressions: walk
             .expressions()
             .iter()
             .map(walked_expression_view)
             .collect(),
-        refusal: walk.refusal().map(walk_refusal_view),
+        refusal: walk
+            .refusal()
+            .map(|refusal| walk_refusal_view(refusal, step, document, received)),
         not_known: walk.not_known().map(str::to_owned),
     }
 }
@@ -649,9 +683,14 @@ enum OutcomeView {
         columns: Vec<FieldView>,
         changes: Vec<ColumnChangeView>,
     },
-    /// The step was refused, here, for this reason.
+    /// The step was refused, here, for this reason. The case is what the refused call was
+    /// applied to, with its dtype; none where the place is the step itself.
     #[serde(rename_all = "camelCase")]
-    Refused { place: PlaceView, cause: CauseView },
+    Refused {
+        place: PlaceView,
+        cause: CauseView,
+        case: Option<CaseView>,
+    },
     /// The step holds something still to be picked, here, so it was walked up
     /// to it and not built.
     Incomplete { place: PlaceView },
@@ -660,16 +699,28 @@ enum OutcomeView {
     NotRun { blocked_by: String },
 }
 
-fn outcome_view(outcome: &Outcome) -> OutcomeView {
-    match outcome {
+fn outcome_view(
+    step: &StepReport,
+    document: &Document,
+    received: &[ColumnDescription],
+) -> OutcomeView {
+    match step.outcome() {
         Outcome::Valid { schema, changes } => OutcomeView::Valid {
             columns: FieldView::of_columns(&dageist_catalog::allowed::describe_columns(schema)),
             changes: changes.iter().map(column_change_view).collect(),
         },
-        Outcome::Refused(refusal) => OutcomeView::Refused {
-            place: place_view(refusal.place()),
-            cause: cause_view(refusal.cause()),
-        },
+        Outcome::Refused(refusal) => {
+            // A refusal the walk found is the step's: whether it is of the end is the walk's.
+            let at_end = step
+                .walk()
+                .refusal()
+                .is_some_and(|found| found.place() == refusal.place() && found.at_end());
+            OutcomeView::Refused {
+                place: place_view(refusal.place()),
+                cause: cause_view(refusal.cause()),
+                case: case_of(document, step, received, refusal.place(), at_end),
+            }
+        }
         Outcome::Incomplete { place } => OutcomeView::Incomplete {
             place: place_view(place),
         },
@@ -702,19 +753,24 @@ pub struct StepReportView {
     at_default: Vec<PlaceView>,
 }
 
-fn step_report_view(step: &StepReport) -> StepReportView {
+/// The view of `step` of `document`, which receives a table of the columns `received`.
+fn step_report_view(
+    step: &StepReport,
+    document: &Document,
+    received: &[ColumnDescription],
+) -> StepReportView {
     StepReportView {
         id: step.id().as_str().to_owned(),
         summary: step.summary().to_owned(),
         lazy: matches!(step.laziness(), Laziness::Lazy),
-        outcome: outcome_view(step.outcome()),
+        outcome: outcome_view(step, document, received),
         count: count_view(step.rows()),
         expressions: step
             .expressions()
             .iter()
             .map(expression_dtypes_view)
             .collect(),
-        walk: walk_view(step.walk()),
+        walk: walk_view(step.walk(), step, document, received),
         at_default: step.at_default().iter().map(place_view).collect(),
     }
 }
@@ -729,17 +785,27 @@ pub struct RunView {
 }
 
 impl RunView {
-    /// The view of what running a document reported.
-    pub fn of_report(report: &Report) -> Self {
+    /// The view of what running `document` reported, whose places are places in it.
+    pub fn of_report(report: &Report, document: &Document) -> Self {
+        let source = dageist_catalog::allowed::describe_columns(report.source());
+        // Each step receives the table of the last step before it that is valid, and the first
+        // the source.
+        let mut received = source.clone();
+        let mut steps = Vec::with_capacity(report.steps().len());
+        for step in report.steps() {
+            steps.push(step_report_view(step, document, &received));
+            if let Outcome::Valid { schema, .. } = step.outcome() {
+                received = dageist_catalog::allowed::describe_columns(schema);
+            }
+        }
         Self {
-            source: FieldView::of_columns(&dageist_catalog::allowed::describe_columns(
-                report.source(),
-            )),
-            steps: report.steps().iter().map(step_report_view).collect(),
+            source: FieldView::of_columns(&source),
+            steps,
         }
     }
 }
 
+mod case;
 #[cfg(test)]
 mod census;
 #[cfg(test)]

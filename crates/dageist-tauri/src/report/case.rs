@@ -1,0 +1,615 @@
+//! The case of a refusal: what the refused call was applied to, found in the document at the
+//! refusal's place, with its dtype.
+//!
+//! The case of a method refused in the middle of an expression is the expression before it and the
+//! dtype that method follows; of an expression that may not end where it does, the whole
+//! expression and its dtype; of a refused function that an expression begins with, which
+//! nothing precedes, that function as written, without a dtype. The dtype is the one the step was
+//! built with, and for a step that was not built, the class the walk reports there.
+//!
+//! The case of a column name in a list of column names given as an argument of the step's own
+//! call, or of such a list that holds one name, is that name as written and its dtype in the table
+//! the step receives: the table of the last step before it that is valid, or the source for the
+//! first step. The name is matched to a column of that table by name alone, and a name that table
+//! has no column of has no dtype. A list of several column names, a list of column names anywhere
+//! else and its items, such as the `name` of a `polars.col` or the column name a pair gives, and
+//! any other location that holds no expression, such as an option of a method, are named by their
+//! parameter. A location at the step itself, or one the document does not hold, has no case.
+
+use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
+use dageist_editor::allowed::After;
+use dageist_editor::document::{Document, Step, StepReport};
+use dageist_engine_contract::{
+    Call, ColumnDescription, Expression, Place, Resolution, Segment, Start, Value,
+};
+use serde::Serialize;
+
+/// What a refused call was applied to: the text of an expression and its dtype, or the name of a
+/// parameter, which has no dtype.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct CaseView {
+    pub(crate) text: String,
+    pub(crate) dtype: Option<String>,
+}
+
+/// What the way to a place has reached.
+#[derive(Clone, Copy)]
+enum Held<'a> {
+    Step(&'a Step),
+    Call(&'a Call),
+    Value(&'a Value),
+    /// The beginning of an expression that calls no function: a hole or an input.
+    Nothing,
+    /// A column name in a list of column names.
+    Column(&'a str),
+}
+
+/// Where the way to a place last went into an expression: the expression, its place, and whether
+/// the way went to what it begins with or to one of its methods.
+struct Inside<'a> {
+    expression: &'a Expression,
+    place: Place,
+    link: Option<usize>,
+    /// How many segments of the way come before the one that went into it.
+    depth: usize,
+}
+
+/// What the way to `place` in `document` reaches, the expression it last went into and the last
+/// parameter it named; `None` where the document holds no such place.
+fn follow<'a>(
+    document: &'a Document,
+    place: &'a Place,
+) -> Option<(Held<'a>, Option<Inside<'a>>, Option<&'a str>)> {
+    let index = place.step_index()?;
+    let step = document.steps().get(index)?;
+    if place.step_id().is_some_and(|id| id != step.id()) {
+        return None;
+    }
+    let given = |call: &'a Call, name: &str| {
+        call.arguments()
+            .iter()
+            .find(|given| given.parameter() == name)
+            .map(|given| given.value())
+    };
+    let mut at = Place::of_step(index, Some(step.id().clone()));
+    let mut held = Held::Step(step);
+    let mut inside = None;
+    let mut parameter = None;
+    for (depth, segment) in place.path().iter().enumerate() {
+        held = match (held, segment) {
+            (Held::Step(step), Segment::Parameter(name)) => {
+                parameter = Some(name.as_str());
+                Held::Value(given(step.call(), name)?)
+            }
+            (Held::Step(step), Segment::Link(link)) => Held::Call(step.links().get(*link)?),
+            (Held::Call(call), Segment::Parameter(name)) => {
+                parameter = Some(name.as_str());
+                Held::Value(given(call, name)?)
+            }
+            (Held::Value(Value::Many(items)), Segment::Item(item)) => {
+                Held::Value(items.get(*item)?)
+            }
+            (Held::Value(Value::Columns(names)), Segment::Item(item)) => {
+                Held::Column(names.get(*item)?)
+            }
+            (Held::Value(Value::Pairs(pairs)), Segment::Key(entry)) => {
+                Held::Value(&pairs.get(*entry)?.0)
+            }
+            (Held::Value(Value::Pairs(pairs)), Segment::Value(entry)) => {
+                Held::Value(&pairs.get(*entry)?.1)
+            }
+            (Held::Value(Value::Expression(expression)), Segment::Start) => {
+                inside = Some(Inside {
+                    expression,
+                    place: at.clone(),
+                    link: None,
+                    depth,
+                });
+                match expression.start() {
+                    Start::Call(call) => Held::Call(call),
+                    Start::Hole | Start::Input(_) => Held::Nothing,
+                }
+            }
+            (Held::Value(Value::Expression(expression)), Segment::Link(link)) => {
+                inside = Some(Inside {
+                    expression,
+                    place: at.clone(),
+                    link: Some(*link),
+                    depth,
+                });
+                Held::Call(expression.links().get(*link)?)
+            }
+            _ => return None,
+        };
+        at = at.then(segment.clone());
+    }
+    Some((held, inside, parameter))
+}
+
+/// The case of a refusal at `place` of the step `step` reports, in `document`, where the step
+/// receives a table of the columns `received`: see the module's words. `at_end` is whether the
+/// expression there may not end where it does, and not that a call may not stand.
+pub(crate) fn case_of(
+    document: &Document,
+    step: &StepReport,
+    received: &[ColumnDescription],
+    place: &Place,
+    at_end: bool,
+) -> Option<CaseView> {
+    let (held, inside, parameter) = follow(document, place)?;
+    // An argument of the step's own call, or an item of one, read against the table the step
+    // receives; not, say, the `name` of a `polars.col` in an expression read against another table.
+    let own = matches!(
+        place.path(),
+        [Segment::Parameter(_)] | [Segment::Parameter(_), Segment::Item(_)]
+    );
+    match held {
+        Held::Value(Value::Expression(expression)) => return whole(step, expression, place),
+        Held::Column(name) if own => return Some(column(name, received)),
+        Held::Value(Value::Columns(names)) if own => {
+            if let [name] = names.as_slice() {
+                return Some(column(name, received));
+            }
+        }
+        _ => {}
+    }
+    let at_the_call = inside
+        .as_ref()
+        .is_some_and(|inside| inside.depth + 1 == place.path().len());
+    match inside {
+        Some(inside) if at_the_call => match inside.link {
+            _ if at_end => whole(step, inside.expression, &inside.place),
+            None => {
+                let start = Expression::from_parts(inside.expression.start().clone(), Vec::new());
+                Some(CaseView {
+                    text: dageist_text::write_expression(&start, &inside.place).ok()?,
+                    dtype: None,
+                })
+            }
+            Some(link) => {
+                let before = Expression::from_parts(
+                    inside.expression.start().clone(),
+                    inside.expression.links().get(..link)?.to_vec(),
+                );
+                Some(CaseView {
+                    text: dageist_text::write_expression(&before, &inside.place).ok()?,
+                    dtype: dtype_after(step, &inside.place, link),
+                })
+            }
+        },
+        _ => parameter.map(|name| CaseView {
+            text: name.to_owned(),
+            dtype: None,
+        }),
+    }
+}
+
+/// The case of the column name `name`, with its dtype where it is a column of `received`.
+fn column(name: &str, received: &[ColumnDescription]) -> CaseView {
+    CaseView {
+        text: name.to_owned(),
+        dtype: received
+            .iter()
+            .find(|column| column.name() == name)
+            .map(|column| column.dtype().to_owned()),
+    }
+}
+
+/// The case of the whole of `expression`, which stands at `place`.
+fn whole(step: &StepReport, expression: &Expression, place: &Place) -> Option<CaseView> {
+    Some(CaseView {
+        text: dageist_text::write_expression(expression, place).ok()?,
+        dtype: dtype_after(step, place, expression.links().len()),
+    })
+}
+
+/// The dtype of the expression at `place` after what it begins with and its first `methods`
+/// methods: the one the step was built with, and otherwise the class the walk reports there, a
+/// struct written with its fields where the walk knows them.
+fn dtype_after(step: &StepReport, place: &Place, methods: usize) -> Option<String> {
+    let built = step
+        .expressions()
+        .iter()
+        .find(|expression| expression.place() == place)
+        .and_then(|expression| match methods {
+            0 => Some(expression.start()),
+            _ => expression.links().get(methods - 1),
+        })
+        .and_then(|resolution| match resolution {
+            Resolution::Dtype(dtype) => Some(dtype_name(dtype)),
+            Resolution::Several(dtypes) => {
+                Some(dtypes.iter().map(dtype_name).collect::<Vec<_>>().join(", "))
+            }
+            Resolution::Unfinished | Resolution::NoContext | Resolution::Refused(_) => None,
+        });
+    built.or_else(|| {
+        let walked = step
+            .walk()
+            .expressions()
+            .iter()
+            .find(|expression| expression.place() == place)?;
+        match walked.places().get(methods)?.as_ref()?.after() {
+            After::Value {
+                dtype: Representative::Struct,
+                ..
+            } => Some(
+                walked
+                    .fields()
+                    .get(methods)
+                    .and_then(Option::as_ref)
+                    .map_or_else(
+                        || ResultDtype::struct_of_unknown_fields().to_string(),
+                        |fields| fields.written(),
+                    ),
+            ),
+            After::Value { dtype, .. } => Some(dtype.name().to_owned()),
+            After::Start | After::Condition(_) => None,
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use dageist_editor::document::Report;
+    use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId, TimeZonePolicy};
+    use polars::prelude::{Column, DataFrame, IntoLazy};
+    use serde_json::{Value as Json, json};
+
+    use super::*;
+    use crate::report::RunView;
+
+    /// The document whose one step is `step`, written as a document's JSON holds it.
+    fn document(step: &Json) -> Document {
+        steps(std::slice::from_ref(step))
+    }
+
+    /// The document of `steps`, in order, written as a document's JSON holds them.
+    fn steps(steps: &[Json]) -> Document {
+        let text = json!({ "version": 1, "steps": steps }).to_string();
+        Document::read(&text, TimeZonePolicy::Validate).expect("a document")
+    }
+
+    /// A step that explodes the columns `names`.
+    fn explodes(names: &[&str]) -> Json {
+        json!({ "id": "explodes", "call": { "entry": "LazyFrame.explode", "arguments": {
+            "columns": { "columns": names }
+        } } })
+    }
+
+    /// A step that replaces the column `amount` with its square root, a Float64.
+    fn roots() -> Json {
+        json!({ "id": "roots", "call": { "entry": "LazyFrame.with_columns", "arguments": {
+            "named_exprs": { "pairs": [[
+                { "columns": ["amount"] },
+                column("amount", &[method("Expr.sqrt")])
+            ]] }
+        } } })
+    }
+
+    fn column(name: &str, then: &[Json]) -> Json {
+        json!({ "expression": { "start": {
+            "entry": "polars.col",
+            "arguments": { "name": { "columns": [name] } }
+        }, "then": then } })
+    }
+
+    fn method(entry: &str) -> Json {
+        json!({ "entry": entry, "arguments": {} })
+    }
+
+    /// A step that adds the column `name` as `value`.
+    fn adds(name: &str, value: &Json) -> Json {
+        json!({ "id": "adds", "call": { "entry": "LazyFrame.with_columns", "arguments": {
+            "named_exprs": { "pairs": [[{ "columns": [name] }, value]] }
+        } } })
+    }
+
+    /// What running `document` reports, on a table of an integer column `amount` and a string
+    /// column `name`.
+    fn report(document: &Document) -> Report {
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let engine = crate::test_support::fixture_engine();
+        let context = EngineContext::new(engine.as_ref(), &request);
+        let table = DataFrame::new(
+            2,
+            vec![
+                Column::new("amount".into(), [1_i64, 2]),
+                Column::new("name".into(), ["a", "b"]),
+            ],
+        )
+        .expect("columns of one length");
+        let frame = engine.frame_from_lazy(table.lazy());
+        document
+            .run_frame(&Inputs::new(), &frame, context)
+            .expect("the document runs")
+    }
+
+    /// The case of the refused step of `document`, and of the walk's refusal, as the view
+    /// receives them.
+    fn cases(document: &Document) -> (Json, Json) {
+        cases_of_step(document, 0)
+    }
+
+    /// The case of the refused step `index` of `document`, and of the walk's refusal, as the view
+    /// receives them.
+    fn cases_of_step(document: &Document, index: usize) -> (Json, Json) {
+        let run = serde_json::to_value(RunView::of_report(&report(document), document))
+            .expect("a view serializes");
+        let step = &run["steps"][index];
+        assert_eq!(step["outcome"]["status"], "refused", "{step}");
+        (
+            step["outcome"]["case"].clone(),
+            step["walk"]["refusal"]["case"].clone(),
+        )
+    }
+
+    fn at(path: Vec<Segment>) -> Place {
+        path.into_iter().fold(
+            Place::of_step(0, Some(StepId::new("adds").expect("a name"))),
+            Place::then,
+        )
+    }
+
+    /// The columns of the table `report` runs a document on.
+    fn source() -> Vec<ColumnDescription> {
+        vec![
+            ColumnDescription::new("amount".to_owned(), "Int64".to_owned()),
+            ColumnDescription::new("name".to_owned(), "String".to_owned()),
+        ]
+    }
+
+    /// The place of the item `item` of the list of column names the step `explodes` is given.
+    fn exploded(index: usize, item: usize) -> Place {
+        Place::of_step(index, Some(StepId::new("explodes").expect("a name")))
+            .then(Segment::Parameter("columns".to_owned()))
+            .then(Segment::Item(item))
+    }
+
+    #[test]
+    fn a_method_refused_after_others_is_applied_to_the_expression_before_it() {
+        // `sum` of a String is refused; what it follows is the column after `str.to_uppercase`.
+        let refused = document(&adds(
+            "total",
+            &column(
+                "name",
+                &[method("Expr.str.to_uppercase"), method("Expr.sum")],
+            ),
+        ));
+        let expected = json!({ "text": "pl.col(\"name\").str.to_uppercase()", "dtype": "String" });
+        assert_eq!(cases(&refused), (expected.clone(), expected));
+    }
+
+    #[test]
+    fn a_method_refused_first_is_applied_to_the_function_it_follows() {
+        let refused = document(&adds("total", &column("name", &[method("Expr.sum")])));
+        let expected = json!({ "text": "pl.col(\"name\")", "dtype": "String" });
+        assert_eq!(cases(&refused), (expected.clone(), expected));
+    }
+
+    #[test]
+    fn a_method_refused_inside_an_argument_is_applied_to_the_expression_it_stands_in() {
+        // The value given to `fill_null` is an expression of its own, whose `sum` of a String is
+        // refused; the case is that inner expression before `sum`, not the outer one.
+        let inner = column(
+            "name",
+            &[method("Expr.str.to_uppercase"), method("Expr.sum")],
+        );
+        let refused = document(&adds(
+            "filled",
+            &column(
+                "name",
+                &[json!({ "entry": "Expr.fill_null", "arguments": { "value": inner } })],
+            ),
+        ));
+        let expected = json!({ "text": "pl.col(\"name\").str.to_uppercase()", "dtype": "String" });
+        assert_eq!(cases(&refused), (expected.clone(), expected));
+    }
+
+    #[test]
+    fn an_expression_that_may_not_end_where_it_does_is_the_case_whole() {
+        // A filter's predicate is Boolean; an integer column may not end it.
+        let refused = document(&json!({ "id": "adds", "call": {
+            "entry": "LazyFrame.filter",
+            "arguments": { "predicates": { "many": [column("amount", &[method("Expr.abs")])] } }
+        } }));
+        let expected = json!({ "text": "pl.col(\"amount\").abs()", "dtype": "Int64" });
+        assert_eq!(cases(&refused), (expected.clone(), expected));
+    }
+
+    #[test]
+    fn a_refused_function_is_the_case_as_written_without_a_dtype() {
+        // `pl.element()` stands only in a pivot's aggregate, and nothing comes before it.
+        let refused = document(&adds(
+            "each",
+            &json!({ "expression": { "start": method("polars.element"), "then": [] } }),
+        ));
+        let expected = json!({ "text": "pl.element()", "dtype": null });
+        assert_eq!(cases(&refused), (expected.clone(), expected));
+    }
+
+    #[test]
+    fn a_place_that_holds_no_expression_is_named_by_its_parameter() {
+        let adding = document(&adds("total", &column("amount", &[])));
+        let report = report(&adding);
+        let place = at(vec![
+            Segment::Parameter("named_exprs".to_owned()),
+            Segment::Key(0),
+        ]);
+        assert_eq!(
+            case_of(&adding, &report.steps()[0], &source(), &place, false),
+            Some(CaseView {
+                text: "named_exprs".to_owned(),
+                dtype: None
+            })
+        );
+    }
+
+    #[test]
+    fn a_list_of_one_column_name_is_the_case_with_its_dtype_in_the_source() {
+        // `explode` takes a list or an array; the first step receives the source's Int64 column.
+        let refused = document(&explodes(&["amount"]));
+        let expected = json!({ "text": "amount", "dtype": "Int64" });
+        assert_eq!(cases(&refused), (expected.clone(), expected));
+    }
+
+    #[test]
+    fn a_column_name_takes_its_dtype_from_the_table_the_step_before_gives() {
+        // The step before replaces the source's Int64 `amount` with a Float64.
+        let refused = steps(&[roots(), explodes(&["amount"])]);
+        let expected = json!({ "text": "amount", "dtype": "Float64" });
+        assert_eq!(cases_of_step(&refused, 1), (expected.clone(), expected));
+    }
+
+    #[test]
+    fn an_item_of_a_list_of_column_names_is_the_case_with_its_dtype() {
+        let refused = steps(&[roots(), explodes(&["name", "amount"])]);
+        let report = report(&refused);
+        // The table the second step receives, as the first step gives it.
+        let received = vec![
+            ColumnDescription::new("amount".to_owned(), "Float64".to_owned()),
+            ColumnDescription::new("name".to_owned(), "String".to_owned()),
+        ];
+        let step = &report.steps()[1];
+        assert_eq!(
+            case_of(&refused, step, &received, &exploded(1, 0), false),
+            Some(CaseView {
+                text: "name".to_owned(),
+                dtype: Some("String".to_owned())
+            })
+        );
+        assert_eq!(
+            case_of(&refused, step, &received, &exploded(1, 1), false),
+            Some(CaseView {
+                text: "amount".to_owned(),
+                dtype: Some("Float64".to_owned())
+            })
+        );
+        assert_eq!(
+            case_of(&refused, step, &received, &exploded(1, 2), false),
+            None
+        );
+    }
+
+    #[test]
+    fn a_column_name_that_is_no_column_of_the_table_received_has_no_dtype() {
+        let refused = document(&explodes(&["amount", "missing"]));
+        let ran = report(&refused);
+        assert_eq!(
+            case_of(&refused, &ran.steps()[0], &source(), &exploded(0, 1), false),
+            Some(CaseView {
+                text: "missing".to_owned(),
+                dtype: None
+            })
+        );
+        let missing = document(&explodes(&["missing"]));
+        let ran = report(&missing);
+        let whole = Place::of_step(0, Some(StepId::new("explodes").expect("a name")))
+            .then(Segment::Parameter("columns".to_owned()));
+        assert_eq!(
+            case_of(&missing, &ran.steps()[0], &source(), &whole, false),
+            Some(CaseView {
+                text: "missing".to_owned(),
+                dtype: None
+            })
+        );
+    }
+
+    #[test]
+    fn a_list_of_column_names_that_is_no_argument_of_the_step_is_named_by_its_parameter() {
+        // The `name` of a `polars.col` and the column name a pair gives are lists of column names
+        // inside the step's arguments, not arguments of the step's own call.
+        let adding = document(&adds("total", &column("amount", &[method("Expr.abs")])));
+        let report = report(&adding);
+        let named = |text: &str, place: Place| {
+            assert_eq!(
+                case_of(&adding, &report.steps()[0], &source(), &place, false),
+                Some(CaseView {
+                    text: text.to_owned(),
+                    dtype: None
+                }),
+                "{place}"
+            );
+        };
+        let start = vec![
+            Segment::Parameter("named_exprs".to_owned()),
+            Segment::Value(0),
+            Segment::Start,
+            Segment::Parameter("name".to_owned()),
+        ];
+        named("name", at(start.clone()));
+        named("name", at([start, vec![Segment::Item(0)]].concat()));
+        named(
+            "named_exprs",
+            at(vec![
+                Segment::Parameter("named_exprs".to_owned()),
+                Segment::Key(0),
+                Segment::Item(0),
+            ]),
+        );
+    }
+
+    #[test]
+    fn a_list_of_several_column_names_is_named_by_its_parameter() {
+        let refused = document(&explodes(&["amount", "name"]));
+        let expected = json!({ "text": "columns", "dtype": null });
+        assert_eq!(cases(&refused), (expected.clone(), expected));
+    }
+
+    #[test]
+    fn the_step_itself_and_a_place_the_document_lacks_have_no_case() {
+        let adding = document(&adds("total", &column("amount", &[method("Expr.abs")])));
+        let report = report(&adding);
+        let step = &report.steps()[0];
+        let lacking = [
+            at(Vec::new()),
+            at(vec![Segment::Parameter("exprs".to_owned())]),
+            at(vec![
+                Segment::Parameter("named_exprs".to_owned()),
+                Segment::Value(0),
+                Segment::Link(4),
+            ]),
+            at(vec![
+                Segment::Parameter("named_exprs".to_owned()),
+                Segment::Item(0),
+            ]),
+            Place::of_step(3, None),
+            Place::of_step(0, Some(StepId::new("other").expect("a name"))),
+        ];
+        for place in lacking {
+            assert_eq!(
+                case_of(&adding, step, &source(), &place, false),
+                None,
+                "{place}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_built_step_gives_the_case_the_dtype_it_was_built_with() {
+        // The step is accepted, so the dtypes are Polars' own, not the walk's classes.
+        let adding = document(&adds(
+            "half",
+            &column("amount", &[method("Expr.abs"), method("Expr.sqrt")]),
+        ));
+        let report = report(&adding);
+        let place = at(vec![
+            Segment::Parameter("named_exprs".to_owned()),
+            Segment::Value(0),
+            Segment::Link(1),
+        ]);
+        assert_eq!(
+            case_of(&adding, &report.steps()[0], &source(), &place, false),
+            Some(CaseView {
+                text: "pl.col(\"amount\").abs()".to_owned(),
+                dtype: Some("Int64".to_owned())
+            })
+        );
+        assert_eq!(
+            case_of(&adding, &report.steps()[0], &source(), &place, true),
+            Some(CaseView {
+                text: "pl.col(\"amount\").abs().sqrt()".to_owned(),
+                dtype: Some("Float64".to_owned())
+            })
+        );
+    }
+}

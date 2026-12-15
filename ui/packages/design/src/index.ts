@@ -10,7 +10,7 @@
 
 export { Block, Equals, Seam, Word } from './Block';
 export type { BlockProps, Look, Tone } from './Block';
-export { FreshContext, Line, Lines } from './Lists';
+export { FreshContext, Line, Lines, Note, Notes } from './Lists';
 export type { Fresh } from './Lists';
 export {
   Dragged,

@@ -45,7 +45,10 @@
           "by": "polars",
           "stage": "schema"
         },
-        "reason": "a cross join takes no join keys"
+        "reason": "a cross join takes no join keys",
+        "statement": null,
+        "detail": null,
+        "polars": "a cross join takes no join keys"
       },
       "words": [
         {
@@ -55,7 +58,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -65,7 +71,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -75,7 +84,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -85,7 +97,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         }
       ]
@@ -99,7 +114,10 @@
           "by": "polars",
           "stage": "schema"
         },
-        "reason": "a cross join takes no join keys"
+        "reason": "a cross join takes no join keys",
+        "statement": null,
+        "detail": null,
+        "polars": "a cross join takes no join keys"
       },
       "words": [
         {
@@ -109,7 +127,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -119,7 +140,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         }
       ]
@@ -133,7 +157,10 @@
           "by": "polars",
           "stage": "schema"
         },
-        "reason": "a cross join takes no join keys"
+        "reason": "a cross join takes no join keys",
+        "statement": null,
+        "detail": null,
+        "polars": "a cross join takes no join keys"
       },
       "words": [
         {
@@ -143,7 +170,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -153,7 +183,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         }
       ]
@@ -167,7 +200,10 @@
           "by": "polars",
           "stage": "schema"
         },
-        "reason": "a cross join takes no join keys"
+        "reason": "a cross join takes no join keys",
+        "statement": null,
+        "detail": null,
+        "polars": "a cross join takes no join keys"
       },
       "words": [
         {
@@ -177,7 +213,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -187,7 +226,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -197,7 +239,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -207,7 +252,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -217,7 +265,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         }
       ]
@@ -231,7 +282,10 @@
           "by": "polars",
           "stage": "schema"
         },
-        "reason": "a cross join takes no join keys"
+        "reason": "a cross join takes no join keys",
+        "statement": null,
+        "detail": null,
+        "polars": "a cross join takes no join keys"
       },
       "words": [
         {
@@ -241,7 +295,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -251,7 +308,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -261,7 +321,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -271,7 +334,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -281,7 +347,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         }
       ]
@@ -295,7 +364,10 @@
           "by": "polars",
           "stage": "schema"
         },
-        "reason": "a cross join takes no join keys"
+        "reason": "a cross join takes no join keys",
+        "statement": null,
+        "detail": null,
+        "polars": "a cross join takes no join keys"
       },
       "words": [
         {
@@ -305,7 +377,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -315,7 +390,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         }
       ]
@@ -329,7 +407,10 @@
           "by": "polars",
           "stage": "schema"
         },
-        "reason": "a cross join takes no join keys"
+        "reason": "a cross join takes no join keys",
+        "statement": null,
+        "detail": null,
+        "polars": "a cross join takes no join keys"
       },
       "words": [
         {
@@ -339,7 +420,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         },
         {
@@ -349,7 +433,10 @@
               "by": "polars",
               "stage": "schema"
             },
-            "reason": "a cross join takes no join keys"
+            "reason": "a cross join takes no join keys",
+            "statement": null,
+            "detail": null,
+            "polars": "a cross join takes no join keys"
           }
         }
       ]
