@@ -403,7 +403,8 @@ enum ReadingView {
     Read {
         literal: LiteralView,
         dtype: Option<&'static str>,
-        fit: Option<FitView>,
+        /// Boxed, as a fit is much larger than the reason of a text that is not read.
+        fit: Option<Box<FitView>>,
     },
     /// The text is not what it was typed into, for this reason.
     Unread { reason: String },
@@ -645,7 +646,8 @@ pub fn read_view(
                         .map(|slot| {
                             judged(&Candidate::Literal(read.literal().clone()), slot, questions)
                         })
-                        .transpose()?,
+                        .transpose()?
+                        .map(Box::new),
                 },
                 Err(unread) => ReadingView::Unread {
                     reason: unread.to_string(),
