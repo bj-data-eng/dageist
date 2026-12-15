@@ -28,6 +28,8 @@ import {
   Ground,
   Hint,
   Line,
+  Note,
+  Notes,
   OfferList,
   Peek,
   Piece,
@@ -83,7 +85,7 @@ import type { Frame } from './model/frame';
 import { joinTableAction } from './model/actions';
 import { findTable, tablesOf } from './model/inputs';
 import { chosenOptions } from './model/offers';
-import type { PreparedStep } from './model/report';
+import type { PreparedStep, ProblemPart, ProblemSaid } from './model/report';
 import { outputDtypeOf, rowEndOf, sayingOf } from './model/report';
 import { NO_POSITIONS, within } from './model/place';
 import { headParameters, offeredSteps, optionRowsOf } from './model/steps';
@@ -1015,11 +1017,7 @@ function Row({
             </Line>
           )}
           {saying.says === 'problem' &&
-            saying.lines.map((line) => (
-              <Line key={line} problem>
-                {line}
-              </Line>
-            ))}
+            saying.lines.map((said) => <Problem key={said.text} said={said} />)}
         </Flow>
         <span className="shrink-0 pl-3 text-xs text-muted">
           <Outcome call={call} result={result} />
@@ -1047,5 +1045,52 @@ function Row({
         </Popover>
       )}
     </Ground>
+  );
+}
+
+/** The label of each line that says more of a problem; a detail goes on from the line before it. */
+function partLabel(part: ProblemPart): string | null {
+  switch (part.kind) {
+    case 'case':
+      return 'At:';
+    case 'detail':
+      return null;
+    case 'polars':
+      return 'Polars:';
+    default:
+      return part satisfies never;
+  }
+}
+
+/** What one line that says more of a problem holds: the case's expression and its dtype, or words. */
+function PartText({ part }: { readonly part: ProblemPart }): React.JSX.Element {
+  if (part.kind !== 'case') return <>{part.text}</>;
+  return (
+    <>
+      <span className="font-mono text-ink">{part.text}</span>
+      {part.dtype !== null && <span className="font-mono text-dtype">{` (${part.dtype})`}</span>}
+    </>
+  );
+}
+
+/**
+ * One thing that is the matter with a step: what it is, as the prominent line, then quieter lines
+ * set in beneath it, each in the order a screen reader reads them: where it is and its dtype, the
+ * words of the case, and Polars' own error.
+ */
+function Problem({ said }: { readonly said: ProblemSaid }): React.JSX.Element {
+  return (
+    <>
+      <Line problem>{said.text}</Line>
+      {said.parts.length > 0 && (
+        <Notes>
+          {said.parts.map((part) => (
+            <Note key={part.kind} label={partLabel(part)}>
+              <PartText part={part} />
+            </Note>
+          ))}
+        </Notes>
+      )}
+    </>
   );
 }

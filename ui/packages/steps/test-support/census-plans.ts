@@ -566,7 +566,7 @@ function planReports(census: Census, found: Findings): void {
       continue;
     }
     const saying = saidOf(run);
-    if (saying.says === 'problem' && saying.lines.some((line) => line.trim() === '')) {
+    if (saying.says === 'problem' && saying.lines.some((line) => line.text.trim() === '')) {
       found.lacks(`${words}: a line with no words`);
     }
     const expectedWords =
@@ -635,7 +635,7 @@ function planReports(census: Census, found: Findings): void {
       throw error;
     }
     const saying = saidOf(run);
-    if (saying.says !== 'problem' || saying.lines.every((line) => line.trim() === '')) {
+    if (saying.says !== 'problem' || saying.lines.every((line) => line.text.trim() === '')) {
       found.lacks(`${words}: no words`);
     }
   }

@@ -50,6 +50,29 @@
 }
 
 /*
+ * Quiet lines beneath a line that says what is wrong: a label in a column of its own, so that what
+ * each line says starts in one place, set in as far as the wrapped words of the line above it, and
+ * wraps within its own column, however long a word of it is.
+ */
+.dg-notes {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 1ch;
+  padding-left: 3ch;
+  text-indent: 0;
+}
+
+.dg-note-label {
+  grid-column: 1;
+}
+
+.dg-note-text {
+  grid-column: 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/*
  * What a function that starts a chain is given, in a grid: the name of each named part in a
  * column of its own, so that the values start in one place, and the values of a list in the
  * column of the values, under one another. A column with no name in it has no width.

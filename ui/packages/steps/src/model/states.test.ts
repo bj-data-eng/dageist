@@ -197,6 +197,11 @@ function silent(states: readonly State[] = STATES): string[] {
   return states.filter((state) => sayingAt(state).says === 'nothing').map((state) => state.name);
 }
 
+/** What the editor says of a step in one line, with nothing beneath it. */
+function said(text: string): { readonly text: string; readonly parts: readonly [] } {
+  return { text, parts: [] };
+}
+
 describe('the states a step can be reported in', () => {
   it('hold every outcome, every cause of a refusal and every state of the rows the host can report', () => {
     // A variant the host adds to one of these fails to compile here, until a state holds it.
@@ -258,7 +263,7 @@ describe('what the editor says of a step in each state', () => {
       expect(saying.says, state.name).toBe('problem');
       if (saying.says !== 'problem') continue;
       for (const line of saying.lines) {
-        expect(line.trim().length, state.name).toBeGreaterThan(0);
+        expect(line.text.trim().length, state.name).toBeGreaterThan(0);
       }
     }
   });
@@ -287,8 +292,8 @@ describe('what the editor says of a step in each state', () => {
     const run = runOf(state);
     const prepared = prepareRun(named(run), run);
     expect(prepared.steps.map((step) => sayingOf(step))).toEqual([
-      { says: 'problem', lines: ['Could not be run on the sample rows: no rows'] },
-      { says: 'problem', lines: ['Not run on the sample rows: step 1 failed on them.'] },
+      { says: 'problem', lines: [said('Could not be run on the sample rows: no rows')] },
+      { says: 'problem', lines: [said('Not run on the sample rows: step 1 failed on them.')] },
     ]);
   });
 });
