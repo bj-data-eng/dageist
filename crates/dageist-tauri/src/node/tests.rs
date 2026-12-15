@@ -734,8 +734,8 @@ fn a_step_is_refused_for_what_is_not_connected_or_not_allowed_where_it_stands() 
             "kind": "notAllowed",
             "refusal": {
                 "source": { "by": "rule", "rule": "element-only-in-pivot-aggregate" },
-                "reason": "`polars.element` stands only in a pivot's aggregate",
-                "statement": "`polars.element` stands only in a pivot's aggregate",
+                "reason": "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.",
+                "statement": "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.",
                 "detail": null,
                 "polars": null
             }
