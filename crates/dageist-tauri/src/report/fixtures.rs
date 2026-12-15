@@ -50,8 +50,8 @@ pub(crate) fn variants() -> RunView {
         statement: None,
         detail: None,
     };
-    // A rule's refusal with each of its parts, as a reason of a rule never holds Polars' error
-    // beside dageist's words of the case yet.
+    // A rule's refusal with all three parts, so that the view's drawing of each is tested. No
+    // reason the engine gives holds all three yet, so the whole reason holds only the first two.
     let in_parts = |source: RefusalSourceView| RefusalView {
         source,
         reason: "the statement: the detail".to_owned(),
