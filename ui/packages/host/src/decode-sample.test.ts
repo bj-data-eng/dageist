@@ -26,13 +26,13 @@ describe('the identity of the core', () => {
 
   it('is refused where a field is missing, another kind, or one the contract lacks', () => {
     expect(refusal(decodeIdentity, { name: 'dageist' }).message).toBe(
-      '$: is missing the field "version"',
+      '$: is missing the key "version"',
     );
     expect(refusal(decodeIdentity, { name: 'dageist', version: 1 }).message).toBe(
       '$.version: must be a string, not a number',
     );
     expect(refusal(decodeIdentity, { name: 'dageist', version: '0.1.0', build: 3 }).message).toBe(
-      '$: has the field "build", which the contract lacks',
+      '$: has the key "build", which the contract lacks',
     );
   });
 });
@@ -70,36 +70,36 @@ describe('the shape of an opened table', () => {
     expect(decodeTable(empty)).toEqual(empty);
   });
 
-  it('is refused for a row count that is not a whole number from 0, and a malformed column', () => {
+  it('is refused for a row count that is not a non-negative integer, and a malformed column', () => {
     expect(refusal(decodeTable, replaced(windowFixture, ['rows'], -1)).message).toBe(
-      '$.rows: must be a whole number from 0, not -1',
+      '$.rows: must be a non-negative integer, not -1',
     );
     expect(refusal(decodeTable, replaced(windowFixture, ['rows'], '3')).message).toBe(
-      '$.rows: must be a whole number, not a string',
+      '$.rows: must be an integer, not a string',
     );
     expect(refusal(decodeTable, without(windowFixture, ['columns', 0], 'dataType')).message).toBe(
-      '$.columns[0]: is missing the field "dataType"',
+      '$.columns[0]: is missing the key "dataType"',
     );
     expect(refusal(decodeTable, without(windowFixture, ['columns', 0], 'numeric')).message).toBe(
-      '$.columns[0]: is missing the field "numeric"',
+      '$.columns[0]: is missing the key "numeric"',
     );
     expect(
       refusal(decodeTable, replaced(windowFixture, ['columns', 0, 'numeric'], 'no')).message,
-    ).toBe('$.columns[0].numeric: must be a boolean, not a string');
+    ).toBe('$.columns[0].numeric: must be a Boolean, not a string');
   });
 
   it('is refused where the figures are missing, another kind, or more than the contract has', () => {
     expect(refusal(decodeTable, without(windowFixture, [], 'figures')).message).toBe(
-      '$: is missing the field "figures"',
+      '$: is missing the key "figures"',
     );
     expect(refusal(decodeTable, without(windowFixture, ['figures'], 'opened')).message).toBe(
-      '$.figures: is missing the field "opened"',
+      '$.figures: is missing the key "opened"',
     );
     expect(refusal(decodeTable, replaced(windowFixture, ['figures', 'rows'], 46)).message).toBe(
       '$.figures.rows: must be a string, not a number',
     );
     expect(
       refusal(decodeTable, withField(windowFixture, ['figures'], 'closed', '1 ms')).message,
-    ).toBe('$.figures: has the field "closed", which the contract lacks');
+    ).toBe('$.figures: has the key "closed", which the contract lacks');
   });
 });

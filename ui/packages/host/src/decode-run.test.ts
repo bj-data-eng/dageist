@@ -256,10 +256,10 @@ describe('the arguments of a step that are at their default', () => {
 
   it('are refused where the field is missing or holds something that is not a place', () => {
     expect(refusal(without(report, ['steps', 0], 'atDefault')).message).toBe(
-      '$.steps[0]: is missing the field "atDefault"',
+      '$.steps[0]: is missing the key "atDefault"',
     );
     expect(refusal(replaced(report, ['steps', 2, 'atDefault', 0, 'stepIndex'], -1)).message).toBe(
-      '$.steps[2].atDefault[0].stepIndex: must be a whole number from 0, not -1',
+      '$.steps[2].atDefault[0].stepIndex: must be a non-negative integer, not -1',
     );
   });
 });
@@ -507,32 +507,32 @@ describe('a report that is not what the host sends', () => {
 
   it('is refused where a field has another kind', () => {
     expect(refusal(replaced(report, ['steps', 0, 'lazy'], 'yes')).message).toBe(
-      '$.steps[0].lazy: must be a boolean, not a string',
+      '$.steps[0].lazy: must be a Boolean, not a string',
     );
     expect(
       refusal(replaced(report, ['steps', 0, 'outcome', 'columns', 0, 'dtype'], null)).message,
     ).toBe('$.steps[0].outcome.columns[0].dtype: must be a string, not null');
-    expect(refusal([]).message).toBe('$: must be an object, not a list');
+    expect(refusal([]).message).toBe('$: must be an object, not an array');
   });
 
-  it('is refused where a position is not a whole number from zero', () => {
+  it('is refused where a position is not a non-negative integer', () => {
     expect(
       refusal(replaced(report, ['steps', 4, 'expressions', 0, 'place', 'path', 1, 'index'], -1))
         .message,
-    ).toBe('$.steps[4].expressions[0].place.path[1].index: must be a whole number from 0, not -1');
+    ).toBe('$.steps[4].expressions[0].place.path[1].index: must be a non-negative integer, not -1');
     expect(
       refusal(replaced(report, ['steps', 4, 'expressions', 0, 'place', 'stepIndex'], 1.5)).problem,
-    ).toBe('must be a whole number from 0, not 1.5');
+    ).toBe('must be a non-negative integer, not 1.5');
   });
 
   it('is refused where a field is missing or one the contract lacks is there', () => {
     expect(refusal(without(report, ['steps', 2, 'walk'], 'notKnown')).message).toBe(
-      '$.steps[2].walk: is missing the field "notKnown"',
+      '$.steps[2].walk: is missing the key "notKnown"',
     );
     expect(refusal(withField(report, ['steps', 2, 'walk'], 'cost', 1)).message).toBe(
-      '$.steps[2].walk: has the field "cost", which the contract lacks',
+      '$.steps[2].walk: has the key "cost", which the contract lacks',
     );
-    expect(refusal(without(report, [], 'source')).message).toBe('$: is missing the field "source"');
+    expect(refusal(without(report, [], 'source')).message).toBe('$: is missing the key "source"');
   });
 
   it('is refused where a rule, a context or a dtype resolution is not one the engine has', () => {
@@ -557,7 +557,7 @@ describe('a report that is not what the host sends', () => {
         `$.steps[1].walk.refusal.refusal.${part}: must be a string, not a number`,
       );
       expect(refusal(without(refused, refusalAt, part)).message).toBe(
-        `$.steps[1].walk.refusal.refusal: is missing the field "${part}"`,
+        `$.steps[1].walk.refusal.refusal: is missing the key "${part}"`,
       );
     }
     expect(refusal(replaced(refused, ['steps', 1, 'outcome', 'case'], 'pl.col')).message).toBe(
@@ -565,20 +565,20 @@ describe('a report that is not what the host sends', () => {
     );
     expect(
       refusal(replaced(refused, ['steps', 1, 'outcome', 'case', 'dtype'], ['String'])).message,
-    ).toBe('$.steps[1].outcome.case.dtype: must be a string, not a list');
+    ).toBe('$.steps[1].outcome.case.dtype: must be a string, not an array');
     expect(
       refusal(replaced(refused, ['steps', 1, 'walk', 'refusal', 'case', 'text'], null)).message,
     ).toBe('$.steps[1].walk.refusal.case.text: must be a string, not null');
     expect(refusal(without(refused, ['steps', 1, 'outcome'], 'case')).message).toBe(
-      '$.steps[1].outcome: is missing the field "case"',
+      '$.steps[1].outcome: is missing the key "case"',
     );
   });
 
   it('is refused where a field is one the contract lacks or is missing one it has', () => {
     expect(refusal(withField(report, [], 'status', 'run')).message).toBe(
-      '$: has the field "status", which the contract lacks',
+      '$: has the key "status", which the contract lacks',
     );
-    expect(refusal(without(report, [], 'source')).message).toBe('$: is missing the field "source"');
+    expect(refusal(without(report, [], 'source')).message).toBe('$: is missing the key "source"');
   });
 });
 
@@ -645,27 +645,27 @@ describe('the columns a step changed and how its rows were counted', () => {
       '$.steps[0].count.kind: must be one of "notCounted", "notReached", "counted", "failed", not "partial"',
     );
     expect(refusal(replaced(runOf(COUNTED), ['steps', 0, 'count', 'kept'], 'four')).message).toBe(
-      '$.steps[0].count.kept: must be a whole number, not a string',
+      '$.steps[0].count.kept: must be an integer, not a string',
     );
     expect(refusal(replaced(runOf(COUNTED), ['steps', 0, 'count', 'received'], -1)).message).toBe(
-      '$.steps[0].count.received: must be a whole number from 0, not -1',
+      '$.steps[0].count.received: must be a non-negative integer, not -1',
     );
     expect(
       refusal(without(runOf(COUNTED), ['steps', 0, 'count', 'first', 0, 'values'], 'more')).message,
-    ).toBe('$.steps[0].count.first[0].values: is missing the field "more"');
+    ).toBe('$.steps[0].count.first[0].values: is missing the key "more"');
     expect(
       refusal(withField(runOf({ kind: 'notCounted' }), ['steps', 0, 'count'], 'kept', 1)).message,
-    ).toBe('$.steps[0].count: has the field "kept", which the contract lacks');
+    ).toBe('$.steps[0].count: has the key "kept", which the contract lacks');
     expect(
       refusal(
         replaced(runOf({ kind: 'notReached', failed: 'date' }), ['steps', 0, 'count', 'failed'], 3),
       ).message,
     ).toBe('$.steps[0].count.failed: must be a string, not a number');
     expect(refusal(without(runOf(COUNTED), ['steps', 0], 'count')).message).toBe(
-      '$.steps[0]: is missing the field "count"',
+      '$.steps[0]: is missing the key "count"',
     );
     expect(refusal(without(runOf(COUNTED), ['steps', 0, 'outcome'], 'changes')).message).toBe(
-      '$.steps[0].outcome: is missing the field "changes"',
+      '$.steps[0].outcome: is missing the key "changes"',
     );
   });
 });

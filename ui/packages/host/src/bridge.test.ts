@@ -304,7 +304,7 @@ describe('the host that calls the bridge', () => {
     bridgeAnswers(() => new Response('<html></html>', { status: 200 }));
 
     await expect(bridgeHost().nodeInputs('00000000-0000-7000-8000-000000000006')).rejects.toThrow(
-      'node_inputs: the answer is not JSON',
+      'node_inputs: the response is not JSON',
     );
   });
 

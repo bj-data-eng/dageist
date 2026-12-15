@@ -199,35 +199,35 @@ describe('a document or an answer that is not what the host sends', () => {
       }),
     );
     expect(error.message).toBe(
-      '$.document.steps[0].call.arguments[0].value: is missing the field "shown"',
+      '$.document.steps[0].call.arguments[0].value: is missing the key "shown"',
     );
   });
 
   it('is refused where the revision is missing or is not a count', () => {
     expect(refusal(decodeDocumentState, without(state, [], 'revision')).message).toBe(
-      '$: is missing the field "revision"',
+      '$: is missing the key "revision"',
     );
     expect(refusal(decodeDocumentState, replaced(state, ['revision'], -1)).message).toBe(
-      '$.revision: must be a whole number from 0, not -1',
+      '$.revision: must be a non-negative integer, not -1',
     );
   });
 
   it('is refused where the graph revision is missing or is not a count', () => {
     expect(refusal(decodeDocumentState, without(state, [], 'graphRevision')).message).toBe(
-      '$: is missing the field "graphRevision"',
+      '$: is missing the key "graphRevision"',
     );
     expect(refusal(decodeDocumentState, replaced(state, ['graphRevision'], 'x')).path).toBe(
       '$.graphRevision',
     );
     expect(refusal(decodeEditAnswer, without(edited, [], 'graphRevision')).message).toBe(
-      '$: is missing the field "graphRevision"',
+      '$: is missing the key "graphRevision"',
     );
   });
 
   it('is refused where a step has no links, links that are no list, or a link that is no call', () => {
     const step = ['document', 'steps', 0];
     expect(refusal(decodeDocumentState, without(state, step, 'links')).message).toBe(
-      '$.document.steps[0]: is missing the field "links"',
+      '$.document.steps[0]: is missing the key "links"',
     );
     expect(refusal(decodeDocumentState, replaced(state, [...step, 'links'], 'sort')).path).toBe(
       '$.document.steps[0].links',
@@ -253,9 +253,9 @@ describe('a document or an answer that is not what the host sends', () => {
     expect(bad({ kind: 'wrongPlace', needs: 'bread', found: { kind: 'step' } }).path).toBe(
       '$.problem.needs',
     );
-    expect(bad({ kind: 'noStep' }).message).toBe('$.problem: is missing the field "steps"');
+    expect(bad({ kind: 'noStep' }).message).toBe('$.problem: is missing the key "steps"');
     expect(refusal(decodeEditAnswer, withField(refused, [], 'extra', 1)).message).toBe(
-      '$: has the field "extra", which the contract lacks',
+      '$: has the key "extra", which the contract lacks',
     );
   });
 });
