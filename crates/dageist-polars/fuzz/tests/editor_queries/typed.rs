@@ -1,6 +1,6 @@
-//! What a typed text reads as, against independent authorities: the grammar of
-//! a JSON number (RFC 8259), the formats Polars lists for reading a date and the
-//! units it lists for a duration, and Polars run on the same text.
+//! What a string typed into the editor is read as, against independent authorities: the grammar of
+//! a JSON number (RFC 8259), the formats Polars lists for reading a date and the units it lists for
+//! a duration, and Polars run on the same string.
 
 use super::local::read_typed;
 
@@ -49,8 +49,8 @@ fn a_date_reads_as_polars_reads_one_given_no_format_and_is_written_as_the_day() 
 #[test]
 fn text_that_is_no_date_to_polars_is_refused_with_its_reason() {
     let date = Typed::Value(ValueType::Date);
-    // A month that does not exist, a day that does not exist, a word, and a moment, which is a
-    // datetime and not a date.
+    // A month that does not exist, a day that does not exist, a word, and a `Datetime`, which is
+    // not a `Date`.
     for typed in [
         "2026-13-01",
         "2026-02-30",
@@ -68,8 +68,8 @@ fn text_that_is_no_date_to_polars_is_refused_with_its_reason() {
 
 #[test]
 fn a_date_is_read_as_polars_reads_it_when_it_runs_a_string() {
-    // The same texts given to `str.to_date` as a column run by Polars: it reads exactly those
-    // that the typed text is read as.
+    // The same strings given to `str.to_date` as a column executed by Polars: it parses exactly
+    // those that the typed string is read as.
     let options = || StrptimeOptions::default();
     for typed in [
         "2026-03-10",
@@ -132,8 +132,8 @@ fn an_amount_too_large_for_polars_to_hold_is_no_duration_and_does_not_stop_the_e
 
 #[test]
 fn a_duration_is_read_as_polars_reads_the_text_given_to_offset_by() {
-    // The texts a person types as a duration, given to `dt.offset_by` as a literal and run on a
-    // timestamp: Polars accepts those that are read as durations and refuses the rest.
+    // The strings a person types as a duration, given to `dt.offset_by` as a literal and executed
+    // on a timestamp: Polars accepts those that are read as durations and refuses the rest.
     for typed in [
         "1d", "2d12h", "1mo", "-1y", "1w", "15m", "1", "1x", "1.5d", "1d 2h", "abc",
     ] {

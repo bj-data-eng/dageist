@@ -34,8 +34,8 @@ fn result_of(verdict: &Verdict) -> Option<String> {
         .map(ToString::to_string)
 }
 
-/// Whether Polars refuses the join on `key` when it works out the schema of the join, with every
-/// other part as the sample has it: `key` is cast to the dtype of the other table's key.
+/// Whether Polars refuses the join on `key` at the schema resolution of the join, with every other
+/// part as the sample has it: `key` is cast to the dtype of the other table's key.
 fn refuses_a_join_on(key: Expr) -> bool {
     let frames = Frames::new(
         Representative::Int64,
@@ -174,7 +174,7 @@ fn a_cast_gives_the_dtype_it_is_given_and_is_strict_unless_it_is_not_or_wraps() 
             &Chosen::default().with_options(options),
         )
     };
-    // Text that is a duration converts to no number, and Polars refuses it as a strict cast.
+    // A string that is a duration casts to no number, and Polars refuses it as a strict cast.
     let strict = cast(Representative::String, &[("dtype", "UInt64")]);
     assert_eq!(
         strict.refusal().map(|refusal| refusal.source()),
@@ -208,7 +208,7 @@ fn a_cast_gives_the_dtype_it_is_given_and_is_strict_unless_it_is_not_or_wraps() 
         ),
         Seen::Ran(DataType::UInt64)
     );
-    // A cast to a dtype that Polars gives nothing to cast to is refused, whatever the options.
+    // A cast to a dtype that Polars cannot cast to is refused, whatever the options.
     let list = cast(
         Representative::Int64,
         &[("dtype", "List(Int64)"), ("strict", "false")],
@@ -324,10 +324,10 @@ fn the_tests_of_repetition_give_a_value_for_each_row_and_are_not_elementwise() {
 
 #[test]
 fn an_array_may_be_replaced_by_an_array_given_what_replaces_it_that_polars_meets_it_with() {
-    // What an array is replaced by cannot be another array beside a default, which Polars finds
-    // no dtype for, so the dtype of what is replaced is not refused for that: with whole numbers
-    // for what replaces it and for the default, Polars allows an array for it, and the tables,
-    // which ask each dtype apart, say so.
+    // What an array is replaced by cannot be another array beside a default, which Polars finds no
+    // dtype for, so the dtype of what is replaced is not refused for that: with integers for what
+    // replaces it and for the default, Polars allows an array for it, and the tables, which ask
+    // each dtype apart, say so.
     assert_eq!(
         selected(
             Representative::Array(Inner::Int64),
@@ -365,7 +365,7 @@ fn a_strict_replacement_converts_what_replaces_leniently_beside_a_default_and_st
         );
         selected(Representative::String, Representative::String, values)
     };
-    // Text that is a duration reads as no number: Polars gives a null for it beside a default,
+    // A string that is a duration casts to no number: Polars gives a null for it beside a default,
     // as a cast that is not strict does, and refuses it without one.
     assert_eq!(replace(true), Seen::Ran(DataType::UInt16));
     assert_eq!(replace(false), Seen::Refused(Stage::Rows));
