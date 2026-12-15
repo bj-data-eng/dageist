@@ -543,7 +543,7 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
         // The engine words a duration it refuses with Polars' own reason after its own statement.
         Source::Rule(rule) if *rule == DURATION_RULE => {
             let said = probe
-                .split_once(" is not a duration: ")
+                .split_once(" is not a valid duration string: ")
                 .map_or(probe, |(_, said)| said);
             let said = said.split("\n\n").next().unwrap_or(said);
             !said.is_empty() && tables.ends_with(said)
@@ -2927,12 +2927,12 @@ mod tests {
         assert!(same_reason(
             &duration,
             length,
-            "window_size is not a duration: `window_size` must be strictly positive"
+            "`window_size` is not a valid duration string: `window_size` must be strictly positive"
         ));
         assert!(!same_reason(
             &duration,
             length,
-            "window_size is not a duration: expected leading integer in the duration string, found 'x'"
+            "`window_size` is not a valid duration string: expected leading integer in the duration string, found 'x'"
         ));
         let key = Source::Rule("rolling-key-matches-the-values");
         assert!(same_reason(

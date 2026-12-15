@@ -666,13 +666,13 @@ fn refused_for_the_same_reason(refused: &Refused, refusal: &Refusal) -> bool {
         // The engine words a duration it refuses with Polars' own reason after its own statement.
         // Polars says which of the two dtypes it cut, which is the one it holds the moments as.
         Source::Rule(rule) if *rule == DURATION_RULE => {
-            let said = said_after(&refusal.reason, " is not a duration: ");
+            let said = said_after(&refusal.reason, " is not a valid duration string: ");
             let alike = |text: &str| text.replace("a Datetime", "a Date");
             alike(tables).ends_with(&alike(said))
         }
         // The engine words a time zone it refuses with Polars' own reason after its own statement.
         Source::Rule(rule) if *rule == TIME_ZONE_RULE => {
-            tables.ends_with(said_after(&refusal.reason, " is not a time zone: "))
+            tables.ends_with(said_after(&refusal.reason, " is not a valid time zone: "))
         }
         Source::Rule(rule) => match polars_words(rule) {
             [] => same_reason(&refused.source, tables, &refusal.reason),

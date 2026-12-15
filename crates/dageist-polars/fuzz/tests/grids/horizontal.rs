@@ -1087,7 +1087,7 @@ fn known() -> Vec<Known<Kind>> {
                  compute error, \"cannot return empty fold because the number of output rows is \
                  unknown\", in Python and through the engine); the walk allows it (#259)",
             )
-            .saying("exprs must be given"),
+            .saying("Required parameter `exprs` is not set"),
         ]
         .map(Known::shared),
     );

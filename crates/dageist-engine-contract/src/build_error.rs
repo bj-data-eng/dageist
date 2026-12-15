@@ -93,48 +93,53 @@ pub enum BuildError {
 impl std::fmt::Display for BuildError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Missing { parameter } => write!(formatter, "{parameter} must be given"),
+            Self::Missing { parameter } => {
+                write!(formatter, "Required parameter `{parameter}` is not set")
+            }
             Self::WrongKind {
                 parameter,
                 expected,
                 found,
-            } => write!(formatter, "{parameter} takes {expected}, not {found}"),
+            } => write!(formatter, "`{parameter}` takes {expected}, not {found}"),
             Self::UnknownChoice { parameter, word } => {
-                write!(formatter, "{parameter} has no choice {word:?}")
+                write!(formatter, "`{parameter}` has no option {word:?}")
             }
             Self::UnknownParameter { parameter } => {
-                write!(formatter, "there is no parameter {parameter}")
+                write!(formatter, "Unknown parameter `{parameter}`")
             }
             Self::Repeated { parameter } => {
-                write!(formatter, "{parameter} was given more than once")
+                write!(formatter, "`{parameter}` is given more than once")
             }
             Self::OutOfRange {
                 parameter,
                 expected,
-            } => write!(formatter, "{parameter} takes {expected}"),
+            } => write!(formatter, "`{parameter}` takes {expected}"),
             Self::OutOfOrder { expected, found } => {
                 write!(
                     formatter,
-                    "this needs a {expected} before it, not a {found}"
+                    "the method must follow `{expected}`, not `{found}`"
                 )
             }
             Self::NotAPattern { parameter, error } => {
                 write!(
                     formatter,
-                    "{parameter} is not a valid regular expression: {error}"
+                    "`{parameter}` is not a valid regular expression: {error}"
                 )
             }
             Self::NotATimeZone { parameter, error } => {
-                write!(formatter, "{parameter} is not a time zone: {error}")
+                write!(formatter, "`{parameter}` is not a valid time zone: {error}")
             }
             Self::NotADuration { parameter, error } => {
-                write!(formatter, "{parameter} is not a duration: {error}")
+                write!(
+                    formatter,
+                    "`{parameter}` is not a valid duration string: {error}"
+                )
             }
             Self::NanosecondMoment(reason) => formatter.write_str(reason),
             Self::OverLimit {
                 parameter,
                 exceeded,
-            } => write!(formatter, "{parameter} {exceeded}"),
+            } => write!(formatter, "`{parameter}` {exceeded}"),
             Self::Rejected(error) => write!(formatter, "{error}"),
         }
     }
