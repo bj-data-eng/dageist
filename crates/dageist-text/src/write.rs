@@ -76,8 +76,9 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
     Ok(print(&Expr::chain(Expr::name(FRAME), links)))
 }
 
-/// One expression as text on one line, as [`write`] writes it inside a document: a number, `True`
-/// or `False` that is `pl.lit` of it alone bare, and otherwise what it begins with and its methods.
+/// One expression as text on one line, as [`write`] writes it inside a document: an integer or
+/// float literal, `True` or `False` that is `pl.lit` of it alone is written bare, and otherwise
+/// what it begins with and its methods.
 /// `place` is where the document holds it, which an error names. [`write`] breaks an expression too
 /// long for its line across lines; this writes it on one, whatever its length.
 ///
