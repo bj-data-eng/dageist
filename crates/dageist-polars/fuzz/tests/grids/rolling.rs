@@ -1073,11 +1073,11 @@ fn every_length_of_a_window_is_what_polars_says_of_a_key_of_every_class() {
 }
 
 #[test]
-fn a_rolling_method_is_what_polars_says_in_every_place() {
+fn a_rolling_method_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 109_000);
 }
 
 #[test]
-fn a_rolling_method_of_a_key_is_what_polars_says_in_every_place() {
+fn a_rolling_method_of_a_key_is_what_polars_says_in_every_context() {
     by_places_grid().assert_agree(&known(), 89_000);
 }

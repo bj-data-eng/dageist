@@ -1468,12 +1468,12 @@ fn a_strict_replacement_of_every_shape_is_what_polars_says_in_a_select() {
 }
 
 #[test]
-fn a_replacement_is_what_polars_says_in_every_place() {
+fn a_replacement_is_what_polars_says_in_every_context() {
     scenic_grid("replace-places", false).assert_agree(&known(), 299_394);
 }
 
 #[test]
-fn a_strict_replacement_is_what_polars_says_in_every_place() {
+fn a_strict_replacement_is_what_polars_says_in_every_context() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
     scenic_grid("replace-strict-places", true).assert_agree(&known, 299_394);
@@ -1529,7 +1529,7 @@ fn a_column_of_every_class_given_to_a_strict_replacement_is_what_polars_says() {
 }
 
 #[test]
-fn a_strict_replacement_converted_to_each_dtype_is_what_polars_says() {
+fn a_strict_replacement_cast_to_each_dtype_is_what_polars_says() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
     return_dtype_grid("replace-strict-return-dtypes").assert_agree(&known, 87_120);

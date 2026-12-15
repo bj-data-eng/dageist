@@ -253,9 +253,9 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_place() {
+fn a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_context() {
     const TEST: &str =
-        "repeat_count::a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_place";
+        "repeat_count::a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_context";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("repeat-count")

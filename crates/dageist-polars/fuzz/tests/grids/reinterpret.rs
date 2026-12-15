@@ -1168,12 +1168,12 @@ fn every_form_of_reinterpret_is_what_python_and_polars_say() {
 }
 
 #[test]
-fn reinterpret_is_what_polars_says_in_every_place() {
+fn reinterpret_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known_of_the_places(), 8_940);
 }
 
 #[test]
-fn a_number_typed_without_a_dtype_is_what_polars_says_before_reinterpret() {
+fn a_literal_without_an_explicit_dtype_is_what_polars_says_before_reinterpret() {
     numbers_grid().assert_agree(&known_of_the_numbers(), 82_296);
 }
 
