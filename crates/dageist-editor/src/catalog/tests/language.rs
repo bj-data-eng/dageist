@@ -600,9 +600,12 @@ enum Part {
     /// The methods of the `dt`, `list`, `arr` and `struct` namespaces, and of any other `Expr`
     /// namespace (#479).
     NamespaceMethods,
+    /// The functions of `polars` and the classes of the `when`-`then`-`otherwise` expression:
+    /// `When`, `Then`, `ChainedWhen` and `ChainedThen` (#480).
+    Functions,
 }
 
-/// The part that holds an entry, or `None` while its part's hints are not yet held.
+/// The part that holds an entry, or `None` for an entry of an owner no part holds.
 fn part(entry: &Entry) -> Option<Part> {
     let (owner, method) = entry.id().as_str().split_once('.').expect("an owner");
     if owner.ends_with("Frame") || owner.ends_with("GroupBy") {
@@ -618,6 +621,7 @@ fn part(entry: &Entry) -> Option<Part> {
             Some(Part::StringAndNameMethods)
         }
         ("Expr", true, _) => Some(Part::NamespaceMethods),
+        ("polars" | "When" | "Then" | "ChainedWhen" | "ChainedThen", _, _) => Some(Part::Functions),
         _ => None,
     }
 }
@@ -772,4 +776,22 @@ fn the_hints_of_the_dt_list_arr_and_struct_methods_are_in_standard_terms() {
         hints_out_of_standard_terms(english(), Part::NamespaceMethods),
         Vec::<String>::new()
     );
+}
+
+#[test]
+fn the_hints_of_the_polars_functions_and_of_when_then_and_otherwise_are_in_standard_terms() {
+    assert_eq!(
+        hints_out_of_standard_terms(english(), Part::Functions),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn every_entry_is_in_a_part_whose_hints_are_held() {
+    let outside: Vec<&str> = entries()
+        .iter()
+        .filter(|entry| part(entry).is_none())
+        .map(|entry| entry.id().as_str())
+        .collect();
+    assert_eq!(outside, Vec::<&str>::new());
 }
