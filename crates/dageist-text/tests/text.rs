@@ -30,12 +30,12 @@ const PREVIOUS_ORDER: &str = "lf.with_columns(
 ";
 
 #[test]
-fn a_document_the_editor_made_writes_as_the_polars_chain_it_is() {
+fn a_document_the_editor_made_writes_as_the_polars_calls_it_is() {
     assert_eq!(write(&previous_order()).expect("written"), PREVIOUS_ORDER);
 }
 
 #[test]
-fn the_polars_chain_reads_as_the_document_the_editor_made() {
+fn the_polars_calls_read_as_the_document_the_editor_made() {
     assert_eq!(
         read(PREVIOUS_ORDER, TimeZonePolicy::Validate).expect("read"),
         previous_order()
@@ -102,7 +102,7 @@ fn a_name_that_is_no_bare_word_is_written_as_a_string() {
 }
 
 #[test]
-fn an_input_named_as_the_text_names_something_else_is_not_written() {
+fn an_input_named_by_no_free_python_identifier_is_not_written() {
     let document = read("lf.filter(limit)", TimeZonePolicy::Validate).expect("read");
     assert!(matches!(
         document.steps()[0].call().argument("predicates"),
@@ -375,7 +375,7 @@ fn what_is_no_expression_where_one_goes_is_refused_there() {
 }
 
 #[test]
-fn a_text_that_is_no_chain_of_steps_on_lf_is_refused() {
+fn source_that_is_no_sequence_of_steps_on_lf_is_refused() {
     refused(
         "df.head()",
         (1, 1, 3),
@@ -483,7 +483,7 @@ fn pairs_before_expressions(key: &str) -> Document {
 }
 
 #[test]
-fn expressions_after_pairs_by_name_keep_their_place() {
+fn expressions_after_pairs_by_name_keep_their_position() {
     let document = pairs_before_expressions("total");
     let text = write(&document).expect("written");
     assert_eq!(
@@ -548,7 +548,7 @@ fn pairs_whose_names_repeat_are_written_as_a_dict() {
 }
 
 #[test]
-fn a_list_typed_in_is_written_as_the_list_python_takes_and_read_back_as_the_same_document() {
+fn a_list_literal_is_written_as_the_list_python_takes_and_read_back_as_the_same_document() {
     for text in [
         "lf.with_columns(pl.col(\"a\").is_in(pl.lit([1, 2, 3])))\n",
         "lf.with_columns(pl.col(\"a\").is_in(pl.lit([\"x\", \"y\", None])))\n",
@@ -572,7 +572,7 @@ fn a_list_typed_in_is_written_as_the_list_python_takes_and_read_back_as_the_same
 }
 
 #[test]
-fn what_lit_cannot_hold_is_refused_with_the_kinds_it_takes_a_list_of_them_among_them() {
+fn what_lit_cannot_hold_is_refused_with_the_dtypes_it_takes_a_list_of_them_among_them() {
     let error = read(
         "lf.with_columns(pl.lit(pl.col(\"a\")))",
         TimeZonePolicy::Validate,
@@ -618,7 +618,7 @@ fn the_methods_that_take_another_list_are_written_as_python_takes_them_and_read_
 }
 
 #[test]
-fn a_list_of_plain_values_given_to_a_method_that_takes_another_list_is_the_list_typed_in_python_reads()
+fn a_list_of_plain_values_given_to_a_method_that_takes_another_list_is_the_list_literal_python_reads()
  {
     // Python takes `[1, 2]` given where it takes another list or the indices to gather as the list
     // literal that `pl.lit([1, 2])` is, one value, and not as two integer expressions.
@@ -677,7 +677,7 @@ fn a_list_given_to_concat_that_holds_an_expression_is_still_several_values() {
 }
 
 #[test]
-fn a_list_of_texts_given_to_concat_is_refused_and_never_read_as_a_list_typed_in() {
+fn a_list_of_strings_given_to_concat_is_refused_and_never_read_as_a_list_literal() {
     // Python reads a list whose first item is a string as columns to concatenate, and only a list
     // of other plain values as one more list. The reader takes no string as a column name, so it
     // refuses `["b", "c"]` as a string where an expression goes, and does not read it as a list
@@ -775,7 +775,7 @@ fn a_frame_aggregate_given_its_options_is_written_and_read_as_python_takes_them(
 /// `bottom_k`, `top_k_by` and `bottom_k_by`, and `arg_sort_by`, which gives the indices of the
 /// sorted rows, and read back as the document they were written from.
 #[test]
-fn lists_of_keys_and_flags_are_written_and_read_as_python_takes_them() {
+fn lists_of_keys_and_booleans_are_written_and_read_as_python_takes_them() {
     for text in [
         "lf.top_k(2, by=[pl.col(\"a\"), pl.col(\"b\")], reverse=[True, False])\n",
         "lf.bottom_k(2, by=pl.col(\"a\"), reverse=True)\n",
@@ -799,7 +799,7 @@ fn lists_of_keys_and_flags_are_written_and_read_as_python_takes_them() {
 /// A list of Booleans is read as the list it is, whatever its length: the walk, and not the
 /// reader, refuses a list that is not one Boolean for each key.
 #[test]
-fn a_list_of_flags_of_another_length_is_read_and_left_to_the_walk() {
+fn a_list_of_booleans_of_another_length_is_read_and_left_to_the_walk() {
     let text = "lf.top_k(2, by=[pl.col(\"a\"), pl.col(\"b\")], reverse=[True])\n";
     let document = read(text, TimeZonePolicy::Validate).expect("read");
     assert_eq!(write(&document).expect("written"), text);
@@ -930,7 +930,7 @@ fn the_steps_that_remove_gather_and_run_in_order_are_written_as_python_takes_the
 /// Python makes `Series("", indices, dtype=Int64)` of any list, so a list that holds a null is
 /// valid there; a document holds no null among the integers of a list, and the reader refuses it.
 #[test]
-fn a_list_of_anything_but_whole_numbers_given_to_gather_is_refused_at_the_item() {
+fn a_list_of_anything_but_integers_given_to_gather_is_refused_at_the_item() {
     for (text, end, words) in [
         (
             "lf.gather([0.5, 1])",
@@ -1053,7 +1053,7 @@ fn the_methods_of_name_that_take_a_python_function_are_refused_with_their_reason
 /// indices of `nth` with `strict` by its keyword where it is given; each is read back as the
 /// document it was written from.
 #[test]
-fn the_starts_that_name_a_column_or_read_it_by_place_are_written_as_python_calls_them_and_read_back()
+fn the_functions_that_name_a_column_or_select_it_by_index_are_written_as_python_calls_them_and_read_back()
  {
     for text in [
         "lf.select(pl.row_index())\n",
