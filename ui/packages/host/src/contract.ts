@@ -155,7 +155,7 @@ export type ShapeView =
  * What a parameter holds when it is not given, mirroring `DefaultView` in
  * crates/dageist-tauri/src/catalogue.rs. `none` is Python's `None`: unset,
  * which leaves the choice to Polars. `empty` is an empty `*` or `**`
- * parameter. `other` is a default the engine does not read as a value.
+ * parameter. `other` is a default the engine does not parse as a value.
  */
 export type DefaultView =
   | { readonly kind: 'required' }
@@ -1056,7 +1056,7 @@ export type ArgumentView =
 
 /**
  * One step of the document: its name, and the call it makes. A step that groups makes `group_by`
- * and holds the calls on the group by that follow it as its links, as an expression holds its
+ * and holds the calls on the group by that follow it as its `links`, as an expression holds its
  * methods: at most one `having`, then the call that finishes the grouping. A step that does not
  * group has none. A location in one of those calls begins with a `link` segment.
  */

@@ -224,7 +224,7 @@ describe('a document or an answer that is not what the host sends', () => {
     );
   });
 
-  it('is refused where a step has no links, links that are no list, or a link that is no call', () => {
+  it('is refused where a step has no `links`, `links` that are no list, or an item of them that is no call', () => {
     const step = ['document', 'steps', 0];
     expect(refusal(decodeDocumentState, without(state, step, 'links')).message).toBe(
       '$.document.steps[0]: is missing the key "links"',

@@ -182,8 +182,8 @@ describe('the report of running the document-timing steps', () => {
   });
 
   it('asks the tables about every step of the sample, so none says it could not be asked', () => {
-    // A numeric literal written without a dtype, as `shift(1)` and `otherwise 0` hold, is asked as
-    // the dtype Polars gives it, and a connected input as a literal of its dtype.
+    // A numeric literal without an explicit dtype, as `shift(1)` and `otherwise 0` hold, is asked
+    // as the dtype Polars gives it, and a connected input as a literal of its dtype.
     for (const step of run.steps) {
       expect(step.walk.notKnown, step.id).toBeNull();
     }
@@ -472,7 +472,7 @@ describe('the report built by hand for the variants no document gives together',
     expect(refusedCause('polars')).toEqual({ kind: 'polars', reason: 'the reason' });
   });
 
-  it('reads the case of a refusal, with or without a dtype, and none at the step itself', () => {
+  it('reads the case of a refusal, whether or not it has a dtype, and none at the step itself', () => {
     const caseOf = (id: string): unknown => {
       const outcome = stepNamed(run, id).outcome;
       return outcome.status === 'refused' ? outcome.case : undefined;
