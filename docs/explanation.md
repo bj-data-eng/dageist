@@ -337,7 +337,7 @@ behaves differently in dageist than in the release:
    without debug assertions keeps the crate's defaults, as the release does.
 2. **The SQL resolver.** A plan written in SQL is resolved when it is collected,
    by a resolver that must be registered. Polars registers it itself only when a
-   SQL context is built in the process, and a plan read from text or built
+   SQL context is built in the process, and a plan parsed from a string or built
    elsewhere has none.
 3. **Unknown extension types.** What Polars does with an extension type that
    nothing registered when it reads one. It loads a generic extension type, or,
@@ -634,8 +634,9 @@ constants in the contract that a test compares with the host's own list of
 the engine's variants, so a variant the engine adds fails a test. The same
 holds for the functions that prepare decoded data for display. Drawing is React
 that only consumes prepared values, and it has no tests while the design
-changes. What the step editor can do with a piece is not drawing: it is decided
-in pure functions of the steps package's `model/`, and the components call them
+changes. What the step editor can do with a part of an expression is not
+drawing: it is decided in pure functions of the steps package's `model/`, and
+the components call them
 and draw the answer, as [What The Editor Cannot Express](#what-the-editor-cannot-express)
 says.
 
@@ -1766,8 +1767,9 @@ list literal of `polars.lit` with the dtype `List(Date)`, or an expression of th
 dates and refuses an expression of any other dtype, whatever the rows, at schema resolution, which
 `holidays-are-a-list-of-dates` holds for each class of dtype, a numeric literal without an explicit dtype and a nested
 dtype the tables do not read, beside a receiver of any dtype. The receiver is a `Date` or a `Datetime`, `n` is an
-integer of 32 or 64 bits, signed or not, and the two ends of a count are dates. A start that is no business day under
-`roll` as `raise`, and a null among the holidays, are refused at execution, which the data decide, so the grids hold
+integer of 32 or 64 bits, signed or not, and the two ends of a count are dates. A `start` that is no business day
+under `roll` as `raise`, and a null among the holidays, are refused at execution, which the data decide, so the grids
+hold
 them as `Known` lines of the rows; the line of the start is one the grids of every method share. The count is an `Int32`
 for each row, whatever it is given, so a key made of one is judged as the number it is.
 
@@ -3385,9 +3387,10 @@ The census holds:
   kinds of value and 11 needs a location can name.
 
 The test decodes the census with the host package's decoders, and for each variant
-asks the model's functions whether the editor has a plan for it. Each start must
-be one the grid test runs. Each kind and form of parameter, and each kind of
-option, must get a control from `model/controls.ts`. Each class, shape and kind
+asks the model's functions whether the editor has a plan for it. Each first call
+must be one the grid test runs. Each kind and form of parameter, and each kind
+of option, must get a control from `model/controls.ts`. Each class, shape and
+kind
 of location must be a location of the grid. Each cause, source, stage, rule,
 outcome and state must have words from `model/report.ts`, built into a report
 the host's decoders read, so that a word the decoders do not know fails there.
@@ -3509,7 +3512,7 @@ has made, and a reason that quotes one, as the plan of a failure on the rows doe
 differ with what else the process has run, so the writer sets that number to 0.
 
 The documents run on one node, which is not the timing corpus's, whose five
-columns reach few of the places the engine allows an entry at: a table with a column
+columns reach few of the locations the engine allows an entry at: a table with a column
 of each of the 67 classes of dtype, named for its class, of three rows of nulls; a second
 table of the same for a join's right keys; the table that gives a pivot its columns; a
 connected value, `limit`, and a connected list, `names`. A report lists the columns of the
@@ -3522,8 +3525,9 @@ host, because the engine's public API hands none out; it adds no feature to the 
 hold them against the engine's tables, the catalogue and the census, which the planning
 does not read:
 
-- every method the engine allows after a shape of value at some place is held after that
-  shape, where the walk allows it; one pair is declared as not held, `is_in` after a
+- every method the engine allows after a shape of value at some location is held after
+  that shape, where the walk allows it; one pair is declared as not held, `is_in` after
+  a
   count of values, whose one argument that meets a count is a collection imploded, which the corpus does not give;
 - every top-level function and every part of a condition is held where the engine
   allows it;
@@ -3588,8 +3592,8 @@ pairs has no control, and the document that holds it is named; an argument of a 
 does not draw and a step that says nothing fail with the part named; and a gap declared for a
 step the editor adds is stale.
 
-**How the three tests fit.** The grid test is the breadth of places: every entry at every one
-of 45 contexts and 206 kinds of what comes before, and every first call that leads there,
+**How the three tests fit.** The grid test is the breadth of locations: every entry at every
+one of 45 contexts and 206 kinds of what comes before, and every first call that leads there,
 with no document. The census is the breadth of kinds: every variant of a type the host or the
 engine has, with the words each is shown with. The corpus is the depth: the parts together,
 in documents the engine made and reports it gave, so that a part the grid and the census
