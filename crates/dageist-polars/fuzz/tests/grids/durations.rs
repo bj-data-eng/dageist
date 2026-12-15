@@ -24,7 +24,7 @@ use polars::prelude::{
 use super::support;
 
 /// The words the engine refuses a duration that Polars cannot hold with.
-const TOO_LARGE: &str = "the duration is too large for Polars to hold";
+const TOO_LARGE: &str = "the duration is out of bounds for a `Duration`";
 
 /// A moment Polars reads a duration of.
 #[derive(Clone)]

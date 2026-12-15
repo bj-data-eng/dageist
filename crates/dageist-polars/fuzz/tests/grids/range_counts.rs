@@ -115,7 +115,7 @@ struct Interval {
 }
 
 /// The words the engine refuses an interval that Polars cannot hold with.
-const TOO_LARGE: &str = "the duration is too large for Polars to hold";
+const TOO_LARGE: &str = "the duration is out of bounds for a `Duration`";
 
 #[derive(Default)]
 struct Point {
