@@ -67,7 +67,10 @@ const ADDABLE: ReadonlyArray<readonly [NodeKind, string, string]> = [
 /** How far right of the box it follows a new box stands. */
 const FOLLOWING_X = 420;
 
-/** Returns the boxes of `graph`, each standing at `places`, with `kept` boxes' places and sizes kept. */
+/**
+ * Returns the boxes of `graph`, each standing at `places`, with `kept` boxes' positions and sizes
+ * kept.
+ */
 function boxesOf(
   graph: CanvasGraph,
   places: ReadonlyMap<string, Place>,
@@ -85,7 +88,7 @@ function boxesOf(
   });
 }
 
-/** Returns a wire for each reference, each on a lane of its own by its place among the wires. */
+/** Returns a wire for each reference, each on a lane of its own by its index among the wires. */
 function wiresOf(graph: CanvasGraph): Wire[] {
   return graph.wires.map((wire, lane) => ({
     id: wire.id,
@@ -274,7 +277,7 @@ function Flow({
       (id) => next.find((box) => box.id === id)?.measured?.height ?? guess(graph, id),
     );
     show(next.map((box) => ({ ...box, position: places.get(box.id) ?? box.position })));
-    // The new places reach React Flow's store on the next frame.
+    // The new positions reach React Flow's store on the next frame.
     requestAnimationFrame(() => {
       void fitView({ padding: FIT_PADDING });
     });

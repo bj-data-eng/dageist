@@ -136,7 +136,7 @@ describe('a dragged connection', () => {
     });
   });
 
-  it('is nothing while either end is missing', () => {
+  it('is `null` while either end is missing', () => {
     expect(
       connectEdit(graph, { source: null, sourcePin: null, target: DOCUMENTS, targetPin: 'start' }),
     ).toBeNull();

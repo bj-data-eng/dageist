@@ -137,7 +137,7 @@ function direct(request: RouteRequest): Point[] {
   return lanePath(request.from, request.to, request.laneX);
 }
 
-/** A point of the search, by its place on the grid and the way the wire came into it. */
+/** A point of the search, by its column and row on the grid and the way the wire came into it. */
 interface State {
   readonly column: number;
   readonly row: number;
