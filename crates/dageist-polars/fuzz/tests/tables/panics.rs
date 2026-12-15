@@ -94,7 +94,7 @@ fn probe_a_combination_that_polars_panics_on() {
 }
 
 #[test]
-fn polars_panics_where_the_rows_run_on_each_combination_the_rule_names() {
+fn polars_panics_at_execution_on_each_combination_the_rule_names() {
     let mut not_panicking = Vec::new();
     for (entry, class) in panicking() {
         let status = Command::new(std::env::current_exe().expect("the test program"))
