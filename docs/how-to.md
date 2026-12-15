@@ -105,7 +105,7 @@ Windows, because the host sets `windows_subsystem = "windows"` for releases.
 
 ## Work On The View In The Application Window
 
-What only the application window has, such as its title bar, the place of its
+What only the application window has, such as its title bar, the position of its
 window controls and the browser keys it turns off, is seen in the window
 itself. A debug build can load the view from the development server rather
 than from `ui/dist`, so the window updates as files under `ui/` change, as the
@@ -164,7 +164,7 @@ cargo clippy --offline --locked -p dageist-tauri --all-targets --no-deps -- -F u
 The tests prove the `core_identity` command returns the core's identity and
 serializes it in the shape the view expects. They also prove that opening the
 sample table generates it only when it is missing and reports its figures as
-text, and that `table_block` answers through Tauri's IPC layer with a
+strings, and that `table_block` answers through Tauri's IPC layer with a
 [frame](reference.md#the-block-frame) of row numbers, a report and Arrow bytes,
 for a working window and for a stored result, or with a message. They also
 prove how a count, a size and a time are written. They prove that asking twice for
@@ -180,12 +180,12 @@ the timing corpus (`crates/dageist-test-support/corpus/timing`):
 `node_inputs` gives the table the steps start from and each other input with
 its columns or dtype; `node_document` gives the document the
 host holds, its revision and the report of each step, whether valid, refused at
-the link Polars names, incomplete, or not run behind a refused one, with the
-dtype after each link and what the tables of allowed combinations say of each
+the method Polars names, incomplete, or not run behind a refused one, with the
+dtype after each method and what the tables of allowed combinations say of each
 call; `edit_document` makes each of the engine's edits, answers with the edited
-document at its next revision or with the engine's refusal as a kind and its
-words, and fails as `stale` for a revision that is not the current one;
-`rows_after_step` gives the rows after a step of a revision as text, a null as
+document at its next revision or with the engine's refusal as a `problem` and its
+message, and fails as `stale` for a revision that is not the current one;
+`rows_after_step` gives the rows after a step of a revision as strings, a null as
 `null`, and rejects a limit above 1,000 rows, a step that is not in the document,
 a step that was not run and a stale revision. Every expected value is written by
 hand from the sample's seven rows. The tests also prove that the snapshots in
@@ -351,8 +351,9 @@ fails and names the file that differs. Nineteen files in
 `typed-list-unread.json` and `typed-sample-values.json` from `read_typed`,
 `options.json` from `option_offers`, `step-starts.json` from
 `step_starts`, `wraps-value.json` and `wraps-start.json` from `wraps_at`, the
-functions that can hold a chain of a value and a chain with no value yet, and
-`offers-grid.json`, every call at every place of every kind,
+functions that can take the expression so far in a parameter, where it has a value and where
+it has none yet, and `offers-grid.json`, every call in every context, after every state
+of the expression so far,
 which the view's grid test runs through the editor's functions to find what the
 editor cannot express:
 
@@ -369,7 +370,7 @@ the editor is to draw what the engine allows. Never edit the files by hand.
 
 ### Refresh The Census Snapshot
 
-After a change to a variant the step editor has to handle, such as a kind of start, a kind of
+After a change to a variant the step editor has to handle, such as a variant of an expression's first call (`start`), a kind of
 parameter, a class of dtype, a cause or rule of a refusal, a state of a step or of its rows or a
 kind of input, `report::census::tests::the_snapshot_is_what_the_host_reports` fails and names
 `ui/packages/host/fixtures/census.json`. The census lists every such variant from the Rust types:
@@ -410,15 +411,16 @@ Review the diff. Never edit the file by hand.
 ### Refresh The Corpus Snapshot
 
 After a change to the catalogue, to the tables of allowed combinations, to what the engine's edits
-start a part of a document with, to the walk or to a report, `corpus::tests::the_snapshot_is_what_the_host_reports`
+put in a part of a document they add, to the walk or to a report, `corpus::tests::the_snapshot_is_what_the_host_reports`
 fails and names the file of `ui/packages/host/fixtures/corpus-*.json` that differs. The corpus is
 step documents the engine made by its own edits and the report the host gives of each, written by
-`crates/dageist-tauri/src/corpus/`: a chain of methods that stands after each shape of value the
-engine allows each method after, each function that starts a chain, each kind of start, each step
-of the catalogue with each parameter it has, a refusal for each cause and for each rule and stage the
-tables give a call, and a chain in each of the 45 contexts. The other tests of the module hold what
+`crates/dageist-tauri/src/corpus/`: an expression of methods that stands after each shape of value the
+engine allows each method after, each function an expression can begin with, each variant of an
+expression's first call (`start`), each step of the catalogue with each parameter it has, a refusal
+for each cause and for each rule and stage the tables give a call, and an expression in each of the
+45 contexts. The other tests of the module hold what
 it holds against the engine's own tables, so a catalogue entry, a step, a parameter, a context or a
-kind of start that no document holds fails there, naming it. Write the files, then run the view's
+variant of `start` that no document holds fails there, naming it. Write the files, then run the view's
 tests, which rebuild every document:
 
 ```sh
@@ -428,8 +430,8 @@ npm --prefix ui run test
 
 The files are written one document to a line, which `npm --prefix ui run format` leaves alone: they
 are in the formatter's ignore list in `ui/.oxfmtrc.json`, for indented they would be four times as
-long. The run builds the engine's tables of every place once, a context to a thread, which takes
-about half a minute. Review the diff. A document the corpus gains that holds a piece the editor
+long. The run builds the engine's tables of every context once, one context to a thread, which takes
+about half a minute. Review the diff. A document the corpus gains that holds a part the editor
 cannot build fails the view's corpus test, in `ui/packages/steps/src/model/corpus.test.ts`, until the
 editor draws it or `ui/packages/steps/src/model/limits.ts` declares it as a gap with its reason. Never
 edit the files by hand.
@@ -531,11 +533,11 @@ public method, property and operator of `Expr` and its namespaces,
 A binding call made through code the item delegates to is counted as the
 item's own: private helpers in any module; the engine or resolver object a
 helper returns or that the item makes; and class methods such as
-`pl.LazyFrame.from_lazyframe_resolver`. Take a flag that defaults to `False`
+`pl.LazyFrame.from_lazyframe_resolver`. Take a parameter that defaults to `False`
 or `None` and that the function never assigns. Where the call does not pass it,
 an `if` that tests it as `flag`, `not flag`, `flag is None` or
 `flag is not None` keeps only the branch the default takes. For example,
-`if background:` drops its body. Tests that combine the flag with anything else
+`if background:` drops its body. Tests that combine the parameter with anything else
 keep both branches. A call that spreads `*args` or `**kwargs` keeps every
 branch. The item's own public methods are not followed; they are listed as what
 it is built from.
@@ -661,19 +663,19 @@ column for the operand, and holds the catalogue's `broadcasts` to whether the re
 so a parameter that Polars does not meet a receiver of one value with each value of, as one that takes
 one value only, has to say so with `not_broadcasting`. A test that cannot measure a parameter is
 listed there with the reason. A parameter of the [pattern kind](explanation.md#the-pattern-kind) is
-given the harness's pattern, one with a named group that every method of text accepts, wherever the
+given the harness's pattern, one with a named group that every method of the `str` namespace accepts, wherever the
 generator of the tables builds the call; a pattern that names the fields of what the method gives, as
 `str.extract_groups` does, has its result named by the pattern at the walk and not by the table. A
 parameter of the time zone kind is given the zone `UTC` and a required choice its first word, and `dt.strftime` the
 format `iso`, which every dtype takes, wherever the generator builds the call; what the zone a call is given
-decides of what it gives, a moment in it or in none, is the walk's, as is whether a duration typed into a method that
-reads one is a duration Polars reads, which it asks of Polars with the dtype that the method follows.
+decides of what it gives, a time-zone-aware `Datetime` in it or a naive one, is the walk's, as is whether a duration string
+given to a method that reads one is a duration Polars reads, which it asks of Polars with the dtype that the method follows.
 A method that takes some of the values it follows, so that the data or the arguments decide how many it
 gives, is named in `Counting::of` in `crates/dageist-catalog/src/counting.rs` with what decides it, and the
-walk works its count out of the arguments in `counted_by` in `crates/dageist-editor/src/document/walk/counts.rs`. A function that
-starts an expression with a count its arguments decide, as the ranges and `repeat` do, is named there too, as
+walk works its count out of the arguments in `counted_by` in `crates/dageist-editor/src/document/walk/counts.rs`. A function whose
+result's length its arguments decide, as the ranges and `repeat` do, is named there too, as
 `Counting::TheArguments`, and the walk asks `made_by` in `crates/dageist-editor/src/document/ranges.rs` how many values it
-gives and what no arguments make of it; its expression parameters that Polars reads as one value say so with
+gives and what no arguments make of it; its expression parameters that Polars takes as one value say so with
 `reading_one_value`, and the generator of the tables lists them in `SCALAR_ONLY`. The
 generator of the tables then writes `counted` for it in the dtype and option tables, whatever three rows give, and
 measures its context going on to one value. The fuzz target draws such a method, and such a function, only where
@@ -684,22 +686,22 @@ A method that reads, names or makes a struct, which is a method of the `struct` 
 `makes_or_reads_structs` of `allowed_fuzz/generate.rs`. The fuzz target draws it only where `DAGEIST_FUZZ_FOCUS`
 names it, and then draws struct columns of fields of its own, which the first line of a case names under `a_struct`
 and `b_struct`, so that Polars is given the same schema the walk reads. A new call of that kind is given its names,
-numbers and options in `struct_arguments` of the same file, with the names that are fields and names that are not,
+numeric arguments and options in `struct_arguments` of the same file, with the names that are fields and names that are not,
 and it is focused on as `struct.,value_counts,rle,to_physical,str.split_exact,str.splitn,list.to_struct,arr.to_struct,struct` is.
 A method that follows a list or an array is measured on the classes `measured_classes` in
-`crates/dageist-catalog/src/allowed/table.rs` names: the 26 of `Representative::MEASURED`, which a list or an
-array of another element dtype is read as by `Representative::sibling`; those and the lists and arrays of
+`crates/dageist-catalog/src/allowed/table.rs` names: the 26 of `Representative::MEASURED`, to which `Representative::sibling` maps a list or an
+array of another element dtype; those and the lists and arrays of
 the core element dtypes, for a method `SENSITIVE` names, whose answer depends on the element dtype; and every
 class, for a method of the `list` or the `arr` namespace and for `Expr.explode`, the native explode that
 `Expr.list.explode` is, which gives the elements of a list or an array whatever their dtype. The test
-`allowed::tests::siblings` runs Polars on every combination that is read as another and fails with the
+`allowed::tests::siblings` runs Polars on every combination that is mapped to another and fails with the
 methods that need to be named, or that are named and need not be, so a new method is held to the claim by
 running it. A method that Polars panics on for an element dtype says so in `Rule::forbids_receiver`, which
 the tables, the offers and a run of a document read before they ask Polars, and `allowed::tests::panics`
 runs the combination in a process of its own to show it.
 A method that Python takes one of two parameters of, as `fill_null` takes a `value` or a `strategy` and `reinterpret`
-a `signed` or a `dtype`, marks the one a step always gives with `with_at_least_one`, which a flag may carry as an
-expression does, and the other `given_in_place_of` it. A named rule refuses neither and both, as Python does, at the
+a `signed` or a `dtype`, marks the one a step always gives with `with_at_least_one`, which a Boolean parameter may carry as an
+expression parameter does, and the other `given_in_place_of` it. A named rule refuses neither and both, as Python does, at the
 call and at the second; the generator of the tables gives the method the one it always gives where `companions` names
 it, writes each option in place of another as a line of its own, and the campaign draws one of the two.
 A call that may give neither, as `sample` may give neither `n` nor a `fraction` and takes one value, marks the one it
@@ -707,7 +709,7 @@ takes in place of the other with `given_in_place_of` alone: an expression stands
 generator gives it no line of its own, `axes::arguments` does not give the two together, and a named rule refuses both
 at the second.
 A new step of a table also needs what a new step starts with, in `start_step` in
-`crates/dageist-editor/src/catalog/starting.rs`, and, where it has a flag or a choice, what the generator
+`crates/dageist-editor/src/catalog/starting.rs`, and, where it has a Boolean or a choice parameter, what the generator
 of the option table gives it to run on, in `option_step` under `crates/dageist-polars/fuzz/tests/tables/`.
 A step that holds no expression is drawn for itself by the fuzz target, where it is listed among the
 `Plain` steps of `allowed_fuzz/generate.rs` with the arguments Polars takes of it.
@@ -767,7 +769,7 @@ Never edit the files by hand. Read the diff and explain each changed line from
 its source: a line that was allowed and is refused, or was refused at the
 schema and now only at the rows, is a change of what the editor may offer; a
 changed reason with the same outcome is Polars rewording. Each context has a
-line for the chain that continues and one for the chain that ends, and a
+line for the expression that continues and one for the expression that ends, and a
 refresh shows them apart: a line that continues and is now allowed is an entry
 that may stand where it was refused, and one that ends and is refused is an
 entry that may not end an expression there. The header of each file names the tag
@@ -777,9 +779,9 @@ combinations by stage. A refresh is reviewed with the change that caused it.
 
 A named rule is in `crates/dageist-catalog/src/allowed/rules.rs`. Adding one
 changes the `rules` column of the context table, so refresh the tables with it.
-A rule of how a chain ends, which is about a dtype, also says in
+A rule of how an expression ends, which is about a dtype, also says in
 `Rule::forbids_end` what it makes of a result whose dtype is not known: it does
-not refuse it, and `offer` then reports that whether the chain may end is not
+not refuse it, and `offer` then reports that whether the expression may end is not
 known. A rule about a whole expression, or about the keys of a whole join, such as
 `key-is-elementwise` and `join-key-names-are-not-repeated`, is asked by
 the walk in `crates/dageist-editor/src/document/walk.rs`, which finds what the
@@ -804,7 +806,7 @@ of Polars checks overflows and its own assertions, which a release build does no
 that build makes is a candidate to report to Polars, not a fact for the tables; the limit
 `an-overflow` excuses the overflows it panics on, and its kept case replays as one the tables and
 Polars agree on in `measure`. A case runs on the stack the application gives the engine there, two
-megabytes, so a chain that overflows it ends the process, and the case is `current.case` among the
+megabytes, so an expression that overflows it ends the process, and the case is `current.case` among the
 kept evidence; the bound is approximate, since the application is optimised further and its frames
 differ. A debug build, whose frames are far larger, runs a case on 256 megabytes.
 
@@ -822,7 +824,7 @@ under one line that names the dtypes, and the fields of a column that is a struc
 To run more, name the seed and the number of cases. A campaign runs every case its
 seed makes, whatever the cases before it did. It reduces each one that disagrees to the
 smallest case that disagrees in the same way, writes that to `target/tmp/allowed-fuzz/`
-(or the directory `DAGEIST_FUZZ_KEEP` names) as `<seed>-<its place in the campaign>-<its
+(or the directory `DAGEIST_FUZZ_KEEP` names) as `<seed>-<its number in the campaign>-<its
 length>.case`, and prints them all at the end with how many cases ended each way. Run it
 alone, since a case that runs Polars is heavy:
 
@@ -836,26 +838,26 @@ fewer cases of a seed hold any one of them, and the fewer still hold two togethe
 check the methods a change is about as deeply as before, focus the campaign on them.
 Name them in `DAGEIST_FUZZ_FOCUS`, separated by commas: a method by its name,
 `dt.replace`, or by its identifier in the catalogue, `Expr.dt.replace`, every method
-of a namespace by a name that ends in a dot, `dt.`, and a function that starts a chain and
-takes expressions, such as the ones that make a date or a moment, by its name, `date`, or its
+of a namespace by a name that ends in a dot, `dt.`, and a function that
+takes expressions, such as the ones that make a `Date` or a `Datetime`, by its name, `date`, or its
 identifier, `polars.date`. A function that takes none, `col` and `lit`, is no focus. A step of a table that
-the target draws for itself, as it holds no chain (`reverse`, `head`, `limit`, `tail`, `slice`, `first`,
+the target draws for itself, as it holds no expression (`reverse`, `head`, `limit`, `tail`, `slice`, `first`,
 `last`, `gather_every`, `drop`, `drop_nulls`, `drop_nans`, `fill_nan`, `with_row_index`, `max`, `min`, `mean`,
 `median`, `sum`, `std`, `var`, `quantile`, `null_count` and `count`), is named by
 its identifier, `LazyFrame.head`, and `LazyFrame.` names all of them, for a name such as `reverse` is that
 of the method of an expression. The pivot, whose aggregate is evaluated against the values of a group and so
-starts from `element` most of the time, is named by `LazyFrame.pivot` alone. A step that groups, whose keys, aggregates
-and `having` predicates are chains and whose shortcuts are steps of their own, is named by `LazyFrame.group_by` alone:
+has `element` as its first call most of the time, is named by `LazyFrame.pivot` alone. A step that groups, whose keys, aggregates
+and `having` predicates are expressions and whose shortcuts are steps of their own, is named by `LazyFrame.group_by` alone:
 the target draws it only where it is named, for a campaign without a focus finds the disagreements that the
 [grids of the grouping](explanation.md#grids-settle-what-a-campaign-does-not-reach) and the limits do not settle. A
 campaign focused on steps draws one of them for six cases of ten.
 
-Every case of a focused campaign then holds at least one of them. Where a chain draws
-another method, or draws its start, it draws one of them instead one time in four, and the
+Every case of a focused campaign then holds at least one of them. Where an expression draws
+another method, or draws its first call, it draws one of them instead one time in four, and the
 rest of the case is drawn as without a focus. A case that still holds none is drawn again, and the tally
-counts how many were, and so is a case whose text is longer than the 65536 bytes the target admits. Unset or empty, the variable names no focus, and a seed makes the
-same cases as without it. A name that is no method of an expression and no function that
-makes a moment is refused, and the refusal names it. A campaign focused on the methods of `dt` and on `replace_strict`:
+counts how many were, and so is a case written in more than the 65536 bytes the target admits. Unset or empty, the variable names no focus, and a seed makes the
+same cases as without it. A name that is no method, function or step the variable may name is
+refused, and the refusal names it. A campaign focused on the methods of `dt` and on `replace_strict`:
 
 ```sh
 DAGEIST_FUZZ_FOCUS=dt.,replace_strict DAGEIST_FUZZ_SEED=7 DAGEIST_FUZZ_CASES=8000 \
@@ -864,7 +866,7 @@ DAGEIST_FUZZ_FOCUS=dt.,replace_strict DAGEIST_FUZZ_SEED=7 DAGEIST_FUZZ_CASES=800
 ```
 
 A batch of new methods lands when focused campaigns on them agree: fresh seeds
-focused on the batch's methods of an expression and functions that start a chain, each run at the default number of
+focused on the batch's methods of an expression and its functions that take expressions, each run at the default number of
 threads and again with `POLARS_MAX_THREADS=2 RAYON_NUM_THREADS=2`, for Polars meets
 some parts differently on fewer threads. A broad campaign, with no focus, runs
 apart from the focused ones, once for each batch or on a schedule. A disagreement it
@@ -873,9 +875,9 @@ finds outside the batch is filed as an issue and does not hold the batch back.
 Each case is timed. A case that has not ended in `DAGEIST_FUZZ_DEADLINE_MS`
 milliseconds, 15000 unless set, ends the campaign: it exits at once with status 75,
 which `cargo test` passes on, after it has kept the case as
-`<seed>-<place>-timeout.case`, kept the last case in which any thread panicked, which is
+`<seed>-<number>-timeout.case`, kept the last case in which any thread panicked, which is
 the likely cause when a panic of Polars' streaming executor has left it unable to finish
-a query (#102), as `<seed>-<place>-panicked.case`, and printed the findings so far, the
+a query (#102), as `<seed>-<number>-panicked.case`, and printed the findings so far, the
 number of the case that did not end and the settings to go on from the next one. The
 same settings are in `timeout.env` in the kept directory:
 
@@ -897,10 +899,10 @@ before it checked nothing. A case that did not end counts as one that was checke
 passes them over without running them, so the cases from it on are those of a run that began
 at the first, and `DAGEIST_FUZZ_COUNTED` makes the run end where that run would have;
 without it every case before the start counts, so the run ends earlier than the one it goes
-on from by the cases before the start that checked nothing, and a start that is past the end of
+on from by the cases before the start that checked nothing, and a start beyond the last of
 the campaign's cases, which would make none, is refused. `--exact` keeps the other tests whose
 names contain `a_campaign` out of the run. A
-setting that is no whole number (the seed and the number of cases too), a number of cases of
+setting that is not an integer (the seed and the number of cases too), a number of cases of
 0, a deadline of 0, a count above the cases before the start or above the number of cases,
 and a start that makes more cases than a campaign counts are refused, with the variable
 named. A timed campaign removes a `timeout.env` that an earlier run left in the kept directory
@@ -911,8 +913,8 @@ from the root of the repository, which is where these commands are run, and not 
 package's directory, `crates/dageist-polars/fuzz`, that the tests run in.
 
 A timeout that happens while a case that disagrees is being reduced is kept as
-`<seed>-<place>-reduction-timeout.case`, with the case that disagreed kept as it was,
-as `<seed>-<place>-unreduced.case`, and told of in the findings so far.
+`<seed>-<number>-reduction-timeout.case`, with the case that disagreed kept as it was,
+as `<seed>-<number>-unreduced.case`, and told of in the findings so far.
 
 This loop goes on until a campaign ends by itself. It runs in a subshell, so the settings
 do not stay in yours, and it follows `DAGEIST_FUZZ_KEEP` if that is set. It stops at any end
@@ -939,7 +941,7 @@ no `timeout.env` and stops the loop, and is `current.case` in the directory:
 )
 ```
 
-A case that disagrees is kept in the directory as `<seed>-<place>-<length>.case` when the run that
+A case that disagrees is kept in the directory as `<seed>-<number>-<length>.case` when the run that
 found it goes on, so a run that ended at a timeout after one has told it in its findings so far, and the runs
 after it end without a failure: list the directory for such files, not only the last status.
 
@@ -1018,15 +1020,15 @@ Polars by hand, and decide which it is:
   the data or the arguments decide (the rules `values-meet-in-count` and `window-input-is-not-counted`,
   or `it cannot end here` for a count), and Polars allows the step because the count is the table's
   rows, or one value, as `head(10)` of three rows or `mode` of a column with one most common value is.
-  The target settles it by itself: it reduces the step to the one item that holds the refused place, runs
+  The target settles it by itself: it reduces the step to the one item that holds the refused location, runs
   that item again on twelve rows, on four rows that tie, on three rows with a null in every column and with the
-  number that decides its count made 2,
+  argument that decides its count made 2,
   and counts the case as stricter by design where Polars refuses one of them for lengths. An item with
-  counts in more than one place settles nothing, so report it. A sort key of one value that Polars drops is asked by the probe above,
+  counts at more than one location settles nothing, so report it. A sort key of one value that Polars drops is asked by the probe above,
   where the part alone is refused for lengths, and a part dropped whose count is by chance is asked of
   the part apart from the case. Keep such a case as `regressions/by-design-<what it shows>.case`, which
-  the normal run replays and expects to say so. A count that stays the rows with any rows, as the values
-  that occur most of the places that sort a column, is no case of this: it is excused by the limit of a count no
+  the normal run replays and expects to say so. A count that stays the rows with any rows, as the most common
+  values of the indices that sort a column, is no case of this: it is excused by the limit of a count no
   rows change, as the sample's rows, the controls above and nothing else make it the rows or one value, and a
   case that the limit does not excuse is for you to report, for the walk could know it.
 - **A case the tables say they do not cover**, where the tables allow and Polars
@@ -1037,7 +1039,7 @@ Polars by hand, and decide which it is:
   line with a true reason; a kept case is no replacement for the cell. A limit is the answer
   only where a grid cannot express the cause: the data decide the outcome on rows the grid's
   sample cannot fix, Polars names refusals in a nondeterministic order, or the cause sits in the
-  harness itself, and it has a control that Polars runs, never a text match alone. Add or
+  harness itself, and it has a control that Polars runs, never a match of the refusal's words alone. Add or
   extend a `Limit` in `allowed_fuzz/limits.rs`, with the sentence that says what
   the tables were not measured on, and say it in
   [the explanation](explanation.md#what-the-tables-are-checked-against). A limit
@@ -1096,12 +1098,12 @@ browser. The host uses the executable given by the absolute
 `dageist-polars-engine` in the `measure` profile directory beside the host's
 Cargo profile directory. With Cargo's default target directory this is
 `target/measure/dageist-polars-engine`. Build both in the same target directory
-when setting `CARGO_TARGET_DIR`. The place is worked out from where the host
+when setting `CARGO_TARGET_DIR`. The location is worked out from where the host
 executable is: the `measure` folder beside its profile folder. A host built
 with `--target` is found with a worker built with the same `--target`. A host
-moved out of its target directory looks for the worker beside its new place,
+moved out of its target directory looks for the worker beside its new location,
 where there is none, so the worker does not start; set `DAGEIST_POLARS_ENGINE`
-for it. A host with no folder two levels above it has no such place, and says
+for it. A host with no folder two levels above it has no such location, and says
 so. The host adds the platform's executable suffix to the worker's name.
 
 The `measure` worker keeps line tables and symbols with release assertion and
@@ -1192,9 +1194,9 @@ run through the worker.
 judged by `Question::judge` has it with no code of its own, and the grids that judge their cells themselves have it
 through `with_worker` in the grids' `panic_support` module, the lookup grid among them. 25 grids have none, and their
 tally says `worker parity: not wired into this grid` when the run asks for the worker. For 22 of them the reason is
-that they do not run the document. Some never build one: they ask the engine of a cut or a count by hand, the names
+that they do not run the document. Some never build one: they ask the engine of a slice or a count by hand, the names
 of a time zone, a join's keys taken apart, a shift's fill or a window's value. The grids of the ranges and the
-column cuts do build documents that select, and still compare the walk with Polars' acceptance of a cut or a count
+column slices do build documents that select, and still compare the walk with Polars' acceptance of a slice or a count
 without running their rows, so that the worker would be given a document that makes a range no one has counted. The 22
 are `column-direct-cuts`, `datetime-edges`, `durations-typed-in`, `join-keys-plan`, `range-column-expression-cuts`,
 `range-counts-typed-in`, `range-direct-cuts`, `range-foldable-chain-cuts`, `range-intrinsic-refusals`,
@@ -1277,10 +1279,10 @@ The tally of every grid says what became of each cell it judged, on the line `se
   one that ended.
 
 **A cell that panics, ends or hangs the worker has an outcome, which a `Known` line may name.** The walk is to
-refuse a chain that makes Polars panic or crash whatever its values, by a rule, so that the engine never asks Polars
-of it; some such chains are not refused yet, and the explanation lists them. It does not refuse a value that makes an
-otherwise valid chain fail, a date past the dates a date holds for one, since the failure follows from the value and
-not from the chain. What such a value does in the worker is what the application meets, so it is the cell's outcome,
+refuse an expression that makes Polars panic or crash whatever its values, by a rule, so that the engine never asks
+Polars of it; some such expressions are not refused yet, and the explanation lists them. It does not refuse a value that makes an
+otherwise valid expression fail, a date past the dates a `Date` holds for one, since the failure follows from the value
+and not from the expression. What such a value does in the worker is what the application meets, so it is the cell's outcome,
 and the tally counts it:
 
 - `Polars panicked`: the worker caught a panic of Polars at the question that set it off and answered it as the typed
@@ -1289,14 +1291,14 @@ and the tally counts it:
   client, so no other cell fails for it. A panic in process that Polars catches on a thread of its own is this outcome
   too: see below.
 - `the worker ended`: an abort, a fault, the end of the memory the worker is allowed, or a panic it cannot answer
-  ended it. The outcome keeps how: the status, and the place and text of a panic, which the code reads from what the
+  ended it. The outcome keeps how: the status, and the location and message of a panic, which the code reads from what the
   worker printed. It is a panic of Polars only where the location is inside `vendor/polars`; a panic of dageist's own
   code is not told as one, and is a difference that says what the worker said.
 - `Polars did not answer`: a request had 30 seconds and the worker did not answer, so the client retired it and the
   run went on with the worker that replaced it. The words are "Polars did not answer in 30 seconds".
 
 A grid names a cell with one of these, as a value sets it off, with a `Known` line whose reason is true of the value:
-a failure on every value of a chain is a difference that a rule of the walk is written for, and a line for it is a
+a failure on every value of an expression is a difference that a rule of the walk is written for, and a line for it is a
 gap that says the walk does not refuse it yet. The tally counts the outcome beside the others.
 
 A cell on which Polars or the walk panicked in this process is given to the worker alone, since the worker may end on
@@ -1340,7 +1342,7 @@ that deadline as the bound of the run, since a thread of the process cannot be s
 refusals use a child process of their own.
 
 The parity code has tests that need no built worker: they build the error a worker that ended gives, from the
-text it printed and its status, and hold how each end is classed (a panic inside `vendor/polars`, a panic outside it
+output it printed and its status, and hold how each end is classed (a panic inside `vendor/polars`, a panic outside it
 and another status, which is no panic), how a cell the worker answered a panic on, ended on or did not answer alone
 becomes an outcome or a plain difference, and the order logic against its cases (a pinned `maintain_order` or `sort` is held, a filter, a slice and the keys of a sort are held, whole rows are compared, and the rows or values of a call given no order are free only where the
 call is at its default and only in the columns it feeds). The framework's test that a cell that panics Polars in the worker is
@@ -1468,7 +1470,7 @@ case. Report an observed difference with the case ID and both outcomes.
 ## Hold A Rule To Polars With A Grid
 
 A random campaign draws a literal from a few values and a call from many, so it does not reach every
-combination a rule is about: the edges of a dtype, a value written as another kind than its dtype, every
+combination a rule is about: the edges of a dtype, a value written as a literal of another dtype than its own, every
 call a key may hold. A grid crosses them all at once and has Polars judge every cell, so a gap is one named
 cell and not one review round later. The
 [explanation](explanation.md#grids-settle-what-a-campaign-does-not-reach) says what the grids hold.
@@ -1478,7 +1480,7 @@ A grid is built from two layers. The framework's mechanics are `dageist_fuzz::gr
 product of them, the threads that judge every cell, the `Known` lines and the tally. The engine's half is the
 package `dageist-polars-fuzz`, in [`crates/dageist-polars/fuzz/`](../crates/dageist-polars/fuzz/src/lib.rs):
 the judge of a cell (`judge`), the one table every grid runs on (`world`), the literals at the edges of every
-class (`literals`), every place an expression stands (`places`), and the axes the catalogue and the tables
+class (`literals`), every context (`places`), and the axes the catalogue and the tables
 give (`axes`). The grids are in `crates/dageist-polars/fuzz/tests/grids/`. A run judges every cell of
 every grid:
 
@@ -1496,7 +1498,7 @@ DAGEIST_GRID_SCALE=quick cargo test --offline --locked -p dageist-polars-fuzz --
 ```
 
 A run can be smaller where a full one is not needed. `DAGEIST_GRID_SCALE=quick` keeps of each thinned axis the
-choices its rule keeps, one value in several of each kind, one dtype of each kind of class, each class of moment
+choices its rule keeps, one value in several of each kind, one dtype of each kind of class, each temporal class
 its own, one call of each family and behaviour the tables measure, and the tally says how each axis was thinned.
 `DAGEIST_GRID_SAMPLE=<cells>` judges about that many cells of each grid, spread over every axis, and says how
 long the whole grid would take on the same threads. Sampled and thinned runs still check for differences no line
@@ -1533,14 +1535,14 @@ framework, and what an axis leaves out it names, with why:
 | The column a step runs on | `World::get().classes(name)` (one column of each class) or `columns(name)` (with the dtypes no class stands for); a cell's table is `World::of(&[labels])` |
 | A literal | `literals::every_value()` (or `edge_integers`, `edge_floats`, `edge_texts`) and `literals::dtype_words()`; `literals::one_of(class)` and `null_of(class)` for one of a class |
 | A method, a parameter, a call | `axes::entries`, `expression_parameters`, `literal_parameters` (by role), `aggregates`, `not_aggregating`, `calls_that_do` (by what the tables say a call does), `calls_on`; `axes::call_of`, `filler` and `method_given` build them |
-| Where an expression stands | `places::places(name)` or `step_places(name)`, and `places::at(context, expression, table)` |
+| The context of an expression | `places::places(name)` or `step_places(name)`, and `places::at(context, expression, table)` |
 | The options of a call | `axes::settings(entry, column)` |
 | The order of two operands | `axes::orders(name)` |
 
 1. Write a struct that derives `Default`, the point: what each axis sets.
 2. Make a `Grid::new(name)` and add each axis with `.axis(choices, set)`. Narrow an axis with
    `keep_unless`, which names each choice it drops with the reason, never by building a shorter list. A
-   form the catalogue holds no axis of, such as how a number stands in a condition or a struct, is a named
+   form the catalogue holds no axis of, such as how a numeric literal stands in a condition or a struct, is a named
    case: a `Choices::of` of its own labelled shapes, each with what makes it a shape and not a call.
 3. Keep every choice: a full run keeps every cell of the grid it replaces, or more, and a grid that grows
    takes longer to run, which is what its coverage costs. Say how a quick run thins a large axis with
@@ -1554,7 +1556,7 @@ framework, and what an axis leaves out it names, with why:
    panic). A cell the walk refuses by a rule, which names no stage, or by what the tables recorded on
    rows is asked the rows before it is called a disagreement; one the walk says Polars refuses at the
    plan is held to the plan, so a plan that allows it is a disagreement. `Question::with_dtypes`
-   also holds the class the walk gives at each place of a step both allow to Polars' dtype there, and
+   also holds the class the walk gives at each location of a step both allow to Polars' dtype there, and
    `Question::cannot_tell` says which words of what the walk cannot tell answer the question.
    `Question::holding_none`, with `with_names` and `cannot_tell`, holds an item the walk gives no expression
    to what Polars plans for it: where Polars plans no column for it and no other name of the step differs
@@ -1591,7 +1593,7 @@ that a child that does not answer is ended and read by the harness and not by th
 and a child that closed its output is waited for ten seconds and ended. A child that does not answer in time is
 ended, started again for the next cell, and its cell is the outcome `Polars did not answer`, "Polars did not
 answer in N seconds", which a `Known` line may name; the run goes on. Only a child ended by Polars, which the
-last sentence of this paragraph describes, and a missed deadline are read as what became of a cell: a child
+last sentence of this paragraph describes, and a missed deadline are taken as what became of a cell: a child
 that exits, cannot be started or cannot be asked is a failure of the harness, and its cell is unbuildable, which no `Known` line names. The grids `group_window` (the window in the aggregates,
 and the window in the condition of `having`) and `window_keys` are asked so, and `group_window` also holds a
 control that asks Polars alone in a child of the cells that bound what ends it, and asserts that Polars ends
@@ -1604,14 +1606,14 @@ Windows by an access violation (`0xC0000005`) or a fail-fast exception (`0xC0000
 holds; any other exit status is a failure of the harness.
 
 When a campaign finds a case that disagrees, reduce it as described above and then add it to a grid. The
-value of its literal is a choice on the axis of the values; a call, a class or a place the grid does not
+value of its literal is a choice on the axis of the values; a call, a class or a context the grid does not
 cross widens the axis that names it, which comes from the framework, so the grid holds the finding and every
 neighbour of it, and the campaign need not find the next one.
 
 ### Ask Polars Only A Size You Have Counted
 
 Polars builds a range, a repeat, a padding, a linear space and any column that a count or a length decides at once, and
-refuses no size first. A probe that asks for a range of moments by a step that is too fine, or for a padding to a
+refuses no size first. A probe that asks for a range of `Datetime` values by an interval that is too fine, or for a padding to a
 length that is too long, can fill the memory of the machine it runs on. So before a probe, a grid or a test asks Polars of
 such a call, in Python or through the engine:
 
@@ -1619,7 +1621,7 @@ such a call, in Python or through the engine:
    range from its bounds and its step, a repeat or a padding from its count or its length, over the rows or the groups
    that evaluate it.
 2. Ask only where that is under about a million values. A cell that makes more is judged from its count, and says so: in a
-   grid it is a cell of the kind that is not asked, with a `Known` line that gives the reason.
+   grid it is a cell that is not asked, with a `Known` line that gives the reason.
 3. Never run a batch of probes in parallel unless each of them is bounded this way.
 
 A sample with replacement draws all its values at once, from the count it is given, and refuses no size first: `n` is cast
@@ -1630,7 +1632,7 @@ what it is called on, for each column, group, window or list it samples, and non
 document draw at most the product of their sizes times the values they follow, whatever else the document does. The guard in
 `crates/dageist-polars/fuzz/src/sample.rs` holds that product to 16, a fraction to 3 and a document to two such samples,
 and reads a size only where it cannot be wrong: a literal of at most 16, a Boolean and a null counting as 1, with no method
-after it and a dtype that keeps its number, and, in a document of one step, the length of the table, or a column alone or
+after it and a dtype that holds its value, and, in a document of one step, the length of the table, or a column alone or
 with `first`, `last`, `min` or `max`. A cast, a string, arithmetic and any other size are unread, and so is a size that is
 not a literal in a document of several steps, and the guard holds the case where it cannot read one. The guard is read from
 the document with no Polars but the reading of the connected tables of a step, before the case is built, planned or run,
@@ -1639,11 +1641,11 @@ builders hold a coarser bound where they are built for tests, a thousand values,
 last backstop that no run is meant to reach; the guard holds everything it holds. The worker-parity run asks the real worker,
 which is built without the feature, so there the guard stands and the builders' check does not.
 
-`str.zfill` panics on the padding, the width less the characters of the text, being past 65,535, and not on the width: `'a'`
+`str.zfill` panics on the padding, the width less the characters of the string, being past 65,535, and not on the width: `'a'`
 padded to 65,536 is written, with 65,536 characters, while `''` padded to 65,536 and `'a'` padded to 65,537 panic. A width
-past 65,535 over texts long enough still makes rows times width characters, so count what a cell makes before asking: ask
-Polars of it only where the rows times the wider of the width and the texts are under about a million characters, as the
-grid's texts of 5,000 characters are, and judge a cell of more from its count. Over no rows nothing is made, and any width
+past 65,535 over strings long enough still makes rows times width characters, so count what a cell makes before asking: ask
+Polars of it only where the rows times the wider of the width and the strings are under about a million characters, as the
+grid's strings of 5,000 characters are, and judge a cell of more from its count. Over no rows nothing is made, and any width
 is safe to ask. The grids of
 [what Polars panics on](explanation.md#what-polars-panics-on-of-a-size-or-a-count) ask Polars of a plan they write by
 hand with no check in it, in `crates/dageist-polars/fuzz/tests/grids/panic_support.rs`, because the plan the engine builds
@@ -1775,7 +1777,7 @@ build into line with the new release:
    can allow what was refused and refuse what was allowed. Explain each changed
    outcome, and say whether each named rule still holds what Polars does not.
 8. [Refresh the step report snapshots](#refresh-the-step-report-snapshots) and
-   review them: they hold Polars' own refusal text, which a new release can
+   review them: they hold Polars' own error messages, which a new release can
    word differently, and the tables' verdicts on the steps of the sample.
 9. A parameter the release renamed, moved or made keyword-only is held to the
    refreshed `api/polars/python.txt` by an engine test: the catalogue's
