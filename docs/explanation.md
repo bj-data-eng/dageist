@@ -1011,18 +1011,18 @@ What Polars does with each is what the tables say, and some of it is not what a 
 
 The string methods are three families beside these, and four tests stand in Comparison. Each is Polars' own
 name with `str.` in front of it, as `dt.` is for dates and times, and the editor shows it so:
-`str.to_lowercase`, `str.strip_chars`, `str.zfill`, and the rest. `Text` holds the methods that give a
+`str.to_lowercase`, `str.strip_chars`, `str.zfill`, and the rest. Text holds the methods that give a
 string: the case (`str.to_lowercase`, `str.to_uppercase`, `str.to_titlecase`), the trims (`str.strip_chars`,
 `str.strip_chars_start`, `str.strip_chars_end`, `str.strip_prefix`, `str.strip_suffix`), the padding
 (`str.pad_start`, `str.pad_end`, `str.zfill`), `str.reverse`, and, with the methods that take a pattern
 [below](#the-pattern-kind), `str.replace`, `str.replace_all` and `str.escape_regex`, and `str.replace_many`,
-which takes a list of literal strings. `Pieces` holds the methods that split a string or measure it:
+which takes a list of literal strings. Pieces holds the methods that split a string or measure it:
 `str.slice`, `str.head` and `str.tail`, the lengths `str.len_chars` and `str.len_bytes`, `str.split` and
 `str.join`. The tests, `str.starts_with` and `str.ends_with`, give a `Boolean`, so they stand in Comparison
 with `is_between` and `is_close`, where a person who wants a filter looks first, as do `str.contains` and
 `str.contains_any`. One family of the methods that give, split or measure a string would be the longest list
-the popover shows, which is how a method is found by its name; `Text` of seventeen, `Pieces` of ten and
-`Search` of seven keep each short, with what changes a string apart from what measures or splits it and from
+the popover shows, which is how a method is found by its name; Text of seventeen, Pieces of ten and
+Search of seven keep each short, with what changes a string apart from what measures or splits it and from
 what finds a pattern in it, and a method is swapped for another of its family that takes the same arguments,
 as the three cases take none and the three trims take `characters`. The hints name the result in standard terms:
 "length of each string in characters", "each string padded at the start with zeros to length".
@@ -1332,8 +1332,8 @@ it:
   microseconds or milliseconds holds the year 1, so that the rule leaves them to the other rules. It is the format and
   the unit that decide it, and not the rows.
 
-Ten methods that give a value of their own are in the families that fit them: `str.normalize` (`Text`),
-`str.encode` and `str.from_code_point` (Conversion), `str.json_path_match` (`Pieces`), `log10` and `x_log_y`
+Ten methods that give a value of their own are in the families that fit them: `str.normalize` (Text),
+`str.encode` and `str.from_code_point` (Conversion), `str.json_path_match` (Pieces), `log10` and `x_log_y`
 (Maths), `truncdiv` (Arithmetic), `peak_max` and `peak_min` (Checks) and `hash` (Conversion). Each has Python's
 parameters and defaults,
 and the grids of `value_methods.rs` hold them to Polars and to Python's own checks. What they do:
@@ -1910,7 +1910,7 @@ no name each is the selector of one column.
 ### Ranges And Repeats
 
 `polars.int_range`, `date_range`, `datetime_range`, `time_range`, `linear_space` and `repeat` are top-level functions
-that give a count of values their arguments decide, under Polars' own names, in the `Start` family. Each is built as
+that give a count of values their arguments decide, under Polars' own names, in the Start family. Each is built as
 Python Polars 2.2.0 builds it: `int_range` given one bound takes it as the end, counted from 0; `time_range` makes the
 bounds it is not given of the day, from midnight to the last microsecond; `datetime_range` counts in nanoseconds where
 its interval says them and it is given no unit; `repeat` casts its value to the dtype it is given with a cast that is
@@ -2209,7 +2209,7 @@ walk's dtype is the one of the expression before the call, and the name is the o
 
 ### The Functions That Select A Column Or Read The Table By Index
 
-`polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` are top-level functions in the `Start` family, each built
+`polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth` are top-level functions in the Start family, each built
 as Python Polars 2.2.0 builds it. `row_index(name)` is `int_range(len(), dtype=<the index dtype>)` under the name it is
 given, `index` where there is none: a `UInt32` of the index of each row from 0, as many values as the table has.
 `ones(n, dtype)` and `zeros(n, dtype)` are `repeat` of the one or the zero that Python makes for the dtype, named `ones`
@@ -2659,7 +2659,7 @@ where a person who wants a filter looks first. `str.find`, `str.find_many`, `str
 the pattern and gives what it found, an index, the indices, a count, a substring, the substrings or the groups, and
 a method is swapped for another of its family that takes the same arguments, so the pattern stays when what is
 wanted of it changes. `str.replace`, `str.replace_all`, `str.replace_many` and `str.escape_regex` give a string, so
-they are in `Text`, which has seventeen methods, two more than Trigonometry, and fewer than the longest list one
+they are in Text, which has seventeen methods, two more than Trigonometry, and fewer than the longest list one
 family of all the string methods would be.
 
 What Polars does with each is what the tables say, and some of it is not what a name suggests:
@@ -2705,7 +2705,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
 `str.contains_any(patterns, *, ascii_case_insensitive)`, `str.extract_many(patterns, *, ascii_case_insensitive,
 overlapping, leftmost)`, `str.find_many(...)` with the same parameters and `str.replace_many(patterns, replace_with,
 *, ascii_case_insensitive, leftmost)` are built as Python Polars 2.2.0 builds them. `contains_any` is in Comparison
-with `str.contains`, `extract_many` and `find_many` in `Search` and `replace_many` in `Text`. The patterns are
+with `str.contains`, `extract_many` and `find_many` in Search and `replace_many` in Text. The patterns are
 literal strings: no pattern is parsed as a regular expression, so none is held to the pattern kind.
 `ascii_case_insensitive` makes the letters of the ASCII range match either case, `leftmost` takes the match that
 starts first and not the one
@@ -3009,7 +3009,7 @@ names up, and nothing of the hint at what was meant, which is not about the stri
 
 ### The Parts Of A Temporal Value
 
-The `dt` namespace is a family of its own, `Temporal`, under Polars' own names, which the tables
+The `dt` namespace is a family of its own, Temporal, under Polars' own names, which the tables
 say what each takes and gives.
 
 - **Taking a temporal value apart.** `year`, `iso_year`, `quarter`, `month`, `week`, `weekday`, `day`,
@@ -3046,7 +3046,7 @@ say what each takes and gives.
 ### Making A Temporal Value
 
 `polars.date`, `time`, `datetime`, `duration` and `from_epoch` are top-level functions that make a
-temporal value of parts or of a count, under Polars' own names, in the `Start` family beside `col` and
+temporal value of parts or of a count, under Polars' own names, in the Start family beside `col` and
 `lit`. Python builds each of them out of other calls, and the catalogue builds them as it does:
 
 - `date` and `time` make a `Datetime` of their parts and keep its date or its time, named `date` and
