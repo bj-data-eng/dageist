@@ -54,15 +54,15 @@ Sets It Up](#polars-is-set-up-as-the-release-sets-it-up) says which parts of tha
 the engine does.
 
 Either way the view asks for only the rows and columns near what is on screen.
-The engine writes every cell of a block as the text Polars writes the value,
-the same text the step editor's previews show, with a null as a missing cell, in
-an Arrow IPC stream whose columns are all text. The host puts the number of each
-row and a report of the block in front of it, as the [frame](reference.md#the-block-frame)
-the view reads. The view draws what it reads and formats nothing, neither a
-cell nor a count, a size or a time: the one figure it writes is how long it
-waited for a block, which only it can measure. A column says whether it holds
-numbers, so that the view can align it, since the type of a value is not in the
-block. It never holds the table.
+The engine writes every cell of a block as the string Polars writes for the
+value, the same string the step editor's previews show, with a null as a missing
+cell, in an Arrow IPC stream whose columns are all strings. The host puts the
+number of each row and a report of the block in front of it, as the
+[frame](reference.md#the-block-frame) the view reads. The view draws what it
+reads and formats nothing, neither a cell nor a count, a size or a time: the one
+figure it writes is how long it waited for a block, which only it can measure. A
+column says whether its dtype is numeric, so that the view can align it, since
+the dtype of a value is not in the block. It never holds the table.
 
 As the product grows, new behavior lands in the core or in crates under
 `crates/` that the core depends on. The host gains a command only when the view
@@ -92,7 +92,7 @@ A node has an id, a name it shows, and one of four kinds:
 | Source | a file and its format, Parquet or CSV | nothing | its table |
 | Transform | a step document | the table its steps start from, and named inputs | the table its last step gives |
 | Output | a file and its format | one table | nothing |
-| Parameters | named values, each a dtype and its text | nothing | each value |
+| Parameters | named values, each a dtype and its value as a string | nothing | each value |
 
 A node reads other nodes through references it holds itself. A transform names
 the table its steps start from and, for each of its named inputs, what feeds it:
@@ -139,7 +139,7 @@ never makes an open edit of the graph or of a step document stale.
 The core works the graph out node by node, each after the nodes it reads:
 
 - A source scans its file, and Polars reads the file's schema.
-- A Parameters node reads each value's text as its dtype: `Int64`, `Float64`,
+- A Parameters node parses each value's string as its dtype: `Int64`, `Float64`,
   `Boolean`, `String` or `Date`.
 - A transform binds the table its steps start from and each named input to
   what feeds them, and its steps are run as a plan, as the step editor runs
@@ -415,12 +415,12 @@ optimisation, one codegen unit, no debug information, and the SQL parser
 optimised for size. Its symbols are stripped. Panics still unwind: Polars'
 streaming executor catches the panics of its tasks, and so does the engine worker, which answers a panic of Polars as
 the typed failure "Polars panicked" with its message and where it was raised, and then finishes, since a panic can
-leave what Polars shares broken. The walk refuses a chain Polars is meant to refuse before Polars is asked, also where
-Polars panics on it instead, and allows a chain Polars is meant to accept even where it panics whatever its values,
-which is a Polars bug the worker answers as any panic, as
-[what the tables are checked against](#what-the-tables-are-checked-against) says. A value that makes an
-otherwise valid chain fail, such as a date past the dates a date holds, is not refused: the worker answers the panic,
-the client starts another worker and asks again the calls that were beside it, and the grids hold the cells in a
+leave what Polars shares broken. The walk refuses an expression Polars is meant to refuse before Polars is asked, also
+where Polars panics on it instead, and allows an expression Polars is meant to accept even where it panics whatever
+its values, which is a Polars bug the worker answers as any panic, as [what the tables are checked
+against](#what-the-tables-are-checked-against) says. A value that makes an otherwise valid expression fail, such as a
+date out of the range of `Date`, is not refused: the worker answers the panic, the client starts another worker and
+asks again the calls that were beside it, and the grids hold the cells in a
 `Known` line that names the outcome "Polars panicked".
 Polars is nearly all of the binary, so these
 settings decide its size. Measured on main at 6c7c5e9, timing the bridge's
@@ -452,16 +452,16 @@ build of Polars runs another program than the application: it panics on an
 integer overflow where the release wraps, runs Polars' `debug_assert` checks and
 its `cfg(debug_assertions)` code, enlarges the stacks of the `recursive` crate,
 and runs at another speed, which can show or hide what depends on timing.
-Errors Polars returns, such as schema refusals and failed conversions, are the
-same in both. A debug build measures the same tables today, and the engine's
-ordinary tests run the fuzz target there too, as a stricter pass: a finding only
-a debug build makes is a candidate to report to Polars, not a fact for the
-tables. The limit `an-overflow` excuses the overflows a debug build panics on,
-and its kept case replays in `measure` as one the tables and Polars agree on. A
-case of a campaign runs in `measure` on the stack the application gives the
-engine, two megabytes, which Tauri's Tokio threads and the bridge's threads
-have, so a chain that overflows it is found: it ends the process, and the case
-is `current.case` among the kept evidence. The bound is the thread's, and
+Errors Polars returns, such as schema refusals and failed casts, are the same in
+both. A debug build measures the same tables today, and the engine's ordinary
+tests run the fuzz target there too, as a stricter pass: a finding only a debug
+build makes is a candidate to report to Polars, not a fact for the tables. The
+limit `an-overflow` excuses the overflows a debug build panics on, and its kept
+case replays in `measure` as one the tables and Polars agree on. A case of a
+campaign runs in `measure` on the stack the application gives the engine, two
+megabytes, which Tauri's Tokio threads and the bridge's threads have, so an
+expression that overflows it is found: it ends the process, and the case is
+`current.case` among the kept evidence. The bound is the thread's, and
 approximate for its frames: `measure` is optimised at level 1, the application
 at level 3 with link-time optimisation, so a frame's size differs between them.
 
@@ -562,7 +562,7 @@ Tauri or names its global.
 | --- | --- | --- |
 | Shell | `@dageist/desktop` | The composition root. It decides which host the view talks to and which feature is on screen, and owns the page, the window's frame, the bundler configuration and the design tokens. |
 | Host door | `@dageist/host` | The contract of every IPC command and its two implementations: over Tauri, and over the [bridge](#the-bridge) in a plain browser. No other package knows Tauri or the bridge's transport. |
-| Design system | `@dageist/design` | Primitive components, among them the ground and flow a row of code is written on, its lines and links, and the cells of a grid of parameters; the styles that draw them are its own, so a feature writes no `dg-` class name or `data-dg-` attribute. It knows nothing about dataframes, steps or tables. |
+| Design system | `@dageist/design` | Primitive components, among them the ground and flow a row of code is written on, its `Line` and `Link` components, and the cells of a grid of parameters; the styles that draw them are its own, so a feature writes no `dg-` class name or `data-dg-` attribute. It knows nothing about dataframes, steps or tables. |
 | Features | `@dageist/canvas`, `@dageist/steps`, `@dageist/table` | One package per feature, each exporting one entry component. |
 
 Some components are copied in as source rather than installed, and changed
@@ -596,8 +596,8 @@ Three rules keep this workable as the application grows:
   is selected or which menu is open. Values and validation come from the host.
   The host holds the step editor's document and the engine makes every edit of
   it; the engine runs the document and reports the columns, the dtypes and the
-  refusals, the rows after a step as text, and the short summary of each step,
-  and the view shows them.
+  refusals, the rows after a step as strings, and the short summary of each
+  step, and the view shows them.
 
 The view can be used from the keyboard, and what it draws does not announce
 what it cannot do. A popover opens with focus in its search box, moves between
@@ -608,7 +608,7 @@ opened from a row of another list counts as part of it. The drag-and-drop areas
 take a pointer only, so they leave out dnd kit's accessibility plugin, whose
 keyboard instructions and role descriptions they could not keep. The table's
 grid is a table to assistive technology, with its whole row and column counts
-and the place of every row and cell drawn, not a grid, because it is read and
+and the index of every row and cell drawn, not a grid, because it is read and
 its cells take no focus; its scroller is a tab stop that the arrow keys, Page
 Up and Down, Home and End scroll. A button that cannot be pressed for a while,
 such as the table viewer's modes while a table opens, says it is disabled and
@@ -621,8 +621,8 @@ other package can name them.
 
 What the host sends is JSON, which TypeScript can only call `unknown`, so the
 host package does not trust it with a type assertion. A decoder beside the
-contract reads each answer and returns it typed, or refuses it with the place
-and the reason, such as `$.steps[3].outcome.status`. Its objects are closed: a
+contract reads each answer and returns it typed, or refuses it with the path and
+the reason, such as `$.steps[3].outcome.status`. Its objects are closed: a
 missing field, a field the contract lacks and a tag it does not name are all
 refused, so a change of shape on the host's side fails where it is read. The
 decoders are pure TypeScript and are tested with Vitest against snapshots that
@@ -647,23 +647,23 @@ Python Polars API, such as `Expr.shift` or `LazyFrame.filter`, under an
 identifier that saved steps keep. An entry records:
 
 - what it applies to: an expression, a frame, nothing for a function such as
-  `col`, or a chain of conditions for `when`, `then` and `otherwise`;
+  `col`, or the conditions of `when`, `then` and `otherwise`;
 - the family it can be swapped within, such as the cumulative methods;
-- its parameters, with Python's names and defaults, each of one kind. The
-  engine reads each default from Python's text into a value, such as a whole
-  number, a flag or unset, so nothing else parses Python;
+- its parameters, with Python's names and defaults, each of one kind. The engine
+  parses each default from its Python source into a value, such as an integer, a
+  Boolean or unset, so nothing else parses Python;
 - the dtypes it accepts on the value it follows;
 - whether it works on a lazy frame;
 - the function that builds it in Polars from filled-in arguments.
 
 The dtypes an entry accepts are named by groups of them, in the order the language file lists them:
 every dtype, the numeric and the integer dtypes, the temporal ones and each of `Datetime`, `Date`,
-`Time` and `Duration`, `String`, `Boolean`, and `List` and `Array` of any element dtype. A group says
+`Time` and `Duration`, `String`, `Boolean`, and `List` and `Array` of any inner dtype. A group says
 what Polars takes of some dtype in it, and a test that runs the method on a column of each group
-holds an entry to it, with a column of lists and one of arrays: a method that claims every dtype
-must take a list and an array, and the ordering comparisons, `pct_change`, `replace` and
-`replace_strict`, which Polars refuses lists for, name the groups they take instead. Which members
-of a group, and which element dtypes, a call takes is the tables' to say.
+holds an entry to it, with a `List` column and an `Array` column: a method that claims every dtype
+must take a `List` and an `Array`, and the ordering comparisons, `pct_change`, `replace` and
+`replace_strict`, which Polars refuses `List` for, name the groups they take instead. Which members
+of a group, and which inner dtypes, a call takes is the tables' to say.
 
 Those build functions are the start of the path from a saved document of steps
 to a Polars plan. The arguments for an entry are checked against its
@@ -677,15 +677,15 @@ each, so a new operation needs data rather than a new look:
 
 | Kind | Holds |
 | --- | --- |
-| expression | A chain: a field, a value or an input, then methods. A typed number or text is a chain of one value. |
+| expression | A column, a literal or a connected input, then methods. A numeric or string literal alone is an expression. |
 | column | Names of input columns. |
 | value | A literal of a stated type that cannot be an expression. |
-| flag | True or false, and unset where Polars decides by default. |
+| flag | A Boolean, and unset where Polars decides by default. |
 | choice | One word of a closed set. |
 | dtype | A Polars dtype. |
 | duration | A Polars duration such as `1mo`. |
-| pattern | A regular expression, in the syntax of Rust's `regex` crate that Polars uses, typed in; see [the pattern kind](#the-pattern-kind). |
-| time zone | A name of the time zone database such as `Europe/Berlin`, or a fixed offset, typed in, and for a method that takes a zone off, none; see [the time zone kind](#the-time-zone-kind). |
+| pattern | A regular expression, in the syntax of Rust's `regex` crate that Polars uses, given as a string; see [the pattern kind](#the-pattern-kind). |
+| time zone | A name of the time zone database such as `Europe/Berlin`, or a fixed offset, given as a string, and for a method that removes the time zone, `None`; see [the time zone kind](#the-time-zone-kind). |
 | table | A frame from the graph. |
 | path | A file, folder or cloud location. |
 | pairs | Key and value entries, each side of its own kind. |
