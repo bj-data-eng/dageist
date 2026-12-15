@@ -986,7 +986,7 @@ fn known() -> Vec<Known<Kind>> {
                  say whether the names that call reads or renames are fields of it, and leaves it \
                  to Polars, which allows the running sum there",
             )
-            .saying("the fields of the struct are not known"),
+            .saying("the fields of the `Struct` are not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("place", "pivot aggregate"),
