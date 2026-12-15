@@ -1458,14 +1458,12 @@ mod tests {
         // The tables never run what a rule refuses, and write its name and what is the matter.
         let written = Reason {
             stage: Stage::Rows,
-            text:
-                "is-in-takes-a-list: Int64 is looked up in Int64, which is nested as the value is"
-                    .to_owned(),
+            text: "is-in-takes-a-list: `other` `Int64`".to_owned(),
         };
         let refusal = recorded_refusal(&written);
         assert_eq!(refusal.source(), RefusalSource::Rule(Rule::IsInTakesAList));
         assert!(
-            refusal.reason().contains("Int64 is looked up in Int64"),
+            refusal.reason().contains("`other` `Int64`"),
             "{}",
             refusal.reason()
         );
