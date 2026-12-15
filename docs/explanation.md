@@ -741,13 +741,13 @@ series of the open dtype, which it cannot make (`constructing a Series with data
 some of such values into a literal before it looks them up, a numeric literal, a cast of one and the sum of two, and
 runs the rest as a column, and which it folds is its optimizer's, so the walk refuses every value made of literals alone
 beside such a list, by the rule `lookup-list-is-typed`. A value that reads a column is looked up as the dtype of its own
-and the open numbers fall back to an `Int32`: a column of any integer dtype but `Int32`, and what a call makes of it
+and the numeric literals without an explicit dtype fall back to an `Int32`: a column of any integer dtype but `Int32`, and what a call makes of it
 that keeps an integer dtype, as its sum, its first value and its count are, is refused by Polars beside such a list, and
 where a group by or a window runs it in memory, which Polars falls back to from its streaming engine for some plans, it
 panics (`cannot get ref Int64 from Int32`) in a group by that has no group and beside a list of one value, so the walk
 refuses it by the same rule wherever it stands, and takes a value of an `Int32`, which Polars looks up as it should in
 its in-memory and streaming engines, and a list of numeric literals with an explicit dtype. The walk tells a list that
-is open as it tells a number that is open in a join's key, and reads the sum of two open numbers as open too, which a
+is open as it tells a numeric literal without an explicit dtype in a join's key, and reads the sum of two such literals as open too, which a
 key does not yet read, and a cumulative sum as typed, for Polars makes it on the dtype the number falls back to. A call
 that keeps the list, as the tables say of a list of integers, leaves it open: the sort, the shift, the first value, the
 fills and the drops of a list panic as the list does, and the walk carries the list through each of them. The list calls
@@ -759,13 +759,12 @@ out as it does every call that counts. The grid of the lookup holds it to Polars
 
 A numeric literal without an explicit dtype that Polars keeps open, or one that the calls that keep it open make of it,
 divided by a null that has no numeric dtype with `floordiv` or `truncdiv`, panics Polars in its in-memory and streaming
-engines, in a select as in a group by: its kernel borrows the null as a series of the dtype the open number falls back
+engines, in a select as in a group by: its kernel borrows the null as a series of the dtype such a literal falls back
 to (`cannot get ref Int32 from Null`, or `Float64` for a float), and the null, a null literal without an explicit
 dtype, one with the explicit dtype `Null` or one made of such nulls, has no numeric dtype. The walk refuses the
-division by the rule `open-number-is-not-floor-divided-by-a-null`. A number a call settles, as a sum of the open
-number is, a numeric
-literal with an explicit dtype, a column and an aggregate are divided by the same null and give a null, and so is an
-open number divided by a null of a numeric dtype, which the walk takes. The grid of the floor division by a null
+division by the rule `open-number-is-not-floor-divided-by-a-null`. A number a call settles, as a sum of such a
+literal is, a numeric literal with an explicit dtype, a column and an aggregate are divided by the same null and give a
+null, and so is such a literal divided by a null of a numeric dtype, which the walk takes. The grid of the floor division by a null
 crosses each of those receivers with each divisor.
 
 A `Date`, `Datetime`, `Duration` or `Time` shifted with `shift` and filled with a numeric literal without an explicit
@@ -817,9 +816,9 @@ the groups keep.
 Some expressions make Polars panic whatever their values, and the walk does not refuse them yet. The worker answers
 each as "Polars panicked", and the grids hold the cells in a `Known` line that names that outcome:
 
-- a struct column shifted with a number as its fill: Polars plans the fill as an `Int64` and builds a struct of
+- a struct column shifted with a number as its fill: Polars resolves the fill's schema as an `Int64` and builds a struct of
   the fields (`SchemaMismatch`), as `pl.col("s").shift(1, fill_value=1)` does in its streaming engine;
-- a list or an array column shifted with a number as its fill: Polars plans the fill as the number's dtype and builds a
+- a list or an array column shifted with a number as its fill: Polars resolves the fill's schema as the number's dtype and builds a
   list or an array of it (`SchemaMismatch`), as `pl.col("l").shift(1, fill_value=1)` does;
 - a struct filled with a numeric literal without an explicit dtype, or one that the calls that keep it open make of
   it, under `unique`, `n_unique` and `.over(partition)`: Polars' streaming engine panics there whatever the values
@@ -972,7 +971,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
   is unsigned, as a count is, which a limit covers. The two bounds and what the interval follows meet
   in one dtype, so where the bounds are of different dtypes the tables, which ask each bound beside a
   companion of the receiver's dtype, are not asked about either. Its `closed` has the four words of
-  Python's. `is_close` takes numbers, and a date, a time or a duration beside a number, and its two
+  Python's. `is_close` takes numbers, and a `Date`, a `Time` or a `Duration` beside a number, and its two
   tolerances are numbers `>= 0`, which Polars refuses when negative at execution. A numeric literal
   without an explicit dtype that is given to it adapts to a number it follows only: beside a `Date`, a
   `Time` or a `Duration` Polars refuses it as ambiguous, where it takes a numeric literal with an
@@ -1040,7 +1039,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
 - The lengths give a `UInt32`, in characters or in bytes, and a test gives a `Boolean`. A trim
   and `str.split` take a string; `characters` not given is null, which trims whitespace.
   `str.starts_with` and `str.ends_with`, which take a prefix or a suffix, cast what they are
-  given to `String` and refuses only what it cannot cast.
+  given to `String` and refuse only what they cannot cast.
 - A count of characters, which `str.head`, `str.tail`, `str.slice`, `str.pad_start`,
   `str.pad_end` and `str.zfill` take as an expression, has the role of the rows `shift` counts:
   an integer literal without an explicit dtype is that dtype. Polars casts it to an integer, so a
@@ -1080,8 +1079,8 @@ What Polars does with each is what the tables say, and some of it is not what a 
   other key the dtype the key has.
 - `str.split` splits at a literal string where `literal` is `True`, as Python's default has it, and at each
   match of a pattern where it is `False`, which Polars builds as its regex split, with the match kept by
-  `inclusive`. `strict` is for a pattern: where the separator is no regex, a strict split is refused when
-  rows run and one that is not strict gives a null, so beside a literal string `strict` changes nothing, as
+  `inclusive`. `strict` is for a pattern: where the separator is no regex, a strict split is refused at
+  execution and one that is not strict gives a null, so beside a literal string `strict` changes nothing, as
   in Python. The separator is an expression, which may be a column of patterns, so it is not a parameter of
   the pattern kind. Where it is a string literal and `literal` is `False` it is held to a pattern as one
   is: refused at the separator, with Polars' words, by the build and by the rule `pattern-is-valid`,
@@ -1317,8 +1316,8 @@ it:
 - The selector `*` is no time zone a `Datetime` of `to_datetime` is made in; the rule `time-zone-is-valid` refuses
   it where the format holds no offset (the time zone's [own section](#the-time-zone-kind)). Polars refuses it there
   always where a format is given, on a table with rows or none, in its in-memory and streaming engines. Where it
-  infers the format it refuses it when it reads a row, unless the call is not strict: then every `Datetime` is
-  null, in both of Polars' engines for the words `earliest` and `latest` of `ambiguous`, and in the in-memory
+  infers the format it refuses it at execution, unless the call is not strict: then every `Datetime` is
+  null, in the in-memory and the streaming engine for the words `earliest` and `latest` of `ambiguous`, and in the in-memory
   engine only for `raise` and `null`, whose streaming engine refuses, and a table with no rows gives an empty
   column in both. The walk keeps the refusal there, as a `Datetime` of no valid time zone gives nothing a later
   step can read, so the grids name those cells.
@@ -1355,7 +1354,7 @@ and the grids of `value_methods.rs` hold them to Polars and to Python's own chec
   integer literal without an explicit dtype and keeps a float literal without one open.
 - `truncdiv` divides with the quotient rounded toward zero, where `floordiv` rounds down. Its `other` has the role of
   `floordiv`'s, so that a numeric literal without an explicit dtype adapts as an operand's does, and Polars panics on it
-  where it panics on `floordiv`: an open number divided by a null of no numeric dtype, which
+  where it panics on `floordiv`: such a literal divided by a null of no numeric dtype, which
   `open-number-is-not-floor-divided-by-a-null` refuses for both. A division by zero is the rows' to decide.
 - `peak_max` and `peak_min` give a `Boolean` for each value, whether it is higher or lower than the values beside
   it, and take what the rolling extremes take.
@@ -1668,7 +1667,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
   `Decimal` and refuse every temporal dtype. `ddof` is an integer that Python passes on as an unsigned byte, so
   the build refuses one below 0 or above 255, and a count of values that `ddof` leaves nothing to divide by
   gives a null.
-- `skew` and `kurtosis` convert what they follow to a `Float64`, so they also take a `Date`, a `Datetime`, a
+- `skew` and `kurtosis` cast what they follow to a `Float64`, so they also take a `Date`, a `Datetime`, a
   `Time` and a `Duration`, and refuse `String`, `List`, `Array` and `Struct`. `bias` and `fisher` are Boolean
   parameters that default to true: an unbiased skew or kurtosis is corrected for few values, and `fisher`
   subtracts 3 so that a bell curve is 0. `entropy` takes numbers and booleans and gives a float: `base` is a
@@ -2329,13 +2328,13 @@ What Polars does with each is what the document tests say, and some of it is not
   step that selects over every column, beside a column of its own that holds an empty struct for each
   row and is dropped after, so that a table of no columns keeps the height it gathers, and the build does
   the same. It runs `reverse` that way too, so a reverse of no columns keeps its rows.
-- `top_k` and `bottom_k` take `k`, an unsigned 32-bit integer in the binding, which Python refuses below zero and above
-  it as `OverflowError`, and `by`, a list of expressions, with `reverse`, one Boolean for every key, or a list with one
+- `top_k` and `bottom_k` take `k`, an unsigned 32-bit integer in the binding, which Python refuses when negative or above
+  its range as `OverflowError`, and `by`, a list of expressions, with `reverse`, one Boolean for every key, or a list with one
   Boolean for each key, as `key-flags-are-one-for-each-key` holds. They keep the `k` rows whose keys rank highest for
   `top_k` and lowest for `bottom_k`, or every row where the table has fewer, preferring a key that is not
   null to one that is whatever `reverse` is. The rows kept are the table's, every column in its dtype, so the step keeps
   the schema of the table; which of the rows that tie are kept, and the order of the rows kept, are not promised. An
-  empty `by` is accepted: Polars, probed in both engines, keeps the first `k` rows of a table in its order and none of a
+  empty `by` is accepted: Polars, probed in the in-memory and the streaming engine, keeps the first `k` rows of a table in its order and none of a
   table with no rows, where `top_k_by` and `bottom_k_by` of an expression given no key panic.
 - `drop` takes its columns by name, as Python's `*columns` does, each name taken as a pattern where it
   is one, and refuses a name the table lacks only where `strict` is true. Dropping every column leaves a
@@ -2621,7 +2620,7 @@ patterns is not offered. The pattern is Polars' own regex: Rust's `regex` crate,
 Polars compiles it with, which the engine does not repeat.
 
 How the engine knows a pattern is valid is to ask Polars. `str.extract_groups` is the one method
-that compiles its pattern when it is built, and not when rows run, for the groups of the pattern name
+that compiles its pattern when it is built, and not at execution, for the groups of the pattern name
 the fields of the struct it gives. `check_pattern` builds that call on the string and gives Polars'
 reason where it refuses, in Polars' words, which locate the error in the pattern: an unclosed group, an
 unclosed class, a repetition whose end comes before its start, a group named twice, a flag or a property
@@ -2968,7 +2967,7 @@ names up, and nothing of the hint at what was meant, which is not about the stri
   follows it.
 - The selector `*` is a spelling of a dtype that stands for every zone, which the resolver keeps apart and a
   dtype may hold, and no time zone a `Datetime` is made in: `dt.replace_time_zone` and `str.to_datetime` given
-  it are refused by Polars where they read a row. The walk refuses it for `str.to_datetime`, where the format
+  it are refused by Polars at execution. The walk refuses it for `str.to_datetime`, where the format
   holds no
   offset, by the same rule, `time-zone-is-valid`; `dt.convert_time_zone` takes it, as Polars does.
 - Python's `replace_time_zone` takes `None` for the zone, which makes a `Datetime` naive and keeps its
@@ -2986,7 +2985,7 @@ names up, and nothing of the hint at what was meant, which is not about the stri
 - Polars finds no supertype of a `Datetime` in one time zone and a `Datetime` in another, so it refuses to compare them
   (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `eq_missing`, `ne_missing`), to subtract them, to fill one with the other
   (`fill_null`), to bound one by the other (`is_between`), to give both as the values of a condition, `then` and
-  `otherwise` and each `then` of a series of them, and to give a replacement new values and a default of two zones. A
+  `otherwise` and each `then` of several `when`/`then` cases, and to give a replacement new values and a default of two zones. A
   shift filled with a `Datetime` of another time zone it cannot place either: Polars accepts it eagerly and, on the
   streaming engine, panics at execution for a `Datetime` column, and shifts a `Datetime` of one value, which the fuzz
   target excuses by a [limit](#what-the-tables-are-checked-against). It refuses a time-zone-aware `Datetime` and a naive
