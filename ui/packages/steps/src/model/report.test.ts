@@ -385,12 +385,12 @@ describe('what the engine says of why it refused', () => {
   });
 });
 
-describe('a step with something still to be picked', () => {
+describe('a step with a parameter that is not set', () => {
   const run = prepareRun(named('sort', 'later', 'after'), decodeRun(incompleteFixture));
 
-  it('is said to be incomplete, on the way to what is to be picked', () => {
+  it('is said to be incomplete, naming the parameter at the place the report gives', () => {
     expect(run.steps.map((step) => step.status)).toEqual(['valid', 'incomplete', 'notRun']);
-    expect(stepOf(run, 'later').problem).toBe('Something in this step is still to be picked.');
+    expect(stepOf(run, 'later').problem).toBe('Parameter `n` is not set.');
     expect(stepOf(run, 'later').problemAt).toEqual([
       ...COLUMN,
       linkSegment(0),
@@ -411,7 +411,7 @@ describe('a step with something still to be picked', () => {
   });
 
   it('says why the step after it was not run', () => {
-    expect(stepOf(run, 'after').problem).toBe('Not run: step 2 still has something to be picked.');
+    expect(stepOf(run, 'after').problem).toBe('Not run: parameter `n` of step 2 is not set.');
   });
 });
 
@@ -520,7 +520,7 @@ describe('what the editor says of a step beside its row', () => {
     expect(sayingOf(stepOf(prepared, 'pivot'))).toEqual({ says: 'rows' });
   });
 
-  it('is what is the matter, for a step Polars refused, and for a step with something still to be picked', () => {
+  it('is what is the matter, for a step Polars refused, and for a step with a parameter not set', () => {
     expect(sayingOf(stepOf(refusedRun, 'total'))).toEqual({
       says: 'problem',
       lines: [
@@ -532,18 +532,18 @@ describe('what the editor says of a step beside its row', () => {
     });
     expect(sayingOf(stepOf(incompleteRun, 'later'))).toEqual({
       says: 'problem',
-      lines: [said('Something in this step is still to be picked.')],
+      lines: [said('Parameter `n` is not set.')],
     });
   });
 
-  it('is that a step before it was refused, or has something to be picked, for a step that was not run', () => {
+  it('is that a step before it was refused, or has a parameter not set, for a step that was not run', () => {
     expect(sayingOf(stepOf(refusedRun, 'after'))).toEqual({
       says: 'problem',
       lines: [said('Not run: step 2 was refused.')],
     });
     expect(sayingOf(stepOf(incompleteRun, 'after'))).toEqual({
       says: 'problem',
-      lines: [said('Not run: step 2 still has something to be picked.')],
+      lines: [said('Not run: parameter `n` of step 2 is not set.')],
     });
   });
 
