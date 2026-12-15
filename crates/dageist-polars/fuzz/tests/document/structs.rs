@@ -1150,7 +1150,7 @@ fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_flattens_its_inputs()
         "the walk cannot tell it: {:?}",
         found.walk_knows_nothing_of_it
     );
-    // The name and the dtype are typed by hand, from Polars 2.2.0: the struct of the one literal.
+    // The name and the dtype are written by hand, from Polars 2.2.0: the struct of the one literal.
     assert_eq!(found.walked_names, Some(vec!["literal".to_owned()]));
     assert_eq!(found.walked_name.as_deref(), Some("Struct(literal: Int32)"));
     assert_eq!(
@@ -1386,7 +1386,7 @@ fn a_struct_of_an_untyped_number_as_a_key_is_not_said_by_the_walk_where_polars_m
         open_and_typed.polars
     );
     assert_the_walk_cannot_tell(&open_and_typed, "a key of an open number");
-    // Both typed is the keys of one dtype, which the walk says.
+    // Both given an explicit dtype, the keys are of one dtype, which the walk says.
     let typed = ask_step(key(true, true));
     assert_eq!(typed.polars, Said::Accepts, "{:?}", typed.polars);
     assert!(typed.walk_refusal.is_none(), "{:?}", typed.walk_refusal);
@@ -1741,7 +1741,7 @@ fn struct_of(item: Value) -> Value {
 }
 
 /// A join whose left key is `left` and whose right key is `right`, two expressions of one dtype
-/// where the number in one is open and in the other is typed.
+/// where the number in one is open and in the other has an explicit dtype.
 fn join_of(left: Value, right: Value) -> Found {
     ask_step(step(
         "s",
@@ -1793,7 +1793,8 @@ fn the_counts_of_a_struct_of_an_open_number_are_as_open_as_the_struct_as_a_key()
         &Unknown::AnOpenNumberInAKey,
         "the counts of a struct",
     );
-    // With the number typed on both sides the keys are of one dtype, which the walk says.
+    // With the number given an explicit dtype on both sides the keys are of one dtype, which the
+    // walk says.
     let typed = join_of(key(true), key(true));
     assert_eq!(typed.polars, Said::Accepts, "{:?}", typed.polars);
     assert!(
@@ -2048,8 +2049,8 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
     // Polars keeps a numeric literal without an explicit dtype open, as `dyn float` or `dyn int`,
     // through the calls that give back the dtype they follow, through `repeat`, through a condition
     // whose values are all open and through a struct, so a join's key that holds one is not matched
-    // with the typed key on the other side, whichever side it is on and whatever follows the
-    // number.
+    // with the key of an explicit dtype on the other side, whichever side it is on and whatever
+    // follows the number.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
         ("the absolute value of a float", |typed| {
@@ -2139,7 +2140,8 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
             };
             assert_not_told_for(&join_of(left, right), &Unknown::AnOpenNumberInAKey, what);
         }
-        // The number typed on both sides gives the keys one dtype, which the walk tells.
+        // The number given an explicit dtype on both sides gives the keys one dtype, which the walk
+        // tells.
         let typed = join_of(key(true), key(true));
         assert_eq!(typed.polars, Said::Accepts, "{what}: {:?}", typed.polars);
         assert!(
@@ -2154,8 +2156,8 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
 #[test]
 fn a_number_that_stands_alone_or_is_settled_by_what_it_meets_is_told_as_a_join_key() {
     // Polars settles a numeric literal without an explicit dtype that stands alone as a key, and
-    // one that an aggregate takes of a literal, and one that meets a typed operand, so none of them
-    // is open.
+    // one that an aggregate takes of a literal, and one that meets an operand of an explicit dtype,
+    // so none of them is open.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
         ("a float alone", |typed| chain(a_float(typed), vec![])),

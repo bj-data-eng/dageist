@@ -1,7 +1,7 @@
 //! A numeric literal without an explicit dtype is a dyn literal that adapts to the operand it is
-//! used with, and the tables are measured with typed columns. What the walk says of an expression
-//! that holds one is held to what Polars gives the same expression: it says the dtype Polars gives,
-//! or that it does not know, and never another.
+//! used with, and the tables are measured with columns of a fixed dtype. What the walk says of an
+//! expression that holds one is held to what Polars gives the same expression: it says the dtype
+//! Polars gives, or that it does not know, and never another.
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::allowed::{After, Ending, Unknown};
@@ -608,7 +608,7 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
         expression.ending(),
         Some(&Ending::NotKnown(Unknown::TheResultsDtype))
     );
-    // With a value that is typed, the tables are not contradicted: it may end.
+    // With a value of an explicit dtype, the tables are not contradicted: it may end.
     let typed = chain(
         call(
             "polars.when",
