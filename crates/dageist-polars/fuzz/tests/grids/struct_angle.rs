@@ -1,12 +1,13 @@
 //! The angle of a point, `arctan2`, of a struct column as the `y` and as the `x`, beside a column of
 //! another class and beside the struct itself.
 //!
-//! Polars reads the `y` as numbers and overflows its stack where a row of a struct holds a value,
-//! which ends the process in both of its engines, whatever the fields are; it panics where it
-//! unwraps the cast of a struct given as the `x`. The cells are asked in a child process each, the
-//! engine and Polars both, for the process that is asked a `y` that is a struct ends. The engine
-//! refuses the angle of a struct by the rule `angle-is-not-of-a-struct`, before Polars is asked, and
-//! the grid holds that to what Polars does of the same call: it ends, panics or refuses it.
+//! Polars reads the `y` as numerics and overflows its stack where a row of a struct holds a value,
+//! which ends the process in the in-memory and the streaming engine, whatever the fields are; it
+//! panics where it unwraps the cast of a struct given as the `x`. The cells are asked in a child
+//! process each, the engine and Polars both, for the process that is asked a `y` that is a struct
+//! ends. The engine refuses the angle of a struct by the rule `angle-is-not-of-a-struct`, before
+//! Polars is asked, and the grid holds that to what Polars does of the same call: it ends, panics
+//! or refuses it.
 
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
@@ -33,7 +34,8 @@ struct Point {
     rows: Option<usize>,
 }
 
-/// The columns beside the struct: a number, a float, a text, a flag, a date, a moment and the struct.
+/// The columns beside the struct: an integer, a float, a string, a Boolean, a date, a `Datetime`
+/// and the struct.
 const BESIDE: [&str; 7] = [
     "Int64",
     "Float64",
@@ -106,9 +108,9 @@ fn known() -> Vec<Known<Kind>> {
     vec![Known::new(
         Kind::Stricter,
         Pattern::new().is("table", "no rows"),
-        "a table of no rows holds no struct for Polars to read, so it gives no rows and does not end, \
-         where the rule refuses the angle of a struct whatever the rows are, which are not known \
-         where the step is built: stricter by design",
+        "a table of zero rows holds no struct for Polars to read, so it gives zero rows and does \
+         not end, where the rule refuses the angle of a struct whatever the rows are, which are \
+         not known where the step is built: stricter by design",
     )
     .saying("angle-is-not-of-a-struct")]
 }

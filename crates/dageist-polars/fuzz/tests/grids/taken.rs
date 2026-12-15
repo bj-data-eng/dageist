@@ -5,14 +5,14 @@
 //! the value of the group, so Python Polars 2.2.0 refuses a window over a call that is given it,
 //! wherever the call meets it, with "expressions must have matching group lengths", and accepts the
 //! same call given `k.first()`. This builds, for each
-//! expression parameter of each method and each function that starts an expression, the call of one
+//! expression parameter of each method and each function that begins an expression, the call of one
 //! value given the taken value for that parameter and the one value `k.first()`-like for the rest,
 //! windows it over `k`, and asks Polars and the walk. They must agree. The keys of `sort_by` are asked
 //! of the rows of their receiver, which a window sorts by them, and the keys that rank rows, those
 //! of `sort_by` and of `arg_sort_by`, are asked again under each way a window gives its values, which
-//! a window that joins them or explodes them does not change. A parameter whose call cannot
-//! be built, or does not run in Polars even given one value, is listed with why and checked by name,
-//! and a case is never skipped without being said.
+//! a window that joins them or explodes them does not change. A parameter whose call cannot be
+//! built, or does not execute in Polars even given one value, is listed with why and checked by
+//! name, and a case is never skipped without being said.
 
 use dageist_catalog::{Applies, Counting, Dtypes, Entry, Kind, Parameter};
 use dageist_editor::document::{Document, Step};
@@ -40,7 +40,7 @@ fn sample() -> DataFrame {
         3,
         vec![
             ints("a").into(),
-            // Shares, which a quantile takes.
+            // Quantiles between 0 and 1, which a quantile takes.
             Series::new("q".into(), [0.1_f64, 0.5, 0.9]).into(),
             Series::new("s".into(), ["1d", "2d", "3d"]).into(),
             Series::new("f".into(), [true, false, true]).into(),
@@ -114,7 +114,7 @@ fn taken(expression: &Expression) -> Expression {
 }
 
 /// The window over `k` that ends the expression, whose values are a value for each row of a group
-/// where `strategy` is none, and are joined into a list or exploded where it says so.
+/// where `strategy` is `None`, and are joined into a list or exploded where it says so.
 fn over(strategy: Option<&str>) -> Call {
     let mut arguments = vec![(
         "partition_by",
@@ -137,7 +137,7 @@ fn plain(parameter: &Parameter, receiver_dtype: &DataType) -> Option<Value> {
     Some(match parameter.kind() {
         Kind::Value(dageist_catalog::ValueType::Integer) => Value::Integer(2),
         Kind::Value(dageist_catalog::ValueType::Float) => Value::Float(0.5),
-        // The template of `format` holds a place for the one expression it is given.
+        // The template of `format` holds a placeholder for the one expression it is given.
         Kind::Value(dageist_catalog::ValueType::String) if parameter.name() == "f_string" => {
             Value::String("{}".to_owned())
         }
@@ -197,7 +197,7 @@ fn document_of(expression: Expression) -> Document {
 /// What Polars and the walk say of a document.
 #[derive(Debug, PartialEq, Eq)]
 enum Said {
-    /// Polars runs it, or the walk finds nothing refused.
+    /// Polars executes it, or the walk refuses nothing.
     Accepts,
     /// Polars refuses the lengths of the group, or the walk refuses the window.
     RefusesTheWindow,
@@ -205,8 +205,8 @@ enum Said {
     Other(String),
 }
 
-/// What Polars says of the document, asked apart from the step engine, which does not run a step
-/// the walk refuses.
+/// What Polars says of the document, asked apart from the step engine, which does not execute a
+/// step the walk refuses.
 fn polars_says(document: &Document, frame: &DataFrame) -> Said {
     let nothing = |_: &str| None;
     let connected = Connected::tables(&nothing);
@@ -282,11 +282,11 @@ enum Found {
     BothAllow,
     BothRefuseTheWindow,
     Disagrees(String),
-    /// The call of one value does not run in Polars with any receiver and filler tried, or cannot
-    /// be built, so the taken value was not asked.
+    /// The call of one value does not execute in Polars with any receiver and filler tried, or
+    /// cannot be built, so the taken value was not asked.
     Unbuildable(String),
-    /// The call of one value runs, and the taken value gives another refusal than the window's, in
-    /// Polars or in the walk.
+    /// The call of one value executes, and the taken value gives another refusal than the window's,
+    /// in Polars or in the walk.
     TakenRefusedOtherwise {
         walk: String,
         polars: String,
@@ -294,7 +294,7 @@ enum Found {
 }
 
 /// What was found of one parameter in a window, and as the fill of a `shift`, which Polars reads as
-/// one value that it can tell is one before the rows run.
+/// one value that it can tell is one before execution.
 struct Checked {
     window: Found,
     fill: Found,
@@ -572,11 +572,11 @@ fn left_out_as_nested(param: &Param) -> Option<String> {
     })
 }
 
-/// Why the patterns of a method of text that matches many of them at once, and what `replace_many`
-/// replaces them by, are no cell of a grid that gives a parameter a value taken of one value: each is
-/// a list of texts, which no value of the sample is, whether it is the one list for the whole column
-/// that `contains_any` and `replace_many` take or also, as `extract_many` and `find_many` take it, a
-/// list for each row, and Polars refuses a flat text.
+/// Why the patterns of a string method that matches many of them at once, and what `replace_many`
+/// replaces them by, are no cell of a grid that gives a parameter a value taken of one value: each
+/// is a list of strings, which no value of the sample is, whether it is the one list for the whole
+/// column that `contains_any` and `replace_many` take or also, as `extract_many` and `find_many`
+/// take it, a list for each row, and Polars refuses a single string.
 fn left_out_as_a_list_of_texts(param: &Param) -> Option<String> {
     matches!(
         (param.method(), param.parameter.name()),
@@ -589,9 +589,10 @@ fn left_out_as_a_list_of_texts(param: &Param) -> Option<String> {
         ) | ("Expr.str.replace_many", "replace_with")
     )
     .then(|| {
-        "it is a list of texts, which no value of the sample is: one list for the whole column in \
-         `contains_any` and `replace_many`, and in `extract_many` and `find_many` a list for each row \
-         as well; the grids of the methods that match many patterns give each of its forms"
+        "it is a list of strings, which no value of the sample is: one list for the whole column \
+         in `contains_any` and `replace_many`, and in `extract_many` and `find_many` a list for \
+         each row as well; the grids of the methods that match many patterns give each of its \
+         forms"
             .to_owned()
     })
 }
@@ -686,9 +687,9 @@ fn window_known() -> Vec<Known<VerdictKind>> {
         Known::new(
             VerdictKind::Disagrees,
             Pattern::new().is("parameter", "Expr.get(index)"),
-            "the grid gives the place `get` reads the text of a column, which Polars refuses as no \
-             whole number when the rows run, whatever the walk says of the window: the grids of \
-             `value_reads.rs` cross every form of the place",
+            "the grid gives the index `get` reads the string of a column, which Polars refuses as \
+             no integer at execution, whatever the walk says of the window: the grids of \
+             `value_reads.rs` cross every form of the index",
         )
         .saying("expected integers as index"),
     );
@@ -716,10 +717,11 @@ fn window_known() -> Vec<Known<VerdictKind>> {
         Known::new(
             VerdictKind::Disagrees,
             Pattern::new().is("parameter", "Expr.dt.round(every)"),
-            "the length of a round that is no text typed in is read when the rows run, and Polars \
-             divides by it in the unit of a moment with no zone or in UTC, so the walk refuses it \
-             there, as it refuses the column the window takes the first value of: stricter by \
-             design, the one value being a length of nothing in the unit being what it cannot tell",
+            "the duration of a round that is not a string literal is read at execution, and Polars \
+             divides by it in the time unit of a naive Datetime or one in UTC, so the walk refuses \
+             it there, as it refuses the column the window takes the first value of: stricter by \
+             design, the one value being a zero duration in the time unit being what it cannot \
+             tell",
         )
         .saying("duration-is-valid"),
     );
@@ -761,22 +763,22 @@ fn known_no_key_to_follow() -> Known<VerdictKind> {
                 "Expr.rolling_var_by(by)",
             ],
         ),
-        "no pair of the sample's columns gives a call of one value that Polars accepts: the \
-         values it follows are numbers, and the last key tried is a time of day, which a key \
-         cannot be; the grids of the rolling methods hold the keys",
+        "no pair of the sample's columns gives a call of one value that Polars accepts: the values \
+         it follows are numerics, and the last key tried is a Time, which a key cannot be; the \
+         grids of the rolling methods hold the keys",
     )
     .saying("`by` argument of dtype `time` is not supported")
 }
 
-/// The base of a conversion of text into a whole number, whose receiver the control cannot give.
+/// The base of `str.to_integer`, whose receiver the control cannot give.
 fn known_no_text_to_read() -> Known<VerdictKind> {
     Known::new(
         VerdictKind::Unavailable,
         Pattern::new().is("parameter", "Expr.str.to_integer(base)"),
-        "the control reads the text of the column the window partitions by, `k`: the call makes \
-         a whole number of it under the name of the column, and Polars then refuses it as the \
-         text key of the window, so the grid has no call of one value to take the base of; the \
-         grid of the bases holds the base of to_integer",
+        "the control reads the string of the column the window partitions by, `k`: the call makes \
+         an integer of it under the name of the column, and Polars then refuses it as the string \
+         key of the window, so the grid has no call of one value to take the base of; the grid of \
+         the bases holds the base of to_integer",
     )
     .saying("invalid series dtype: expected `String`")
 }
@@ -816,9 +818,9 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
         Known::new(
             VerdictKind::Unavailable,
             Pattern::new().is("parameter", "Expr.get(index)"),
-            "the control fills the place `get` reads with the text of a column, which Polars refuses \
-             as no whole number when the rows run, so the grid has no call of one value to take the \
-             place of: the grids of `value_reads.rs` cross every form of the place",
+            "the control fills the index `get` reads with the string of a column, which Polars \
+             refuses as no integer at execution, so the grid has no call of one value to take the \
+             index of: the grids of `value_reads.rs` cross every form of the index",
         )
         .saying("expected integers as index"),
     );
@@ -884,10 +886,10 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                     "polars.sum_horizontal(exprs)",
                 ],
             ),
-            "the filler of the call is a number typed in without a dtype, which a function that \
-             meets its expressions gives no class and so no shape the walk counts on, so it cannot \
-             tell that the one value taken of it is no scalar for the fill of a shift, which Polars \
-             refuses (#227)",
+            "the filler of the call is a numeric literal without an explicit dtype, which a \
+             function that meets its expressions gives no class and so no shape the walk counts \
+             on, so it cannot tell that the one value taken of it is no scalar for the fill of a \
+             shift, which Polars refuses (#227)",
         )
         .saying("must be a scalar value"),
     );
@@ -899,7 +901,7 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
                 ["polars.concat_arr(exprs)", "polars.concat_arr(more_exprs)"],
             ),
             "the call gives an array, and Polars cannot fill a shift of an array, so no control of \
-             the call as a fill runs",
+             the call as a fill executes",
         )
         .saying("`shift_and_fill` operation not supported"),
     );
@@ -908,10 +910,13 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
             VerdictKind::Unavailable,
             Pattern::new().one_of(
                 "parameter",
-                ["polars.arg_sort_by(exprs)", "polars.arg_sort_by(more_exprs)"],
+                [
+                    "polars.arg_sort_by(exprs)",
+                    "polars.arg_sort_by(more_exprs)",
+                ],
             ),
-            "the call gives a place for each row of the table, which Polars refuses as the fill of a \
-             shift for it is no scalar, so no control of the call as a fill runs",
+            "the call gives an index for each row of the table, which Polars refuses as the fill \
+             of a shift for it is no scalar, so no control of the call as a fill executes",
         )
         .saying("'fill_value' must be a scalar value"),
     );
@@ -922,9 +927,9 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
         Known::new(
             VerdictKind::Unavailable,
             Pattern::new().is("parameter", "Expr.dt.round(every)"),
-            "the length of a round that is no text typed in is read when the rows run, and Polars \
-             divides by it in the unit of a moment with no zone or in UTC, so the walk refuses it \
-             there, whatever stands in the shift's fill",
+            "the duration of a round that is not a string literal is read at execution, and Polars \
+             divides by it in the time unit of a naive Datetime or one in UTC, so the walk refuses \
+             it there, whatever stands in the shift's fill",
         )
         .saying("duration-is-valid"),
     );
@@ -969,8 +974,8 @@ fn a_window_and_a_shift_fill_judge_taken_values_for_each_parameter_as_polars_doe
 }
 
 /// The keys that rank the rows of a table: those of a sort of the rows, which the receiver is the
-/// rows of or one value of, and the places that rows take, which a window over a group never has the
-/// one value of.
+/// rows of or one value of, and the indices the rows take, which a window over a group never has
+/// the one value of.
 fn ranking_keys() -> Choices<(Param, bool)> {
     let eligible = eligible_parameters();
     let mut keys = Vec::new();
@@ -1000,9 +1005,9 @@ fn mapping_strategies() -> Choices<&'static str> {
 }
 
 /// A key that a method took of one value ranks no rows in a window over a group, whatever way the
-/// window gives its values: the sort of the rows and the places they take are refused by Polars
-/// there, and the walk must say the same. The sort of one value by it is a value of one value, which
-/// every way a window gives its values takes.
+/// window gives its values: the sort of the rows and the indices they take are refused by Polars
+/// there, and the walk must say the same. The sort of one value by it is a value of one value,
+/// which every way a window gives its values takes.
 #[test]
 fn a_window_refuses_a_ranking_key_taken_of_one_value_under_every_mapping_strategy() {
     let frame = sample();
@@ -1024,7 +1029,7 @@ fn a_window_refuses_a_ranking_key_taken_of_one_value_under_every_mapping_strateg
                 Some(strategy),
                 point.rows,
             );
-            // The rows ranked by a key that was taken of one value, and the places they take, are
+            // The rows ranked by a key that was taken of one value, and the indices they take, are
             // refused; one value of the receiver sorted by it is one value, which a window takes.
             let refused = point.rows || param.method() == "polars.arg_sort_by";
             let verdict = match (refused, checked.window) {
@@ -1165,9 +1170,9 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
             &[Known::new(
                 VerdictKind::Disagrees,
                 Pattern::new().is("parameter", "Expr.get(index)"),
-                "the grid gives the place the first value of a column of the sample, which lies \
-                 beyond the one value `get` reads, so Polars refuses it when the rows run: the \
-                 data decide, as for the place of `gather`",
+                "the grid gives the index the first value of a column of the sample, which is out \
+                 of bounds of the one value `get` reads, so Polars refuses it at execution: the \
+                 data decide, as for the index of `gather`",
             )
             .saying("out of bounds"),
             Known::new(
@@ -1178,7 +1183,7 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
                     .is("place", "window"),
                 "the grid gives the count the first value of a column, one value, which a window \
                  over the groups of the sample's rows takes a larger sample than a group holds of, \
-                 so Polars refuses it when the rows run: the rows of each group decide",
+                 so Polars refuses it at execution: the rows of each group decide",
             )
             .saying("cannot take a larger sample than the total population")],
             80,

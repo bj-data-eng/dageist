@@ -1,12 +1,12 @@
-//! A column filled with a value, as a key of a group by: a struct filled with a number, a text, a
-//! flag or a null, and every other column beside it.
+//! A column filled with a value, as a key of a group by: a struct filled with a number, a string, a
+//! Boolean or a null, and every other column beside it.
 //!
-//! Polars fills a struct with a number as a struct of the number, and its streaming engine
-//! panics where the filled struct is a key of the groups, on a thread of its executor, so that
-//! the engine that asks it ends its process: where the struct holds a text beside its numbers
-//! the cast of the number to the text is refused, and the refusal and the panic race. The grid
-//! crosses the structs and the columns beside them with every fill, as the one key and beside
-//! another, in each order the groups keep, and holds the walk to what Polars does with each.
+//! Polars fills a struct with a number as a struct of the number, and its streaming engine panics
+//! where the filled struct is a key of the groups, on a thread of its executor, so that the engine
+//! that asks it ends its process: where the struct holds a string beside its numerics the cast of
+//! the number to the string is refused, and the refusal and the panic race. The grid crosses the
+//! structs and the columns beside them with every fill, as the one key and beside another, in each
+//! order the groups keep, and holds the walk to what Polars does with each.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
@@ -84,16 +84,17 @@ fn typed(class: Representative) -> Value {
         .expression()
 }
 
-/// What the column is filled with: a number that Polars keeps open, alone and through every call
-/// that follows it in the grid of the open numbers, a number of a dtype of its own, a text, a flag
-/// and a null.
+/// What the column is filled with: a numeric literal whose dtype Polars leaves unresolved, alone
+/// and through every method that follows it in the grid of the unresolved literals, a number of a
+/// dtype of its own, a string, a Boolean and a null.
 fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
         ("an open whole number", whole(1)),
         ("an open number with a fraction", fraction(0.5)),
     ] {
-        // A call alone, the chains of two or more reaching other kernels than the fill.
+        // A method alone, the expressions of two or more methods reaching other kernels than the
+        // fill.
         for (calls, links) in open::calls()
             .into_iter()
             .filter(|(label, links)| links.len() <= 1 && !label.contains(", "))
@@ -102,8 +103,8 @@ fn fills() -> Choices<Value> {
             if calls.ends_with(" a column") {
                 axis = axis.leave_out(
                     label,
-                    "its operand is a column of the table of the grid of the open numbers, which \
-                     this grid's table does not hold",
+                    "its operand is a column of the table of the grid of the unresolved literals, \
+                     which this grid's table does not hold",
                 );
                 continue;
             }
@@ -158,12 +159,12 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("column", structs),
-            "Polars fills a struct with a number that is settled, as a typed number, an aggregate or \
-             a call that gives a dtype of its own is, and answers; the tables of the schema \
-             refuse the fill for a struct of one number, and for the statistics `std`, `var` and \
-             `pct_change` of every struct, with `must specify one field in the struct`: a \
-             disagreement of the tables, and no cell of the panic, which only a number Polars \
-             keeps open gives",
+            "Polars fills a struct with a number whose dtype is resolved, as a literal with an \
+             explicit dtype, an aggregation or a method that gives a dtype of its own is, and \
+             answers; the tables of the schema refuse the fill for a struct of one number, and for \
+             the statistics `std`, `var` and `pct_change` of every struct, with `must specify one \
+             field in the struct`: a disagreement of the tables, and no cell of the panic, which \
+             only a literal whose dtype Polars leaves unresolved gives",
         )
         .saying("must specify one field in the struct"),
         Known::new(
@@ -177,9 +178,9 @@ fn known() -> Vec<Known<Kind>> {
                     "an open number with a fraction, Expr.drop_nulls",
                 ],
             ),
-            "a call that drops values gives a count that the data decide, which the walk does not \
-             take as the one value a fill is, where Polars fills a column with the one value or \
-             none",
+            "a method that drops values gives a count that the data decide, which the walk does \
+             not accept as the one value a fill is, where Polars fills a column with the one value \
+             or with none",
         )
         .saying("rule values-meet-in-count"),
         Known::new(
@@ -192,10 +193,10 @@ fn known() -> Vec<Known<Kind>> {
                     "an open number with a fraction, fill_null with an open number",
                 ],
             ),
-            "Polars refuses to fill a struct of more than one field with the logarithm of a whole \
-             number or with the `fill_null` of an open number, and says it cannot tell which \
-             field to fill; the tables of the schema take them: a disagreement of the tables, and \
-             no cell of the panic",
+            "Polars refuses to fill a struct of more than one field with the logarithm of an \
+             integer or with the `fill_null` of an unresolved literal, and says it cannot tell \
+             which field to fill; the tables of the schema accept them: a disagreement of the \
+             tables, and no cell of the panic",
         )
         .saying("must specify one field in the struct"),
     ]

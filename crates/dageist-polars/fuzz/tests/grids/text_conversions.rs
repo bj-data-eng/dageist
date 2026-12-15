@@ -1,56 +1,56 @@
-//! The conversions of text into dates, moments, times, decimals and whole numbers held to Polars
+//! The conversions of strings to dates, `Datetime`s, times, decimals and integers held to Polars
 //! over grids, both ways.
 //!
 //! The methods are six entries of `Expr.str`: `to_date`, `to_datetime`, `to_time` and `strptime`,
-//! which read text as a time by a `strftime` format, or by the format Polars infers from the rows
-//! where none is given, and `to_decimal` and `to_integer`, which read it as a number. `strptime`
-//! takes the dtype it makes and is, as Python writes it, one of the other three; the grids hold it
-//! once for each of the three dtypes it makes, and for the dtypes it refuses.
+//! which parse a string as a temporal value by a `strftime` format, or by the format Polars infers
+//! from the rows where none is given, and `to_decimal` and `to_integer`, which parse it as a
+//! number. `strptime` takes the dtype it makes and is, as Python writes it, one of the other three;
+//! the grids hold it once for each of the three dtypes it makes, and for the dtypes it refuses.
 //!
 //! Python refuses what it checks before Polars is asked: a `strptime` given a dtype that is none of
-//! `Date`, `Datetime` and `Time`, and a decimal scale that is not an unsigned whole number. Polars
+//! `Date`, `Datetime` and `Time`, and a decimal scale that is not an unsigned integer. Polars
 //! refuses, whatever the values, a format of hours without minutes, seconds without hours or a
-//! 12-hour clock without its meridiem, from `to_date` and `to_datetime` that are exact, a dtype that
-//! is no whole number from `to_integer`, a base that no unsigned whole number of 32 bits holds, and
-//! a decimal scale past the precision of 38 digits. What the rows decide, text that does not parse
-//! and a base that is no base of a number, is for a `Known` line.
+//! 12-hour clock without its meridiem, from `to_date` and `to_datetime` that are exact, a dtype
+//! that is no integer dtype from `to_integer`, a base out of the range of `UInt32`, and a decimal
+//! scale past the precision of 38 digits. What the rows decide, a string that does not parse and a
+//! base that is no base of a number, is for a `Known` line.
 //!
 //! What the grids cross:
 //!
 //! - the receiver of each method: a column of every class and dtype of the world, lists, arrays and
 //!   structs included, and how it is given: the column, one value of it, its first row and a
-//!   literal of the class, with a format Polars reads and the text lenient;
-//! - every place an expression stands: those of the tables, a window that does not join and one
-//!   that does, and a pivot's aggregate;
-//! - the format of a method of time: none, which leaves Polars to infer it, a set it reads of a
-//!   date, a moment with and without an offset or a fraction of a second, a time of day and a
-//!   12-hour clock, a set it refuses whatever the values, and text that is no format, with text
-//!   that holds what the format reads, and `exact` both ways where the method has it;
-//! - the time unit, the time zone and the word of `ambiguous` of a moment, the time zones being the
-//!   framework's texts, with a format that holds an offset and one that holds none and one of each
-//!   fraction of a second that sets the unit;
+//!   literal of the class, with a format Polars parses and the parsing lenient;
+//! - every context: those of the tables, a window that does not join and one that does, and a
+//!   pivot's aggregate;
+//! - the format of a temporal method: `None`, which leaves Polars to infer it, a set it parses of a
+//!   date, a `Datetime` with and without an offset or a fractional second, a `Time` and a 12-hour
+//!   clock, a set it refuses whatever the values, and strings that are no format, with strings that
+//!   hold what the format reads, and `exact` both ways where the method has it;
+//! - the time unit, the time zone and the word of `ambiguous` of a `Datetime`, the time zones being
+//!   the framework's strings, with a format that holds an offset and one that holds none and one of
+//!   each fractional second that sets the time unit;
 //! - the dtype of `strptime` and of `to_integer`: every class of dtype the document writes, and a
-//!   moment of each unit and each zone;
+//!   `Datetime` of each time unit and each time zone;
 //! - the base of `to_integer`, as a column of every class in each form, as a literal at every edge
-//!   of the whole numbers given each dtype, and as a null of each dtype; the scale of `to_decimal`
-//!   at every edge of the whole numbers;
-//! - each setting that is a flag or a choice, one at a time.
+//!   of the integers given each dtype, and as a null of each dtype; the scale of `to_decimal` at
+//!   every edge of the integers;
+//! - each setting that is a Boolean or a choice, one at a time.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
-//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
-//! Polars gives at each place of it, or both refuse it, and the dtype of the schema is compared even
-//! where the rows then fail.
+//! Polars is asked as a step, in the rows of a table of three and of a table of zero rows, as the
+//! tables count a combination. A cell is agreed on where the walk and Polars both allow it with the
+//! dtype Polars gives at each part of it, or both refuse it, and the dtype of schema resolution is
+//! compared even where the execution then fails.
 //!
 //! What the axes leave out, and why:
 //!
-//! - the settings, the formats, the zones, the dtypes and the numbers are crossed with a column of
-//!   text in a select only: a place does not read an argument differently, and the grid of every
-//!   place crosses each method with a format it reads;
-//! - they are crossed with the column of text of the world, and with the forms that read it, only
-//!   where the text is the one the cell sets: the grid of the receivers crosses every class;
-//! - the formats are crossed with the methods of time only: the two methods of numbers read none;
+//! - the settings, the formats, the time zones, the dtypes and the numbers are crossed with a
+//!   string column in a select only: a context does not read an argument differently, and the grid
+//!   of every context crosses each method with a format it parses;
+//! - they are crossed with the string column of the world, and with the forms that read it, only
+//!   where the string is the one the cell sets: the grid of the receivers crosses every class;
+//! - the formats are crossed with the temporal methods only: the two numeric methods read none;
 //! - a time zone with a name the database does not hold is crossed by the grids of the time zone
-//!   kind, which hold what the resolver says of each text.
+//!   parameter kind, which hold what the resolver says of each string.
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::Outer;
@@ -67,7 +67,7 @@ use serde_json::{Map, Value, json};
 
 use super::rolling::{Form, KEYS, NO_CLASS, Stand, given, known_unbuildable, select};
 
-/// What a method of text makes.
+/// What a string method makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Makes {
     Date,
@@ -77,7 +77,7 @@ enum Makes {
     Integer,
 }
 
-/// A method of text: an entry of the catalogue, and for `strptime` the dtype it is given.
+/// A string method: an entry of the catalogue, and for `strptime` the dtype it is given.
 #[derive(Debug, Clone)]
 struct Method {
     id: &'static str,
@@ -102,7 +102,8 @@ impl Method {
         matches!(self.makes, Makes::Date | Makes::Datetime)
     }
 
-    /// The format a call is given where a cell does not vary it, which reads text of the sample.
+    /// The format a call is given where a cell does not vary it, which parses the strings of the
+    /// sample.
     fn base_format(&self) -> Option<&'static str> {
         match self.makes {
             Makes::Date => Some("%Y-%m-%d"),
@@ -150,9 +151,9 @@ fn methods(name: &'static str, keep: impl Fn(&Method) -> bool) -> Choices<Method
     axis
 }
 
-/// The arguments a call is given where a cell varies nothing: the format that reads the text of the
-/// world's column, which is not text of a moment, as no more than a null, so that no row decides
-/// it, `strict` unset where the method has it, and what the method needs.
+/// The arguments a call is given where a cell varies nothing: the format that parses the strings of
+/// the world's column, which are no `Datetime` strings, as no more than a null, so that no row
+/// decides it, `strict` unset where the method has it, and what the method needs.
 fn base_arguments(method: &Method) -> Map<String, Value> {
     let mut arguments = Map::new();
     if let Some(format) = method.base_format() {
@@ -171,8 +172,9 @@ fn base_arguments(method: &Method) -> Map<String, Value> {
     arguments
 }
 
-/// The word a document writes for the dtype a grid labels `label`: a `Datetime` of a unit and a zone
-/// is labelled `Datetime(us)` or `Datetime(us, UTC)`, and a document writes its parameters by name.
+/// The word a document writes for the dtype a grid labels `label`: a `Datetime` of a time unit and
+/// a time zone is labelled `Datetime(us)` or `Datetime(us, UTC)`, and a document writes its
+/// parameters by name.
 fn document_word(label: &str) -> String {
     let Some(inner) = label
         .strip_prefix("Datetime(")
@@ -189,12 +191,13 @@ fn document_word(label: &str) -> String {
     )
 }
 
-/// A format a method of time reads, or is refused, and the text that holds what it reads.
+/// A format a temporal method parses, or is refused, and the string that holds what it parses.
 #[derive(Debug, Clone)]
 struct Format {
-    /// What the call is given: none leaves Polars to infer it from the rows.
+    /// What the call is given: `None` leaves Polars to infer it from the rows.
     text: Option<&'static str>,
-    /// Text that holds what the format reads, for a method that makes a date, a moment and a time.
+    /// A string that holds what the format parses, for a method that makes a `Date`, a `Datetime`
+    /// and a `Time`.
     sample: [&'static str; 3],
 }
 
@@ -206,7 +209,7 @@ impl Format {
         }
     }
 
-    /// The text of the rows for a method that makes `makes`.
+    /// The string of the rows for a method that makes `makes`.
     fn sample_for(&self, makes: Makes) -> &'static str {
         match makes {
             Makes::Date => self.sample[0],
@@ -217,11 +220,11 @@ impl Format {
     }
 }
 
-/// What a format is, for the kind a quick run keeps one of. What the code reads one way or another
-/// is a kind of its own, so that no spelling of it is thinned away: each spelling of a fraction of a
-/// second, which sets the unit; each spelling of an offset, which sets the zone; each flag, `k`,
-/// `l`, `P` and `%%` of the check of the hours; the formats that stand for others, which Polars
-/// expands; and each format that holds no year.
+/// What a format is, for the group a quick run keeps one of. What the code reads one way or another
+/// is a group of its own, so that no spelling of it is thinned away: each spelling of a fractional
+/// second, which sets the time unit; each spelling of an offset, which sets the time zone; each
+/// flag, `k`, `l`, `P` and `%%` of the check of the hours; the formats that stand for others, which
+/// Polars expands; and each format that holds no year.
 fn kind_of_format(label: &str) -> String {
     let coarse = match label {
         "none" => "none, which Polars infers",
@@ -241,15 +244,15 @@ fn kind_of_format(label: &str) -> String {
         "empty" | "abc" | "%Q" | "%" | "%%" | "%Y-%m-%d%" => {
             "text that is no format, which the rows decide"
         }
-        // What the code reads one way or another: its own kind.
+        // What the code reads one way or another: its own group.
         other => return other.to_owned(),
     };
     coarse.to_owned()
 }
 
-/// Every format a method of time is given, as an axis named `name`: what Polars reads, what it
-/// refuses whatever the values and text that is no format. A quick run keeps one of each kind, where
-/// a kind is what the code reads alike, as [`kind_of_format`] says.
+/// Every format a temporal method is given, as an axis named `name`: what Polars parses, what it
+/// refuses whatever the values and strings that are no format. A quick run keeps one of each group,
+/// where a group is what the code reads alike, as [`kind_of_format`] says.
 fn formats(name: &'static str) -> Choices<Format> {
     all_formats(name).one_of_each(
         Scale::of_run(),
@@ -422,8 +425,8 @@ fn all_formats(name: &'static str) -> Choices<Format> {
     axis
 }
 
-/// The calls of the methods of time for the grid of the formats, as an axis named `name`: each with
-/// `exact` set each way where it takes it, and with its default where it takes none.
+/// The calls of the temporal methods for the grid of the formats, as an axis named `name`: each
+/// with `exact` set each way where it takes it, and with its default where it takes none.
 fn format_calls(name: &'static str) -> Choices<(Method, Option<bool>)> {
     let mut axis = Choices::new(name);
     for (_, method) in methods("method", |method| method.has_format()).iter() {
@@ -441,12 +444,12 @@ fn format_calls(name: &'static str) -> Choices<(Method, Option<bool>)> {
     axis
 }
 
-/// What a cell asks: one call of a method of text, at a place, on a column of text.
+/// What a cell asks: one call of a string method, in a context, on a string column.
 #[derive(Debug, Clone)]
 struct Spec {
     method: Method,
     arguments: Map<String, Value>,
-    /// The text the column of text holds, where the cell sets it.
+    /// The string the string column holds, where the cell sets it.
     sample: Option<String>,
     receiver: Column,
     form: Form,
@@ -456,7 +459,7 @@ struct Spec {
 }
 
 /// The first expression of the cell: the column, one value, the first row or a literal; where the
-/// cell sets the text, a literal is that text.
+/// cell sets the string, a literal is that string.
 fn receiver_of(spec: &Spec) -> Result<(Value, Vec<Value>), String> {
     if let (Form::Literal, Some(sample), Some(dageist_catalog::allowed::Representative::String)) =
         (spec.form, &spec.sample, spec.receiver.class)
@@ -478,7 +481,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     Ok(chain(start, links))
 }
 
-/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+/// The case of the cell: the expression in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels = vec![spec.receiver.label.as_str()];
@@ -535,7 +538,7 @@ fn receivers() -> Choices<Column> {
     World::get().columns_of_run("receiver")
 }
 
-/// The column of text of the world, as the one receiver of the grids that cross the arguments.
+/// The string column of the world, as the one receiver of the grids that cross the arguments.
 fn text_receiver() -> Choices<Column> {
     Choices::of(
         "receiver",
@@ -543,13 +546,13 @@ fn text_receiver() -> Choices<Column> {
     )
     .leave_out(
         "every other class",
-        "a method of text takes text and no other class, whatever its arguments: the grid of the \
-         receivers crosses every class",
+        "a string method takes a string and no other class, whatever its arguments: the grid of \
+         the receivers crosses every class",
     )
 }
 
-/// The forms of the column of text that the grids of the arguments cross: all four, the literal
-/// being the text the cell sets where it sets one.
+/// The forms of the string column that the grids of the arguments cross: all four, the literal
+/// being the string the cell sets where it sets one.
 fn forms() -> Choices<Form> {
     Form::axis("form")
 }
@@ -580,7 +583,7 @@ impl Point {
     }
 
     /// The method is the one given, with the arguments it is given where a cell varies nothing, and
-    /// the text of its rows a date, a moment or a time of day that the base format reads.
+    /// the strings of its rows a `Date`, a `Datetime` or a `Time` that the base format parses.
     fn call(&mut self, method: &Method) {
         self.method = Some(method.clone());
         self.arguments = base_arguments(method);
@@ -596,7 +599,7 @@ impl Point {
         self.arguments.insert(parameter.to_owned(), value);
     }
 
-    /// The format the call is given, and the text of the rows that holds what it reads.
+    /// The format the call is given, and the string of the rows that holds what it parses.
     fn format(&mut self, format: &Format) {
         let makes = self
             .method
@@ -626,10 +629,10 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     }
 }
 
-/// Where the walk and Polars give a different dtype to what a conversion of text makes, in the
-/// words of how: the class the grid holds a dtype to does not tell a unit or a zone apart, so the
-/// dtype the call makes is held to the dtype Polars plans for it, as its name says it, where both
-/// allow the step.
+/// Where the walk and Polars give a different dtype to what a conversion of strings makes, in the
+/// words of how: the class the grid holds a dtype to does not tell a time unit or a time zone
+/// apart, so the dtype the call makes is held to the dtype Polars resolves for it, as its name says
+/// it, where both allow the step.
 fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let dageist_engine_contract::Value::Many(items) = step.call().argument("exprs")? else {
@@ -659,10 +662,10 @@ fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
 }
 
 /// Why the grids that cross the arguments stand in a select only.
-const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only: a place does not \
-     read an argument differently, except that Polars may not evaluate a call at a place, and the \
-     refusals of the formats, the dtypes and the numbers are Polars' or Python's, whatever the \
-     place; the grid of every place crosses each method with a format it reads";
+const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only: a context does \
+     not read an argument differently, except that Polars may not evaluate a call in a context, \
+     and the refusals of the formats, the dtypes and the numbers are Polars' or Python's, in every \
+     context; the grid of every context crosses each method with a format it parses";
 
 /// The grid of every class of receiver in every form, for each method with its base arguments.
 fn receivers_grid() -> Verdicts<Outcome> {
@@ -681,8 +684,8 @@ fn receivers_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every place, for each method with its base arguments, over a column of text and one
-/// of whole numbers, which the grid of the receivers tells from every other class.
+/// The grid of every context, for each method with its base arguments, over a string column and an
+/// integer column, which the grid of the receivers tells from every other class.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
     let receivers = Choices::of(
@@ -694,8 +697,8 @@ fn places_grid() -> Verdicts<Outcome> {
     )
     .leave_out(
         "every other class",
-        "a place does not read the class of a receiver: the grid of the receivers crosses every \
-         class, and here the class of text and one that is none stand for the others",
+        "a context does not read the class of a receiver: the grid of the receivers crosses every \
+         class, and here the class of strings and one that is no string stand for the others",
     );
     Grid::<Point>::new("text-conversion-places")
         .axis(Stand::axis("place"), |point, stand| {
@@ -711,14 +714,14 @@ fn places_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// Whether a place is a join's key, on the left or nested in it.
+/// Whether a context is a join's key, on the left or nested in it.
 fn is_a_join_key(stand: &Stand) -> bool {
     matches!(stand, Stand::Context(context) if context.outer() == Outer::JoinLeft)
 }
 
-/// The grid of a method of time given no format, at each place of a join's key: the one spelling the
-/// grid of every place does not cross there, for it gives each method the format that reads its
-/// text. Polars reads a format it is not given from the first value it meets, which is no
+/// The grid of a temporal method given no format, in each context of a join's key: the one spelling
+/// the grid of every context does not cross there, for it gives each method the format that parses
+/// its strings. Polars reads a format it is not given from the first value it meets, which is no
 /// elementwise call, and refuses it in a join's key.
 fn join_keys_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -726,7 +729,7 @@ fn join_keys_grid() -> Verdicts<Outcome> {
         .axis(
             Stand::axis("place").keep_unless(|_, stand| {
                 (!is_a_join_key(stand)).then(|| {
-                    "a place that is no join's key: only a join's key refuses a call that reads \
+                    "a context that is no join's key: only a join's key refuses a call that reads \
                      no format, as the grid of the formats holds it where the call stands in a \
                      select"
                         .to_owned()
@@ -740,9 +743,9 @@ fn join_keys_grid() -> Verdicts<Outcome> {
         .axis(
             all_formats("format").keep_unless(|label, _| {
                 (label != "none").then(|| {
-                    "the formats a call is given are crossed in a select only: a place does not \
-                     read a format differently, and the grid of every place holds a join's key \
-                     with the format that reads the text"
+                    "the formats a call is given are crossed in a select only: a context does not \
+                     read a format differently, and the grid of every context holds a join's key \
+                     with the format that parses the strings"
                         .to_owned()
                 })
             }),
@@ -755,7 +758,7 @@ fn join_keys_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every format of a method of time, with the text that holds what it reads, and
+/// The grid of every format of a temporal method, with the string that holds what it parses, and
 /// `exact` set each way where the method takes it.
 fn formats_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -777,7 +780,7 @@ fn formats_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The time units `to_datetime` is given, as the words of the choice, and none.
+/// The time units `to_datetime` is given, as the words of the choice, and `None`.
 fn units() -> Choices<Option<&'static str>> {
     Choices::of(
         "time unit",
@@ -804,7 +807,8 @@ fn ambiguous_words() -> Choices<Option<&'static str>> {
     )
 }
 
-/// The time zones a moment is given: none, and the framework's texts at the run's scale.
+/// The time zones a `Datetime` is given: `None`, and the framework's time-zone strings at the run's
+/// scale.
 fn zones() -> Choices<Option<String>> {
     let mut axis = Choices::new("time zone").with("none", None);
     for (label, text) in timezones::texts().iter() {
@@ -816,11 +820,11 @@ fn zones() -> Choices<Option<String>> {
     axis
 }
 
-/// The formats a moment is read by that the unit and the zone of the moment depend on, or that
-/// Polars reads with no year: each spelling of a fraction of a second and of an offset, none, a
-/// format with no offset, one that stands for others, and the formats that hold no year, whose
-/// moment a unit of nanoseconds cannot hold. They are the formats of [`all_formats`], none of
-/// them thinned.
+/// The formats a `Datetime` is parsed by that its time unit and time zone depend on, or that Polars
+/// parses with no year: each spelling of a fractional second and of an offset, `None`, a format
+/// with no offset, one that stands for others, and the formats that hold no year, whose `Datetime`
+/// the time unit nanoseconds cannot hold. They are the formats of [`all_formats`], none of them
+/// thinned.
 const MOMENT_FORMATS: [&str; 31] = [
     "none",
     "%Y-%m-%d %H:%M:%S",
@@ -858,15 +862,16 @@ const MOMENT_FORMATS: [&str; 31] = [
 fn moment_formats() -> Choices<Format> {
     all_formats("format").keep_unless(|label, _| {
         (!MOMENT_FORMATS.contains(&label)).then(|| {
-            "the unit and the zone of a moment depend on a fraction of a second and an offset in the \
-             format, on none and on a year: the grid of the formats crosses the others"
+            "the time unit and the time zone of a Datetime depend on a fractional second and an \
+             offset in the format, on `None` and on a year: the grid of the formats crosses the \
+             others"
                 .to_owned()
         })
     })
 }
 
-/// The grid of the time unit, the time zone and the word of `ambiguous` of a moment, with each
-/// format that sets the unit or the zone.
+/// The grid of the time unit, the time zone and the word of `ambiguous` of a `Datetime`, with each
+/// format that sets the time unit or the time zone.
 fn moments_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("text-conversion-moments")
@@ -907,8 +912,8 @@ fn moments_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of("form", [("a column", Form::Column)]).leave_out(
                 "every other form",
-                "the form of a receiver does not change what a unit, a zone or a word of ambiguous \
-                 reads: the grid of the formats crosses every form",
+                "the form of a receiver does not change what a time unit, a time zone or a word of \
+                 ambiguous reads: the grid of the formats crosses every form",
             ),
             |point, form| point.form = Some(*form),
         )
@@ -916,8 +921,8 @@ fn moments_grid() -> Verdicts<Outcome> {
 }
 
 /// The dtypes `strptime` and `to_integer` are given: every class of dtype a document writes, and a
-/// moment of each unit and each zone, whose words a class does not hold. A quick run keeps one of
-/// each kind of class, each class of moment and each moment of its own.
+/// `Datetime` of each time unit and each time zone, whose words a class does not hold. A quick run
+/// keeps one of each group of class, each class of `Datetime` and each `Datetime` of its own.
 fn dtype_words(name: &'static str) -> Choices<String> {
     let mut axis = Choices::new(name);
     for (label, word) in literals::dtype_words().iter() {
@@ -963,8 +968,9 @@ fn dtype_words(name: &'static str) -> Choices<String> {
     )
 }
 
-/// The grid of the dtype `strptime` is given, with a format of a date, a moment, a moment with an
-/// offset and a time of day, and of the dtype `to_integer` is given, with each of its strictness.
+/// The grid of the dtype `strptime` is given, with a format of a date, a `Datetime`, a `Datetime`
+/// with an offset and a `Time`, and of the dtype `to_integer` is given, with each of its
+/// strictness.
 fn dtypes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("text-conversion-dtypes")
@@ -996,13 +1002,13 @@ fn dtypes_grid() -> Verdicts<Outcome> {
                 ))
                 .then(|| {
                     "the dtype does not read the format: the grid of the formats crosses every \
-                     format, and this one the dates, the moments, the time of day and the formats \
-                     that hold no year, which a moment of nanoseconds cannot hold"
+                     format, and this one the dates, the Datetimes, the Time and the formats that \
+                     hold no year, which a Datetime in nanoseconds cannot hold"
                         .to_owned()
                 })
             }),
             |point, format| {
-                // `to_integer` reads no format: the text of its rows is a number in base 10.
+                // `to_integer` reads no format: the strings of its rows are integers in base 10.
                 if point.method.as_ref().is_some_and(Method::has_format) {
                     point.format(format);
                 }
@@ -1026,13 +1032,13 @@ enum Base {
     Column(Column, Form),
 }
 
-/// The whole numbers a base is refused or read differently at, each side of each bound: below
-/// nothing, nothing and one, past which the digits and the letters of 36 run out, and the edges of
-/// 32 bits. A quick run keeps them all, whatever else it thins.
+/// The integers a base is refused or read differently at, each side of each bound: negative, zero
+/// and one, past which the digits and the letters of 36 run out, and the edges of 32 bits. A quick
+/// run keeps them all, whatever else it thins.
 const BASE_EDGES: [i64; 7] = [-1, 0, 1, 36, 37, 4_294_967_295, 4_294_967_296];
 
-/// The literals a base is given: the framework's edges of the whole numbers at the run's scale, and
-/// the edges of a base, which that thinning may drop.
+/// The literals a base is given: the framework's edges of the integers at the run's scale, and the
+/// edges of a base, which that thinning may drop.
 fn base_literals() -> Vec<(String, Written)> {
     let mut literals: Vec<(String, Written)> = literals::of_run(literals::edge_integers(), 4)
         .iter()
@@ -1048,8 +1054,8 @@ fn base_literals() -> Vec<(String, Written)> {
 }
 
 /// Every way the base is given, as an axis named `name`: not given, a literal at every edge of the
-/// whole numbers and of a base beside the framework's dtypes, a null of each class and a column of
-/// every class in each form.
+/// integers and of a base beside the framework's dtypes, a null of each class and a column of every
+/// class in each form.
 fn bases(name: &'static str) -> Choices<Base> {
     let mut axis = Choices::new(name).with("not given", Base::Absent);
     for (label, written) in base_literals() {
@@ -1112,8 +1118,8 @@ fn bases_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The settings of the methods, as an axis named `name`: each parameter that is a flag, a choice or
-/// a whole number at the framework's edges, one at a time, but for the format, which the grid of the
+/// The settings of the methods, as an axis named `name`: each parameter that is a Boolean, a choice
+/// or an integer at the framework's edges, one at a time, but for the format, which the grid of the
 /// formats crosses.
 fn settings(name: &'static str) -> Choices<(Method, String, Map<String, Value>)> {
     let mut axis = Choices::new(name);
@@ -1142,8 +1148,8 @@ fn settings(name: &'static str) -> Choices<(Method, String, Map<String, Value>)>
             );
         }
         if method.makes == Makes::Decimal {
-            // The edges of the whole numbers hold none between 3 and 126, where the precision of
-            // the decimal `to_decimal` makes ends: the scale at it and just past it.
+            // The edges of the integers hold none between 3 and 126, where the precision of the
+            // decimal `to_decimal` makes ends: the scale at it and just past it.
             for scale in [38, 39] {
                 let mut given = Map::new();
                 given.insert("scale".to_owned(), doc::integer(scale));
@@ -1157,7 +1163,7 @@ fn settings(name: &'static str) -> Choices<(Method, String, Map<String, Value>)>
     axis
 }
 
-/// The grid of each setting of each method that is a flag, a choice or a whole number.
+/// The grid of each setting of each method that is a Boolean, a choice or an integer.
 fn settings_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("text-conversion-settings")
@@ -1194,7 +1200,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().one_of("receiver", NO_CLASS),
                 "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
-                 what a call gives of one or whether it takes it, and does not offer it (#237)",
+                 what a call gives of one or whether it accepts one, and does not offer it (#237)",
             )
             .saying("is not known"),
             Known::new(
@@ -1204,25 +1210,25 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("form", ["one value", "a literal"])
                     .is("receiver", "Int64"),
                 "a key that is wholly one value, a literal or the one value of a column, is taken \
-                 whole by Polars whatever calls it holds, as a sort key or an order key of a \
-                 window, and is not evaluated: the walk refuses a conversion of text of such a key \
-                 that is a whole number by what it refuses when it is run (the limit of a key that \
+                 whole by Polars whatever methods it holds, as a sort key or an order key of a \
+                 window, and is not evaluated: the walk refuses a conversion of strings of such a \
+                 key that is an integer by what it refuses at execution (the limit of a key that \
                  is wholly one value)",
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("place", "pivot aggregate"),
-                "Polars lets an aggregate that gives a value for each row of its group stand in a \
-                 pivot where the walk refuses it: stricter by design",
+                "Polars lets an aggregation that gives a value for each row of its group stand in \
+                 a pivot where the walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
                 "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or takes as one value, and the walk reads it as a \
-                 count the data decide, which is neither one value nor the table's rows: stricter \
-                 by design",
+                 each of the rows of the others or accepts as one value, and the walk reads it as \
+                 a count the data decide, which is neither one value nor the table's rows: \
+                 stricter by design",
             )
             .saying_one_of(&[
                 "rule values-meet-in-count",
@@ -1245,7 +1251,7 @@ fn a_conversion_of_text_is_what_polars_says_in_every_place() {
 }
 
 /// What the grid of a join's key says apart: Polars refuses a key that reads its format from the
-/// column's rows, as the plan of the join is made.
+/// column's rows, at the schema resolution of the join.
 fn known_join_keys() -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(
@@ -1255,8 +1261,8 @@ fn known_join_keys() -> Vec<Known<Kind>> {
                 .one_of("place", ["join_left", "join_left > condition.value"])
                 .is("form", "a column")
                 .is("format", "none"),
-            "a conversion of text to a date, a moment or a time of day that is given no format reads \
-             its format from the first value it meets of a column of text, which is no elementwise \
+            "a conversion of strings to a Date, a Datetime or a Time that is given no format reads \
+             its format from the first value it meets of a string column, which is no elementwise \
              call, and Polars refuses it as the key of a join, or as the value of a condition in \
              one, whatever the rows, where the walk allows it: the walk has no rule for it yet \
              (#421)",
@@ -1276,9 +1282,9 @@ fn every_format_of_a_conversion_into_a_time_is_what_polars_says() {
     formats_grid().assert_agree(&known(), 1_800);
 }
 
-/// What the grid of the moments says apart: a moment of a format Polars infers is made in the
-/// selector of every zone, which the walk refuses and Polars lets stand where the call is not
-/// strict.
+/// What the grid of the `Datetime`s says apart: a `Datetime` of a format Polars infers is made in
+/// the selector of every time zone, which the walk refuses and Polars lets stand where the call is
+/// not strict.
 fn known_moments() -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(
@@ -1289,13 +1295,13 @@ fn known_moments() -> Vec<Known<Kind>> {
                 .is("format", "none")
                 .is("time zone", "the selector")
                 .one_of("ambiguous", ["earliest", "latest"]),
-            "the walk refuses the selector as the zone of text read by a format Polars infers, as it \
-             refuses it beside a format with no offset, and Polars does not where the call is not \
-             strict: it makes every moment null, whatever the text, in both its engines where the \
-             word of `ambiguous` is earliest or latest, and with another word in its in-memory \
-             engine only, where its streaming engine refuses; the strictness and the word decide \
-             it, and not the rows, and the moments of no zone give nothing to read: stricter by \
-             design",
+            "the walk refuses the selector as the time zone of strings parsed by a format Polars \
+             infers, as it refuses it beside a format with no offset, and Polars does not where \
+             the call is not strict: it makes every Datetime null, whatever the strings, in the \
+             in-memory and the streaming engine where the word of `ambiguous` is earliest or \
+             latest, and with another word in its in-memory engine only, where its streaming \
+             engine refuses; the strictness and the word decide it, and not the rows, and the \
+             naive Datetimes give nothing to read: stricter by design",
         )
         .saying("rule time-zone-is-valid"),
     );
@@ -1314,13 +1320,13 @@ fn every_dtype_of_strptime_and_of_to_integer_is_what_python_and_polars_say() {
 
 /// The labels of the bases a line of the grid of the bases is scoped by.
 struct BaseLabels {
-    /// A whole number typed in as a date, a moment, a length of time, a time of day, a float of 16
-    /// bits or a text, which Polars casts to an unsigned whole number of 32 bits strictly.
+    /// An integer literal given the dtype Date, Datetime, Duration, Time, Float16 or String, which
+    /// Polars casts to `UInt32` strictly.
     cast_by_polars: Vec<String>,
-    /// A whole number typed in as a date, a time of day, an `Int8` or a `UInt8`, which the
-    /// catalogue builds by casting it strictly.
+    /// An integer literal given the dtype Date, Time, `Int8` or `UInt8`, which the catalogue builds
+    /// by casting it strictly.
     cast_by_the_build: Vec<String>,
-    /// A whole number typed without a dtype.
+    /// An integer literal without an explicit dtype.
     untyped: Vec<String>,
     /// A null of a dtype, or a column of nulls.
     nulls: Vec<String>,
@@ -1343,9 +1349,9 @@ fn base_labels() -> BaseLabels {
                 {
                     labels.cast_by_polars.push(label.to_owned());
                 }
-                // The walk reads a whole number typed as a whole number, and refuses one outside 32
-                // bits by a rule of its own, so that the build's refusal there is no line's to
-                // name; it reads none typed as a date or a time of day.
+                // The walk reads an integer literal of an integer dtype as an integer, and refuses
+                // one outside 32 bits by a rule of its own, so that the build's refusal there is no
+                // line's to name; it reads none given the dtype Date or Time.
                 if ["Date", "Time"].contains(&dtype)
                     || (["Int8", "UInt8"].contains(&dtype)
                         && (0..=i64::from(u32::MAX)).contains(number))
@@ -1364,8 +1370,8 @@ fn base_labels() -> BaseLabels {
     labels
 }
 
-/// What the grid of the bases says apart: what the rows decide, the value of a base typed in that
-/// the walk does not read, a number typed without a dtype and a null.
+/// What the grid of the bases says apart: what the rows decide, the value of a base literal that
+/// the walk does not read, a numeric literal without an explicit dtype and a null.
 fn known_bases() -> Vec<Known<Kind>> {
     let labels = base_labels();
     let mut known = known();
@@ -1374,9 +1380,9 @@ fn known_bases() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.str.to_integer"),
             "Polars refuses a base that is no base of a number, 0, 1 or one above 36, when it \
-                 reads a text, whether the base is typed in or a value of a column or a literal, \
-                 and not on a table of none, which reads none: the walk reads the base as the \
-                 number the tables measure, 10, and the rows decide it",
+             parses a string, whether the base is a literal or a value of a column, and not on a \
+             table of zero rows, which parses no string: the walk reads the base as the number the \
+             tables measure, 10, and the rows decide it",
         )
         .saying("called with invalid base"),
         Known::new(
@@ -1384,11 +1390,10 @@ fn known_bases() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.str.to_integer")
                 .one_of("base", &labels.cast_by_polars),
-            "Polars casts the base strictly to an unsigned whole number of 32 bits and refuses \
-                 a number typed in as a date, a moment, a length of time, a time of day, a float \
-                 of 16 bits or a text whose value that cast does not hold, as a negative one, one \
-                 past 32 bits, or one a float of 16 bits rounds to infinity, which the walk does \
-                 not read (#225)",
+            "Polars casts the base strictly to UInt32 and refuses an integer literal given the \
+             dtype Date, Datetime, Duration, Time, Float16 or String whose value that cast does \
+             not hold, as a negative one, one out of the range of 32 bits, or one a Float16 rounds \
+             to infinity, which the walk does not read (#225)",
         )
         .saying("failed in column 'literal'"),
         Known::new(
@@ -1396,10 +1401,9 @@ fn known_bases() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.str.to_integer")
                 .one_of("base", &labels.cast_by_the_build),
-            "the catalogue builds a number typed in as a dtype by casting its value strictly, \
-                 as Python's `lit` does, and refuses the step when a date, a time of day, an \
-                 `Int8` or a `UInt8` cannot hold the value; the walk reads no value typed in and \
-                 allows it (#225)",
+            "the catalogue builds a literal with an explicit dtype by casting its value strictly, \
+             as Python's `lit` does, and refuses the step when a Date, a Time, an `Int8` or a \
+             `UInt8` cannot hold the value; the walk reads no literal value and allows it (#225)",
         )
         .saying("failed in column 'literal'"),
         Known::new(
@@ -1407,8 +1411,9 @@ fn known_bases() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.str.to_integer")
                 .one_of("base", &labels.untyped),
-            "a base typed as a number without a dtype adapts to what it meets, and the walk \
-                 leaves its dtype not known beside a text, and does not read it as a base (#227)",
+            "a base literal without an explicit dtype takes the dtype of what it meets, and the \
+             walk leaves its dtype not known beside a string, and does not read it as a base \
+             (#227)",
         )
         .saying("the dtype of an argument of `Expr.str.to_integer` is not known"),
         Known::new(
@@ -1416,9 +1421,9 @@ fn known_bases() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.str.to_integer")
                 .one_of("base", &labels.nulls),
-            "the tables measure a base of a dtype as a value of it, the base 1 of a Boolean, \
-                 which is no base, and a number cast to the Null dtype, which fails, where a null \
-                 has no value and Polars takes it as a base (#228)",
+            "the tables measure a base of a dtype as a value of it, the base 1 of a Boolean, which \
+             is no base, and an integer cast to the Null dtype, which fails, where a null has no \
+             value and Polars accepts it as a base (#228)",
         )
         .saying_one_of(&["called with invalid base", "failed in column 'literal'"]),
     ]);
