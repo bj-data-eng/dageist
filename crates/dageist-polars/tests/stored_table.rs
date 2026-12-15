@@ -75,8 +75,8 @@ fn read_ipc(block: Block) -> DataFrame {
         .expect("the bytes are an Arrow IPC stream")
 }
 
-/// `frame` as the blocks carry it: every cell written by Polars as text, a
-/// null as no text.
+/// `frame` as the blocks carry it: every cell written by Polars as a
+/// string, a null as a missing cell.
 fn as_text(frame: &DataFrame) -> DataFrame {
     let columns = frame
         .columns()

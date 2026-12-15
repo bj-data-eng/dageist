@@ -3,7 +3,7 @@
 //! one it was launched with.
 //!
 //! The size of what the worker holds is counted before it is asked of it: the source is `ROWS`
-//! rows of `COLUMNS` columns of eight-byte whole numbers, one million values and 8 MB, which one
+//! rows of `COLUMNS` columns of eight-byte integers, one million values and 8 MB, which one
 //! request collects and the test keeps held while it reads. The count is made exact to 64 KiB for
 //! each thread, where it is by default only to 4 MiB, so that a reading shows what was added. The
 //! count is held to half of what was added; the size, which is the system's account of resident
