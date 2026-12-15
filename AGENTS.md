@@ -85,7 +85,7 @@ and current source establishes behavior.
 | Engine frame bounds, checksum and compatibility digest | [crates/dageist-engine-contract/src/wire/](crates/dageist-engine-contract/src/wire/mod.rs) |
 | Fuzz framework identity, features and dependencies | [crates/dageist-fuzz/Cargo.toml](crates/dageist-fuzz/Cargo.toml) |
 | The mechanics of a grid: axes, cells, judging on threads, `Known` lines and the tally | [crates/dageist-fuzz/src/grid/](crates/dageist-fuzz/src/grid/mod.rs) |
-| What holds the engine to Polars: the asker, the judge, the world, the literals, the places, the time-zone texts and the axes; the grids and the campaign target | [crates/dageist-polars/fuzz/](crates/dageist-polars/fuzz/src/lib.rs), [tests/grids/](crates/dageist-polars/fuzz/tests/grids/main.rs), [tests/allowed_fuzz/](crates/dageist-polars/fuzz/tests/allowed_fuzz/main.rs) |
+| What holds the engine to Polars: the asker, the judge, the world, the literals, the contexts, the time-zone strings and the axes; the grids and the campaign target | [crates/dageist-polars/fuzz/](crates/dageist-polars/fuzz/src/lib.rs), [tests/grids/](crates/dageist-polars/fuzz/tests/grids/main.rs), [tests/allowed_fuzz/](crates/dageist-polars/fuzz/tests/allowed_fuzz/main.rs) |
 | Fuzz framework front door, provenance and verification guidance | [crates/dageist-fuzz/src/lib.rs](crates/dageist-fuzz/src/lib.rs), [README](crates/dageist-fuzz/README.md), [crate guide](crates/dageist-fuzz/AGENTS.md) |
 | Catalogue entries, parameter kinds, rules and measured classes | [crates/dageist-catalog/src/lib.rs](crates/dageist-catalog/src/lib.rs), [allowed/](crates/dageist-catalog/src/allowed/mod.rs) |
 | Native builders and words shown by the step editor | [crates/dageist-polars/src/catalog/](crates/dageist-polars/src/catalog/mod.rs), [en.toml](crates/dageist-editor/src/catalog/en.toml) |
@@ -142,8 +142,8 @@ document and shows what the engine reports of it: previews, dtypes and refusals
 are the engine's, and the view formats no value.
 
 A step document is configuration, kept in a workspace's git history, and holds
-no data: no sample values, expected results or cached rows. A short list typed
-into a step, such as the values of an `is_in`, is configuration; a reference
+no data: no sample values, expected results or cached rows. A short list literal
+in a step, such as the values of an `is_in`, is configuration; a reference
 table is a node connected to the step. Sample data stays out of code as well:
 code added to a crate or the view holds no sample's names, rows or steps, which
 belong in a sample workspace such as `samples/orders/` or in a test's corpus;
@@ -195,7 +195,7 @@ Source remains authoritative; never hand-edit generated artifacts.
 | `ui/packages/host/fixtures/{node-inputs,node-document,step-report,step-report-refused,step-report-incomplete,step-report-variants,step-rows,vocabulary}.json` | the host's node commands' views, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-step-report-snapshots) |
 | `ui/packages/host/fixtures/graph.json` | the host's graph view of the timing corpus, `crates/dageist-test-support/corpus/timing`, written by its snapshot test; [refresh procedure](docs/how-to.md#refresh-the-graph-snapshot) |
 | `ui/packages/host/fixtures/{edit-edited,edit-refused}.json` | the host's answers to a list of edits that was made and to a list whose second edit the engine refused, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-edit-snapshots) |
-| `ui/packages/host/fixtures/{offers-start,offers-value,offers-condition,fits-start,fits-argument,typed-expression,typed-start-and-argument,typed-whole,typed-date,typed-unread,typed-flag,typed-list,typed-list-unread,typed-sample-values,options,step-starts,wraps-value,wraps-start,offers-grid}.json` | the host's offers commands' views, the typed text it reads back, the starts of a step, the functions that can hold the chain so far, and the grid of every call at every place from which the view lists what it cannot offer, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-offers-snapshots) |
+| `ui/packages/host/fixtures/{offers-start,offers-value,offers-condition,fits-start,fits-argument,typed-expression,typed-start-and-argument,typed-whole,typed-date,typed-unread,typed-flag,typed-list,typed-list-unread,typed-sample-values,options,step-starts,wraps-value,wraps-start,offers-grid}.json` | the host's offers commands' views, the literals and expressions, with their dtypes, that it reads from the text entered for a parameter, or why it cannot read that text, and whether each literal fits, the steps that can be added to a table, the functions that can take the expression so far in a parameter, and the grid of every call in every context, after every state of the expression so far, from which the view lists what it cannot offer, written by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-offers-snapshots) |
 | `ui/packages/host/fixtures/memory.json` | the host's views of the machine's and the engine worker's memory, written from readings its snapshot test builds by hand; [refresh procedure](docs/how-to.md#refresh-the-memory-snapshot) |
 | `ui/packages/host/fixtures/census.json` | the host's census of every variant the step editor has to handle, written from the Rust types by their snapshot test; [refresh procedure](docs/how-to.md#refresh-the-census-snapshot) |
 | `ui/packages/host/fixtures/corpus-{starts,methods,parameters,steps,refused}.json` | the corpus of step documents the engine made by its own edits, each with the report the host gives it, written by the host's snapshot test; [refresh procedure](docs/how-to.md#refresh-the-corpus-snapshot) |
@@ -227,8 +227,8 @@ leaves out.
   [`crates/dageist-polars/fuzz/tests/grids/`](crates/dageist-polars/fuzz/tests/grids/main.rs),
   asserted both ways. A grid is built only from the framework's axes: the
   catalogue's entries, parameters and calls, the classes and the table of
-  the world, the literals at the edges of every class and the places an
-  expression stands, in `dageist-polars-fuzz`, on the mechanics of
+  the world, the literals at the edges of every class and the contexts,
+  in `dageist-polars-fuzz`, on the mechanics of
   `dageist_fuzz::grid`. What a grid leaves out of an axis is named on the
   axis with why. Build or extend it before the fix: the grid's failing
   cells are the test-only commit, and the fix follows. A new entry has no
@@ -270,16 +270,17 @@ leaves out.
 - **The engine stays strict where Polars skips a part.** A refusal of a part
   Polars does not evaluate is stricter by design, not a gap to close;
   [the explanation](docs/explanation.md#what-the-tables-are-checked-against)
-  gives the rule. Where Polars panics in some places on a form it is meant to
-  refuse, the walk may require the safe typed form everywhere, and a grid
-  names it with a `Known` line.
-- **The walk models what Polars is meant to accept, not its bugs.** A chain
-  Polars is meant to accept is allowed, even where it panics whatever its
-  values: the worker reports "Polars panicked", and the grid names the cells
-  with a `Known` line as a Polars bug candidate. A chain Polars is meant to
-  refuse but panics on instead, such as a text given as an offset, is refused
-  by a rule. Polars' documentation and typing, the same chain in another place
-  or engine, and upstream's answer show what it is meant to accept.
+  gives the rule. Where Polars panics in some contexts on a form it is meant to
+  refuse, the walk may require the safe form everywhere, such as a literal
+  with an explicit dtype, and a grid names it with a `Known` line.
+- **The walk models what Polars is meant to accept, not its bugs.** An
+  expression Polars is meant to accept is allowed, even where it panics
+  whatever its values: the worker reports "Polars panicked", and the grid
+  names the cells with a `Known` line as a Polars bug candidate. An
+  expression Polars is meant to refuse but panics on instead, such as a
+  string given as an offset, is refused by a rule. Polars' documentation and
+  typing, the same expression in another context or engine, and upstream's
+  answer show what it is meant to accept.
 
 ## Command Inventory
 
@@ -417,9 +418,9 @@ cargo clippy --offline --locked -p dageist-polars-fuzz --all-targets --no-deps -
 A grid's cells can also be judged a second time by the real worker, the process the application runs, which
 `DAGEIST_GRID_WORKER` asks for and names by absolute path: an optional check on request, which no change requires.
 A grid not wired for it says `worker parity: not wired into this grid` in its tally. The walk
-refuses, by a rule, a chain Polars is meant to refuse, also where Polars panics on it instead; it allows a chain
+refuses, by a rule, an expression Polars is meant to refuse, also where Polars panics on it instead; it allows an expression
 Polars is meant to accept even where it panics whatever its values, which is a Polars bug, and does not refuse a value
-that makes an otherwise valid chain fail. What a panic or a value
+that makes an otherwise valid expression fail. What a panic or a value
 sets off is the cell's outcome, which a `Known` line names with its reason like any other: the worker answers a panic
 of Polars as the typed failure "Polars panicked" and is replaced, a grid in process records "Polars panicked" for a
 panic Polars catches on its own threads too and stops, naming the cell, where Polars answers a known question otherwise
