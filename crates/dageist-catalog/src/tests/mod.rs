@@ -16,6 +16,7 @@ mod ownership_starting;
 mod patterns;
 mod reinterpret;
 mod roles;
+mod sample;
 mod timezones;
 mod typed_list;
 mod week_mask;

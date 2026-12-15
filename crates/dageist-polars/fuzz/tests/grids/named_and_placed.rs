@@ -1508,14 +1508,21 @@ fn a_start_beside_items_that_read_no_column_is_named_as_polars_names_it_on_a_tab
 // ---------------------------------------------------------------------------
 // a pivot's aggregate
 
+/// The starts of a pivot's aggregate: every start of the tables, and `element()`, which stands for
+/// the values of a cell of the pivot there and in no other context.
+fn pivot_starts() -> Choices<Value> {
+    starts().with("element()", call("polars.element", json!({})))
+}
+
 /// What follows a start in a pivot's aggregate: nothing, or the first value of what it gives, which
-/// the pivot takes for each cell, and a name method after that.
+/// the pivot takes for each cell, and a name method after that, which `keep` is also given at once.
 fn pivot_followers() -> Choices<Vec<Value>> {
     let first = || call("Expr.first", json!({}));
     Choices::of(
         "after",
         [
             ("nothing", Vec::new()),
+            ("keep", vec![call("Expr.name.keep", json!({}))]),
             ("first", vec![first()]),
             (
                 "first, then alias",
@@ -1538,7 +1545,9 @@ fn pivot_followers() -> Choices<Vec<Value>> {
 
 fn pivot_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("named-and-placed-pivot-aggregate")
-        .axis(starts(), |point, start| point.start = Some(start.clone()))
+        .axis(pivot_starts(), |point, start| {
+            point.start = Some(start.clone());
+        })
         .axis(pivot_followers(), |point, after| point.after = after.clone())
         .axis(
             Choices::of("step", [("a pivot's aggregate", "LazyFrame.pivot")]),
@@ -2913,7 +2922,7 @@ fn known_pivot() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("after", "nothing"),
+            Pattern::new().one_of("after", ["nothing", "keep"]),
             "a pivot's aggregate must give one value for each group, which the walk holds by \
              `pivot-aggregate-gives-one-value`, where Polars gives a list of the values of a group: \
              stricter by design",

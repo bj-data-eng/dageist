@@ -1,7 +1,8 @@
 //! The seed of every method of the catalogue that takes one, held to Python and Polars over a grid,
 //! both ways.
 //!
-//! Python passes the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle` to
+//! Python passes the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by`, `sample`, `list.sample`
+//! and `shuffle` to
 //! Polars as an unsigned whole number of 64 bits, and refuses a seed below nothing, a seed past the
 //! largest unsigned whole number, a number with a fraction and a text with an error of its own
 //! before Polars is asked, whatever the receiver, the method of a rank, the table and the engine.
@@ -47,6 +48,7 @@ use polars::prelude::Engine;
 use serde_json::{Map, Value, json};
 
 use super::rolling::{Form, Stand, given, known_unbuildable};
+use super::samples::known_a_sample_the_rows_decide;
 use super::value_methods::{dtype_polars_gives, own_receiver, whole_numbers};
 
 /// The seeds a bound lies between: each side of nothing, and the edges of the whole numbers of 64
@@ -230,6 +232,19 @@ struct Spec {
     receiver: Column,
 }
 
+impl Spec {
+    /// The column the call follows: the one the cell gives, and for the sample of each list a column
+    /// of lists, since a column of any other class is refused whatever the seed is, and the rule of
+    /// the seed is held on a receiver the method takes.
+    fn receiver(&self) -> &Column {
+        if self.method.id() == "Expr.list.sample" {
+            World::get().column("List(Int64)")
+        } else {
+            &self.receiver
+        }
+    }
+}
+
 /// The key of a method of `_by`: a column of whole numbers, which a window of rows counts.
 fn key() -> &'static Column {
     World::get().column("Int64")
@@ -238,7 +253,7 @@ fn key() -> &'static Column {
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
     let (start, mut links) = given(
-        &spec.receiver,
+        spec.receiver(),
         Form::Column,
         Stand::Context(Context::step(Outer::Select)),
         "as the receiver",
@@ -270,8 +285,8 @@ fn expression(spec: &Spec) -> Result<Value, String> {
 /// The case of the cell: the expression in a select, on a table of the receiver and the key.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
-    let mut labels = vec![spec.receiver.label.as_str()];
-    if spec.method.is_by() && spec.receiver.label != key().label {
+    let mut labels = vec![spec.receiver().label.as_str()];
+    if spec.method.is_by() && spec.receiver().label != key().label {
         labels.push(key().label.as_str());
     }
     places::at(Context::step(Outer::Select), held, World::get().of(&labels))
@@ -352,6 +367,9 @@ fn known() -> Vec<Known<Kind>> {
         .saying("seed takes a whole number")]
         .map(Known::shared),
     );
+    known.push(known_a_sample_the_rows_decide(
+        Pattern::new().is("method", "Expr.sample"),
+    ));
     known
 }
 
@@ -361,7 +379,7 @@ fn every_seed_of_the_catalogue_is_what_python_and_polars_say() {
 }
 
 #[test]
-fn the_methods_that_take_a_seed_are_the_five_of_the_catalogue() {
+fn the_methods_that_take_a_seed_are_the_seven_of_the_catalogue() {
     let ids: Vec<&str> = entries_with_a_seed()
         .iter()
         .map(|entry| entry.id().as_str())
@@ -371,6 +389,8 @@ fn the_methods_that_take_a_seed_are_the_five_of_the_catalogue() {
         "Expr.rank",
         "Expr.rolling_rank",
         "Expr.rolling_rank_by",
+        "Expr.sample",
+        "Expr.list.sample",
         "Expr.shuffle",
     ] {
         assert!(

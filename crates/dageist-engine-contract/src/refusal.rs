@@ -319,6 +319,12 @@ pub enum Rule {
     /// window are not asked of a struct: Polars casts the struct to numbers field by field and
     /// panics where it reads the rows, whatever the window, the key and the fields.
     RollingValuesAreNotAStruct,
+    /// `sample` is given `n` or a `fraction`, and not both: Python refuses both with `cannot specify
+    /// both `n` and `fraction`` before it asks Polars, whatever the values, the receiver, the table
+    /// and the engine, on a table with rows or none, even where both are 0, in the method of an
+    /// expression and in the method of a list alike. A call given neither takes one value, and a
+    /// null typed in is given.
+    SampleTakesNOrAFraction,
     /// A struct is filled by a strategy that goes forward or backward: the others, the smallest, the
     /// largest, the mean, zero and one, Polars refuses where the struct holds a null and does
     /// nothing with where it holds none.
@@ -485,8 +491,8 @@ pub enum Rule {
     /// where it reads a text, which is for the data to say.
     IntegerBaseFitsThirtyTwoBits,
     /// The seed a method is given, where it is typed in, is a whole number from nothing: Python passes
-    /// the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle` on as an unsigned
-    /// whole number of 64 bits and refuses one below nothing before it asks Polars, whatever the
+    /// the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by`, `sample`, `list.sample` and
+    /// `shuffle` on as an unsigned whole number of 64 bits and refuses one below nothing before it asks Polars, whatever the
     /// values, the method of a rank and the engine, on a table with rows or none.
     SeedIsUnsigned,
     /// The path `json_path_match` is given, where it is typed in, is one Polars can compile: it compiles
@@ -574,7 +580,7 @@ pub enum Rule {
 
 impl Rule {
     /// Every rule, in the order the tables list them.
-    pub const ALL: [Self; 93] = [
+    pub const ALL: [Self; 94] = [
         Self::AliasIsNoJoinKey,
         Self::AngleIsNotOfAStruct,
         Self::AppendWithoutUpcastMeetsOneDtype,
@@ -642,6 +648,7 @@ impl Rule {
         Self::RollingKeyMatchesTheValues,
         Self::RollingMinSamplesFitsTheWindow,
         Self::RollingValuesAreNotAStruct,
+        Self::SampleTakesNOrAFraction,
         Self::SeedIsUnsigned,
         Self::ShiftFillMeetsTheShiftedDtype,
         Self::StrptimeDtypeIsATime,
@@ -735,6 +742,7 @@ impl Rule {
             Self::RollingKeyMatchesTheValues => "rolling-key-matches-the-values",
             Self::RollingMinSamplesFitsTheWindow => "rolling-min-samples-fits-the-window",
             Self::RollingValuesAreNotAStruct => "rolling-values-are-not-a-struct",
+            Self::SampleTakesNOrAFraction => "sample-takes-n-or-a-fraction",
             Self::SeedIsUnsigned => "seed-is-unsigned",
             Self::ShiftFillMeetsTheShiftedDtype => "shift-fill-meets-the-shifted-dtype",
             Self::StrptimeDtypeIsATime => "strptime-dtype-is-a-time",

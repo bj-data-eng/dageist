@@ -82,6 +82,7 @@ use polars::prelude::{
 use serde_json::{Map, Value, json};
 
 use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
+use super::samples::known_a_sample_the_rows_decide;
 use super::value_methods::dtype_polars_gives;
 
 /// A method of the batch.
@@ -1805,6 +1806,26 @@ fn known_of_the_methods() -> Vec<Known<Kind>> {
 fn known() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend(known_of_the_methods());
+    known.push(known_a_sample_the_rows_decide(
+        Pattern::new().is("call after", "Expr.sample"),
+    ));
+    known.push(
+        Known::new(
+            Kind::PolarsRefusesOnly,
+            Pattern::new()
+                .is("call after", "Expr.sample")
+                .is("engine", "in memory"),
+            "a sample of the values of an explode is as many as the rows of a group or the values it \
+             follows, which the in-memory engine of Polars refuses beside the values that a `min_by` \
+             or a `max_by` picks by where they are not as many; the walk says a count the data \
+             decide and allows it, as it does of the other calls that take some of the values",
+        )
+        .saying_one_of(&[
+            "'by' column in max_by expression has incorrect length",
+            "'by' column in min_by expression has incorrect length",
+        ])
+        .shared(),
+    );
     known
 }
 

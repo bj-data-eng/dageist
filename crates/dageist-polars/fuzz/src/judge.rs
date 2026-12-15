@@ -161,6 +161,12 @@ impl Case {
         working: DataFrame,
         connections: Connections,
     ) -> Result<Self, String> {
+        // A sample with replacement that asks Polars for more values than the grids and the
+        // campaigns count is no cell to run. It is the first thing read: it needs no entry of the
+        // catalogue, and Polars is asked of nothing before it.
+        if crate::sample::of_connections(text, &working, &connections) {
+            return Err(crate::doc::SAMPLE_NOT_ASKED.to_owned());
+        }
         let document = Document::read(text, crate::asked_policy())
             .map_err(|error| format!("not a document: {error}"))?;
         // A count of `extend_constant` that Polars reads, written or calculated, as more than the

@@ -1011,6 +1011,12 @@ fn a_method_given_values_beside_what_it_follows_in_a_group_is_what_polars_says()
     known.extend(super::by_and_bounds::known_in_the_grids_of_every_method(
         "method",
     ));
+    known.push(super::samples::known_a_sample_the_rows_decide(
+        Pattern::new().is("method", "Expr.sample(fraction)"),
+    ));
+    known.push(super::samples::known_a_sample_given_a_column(
+        Pattern::new().is("method", "Expr.sample(fraction)"),
+    ));
     Grid::<Given>::new("kernel-methods")
         .axis(keyed(), |point, keyed| point.keyed = *keyed)
         .axis(

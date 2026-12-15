@@ -231,7 +231,13 @@ leaves out.
   expression stands, in `dageist-polars-fuzz`, on the mechanics of
   `dageist_fuzz::grid`. What a grid leaves out of an axis is named on the
   axis with why. Build or extend it before the fix: the grid's failing
-  cells are the test-only commit, and the fix follows. Every outcome other
+  cells are the test-only commit, and the fix follows. A new entry has no
+  failing cells to show, as no cell of it can be built before it exists: its
+  grid is committed with it or before it, no failing run is claimed, the
+  report says so, and mutants of the entry, its rules and its builder show
+  that for each mutant a grid fails, or a test fails where no grid can see
+  the difference. A change to an existing entry, rule or the
+  harness in the same batch keeps the order. Every outcome other
   than agreement is a `Known` line with a true reason, scoped no wider than
   what it names. A change to a grid keeps or widens its coverage, shown by
   its tally before and after. How to write one is in
@@ -368,7 +374,10 @@ Adapter checks from the repository root. Its tests exercise native Polars
 through the adapter's own contracts. The native access that only tests use is
 behind its off-by-default `test-util` feature, which the adapter's own tests
 and each package that tests against the engine turn on in their dependency;
-the audited API holds none of it. What the tests of several packages share
+the audited API holds none of it. The same feature holds the builders of
+`sample` and `list.sample` to a sample with replacement of a thousand values
+and a fraction of 3, so that a test that asks more fails small; the product,
+built without it, has no such check. What the tests of several packages share
 without Polars is in `dageist-test-support`, and no package includes another's
 test file.
 

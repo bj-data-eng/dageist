@@ -178,8 +178,11 @@ pub const fn rule_statement(rule: Rule) -> &'static str {
         Rule::LookupListIsTyped => {
             "a value made of literals alone, or that reads a whole number other than an Int32, may not be looked up with is_in in a list gathered from numbers typed without a dtype, as a repeat of one is, or what the calls that keep it open make of it, nor in what the calls that keep a list make of such a list: Polars makes the set to look in as a series of the open dtype, which it cannot make, and panics, for a value of literals; the open numbers fall back to an Int32, which a whole number of another dtype is refused beside, or panics beside where a group by or a window runs it in memory, so give the numbers a dtype, or cast the column to an Int32"
         }
+        Rule::SampleTakesNOrAFraction => {
+            "`sample` is given `n` or a `fraction`, and not both: Python refuses both with `cannot specify both `n` and `fraction`` before it asks Polars, whatever the values, the receiver, the table and the engine, on a table with rows or none, even where both are 0, in the method of an expression and in the method of a list alike; a call given neither takes one value, as `n` is 1 unless it is given; and a null typed in is given, as it is no `None` of Python's"
+        }
         Rule::SeedIsUnsigned => {
-            "the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by` and `shuffle`, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, the method of a rank and the engine, on a table with rows or none"
+            "the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by`, `sample`, `list.sample` and `shuffle`, where it is typed in, is a whole number from nothing: Python passes it to Polars as an unsigned whole number of 64 bits and refuses a seed below nothing before it asks Polars, whatever the values, the method of a rank and the engine, on a table with rows or none"
         }
         Rule::JsonPathIsValid => {
             "a JSON path typed in must be one Polars can compile, as `$.a` and `$[0]` are and `a`, an empty text and `$.` are not: Polars compiles the path before it reads a row and refuses one it cannot, whatever the values, on a table with rows or none, in both its engines; a text that is no JSON, or holds nothing at a path that compiles, gives a null where the rows are read"
@@ -340,6 +343,7 @@ pub fn rule_governs(rule: Rule, entry: &str, context: Context) -> bool {
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
         | Rule::NanosecondMomentHasAYear
+        | Rule::SampleTakesNOrAFraction
         | Rule::SeedIsUnsigned
         | Rule::JsonPathIsValid
         | Rule::FieldIsOfTheStruct
@@ -791,6 +795,28 @@ pub fn forbids_reinterpret_given(given: ReinterpretGiven) -> Option<(Rule, Strin
         (
             Rule::ReinterpretTakesSignedOrADtype,
             "reinterpret requires exactly one of `signed` or `dtype` to be specified".to_owned(),
+        )
+    })
+}
+
+/// What `sample` is given: whether `n` is, and whether a `fraction` is, a null typed in counting as
+/// given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SampleGiven {
+    /// Whether `n` is given.
+    pub n: bool,
+    /// Whether a `fraction` is given.
+    pub fraction: bool,
+}
+
+/// The rule that forbids `sample` what it is given, if one does, with Python's words: both `n` and a
+/// `fraction`.
+#[must_use]
+pub fn forbids_sample_given(given: SampleGiven) -> Option<(Rule, String)> {
+    (given.n && given.fraction).then(|| {
+        (
+            Rule::SampleTakesNOrAFraction,
+            "cannot specify both `n` and `fraction`".to_owned(),
         )
     })
 }
@@ -1585,6 +1611,7 @@ pub fn rule_needs_boolean_end(rule: Rule, context: Context) -> bool {
         | Rule::MomentsShareAZone
         | Rule::NanosecondMomentIsHeld
         | Rule::NanosecondMomentHasAYear
+        | Rule::SampleTakesNOrAFraction
         | Rule::SeedIsUnsigned
         | Rule::JsonPathIsValid
         | Rule::FieldIsOfTheStruct

@@ -17,6 +17,8 @@
 //! - [`literals`] are the literals a document writes, at the edges of every class.
 //! - [`doc`] writes the JSON of a step document.
 //! - [`places`] are every place an expression stands, and the case of a step that holds one there.
+//! - [`sample`] reads the size of a sample with replacement before Polars is asked of a case that
+//!   holds one, which draws all its values at once.
 //! - [`timezones`] are the texts a time zone is written as: every name of the zone database the
 //!   contract pins, its misspellings, and the fixed offsets by the rule that writes one.
 //! - [`axes`] are what the catalogue and the tables give a grid to cross: methods, parameters by
@@ -45,6 +47,7 @@ pub mod literals;
 pub mod panics;
 pub mod parity;
 pub mod places;
+pub mod sample;
 pub mod timezones;
 pub mod world;
 

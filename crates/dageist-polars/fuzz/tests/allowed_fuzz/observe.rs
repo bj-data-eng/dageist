@@ -225,6 +225,14 @@ fn seen(resolution: &Resolution) -> Seen {
 /// walk allows the step and `check` is set, [`asked`] is asked of it too, and the two answers are
 /// compared, since [`asked`] copies what the engine builds.
 fn run_on(document: &Document, frames: &Frames, check: bool) -> Observed {
+    // Every `observe`, `observe_checked` and `observe_probe` of the campaign comes here with a case
+    // derived from the one `evaluate` accepted. A case past what a sample with replacement may ask
+    // is a defect of the harness, and stops before Polars is asked.
+    assert!(
+        !dageist_polars_fuzz::sample::past_what_is_asked(&document.write(), &frames.held(), &[]),
+        "{}",
+        dageist_polars_fuzz::doc::SAMPLE_NOT_ASKED
+    );
     let walked = asked::walked(document, frames);
     if walked == Walked::AskPolars
         && let Some(mut observed) = asked::ask(document, frames)
@@ -846,6 +854,44 @@ mod tests {
 
     use super::super::predict::{Source, Verdict, predict};
     use super::*;
+
+    /// The document of a select of `a` followed by a call of the sample `entry` that draws with
+    /// replacement and is given the number `size` as `parameter`.
+    fn sample_document(entry: &str, parameter: &str, size: &str) -> Document {
+        let text = format!(
+            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"then":[{{"entry":"{entry}","arguments":{{"{parameter}":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{size}}}}},"then":[]}}}},"with_replacement":{{"flag":true}}}}}}]}}}}]}}}}}}}}]}}"#
+        );
+        Document::read(&text, TimeZonePolicy::Validate).expect("a document")
+    }
+
+    #[test]
+    fn a_case_a_derived_case_makes_past_what_a_sample_may_ask_stops_before_polars_is_asked() {
+        // The case `evaluate` accepted has parts, and literals made columns, that `observe` asks
+        // as cases of their own; one of them past the bound is a defect of the harness. 1,001
+        // values on three rows is past it, and few enough to ask if the guard were not wired.
+        let frames = Frames::new(
+            Representative::Int64,
+            Representative::Int64,
+            &Structs::default(),
+            &[],
+        );
+        for (entry, parameter, size) in [
+            ("Expr.sample", "n", r#"{"integer":1001}"#),
+            ("Expr.sample", "fraction", r#"{"float":3.5}"#),
+            ("Expr.list.sample", "n", r#"{"integer":1001}"#),
+        ] {
+            let document = sample_document(entry, parameter, size);
+            let held = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                run_on(&document, &frames, false)
+            }))
+            .expect_err("a case past what is asked stops");
+            assert_eq!(
+                held.downcast_ref::<String>().map(String::as_str),
+                Some(dageist_polars_fuzz::doc::SAMPLE_NOT_ASKED),
+                "{entry} {parameter}"
+            );
+        }
+    }
 
     fn refusal(stage: Stage, reason: &str) -> Option<Refusal> {
         Some(Refusal {

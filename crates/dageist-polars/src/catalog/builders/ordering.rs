@@ -1,7 +1,11 @@
 //! Builders of the methods that order, cut, gather and look up the values of an expression.
 
-use super::super::{Argument, Arguments, BuildError, backend_error};
-use super::reading::{index, per_item_flags, predicates_and_constraints};
+#[cfg(feature = "test-util")]
+use super::super::Argument;
+use super::super::{Arguments, BuildError, backend_error};
+use super::reading::{
+    Size, index, optional_seed, per_item_flags, predicates_and_constraints, sampling,
+};
 use dageist_catalog::choices::{MAPPING_STRATEGY, NULL_BEHAVIOR, RANK_METHOD, SEARCH_SIDE};
 use polars::chunked_array::cast::CastOptions;
 use polars::prelude::{
@@ -19,21 +23,6 @@ pub(super) fn shift(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErro
     })
 }
 
-/// The seed a method is given, as Python passes it on: an unsigned whole number of 64 bits, or none
-/// where it is not given.
-fn optional_seed(arguments: &Arguments) -> Result<Option<u64>, BuildError> {
-    match arguments.get("seed") {
-        None | Some(Argument::Flag(None)) => Ok(None),
-        Some(Argument::Integer(value)) => Ok(Some(u64::try_from(*value).map_err(|_| {
-            BuildError::OutOfRange {
-                parameter: "seed".into(),
-                expected: "a whole number from 0".into(),
-            }
-        })?)),
-        Some(other) => Err(Arguments::wrong("seed", "a whole number", other)),
-    }
-}
-
 /// Python's `Expr.set_sorted`, which passes both flags to Polars as the bools it is given and sets
 /// no more than a claim that Polars does not check: the values, their dtype and their count are
 /// those of what it follows.
@@ -48,6 +37,37 @@ pub(super) fn set_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, Buil
 /// the values of what it follows in another order, which a seed fixes.
 pub(super) fn shuffle(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.shuffle(optional_seed(arguments)?))
+}
+
+/// Python's `Expr.sample`: some of the values it follows, a count of them or a fraction, at random,
+/// which a seed fixes. A call given neither takes one value, and one given both is refused in
+/// Python's words.
+pub(super) fn sample(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
+    // The last backstop of the tests, which holds a sample with replacement to what they ask.
+    #[cfg(feature = "test-util")]
+    super::super::refusals::sample_with_replacement(
+        !matches!(
+            arguments.get("with_replacement"),
+            None | Some(Argument::Flag(None | Some(false)))
+        ),
+        arguments.get("n").and_then(|argument| match argument {
+            Argument::Expression(held) => Some(held),
+            _ => None,
+        }),
+        arguments
+            .get("fraction")
+            .and_then(|argument| match argument {
+                Argument::Expression(held) => Some(held),
+                _ => None,
+            }),
+    )?;
+    let drawn = sampling(arguments)?;
+    Ok(match drawn.size {
+        Size::Count(n) => expr.sample_n(n, drawn.with_replacement, drawn.shuffle, drawn.seed),
+        Size::Fraction(fraction) => {
+            expr.sample_frac(fraction, drawn.with_replacement, drawn.shuffle, drawn.seed)
+        }
+    })
 }
 
 pub(super) fn sort_values(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

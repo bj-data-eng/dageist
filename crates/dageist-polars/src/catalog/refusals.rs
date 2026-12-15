@@ -59,6 +59,91 @@ pub(super) fn zfill_width(length: Expr) -> Result<Expr, BuildError> {
     ))
 }
 
+/// The words of the refusal of a sample with replacement of more values than the tests ask of Polars.
+#[cfg(feature = "test-util")]
+pub(super) const SAMPLE_WITH_REPLACEMENT_HELD: &str = "a sample with replacement is held to a thousand values and a fraction of 3 where the adapter is built for tests, because Polars draws all its values at once and refuses no size first";
+
+/// The most values a test asks of a sample with replacement in one count.
+#[cfg(feature = "test-util")]
+const MOST_SAMPLED_COUNT: f64 = 1_000.0;
+
+/// The largest fraction a test asks of a sample with replacement.
+#[cfg(feature = "test-util")]
+const MOST_SAMPLED_FRACTION: f64 = 3.0;
+
+/// The last backstop of the tests, which only a build with the `test-util` feature has: refuses a
+/// sample with replacement whose `n` writes a number above 1,000 or whose `fraction` writes one
+/// above 3.0, or one that is not a number or is no finite number, before the sample is built.
+/// `with_replacement` is whether the flag is set, where one it cannot read is taken as set.
+///
+/// Polars draws every value of a sample with replacement at once and refuses no size first, so a
+/// path to it that the harness's guards do not read fails here, where the document writes the size.
+/// It sees what an expression writes: a number literal, anywhere inside it, with a column, the
+/// length of the table and the first, last, least and greatest value of one passed. Any other node
+/// holds the call: a cast, because a cast can change a number's unit (a literal cast to
+/// `Datetime("ms")` and then to `Datetime("ns")` is read by Polars as a thousand times as much),
+/// arithmetic, a sum, a cut, a closure, and a literal that is a series or no number reads. A literal
+/// with a dtype is built as a literal and has no cast node. The values of a column are the harness's
+/// guard to read; the guard holds every size this check holds, and more. A null literal is no
+/// number and is passed: Polars draws nothing for it. The product, built without the feature, has no
+/// such check and refuses no size.
+///
+/// # Errors
+///
+/// A [`BuildError::WrongKind`] with the fixed words of [`SAMPLE_WITH_REPLACEMENT_HELD`], at the
+/// parameter that is held.
+#[cfg(feature = "test-util")]
+pub(super) fn sample_with_replacement(
+    with_replacement: bool,
+    n: Option<&Expr>,
+    fraction: Option<&Expr>,
+) -> Result<(), BuildError> {
+    if !with_replacement {
+        return Ok(());
+    }
+    for (parameter, expression, most) in [
+        ("n", n, MOST_SAMPLED_COUNT),
+        ("fraction", fraction, MOST_SAMPLED_FRACTION),
+    ] {
+        if expression.is_some_and(|expression| writes_a_size_past(expression, most)) {
+            return Err(BuildError::WrongKind {
+                parameter: parameter.into(),
+                expected: SAMPLE_WITH_REPLACEMENT_HELD.into(),
+                found: "a size the tests do not ask".into(),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Whether `expression` is more than a size of at most `most`: a node that is no literal, column,
+/// length or end of values, such as a cast, or a literal that is more than `most`, no finite number,
+/// or no number at all.
+#[cfg(feature = "test-util")]
+fn writes_a_size_past(expression: &Expr, most: f64) -> bool {
+    use polars::prelude::AggExpr;
+
+    expression.into_iter().any(|part| match part {
+        Expr::Column(_) | Expr::Len => false,
+        Expr::Agg(
+            AggExpr::First(_)
+            | AggExpr::FirstNonNull(_)
+            | AggExpr::Last(_)
+            | AggExpr::LastNonNull(_)
+            | AggExpr::Min { .. }
+            | AggExpr::Max { .. },
+        ) => false,
+        Expr::Literal(value) => match value.to_any_value() {
+            Some(AnyValue::Null) => false,
+            Some(number) => number
+                .extract::<f64>()
+                .is_none_or(|number| !number.is_finite() || number > most),
+            None => true,
+        },
+        _ => true,
+    })
+}
+
 /// Wraps `count`, the number of times `repeat` repeats its value, in a check that ends the run where
 /// the first value of the count is one that Polars' streaming engine cannot read as a size, which it
 /// unwraps and panics on, and passes the count on unchanged otherwise. A count typed in is left as it
@@ -611,5 +696,173 @@ mod tests {
                 "{shapes:?}"
             );
         }
+    }
+
+    /// Whether the check holds a sample with replacement given `n` and `fraction`.
+    fn held(n: Option<Expr>, fraction: Option<Expr>) -> bool {
+        match sample_with_replacement(true, n.as_ref(), fraction.as_ref()) {
+            Ok(()) => false,
+            Err(BuildError::WrongKind { expected, .. }) => {
+                assert_eq!(expected, SAMPLE_WITH_REPLACEMENT_HELD);
+                true
+            }
+            Err(other) => panic!("another refusal: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_sample_with_replacement_of_more_than_a_thousand_values_or_a_fraction_above_3_is_held() {
+        assert!(held(Some(lit(1_001_i64)), None));
+        assert!(held(None, Some(lit(3.5_f64))));
+        assert!(!held(Some(lit(1_000_i64)), None));
+        assert!(!held(None, Some(lit(3.0_f64))));
+        assert!(!held(Some(lit(1_i64)), Some(lit(0.5_f64))));
+        // The words are fixed and say nothing of the number.
+        let error = sample_with_replacement(true, Some(&lit(1_001_i64)), None)
+            .expect_err("a size past what the tests ask");
+        assert!(!error.to_string().contains("1001"), "{error}");
+    }
+
+    #[test]
+    fn the_same_sizes_without_replacement_are_built() {
+        for (n, fraction) in [
+            (lit(1_001_i64), lit(3.5_f64)),
+            (lit(1_000_i64), lit(3.0_f64)),
+        ] {
+            assert!(sample_with_replacement(false, Some(&n), Some(&fraction)).is_ok());
+        }
+        assert!(sample_with_replacement(false, Some(&lit(f64::NAN)), None).is_ok());
+    }
+
+    #[test]
+    fn a_number_that_is_not_finite_or_is_past_the_bound_inside_a_cast_or_a_sum_is_held() {
+        assert!(held(Some(lit(f64::INFINITY)), None));
+        assert!(held(None, Some(lit(f64::NAN))));
+        assert!(held(Some(lit("1001")), None));
+        assert!(!held(Some(lit("1000")), None));
+        assert!(held(Some(lit("many")), None));
+        assert!(held(
+            Some(lit(1_001_i64).cast(polars::prelude::DataType::Int32)),
+            None
+        ));
+        assert!(held(Some(lit(1_001_i64) + lit(1_i64)), None));
+        // Each number is within the bound and what they make is not, so a calculation is held.
+        assert!(held(Some(lit(600_i64) + lit(600_i64)), None));
+        assert!(held(
+            Some(lit(1_000_i64) * lit(1_000_i64) * lit(1_000_i64)),
+            None
+        ));
+        assert!(held(None, Some(lit(2.0_f64) * lit(2.0_f64))));
+    }
+
+    #[test]
+    fn a_closure_a_sum_a_cut_and_a_series_are_held_and_a_column_a_length_and_the_ends_are_built() {
+        let closure = col("a").map(Ok, |_, field| Ok(field.clone()));
+        assert!(held(Some(closure), None));
+        assert!(held(Some(col("a").sum()), None));
+        assert!(held(Some(col("a").head(Some(1))), None));
+        assert!(held(Some(lit(Series::new("s".into(), [1_i64, 2]))), None));
+        assert!(!held(Some(col("a")), Some(col("b"))));
+        assert!(!held(Some(polars::prelude::len()), None));
+        assert!(!held(Some(col("a").first()), None));
+        assert!(!held(Some(col("a").last()), None));
+        assert!(!held(Some(col("a").min()), None));
+        assert!(!held(Some(col("a").max()), None));
+    }
+
+    #[test]
+    fn a_literal_of_each_dtype_the_guard_reads_is_built_where_its_size_is_within_what_it_reads() {
+        use polars::prelude::{DataType, LiteralValue, NamedFrom, Scalar, TimeUnit};
+        let dtypes = [
+            DataType::Int8,
+            DataType::Int16,
+            DataType::Int32,
+            DataType::Int64,
+            DataType::Int128,
+            DataType::UInt8,
+            DataType::UInt16,
+            DataType::UInt32,
+            DataType::UInt64,
+            DataType::UInt128,
+            DataType::Float16,
+            DataType::Float32,
+            DataType::Float64,
+            DataType::Boolean,
+            DataType::Date,
+            DataType::Time,
+            DataType::Datetime(TimeUnit::Milliseconds, None),
+            DataType::Datetime(TimeUnit::Nanoseconds, None),
+            DataType::Duration(TimeUnit::Microseconds),
+        ];
+        for dtype in dtypes {
+            for number in [3_i64, 0] {
+                let series = Series::new("literal".into(), [number])
+                    .strict_cast(&dtype)
+                    .expect("a number of the dtype");
+                let scalar = Scalar::new(
+                    series.dtype().clone(),
+                    series.get(0).expect("a value").into_static(),
+                );
+                let size = Expr::Literal(LiteralValue::Scalar(scalar));
+                assert!(!held(Some(size.clone()), None), "n {number} as {dtype}");
+                assert!(!held(None, Some(size)), "fraction {number} as {dtype}");
+            }
+            // The guard reads an `n` of 16 and a `fraction` of 3 at the most.
+            let series = Series::new("literal".into(), [16_i64])
+                .strict_cast(&dtype)
+                .expect("a number of the dtype");
+            let scalar = Scalar::new(
+                series.dtype().clone(),
+                series.get(0).expect("a value").into_static(),
+            );
+            assert!(
+                !held(Some(Expr::Literal(LiteralValue::Scalar(scalar))), None),
+                "n 16 as {dtype}"
+            );
+        }
+        // A Boolean and a null literal, a float, and the length and the ends of a column.
+        assert!(!held(Some(lit(true)), None));
+        assert!(!held(Some(lit(polars::prelude::Null {})), None));
+        assert!(!held(Some(lit(16.0_f64)), Some(lit(3.0_f64))));
+        assert!(!held(Some(polars::prelude::len()), Some(col("a").max())));
+        assert!(!held(Some(col("a").min()), Some(col("a").last())));
+    }
+
+    #[test]
+    fn a_cast_anywhere_in_a_size_is_held() {
+        use polars::prelude::{DataType, TimeUnit};
+        // A cast of a literal, of a cast, which changes the unit of a number, and of a column.
+        assert!(held(Some(lit(4_i64).cast(DataType::Int32)), None));
+        assert!(held(
+            Some(
+                lit(1_000_i64)
+                    .cast(DataType::Datetime(TimeUnit::Milliseconds, None))
+                    .cast(DataType::Datetime(TimeUnit::Nanoseconds, None))
+            ),
+            None
+        ));
+        assert!(held(Some(col("a").cast(DataType::Float64)), None));
+        assert!(held(None, Some(col("a").first().cast(DataType::Float64))));
+        assert!(held(None, Some(lit(0.5_f64).cast(DataType::Float32))));
+        // A literal with a dtype is a literal and not a cast of one.
+        assert!(!held(
+            Some(Expr::Literal(polars::prelude::LiteralValue::Scalar(
+                polars::prelude::Scalar::new(DataType::Int8, AnyValue::Int8(4))
+            ))),
+            None
+        ));
+    }
+
+    #[test]
+    fn a_duration_of_1_a_float32_fraction_and_a_null_typed_in_are_built() {
+        use polars::prelude::{LiteralValue, Null};
+        let one = Expr::Literal(LiteralValue::Scalar(polars::prelude::Scalar::new(
+            polars::prelude::DataType::Duration(polars::prelude::TimeUnit::Microseconds),
+            AnyValue::Duration(1, polars::prelude::TimeUnit::Microseconds),
+        )));
+        assert!(!held(Some(one), None));
+        assert!(!held(None, Some(lit(0.5_f32))));
+        assert!(!held(Some(lit(Null {})), None));
+        assert!(!held(None, Some(lit(Null {}))));
     }
 }

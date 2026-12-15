@@ -227,11 +227,17 @@ pub(super) fn root_through(expression: &Expression, links: usize, reading: Readi
                     Some(names) => Root::Several(names),
                     None => Root::Unknown,
                 },
-                // A pivot's aggregate counts the rows of a group as a read of the values it
-                // aggregates, so what counts them finds a name to keep.
+                // A pivot's aggregate counts the rows of a group, or stands for the values of it,
+                // as a read of the values it aggregates, so what does either finds a name to keep:
+                // Polars puts the values in place of `element()` before it reads the names. Inside
+                // `Expr.list.eval` in that aggregation Polars refuses `name.keep` of an inner
+                // `element()`, which this arm would allow once `list.eval` is catalogued.
                 Start::Call(call)
                     if reading.pivot
-                        && matches!(call.entry_id(), "polars.len" | "polars.row_index") =>
+                        && matches!(
+                            call.entry_id(),
+                            "polars.len" | "polars.row_index" | "polars.element"
+                        ) =>
                 {
                     Root::Unknown
                 }

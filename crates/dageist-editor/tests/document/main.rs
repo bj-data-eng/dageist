@@ -29,6 +29,7 @@ mod order;
 mod ranges;
 mod reading;
 mod reinterpret;
+mod sample;
 mod shown;
 mod starts;
 mod statistics;

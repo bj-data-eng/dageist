@@ -22,6 +22,59 @@ pub(super) fn optional_flag(
     }
 }
 
+/// The seed a method is given, as Python passes it on: an unsigned whole number of 64 bits, or none
+/// where it is not given.
+pub(in crate::catalog) fn optional_seed(arguments: &Arguments) -> Result<Option<u64>, BuildError> {
+    match arguments.get("seed") {
+        None | Some(Argument::Flag(None)) => Ok(None),
+        Some(Argument::Integer(value)) => Ok(Some(u64::try_from(*value).map_err(|_| {
+            BuildError::OutOfRange {
+                parameter: "seed".into(),
+                expected: "a whole number from 0".into(),
+            }
+        })?)),
+        Some(other) => Err(Arguments::wrong("seed", "a whole number", other)),
+    }
+}
+
+/// What Python's `sample` and the sample of a list are given: the size, with replacement or not,
+/// whether the values are shuffled and a seed.
+pub(in crate::catalog) struct Sampling {
+    pub size: Size,
+    pub with_replacement: bool,
+    pub shuffle: Option<bool>,
+    pub seed: Option<u64>,
+}
+
+/// The size of a sample: a count, or a fraction.
+pub(in crate::catalog) enum Size {
+    Count(Expr),
+    Fraction(Expr),
+}
+
+/// As Python's `sample` takes its arguments: `n` or a `fraction`, and not both, in Python's words,
+/// before it reads the flags and the seed; a call given neither takes one value.
+pub(in crate::catalog) fn sampling(arguments: &Arguments) -> Result<Sampling, BuildError> {
+    let n = arguments.expression("n")?;
+    let fraction = arguments.expression("fraction")?;
+    if arguments.get("n").is_some() && arguments.get("fraction").is_some() {
+        return Err(refused("cannot specify both `n` and `fraction`"));
+    }
+    let with_replacement = arguments.flag("with_replacement", false)?;
+    let shuffle = optional_flag(arguments, "shuffle")?;
+    let seed = optional_seed(arguments)?;
+    let size = match fraction {
+        Some(fraction) => Size::Fraction(fraction),
+        None => Size::Count(n.unwrap_or_else(|| lit(1))),
+    };
+    Ok(Sampling {
+        size,
+        with_replacement,
+        shuffle,
+        seed,
+    })
+}
+
 /// The flag given for `parameter`: `default` where the call is not given it, and none where it is
 /// given as none, which Python's parameters of the type `bool | None` keep apart.
 pub(super) fn flag_or_none(

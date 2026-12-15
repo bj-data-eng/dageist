@@ -34,14 +34,22 @@ enum Asks {
 /// The calls that give their values in no order Polars keeps unless asked, each with what asks
 /// for it. `top_k` and `bottom_k` say in Polars' documentation that their values are in no
 /// particular order, so that nothing asks for one.
-const UNORDERED_VALUES: [(&str, Asks); 6] = [
+const UNORDERED_VALUES: [(&str, Asks); 8] = [
     ("Expr.mode", Asks::Flag("maintain_order")),
     ("Expr.unique", Asks::Flag("maintain_order")),
     ("Expr.value_counts", Asks::Flag("sort")),
     ("Expr.shuffle", Asks::Seed("seed")),
+    ("Expr.sample", Asks::Seed("seed")),
+    ("Expr.list.sample", Asks::Seed("seed")),
     ("Expr.top_k", Asks::Nothing),
     ("Expr.bottom_k", Asks::Nothing),
 ];
+
+/// The calls among them that draw their values at random, which a seed fixes. Without a seed two
+/// runs draw other values, not only the same values in another order, so what a call after the
+/// draw picks of them is held as free as the order is: the values are left unchecked where they
+/// differ and the counts and the lengths still match.
+const DRAWN_VALUES: [&str; 2] = ["Expr.sample", "Expr.list.sample"];
 
 /// The steps that give their rows in no order Polars keeps unless asked, each with what asks for
 /// it: a group by, and a join, whose `maintain_order` is `none` unless a choice says otherwise.
@@ -283,7 +291,12 @@ fn column_of(expression: &Value) -> Columns {
         .map_or((None, &[][..]), |(last, before)| (Some(last), before));
     let last_is_free = last.is_some_and(|link| is_free(link, &UNORDERED_VALUES));
     let elsewhere = holds_free_call(start) || before.iter().any(holds_free_call);
-    let followed = !(last_is_free && !elsewhere);
+    let last_is_drawn = last.is_some_and(|link| {
+        link["entry"]
+            .as_str()
+            .is_some_and(|entry| DRAWN_VALUES.contains(&entry))
+    });
+    let followed = !(last_is_free && !elsewhere) || last_is_drawn;
     if start["entry"] == "polars.col"
         && let Some(names) = start["arguments"]["name"]["columns"].as_array()
         && names.iter().all(Value::is_string)

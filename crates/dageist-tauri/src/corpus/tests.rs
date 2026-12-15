@@ -20,7 +20,7 @@ use serde_json::Value as Json;
 use super::facts::{Fact, Follows, Verdict, facts};
 use super::grid::{Cell, grid};
 use super::source::{LIST, VALUE};
-use super::{Part, Reported, corpus};
+use super::{Part, Reported, corpus, planned};
 use crate::snapshot::{self, committed};
 
 /// Set to rewrite the snapshot instead of checking it.
@@ -41,6 +41,106 @@ fn documents() -> Vec<&'static Reported> {
 }
 
 /// Every call of every expression in the corpus.
+/// The numbers an argument writes, a text of one included.
+fn numbers_written(value: &Value) -> Vec<f64> {
+    match value {
+        Value::Integer(number) => vec![*number as f64],
+        Value::Float(number) => vec![*number],
+        Value::String(text) => text.trim().parse::<f64>().into_iter().collect(),
+        Value::Expression(expression) => {
+            let start = match expression.start() {
+                Start::Call(call) => Some(call),
+                _ => None,
+            };
+            start
+                .into_iter()
+                .chain(expression.links())
+                .flat_map(|call| call.arguments())
+                .flat_map(|given| numbers_written(given.value()))
+                .collect()
+        }
+        Value::Many(items) => items.iter().flat_map(numbers_written).collect(),
+        Value::Pairs(pairs) => pairs
+            .iter()
+            .flat_map(|(key, entry)| {
+                numbers_written(key)
+                    .into_iter()
+                    .chain(numbers_written(entry))
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Polars draws a sample with replacement of all its values at once and the product refuses no
+/// size, so the documents the corpus runs ask a small one: this holds it over the documents as the
+/// planner makes them, before any is run. The corpus table has three rows of nulls, and the list it
+/// connects two values, so a sample of at most three values with replacement is the most it asks.
+#[test]
+fn no_sample_of_the_corpus_holds_a_number_past_3() {
+    let mut samples = 0;
+    for (file, cases) in planned() {
+        for case in cases {
+            let text = case.document.write();
+            for call in calls_of(&case.document) {
+                if !matches!(call.entry_id(), "Expr.sample" | "Expr.list.sample") {
+                    continue;
+                }
+                samples += 1;
+                for name in ["n", "fraction"] {
+                    if let Some(given) = call.argument(name) {
+                        for number in numbers_written(given) {
+                            assert!(
+                                number <= 3.0,
+                                "{file}: {} gives {name} the number {number}",
+                                case.name
+                            );
+                        }
+                    }
+                }
+                // A flag that is given is the corpus's own for a flag: true. The table the corpus
+                // runs on is all null, so what is drawn is nulls: no value of a column is read
+                // beside it, and the connected list, which holds values, is not what it follows.
+                if matches!(
+                    call.argument("with_replacement"),
+                    Some(Value::Flag(Some(true)))
+                ) {
+                    assert!(
+                        !text.contains(&format!(r#""input":"{LIST}""#)),
+                        "{file}: {} draws with replacement from the connected list",
+                        case.name
+                    );
+                }
+            }
+        }
+    }
+    // The corpus plans a document for each entry that samples, so the pin holds something.
+    assert!(samples >= 2, "the corpus plans {samples} samples");
+}
+
+/// A sample draws at random, and the connected list of the corpus holds values, so a document the
+/// corpus plans that samples without a seed would be reported otherwise from one run to the next:
+/// each call of the two entries it plans has a seed, whatever the document is for.
+#[test]
+fn every_sample_the_corpus_plans_is_seeded() {
+    let mut samples = 0;
+    for (file, cases) in planned() {
+        for case in cases {
+            for call in calls_of(&case.document) {
+                if matches!(call.entry_id(), "Expr.sample" | "Expr.list.sample") {
+                    samples += 1;
+                    assert!(
+                        matches!(call.argument("seed"), Some(Value::Integer(_))),
+                        "{file}: {} draws at random without a seed",
+                        case.name
+                    );
+                }
+            }
+        }
+    }
+    assert!(samples >= 2, "the corpus plans {samples} samples");
+}
+
 fn held() -> &'static [Fact] {
     static FACTS: OnceLock<Vec<Fact>> = OnceLock::new();
     FACTS.get_or_init(|| facts(&documents()))

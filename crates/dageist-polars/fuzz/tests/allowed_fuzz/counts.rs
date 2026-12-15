@@ -138,6 +138,8 @@ fn with_another_count(call: &Call) -> Option<Call> {
         {
             vec![("n", 2)]
         }
+        // A sample of the number of values it is told to, or of one where it is told none.
+        Counting::Sampled if call.argument("fraction").is_none() => vec![("n", 2)],
         _ => return None,
     };
     let mut given: Vec<(&str, Value)> = call
@@ -509,6 +511,35 @@ mod tests {
                 "{name}: {settled:?}"
             );
         }
+    }
+
+    /// The case `select(a.sample(<arguments>))`, written as the campaign keeps a case.
+    fn a_sample_given(arguments: &str) -> Case {
+        let text = format!(
+            r#"{{"a":"Int64","b":"Int64","revision":1}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"then":[{{"entry":"Expr.sample","arguments":{{{arguments}}}}}]}}}}]}}}}}}}}]}}"#
+        );
+        Case::decode(text.as_bytes()).expect("a case")
+    }
+
+    #[test]
+    fn the_count_of_a_sample_is_made_2_where_it_is_the_one_of_a_count_and_not_where_it_is_a_fraction()
+     {
+        let two = r#""n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":2}}},"then":[]}}"#;
+        for arguments in [
+            "",
+            r#""n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"then":[]}}"#,
+            r#""n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":7}}},"then":[]}},"with_replacement":{"flag":true}"#,
+        ] {
+            let case = a_sample_given(arguments);
+            let other = case_with_other_counts(&case)
+                .unwrap_or_else(|| panic!("a case made another of {arguments:?}"));
+            assert!(other.document.write().contains(two), "{arguments:?}");
+        }
+        let by_a_fraction = a_sample_given(
+            r#""fraction":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":0.5}}},"then":[]}}"#,
+        );
+        assert_eq!(case_with_other_counts(&by_a_fraction), None);
     }
 
     /// `with_columns(a.arg_sort().mode())`: the places that sort a column are all different, so

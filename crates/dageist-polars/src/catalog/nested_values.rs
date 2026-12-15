@@ -10,7 +10,10 @@ use polars::series::ops::NullBehavior;
 use dageist_catalog::choices::NULL_BEHAVIOR;
 use dageist_engine_contract::BuildError;
 
-use super::{Argument, Arguments, backend_error, builders::reading::index};
+use super::{
+    Argument, Arguments, backend_error,
+    builders::reading::{Size, index, sampling},
+};
 
 type Built = Result<Expr, BuildError>;
 
@@ -154,6 +157,40 @@ pub(super) fn list_get(expr: Expr, arguments: &Arguments) -> Built {
 
 pub(super) fn list_head(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.list().head(count(arguments)?))
+}
+
+/// The sample of each list: some of its values, a count of them or a fraction, at random, which a
+/// seed fixes, as Python's `Expr.list.sample` takes them.
+pub(super) fn list_sample(expr: Expr, arguments: &Arguments) -> Built {
+    // The last backstop of the tests, which holds a sample with replacement to what they ask.
+    #[cfg(feature = "test-util")]
+    super::refusals::sample_with_replacement(
+        !matches!(
+            arguments.get("with_replacement"),
+            None | Some(Argument::Flag(None | Some(false)))
+        ),
+        arguments.get("n").and_then(|argument| match argument {
+            Argument::Expression(held) => Some(held),
+            _ => None,
+        }),
+        arguments
+            .get("fraction")
+            .and_then(|argument| match argument {
+                Argument::Expression(held) => Some(held),
+                _ => None,
+            }),
+    )?;
+    let drawn = sampling(arguments)?;
+    Ok(match drawn.size {
+        Size::Count(n) => {
+            expr.list()
+                .sample_n(n, drawn.with_replacement, drawn.shuffle, drawn.seed)
+        }
+        Size::Fraction(fraction) => {
+            expr.list()
+                .sample_fraction(fraction, drawn.with_replacement, drawn.shuffle, drawn.seed)
+        }
+    })
 }
 
 pub(super) fn list_join(expr: Expr, arguments: &Arguments) -> Built {

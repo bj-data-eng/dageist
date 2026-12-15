@@ -488,6 +488,10 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
     ),
     ("Expr.list.reverse", Build::Expression(nested::list_reverse)),
     (
+        "Expr.list.sample",
+        Build::Expression(nested_values::list_sample),
+    ),
+    (
         "Expr.list.set_difference",
         Build::Expression(nested_values::list_set_difference),
     ),
@@ -667,6 +671,7 @@ pub(super) const BUILDERS: &[(&str, Build)] = &[
         "Expr.round_sig_figs",
         Build::Expression(arithmetic::round_sig_figs),
     ),
+    ("Expr.sample", Build::Expression(ordering::sample)),
     (
         "Expr.search_sorted",
         Build::Expression(ordering::search_sorted),
