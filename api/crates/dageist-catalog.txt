@@ -725,6 +725,7 @@ pub enum dageist_catalog::KindName
 pub dageist_catalog::KindName::Boolean
 pub dageist_catalog::KindName::Choice
 pub dageist_catalog::KindName::ColumnDtypes
+pub dageist_catalog::KindName::ColumnName
 pub dageist_catalog::KindName::ColumnNames
 pub dageist_catalog::KindName::Date
 pub dageist_catalog::KindName::Dict
@@ -734,7 +735,11 @@ pub dageist_catalog::KindName::Expression
 pub dageist_catalog::KindName::FieldName
 pub dageist_catalog::KindName::Float
 pub dageist_catalog::KindName::Integer
+pub dageist_catalog::KindName::IntegerOrFloat
 pub dageist_catalog::KindName::List
+pub dageist_catalog::KindName::ListOfBooleans
+pub dageist_catalog::KindName::ListOfIntegers
+pub dageist_catalog::KindName::ListOfStrings
 pub dageist_catalog::KindName::Literal
 pub dageist_catalog::KindName::LiteralOrList
 pub dageist_catalog::KindName::Path
@@ -743,7 +748,7 @@ pub dageist_catalog::KindName::String
 pub dageist_catalog::KindName::Table
 pub dageist_catalog::KindName::TimeZone
 impl dageist_catalog::KindName
-pub const dageist_catalog::KindName::ALL: [Self; 20]
+pub const dageist_catalog::KindName::ALL: [Self; 25]
 pub const fn dageist_catalog::KindName::name(self) -> &'static str
 impl core::fmt::Display for dageist_catalog::KindName
 pub fn dageist_catalog::KindName::fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
