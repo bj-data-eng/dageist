@@ -71,6 +71,12 @@ pub struct Produces {
     pub shape: Shape,
 }
 
+/// What stands between a rule's name and its clause in the reason of a line of the tables, as in
+/// `is-in-takes-a-list: `other` `Int64``: the format of the tables, which the `tables` target of
+/// `dageist-polars-fuzz` writes and [`recorded_refusal`](super::recorded_refusal) reads, and not
+/// how a reason joins a rule's statement and its clause.
+pub const TABLE_NAME_BEFORE_CLAUSE: &str = ": ";
+
 /// Why Polars refused a combination.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reason {

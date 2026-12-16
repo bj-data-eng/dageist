@@ -14,7 +14,8 @@ use polars::prelude::{DataType, Expr, IntoLazy, LazyFrame};
 use dageist_catalog::allowed::default_word;
 use dageist_catalog::allowed::table::{
     Chain, ContextLine, CountLine, DtypeKey, DtypeLine, OptionLine, OptionValue, Outcome, Produces,
-    Reason, Shape, later_expressions_of, measured_classes, meets, subject_of,
+    Reason, Shape, TABLE_NAME_BEFORE_CLAUSE, later_expressions_of, measured_classes, meets,
+    subject_of,
 };
 use dageist_catalog::allowed::{
     Context, Nested, Outer, forbids_argument_of_classes, forbids_conversion, forbids_receiver,
@@ -776,7 +777,7 @@ fn refused_by_a_rule(
     })?;
     Some(Outcome::Refused(Reason {
         stage: Stage::Rows,
-        text: format!("{}: {said}", rule.name()),
+        text: format!("{}{TABLE_NAME_BEFORE_CLAUSE}{said}", rule.name()),
     }))
 }
 
@@ -2285,7 +2286,7 @@ pub(super) fn option_line(
                 .collect(),
             outcome: Outcome::Refused(Reason {
                 stage: Stage::Schema,
-                text: format!("{}: {said}", rule.name()),
+                text: format!("{}{TABLE_NAME_BEFORE_CLAUSE}{said}", rule.name()),
             }),
         };
     }

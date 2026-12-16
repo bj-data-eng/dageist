@@ -10,8 +10,9 @@ use super::context::Context;
 use super::dtype::{Representative, ResultDtype};
 use super::rules;
 use super::table::{
-    Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape, Tables,
-    dtype_name, has_a_subject, is_of_nested_dtypes, measured_classes, meets, read_as,
+    Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape,
+    TABLE_NAME_BEFORE_CLAUSE, Tables, dtype_name, has_a_subject, is_of_nested_dtypes,
+    measured_classes, meets, read_as,
 };
 
 /// How the statement of the refusal of a count of values begins; [`count_statement`] adds the context
@@ -65,10 +66,6 @@ pub fn rule_refusal_because(rule: Rule, said: &impl fmt::Display) -> Refusal {
 /// What stands between a rule's statement and its clause in a reason. A statement ends in a full
 /// stop, so the clause follows it as the next words, with no punctuation of its own.
 const STATEMENT_BEFORE_CLAUSE: &str = " ";
-
-/// What stands between a rule's name and its clause in a line of the tables, which the `tables`
-/// target of `dageist-polars-fuzz` writes: the format of the tables, not of a reason.
-const TABLE_NAME_BEFORE_CLAUSE: &str = ": ";
 
 /// What stands after dageist's own words that end in no full stop, the count of a refusal and the
 /// list of a connected list, before the refusal or the error of Polars that they introduce.
