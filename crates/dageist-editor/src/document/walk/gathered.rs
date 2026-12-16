@@ -2,8 +2,8 @@
 //! precision of the elements of the lists and the arrays that are gathered, which the class of a
 //! dtype does not say.
 
-use super::{FullAt, Operand, Walker};
-use dageist_catalog::allowed::ResultDtype;
+use super::{FullAt, Operand, Walker, Zone};
+use dageist_catalog::allowed::{Representative, ResultDtype};
 use dageist_engine_contract::{Dtype, TimeUnit};
 
 /// How coarse a unit is: the coarser a unit, the fewer of its ticks make a second.
@@ -103,6 +103,44 @@ impl Walker<'_> {
                 self.fulls.len() - 1
             });
         FullAt(at)
+    }
+
+    /// The dtype `operand` is, as the walk follows it, where it follows every part of it: the dtype
+    /// in full where the operand holds it, and otherwise the class of it with the time unit, the
+    /// time zone, the width, the precision and the scale, or the fields, that it holds. `None` where
+    /// the class has a part that the walk does not follow, as a `Datetime` of no known time unit
+    /// does, or an `Array` or a `List` of a dtype that has a part.
+    pub(super) fn dtype_given(&self, operand: &Operand) -> Option<Dtype> {
+        if let Some(at) = operand.full {
+            return Some(self.fulls[at.0].clone());
+        }
+        let class = operand.dtype?;
+        match class {
+            Representative::Datetime => Some(Dtype::Datetime(operand.unit?, None)),
+            Representative::DatetimeZoned => match operand.zone {
+                Some(Zone::Named(at)) => {
+                    Some(Dtype::Datetime(operand.unit?, Some(self.zones[at].clone())))
+                }
+                _ => None,
+            },
+            Representative::Duration => Some(Dtype::Duration(operand.unit?)),
+            Representative::Decimal => operand
+                .decimal
+                .map(|(precision, scale)| Dtype::Decimal(precision, scale)),
+            Representative::Struct => {
+                let fields = self.fields_of(Some(operand))?;
+                fields
+                    .into_iter()
+                    .all(|field| field.dtype().is_some())
+                    .then(|| fields.dtype())
+            }
+            Representative::Array(inner) if !class.holds_a_part_the_class_does_not_say() => Some(
+                Dtype::Array(Box::new(inner.class().example_dtype()), operand.width?),
+            ),
+            Representative::Array(_) => None,
+            class if class.holds_a_part_the_class_does_not_say() => None,
+            class => Some(class.example_dtype()),
+        }
     }
 
     /// The dtypes in full of `arguments`, where every one of them is known.

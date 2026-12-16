@@ -242,7 +242,8 @@ impl Walker<'_> {
             } else {
                 None
             }
-            && let Some((rule, said)) = forbids_shift_fill(shifted, filled)
+            && let Some((rule, said)) =
+                forbids_shift_fill(shifted, filled, self.dtype_given(fill).as_ref())
         {
             return Ok(Some(rule_refusal_because(rule, &said)));
         }

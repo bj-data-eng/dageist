@@ -4,9 +4,9 @@
 use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
-    Representative, forbids, forbids_an_array_cut_of, forbids_argument, forbids_constants,
-    forbids_conversion, forbids_decay, forbids_match_flags, forbids_numbers, forbids_receiver,
-    rule_refusal, rule_refusal_because,
+    Representative, forbids, forbids_an_array_cut_of, forbids_argument_of_classes,
+    forbids_constants, forbids_conversion, forbids_decay, forbids_match_flags, forbids_numbers,
+    forbids_receiver, rule_refusal, rule_refusal_because,
 };
 use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
@@ -163,9 +163,7 @@ pub(super) fn by_rules(
             .iter()
             .map(|name| (*name, Representative::Int64));
         for (name, argument) in chosen.arguments.iter().copied().chain(numbers) {
-            if let Some((rule, said)) =
-                forbids_argument(id, name, &dtype.example_dtype(), &argument.example_dtype())
-            {
+            if let Some((rule, said)) = forbids_argument_of_classes(id, name, dtype, argument) {
                 return Some(rule_refusal_because(rule, &said));
             }
         }

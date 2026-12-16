@@ -482,8 +482,13 @@ pub(super) fn incompatible_bounds(start: &Call, arguments: &[(String, Operand)])
                 first,
                 R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration
             ));
-    (!compatible)
-        .then(|| format!("'start' and 'end' have incompatible dtypes, got {first} and {last}"))
+    (!compatible).then(|| {
+        format!(
+            "'start' and 'end' have incompatible dtypes, got {} and {}",
+            first.class_name(),
+            last.class_name()
+        )
+    })
 }
 
 /// The class of what a range or a repeat gives where it is the arguments that decide it: the dtype

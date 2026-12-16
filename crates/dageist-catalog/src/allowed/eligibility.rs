@@ -922,12 +922,8 @@ pub fn on_receiver(
     let line = |parameter: Option<&'static str>, argument: Option<Representative>| {
         // What Polars deprecates is refused before it is asked, in the words of its rule.
         if let (Some(receiver), Some(parameter), Some(argument)) = (receiver, parameter, argument)
-            && let Some((rule, said)) = rules::forbids_argument(
-                id,
-                parameter,
-                &receiver.example_dtype(),
-                &argument.example_dtype(),
-            )
+            && let Some((rule, said)) =
+                rules::forbids_argument_of_classes(id, parameter, receiver, argument)
         {
             return Err(rule_refusal_because(rule, &said));
         }
@@ -944,7 +940,7 @@ pub fn on_receiver(
                 {
                     Err(rule_refusal_because(
                         Rule::ElementDtypeIsMeasured,
-                        &format!("`{parameter}` `{argument}`"),
+                        &format!("`{parameter}` `{}`", argument.class_name()),
                     ))
                 }
                 _ => Err(rule_refusal(Rule::ElementDtypeIsMeasured)),
@@ -1122,7 +1118,7 @@ fn meet(
             Err(match unmeasured {
                 Some((name, class)) => rule_refusal_because(
                     Rule::ElementDtypeIsMeasured,
-                    &format!("`{name}` `{class}`"),
+                    &format!("`{name}` `{}`", class.class_name()),
                 ),
                 None => rule_refusal(Rule::ElementDtypeIsMeasured),
             })
@@ -1503,5 +1499,74 @@ mod tests {
             );
             assert_eq!(said.reason(), text);
         }
+    }
+
+    #[test]
+    fn the_clause_of_a_class_the_tables_do_not_judge_names_the_parameter_and_the_class() {
+        // `Expr.add` is measured on the lists of the core inner dtypes, and a list of `Duration`
+        // is none of them.
+        let refusal = on_receiver(
+            entry("Expr.add"),
+            Some(Representative::Int64),
+            &[(
+                "other",
+                Representative::List(crate::allowed::Inner::Duration),
+            )],
+            &[],
+            &[],
+        )
+        .err()
+        .expect("a list of durations is not judged");
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`other` `List(Duration)`")
+        );
+    }
+
+    #[test]
+    fn a_class_that_a_function_meets_and_the_tables_do_not_judge_is_named_by_the_class() {
+        let refusal = on_receiver(
+            entry("polars.coalesce"),
+            None,
+            &[
+                ("exprs", Representative::DatetimeZoned),
+                (
+                    "more_exprs",
+                    Representative::Array(crate::allowed::Inner::Decimal),
+                ),
+            ],
+            &[],
+            &[],
+        )
+        .err()
+        .expect("an array of decimals is not judged");
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`more_exprs` `Array(Decimal)`")
+        );
+    }
+
+    #[test]
+    fn the_clause_of_a_dtype_given_to_a_rule_by_its_dtype_names_the_dtype_in_full() {
+        // The real dtypes of a call whose dtypes the walk lost, as the adapter holds them.
+        let refusal = refuse_a_call_the_tables_refuse_after_lists(
+            entry("Expr.list.set_union"),
+            &Dtype::List(Box::new(Dtype::Int64)),
+            &[(
+                "other",
+                Dtype::List(Box::new(Dtype::Struct(vec![
+                    dageist_engine_contract::Field::new("x", Dtype::Int64),
+                ]))),
+            )],
+        )
+        .expect_err("a number beside a struct of one field panics");
+        assert_eq!(
+            refusal.source(),
+            RefusalSource::Rule(Rule::ElementDtypeIsImplemented)
+        );
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`other` `List(Struct(x: Int64))`")
+        );
     }
 }

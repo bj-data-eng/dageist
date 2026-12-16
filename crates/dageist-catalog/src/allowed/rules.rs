@@ -979,7 +979,7 @@ pub fn forbids_gather_indices_of(class: Representative) -> Option<(Rule, String)
             Rule::GatherIndicesAreWholeNumbers,
             format!(
                 "`gather` indices must have integer dtype, got `{}`",
-                dtype_name(&class.example_dtype())
+                class.class_name()
             ),
         )
     })
@@ -1225,8 +1225,16 @@ pub enum ShiftFill {
 /// `Array` or `Struct` dtype; and a value of such a dtype fills `String`, `Null` and its own dtype,
 /// and no other, a nested one included. The tables judge the fills of a class beside a class, which
 /// are left to them where neither is a dtype of no class.
+///
+/// The clause names the fill: `given` is its dtype in full where the caller holds it, as a value of
+/// a class of the tables, which the clause writes with its time unit, time zone, width, precision
+/// and fields; without it the clause names the class alone.
 #[must_use]
-pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill) -> Option<(Rule, String)> {
+pub fn forbids_shift_fill(
+    shifted: Shifted,
+    fill: ShiftFill,
+    given: Option<&Dtype>,
+) -> Option<(Rule, String)> {
     let nested_or_opaque = |shifted: Shifted| match shifted {
         Shifted::Opaque(_) => true,
         Shifted::Class(class) => matches!(
@@ -1254,7 +1262,9 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill) -> Option<(Rule, St
     // The shifted dtype is the case's; the fill's is not, so the clause names it.
     let given = match fill {
         ShiftFill::OpenNumber => "a literal without an explicit dtype".to_owned(),
-        ShiftFill::Class(class) => format!("`{}`", class.name()),
+        ShiftFill::Class(class) => {
+            format!("`{}`", given.map_or_else(|| class.class_name(), dtype_name))
+        }
         ShiftFill::Opaque(Opaque::Binary) => "`Binary`".to_owned(),
         ShiftFill::Opaque(Opaque::Categorical) => "`Categorical`".to_owned(),
         ShiftFill::Opaque(Opaque::Enum) => "`Enum`".to_owned(),
@@ -1586,6 +1596,8 @@ const fn elements_of(dtype: &Dtype) -> Option<&Dtype> {
 /// value, which a column of its own dtype is, and panics on one value looked up in another.
 ///
 /// The tables never run what a rule refuses, and a document is refused before Polars is asked.
+///
+/// The clause names the dtype given, `argument`, as `dtype_name` writes it.
 #[must_use]
 pub fn forbids_argument(
     entry: &str,
@@ -1593,13 +1605,46 @@ pub fn forbids_argument(
     receiver: &Dtype,
     argument: &Dtype,
 ) -> Option<(Rule, String)> {
+    forbids_argument_naming(entry, parameter, receiver, argument, &dtype_name)
+}
+
+/// The rule that forbids `entry` to be given an argument of the class `argument` for `parameter`
+/// after a value of the class `receiver`, which [`forbids_argument`] judges of the dtypes the
+/// tables were measured on. Where the caller holds the classes alone, the clause names the class
+/// given, as [`Representative::class_name`] writes it, and no time unit, time zone, precision,
+/// width or field that the case did not give.
+#[must_use]
+pub fn forbids_argument_of_classes(
+    entry: &str,
+    parameter: &str,
+    receiver: Representative,
+    argument: Representative,
+) -> Option<(Rule, String)> {
+    forbids_argument_naming(
+        entry,
+        parameter,
+        &receiver.example_dtype(),
+        &argument.example_dtype(),
+        &|dtype| {
+            Representative::of(dtype).map_or_else(|| dtype_name(dtype), Representative::class_name)
+        },
+    )
+}
+
+fn forbids_argument_naming(
+    entry: &str,
+    parameter: &str,
+    receiver: &Dtype,
+    argument: &Dtype,
+    named: &dyn Fn(&Dtype) -> String,
+) -> Option<(Rule, String)> {
     if matches!(entry, "Expr.list.get" | "Expr.arr.get")
         && parameter == "index"
         && matches!(argument, Dtype::Struct(_))
     {
         return Some((
             Rule::PlaceIsNotAStruct,
-            format!("`index` `{}`", dtype_name(argument)),
+            format!("`index` `{}`", named(argument)),
         ));
     }
     // The kernel of the sets of two lists has no implementation for the inner dtypes `Null` and
@@ -1613,7 +1658,7 @@ pub fn forbids_argument(
     {
         return Some((
             Rule::ElementDtypeIsImplemented,
-            format!("`other` `{}`", dtype_name(argument)),
+            format!("`other` `{}`", named(argument)),
         ));
     }
     // The angle of a point is asked of the two values it is given: the first stands as the receiver
@@ -1628,7 +1673,7 @@ pub fn forbids_argument(
     {
         return Some((
             Rule::AngleIsNotOfAStruct,
-            format!("`{given}` `{}`", dtype_name(struct_)),
+            format!("`{given}` `{}`", named(struct_)),
         ));
     }
     // The form is one the catalogue omits as deprecated, and the clause names the issue that
@@ -1645,7 +1690,7 @@ pub fn forbids_argument(
             });
         (
             Rule::IsInTakesAList,
-            format!("`other` `{}`{deprecated}", dtype_name(argument)),
+            format!("`other` `{}`{deprecated}", named(argument)),
         )
     })
 }
