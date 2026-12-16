@@ -87,7 +87,15 @@ impl Walker<'_> {
         // that of no row of it, where the aggregate of one value is the value of the group, unless
         // the window joins the values of a group or explodes them.
         // A call that ranks the rows of the group by such a value is refused by it whatever the window
-        // makes of the values, as the key of the ranking is one value where the group has many.
+        // makes of the values, as the key of the ranking is one value where the group has many, so
+        // its refusal names no `mapping_strategy`.
+        let ranked = matches!(
+            cur,
+            Cur::Value {
+                taken: Taken { ranked: true, .. },
+                ..
+            }
+        );
         if entry.id().as_str() == "Expr.over"
             && (matches!(
                 cur,
@@ -99,16 +107,10 @@ impl Walker<'_> {
             ) && !matches!(
                 link.argument("mapping_strategy"),
                 Some(Value::Choice(word)) if word == "join" || word == "explode"
-            ) || matches!(
-                cur,
-                Cur::Value {
-                    taken: Taken { ranked: true, .. },
-                    ..
-                }
-            ))
+            ) || ranked)
         {
             return Ok(Some(match link.argument("mapping_strategy") {
-                Some(Value::Choice(word)) => rule_refusal_because(
+                Some(Value::Choice(word)) if !ranked => rule_refusal_because(
                     Rule::WindowInputIsNotCounted,
                     &format!("`mapping_strategy=\"{word}\"`"),
                 ),
