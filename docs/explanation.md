@@ -2450,8 +2450,9 @@ changes the dtypes of the table as Polars resolves them.
   pair, or as one dtype, and calls `cast_all`, which is the same for every column. It also takes `strict`, true unless
   it is given as `False`. Each pair is the method of an expression, `col(name).cast(dtype, strict=strict)`, so the walk
   asks the tables of `Expr.cast` of that column to that dtype, through a select it walks as a document would, and a
-  refusal of a pair is the step's, at the pair that holds it, or at `dtypes` where one dtype is given. Python collects
-  the pairs in one mapping, so a column that is given two pairs is cast by the last of them, and the walk judges that
+  refusal of a pair is the step's, at the pair that holds it, or at `dtypes` where one dtype is given. Its case is the
+  column that is cast, with its dtype in the table the step receives, in either form of `dtypes`. Python collects the
+  pairs in one mapping, so a column that is given two pairs is cast by the last of them, and the walk judges that
   one. The parameter is a kind of its own, `Kind::ColumnDtypes`, because the one parameter takes two shapes: pairs of a
   column and a dtype, as `rename`'s `mapping` takes pairs of a column and a name, or one dtype for every column, which
   no `Kind::Pairs` holds, and a second parameter `dtype` would not be Python's signature, which the inventory test holds
@@ -3598,9 +3599,10 @@ it, whether or not Polars would accept it. Its report holds no dtype for an expr
 as a dtype comes only from resolving the expression's schema; the walk's account of the expression
 stands in the report. A hole is reported before a refusal, since a step with one is not
 built. The words are those of the tables: for a call the tables record Polars refusing,
-Polars' own first line, and for a rule, the rule's. A rule's reason is its statement and then a
-clause, joined with no punctuation of their own as the statement ends in a full stop, that says what
-the case line does not show: the parameter, the value or the dtype that was given. It names the
+Polars' own first line without what names the measuring frame, as
+[which combinations Polars allows](#which-combinations-polars-allows) says, and for a rule, the rule's. A rule's
+reason is its statement and then a clause, joined with no punctuation of their own as the statement ends in a full
+stop, that says what the case line does not show: the parameter, the value or the dtype that was given. It names the
 dtype as `dtype_name` writes it where the walk holds it with all its parts, such as
 `Datetime(ns, Asia/Tokyo)`, and the class alone where it holds only that, such as `Datetime`,
 `Duration`, `Decimal`, `Struct` or `List(Datetime)`, as `Representative::class_name` writes it. A clause
@@ -3622,7 +3624,8 @@ against](#what-the-tables-are-checked-against) says. The rows of any step come f
 running it on an in-memory working window, and a preview gives them as strings, every
 cell written as Polars writes it and each dtype by the engine's short name,
 such as `Datetime(us)`, so the view formats no value. Polars' own message is
-the reason when Polars refuses.
+the reason when Polars refuses a step the walk let stand; where the walk refuses a call by the tables, the reason
+is the tables' error without the measuring frame's names, counts and values.
 A valid step also says which columns it added and which it replaced: a column
 the table before it lacked is added, and one it had is replaced when the step
 writes it, as `with_columns` and `select` do for an expression that is not a bare
@@ -3960,6 +3963,23 @@ whether it is `one` value for the three rows, `many` or `counted`.
 | `dtypes.txt` | A method of an expression on a receiver of each of the representative dtypes, and for each of its expression parameters, with an argument of each of them. Parameters are varied one at a time, the others at a fitting default. A top-level function that takes expressions has no receiver: its lines write a dash for it, one for each argument of each of its expression parameters. |
 | `contexts.txt` | An entry in each context: a position that holds an expression, or such a position inside an expression that stands in one. Two lines for each, one for the expression going on from the entry and one for the expression ending at it. |
 | `options.txt` | A method that has options, on a receiver of each of the representative dtypes, or a step, or a top-level function, on each dtype of its first expression, with each pair of values of its options, the Booleans, the words of a choice and the dtype a call gives; with one value of its option when it has only one. A call that needs a dtype, as a cast needs the one it gives, has a line for each dtype alone and with each value of another option that is not its default. |
+
+A refusal the walk reads from a line shows Polars' own error as the refusal of the person's step, and
+Polars gave that error on the measuring frame: a column `a` of the receiver, a column `b` of the argument and
+three rows, with the strings `1d` and `2d`. The error is read through `without_the_measuring_frame` in
+`dageist-catalog`, for the refusal of a line of any of the four tables and for the refusal of a count, and it
+loses what names that frame: the names of its columns and series, the counts of its values and its sample values.
+Each shape of error that names the frame has a rewrite of its own. Where the frame's words are a tail, as the
+column, the count of values and the values of a failed conversion are, the error ends before them, as
+``conversion from `str` to `f64` failed`` does; where they stand inside, as the two series of a comparison do, only
+they are removed, and the dtypes and the operator stay. Nothing else of Polars' text changes, and an error that names
+nothing of the frame is read as the table records it. The tables are not edited, the refusal keeps its stage, and the
+dtypes of the frame inside Polars' words, such as the fields of a struct, stay as Polars spells them. A test
+holds the refusals of every refused line of the four tables against a list of the frame's names, and of the forms in
+which Polars writes a name, a count of values and sample values, written by hand and apart from the rewrites, so a
+shape of error that a refresh of the tables adds fails the test until it has a rewrite. The campaign target reads
+Polars' own words of a probe through the same function before it compares them with the tables' reason, as Polars
+gives them on a frame of the same names.
 
 The representative dtypes are every integer and float width, `String`,
 `Boolean`, `Date`, `Time`, `Datetime` with and without a zone, `Duration`,
