@@ -36,9 +36,9 @@ use crate::document::ranges::{Made, made_by};
 use dageist_catalog::allowed::table::{meets, meets_by_supertype};
 use dageist_catalog::allowed::{
     Context, Count, Inner, Loose, Nested, Outer, Receiver, Representative, ResultDtype, Shape,
-    adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, format_refusal, is_count,
-    is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype, key_count_rule,
-    operand_adapts, receiver_beside, refusal_of_a_connected_list,
+    adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, dtype_name, format_refusal,
+    is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
+    key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
     rule_forbids_a_column_place_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
     rule_forbids_a_dtype_with_no_one_or_zero, rule_forbids_a_folded_function_in_a_join_key,
     rule_forbids_a_key_known_not_elementwise, rule_forbids_a_moment_nanoseconds_do_not_hold,
@@ -464,7 +464,9 @@ impl Walker<'_> {
                             }
                             let said = match &made {
                                 Some(Made::Refused(said)) => Some(said.clone()),
-                                _ => incompatible_bounds(start, &start_arguments),
+                                _ => incompatible_bounds(start, &start_arguments, &|operand| {
+                                    self.dtype_given(operand)
+                                }),
                             }?;
                             rule_forbids_a_range_that_cannot_be_made(&said).err()
                         });
@@ -2079,22 +2081,20 @@ impl Walker<'_> {
                 })
                 .map(|(name, operand)| (name.as_str(), operand.width))
                 .collect();
-            if !met.is_empty() && !(width.is_some() && met.iter().all(|(_, other)| *other == width))
+            // The receiver's width is in the case's dtype; the operand's that differs is not.
+            if let Some((name, other)) = met
+                .iter()
+                .find(|(_, other)| width.is_none() || *other != width)
             {
-                // The receiver's width is in the case's dtype; the operand's that differs is not.
-                let refusal = match met
-                    .iter()
-                    .find(|(_, other)| width.is_none() || *other != width)
-                {
-                    Some((name, Some(other))) => rule_refusal_because(
+                let refusal = match other {
+                    Some(other) => rule_refusal_because(
                         Rule::ArraysMeetAtOneWidth,
                         &format!("`{name}` has width {other}"),
                     ),
-                    Some((name, None)) => rule_refusal_because(
+                    None => rule_refusal_because(
                         Rule::ArraysMeetAtOneWidth,
                         &format!("the width of `{name}` is not known"),
                     ),
-                    None => rule_refusal(Rule::ArraysMeetAtOneWidth),
                 };
                 self.refuse(&refusal, false);
                 return Ok((
@@ -2106,20 +2106,25 @@ impl Walker<'_> {
                 ));
             }
         }
-        // An append that is told not to upcast joins columns of one dtype, which the class, the unit,
-        // the width and the precision the walk follows say apart, and a numeric literal without an
-        // explicit dtype is none of them.
+        // An append that is told not to upcast joins columns of one dtype, which the class, the unit
+        // and the precision the walk follows say apart, and a numeric literal without an explicit
+        // dtype is none of them. Arrays of two widths are refused above, by the rule of widths.
         if entry.id().as_str() == "Expr.append"
             && matches!(link.argument("upcast"), Some(Value::Flag(Some(false))))
             && let Cur::Value { dtype, .. } = &cur
-            && let Some((_, other)) = arguments.iter().find(|(name, other)| {
-                name == "other" && is_of_another_dtype(*dtype, (unit, width, decimal), other)
+            && let Some(words) = arguments.iter().find_map(|(name, other)| {
+                if name != "other" {
+                    return None;
+                }
+                words_of_another_dtype(
+                    *dtype,
+                    (unit, decimal),
+                    other,
+                    self.dtype_given(other).as_ref(),
+                )
             })
         {
-            let refusal = rule_refusal_because(
-                Rule::AppendWithoutUpcastMeetsOneDtype,
-                &other_dtype_words(*dtype, other),
-            );
+            let refusal = rule_refusal_because(Rule::AppendWithoutUpcastMeetsOneDtype, &words);
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -2547,46 +2552,47 @@ fn gathers_other_dtypes(arguments: &[(String, Operand)]) -> bool {
         })
 }
 
-/// Whether `other` is known to be of another dtype than the value that is followed, which is of the
-/// class `dtype` and counted in `unit`, of `width`, of the precision and the scale `decimal`: the
-/// classes differ, a part of the dtype that both have differs, or `other` is a numeric literal
-/// without an explicit dtype, which no dtype is. The zones of two `Datetime` values are not asked:
-/// `moments-share-a-zone` refuses two that differ before this is.
-fn is_of_another_dtype(
+/// What a clause says of the dtype of `other` where it is known to be of another dtype than the value
+/// that is followed, which is of the class `dtype`, counted in `unit`, of the precision and the scale
+/// `decimal`: the classes differ, a part of the dtype that both have differs, or `other` is a numeric
+/// literal without an explicit dtype, which no dtype is. `None` where it is not known to be, or is
+/// not. The expression's dtype is the case's, so only the operand's is named: a class that differs
+/// as the dtype `given` where the walk follows every part of it, and as the class alone where it does
+/// not; of one class, the first part that differs, the time unit or the precision and the scale. The
+/// zones of two `Datetime` values are not asked: `moments-share-a-zone` refuses two that differ before
+/// this is. The widths of two arrays are not asked either: `arrays-meet-at-one-width` refuses two
+/// that differ before this is.
+fn words_of_another_dtype(
     dtype: Option<Representative>,
-    (unit, width, decimal): (Option<TimeUnit>, Option<usize>, Option<(usize, usize)>),
+    (unit, decimal): (Option<TimeUnit>, Option<(usize, usize)>),
     other: &Operand,
-) -> bool {
+    given: Option<&Dtype>,
+) -> Option<String> {
     if !other.known {
-        return false;
+        return None;
     }
     if other.open {
-        return true;
+        return Some("`other` is a literal without an explicit dtype".to_owned());
     }
     match (dtype, other.dtype) {
-        (Some(held), Some(given)) if held != given => true,
+        (Some(held), Some(class)) if held != class => Some(format!(
+            "`other` `{}`",
+            given.map_or_else(|| class.class_name(), dtype_name)
+        )),
         (Some(_), Some(_)) => {
-            matches!((unit, other.unit), (Some(held), Some(given)) if held != given)
-                || matches!((width, other.width), (Some(held), Some(given)) if held != given)
-                || matches!((decimal, other.decimal), (Some(held), Some(given)) if held != given)
+            if let (Some(held), Some(other)) = (unit, other.unit)
+                && held != other
+            {
+                return Some(format!("`other` has time unit `{}`", other.to_ascii()));
+            }
+            match (decimal, other.decimal) {
+                (Some(held), Some((precision, scale))) if held != (precision, scale) => {
+                    Some(format!("`other` `Decimal({precision}, {scale})`"))
+                }
+                _ => None,
+            }
         }
-        _ => false,
-    }
-}
-
-/// What a clause says of the dtype of `other` that an append without upcast refuses: the expression's
-/// dtype is the case's, so only the operand's is named.
-fn other_dtype_words(held: Option<Representative>, other: &Operand) -> String {
-    if other.open {
-        return "`other` is a literal without an explicit dtype".to_owned();
-    }
-    match (other.dtype, other.unit, other.width, other.decimal) {
-        (Some(class), ..) if Some(class) != held => format!("`other` `{class}`"),
-        (_, Some(unit), _, _) => format!("`other` has time unit `{}`", unit.to_ascii()),
-        (_, _, Some(width), _) => format!("`other` has width {width}"),
-        (_, _, _, Some((precision, scale))) => format!("`other` `Decimal({precision}, {scale})`"),
-        (Some(class), ..) => format!("`other` `{class}`"),
-        (None, ..) => "`other`".to_owned(),
+        _ => None,
     }
 }
 
@@ -2681,4 +2687,145 @@ fn members_joined(call: &Call) -> usize {
         None => 0,
     };
     predicates + constraints
+}
+
+#[cfg(test)]
+mod tests {
+    use dageist_catalog::allowed::{Count, Inner, Representative, Shape};
+    use dageist_engine_contract::{Dtype, TimeUnit};
+
+    use super::{Operand, words_of_another_dtype};
+    use crate::document::walk::Taken;
+
+    /// An operand that is known to be of `dtype`, of no other part that the walk follows.
+    fn operand(dtype: Representative) -> Operand {
+        Operand {
+            dtype: Some(dtype),
+            loose: None,
+            open: false,
+            open_as_met: false,
+            gathered_open: false,
+            shape: Shape::Many,
+            literal: false,
+            count: Count::NotKnown,
+            taken: Taken::default(),
+            known: true,
+            reliable: true,
+            zone: None,
+            unit: None,
+            width: None,
+            decimal: None,
+            fields: None,
+            full: None,
+            opaque: None,
+            name: None,
+            gives_none: false,
+        }
+    }
+
+    #[test]
+    fn the_words_of_two_arrays_of_datetimes_that_differ_in_width_only_are_none() {
+        // The rule of widths refuses them first, so no word of this refusal says the width.
+        let held = Some(Representative::Array(Inner::Datetime));
+        let microseconds = Some(TimeUnit::Microseconds);
+        let other = Operand {
+            unit: microseconds,
+            width: Some(3),
+            ..operand(Representative::Array(Inner::Datetime))
+        };
+        assert_eq!(
+            words_of_another_dtype(held, (microseconds, None), &other, None),
+            None
+        );
+    }
+
+    #[test]
+    fn the_words_of_two_datetimes_of_two_time_units_name_the_unit_given() {
+        let other = Operand {
+            unit: Some(TimeUnit::Nanoseconds),
+            ..operand(Representative::Datetime)
+        };
+        assert_eq!(
+            words_of_another_dtype(
+                Some(Representative::Datetime),
+                (Some(TimeUnit::Microseconds), None),
+                &other,
+                None
+            )
+            .as_deref(),
+            Some("`other` has time unit `ns`")
+        );
+    }
+
+    #[test]
+    fn the_words_of_a_class_that_differs_name_the_dtype_given_or_the_class_alone() {
+        let held = Some(Representative::Int64);
+        let other = operand(Representative::DatetimeZoned);
+        let zoned = Dtype::Datetime(TimeUnit::Nanoseconds, Some("Asia/Tokyo".to_owned()));
+        assert_eq!(
+            words_of_another_dtype(held, (None, None), &other, Some(&zoned)).as_deref(),
+            Some("`other` `Datetime(ns, Asia/Tokyo)`")
+        );
+        assert_eq!(
+            words_of_another_dtype(held, (None, None), &other, None).as_deref(),
+            Some("`other` `Datetime`")
+        );
+        let other = operand(Representative::Struct);
+        assert_eq!(
+            words_of_another_dtype(held, (None, None), &other, None).as_deref(),
+            Some("`other` `Struct`")
+        );
+    }
+
+    #[test]
+    fn the_words_of_two_decimals_that_differ_name_the_precision_and_the_scale_given() {
+        let held = Some(Representative::Decimal);
+        let other = Operand {
+            decimal: Some((38, 10)),
+            ..operand(Representative::Decimal)
+        };
+        assert_eq!(
+            words_of_another_dtype(held, (None, Some((10, 2))), &other, None).as_deref(),
+            Some("`other` `Decimal(38, 10)`")
+        );
+        assert_eq!(
+            words_of_another_dtype(held, (None, Some((38, 10))), &other, None),
+            None
+        );
+    }
+
+    #[test]
+    fn the_words_of_a_literal_without_an_explicit_dtype_say_so() {
+        let other = Operand {
+            open: true,
+            dtype: None,
+            ..operand(Representative::Int64)
+        };
+        assert_eq!(
+            words_of_another_dtype(Some(Representative::Int64), (None, None), &other, None)
+                .as_deref(),
+            Some("`other` is a literal without an explicit dtype")
+        );
+    }
+
+    #[test]
+    fn there_are_no_words_for_an_operand_that_is_not_known_or_is_of_the_dtype_that_is_followed() {
+        let unknown = Operand {
+            known: false,
+            ..operand(Representative::String)
+        };
+        assert_eq!(
+            words_of_another_dtype(Some(Representative::Int64), (None, None), &unknown, None),
+            None
+        );
+        assert_eq!(
+            words_of_another_dtype(
+                Some(Representative::Int64),
+                (None, None),
+                &operand(Representative::Int64),
+                None
+            ),
+            None
+        );
+    }
 }

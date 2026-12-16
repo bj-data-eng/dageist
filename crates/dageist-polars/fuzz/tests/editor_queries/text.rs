@@ -454,7 +454,7 @@ fn a_pattern_polars_cannot_compile_is_refused_by_a_rule_in_polars_words_and_befo
         );
         assert!(
             refusal.reason().starts_with(
-                "A pattern must be a valid regular expression, such as `[0-9]+`. Correct it.: "
+                "A pattern must be a valid regular expression, such as `[0-9]+`. Correct it. "
             ),
             "{refusal}"
         );

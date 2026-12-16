@@ -854,7 +854,9 @@ impl Builder<'_> {
                     .map(from_polars_dtype)
                     .collect();
                 for dtype in &dtypes {
-                    if let Err(refusal) = allowed::refuse_an_argument_not_judged(entry, dtype) {
+                    if let Err(refusal) =
+                        allowed::refuse_an_argument_not_judged(entry, argument.parameter(), dtype)
+                    {
                         return self.stop(RunCause::NotAllowed(refusal));
                     }
                 }

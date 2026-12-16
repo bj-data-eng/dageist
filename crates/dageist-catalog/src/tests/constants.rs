@@ -325,8 +325,7 @@ fn an_array_of_an_inner_dtype_stored_as_another_dtype_is_not_sliced_as_an_array(
         Dtype::Decimal(10, 2),
     ] {
         assert_eq!(
-            forbids_an_array_cut_of("Expr.arr.head", &set, &array(element.clone()))
-                .map(|(rule, _)| rule),
+            forbids_an_array_cut_of("Expr.arr.head", &set, &array(element.clone())),
             Some(Rule::ArrayCutKeepsItsDtype),
             "{element:?}"
         );

@@ -21,7 +21,7 @@ fn a_struct_is_refused_to_the_statistics_that_cast_it_to_numbers_and_to_no_other
         "Expr.rolling_var",
         "Expr.rolling_var_by",
     ] {
-        let (rule, _) = forbids_receiver(entry, &a_struct()).expect("a struct is refused");
+        let rule = forbids_receiver(entry, &a_struct()).expect("a struct is refused");
         assert_eq!(rule, Rule::RollingValuesAreNotAStruct, "{entry}");
     }
     for entry in [

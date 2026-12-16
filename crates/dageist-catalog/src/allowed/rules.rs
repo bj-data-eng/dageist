@@ -797,27 +797,25 @@ fn is_made_with_an_alias(entry: &str) -> bool {
     )
 }
 
-/// The rule that forbids `entry` to follow a value of the dtype `receiver`, with the expression it
-/// is refused for, if one does: Polars panics at execution on `arr.min`, `arr.max` and `reverse` of
-/// an `Array` of any inner dtype but integers and floats, on `list.mean` of a `List` of `Float16`,
-/// and on the rolling mean, median, quantile, standard deviation and variance of a `Struct`.
+/// The rule that forbids `entry` to follow a value of the dtype `receiver`, if one does: Polars
+/// panics at execution on `arr.min`, `arr.max` and `reverse` of an `Array` of any inner dtype but
+/// integers and floats, on `list.mean` of a `List` of `Float16`, and on the rolling mean, median,
+/// quantile, standard deviation and variance of a `Struct`.
+///
+/// The refusal is the rule alone: the dtype at fault is the receiver's, which the case line shows
+/// with the method.
 ///
 /// The tables never run what a rule refuses, and a document is refused before Polars is asked.
 #[must_use]
-pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Rule, String)> {
-    let said = match (entry, receiver) {
+pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<Rule> {
+    match (entry, receiver) {
         ("Expr.arr.min" | "Expr.arr.max" | "Expr.reverse", Dtype::Array(element, _))
             if !is_integer_or_float(element) =>
         {
-            let what = match entry {
-                "Expr.arr.min" => "`arr.min`",
-                "Expr.arr.max" => "`arr.max`",
-                _ => "`reverse`",
-            };
-            format!("{what} of an `Array` of `{}`", dtype_name(element))
+            Some(Rule::ElementDtypeIsImplemented)
         }
         ("Expr.list.mean", Dtype::List(element)) if **element == Dtype::Float16 => {
-            format!("`list.mean` of a `List` of `{}`", dtype_name(element))
+            Some(Rule::ElementDtypeIsImplemented)
         }
         (
             "Expr.rolling_mean"
@@ -831,15 +829,9 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Rule, String)>
             | "Expr.rolling_var"
             | "Expr.rolling_var_by",
             Dtype::Struct(_),
-        ) => {
-            return Some((
-                Rule::RollingValuesAreNotAStruct,
-                format!("expression of dtype `{}`", dtype_name(receiver)),
-            ));
-        }
-        _ => return None,
-    };
-    Some((Rule::ElementDtypeIsImplemented, said))
+        ) => Some(Rule::RollingValuesAreNotAStruct),
+        _ => None,
+    }
 }
 
 /// The rule that forbids `entry` the integers it is given, if one does, with the words that say
@@ -979,7 +971,7 @@ pub fn forbids_gather_indices_of(class: Representative) -> Option<(Rule, String)
             Rule::GatherIndicesAreWholeNumbers,
             format!(
                 "`gather` indices must have integer dtype, got `{}`",
-                dtype_name(&class.example_dtype())
+                class.class_name()
             ),
         )
     })
@@ -1205,11 +1197,15 @@ pub enum Shifted {
 
 /// What a shift is filled with, as far as the rule reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShiftFill {
+pub enum ShiftFill<'a> {
     /// A numeric literal without an explicit dtype, which Polars keeps open.
     OpenNumber,
-    /// A value of a class of the tables, a null given a dtype among them.
+    /// A value of a class of the tables, a null given a dtype among them, of which the caller holds
+    /// the class alone.
     Class(Representative),
+    /// A value of a class of the tables, of which the caller holds the dtype with every part of it:
+    /// its time unit, time zone, width, precision, scale and fields. Its class is the dtype's.
+    Dtype(&'a Dtype),
     /// A value of a dtype of the tables' no class.
     Opaque(Opaque),
 }
@@ -1225,8 +1221,11 @@ pub enum ShiftFill {
 /// `Array` or `Struct` dtype; and a value of such a dtype fills `String`, `Null` and its own dtype,
 /// and no other, a nested one included. The tables judge the fills of a class beside a class, which
 /// are left to them where neither is a dtype of no class.
+///
+/// The clause names the fill, which the case line does not show: a dtype is written with its time
+/// unit, time zone, width, precision and fields, and a class alone as Polars names the class.
 #[must_use]
-pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill) -> Option<(Rule, String)> {
+pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule, String)> {
     let nested_or_opaque = |shifted: Shifted| match shifted {
         Shifted::Opaque(_) => true,
         Shifted::Class(class) => matches!(
@@ -1242,9 +1241,17 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill) -> Option<(Rule, St
     };
     let refused = match fill {
         ShiftFill::OpenNumber => nested_or_opaque(shifted),
-        ShiftFill::Class(class) => {
+        ShiftFill::Class(_) | ShiftFill::Dtype(_) => {
+            // A dtype that has no class is not one the tables judge, and the rule leaves it to them.
+            let class = match fill {
+                ShiftFill::Dtype(dtype) => Representative::of(dtype),
+                ShiftFill::Class(class) => Some(class),
+                ShiftFill::OpenNumber | ShiftFill::Opaque(_) => None,
+            };
             matches!(shifted, Shifted::Opaque(_))
-                && !matches!(class, Representative::String | Representative::Null)
+                && class.is_some_and(|class| {
+                    !matches!(class, Representative::String | Representative::Null)
+                })
         }
         ShiftFill::Opaque(fill) => match shifted {
             Shifted::Opaque(shifted) => shifted != fill,
@@ -1252,9 +1259,10 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill) -> Option<(Rule, St
         },
     };
     // The shifted dtype is the case's; the fill's is not, so the clause names it.
-    let given = match fill {
+    let fill_words = match fill {
         ShiftFill::OpenNumber => "a literal without an explicit dtype".to_owned(),
-        ShiftFill::Class(class) => format!("`{}`", class.name()),
+        ShiftFill::Class(class) => format!("`{}`", class.class_name()),
+        ShiftFill::Dtype(dtype) => format!("`{}`", dtype_name(dtype)),
         ShiftFill::Opaque(Opaque::Binary) => "`Binary`".to_owned(),
         ShiftFill::Opaque(Opaque::Categorical) => "`Categorical`".to_owned(),
         ShiftFill::Opaque(Opaque::Enum) => "`Enum`".to_owned(),
@@ -1262,7 +1270,7 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill) -> Option<(Rule, St
     refused.then(|| {
         (
             Rule::ShiftFillMeetsTheShiftedDtype,
-            format!("`fill_value` is {given}"),
+            format!("`fill_value` is {fill_words}"),
         )
     })
 }
@@ -1586,6 +1594,8 @@ const fn elements_of(dtype: &Dtype) -> Option<&Dtype> {
 /// value, which a column of its own dtype is, and panics on one value looked up in another.
 ///
 /// The tables never run what a rule refuses, and a document is refused before Polars is asked.
+///
+/// The clause names the dtype given, `argument`, as `dtype_name` writes it.
 #[must_use]
 pub fn forbids_argument(
     entry: &str,
@@ -1593,13 +1603,46 @@ pub fn forbids_argument(
     receiver: &Dtype,
     argument: &Dtype,
 ) -> Option<(Rule, String)> {
+    forbids_argument_naming(entry, parameter, receiver, argument, &dtype_name)
+}
+
+/// The rule that forbids `entry` to be given an argument of the class `argument` for `parameter`
+/// after a value of the class `receiver`, which [`forbids_argument`] judges of the dtypes the
+/// tables were measured on. Where the caller holds the classes alone, the clause names the class
+/// given, as [`Representative::class_name`] writes it, and no time unit, time zone, precision,
+/// width or field that the case did not give.
+#[must_use]
+pub fn forbids_argument_of_classes(
+    entry: &str,
+    parameter: &str,
+    receiver: Representative,
+    argument: Representative,
+) -> Option<(Rule, String)> {
+    forbids_argument_naming(
+        entry,
+        parameter,
+        &receiver.example_dtype(),
+        &argument.example_dtype(),
+        &|dtype| {
+            Representative::of(dtype).map_or_else(|| dtype_name(dtype), Representative::class_name)
+        },
+    )
+}
+
+fn forbids_argument_naming(
+    entry: &str,
+    parameter: &str,
+    receiver: &Dtype,
+    argument: &Dtype,
+    named: &dyn Fn(&Dtype) -> String,
+) -> Option<(Rule, String)> {
     if matches!(entry, "Expr.list.get" | "Expr.arr.get")
         && parameter == "index"
         && matches!(argument, Dtype::Struct(_))
     {
         return Some((
             Rule::PlaceIsNotAStruct,
-            format!("`index` `{}`", dtype_name(argument)),
+            format!("`index` `{}`", named(argument)),
         ));
     }
     // The kernel of the sets of two lists has no implementation for the inner dtypes `Null` and
@@ -1613,7 +1656,7 @@ pub fn forbids_argument(
     {
         return Some((
             Rule::ElementDtypeIsImplemented,
-            format!("`other` `{}`", dtype_name(argument)),
+            format!("`other` `{}`", named(argument)),
         ));
     }
     // The angle of a point is asked of the two values it is given: the first stands as the receiver
@@ -1628,7 +1671,7 @@ pub fn forbids_argument(
     {
         return Some((
             Rule::AngleIsNotOfAStruct,
-            format!("`{given}` `{}`", dtype_name(struct_)),
+            format!("`{given}` `{}`", named(struct_)),
         ));
     }
     // The form is one the catalogue omits as deprecated, and the clause names the issue that
@@ -1645,7 +1688,7 @@ pub fn forbids_argument(
             });
         (
             Rule::IsInTakesAList,
-            format!("`other` `{}`{deprecated}", dtype_name(argument)),
+            format!("`other` `{}`{deprecated}", named(argument)),
         )
     })
 }
@@ -1743,15 +1786,16 @@ pub fn width_of_an_array_cut(
 }
 
 /// The rule that forbids `entry`, with `options` chosen, to slice an array of `receiver` with
-/// `as_array=True`, with the words that say why, if one does: where its inner dtype is stored as
-/// another dtype, Polars gives the inner dtype at schema resolution and the dtype it is stored as
-/// at execution. The tables hold no line for `as_array`.
+/// `as_array=True`, if one does: where its inner dtype is stored as another dtype, Polars gives the
+/// inner dtype at schema resolution and the dtype it is stored as at execution. The tables hold no
+/// line for `as_array`. The refusal is the rule alone: the dtype at fault is the receiver's, which
+/// the case line shows.
 #[must_use]
 pub fn forbids_an_array_cut_of(
     entry: &str,
     options: &[(&str, &str)],
     receiver: &Dtype,
-) -> Option<(Rule, String)> {
+) -> Option<Rule> {
     if !matches!(entry, "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice")
         || !options
             .iter()
@@ -1766,15 +1810,7 @@ pub fn forbids_an_array_cut_of(
         **element,
         Dtype::Date | Dtype::Time | Dtype::Datetime(..) | Dtype::Duration(_) | Dtype::Decimal(..)
     )
-    .then(|| {
-        (
-            Rule::ArrayCutKeepsItsDtype,
-            format!(
-                "an `Array` of `{}` with `as_array=True`",
-                dtype_name(element)
-            ),
-        )
-    })
+    .then_some(Rule::ArrayCutKeepsItsDtype)
 }
 
 /// The rule that forbids a key that holds an aggregate beside a column, or a

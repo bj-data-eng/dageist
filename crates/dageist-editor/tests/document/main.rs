@@ -2,6 +2,7 @@
 //! and running it on a small documents table.
 
 mod business_day_count;
+mod clauses;
 mod counted;
 mod dates;
 mod defaults;

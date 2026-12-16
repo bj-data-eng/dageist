@@ -10,8 +10,9 @@ use super::context::Context;
 use super::dtype::{Representative, ResultDtype};
 use super::rules;
 use super::table::{
-    Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape, Tables,
-    dtype_name, has_a_subject, is_of_nested_dtypes, measured_classes, meets, read_as,
+    Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape,
+    TABLE_NAME_BEFORE_CLAUSE, Tables, dtype_name, has_a_subject, is_of_nested_dtypes,
+    measured_classes, meets, read_as,
 };
 
 /// How the statement of the refusal of a count of values begins; [`count_statement`] adds the context
@@ -29,8 +30,12 @@ fn count_statement(context: impl fmt::Display) -> String {
 #[must_use]
 pub fn recorded_refusal(reason: &Reason) -> Refusal {
     // A line of the tables that a rule wrote, because the tables never run what it refuses,
-    // is the rule's refusal: its name begins the text, and what follows says what is the matter.
-    if let Some((name, said)) = reason.text.split_once(CLAUSE_AFTER)
+    // is the rule's refusal: its name is the text where the rule is raised alone, and begins it
+    // where what follows says what is the matter.
+    if let Some(rule) = Rule::from_name(&reason.text) {
+        return rule_refusal(rule);
+    }
+    if let Some((name, said)) = reason.text.split_once(TABLE_NAME_BEFORE_CLAUSE)
         && let Some(rule) = Rule::from_name(name)
     {
         return rule_refusal_because(rule, &said);
@@ -47,17 +52,25 @@ pub fn rule_refusal(rule: Rule) -> Refusal {
     )
 }
 
-/// A refusal by `rule` that adds what Polars says of the case, in its words.
+/// A refusal by `rule` that adds a clause to its statement: what the case line does not show, as a
+/// parameter, a value or a dtype that was given, in dageist's words or Polars' own error.
 pub fn rule_refusal_because(rule: Rule, said: &impl fmt::Display) -> Refusal {
     Refusal::new(
         RefusalSource::Rule(rule),
-        format!("{}{CLAUSE_AFTER}{said}", rules::rule_statement(rule)),
+        format!(
+            "{}{STATEMENT_BEFORE_CLAUSE}{said}",
+            rules::rule_statement(rule)
+        ),
     )
 }
 
-/// What stands between a rule's statement and its clause, and between dageist's words and Polars'
-/// error in a reason that holds both.
-const CLAUSE_AFTER: &str = ": ";
+/// What stands between a rule's statement and its clause in a reason. A statement ends in a full
+/// stop, so the clause follows it as the next words, with no punctuation of its own.
+const STATEMENT_BEFORE_CLAUSE: &str = " ";
+
+/// What stands after dageist's own words that end in no full stop, the count of a refusal and the
+/// list of a connected list, before the refusal or the error of Polars that they introduce.
+const AFTER_WORDS: &str = ": ";
 
 /// How the reason begins that the tables record where the schema Polars works out for a call is
 /// not the dtype its rows give: dageist's own words, which name the two dtypes, as the `tables`
@@ -122,7 +135,7 @@ pub fn reason_parts(refusal: &Refusal) -> ReasonParts {
     let reason = refusal.reason();
     let (listed, rest) = match reason
         .strip_prefix(CONNECTED_LIST_WORDS)
-        .and_then(|rest| rest.strip_prefix(CLAUSE_AFTER))
+        .and_then(|rest| rest.strip_prefix(AFTER_WORDS))
     {
         Some(rest) => (Some(CONNECTED_LIST_WORDS), rest),
         None => (None, reason),
@@ -144,7 +157,7 @@ fn rule_reason_parts(rule: Rule, listed: Option<&str>, rest: &str) -> ReasonPart
     };
     let clause = if after.is_empty() {
         None
-    } else if let Some(clause) = after.strip_prefix(CLAUSE_AFTER) {
+    } else if let Some(clause) = after.strip_prefix(STATEMENT_BEFORE_CLAUSE) {
         Some(clause)
     } else {
         return ReasonParts::default();
@@ -154,7 +167,7 @@ fn rule_reason_parts(rule: Rule, listed: Option<&str>, rest: &str) -> ReasonPart
         clause => (clause, None),
     };
     let detail = match (listed, own) {
-        (Some(listed), Some(own)) => Some(format!("{listed}{CLAUSE_AFTER}{own}")),
+        (Some(listed), Some(own)) => Some(format!("{listed}{AFTER_WORDS}{own}")),
         (listed, own) => listed.or(own).map(str::to_owned),
     };
     ReasonParts {
@@ -178,7 +191,7 @@ fn polars_reason_parts(listed: Option<&str>, rest: &str) -> ReasonParts {
             let words = count_statement(context);
             if let Some(error) = rest
                 .strip_prefix(words.as_str())
-                .and_then(|after| after.strip_prefix(CLAUSE_AFTER))
+                .and_then(|after| after.strip_prefix(AFTER_WORDS))
             {
                 return ReasonParts {
                     statement: Some(words),
@@ -217,7 +230,7 @@ pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
     };
     Some(Refusal::backend(
         reason.stage,
-        format!("{}{CLAUSE_AFTER}{}", count_statement(context), reason.text),
+        format!("{}{AFTER_WORDS}{}", count_statement(context), reason.text),
     ))
 }
 
@@ -249,7 +262,7 @@ pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
 /// The rule that forbids it, alone: the dtype at fault is the receiver's, which the case shows.
 pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &Dtype) -> Result<(), Refusal> {
     match rules::forbids_receiver(entry.id().as_str(), receiver) {
-        Some((rule, _)) => Err(rule_refusal(rule)),
+        Some(rule) => Err(rule_refusal(rule)),
         None => Ok(()),
     }
 }
@@ -287,16 +300,18 @@ pub fn refuse_a_receiver_not_judged(
 }
 
 /// The refusal of a method that depends on the inner dtype of a list or an array, given an
-/// expression of the dtype `argument` that the tables do not judge: a list or an array of a list,
-/// an array or a struct has no class, and a class the method is not measured on is not judged.
-/// Polars panics on some of what it is given, as it does of a receiver of such a dtype. It does not
-/// matter whether the tables could follow the expression before the call: they say nothing of
-/// an argument of no class either way.
+/// expression of the dtype `argument` for `parameter` that the tables do not judge: a list or an
+/// array of a list, an array or a struct has no class, and a class the method is not measured on is
+/// not judged. Polars panics on some of what it is given, as it does of a receiver of such a dtype.
+/// It does not matter whether the tables could follow the expression before the call: they say
+/// nothing of an argument of no class either way.
 ///
 /// # Errors
-/// The rule `element-dtype-is-measured`, with the dtype the method is not measured on.
+/// The rule `element-dtype-is-measured`, with the parameter and the dtype it is given, which the
+/// method is not measured on.
 pub fn refuse_an_argument_not_judged(
     entry: &'static Entry,
+    parameter: &str,
     argument: &Dtype,
 ) -> Result<(), Refusal> {
     let id = entry.id().as_str();
@@ -310,7 +325,7 @@ pub fn refuse_an_argument_not_judged(
     if unjudged {
         Err(rule_refusal_because(
             Rule::ElementDtypeIsMeasured,
-            &format!("`{id}` given `{}`", dtype_name(argument)),
+            &format!("`{parameter}` `{}`", dtype_name(argument)),
         ))
     } else {
         Ok(())
@@ -509,7 +524,7 @@ pub fn refusal_of_a_connected_list(refusal: &Refusal) -> Refusal {
     }
     Refusal::new(
         refusal.source(),
-        format!("{CONNECTED_LIST_WORDS}{CLAUSE_AFTER}{}", refusal.reason()),
+        format!("{CONNECTED_LIST_WORDS}{AFTER_WORDS}{}", refusal.reason()),
     )
 }
 
@@ -922,12 +937,8 @@ pub fn on_receiver(
     let line = |parameter: Option<&'static str>, argument: Option<Representative>| {
         // What Polars deprecates is refused before it is asked, in the words of its rule.
         if let (Some(receiver), Some(parameter), Some(argument)) = (receiver, parameter, argument)
-            && let Some((rule, said)) = rules::forbids_argument(
-                id,
-                parameter,
-                &receiver.example_dtype(),
-                &argument.example_dtype(),
-            )
+            && let Some((rule, said)) =
+                rules::forbids_argument_of_classes(id, parameter, receiver, argument)
         {
             return Err(rule_refusal_because(rule, &said));
         }
@@ -944,7 +955,7 @@ pub fn on_receiver(
                 {
                     Err(rule_refusal_because(
                         Rule::ElementDtypeIsMeasured,
-                        &format!("`{parameter}` `{argument}`"),
+                        &format!("`{parameter}` `{}`", argument.class_name()),
                     ))
                 }
                 _ => Err(rule_refusal(Rule::ElementDtypeIsMeasured)),
@@ -1122,7 +1133,7 @@ fn meet(
             Err(match unmeasured {
                 Some((name, class)) => rule_refusal_because(
                     Rule::ElementDtypeIsMeasured,
-                    &format!("`{name}` `{class}`"),
+                    &format!("`{name}` `{}`", class.class_name()),
                 ),
                 None => rule_refusal(Rule::ElementDtypeIsMeasured),
             })
@@ -1386,13 +1397,20 @@ mod tests {
             )
             .chain(tables.options.outcomes())
             .chain(tables.counts.values());
-        let mut seen = (0, 0, 0);
+        let mut seen = (0, 0, 0, 0);
         for outcome in recorded {
             let Outcome::Refused(reason) = outcome else {
                 continue;
             };
             let refusal = recorded_refusal(reason);
             let expected = match reason.text.split_once(": ") {
+                // A rule raised alone is its name and nothing else.
+                _ if Rule::from_name(&reason.text).is_some() => {
+                    seen.3 += 1;
+                    let rule = Rule::from_name(&reason.text).expect("a rule");
+                    assert_eq!(refusal.source(), RefusalSource::Rule(rule));
+                    rule_parts(rule, None)
+                }
                 Some((name, clause)) if Rule::from_name(name).is_some() => {
                     seen.0 += 1;
                     let rule = Rule::from_name(name).expect("a rule");
@@ -1410,7 +1428,10 @@ mod tests {
             };
             assert_eq!(parts_of(&refusal), expected, "{}", reason.text);
         }
-        assert!(seen.0 > 0 && seen.1 > 0 && seen.2 > 0, "{seen:?}");
+        assert!(
+            seen.0 > 0 && seen.1 > 0 && seen.2 > 0 && seen.3 > 0,
+            "{seen:?}"
+        );
     }
 
     #[test]
@@ -1503,5 +1524,185 @@ mod tests {
             );
             assert_eq!(said.reason(), text);
         }
+    }
+
+    #[test]
+    fn a_rule_statement_ends_in_a_full_stop_so_that_a_clause_follows_it_with_no_doubled_punctuation()
+     {
+        for rule in Rule::ALL {
+            assert!(
+                rules::rule_statement(rule).ends_with('.'),
+                "{rule:?}: {}",
+                rules::rule_statement(rule)
+            );
+        }
+        assert!(
+            !rule_refusal_because(Rule::PlaceIsNotAStruct, &"`index` `Struct`")
+                .reason()
+                .contains(".:")
+        );
+    }
+
+    #[test]
+    fn a_reason_is_the_statement_then_the_clause_and_splits_back_into_them() {
+        let refusal = rule_refusal_because(Rule::PlaceIsNotAStruct, &"`index` `Struct`");
+        assert_eq!(
+            refusal.reason(),
+            "`list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field(\"i\")` does, or an integer column. `index` `Struct`"
+        );
+        assert_eq!(
+            parts_of(&refusal),
+            (
+                Some(
+                    "`list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field(\"i\")` does, or an integer column."
+                        .to_owned()
+                ),
+                Some("`index` `Struct`".to_owned()),
+                None,
+            )
+        );
+        // The words of a connected list and of a count, which end in no full stop, keep the colon.
+        let listed = refusal_of_a_connected_list(&rule_refusal_because(
+            Rule::ValuesMeetInCount,
+            &"`statement`",
+        ));
+        assert!(
+            listed.reason().starts_with(
+                "A connected list is a column of another table, of a length of its own and not the height of the step's table: "
+            ),
+            "{}",
+            listed.reason()
+        );
+        assert_eq!(
+            parts_of(&listed).1.as_deref(),
+            Some(
+                "A connected list is a column of another table, of a length of its own and not the height of the step's table: `statement`"
+            )
+        );
+    }
+
+    #[test]
+    fn a_line_of_the_tables_that_is_a_rules_name_alone_is_the_rule_raised_alone() {
+        let refusal = recorded_refusal(&Reason {
+            stage: Stage::Rows,
+            text: "place-is-not-a-struct".to_owned(),
+        });
+        assert_eq!(refusal, rule_refusal(Rule::PlaceIsNotAStruct));
+        // A rule's name and its clause are a rule's reason with that clause, and a name that is
+        // no rule's is Polars'.
+        let refusal = recorded_refusal(&Reason {
+            stage: Stage::Rows,
+            text: "place-is-not-a-struct: `index` `Struct`".to_owned(),
+        });
+        assert_eq!(
+            refusal,
+            rule_refusal_because(Rule::PlaceIsNotAStruct, &"`index` `Struct`")
+        );
+    }
+
+    #[test]
+    fn an_argument_the_tables_do_not_judge_is_refused_with_the_parameter_and_the_dtype_given() {
+        let struct_in_a_list = Dtype::List(Box::new(Dtype::Struct(vec![
+            dageist_engine_contract::Field::new("a", Dtype::Int64),
+        ])));
+        let refusal = refuse_an_argument_not_judged(entry("Expr.add"), "other", &struct_in_a_list)
+            .expect_err("a list of structs is not judged");
+        assert_eq!(
+            refusal.source(),
+            RefusalSource::Rule(Rule::ElementDtypeIsMeasured)
+        );
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`other` `List(Struct(a: Int64))`")
+        );
+        // A list of a dtype the method is not measured on is named as it is given.
+        let durations = Dtype::Array(
+            Box::new(Dtype::Duration(
+                dageist_engine_contract::TimeUnit::Nanoseconds,
+            )),
+            3,
+        );
+        let refusal = refuse_an_argument_not_judged(entry("Expr.add"), "other", &durations)
+            .expect_err("an array of durations is not judged");
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`other` `Array(Duration(ns), 3)`")
+        );
+        // A dtype the method is measured on is not refused, nor is any dtype of a method that does
+        // not depend on the inner dtype.
+        assert!(refuse_an_argument_not_judged(entry("Expr.add"), "other", &Dtype::Int64).is_ok());
+        assert!(
+            refuse_an_argument_not_judged(entry("Expr.abs"), "other", &struct_in_a_list).is_ok()
+        );
+    }
+
+    #[test]
+    fn the_clause_of_a_class_the_tables_do_not_judge_names_the_parameter_and_the_class() {
+        // `Expr.add` is measured on the lists of the core inner dtypes, and a list of `Duration`
+        // is none of them.
+        let refusal = on_receiver(
+            entry("Expr.add"),
+            Some(Representative::Int64),
+            &[(
+                "other",
+                Representative::List(crate::allowed::Inner::Duration),
+            )],
+            &[],
+            &[],
+        )
+        .err()
+        .expect("a list of durations is not judged");
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`other` `List(Duration)`")
+        );
+    }
+
+    #[test]
+    fn a_class_given_to_a_function_of_several_expressions_that_the_tables_do_not_judge_is_named_by_the_class()
+     {
+        let refusal = on_receiver(
+            entry("polars.coalesce"),
+            None,
+            &[
+                ("exprs", Representative::DatetimeZoned),
+                (
+                    "more_exprs",
+                    Representative::Array(crate::allowed::Inner::Decimal),
+                ),
+            ],
+            &[],
+            &[],
+        )
+        .err()
+        .expect("an array of decimals is not judged");
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`more_exprs` `Array(Decimal)`")
+        );
+    }
+
+    #[test]
+    fn the_clause_of_a_dtype_given_to_a_rule_by_its_dtype_names_the_dtype_in_full() {
+        // The real dtypes of a call whose dtypes the walk lost, as the adapter holds them.
+        let refusal = refuse_a_call_the_tables_refuse_after_lists(
+            entry("Expr.list.set_union"),
+            &Dtype::List(Box::new(Dtype::Int64)),
+            &[(
+                "other",
+                Dtype::List(Box::new(Dtype::Struct(vec![
+                    dageist_engine_contract::Field::new("x", Dtype::Int64),
+                ]))),
+            )],
+        )
+        .expect_err("a number beside a struct of one field panics");
+        assert_eq!(
+            refusal.source(),
+            RefusalSource::Rule(Rule::ElementDtypeIsImplemented)
+        );
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`other` `List(Struct(x: Int64))`")
+        );
     }
 }

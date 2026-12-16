@@ -71,6 +71,12 @@ pub struct Produces {
     pub shape: Shape,
 }
 
+/// What stands between a rule's name and its clause in the reason of a line of the tables, as in
+/// `is-in-takes-a-list: `other` `Int64``: the format of the tables, which the `tables` target of
+/// `dageist-polars-fuzz` writes and [`recorded_refusal`](super::recorded_refusal) reads, and not
+/// how a reason joins a rule's statement and its clause.
+pub const TABLE_NAME_BEFORE_CLAUSE: &str = ": ";
+
 /// Why Polars refused a combination.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reason {
@@ -1276,6 +1282,45 @@ impl fmt::Display for ResultDtype {
                 Some(class) if class != Representative::Struct => formatter.write_str(class.name()),
                 _ => formatter.write_str(STRUCT_OF_UNKNOWN_FIELDS),
             },
+        }
+    }
+}
+
+// How a refusal writes a class of dtypes where it holds no dtype of the class in full. This is not how
+// the tables write a dtype, which is above: a class stands for every dtype it holds, so it is written
+// with no parameter that a dtype of it has.
+
+impl Inner {
+    /// The name of the class of it that a refusal writes: Polars' name for the dtype, with no
+    /// time unit, time zone, precision or scale that the class does not say.
+    const fn class_name(self) -> &'static str {
+        match self {
+            Self::Datetime | Self::DatetimeZoned => "Datetime",
+            Self::Duration => "Duration",
+            Self::Decimal => "Decimal",
+            scalar => scalar.class().name(),
+        }
+    }
+}
+
+impl Representative {
+    /// The class as a refusal writes it where it holds no dtype of the class in full: Polars' name
+    /// for the dtype with no time unit, time zone, precision, scale, field or width that the class
+    /// does not say, such as `Datetime`, `Duration`, `Decimal`, `Struct`, `List(Datetime)` and
+    /// `Array(Int64)`; the caller sets it in code font. A class that is one dtype is written as that
+    /// dtype, such as `Int64`, `String` and `Date`. [`name`](Self::name) writes the one example of
+    /// the class that the tables were measured on, which is the key of a line of the tables and no
+    /// dtype that a case was given.
+    #[must_use]
+    pub fn class_name(self) -> String {
+        match self {
+            Self::Datetime | Self::DatetimeZoned => "Datetime".to_owned(),
+            Self::Duration => "Duration".to_owned(),
+            Self::Decimal => "Decimal".to_owned(),
+            Self::Struct => "Struct".to_owned(),
+            Self::List(inner) => format!("List({})", inner.class_name()),
+            Self::Array(inner) => format!("Array({})", inner.class_name()),
+            scalar => scalar.name().to_owned(),
         }
     }
 }

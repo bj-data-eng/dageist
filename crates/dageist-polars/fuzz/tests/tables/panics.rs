@@ -136,7 +136,7 @@ fn verdict(entry: &str, class: Representative) -> Verdict {
 }
 
 #[test]
-fn a_rule_refuses_each_panic_with_its_statement_and_its_clause_names_the_inner_dtype() {
+fn a_rule_refuses_each_panic_with_its_statement_alone() {
     for (entry, class) in panicking() {
         let verdict = verdict(entry, class);
         let refusal = verdict
@@ -149,19 +149,17 @@ fn a_rule_refuses_each_panic_with_its_statement_and_its_clause_names_the_inner_d
             ),
             "{entry} on {class} is refused by a rule: {refusal}"
         );
-        // The statement is fixed for the rule; the refusal's case shows the inner dtype at fault.
+        // The statement is fixed for the rule; the case line shows the method and the receiver's
+        // dtype, so the refusal adds no clause.
         assert_eq!(
             refusal.reason(),
             rule_statement(Rule::ElementDtypeIsImplemented),
             "{entry} on {class} is refused with the statement of its rule"
         );
-        let element = class.element().expect("a list or an array").class().name();
-        let (rule, clause) = forbids_receiver(entry, &class.example_dtype())
-            .unwrap_or_else(|| panic!("{entry} on {class} has a clause"));
-        assert_eq!(rule, Rule::ElementDtypeIsImplemented);
-        assert!(
-            clause.contains(element),
-            "{entry} on {class} names which inner dtype it lacks: {clause}"
+        assert_eq!(
+            forbids_receiver(entry, &class.example_dtype()),
+            Some(Rule::ElementDtypeIsImplemented),
+            "{entry} on {class} is the rule's"
         );
     }
 }

@@ -10,11 +10,11 @@ use crate::support::{
     RequestContext, call, chain, col_call, document, engine_context, field, field_then,
     fixture_engine, many, step, text, text_call, whole, working_rows,
 };
-use dageist_catalog::allowed::{Representative, dtype_name};
+use dageist_catalog::allowed::{Representative, dtype_name, rule_statement};
 use dageist_editor::allowed::Unknown;
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{
-    Dtype, Inputs, RefusalSource, Resolution, Segment, StepRows, TimeZonePolicy,
+    Dtype, Inputs, RefusalSource, Resolution, Rule, Segment, StepRows, TimeZonePolicy,
 };
 use dageist_polars::polars_types::from_polars_dtype;
 use polars::prelude::*;
@@ -313,11 +313,19 @@ fn assert_refused_by(found: &Found, rule: &str, words: &[&str], what: &str) {
         "Polars accepts {what}"
     );
     assert_eq!(found.rule(), Some(rule), "the rule that refuses {what}");
+    // The words are the clause's: the statement of the rule is fixed, and holds letters and words
+    // that no clause need hold.
+    let reason = found.reason();
+    let statement = Rule::from_name(rule)
+        .map(rule_statement)
+        .unwrap_or_else(|| panic!("{rule} is a rule"));
+    let clause = reason.strip_prefix(statement).unwrap_or_else(|| {
+        panic!("the reason of {what} does not begin with the statement of {rule}: {reason:?}")
+    });
     for word in words {
         assert!(
-            found.reason().contains(word),
-            "the words of the refusal of {what} name {word:?}: {:?}",
-            found.reason()
+            clause.contains(word),
+            "the clause of the refusal of {what} names {word:?}: {clause:?}"
         );
     }
 }
@@ -346,7 +354,7 @@ fn a_struct_column_keeps_its_fields_through_the_methods_that_keep_the_struct() {
             let found = ask(column, vec![keep.clone(), the_field(name)]);
             assert_accepted_as_polars_has_it(&found, &format!("{name} of {column} kept"));
             let missing = ask(column, vec![keep, the_field("q")]);
-            assert_refused_by(&missing, "field-is-of-the-struct", fields, "q after a keep");
+            assert_refused_by(&missing, "field-is-of-the-struct", &["q"], "q after a keep");
         }
     }
 }
@@ -366,12 +374,12 @@ fn a_field_gives_the_class_polars_gives_for_each_field_set() {
 
 #[test]
 fn a_name_that_is_no_field_is_refused_by_the_rule_that_names_the_fields() {
-    for (column, fields) in FIELD_SETS {
+    for (column, _) in FIELD_SETS {
         let found = ask(column, vec![the_field("nope")]);
         assert_refused_by(
             &found,
             "field-is-of-the-struct",
-            fields,
+            &["nope"],
             &format!("nope of {column}"),
         );
     }
@@ -385,7 +393,7 @@ fn a_field_of_a_field_is_read_where_the_inner_struct_is_known() {
     assert_refused_by(
         &missing,
         "field-is-of-the-struct",
-        &["p"],
+        &["q"],
         "q of the inner struct",
     );
 }
@@ -416,7 +424,7 @@ fn renamed_fields_are_the_same_classes_under_new_names() {
         assert_refused_by(
             &old,
             "field-is-of-the-struct",
-            &new,
+            &[format!("\"{}\"", fields[0]).as_str()],
             &format!("{} of {column} renamed", fields[0]),
         );
     }
@@ -449,7 +457,7 @@ fn a_rename_that_gives_two_fields_one_name_is_refused_by_a_rule() {
     assert_refused_by(
         &found,
         "field-names-fit-the-struct",
-        &["a"],
+        &["\"a\""],
         "two fields named a",
     );
 }
@@ -464,7 +472,7 @@ fn dropped_fields_are_gone_from_what_the_walk_carries() {
     assert_refused_by(
         &gone,
         "field-is-of-the-struct",
-        &["a", "c"],
+        &["b"],
         "b after b is dropped",
     );
     let all = ask("s_xy", vec![drop_fields(&["x", "y"], None)]);
@@ -474,17 +482,12 @@ fn dropped_fields_are_gone_from_what_the_walk_carries() {
 #[test]
 fn a_drop_of_a_name_that_is_no_field_is_refused_where_it_is_strict() {
     let found = ask("s_abc", vec![drop_fields(&["q"], None)]);
-    assert_refused_by(
-        &found,
-        "field-is-of-the-struct",
-        &["a", "b", "c"],
-        "q dropped",
-    );
+    assert_refused_by(&found, "field-is-of-the-struct", &["q"], "q dropped");
     let strict = ask("s_abc", vec![drop_fields(&["q"], Some(true))]);
     assert_refused_by(
         &strict,
         "field-is-of-the-struct",
-        &["a", "b", "c"],
+        &["q"],
         "q dropped strictly",
     );
     let lenient = ask("s_abc", vec![drop_fields(&["q"], Some(false))]);
@@ -655,7 +658,7 @@ fn a_struct_made_of_columns_has_a_field_for_each_named_as_its_column() {
     assert_refused_by(
         &missing,
         "field-is-of-the-struct",
-        &["n", "g"],
+        &["m"],
         "m of a struct of n and g",
     );
 }
@@ -675,7 +678,7 @@ fn a_struct_made_of_two_inputs_named_alike_is_refused_by_a_rule() {
     assert_refused_by(
         &found,
         "field-names-fit-the-struct",
-        &["n"],
+        &["\"n\""],
         "a struct of n twice",
     );
     let literals = a_struct_of(vec![whole(1), whole(2)], vec![]);
@@ -720,17 +723,12 @@ fn a_split_exact_gives_one_field_more_than_its_number_named_field_0_and_on() {
             vec![split_exact(parts), the_field(&format!("field_{parts}"))],
         );
         assert_accepted_as_polars_has_it(&last, &format!("the last field of {parts}"));
-        let past = ask(
-            "t",
-            vec![
-                split_exact(parts),
-                the_field(&format!("field_{}", parts + 1)),
-            ],
-        );
+        let asked = format!("field_{}", parts + 1);
+        let past = ask("t", vec![split_exact(parts), the_field(&asked)]);
         assert_refused_by(
             &past,
             "field-is-of-the-struct",
-            &["field_0"],
+            &[asked.as_str()],
             &format!("a field past {parts}"),
         );
     }
@@ -778,7 +776,7 @@ fn a_list_made_a_struct_has_the_fields_it_is_given_of_its_element() {
     assert_refused_by(
         &missing,
         "field-is-of-the-struct",
-        &["a", "b"],
+        &["c"],
         "c of a struct of a and b",
     );
 }
@@ -789,14 +787,14 @@ fn a_list_or_an_array_made_a_struct_of_a_name_given_twice_is_refused_by_a_rule_o
     assert_refused_by(
         &list,
         "to-struct-names-are-distinct",
-        &["a"],
+        &["\"a\""],
         "a list as a struct of a twice",
     );
     let array = ask("raw", vec![array_to_struct(Some(&["a", "a"]))]);
     assert_refused_by(
         &array,
         "to-struct-names-are-distinct",
-        &["a"],
+        &["\"a\""],
         "an array as a struct of a twice",
     );
     // A struct made of columns, or renamed, is refused by Polars, and by the rule about names.
@@ -804,7 +802,7 @@ fn a_list_or_an_array_made_a_struct_of_a_name_given_twice_is_refused_by_a_rule_o
     assert_refused_by(
         &renamed,
         "field-names-fit-the-struct",
-        &["a"],
+        &["\"a\""],
         "a struct renamed to a twice",
     );
 }
@@ -874,7 +872,7 @@ fn an_array_made_a_struct_has_a_field_for_each_index_named_by_its_width_or_its_n
     assert_refused_by(
         &past,
         "field-is-of-the-struct",
-        &["field_0", "field_1"],
+        &["field_2"],
         "field_2 of an array of two",
     );
     let named = ask(
@@ -890,14 +888,14 @@ fn an_array_given_other_names_than_its_width_is_refused_by_a_rule() {
     assert_refused_by(
         &fewer,
         "field-names-fit-the-struct",
-        &["3"],
+        &["2 names"],
         "two names for an array of three",
     );
     let more = ask("raw", vec![array_to_struct(Some(&["a", "b", "c"]))]);
     assert_refused_by(
         &more,
         "field-names-fit-the-struct",
-        &["2"],
+        &["3 names"],
         "three names for an array of two",
     );
 }
@@ -925,7 +923,7 @@ fn the_value_counts_of_a_column_is_a_struct_of_the_column_and_its_count() {
     assert_refused_by(
         &missing,
         "field-is-of-the-struct",
-        &["n", "count"],
+        &["proportion"],
         "proportion of the counts",
     );
 }
@@ -967,7 +965,7 @@ fn the_value_counts_of_a_column_named_as_its_count_is_refused_by_a_rule() {
     assert_refused_by(
         &clash,
         "field-names-fit-the-struct",
-        &["n"],
+        &["\"n\""],
         "a count named as its column",
     );
     let column = ask("count", vec![value_counts(json!({}))]);
@@ -1126,8 +1124,14 @@ fn an_unnest_of_a_struct_with_no_field_is_refused_in_a_filter_as_polars_does() {
     assert_refused_by(
         &found,
         "one-column-is-needed",
-        &["`struct.unnest` of a `Struct` of zero or several fields"],
+        &[],
         "a filter of an unnest of a struct with no field",
+    );
+    // The rule's statement says what is the matter, and no clause is added to it.
+    assert_eq!(
+        found.reason(),
+        rule_statement(Rule::from_name("one-column-is-needed").expect("a rule")),
+        "no clause is added to the statement"
     );
 }
 
@@ -1184,7 +1188,7 @@ fn the_width_of_an_array_a_struct_holds_is_kept_where_the_field_is_read() {
     assert_refused_by(
         &fewer,
         "field-names-fit-the-struct",
-        &["2"],
+        &["1 name"],
         "one name for an array of two read from a struct",
     );
     let right = a_struct_of(
@@ -1203,7 +1207,7 @@ fn the_width_of_an_array_is_kept_where_a_struct_of_it_is_unnested() {
     assert_refused_by(
         &fewer,
         "field-names-fit-the-struct",
-        &["3"],
+        &["2 names"],
         "two names for an array of three unnested from a struct",
     );
 }
@@ -1214,7 +1218,7 @@ fn a_struct_column_that_holds_an_array_is_written_with_its_width() {
     assert_refused_by(
         &found,
         "field-names-fit-the-struct",
-        &["3"],
+        &["1 name"],
         "one name for an array of three in a struct column",
     );
 }

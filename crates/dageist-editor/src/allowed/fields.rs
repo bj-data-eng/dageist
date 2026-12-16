@@ -8,9 +8,11 @@
 //! lost the fields it carries none, and says so, as it does for any dtype it does not know.
 
 use dageist_catalog::Entry;
-use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name, unknown_dtype};
+use dageist_catalog::allowed::{
+    Representative, ResultDtype, dtype_name, rule_refusal, rule_refusal_because, unknown_dtype,
+};
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
-use dageist_engine_contract::{Dtype, EngineError, Rule, TimeUnit};
+use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit};
 
 use super::offers::chosen::Chosen;
 
@@ -296,17 +298,6 @@ impl Fields {
     pub fn written(&self) -> String {
         dtype_name(&self.dtype())
     }
-
-    /// The names of the fields as a sentence says them: `x and y`, or `an empty list`.
-    #[must_use]
-    pub fn listed(&self) -> String {
-        let names: Vec<String> = self.names().map(|name| format!("{name:?}")).collect();
-        match names.as_slice() {
-            [] => "an empty list".to_owned(),
-            [only] => only.clone(),
-            [first @ .., last] => format!("{} and {last}", first.join(", ")),
-        }
-    }
 }
 
 impl<'a> IntoIterator for &'a Fields {
@@ -480,7 +471,7 @@ pub(super) fn gives(
             let mut read = Vec::new();
             for name in &names {
                 let Some(field) = fields.get(name) else {
-                    return Err(not_a_field(name, fields));
+                    return Err(not_a_field(name));
                 };
                 read.push(field.clone());
             }
@@ -509,7 +500,7 @@ pub(super) fn gives(
             if word(chosen, "strict") != Some("false")
                 && let Some(name) = names.iter().find(|name| fields.get(name).is_none())
             {
-                return Err(not_a_field(name, fields));
+                return Err(not_a_field(name));
             }
             let kept = fields
                 .iter()
@@ -526,12 +517,7 @@ pub(super) fn gives(
             if new.len() != fields.len() {
                 return Err((
                     Rule::FieldNamesFitTheStruct,
-                    format!(
-                        "{} names for {} fields: {}",
-                        new.len(),
-                        fields.len(),
-                        fields.listed()
-                    ),
+                    names_given("names", new.len()),
                 ));
             }
             let renamed = fields
@@ -651,7 +637,7 @@ pub(super) fn gives(
             if width != names.len() {
                 return Err((
                     Rule::FieldNamesFitTheStruct,
-                    format!("{} names for an `Array` of width {width}", names.len()),
+                    names_given("fields", names.len()),
                 ));
             }
             named_fields(&names, element).map(|fields| Gives::Struct(Some(fields)))
@@ -775,6 +761,24 @@ pub(super) fn pattern_gives(
     }
 }
 
+/// The first argument of a class that `is`, as a clause names it: the parameter it was given for and
+/// its dtype, in full where the fields of a struct are known, and its class otherwise.
+fn argument_given(chosen: &Chosen<'_>, is: impl Fn(Representative) -> bool) -> Option<String> {
+    let (name, class) = chosen.arguments.iter().find(|(_, class)| is(*class))?;
+    let in_full = chosen
+        .argument_fields
+        .iter()
+        .find(|(held, fields)| {
+            // A struct of no field may be one whose fields Polars reads from the rows.
+            held == name && !fields.is_empty() && fields.iter().all(|field| field.dtype().is_some())
+        })
+        .map(|(_, fields)| fields.written());
+    Some(format!(
+        "`{name}` `{}`",
+        in_full.unwrap_or_else(|| class.class_name())
+    ))
+}
+
 /// Why Polars always refuses an arithmetic call that follows a struct, or is given one, from what
 /// the walk carries: the five calls it does not do on a struct at all, and the operators on a
 /// struct that has a field that is not numeric. `None` for the rest, which it does irregularly,
@@ -783,8 +787,9 @@ pub(super) fn arithmetic_refused(
     entry: &Entry,
     receiver: Option<Representative>,
     chosen: &Chosen<'_>,
-) -> Option<String> {
+) -> Option<Refusal> {
     let id = entry.id().as_str();
+    let rule = Rule::StructArithmeticNeedsNumbers;
     let struct_receiver = receiver == Some(Representative::Struct);
     let struct_argument = chosen
         .arguments
@@ -798,14 +803,14 @@ pub(super) fn arithmetic_refused(
         "Expr.floordiv" => "//",
         "Expr.truncdiv" => "trunc_div",
         "Expr.mod" => "%",
-        "Expr.abs" | "Expr.neg" | "Expr.sign" | "Expr.clip" if struct_receiver => {
-            return Some(format!(
-                "`{}` of a `Struct`",
-                id.trim_start_matches("Expr.")
-            ));
+        // The method and the dtype of the expression are the case, which the case line shows.
+        "Expr.abs" | "Expr.neg" | "Expr.sign" | "Expr.clip" | "Expr.pow" if struct_receiver => {
+            return Some(rule_refusal(rule));
         }
-        "Expr.pow" if struct_receiver || struct_argument => {
-            return Some("`pow` with a `Struct` base or exponent".to_owned());
+        // The exponent is what was given, and it is the `Struct`.
+        "Expr.pow" if struct_argument => {
+            return argument_given(chosen, |class| class == Representative::Struct)
+                .map(|said| rule_refusal_because(rule, &said));
         }
         _ => return None,
     };
@@ -822,7 +827,8 @@ pub(super) fn arithmetic_refused(
             .iter()
             .any(|(_, class)| matches!(class, Representative::List(_)))
     {
-        return Some(format!("`{symbol}` of a `Struct` and a `List`"));
+        return argument_given(chosen, |class| matches!(class, Representative::List(_)))
+            .map(|said| rule_refusal_because(rule, &said));
     }
     // Only a number combined with it is a case Polars refuses always: a string, a null and the
     // rest are combined field by field, which it does irregularly.
@@ -872,20 +878,27 @@ pub(super) fn arithmetic_refused(
             )
         })
         .map(|field| {
-            format!(
-                "cannot {symbol} a struct with non-numeric field: (field: {}, dtype: {})",
-                field.name,
-                field.shown()
+            rule_refusal_because(
+                rule,
+                &format!(
+                    "cannot {symbol} a struct with non-numeric field: (field: {}, dtype: {})",
+                    field.name,
+                    field.shown()
+                ),
             )
         })
 }
 
-/// The refusal of a name that is no field of `fields`.
-fn not_a_field(name: &str, fields: &Fields) -> Said {
-    (
-        Rule::FieldIsOfTheStruct,
-        format!("field {name:?}, where the fields are {}", fields.listed()),
-    )
+/// The refusal of a name that is no field of the struct: the name is what was given, and the fields
+/// the struct has are in its dtype, which the case line shows.
+fn not_a_field(name: &str) -> Said {
+    (Rule::FieldIsOfTheStruct, format!("field {name:?}"))
+}
+
+/// How many names a parameter was given, as a clause says it.
+fn names_given(parameter: &str, count: usize) -> String {
+    let names = if count == 1 { "name" } else { "names" };
+    format!("`{parameter}` is given {count} {names}")
 }
 
 impl Gives {

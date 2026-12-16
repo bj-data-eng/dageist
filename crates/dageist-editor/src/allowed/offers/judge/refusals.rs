@@ -4,9 +4,9 @@
 use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
-    Representative, forbids, forbids_an_array_cut_of, forbids_argument, forbids_constants,
-    forbids_conversion, forbids_decay, forbids_match_flags, forbids_numbers, forbids_receiver,
-    rule_refusal, rule_refusal_because,
+    Representative, forbids, forbids_an_array_cut_of, forbids_argument_of_classes,
+    forbids_constants, forbids_conversion, forbids_decay, forbids_match_flags, forbids_numbers,
+    forbids_receiver, rule_refusal, rule_refusal_because,
 };
 use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
@@ -140,17 +140,16 @@ pub(super) fn by_rules(
     }
     // An `Array` of an inner dtype stored as another dtype is not sliced as an `Array`.
     if let After::Value { dtype, .. } = place.after
-        && let Some((rule, _)) = forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
+        && let Some(rule) = forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
     {
         // The inner dtype at fault is the receiver's, which the case shows.
         return Some(rule_refusal(rule));
     }
-    // What Polars panics on is refused before it is asked, in words that say what the inner dtype
-    // lacks.
+    // What Polars panics on is refused before it is asked, by the rule alone: the method and the
+    // dtype of the receiver at fault are the case, which the case line shows.
     if let After::Value { dtype, .. } = place.after
-        && let Some((rule, _)) = forbids_receiver(id, &dtype.example_dtype())
+        && let Some(rule) = forbids_receiver(id, &dtype.example_dtype())
     {
-        // The dtype at fault is the receiver's, which the case shows.
         return Some(rule_refusal(rule));
     }
     // What Polars deprecates in an argument is refused before it is asked, in the words of its rule:
@@ -163,9 +162,7 @@ pub(super) fn by_rules(
             .iter()
             .map(|name| (*name, Representative::Int64));
         for (name, argument) in chosen.arguments.iter().copied().chain(numbers) {
-            if let Some((rule, said)) =
-                forbids_argument(id, name, &dtype.example_dtype(), &argument.example_dtype())
-            {
+            if let Some((rule, said)) = forbids_argument_of_classes(id, name, dtype, argument) {
                 return Some(rule_refusal_because(rule, &said));
             }
         }

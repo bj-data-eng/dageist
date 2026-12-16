@@ -1,10 +1,11 @@
 use dageist_engine_contract::{
-    Call, DocumentDtype, Dtype, Expression, Given, Rule, Start, TimeZonePolicy, Value,
+    Call, DocumentDtype, Dtype, Expression, Field, Given, Rule, Start, TimeUnit, TimeZonePolicy,
+    Value,
 };
 
 use crate::allowed::{
-    FillGiven, Opaque, Representative, ShiftFill, Shifted, forbids_fill_given, forbids_shift_fill,
-    forbids_unique_bare_key,
+    FillGiven, Inner, Opaque, Representative, ShiftFill, Shifted, forbids_fill_given,
+    forbids_shift_fill, forbids_unique_bare_key,
 };
 use crate::call::{fill_given_refused, unique_keys_refused};
 use crate::entry;
@@ -313,4 +314,96 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
         .expect("a `Binary` shifted with an `Int64` fill is refused")
         .1;
     assert_eq!(said, "`fill_value` is `Int64`");
+    // A fill held as a dtype is judged as its class: a `String` and a `Null` are taken by a `Binary`,
+    // another dtype is not, and a dtype that no class stands for is left to the tables.
+    let binary = Shifted::Opaque(Opaque::Binary);
+    assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&Dtype::Int64)).is_some());
+    assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&Dtype::String)).is_none());
+    assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&Dtype::Null)).is_none());
+    let unclassified = Dtype::Unclassified {
+        name: "Categorical".to_owned(),
+        display: "Categorical".to_owned(),
+    };
+    assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&unclassified)).is_none());
+}
+
+/// The clause of a shifted `Binary` names the fill by the dtype given where the caller holds it, and
+/// by its class alone where it does not, with no time unit, time zone, precision, scale, field or
+/// width that was not given.
+#[test]
+fn the_clause_of_a_shift_fill_names_the_dtype_given_or_the_class_alone() {
+    use Representative as R;
+    let said = |class, given: Option<Dtype>| {
+        let fill = match &given {
+            Some(dtype) => ShiftFill::Dtype(dtype),
+            None => ShiftFill::Class(class),
+        };
+        forbids_shift_fill(Shifted::Opaque(Opaque::Binary), fill)
+            .expect("a `Binary` shifted with a fill of another dtype is refused")
+            .1
+    };
+    let zoned = |unit, zone: &str| Dtype::Datetime(unit, Some(zone.to_owned()));
+    assert_eq!(
+        said(
+            R::DatetimeZoned,
+            Some(zoned(TimeUnit::Nanoseconds, "Asia/Tokyo"))
+        ),
+        "`fill_value` is `Datetime(ns, Asia/Tokyo)`"
+    );
+    assert_eq!(
+        said(
+            R::Datetime,
+            Some(Dtype::Datetime(TimeUnit::Milliseconds, None))
+        ),
+        "`fill_value` is `Datetime(ms)`"
+    );
+    assert_eq!(
+        said(R::Duration, Some(Dtype::Duration(TimeUnit::Nanoseconds))),
+        "`fill_value` is `Duration(ns)`"
+    );
+    assert_eq!(
+        said(R::Decimal, Some(Dtype::Decimal(38, 10))),
+        "`fill_value` is `Decimal(38, 10)`"
+    );
+    assert_eq!(
+        said(
+            R::Struct,
+            Some(Dtype::Struct(vec![Field::new("a", Dtype::Int64)]))
+        ),
+        "`fill_value` is `Struct(a: Int64)`"
+    );
+    assert_eq!(
+        said(
+            R::Array(Inner::Int64),
+            Some(Dtype::Array(Box::new(Dtype::Int64), 3))
+        ),
+        "`fill_value` is `Array(Int64, 3)`"
+    );
+    // Where only the class is known, the clause says the class and states no parameter.
+    assert_eq!(said(R::DatetimeZoned, None), "`fill_value` is `Datetime`");
+    assert_eq!(said(R::Datetime, None), "`fill_value` is `Datetime`");
+    assert_eq!(said(R::Duration, None), "`fill_value` is `Duration`");
+    assert_eq!(said(R::Decimal, None), "`fill_value` is `Decimal`");
+    assert_eq!(said(R::Struct, None), "`fill_value` is `Struct`");
+    assert_eq!(
+        said(R::List(Inner::DatetimeZoned), None),
+        "`fill_value` is `List(Datetime)`"
+    );
+    assert_eq!(
+        said(R::Array(Inner::Decimal), None),
+        "`fill_value` is `Array(Decimal)`"
+    );
+    // A class that is one dtype keeps its name.
+    for (class, clause) in [
+        (R::Int8, "`fill_value` is `Int8`"),
+        (R::UInt128, "`fill_value` is `UInt128`"),
+        (R::Float16, "`fill_value` is `Float16`"),
+        (R::Boolean, "`fill_value` is `Boolean`"),
+        (R::Date, "`fill_value` is `Date`"),
+        (R::Time, "`fill_value` is `Time`"),
+        (R::List(Inner::Int64), "`fill_value` is `List(Int64)`"),
+        (R::Array(Inner::Boolean), "`fill_value` is `Array(Boolean)`"),
+    ] {
+        assert_eq!(said(class, None), clause);
+    }
 }

@@ -148,7 +148,6 @@ pub fn dageist_editor::allowed::Fields::get(&self, name: &str) -> core::option::
 pub const fn dageist_editor::allowed::Fields::is_empty(&self) -> bool
 pub fn dageist_editor::allowed::Fields::iter(&self) -> core::slice::iter::Iter<'_, dageist_editor::allowed::Field>
 pub const fn dageist_editor::allowed::Fields::len(&self) -> usize
-pub fn dageist_editor::allowed::Fields::listed(&self) -> alloc::string::String
 pub fn dageist_editor::allowed::Fields::names(&self) -> impl core::iter::traits::iterator::Iterator<Item = &str>
 pub fn dageist_editor::allowed::Fields::new(fields: alloc::vec::Vec<dageist_editor::allowed::Field>) -> core::result::Result<Self, dageist_editor::allowed::RepeatedName>
 pub fn dageist_editor::allowed::Fields::of_dtype(dtype: &dageist_engine_contract::types::Dtype) -> core::option::Option<Self>

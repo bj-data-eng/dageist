@@ -3,7 +3,7 @@
 
 use super::literals::{is_a_number_of_a_dtype, is_a_text_of_a_number};
 use super::{Cur, Operand, Standing, Walker, Zone};
-use dageist_catalog::allowed::{Representative, ResultDtype};
+use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_catalog::{Entry, Kind, Role, reads_text_as_a_time};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
@@ -433,25 +433,27 @@ pub(super) fn is_folded_into_a_literal(
 
 /// Why the two bounds of a linear space are of dtypes that have none in common, where both are known:
 /// the supertype of two numbers is a float, and a `Datetime`, a `Time` or a `Duration` has one only
-/// with its own dtype.
-pub(super) fn incompatible_bounds(start: &Call, arguments: &[(String, Operand)]) -> Option<String> {
+/// with its own dtype. Each bound is named as the dtype `given` of it, where the walk holds it, and as
+/// its class where it does not; a literal without an explicit dtype is named so, which is no dtype.
+pub(super) fn incompatible_bounds(
+    start: &Call,
+    arguments: &[(String, Operand)],
+    given: &dyn Fn(&Operand) -> Option<Dtype>,
+) -> Option<String> {
     use Representative as R;
     if start.entry_id() != "polars.linear_space" {
         return None;
     }
-    let class_of = |name: &str| {
+    let operand = |name: &str| {
         arguments
             .iter()
-            .find(|(given, _)| given == name)
-            .and_then(|(_, operand)| operand.dtype)
+            .find(|(held, _)| held == name)
+            .map(|(_, operand)| operand)
     };
+    let class_of = |name: &str| operand(name).and_then(|operand| operand.dtype);
     // A numeric literal without an explicit dtype takes the dtype of the number beside it, and is
     // no other.
-    let loose = |name: &str| {
-        arguments
-            .iter()
-            .any(|(given, operand)| given == name && operand.loose.is_some())
-    };
+    let loose = |name: &str| operand(name).is_some_and(|operand| operand.loose.is_some());
     let (first, last) = match (class_of("start"), class_of("end")) {
         (Some(first), Some(last)) => (first, last),
         (Some(known), None) if loose("end") => (known, R::Int64),
@@ -482,8 +484,22 @@ pub(super) fn incompatible_bounds(start: &Call, arguments: &[(String, Operand)])
                 first,
                 R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration
             ));
-    (!compatible)
-        .then(|| format!("'start' and 'end' have incompatible dtypes, got {first} and {last}"))
+    let named = |name: &str, class: R| match operand(name) {
+        Some(operand) if operand.loose.is_some() => {
+            "a literal without an explicit dtype".to_owned()
+        }
+        Some(operand) => {
+            given(operand).map_or_else(|| class.class_name(), |dtype| dtype_name(&dtype))
+        }
+        None => class.class_name(),
+    };
+    (!compatible).then(|| {
+        format!(
+            "'start' and 'end' have incompatible dtypes, got {} and {}",
+            named("start", first),
+            named("end", last)
+        )
+    })
 }
 
 /// The class of what a range or a repeat gives where it is the arguments that decide it: the dtype

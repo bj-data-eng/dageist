@@ -273,12 +273,9 @@ pub(super) fn judge(
         });
     // What Polars always refuses of it is refused, in its words.
     if struct_arithmetic
-        && let Some(said) = fields::arithmetic_refused(entry, receiver_class, chosen)
+        && let Some(refusal) = fields::arithmetic_refused(entry, receiver_class, chosen)
     {
-        return refuse(rule_refusal_because(
-            Rule::StructArithmeticNeedsNumbers,
-            &said,
-        ));
+        return refuse(refusal);
     }
     let policy = questions.time_zone_policy();
     let resolve_zone = |text: &str| resolve_time_zone(text, policy);

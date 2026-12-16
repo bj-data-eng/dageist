@@ -2862,7 +2862,7 @@ mod tests {
     #[test]
     fn the_rule_that_a_field_be_one_of_the_struct_is_met_by_polars_not_finding_the_field() {
         let rule = Source::Rule("field-is-of-the-struct");
-        let said = "field \"zz\", where the fields are \"x\"";
+        let said = "field \"zz\"";
         assert!(same_reason(&rule, said, "field not found: zz"));
         assert!(!same_reason(&rule, said, "lengths don't match"));
         assert!(!same_reason(
@@ -2875,11 +2875,11 @@ mod tests {
     #[test]
     fn the_rule_for_struct_arithmetic_is_met_by_polars_refusing_the_operation_or_the_field() {
         let rule = Source::Rule("struct-arithmetic-needs-numbers");
-        let said = "`abs` of a `Struct`";
+        let said = "`exponent` `Struct(x: Int64)`";
         assert!(same_reason(
             &rule,
             said,
-            "`abs` operation not supported for dtype `struct[1]`"
+            "`pow` operation not supported for dtype `struct[1]`"
         ));
         assert!(same_reason(
             &rule,
@@ -2918,7 +2918,7 @@ mod tests {
             "`abs` operation not supported for dtype `null`"
         ));
         let duration = Source::Rule("duration-is-valid");
-        let length = "A duration must be a valid duration string, such as `1d` or `2h30m`, in bounds and accepted by its method; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit. Correct it.: `window_size` must be strictly positive";
+        let length = "A duration must be a valid duration string, such as `1d` or `2h30m`, in bounds and accepted by its method; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit. Correct it. `window_size` must be strictly positive";
         assert!(same_reason(
             &duration,
             length,
@@ -2970,12 +2970,12 @@ mod tests {
         ));
         assert!(same_reason(
             &rule,
-            "3 names for 2 fields: \"a\" and \"b\"",
+            "`names` is given 3 names",
             "struct.rename_fields() argument has a different number of fields than the struct it operates on (3 vs 2)."
         ));
         assert!(same_reason(
             &rule,
-            "1 names for an `Array` of width 2",
+            "`fields` is given 1 name",
             "arr.to_struct() number of field names provided (1) does not match width of input (2)."
         ));
         assert!(!same_reason(&rule, said, "field not found: zz"));

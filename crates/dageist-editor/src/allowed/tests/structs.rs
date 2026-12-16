@@ -5,7 +5,7 @@ use super::local::offer;
 
 use crate::allowed::{After, Chosen, Ending, Fields, Input, OfferPlace, Verdict};
 use dageist_catalog::allowed::{Context, Nested, Outer, Representative, Shape};
-use dageist_engine_contract::{Dtype, Field};
+use dageist_engine_contract::{Dtype, Field, RefusalSource, Rule};
 
 fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
@@ -635,4 +635,83 @@ fn a_struct_stored_physically_says_nothing_of_a_field_whose_storage_the_tables_h
         &Chosen::default(),
     );
     assert!(allowed(&verdict).fields().is_none(), "{verdict:?}");
+}
+
+#[test]
+fn an_unnest_among_the_predicates_of_a_filter_is_refused_for_the_first_field_that_is_no_boolean() {
+    let fields = a_struct_of(&[
+        ("p", Dtype::Boolean),
+        ("x", Dtype::Float64),
+        ("y", Dtype::String),
+    ]);
+    let verdict = offer(
+        entry("Expr.struct.unnest"),
+        &OfferPlace::new(
+            Context::step(Outer::Filter),
+            After::Value {
+                dtype: Representative::Struct,
+                shape: Shape::Many,
+            },
+        ),
+        &Chosen::default()
+            .following_fields(Some(&fields))
+            .among_others(1),
+    );
+    let refusal = verdict.refusal().expect("a field that is no Boolean");
+    assert_eq!(
+        refusal.source(),
+        RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
+    );
+    // The field is named with its dtype, which is the dtype of a predicate and not of the expression.
+    assert_eq!(
+        dageist_catalog::allowed::reason_parts(refusal).detail(),
+        Some("field `x` is `Float64`")
+    );
+}
+
+#[test]
+fn a_struct_given_as_an_exponent_is_named_by_its_dtype_where_every_field_is_known_and_by_its_class_where_not()
+ {
+    let place = OfferPlace::new(
+        Context::step(Outer::Select),
+        After::Value {
+            dtype: Representative::Int64,
+            shape: Shape::Many,
+        },
+    );
+    let clause = |fields: &Fields| {
+        let arguments = [("exponent", Representative::Struct)];
+        let held = [("exponent", fields)];
+        let verdict = offer(
+            entry("Expr.pow"),
+            &place,
+            &Chosen::default()
+                .with_arguments(&arguments)
+                .with_argument_fields(&held),
+        );
+        let refusal = verdict.refusal().expect("a struct is no exponent");
+        assert_eq!(
+            refusal.source(),
+            RefusalSource::Rule(Rule::StructArithmeticNeedsNumbers)
+        );
+        dageist_catalog::allowed::reason_parts(refusal)
+            .detail()
+            .map(str::to_owned)
+    };
+    assert_eq!(
+        clause(&a_struct_of(&[("a", Dtype::Int64), ("b", Dtype::String)])).as_deref(),
+        Some("`exponent` `Struct(a: Int64, b: String)`")
+    );
+    // A field of no known dtype: the dtype of the struct is not given.
+    let one_unknown = Fields::new(vec![
+        crate::allowed::Field::of_dtype("a", &Dtype::Int64),
+        crate::allowed::Field::of_class("b", None),
+    ])
+    .expect("two fields");
+    assert_eq!(clause(&one_unknown).as_deref(), Some("`exponent` `Struct`"));
+    // No field at all.
+    assert_eq!(
+        clause(&Fields::new(Vec::new()).expect("no field")).as_deref(),
+        Some("`exponent` `Struct`")
+    );
 }

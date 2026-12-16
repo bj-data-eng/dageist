@@ -37,7 +37,9 @@ impl Walker<'_> {
         } else {
             match holidays.dtype? {
                 Representative::List(Inner::Date) => return None,
-                class => class.name().to_owned(),
+                class => self
+                    .dtype_given(holidays)
+                    .map_or_else(|| class.class_name(), |dtype| dtype_name(&dtype)),
             }
         };
         Some(format!(

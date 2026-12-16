@@ -847,8 +847,11 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
         RefusalSource::Rule(Rule::ValuesMeetInCount)
     );
     // The case is the condition, so the refusal names the parameter whose values do not meet.
-    let said = walk.refusal().expect("refused").refusal().reason();
-    assert!(said.ends_with(": `statement`"), "{said}");
+    let refusal = walk.refusal().expect("refused").refusal();
+    assert_eq!(
+        dageist_catalog::allowed::reason_parts(refusal).detail(),
+        Some("`statement`")
+    );
 }
 
 #[test]

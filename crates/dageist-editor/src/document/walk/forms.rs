@@ -233,12 +233,17 @@ impl Walker<'_> {
                 } => Some(Shifted::Class(*class)),
                 _ => None,
             })
+            // The dtype of the fill, where the walk follows every part of it.
+            && let held = self.dtype_given(fill)
             && let Some(filled) = if fill.open_as_met {
                 Some(ShiftFill::OpenNumber)
             } else if let Some(opaque) = fill.opaque {
                 Some(ShiftFill::Opaque(opaque))
             } else if fill.known {
-                fill.dtype.map(ShiftFill::Class)
+                fill.dtype.map(|class| match &held {
+                    Some(dtype) => ShiftFill::Dtype(dtype),
+                    None => ShiftFill::Class(class),
+                })
             } else {
                 None
             }
