@@ -1222,7 +1222,7 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
         )
         .saying_one_of(&[
             "rule values-meet-in-count",
-            "which is neither one value nor the table's rows, may not end an expression in",
+            "neither 1 nor the height of the table, cannot end in",
         ]),
         Known::new(
             Kind::WalkRefusesOnly,
@@ -1273,7 +1273,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         .saying_one_of(&[
             "rule values-meet-in-count",
             "rule window-input-is-not-counted",
-            "which is neither one value nor the table's rows, may not end an expression in",
+            "neither 1 nor the height of the table, cannot end in",
         ]),
         Known::new(
             Kind::DtypeDiffers,
@@ -1293,7 +1293,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         )
         .saying_one_of(&[
             "rule values-meet-in-count",
-            "which is neither one value nor the table's rows, may not end an expression in",
+            "neither 1 nor the height of the table, cannot end in",
         ]),
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -1382,7 +1382,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
             "a whole number typed in without a dtype that is added to another has the dtype Polars \
              settles beside it, which the walk leaves not known (#227)",
         )
-        .saying("the dtype before Expr.add is not known"),
+        .saying("the dtype of the expression before `Expr.add` is not known"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -1414,7 +1414,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         .saying_one_of(&[
             "rule values-meet-in-count",
             "rule window-input-is-not-counted",
-            "which is neither one value nor the table's rows, may not end an expression in",
+            "neither 1 nor the height of the table, cannot end in",
         ]),
         Known::new(
             Kind::PolarsRefusesOnly,

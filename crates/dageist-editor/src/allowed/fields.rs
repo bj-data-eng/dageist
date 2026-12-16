@@ -195,7 +195,11 @@ impl RepeatedName {
 
 impl std::fmt::Display for RepeatedName {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "two fields would be named {:?}", self.0)
+        write!(
+            formatter,
+            "two `Struct` fields would be named {:?}; give each field its own name",
+            self.0
+        )
     }
 }
 
@@ -291,12 +295,12 @@ impl Fields {
         dtype_name(&self.dtype())
     }
 
-    /// The names of the fields as a sentence says them: `x and y`, or `none`.
+    /// The names of the fields as a sentence says them: `x and y`, or `an empty list`.
     #[must_use]
     pub fn listed(&self) -> String {
         let names: Vec<String> = self.names().map(|name| format!("{name:?}")).collect();
         match names.as_slice() {
-            [] => "none".to_owned(),
+            [] => "an empty list".to_owned(),
             [only] => only.clone(),
             [first @ .., last] => format!("{} and {last}", first.join(", ")),
         }
@@ -974,6 +978,9 @@ mod tests {
         let error = Fields::new(fields).expect_err("a name repeated is refused");
 
         assert_eq!(error.name(), "x");
-        assert_eq!(error.to_string(), "two fields would be named \"x\"");
+        assert_eq!(
+            error.to_string(),
+            "two `Struct` fields would be named \"x\"; give each field its own name"
+        );
     }
 }

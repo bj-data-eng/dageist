@@ -21,6 +21,7 @@ const CATALOGUE: &[(&str, &[u8])] = &[
     ("counting.rs", include_bytes!("counting.rs")),
     ("decay.rs", include_bytes!("decay.rs")),
     ("arguments.rs", include_bytes!("arguments.rs")),
+    ("kind_name.rs", include_bytes!("kind_name.rs")),
     ("allowed/dtype.rs", include_bytes!("allowed/dtype.rs")),
     ("allowed/table.rs", include_bytes!("allowed/table.rs")),
     ("allowed/columns.rs", include_bytes!("allowed/columns.rs")),

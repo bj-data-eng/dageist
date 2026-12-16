@@ -2,7 +2,7 @@
 
 use dageist_engine_contract::BuildError;
 
-use crate::{Entry, Kind, Parameter, Shape, ValueType};
+use crate::{Entry, Kind, KindName, Parameter, Shape, ValueType};
 
 /// The parts of an argument the parameter metadata can inspect.
 #[derive(Debug)]
@@ -30,23 +30,24 @@ impl<A> ArgumentView<'_, A> {
     #[must_use]
     pub const fn kind_name(&self) -> &'static str {
         match self {
-            Self::Expression => "an expression",
-            Self::Columns => "column names",
-            Self::Field => "a field name",
-            Self::Integer => "a whole number",
-            Self::Float => "a number",
-            Self::String => "text",
-            Self::Flag => "a flag",
-            Self::Choice(_) => "a choice",
-            Self::Dtype => "a dtype",
-            Self::Duration => "a duration",
-            Self::Pattern => "a pattern",
-            Self::TimeZone => "a time zone",
-            Self::Table => "a table",
-            Self::Path => "a path",
-            Self::Pairs(_) => "pairs",
-            Self::Many(_) => "a list",
+            Self::Expression => KindName::Expression,
+            Self::Columns => KindName::ColumnNames,
+            Self::Field => KindName::FieldName,
+            Self::Integer => KindName::Integer,
+            Self::Float => KindName::Float,
+            Self::String => KindName::String,
+            Self::Flag => KindName::Boolean,
+            Self::Choice(_) => KindName::Choice,
+            Self::Dtype => KindName::Dtype,
+            Self::Duration => KindName::DurationString,
+            Self::Pattern => KindName::RegularExpression,
+            Self::TimeZone => KindName::TimeZone,
+            Self::Table => KindName::Table,
+            Self::Path => KindName::Path,
+            Self::Pairs(_) => KindName::Dict,
+            Self::Many(_) => KindName::List,
         }
+        .name()
     }
 }
 
@@ -58,27 +59,28 @@ pub trait ArgumentValue: Sized {
 
 const fn expects(kind: Kind) -> &'static str {
     match kind {
-        Kind::Expression(_) => "an expression",
-        Kind::Column => "column names",
-        Kind::Field => "a field name",
-        Kind::Value(ValueType::Integer) => "a whole number",
-        Kind::Value(ValueType::Float) => "a number",
-        Kind::Value(ValueType::String) => "text",
+        Kind::Expression(_) => KindName::Expression,
+        Kind::Column => KindName::ColumnNames,
+        Kind::Field => KindName::FieldName,
+        Kind::Value(ValueType::Integer) => KindName::Integer,
+        Kind::Value(ValueType::Float) => KindName::Float,
+        Kind::Value(ValueType::String) => KindName::String,
         // No argument holds a date yet, so no argument fits it.
-        Kind::Value(ValueType::Date) => "a date",
-        Kind::Value(ValueType::Any) => "a number, text or a flag",
-        Kind::Value(ValueType::AnyOrList) => "a number, text, a flag or a list of them",
-        Kind::Flag => "a flag",
-        Kind::Choice(_) => "a choice",
-        Kind::Dtype => "a dtype",
-        Kind::Duration => "a duration",
-        Kind::Pattern => "a pattern",
-        Kind::TimeZone => "a time zone",
-        Kind::Table => "a table",
-        Kind::Path => "a path",
-        Kind::Pairs(..) => "pairs",
-        Kind::ColumnDtypes => "pairs of a column and a dtype, or a dtype",
+        Kind::Value(ValueType::Date) => KindName::Date,
+        Kind::Value(ValueType::Any) => KindName::Literal,
+        Kind::Value(ValueType::AnyOrList) => KindName::LiteralOrList,
+        Kind::Flag => KindName::Boolean,
+        Kind::Choice(_) => KindName::Choice,
+        Kind::Dtype => KindName::Dtype,
+        Kind::Duration => KindName::DurationString,
+        Kind::Pattern => KindName::RegularExpression,
+        Kind::TimeZone => KindName::TimeZone,
+        Kind::Table => KindName::Table,
+        Kind::Path => KindName::Path,
+        Kind::Pairs(..) => KindName::Dict,
+        Kind::ColumnDtypes => KindName::ColumnDtypes,
     }
+    .name()
 }
 
 /// A part of the way from a parameter to a refused argument.
@@ -242,7 +244,7 @@ fn check<A: ArgumentValue>(
             Ok(())
         }
         (Shape::Many, other) if purpose == CheckPurpose::Admission => {
-            Err(ArgumentError::wrong(name, "a list", &other))
+            Err(ArgumentError::wrong(name, KindName::List.name(), &other))
         }
         // A list of whole numbers typed in, where the parameter is an expression that takes one.
         (Shape::One, ArgumentView::Many(items)) if parameter.takes_a_list_of_whole_numbers() => {

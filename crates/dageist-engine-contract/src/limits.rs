@@ -164,10 +164,7 @@ impl fmt::Display for Limit {
                 "the engine keeps at most {maximum} bytes of working rows at a time"
             ),
             Self::ZfillCharacters => {
-                write!(
-                    f,
-                    "the engine holds the width of str.zfill to at most {maximum} characters"
-                )
+                write!(f, "`str.zfill` takes a `length` of at most {maximum}")
             }
         }
     }
@@ -204,12 +201,10 @@ impl LimitExceeded {
 impl fmt::Display for LimitExceeded {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.limit {
-            // What a call asks for is said with its count, which is the point of refusing it.
-            Limit::ZfillCharacters => write!(
-                f,
-                "asks to pad a text to {} characters, and {}",
-                self.requested, self.limit
-            ),
+            // What a call asks for is said with its count, which is the point of refusing it. The
+            // words name the method and the parameter, so they stand alone where no parameter
+            // comes before them.
+            Limit::ZfillCharacters => write!(f, "{}, not {}", self.limit, self.requested),
             _ => self.limit.fmt(f),
         }
     }
@@ -270,8 +265,7 @@ mod tests {
         );
         assert_eq!(
             over.to_string(),
-            "asks to pad a text to 65536 characters, and the engine holds the width of str.zfill \
-             to at most 65535 characters"
+            "`str.zfill` takes a `length` of at most 65535, not 65536"
         );
         assert_eq!(
             Limit::ZfillCharacters.check(u64::MAX).unwrap_err().limit(),

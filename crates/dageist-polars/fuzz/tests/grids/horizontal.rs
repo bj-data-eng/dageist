@@ -942,7 +942,7 @@ fn known() -> Vec<Known<Kind>> {
                  dtype of a call of three or more expressions of more than one class and leaves it \
                  to Polars (#384)",
             )
-            .saying("what three expressions or more of different classes meet in is not known"),
+            .saying("the supertype of three or more expressions of different dtypes is not known"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().starts("expressions", ""),
@@ -951,7 +951,7 @@ fn known() -> Vec<Known<Kind>> {
                  dtype of a call of three or more expressions of more than one class and leaves it \
                  to Polars (#384)",
             )
-            .saying("what three expressions or more of different classes meet in is not known"),
+            .saying("the supertype of three or more expressions of different dtypes is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "a typed null"),
@@ -986,7 +986,7 @@ fn known() -> Vec<Known<Kind>> {
                  say whether the names that call reads or renames are fields of it, and leaves it \
                  to Polars, which allows the running sum there",
             )
-            .saying("the fields of the struct are not known"),
+            .saying("the fields of the `Struct` are not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("place", "pivot aggregate"),
@@ -1087,7 +1087,7 @@ fn known() -> Vec<Known<Kind>> {
                  compute error, \"cannot return empty fold because the number of output rows is \
                  unknown\", in Python and through the engine); the walk allows it (#259)",
             )
-            .saying("exprs must be given"),
+            .saying("Required parameter `exprs` is not set"),
         ]
         .map(Known::shared),
     );

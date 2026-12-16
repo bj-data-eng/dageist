@@ -166,7 +166,7 @@ fn a_list_typed_in_of_what_is_no_value_is_no_document() {
     )]);
     let error = Document::read(&text, TimeZonePolicy::Validate).expect_err("no document");
     assert!(
-        format!("{error:?}").contains("a number, text or a flag"),
+        format!("{error:?}").contains("an integer, float, string or Boolean literal"),
         "{error:?}"
     );
 }

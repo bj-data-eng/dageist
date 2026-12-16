@@ -49,7 +49,7 @@
 use std::fmt;
 
 use crate::document::{NotWritten, WrittenNumber, read_number};
-use dageist_catalog::ValueType;
+use dageist_catalog::{KindName, ValueType};
 use dageist_engine_contract::EngineError;
 use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
 
@@ -142,12 +142,21 @@ pub enum Unread {
 impl fmt::Display for Unread {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotANumber => formatter.write_str("not a number"),
-            Self::LeadingZero => formatter.write_str("a number has no leading zero"),
-            Self::OutOfRange => formatter.write_str("the number is too large"),
-            Self::NotAWholeNumber => formatter.write_str("not a whole number"),
-            Self::TooLargeForAWholeNumber => formatter.write_str(
-                "the whole number is too large to be written exactly; write it with a fraction",
+            Self::NotANumber => write!(
+                formatter,
+                "not {} or {}",
+                KindName::Integer,
+                KindName::Float
+            ),
+            Self::LeadingZero => {
+                formatter.write_str("an integer or float literal is written without a leading zero")
+            }
+            Self::OutOfRange => formatter.write_str("the literal is out of range for `Float64`"),
+            Self::NotAWholeNumber => write!(formatter, "not {}", KindName::Integer),
+            Self::TooLargeForAWholeNumber => write!(
+                formatter,
+                "the integer is too large to be held exactly; write it as {}",
+                KindName::Float
             ),
             Self::NotADate(reason)
             | Self::NotADuration(reason)

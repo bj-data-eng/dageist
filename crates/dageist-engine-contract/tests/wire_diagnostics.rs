@@ -192,77 +192,76 @@ fn all_build_variants_keep_fields_and_display_and_remote_strings_are_owned() {
             BuildError::Missing {
                 parameter: "value".into(),
             },
-            "value must be given",
+            "Required parameter `value` is not set",
         ),
         (
             BuildError::WrongKind {
                 parameter: "by".into(),
                 expected: "a column".into(),
-                found: "text".into(),
+                found: "a string".into(),
             },
-            "by takes a column, not text",
+            "`by` takes a column, not a string",
         ),
         (
             BuildError::UnknownChoice {
                 parameter: "how".into(),
                 word: "sideways".to_owned(),
             },
-            r#"how has no choice "sideways""#,
+            r#"`how` has no option "sideways""#,
         ),
         (
             BuildError::UnknownParameter {
                 parameter: "date".to_owned(),
             },
-            "there is no parameter date",
+            "Unknown parameter `date`",
         ),
         (
             BuildError::Repeated {
                 parameter: "by".into(),
             },
-            "by was given more than once",
+            "`by` is given more than once",
         ),
         (
             BuildError::OutOfRange {
                 parameter: "n".into(),
                 expected: "a positive integer".into(),
             },
-            "n takes a positive integer",
+            "`n` takes a positive integer",
         ),
         (
             BuildError::OutOfOrder {
                 expected: "then".into(),
                 found: "otherwise".into(),
             },
-            "this needs a then before it, not a otherwise",
+            "expected then, found otherwise",
         ),
         (
             BuildError::NotAPattern {
                 parameter: "match".into(),
                 error: PatternError::new("bad pattern".to_owned()),
             },
-            "match is not a valid regular expression: bad pattern",
+            "`match` is not a valid regular expression: bad pattern",
         ),
         (
             BuildError::NotATimeZone {
                 parameter: "zone".into(),
                 error: TimeZoneError::from_diagnostic("bad zone\n\nfull hint"),
             },
-            "zone is not a time zone: bad zone",
+            "`zone` is not a valid time zone: bad zone",
         ),
         (
             BuildError::NotADuration {
                 parameter: "span".into(),
                 error: DurationError::new("bad span".to_owned()),
             },
-            "span is not a duration: bad span",
+            "`span` is not a valid duration string: bad span",
         ),
         (
             BuildError::OverLimit {
                 parameter: "length".into(),
                 exceeded: LimitExceeded::new(Limit::ZfillCharacters, 70_000),
             },
-            "length asks to pad a text to 70000 characters, and the engine holds the width of \
-             str.zfill to at most 65535 characters",
+            "`str.zfill` takes a `length` of at most 65535, not 70000",
         ),
         (
             BuildError::Rejected(EngineError::backend(io::Error::other("failed to build"))),

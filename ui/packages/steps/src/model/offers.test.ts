@@ -327,7 +327,7 @@ describe('the functions the engine says may hold an expression of integers', () 
     // A column, a count of rows and the like take no expression, as the engine says.
     expect(named('element')).toMatchObject({
       stoppedBy: 'engine',
-      reason: 'polars.element takes no expression to put a chain in',
+      reason: '`polars.element` takes no expression to pass the expression to',
     });
     // Polars takes the first two values of a range as `Date` or `Datetime` values.
     expect(named('date_range')).toMatchObject({
@@ -348,7 +348,7 @@ describe('the functions the engine says may hold an expression of integers', () 
     for (const row of none) {
       expect(row, row.name).toMatchObject({
         stoppedBy: 'engine',
-        reason: 'there is no value yet to put in a function',
+        reason: 'no expression to pass to a function: write an expression first',
       });
     }
   });

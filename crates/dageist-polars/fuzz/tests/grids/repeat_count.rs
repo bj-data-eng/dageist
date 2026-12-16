@@ -180,8 +180,8 @@ fn known() -> Vec<Known<Kind>> {
              (a table of no rows, a window it orders by the values)",
         )
         .saying(
-            "a count of values that the data or the arguments decide, which is neither one value nor \
-             the table's rows, may not end an expression",
+            "An expression whose length the data or the arguments decide, neither 1 nor the height \
+             of the table, cannot end in",
         ),
         Known::new(
             Kind::Stricter,

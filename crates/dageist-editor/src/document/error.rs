@@ -64,7 +64,7 @@ pub enum Cause {
     },
     /// A step that groups and stops before a call finishes the grouping.
     UnfinishedGrouping {
-        /// How far the chain came, such as `a group by`.
+        /// What the step has reached, such as `` `group_by` ``.
         found: &'static str,
     },
     /// An expression that ends where a condition still lacks its `then`.
@@ -89,57 +89,54 @@ impl fmt::Display for Cause {
                 expected,
                 found,
             } => write!(formatter, "{what} must be {expected}, not {found}"),
-            Self::MissingField(field) => write!(formatter, "the field {field:?} is missing"),
-            Self::UnknownField(field) => write!(formatter, "there is no field {field:?}"),
+            Self::MissingField(field) => write!(formatter, "required key {field:?} is missing"),
+            Self::UnknownField(field) => write!(formatter, "unknown key {field:?}"),
             Self::UnsupportedVersion(version) => write!(
                 formatter,
-                "version {version} is not one this engine reads; it reads version {}",
+                "step document version {version} is not supported; write version {}",
                 super::VERSION
             ),
-            Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry {entry:?}"),
+            Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry `{entry}`"),
             Self::WrongPlace {
-                entry,
-                applies,
-                position,
-            } => write!(
-                formatter,
-                "{entry} ({applies:?}) cannot be {}",
-                position.name()
-            ),
-            Self::UnknownArgument(kind) => write!(formatter, "there is no argument kind {kind:?}"),
+                entry, position, ..
+            } => write!(formatter, "`{entry}` cannot be {}", position.name()),
+            Self::UnknownArgument(kind) => write!(formatter, "unknown argument kind {kind:?}"),
             Self::ArgumentKeys(count) => write!(
                 formatter,
-                "an argument is an object of one key, not of {count}"
+                "an argument is a JSON object of one key, not of {count} keys"
             ),
             Self::PairSize(size) => {
-                write!(formatter, "a pair is a key and a value, not {size} items")
+                write!(
+                    formatter,
+                    "an entry of a dict is a key and a value, not {size} items"
+                )
             }
             Self::Dtype(error) => error.fmt(formatter),
             Self::Arguments(error) => error.fmt(formatter),
-            Self::NotFinite => formatter.write_str("a number must be finite"),
+            Self::NotFinite => formatter.write_str("a float must be finite, not NaN or infinite"),
             Self::OutOfOrder {
                 entry,
                 needs,
                 found,
-            } => write!(formatter, "{entry} needs a {needs} before it, not {found}"),
+            } => write!(formatter, "`{entry}` must follow {needs}, not {found}"),
             Self::UnfinishedCondition { needs } => {
-                write!(formatter, "the condition still needs its {needs}")
+                write!(formatter, "the condition is missing its `{needs}`")
             }
             Self::UnfinishedGrouping { found } => write!(
                 formatter,
-                "the grouping stops at {found}: it needs a call that finishes it, which is agg, a \
-                 shortcut such as len or sum, head or tail"
+                "the step ends at {found}: finish `group_by` with `agg`, an aggregation such as \
+                 `len` or `sum`, `head` or `tail`"
             ),
-            Self::EmptyStepId => formatter.write_str("a step needs an identifier"),
+            Self::EmptyStepId => formatter.write_str("the `id` of a step must not be empty"),
             Self::TooDeep => write!(
                 formatter,
-                "the step nests arrays and objects deeper than {} levels",
+                "the step nests JSON arrays and objects deeper than {} levels",
                 super::MAX_NESTING
             ),
             Self::DuplicateStep(id) => {
                 write!(
                     formatter,
-                    "the step identifier {:?} is used twice",
+                    "the step `id` {:?} is used more than once",
                     id.as_str()
                 )
             }
@@ -235,7 +232,9 @@ pub enum ReadError {
 impl fmt::Display for ReadError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Syntax(error) => write!(formatter, "the text is not a JSON document: {error}"),
+            Self::Syntax(error) => {
+                write!(formatter, "the step document is not valid JSON: {error}")
+            }
             Self::Refused(refusal) => refusal.fmt(formatter),
         }
     }

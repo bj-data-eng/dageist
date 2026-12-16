@@ -40,10 +40,10 @@ impl ConditionState {
 
     pub(super) const fn name(self) -> &'static str {
         match self {
-            Self::When => "when",
-            Self::Then => "then",
-            Self::ChainedWhen => "chained when",
-            Self::ChainedThen => "chained then",
+            Self::When => "`when`",
+            Self::Then => "`then`",
+            Self::ChainedWhen => "a chained `when`",
+            Self::ChainedThen => "a chained `then`",
         }
     }
 

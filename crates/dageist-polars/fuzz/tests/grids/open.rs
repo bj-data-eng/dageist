@@ -768,7 +768,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
              single-value sort key. The walk requires a compatible count before the rows run, \
              which these data-dependent calls do not give",
         )
-        .saying("may not end an expression in sort"),
+        .saying("cannot end in `sort"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("place", "a sort key,").one_of(
@@ -785,7 +785,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
              accepts the sort key. The walk refuses a counted sort key whose length is not \
              known to match the table's rows",
         )
-        .saying("may not end an expression in sort"),
+        .saying("cannot end in `sort"),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().has_one_of("chain", ["Expr.product", "Expr.cum_prod"]),

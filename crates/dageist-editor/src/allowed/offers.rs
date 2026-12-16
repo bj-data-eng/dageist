@@ -82,7 +82,7 @@ pub fn offer_input(
 ) -> Result<Verdict, EngineError> {
     let Some(literal) = dageist_catalog::entry("polars.lit") else {
         return Ok(Verdict::Refused(Refusal::structure(
-            "the catalogue has no polars.lit",
+            "the catalogue has no entry `polars.lit`",
         )));
     };
     let chosen = Chosen::default().giving(dtype);
@@ -150,12 +150,12 @@ pub fn wrap(
 ) -> Result<Verdict, EngineError> {
     let After::Value { dtype, shape } = chain.after() else {
         return Ok(Verdict::Refused(Refusal::structure(
-            "there is no value yet to put in a function",
+            "no expression to pass to a function: write an expression first",
         )));
     };
     let Some(parameter) = wrapped_parameter(entry) else {
         return Ok(Verdict::Refused(Refusal::structure(format!(
-            "{} takes no expression to put a chain in",
+            "`{}` takes no expression to pass the expression to",
             entry.id().as_str()
         ))));
     };
@@ -184,7 +184,9 @@ pub fn wrap(
     let held = match shape {
         Shape::Many => match dageist_catalog::entry("polars.col") {
             Some(column) => offer(column, &inside, &Chosen::default().giving(dtype), questions)?,
-            None => Verdict::Refused(Refusal::structure("the catalogue has no polars.col")),
+            None => Verdict::Refused(Refusal::structure(
+                "the catalogue has no entry `polars.col`",
+            )),
         },
         other => offer_input(&inside, dtype, other, questions)?,
     };

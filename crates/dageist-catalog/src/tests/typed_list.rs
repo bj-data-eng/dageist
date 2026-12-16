@@ -178,12 +178,12 @@ fn the_words_of_an_element_no_dtype_reads_are_pythons_only_where_python_says_the
     // to a length of time it says nothing but a null, which the engine does not repeat as its own.
     assert_eq!(
         said(&[Float], Dtype::Date),
-        "a number with a fraction given as an element of `List(Date)`"
+        "a float given as an element of `List(Date)`"
     );
     let duration = Dtype::Duration(dageist_engine_contract::TimeUnit::Microseconds);
     assert_eq!(
         said(&[Float], duration.clone()),
-        "a number with a fraction given as an element of `List(Duration(us))`"
+        "a float given as an element of `List(Duration(us))`"
     );
     assert_eq!(
         said(&[Text], duration),
@@ -193,14 +193,14 @@ fn the_words_of_an_element_no_dtype_reads_are_pythons_only_where_python_says_the
     // element that is not of the kind of the first.
     assert_eq!(
         said(&[Whole, Text], Dtype::Time),
-        "a text given as an element of `List(Time)`"
+        "a string given as an element of `List(Time)`"
     );
     assert_eq!(
         said(&[Text, Whole], Dtype::Date),
-        "a whole number given as an element of `List(Date)`"
+        "an integer given as an element of `List(Date)`"
     );
     assert_eq!(
         said(&[Null, Text, Flag], Dtype::Date),
-        "a flag given as an element of `List(Date)`"
+        "a Boolean given as an element of `List(Date)`"
     );
 }

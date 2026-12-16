@@ -600,9 +600,9 @@ fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_ch
         json!({ "kind": "takesNoChain", "entry": "polars.col" })
     );
     assert_eq!(
-        answer["message"]
-            .as_str()
-            .map(|text| text.ends_with("polars.col takes no expression to hold a chain")),
+        answer["message"].as_str().map(
+            |text| text.ends_with("`polars.col` takes no expression to pass the expression to")
+        ),
         Some(true),
         "{answer}"
     );
@@ -764,7 +764,7 @@ fn an_edit_the_engine_refuses_is_answered_with_its_place_and_its_kind_and_change
     assert_eq!(answer["problem"], json!({ "kind": "noStep", "steps": 2 }));
     assert_eq!(
         answer["message"],
-        "step \"nowhere\": there is no such step: the document has 2"
+        "step \"nowhere\": no step at the index given: the step document has 2 steps"
     );
     // A place that is out of date names the step that is there.
     let answer = edit(
@@ -1141,7 +1141,7 @@ fn the_calls_after_group_by_are_edited_by_their_places_in_the_step() {
     assert!(
         refused["message"]
             .as_str()
-            .is_some_and(|words| words.contains("needs a call that finishes it")),
+            .is_some_and(|words| words.contains("finish `group_by` with `agg`")),
         "{refused}"
     );
 }

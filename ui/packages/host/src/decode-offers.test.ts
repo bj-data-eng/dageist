@@ -91,7 +91,7 @@ describe('the functions that may hold an expression', () => {
     // A column is picked by its name, so it holds no expression.
     expect(entries.find((entry) => entry.entry === 'polars.col')?.verdict).toMatchObject({
       kind: 'refused',
-      refusal: { reason: 'polars.col takes no expression to put a chain in' },
+      refusal: { reason: '`polars.col` takes no expression to pass the expression to' },
     });
   });
 

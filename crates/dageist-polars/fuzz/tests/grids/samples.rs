@@ -944,7 +944,7 @@ const POPULATION: &str = "cannot take a larger sample than the total population"
 const COUNT_WORDS: [&str; 3] = [
     "rule values-meet-in-count",
     "rule window-input-is-not-counted",
-    "which is neither one value nor the table's rows, may not end an expression in",
+    "neither 1 nor the height of the table, cannot end in",
 ];
 
 /// The patterns of the cells of one grid that give no replacement, from a pattern that names the
@@ -1148,9 +1148,9 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
              know what a sample of one follows, where Polars takes the call (#237)",
     )
     .saying_one_of(&[
-        "the dtype before Expr.first is not known",
-        "the dtype before Expr.head is not known",
-        "the dtype before Expr.sample is not known",
+        "the dtype of the expression before `Expr.first` is not known",
+        "the dtype of the expression before `Expr.head` is not known",
+        "the dtype of the expression before `Expr.sample` is not known",
     ])]);
     known
 }

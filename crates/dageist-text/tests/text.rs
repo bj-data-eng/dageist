@@ -283,25 +283,25 @@ fn an_argument_the_catalogue_refuses_is_refused_at_the_argument() {
         "lf.head(rows=5)",
         (1, 9, 13),
         |problem| matches!(problem, Problem::Refused(_)),
-        "there is no parameter rows",
+        "Unknown parameter `rows`",
     );
     refused(
         "lf.head(\"five\")",
         (1, 9, 15),
         |problem| matches!(problem, Problem::Refused(_)),
-        "n takes a whole number, not text",
+        "`n` takes an integer, not a string",
     );
     refused(
         "lf.with_columns(pl.col(\"a\").rank(method=\"middle\"))",
         (1, 41, 49),
         |problem| matches!(problem, Problem::Refused(_)),
-        "method has no choice \"middle\"",
+        "`method` has no option \"middle\"",
     );
     refused(
         "lf.sort(pl.col(\"a\"), descending=[True, 2])",
         (1, 40, 41),
         |problem| matches!(problem, Problem::Refused(_)),
-        "descending takes a flag",
+        "`descending` takes a Boolean",
     );
     refused(
         "lf.head(1, 2)",
@@ -933,27 +933,27 @@ fn a_list_of_anything_but_whole_numbers_given_to_gather_is_refused_at_the_item()
         (
             "lf.gather([0.5, 1])",
             15,
-            "indices takes a whole number, not a number",
+            "`indices` takes an integer, not a float",
         ),
         (
             "lf.gather([\"a\"])",
             15,
-            "indices takes a whole number, not text",
+            "`indices` takes an integer, not a string",
         ),
         (
             "lf.gather([True])",
             16,
-            "indices takes a whole number, not a flag",
+            "`indices` takes an integer, not a Boolean",
         ),
         (
             "lf.gather([[0]])",
             15,
-            "indices takes a whole number, not a list",
+            "`indices` takes an integer, not a list",
         ),
         (
             "lf.gather([None, 1])",
             16,
-            "indices takes a whole number, not a flag",
+            "`indices` takes an integer, not a Boolean",
         ),
     ] {
         refused(

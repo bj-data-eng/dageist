@@ -1136,7 +1136,7 @@ fn receivers_where(wanted: impl Fn(&Receiver) -> bool) -> Vec<String> {
 const COUNT_WORDS: [&str; 3] = [
     "rule values-meet-in-count",
     "rule window-input-is-not-counted",
-    "which is neither one value nor the table's rows, may not end an expression in",
+    "neither 1 nor the height of the table, cannot end in",
 ];
 
 /// What the walk says where a key that is wholly one value is refused by what refuses it when run.

@@ -370,8 +370,8 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "Then.otherwise",
-                needs: "then",
-                found: "when"
+                needs: "`then`",
+                found: "`when`"
             }
         ),
         "{refusal}"
@@ -385,8 +385,8 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "When.then",
-                needs: "when",
-                found: "then"
+                needs: "`when`",
+                found: "`then`"
             }
         ),
         "{refusal}"
@@ -400,7 +400,7 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "Then.when",
-                needs: "then",
+                needs: "`then`",
                 found: "an expression"
             }
         ),
@@ -415,8 +415,8 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "When.then",
-                needs: "when",
-                found: "chained when"
+                needs: "`when`",
+                found: "a chained `when`"
             }
         ),
         "{refusal}"
@@ -435,8 +435,8 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "Then.otherwise",
-                needs: "then",
-                found: "chained then"
+                needs: "`then`",
+                found: "a chained `then`"
             }
         ),
         "{refusal}"
@@ -452,8 +452,8 @@ fn an_expression_method_on_a_condition_that_has_no_then_is_refused() {
             refusal.cause(),
             Cause::OutOfOrder {
                 entry: "Expr.is_null",
-                needs: "then",
-                found: "when"
+                needs: "`then`",
+                found: "`when`"
             }
         ),
         "{refusal}"
@@ -865,7 +865,7 @@ fn a_repeated_argument_is_checked_for_kind_before_it_is_refused_as_repeated() {
                 parameter,
                 expected,
                 found,
-            }) if parameter.as_ref() == "named_exprs" && expected.as_ref() == "an expression" && found.as_ref() == "a whole number"
+            }) if parameter.as_ref() == "named_exprs" && expected.as_ref() == "an expression" && found.as_ref() == "an integer"
         ));
     };
     assert_wrong_kind(&refusal);
@@ -917,7 +917,7 @@ fn field_list_argument_refusals_keep_the_document_path() {
                     parameter: known,
                     expected,
                     found,
-                }) if expected.as_ref() == "a field name" && found.as_ref() == "a whole number" && known.as_ref() == name
+                }) if expected.as_ref() == "a `Struct` field name" && found.as_ref() == "an integer" && known.as_ref() == name
             ));
             assert_eq!(refusal.place().path(), [parameter(name), Segment::Item(0)]);
         }

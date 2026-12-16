@@ -543,7 +543,7 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
         // The engine words a duration it refuses with Polars' own reason after its own statement.
         Source::Rule(rule) if *rule == DURATION_RULE => {
             let said = probe
-                .split_once(" is not a duration: ")
+                .split_once(" is not a valid duration string: ")
                 .map_or(probe, |(_, said)| said);
             let said = said.split("\n\n").next().unwrap_or(said);
             !said.is_empty() && tables.ends_with(said)
@@ -569,12 +569,13 @@ const COUNT_MEETING_RULES: [&str; 2] = ["values-meet-in-count", "window-input-is
 
 /// How the tables word the reason of a chain whose count of values may not end an expression
 /// where the context takes only one value or the table's rows.
-const A_COUNT_THAT_MAY_NOT_END: &str = "a count of values that the data or the arguments decide";
+const A_COUNT_THAT_MAY_NOT_END: &str =
+    "An expression whose length the data or the arguments decide";
 
 /// Whether the tables' reason is that a count of values may not end an expression, where Polars
 /// refused it for the lengths that did not match.
 pub fn is_a_count_that_may_not_end(tables: &str) -> bool {
-    tables.contains(A_COUNT_THAT_MAY_NOT_END) && tables.contains("may not end an expression")
+    tables.contains(A_COUNT_THAT_MAY_NOT_END) && tables.contains("cannot end in")
 }
 
 /// Whether Polars refused for values of lengths that do not meet what they meet, in the words of
@@ -2927,12 +2928,12 @@ mod tests {
         assert!(same_reason(
             &duration,
             length,
-            "window_size is not a duration: `window_size` must be strictly positive"
+            "`window_size` is not a valid duration string: `window_size` must be strictly positive"
         ));
         assert!(!same_reason(
             &duration,
             length,
-            "window_size is not a duration: expected leading integer in the duration string, found 'x'"
+            "`window_size` is not a valid duration string: expected leading integer in the duration string, found 'x'"
         ));
         let key = Source::Rule("rolling-key-matches-the-values");
         assert!(same_reason(
@@ -4275,9 +4276,9 @@ mod tests {
 
     #[test]
     fn a_refusal_that_is_not_about_lengths_settles_no_count() {
-        let counted = "a count of values that the data or the arguments decide, which is neither \
-            one value nor the table's rows, may not end an expression in sort: lengths don't match: \
-            zip node received non-equal length inputs";
+        let counted = "An expression whose length the data or the arguments decide, neither 1 nor \
+            the height of the table, cannot end in `sort`: lengths don't match: zip node received \
+            non-equal length inputs";
         let rule = Source::Rule("values-meet-in-count");
         let window = Source::Rule("window-input-is-not-counted");
         for (source, tables) in [

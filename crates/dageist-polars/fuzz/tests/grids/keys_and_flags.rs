@@ -723,7 +723,7 @@ fn known() -> Vec<Known<Kind>> {
                  which is neither one value nor the table's rows, and refuses it beside other \
                  values: stricter by design (#232)",
             )
-            .saying_one_of(&["rule values-meet-in-count", "may not end an expression in"])
+            .saying_one_of(&["rule values-meet-in-count", "cannot end in"])
             .shared(),
         );
     }
@@ -740,7 +740,7 @@ fn known() -> Vec<Known<Kind>> {
         "rule pivot-aggregate-gives-one-value",
         "rule values-meet-in-count",
         "rule window-input-is-not-counted",
-        "may not end an expression in",
+        "cannot end in",
     ])
     .shared()]);
     known

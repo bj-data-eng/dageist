@@ -2621,7 +2621,7 @@ fn known_no_class() -> Vec<Known<Kind>> {
             "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what a \
              cast of one to a dtype gives, where Polars allows the casts it can make of them (#237)",
         )
-        .saying("the dtype before Expr.cast is not known"),
+        .saying("the dtype of the expression before `Expr.cast` is not known"),
     ]
 }
 
@@ -2650,7 +2650,7 @@ fn plans_a_binary(pattern: Pattern) -> Known<Kind> {
 
 /// The words of what the walk cannot tell where the columns of an unpivot meet a whole number and a
 /// decimal.
-const MEET_NOT_KNOWN: &str = "the dtype that two columns of an unpivot meet in is not known";
+const MEET_NOT_KNOWN: &str = "the supertype of the two columns `unpivot` combines is not known";
 
 /// The labels of the world's columns whose dtype `keep` takes.
 fn labels_of(keep: fn(&DataType) -> bool) -> Vec<String> {

@@ -1177,7 +1177,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
         )
         .saying_one_of(&[
             "rule values-meet-in-count",
-            "which is neither one value nor the table's rows, may not end an expression in",
+            "neither 1 nor the height of the table, cannot end in",
         ]),
     ];
     known.extend(known_default_beside_one_value());

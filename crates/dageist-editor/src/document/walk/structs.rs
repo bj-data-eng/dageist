@@ -181,7 +181,7 @@ impl Walker<'_> {
             .collect();
         if classes.len() > 2 && classes.iter().any(|class| *class != classes[0]) {
             return Some(
-                "what three expressions or more of different classes meet in is not known",
+                "the supertype of three or more expressions of different dtypes is not known",
             );
         }
         let widths: Vec<Option<usize>> = arguments
@@ -195,7 +195,7 @@ impl Walker<'_> {
                 .iter()
                 .all(|width| width.is_some() && *width == widths[0])
         {
-            return Some("the width that arrays of other widths meet at is not known");
+            return Some("the width of the supertype of `Array`s of different widths is not known");
         }
         let fields: Vec<Option<Fields>> = arguments
             .iter()
@@ -207,7 +207,9 @@ impl Walker<'_> {
                 .iter()
                 .all(|held| held.is_some() && *held == fields[0])
         {
-            return Some("the fields that structs of other fields meet at are not known");
+            return Some(
+                "the fields of the supertype of `Struct`s with different fields are not known",
+            );
         }
         None
     }

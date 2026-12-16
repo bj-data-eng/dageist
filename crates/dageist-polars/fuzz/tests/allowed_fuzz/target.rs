@@ -514,7 +514,7 @@ fn is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
     let Some((place, said)) = why.split_once(": ") else {
         return false;
     };
-    said.starts_with("whether it may end is not known")
+    said.starts_with("whether the expression may end in its context is not known")
         && refused
             .strip_prefix(place)
             .is_some_and(|inside| inside.starts_with(", "))
@@ -666,13 +666,13 @@ fn refused_for_the_same_reason(refused: &Refused, refusal: &Refusal) -> bool {
         // The engine words a duration it refuses with Polars' own reason after its own statement.
         // Polars says which of the two dtypes it cut, which is the one it holds the moments as.
         Source::Rule(rule) if *rule == DURATION_RULE => {
-            let said = said_after(&refusal.reason, " is not a duration: ");
+            let said = said_after(&refusal.reason, " is not a valid duration string: ");
             let alike = |text: &str| text.replace("a Datetime", "a Date");
             alike(tables).ends_with(&alike(said))
         }
         // The engine words a time zone it refuses with Polars' own reason after its own statement.
         Source::Rule(rule) if *rule == TIME_ZONE_RULE => {
-            tables.ends_with(said_after(&refusal.reason, " is not a time zone: "))
+            tables.ends_with(said_after(&refusal.reason, " is not a valid time zone: "))
         }
         Source::Rule(rule) => match polars_words(rule) {
             [] => same_reason(&refused.source, tables, &refusal.reason),
@@ -1966,7 +1966,7 @@ mod tests {
 
     #[test]
     fn a_refusal_inside_an_expression_the_tables_could_not_end_explains_a_prefix_and_no_other() {
-        let why = "step \"s\", exprs item 1: whether it may end is not known: the dtype that the arguments decide is not known";
+        let why = "step \"s\", exprs item 1: whether the expression may end in its context is not known: the dtype the arguments decide is not known";
         assert!(
             is_inside_an_expression_that_may_not_end_for_all_the_tables_know(
                 why,

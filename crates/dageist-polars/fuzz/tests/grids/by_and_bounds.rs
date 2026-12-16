@@ -954,7 +954,7 @@ fn known() -> Vec<Known<Kind>> {
             )
             .saying_one_of(&[
                 "rule values-meet-in-count",
-                "which is neither one value nor the table's rows, may not end an expression in",
+                "neither 1 nor the height of the table, cannot end in",
             ]),
             // A key that is wholly one value is taken whole by Polars and not evaluated.
             Known::new(
@@ -1109,7 +1109,7 @@ fn known() -> Vec<Known<Kind>> {
                  the supertype of the two, which Polars gives a dtype and the walk leaves not \
                  known, as it leaves the dtype of such a number beside another operand (#227)",
             )
-            .saying("the dtype before Expr.fill_null is not known"),
+            .saying("the dtype of the expression before `Expr.fill_null` is not known"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().is("dtype", "as its own dtype").one_of(
@@ -1124,7 +1124,7 @@ fn known() -> Vec<Known<Kind>> {
                  value along or a cast to a dtype other than its own, as the tables read a literal \
                  as a column of its dtype and not as the one value it is (#258)",
             )
-            .saying("the dtype before"),
+            .saying("the dtype of the expression before"),
             Known::new(
                 Kind::DtypeDiffers,
                 Pattern::new()

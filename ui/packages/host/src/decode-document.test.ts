@@ -160,7 +160,7 @@ describe('what the host answers for a list of edits the engine refused at one of
       index: 1,
       place: { stepIndex: 7, stepId: 'nowhere', path: [] },
       problem: { kind: 'noStep', steps: 3 },
-      message: 'step "nowhere": there is no such step: the document has 3',
+      message: 'step "nowhere": no step at the index given: the step document has 3 steps',
     });
   });
 

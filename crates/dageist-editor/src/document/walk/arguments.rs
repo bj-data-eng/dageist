@@ -296,8 +296,8 @@ impl Walker<'_> {
         };
         match self.read_against() {
             Some(schema) if schema.get(name).is_some() => {}
-            Some(_) => self.blind(format!("the table has no column called {name:?}")),
-            None => self.blind("the other table's columns are not known"),
+            Some(_) => self.blind(format!("the table has no column {name:?}")),
+            None => self.blind("the schema of the other table is not known"),
         }
     }
 

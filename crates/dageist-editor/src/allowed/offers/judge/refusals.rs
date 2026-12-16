@@ -21,44 +21,52 @@ pub(super) fn by_structure(entry: &'static Entry, place: &OfferPlace) -> Option<
     // Whether the entry can follow what the expression has.
     match (entry.applies(), place.after) {
         (Applies::Frame, _) => {
-            return Some(Refusal::structure(
-                "a step stands in the list of steps, not in an expression",
-            ));
+            return Some(Refusal::structure(format!(
+                "`{id}` is a step, not a method of an expression"
+            )));
         }
         (Applies::Grouped, _) => {
-            return Some(Refusal::structure(
-                "a call of a group by follows the call that groups, not an expression",
-            ));
+            return Some(Refusal::structure(format!(
+                "`{id}` follows `group_by`, not an expression"
+            )));
         }
         (Applies::Expression, After::Value { .. }) => {}
         (Applies::Expression, After::Start) => {
-            return Some(Refusal::structure(
-                "a method needs the value it applies to before it",
-            ));
+            return Some(Refusal::structure(format!(
+                "`{id}` is a method: write an expression before it"
+            )));
         }
         (Applies::Expression, After::Condition(state)) => {
+            // After `when` only `then` may come next; after `then`, a further `when` or the
+            // `otherwise` that finishes the condition.
+            let next = match state {
+                ConditionState::When | ConditionState::ChainedWhen => "write `then` first",
+                ConditionState::Then | ConditionState::ChainedThen => {
+                    "continue with `when`, or finish the condition with `otherwise`"
+                }
+            };
             return Some(Refusal::structure(format!(
-                "a method cannot follow a condition that is at its {}; continue or end the condition first",
+                "`{id}` cannot follow {}: {next}",
                 state.name()
             )));
         }
         (Applies::Function, After::Start) => {}
         (Applies::Function, _) => {
-            return Some(Refusal::structure(
-                "an expression starts here only once: a start cannot follow a value",
-            ));
+            return Some(Refusal::structure(format!(
+                "`{id}` starts an expression and cannot follow one"
+            )));
         }
         (Applies::Condition, after) => match (ConditionState::needed_by(id), after) {
             (None, After::Start) => {}
             (None, _) => {
-                return Some(Refusal::structure(
-                    "`polars.when` starts an expression and follows nothing",
-                ));
+                return Some(Refusal::structure(format!(
+                    "`{id}` starts an expression and cannot follow one"
+                )));
             }
             (Some(needed), After::Condition(state)) if needed == state => {}
             (Some(needed), _) => {
                 return Some(Refusal::structure(format!(
-                    "this continues a condition that is at its {}",
+                    "`{id}` can only follow {}",
                     needed.name()
                 )));
             }

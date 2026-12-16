@@ -71,9 +71,7 @@ fn a_chain_that_stops_before_a_finishing_call_is_refused_with_the_reason() {
     for then in [vec![], vec![having()]] {
         let refusal = refused(vec![grouping("g", json!({ "by": by_k() }), then)]);
         assert!(
-            refusal
-                .to_string()
-                .contains("needs a call that finishes it"),
+            refusal.to_string().contains("finish `group_by` with `agg`"),
             "{refusal}"
         );
     }
@@ -87,17 +85,17 @@ fn a_chain_that_stops_before_a_finishing_call_is_refused_with_the_reason() {
 #[test]
 fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_place() {
     let cases: [(Vec<Value>, usize, &str); 4] = [
-        (vec![len(), len()], 1, "a finished grouping"),
-        (vec![len(), having()], 1, "a finished grouping"),
+        (vec![len(), len()], 1, "a finished `group_by`"),
+        (vec![len(), having()], 1, "a finished `group_by`"),
         (
             vec![having(), having(), len()],
             1,
-            "a group by with its having",
+            "`group_by` with `having`",
         ),
         (
             vec![having(), len(), finish("LazyGroupBy.sum", json!({}))],
             2,
-            "a finished grouping",
+            "a finished `group_by`",
         ),
     ];
     for (then, at, found) in cases {
@@ -105,7 +103,7 @@ fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_place() {
         assert_eq!(refusal.place(), &place_of("g", vec![Segment::Link(at)]));
         let words = refusal.to_string();
         assert!(words.contains(found), "{words}");
-        assert!(words.contains("needs a"), "{words}");
+        assert!(words.contains("must follow"), "{words}");
     }
 }
 
@@ -120,7 +118,7 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
     let refusal = refused(vec![sorted]);
     assert_eq!(refusal.place(), &place_of("s", vec![Segment::Link(0)]));
     assert!(
-        refusal.to_string().contains("a step that does not group"),
+        refusal.to_string().contains("a step without `group_by`"),
         "{refusal}"
     );
     // A method of an expression is no call of a group by.

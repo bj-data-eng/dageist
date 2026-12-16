@@ -1226,7 +1226,7 @@ fn known() -> Vec<Known<Kind>> {
             )
             .saying_one_of(&[
                 "rule values-meet-in-count",
-                "which is neither one value nor the table's rows, may not end an expression in",
+                "neither 1 nor the height of the table, cannot end in",
             ]),
         ]
         .map(Known::shared),
@@ -1410,7 +1410,7 @@ fn known_bases() -> Vec<Known<Kind>> {
             "a base typed as a number without a dtype adapts to what it meets, and the walk \
                  leaves its dtype not known beside a text, and does not read it as a base (#227)",
         )
-        .saying("the dtype of an argument of Expr.str.to_integer is not known"),
+        .saying("the dtype of an argument of `Expr.str.to_integer` is not known"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()

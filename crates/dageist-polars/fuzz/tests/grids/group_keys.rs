@@ -994,7 +994,7 @@ fn known() -> Vec<Known<Kind>> {
          takes a struct of values that are one value or of a count that a finish other than the count \
          of the groups gives something to read",
     )
-    .saying("the tables hold nothing for polars.struct"),
+    .saying("`polars.struct` is not supported"),
     ];
     known.extend(known_values_polars_does_not_write());
     known.push(

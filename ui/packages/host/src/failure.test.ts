@@ -83,7 +83,7 @@ it('decodes an engineOutOfMemory failure with its original message', () => {
 it('decodes an enginePanicked failure with its original message', () => {
   const failure = {
     kind: 'enginePanicked',
-    message: 'running the document: Polars panicked: cannot get ref Float64 from Boolean',
+    message: 'step document failed: Polars panicked: cannot get ref Float64 from Boolean',
   };
 
   expect(decodeFailure(failure)).toEqual(failure);

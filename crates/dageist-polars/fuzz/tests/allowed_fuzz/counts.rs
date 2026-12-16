@@ -676,7 +676,7 @@ mod tests {
                     .then(Segment::Parameter("exprs".to_owned()))
                     .then(Segment::Item(0)),
                 stage: None,
-                reason: "it cannot end here: a count of values that the data or the arguments decide, which may not end an expression in select: lengths don't match".to_owned(),
+                reason: "it cannot end here: An expression whose length the data or the arguments decide, neither 1 nor the height of the table, cannot end in `select`: lengths don't match".to_owned(),
                 argument_unknown: false,
             };
             assert_eq!(settle(&case, &refused), None);

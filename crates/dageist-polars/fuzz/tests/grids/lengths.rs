@@ -907,7 +907,7 @@ fn known() -> Vec<Known<Kind>> {
                  not known beside another expression, where Polars reads it as a whole number of 32 \
                  bits and settles the pair (#227)",
             )
-            .saying("the dtype before"),
+            .saying("the dtype of the expression before"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().contains_one_of("count", [" as none"]),
@@ -958,7 +958,7 @@ fn known() -> Vec<Known<Kind>> {
                  which is neither one value nor the table's rows, where Polars allows the value that \
                  is true: stricter by design",
             )
-            .saying_one_of(&["rule values-meet-in-count", "may not end an expression"]),
+            .saying_one_of(&["rule values-meet-in-count", "cannot end in"]),
             Known::new(
                 Kind::PolarsPanicked,
                 Pattern::new()

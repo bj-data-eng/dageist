@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use dageist_catalog::KindName;
 use dageist_engine_contract::{EngineError, Refusal};
 
 use super::super::error::{Cause, DocumentRefusal, Place, Segment};
@@ -155,51 +156,73 @@ impl fmt::Display for EditProblem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoStep { steps } => {
-                write!(formatter, "there is no such step: the document has {steps}")
+                write!(
+                    formatter,
+                    "no step at the index given: the step document has {steps} steps"
+                )
             }
             Self::StepChanged { found } => write!(
                 formatter,
-                "the step there is {:?} now, so the place is out of date",
+                "the step at the index given is now {:?}: the location is out of date",
                 found.as_str()
             ),
-            Self::Nothing => formatter.write_str("there is nothing here"),
-            Self::DoesNotFit { found } => write!(formatter, "{found} has no such part"),
+            Self::Nothing => {
+                formatter.write_str("no argument, item or method is at the location given")
+            }
+            Self::DoesNotFit { found } => {
+                write!(formatter, "{found} has no part at the location given")
+            }
             Self::WrongPlace { needs, found } => {
-                write!(formatter, "this needs {needs}, not {found}")
+                write!(
+                    formatter,
+                    "the edit needs {needs} at the location, not {found}"
+                )
             }
             Self::NotPerItem => {
-                formatter.write_str("this parameter holds no value for each item of another")
+                formatter.write_str("the parameter does not take one value per item of another")
             }
             Self::NoDefault => {
-                formatter.write_str("this parameter has no default for the items it is not set for")
+                formatter.write_str("the parameter has no default for the items it is not set for")
             }
             Self::OutOfRange { index, len } => {
-                write!(formatter, "position {index} is past the {len} there are")
+                write!(formatter, "index {index} is out of bounds for length {len}")
             }
-            Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry {entry:?}"),
-            Self::NoStart { entry } => write!(formatter, "{entry} has no start as a step"),
+            Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry `{entry}`"),
+            Self::NoStart { entry } => write!(formatter, "`{entry}` cannot start a step"),
             Self::TakesNoChain { entry } => {
-                write!(formatter, "{entry} takes no expression to hold a chain")
+                write!(
+                    formatter,
+                    "`{entry}` takes no expression to pass the expression to"
+                )
             }
+            // Raised for an entry given to make a group, and for an item that is to be ungrouped
+            // or swapped: the words are true of both.
             Self::NotAGroup { entry: Some(entry) } => {
-                write!(formatter, "{entry} is no group of conditions")
+                write!(
+                    formatter,
+                    "a group of predicates is a `polars.any_horizontal` or \
+                     `polars.all_horizontal` call with no methods after it; the group given is \
+                     of `{entry}`"
+                )
             }
-            Self::NotAGroup { entry: None } => formatter
-                .write_str("an expression that starts with no call is no group of conditions"),
+            Self::NotAGroup { entry: None } => formatter.write_str(
+                "a group of predicates is a `polars.any_horizontal` or `polars.all_horizontal` \
+                 call with no methods after it; the item given is not a call",
+            ),
             Self::NotACondition { entry: Some(entry) } => {
                 write!(
                     formatter,
-                    "an expression that starts from {entry} is no condition"
+                    "an expression that starts with `{entry}` is not a `polars.when` condition"
                 )
             }
-            Self::NotACondition { entry: None } => {
-                formatter.write_str("an expression that starts with no call is no condition")
-            }
+            Self::NotACondition { entry: None } => formatter.write_str(
+                "an expression that starts with no function is not a `polars.when` condition",
+            ),
             Self::CannotAdd(refusal) => write!(formatter, "{}", refusal.reason()),
             Self::NeedsValue { parameter } => {
                 write!(
                     formatter,
-                    "{parameter} starts with nothing: it needs its value"
+                    "`{parameter}` has no starting value: set its argument"
                 )
             }
             Self::Refused(cause) => cause.fmt(formatter),
@@ -226,15 +249,15 @@ pub enum ValueKind {
     Expression,
     /// Names of input columns.
     Columns,
-    /// The name of a field of a struct.
+    /// The name of a field of a `Struct`.
     Field,
-    /// A whole number.
+    /// An integer.
     Integer,
-    /// A number.
+    /// A float.
     Float,
-    /// Text.
+    /// A string.
     String,
-    /// A flag.
+    /// A Boolean.
     Flag,
     /// One word of a closed set.
     Choice,
@@ -282,23 +305,24 @@ impl ValueKind {
 
     const fn words(self) -> &'static str {
         match self {
-            Self::Expression => "an expression",
-            Self::Columns => "column names",
-            Self::Field => "a field name",
-            Self::Integer => "a whole number",
-            Self::Float => "a number",
-            Self::String => "text",
-            Self::Flag => "a flag",
-            Self::Choice => "a choice",
-            Self::Dtype => "a dtype",
-            Self::Duration => "a duration",
-            Self::Pattern => "a pattern",
-            Self::TimeZone => "a time zone",
-            Self::Table => "a table",
-            Self::Path => "a path",
-            Self::Pairs => "pairs",
-            Self::List => "a list",
+            Self::Expression => KindName::Expression,
+            Self::Columns => KindName::ColumnNames,
+            Self::Field => KindName::FieldName,
+            Self::Integer => KindName::Integer,
+            Self::Float => KindName::Float,
+            Self::String => KindName::String,
+            Self::Flag => KindName::Boolean,
+            Self::Choice => KindName::Choice,
+            Self::Dtype => KindName::Dtype,
+            Self::Duration => KindName::DurationString,
+            Self::Pattern => KindName::RegularExpression,
+            Self::TimeZone => KindName::TimeZone,
+            Self::Table => KindName::Table,
+            Self::Path => KindName::Path,
+            Self::Pairs => KindName::Dict,
+            Self::List => KindName::List,
         }
+        .name()
     }
 }
 
@@ -351,14 +375,14 @@ impl fmt::Display for Thing {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Step => "a step",
-            Self::Call => "a call",
+            Self::Call => "a function or method",
             Self::Parameter => "a parameter",
             Self::Item => "an item of a list",
-            Self::Key => "the key of an entry",
-            Self::EntryValue => "the value of an entry",
-            Self::Start => "the start of an expression",
-            Self::Link => "a link of an expression",
-            Self::ExpressionWithoutCall => "an expression that starts with no call",
+            Self::Key => "a key of a dict",
+            Self::EntryValue => "a value of a dict",
+            Self::Start => "the function an expression starts with",
+            Self::Link => "a method of an expression",
+            Self::ExpressionWithoutCall => "an expression that starts with no function",
             Self::Value(kind) => kind.words(),
         })
     }
@@ -395,17 +419,17 @@ pub enum Wanted {
 impl fmt::Display for Wanted {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::Call => "a call",
+            Self::Call => "a function or method",
             Self::Argument => "an argument, or an item, key or value of one",
             Self::Parameter => "a parameter",
             Self::Item => "an item of a list",
-            Self::EntryPart => "the key or value of an entry",
-            Self::Link => "a link of an expression",
-            Self::GroupCall => "a call after group_by in a step that groups",
-            Self::Expression => "an expression",
-            Self::List => "a list",
-            Self::Pairs => "pairs",
-            Self::PartOfStep => "a part inside a step",
+            Self::EntryPart => "a key or value of a dict",
+            Self::Link => "a method of an expression",
+            Self::GroupCall => "a method after `group_by`",
+            Self::Expression => KindName::Expression.name(),
+            Self::List => KindName::List.name(),
+            Self::Pairs => KindName::Dict.name(),
+            Self::PartOfStep => "an argument or method of a step",
         })
     }
 }

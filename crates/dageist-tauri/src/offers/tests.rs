@@ -222,7 +222,7 @@ fn a_function_is_offered_to_hold_a_chain_as_polars_takes_a_value_of_what_the_cha
     assert_eq!(column["source"], json!({ "by": "structure" }));
     assert_eq!(
         column["reason"],
-        "polars.col takes no expression to put a chain in"
+        "`polars.col` takes no expression to pass the expression to"
     );
     for entry in counts["entries"].as_array().expect("entries") {
         let id = entry["entry"].as_str().expect("an id");
@@ -248,7 +248,7 @@ fn nothing_holds_a_chain_where_there_is_no_value_yet() {
         assert!(allowed(&answer).is_empty(), "{after}");
         assert_eq!(
             offered(&answer, "polars.coalesce")["verdict"]["refusal"]["reason"],
-            "there is no value yet to put in a function"
+            "no expression to pass to a function: write an expression first"
         );
     }
 }
@@ -891,7 +891,7 @@ fn a_typed_text_reads_as_the_slot_it_is_typed_into_takes_it() {
     );
     assert_eq!(
         read(value("integer"), "7.5")["readings"],
-        json!([{ "kind": "unread", "reason": "not a whole number" }])
+        json!([{ "kind": "unread", "reason": "not an integer" }])
     );
     // A number slot reads a whole number as a number with a fraction.
     assert_eq!(

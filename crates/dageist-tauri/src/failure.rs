@@ -86,8 +86,8 @@ impl ErrorView {
         }
     }
 
-    pub(crate) fn with_context(mut self, operation: &str) -> Self {
-        self.message = format!("{operation}: {}", self.message);
+    pub(crate) fn with_context(mut self, context: &str) -> Self {
+        self.message = format!("{context}: {}", self.message);
         self
     }
 }
@@ -126,7 +126,7 @@ impl From<RunError> for ErrorView {
             RunError::Planning(_) => ErrorKind::Failed,
             RunError::Engine(error) => engine_error_kind(error),
         };
-        Self::of(kind, format!("running the document: {error}"))
+        Self::of(kind, format!("step document failed: {error}"))
     }
 }
 
