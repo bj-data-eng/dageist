@@ -8,6 +8,7 @@ use crate::{self as catalog, DefaultValue, Entry, Kind};
 
 use super::context::Context;
 use super::dtype::{Representative, ResultDtype};
+use super::measuring_frame::without_the_measuring_frame;
 use super::rules;
 use super::table::{
     Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape,
@@ -26,7 +27,9 @@ fn count_statement(context: impl fmt::Display) -> String {
     format!("{COUNT_WORDS} `{context}`")
 }
 
-/// Reads a recorded refusal, recovering the rule identity where a rule wrote it.
+/// Reads a recorded refusal, recovering the rule identity where a rule wrote it. Polars' error
+/// loses what names the frame the tables were measured on: the names of its columns and series,
+/// the counts of its values and its sample values.
 #[must_use]
 pub fn recorded_refusal(reason: &Reason) -> Refusal {
     // A line of the tables that a rule wrote, because the tables never run what it refuses,
@@ -40,7 +43,10 @@ pub fn recorded_refusal(reason: &Reason) -> Refusal {
     {
         return rule_refusal_because(rule, &said);
     }
-    Refusal::backend(reason.stage, reason.text.clone())
+    Refusal::backend(
+        reason.stage,
+        without_the_measuring_frame(&reason.text).into_owned(),
+    )
 }
 
 /// Creates a refusal carrying the statement of a rule.
@@ -230,7 +236,11 @@ pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
     };
     Some(Refusal::backend(
         reason.stage,
-        format!("{}{AFTER_WORDS}{}", count_statement(context), reason.text),
+        format!(
+            "{}{AFTER_WORDS}{}",
+            count_statement(context),
+            without_the_measuring_frame(&reason.text)
+        ),
     ))
 }
 
@@ -1267,6 +1277,7 @@ pub fn refuse_a_call_the_tables_refuse_after_lists(
 mod tests {
     use dageist_engine_contract::Stage;
 
+    use super::super::measuring_frame_tests::assert_read_without_the_frame;
     use super::*;
 
     fn refused(text: &str) -> Outcome {
@@ -1423,7 +1434,13 @@ mod tests {
                 }
                 _ => {
                     seen.2 += 1;
-                    (None, None, Some(reason.text.clone()))
+                    // Polars' error alone, as it was recorded where it names nothing of the frame
+                    // the tables were measured on, and without what names it where it does.
+                    let (statement, detail, polars) = parts_of(&refusal);
+                    assert_eq!((&statement, &detail), (&None, &None), "{}", reason.text);
+                    let polars = polars.expect("Polars' error");
+                    assert_read_without_the_frame(&reason.text, &polars);
+                    (None, None, Some(polars))
                 }
             };
             assert_eq!(parts_of(&refusal), expected, "{}", reason.text);
@@ -1447,10 +1464,10 @@ mod tests {
                 "An expression whose length the data or the arguments decide, neither 1 nor the \
                  height of the table, cannot end in `{context}`"
             );
-            assert_eq!(
-                parts_of(&refusal),
-                (Some(statement.clone()), None, Some(reason.text.clone())),
-            );
+            let (said, detail, polars) = parts_of(&refusal);
+            assert_eq!((&said, &detail), (&Some(statement.clone()), &None));
+            let polars = polars.expect("Polars' error");
+            assert_read_without_the_frame(&reason.text, &polars);
             // Of a connected list, the words of the list come apart from the count's.
             assert_eq!(
                 parts_of(&refusal_of_a_connected_list(&refusal)),
@@ -1461,7 +1478,7 @@ mod tests {
                          not the height of the step's table"
                             .to_owned()
                     ),
-                    Some(reason.text.clone()),
+                    Some(polars),
                 ),
             );
         }

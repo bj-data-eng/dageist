@@ -1574,7 +1574,7 @@ fn known_null_predicates() -> Vec<Known<Kind>> {
             "Polars casts a typed null to Null; the tables reflect the refusal to cast non-null \
              values to Null (#228)",
         )
-        .saying_one_of(&["to `null` failed in column", "to Null not supported"]),
+        .saying_one_of(&["to `null` failed", "to Null not supported"]),
         Known::new(
             Kind::WalkRefusesOnly,
             null_cast().one_of(

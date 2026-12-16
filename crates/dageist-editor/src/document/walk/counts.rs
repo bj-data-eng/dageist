@@ -123,6 +123,7 @@ impl Walker<'_> {
                         refusal,
                         at_end: true,
                         argument_unknown: false,
+                        column: None,
                     });
                     return;
                 }

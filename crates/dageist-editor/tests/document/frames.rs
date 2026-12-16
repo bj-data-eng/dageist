@@ -536,6 +536,7 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
         refusal.place().to_string(),
         "step \"s\", dtypes entry 2 value"
     );
+    assert_eq!(refusal.column(), Some("d"));
     assert_eq!(
         refusal.refusal().source(),
         RefusalSource::Polars(Stage::Rows)
@@ -599,6 +600,75 @@ fn a_cast_of_one_dtype_is_judged_for_every_column() {
     // How strict the cast is does not change what the tables say of a conversion that is
     // never supported.
     assert!(cast("Boolean", Some(false)).refusal().is_some());
+}
+
+/// A string column cast to `Float64` is refused for the conversion in Polars' words, in either form of
+/// `dtypes`, with nothing of the frame the tables were measured on: no column `a`, no count of
+/// values and no sample values.
+#[test]
+fn a_string_column_cast_to_float64_is_refused_without_the_frame_the_tables_were_measured_on() {
+    let table = schema([("product_id", Dtype::Int64), ("product", Dtype::String)]);
+    let cast =
+        |dtypes: Value| walked_over(&one("LazyFrame.cast", json!({ "dtypes": dtypes })), &table);
+    for (dtypes, place) in [
+        (
+            pairs_of(&[("product_id", "Float64"), ("product", "Float64")]),
+            "step \"s\", dtypes entry 2 value",
+        ),
+        (json!({ "dtype": "Float64" }), "step \"s\", dtypes"),
+    ] {
+        let walk = cast(dtypes);
+        let refusal = walk.refusal().expect("a string is not cast to a float");
+        assert_eq!(refusal.place().to_string(), place);
+        assert_eq!(
+            refusal.refusal().source(),
+            RefusalSource::Polars(Stage::Rows)
+        );
+        assert_eq!(
+            refusal.refusal().reason(),
+            "conversion from `str` to `f64` failed"
+        );
+        // The place holds no name of the column in the form of one dtype, and several in a pair.
+        assert_eq!(refusal.column(), Some("product"));
+    }
+}
+
+/// A pair that names two columns is refused at the one of them that cannot be cast, and a `List`
+/// column is refused its cast in Polars' words of it, with nothing of the frame the tables were
+/// measured on.
+#[test]
+fn a_cast_that_names_two_columns_is_refused_for_the_second_and_a_list_in_polars_words() {
+    let table = schema([
+        ("product_id", Dtype::Int64),
+        ("product", Dtype::String),
+        ("tags", Dtype::List(Box::new(Dtype::Int64))),
+    ]);
+    let cast =
+        |dtypes: Value| walked_over(&one("LazyFrame.cast", json!({ "dtypes": dtypes })), &table);
+    let both =
+        json!({ "pairs": [[{ "columns": ["product_id", "product"] }, { "dtype": "Float64" }]] });
+    let walk = cast(both);
+    let refusal = walk.refusal().expect("a string is not cast to a float");
+    assert_eq!(
+        refusal.place().to_string(),
+        "step \"s\", dtypes entry 1 value"
+    );
+    assert_eq!(refusal.column(), Some("product"));
+    assert_eq!(
+        refusal.refusal().reason(),
+        "conversion from `str` to `f64` failed"
+    );
+    let walk = cast(pairs_of(&[("tags", "String")]));
+    let refusal = walk.refusal().expect("a list is not cast to a string");
+    assert_eq!(refusal.column(), Some("tags"));
+    assert_eq!(
+        refusal.refusal().source(),
+        RefusalSource::Polars(Stage::Rows)
+    );
+    assert_eq!(
+        refusal.refusal().reason(),
+        "cannot cast List type (inner: 'Int64', to: 'String')"
+    );
 }
 
 /// A column that is no list or array is refused by the rule, at the parameter that names it.

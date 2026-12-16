@@ -423,6 +423,7 @@ pub fn dageist_catalog::allowed::typed_list_dtype(elements: &[dageist_catalog::a
 pub fn dageist_catalog::allowed::unknown_dtype() -> dageist_engine_contract::types::Dtype
 pub fn dageist_catalog::allowed::unpivot_opaque_meeting(held: &dageist_engine_contract::types::Dtype, next: &dageist_engine_contract::types::Dtype) -> core::option::Option<core::result::Result<dageist_engine_contract::types::Dtype, (dageist_engine_contract::refusal::Rule, alloc::string::String)>>
 pub fn dageist_catalog::allowed::width_of_an_array_cut(entry: &str, constants: &[(&str, dageist_catalog::call::Constant)], width: usize) -> core::option::Option<usize>
+pub fn dageist_catalog::allowed::without_the_measuring_frame(error: &str) -> alloc::borrow::Cow<'_, str>
 pub mod dageist_catalog::call
 pub enum dageist_catalog::call::CallPosition
 pub dageist_catalog::call::CallPosition::Grouped

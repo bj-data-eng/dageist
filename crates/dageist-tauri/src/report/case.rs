@@ -15,10 +15,14 @@
 //! else and its items, such as the `name` of a `polars.col` or the column name a pair gives, and
 //! any other location that holds no expression, such as an option of a method, are named by their
 //! parameter. A location at the step itself, or one the document does not hold, has no case.
+//!
+//! The case of a refusal the walk found for a column its location does not name is that column,
+//! with its dtype in the table the step receives: the column a Cast columns step casts, whether
+//! the step casts the columns of its pairs or every column to one dtype.
 
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_editor::allowed::After;
-use dageist_editor::document::{Document, Step, StepReport};
+use dageist_editor::document::{Document, Step, StepReport, WalkRefusal};
 use dageist_engine_contract::{
     Call, ColumnDescription, Expression, Place, Resolution, Segment, Start, Value,
 };
@@ -137,6 +141,17 @@ pub(crate) fn case_of(
     at_end: bool,
 ) -> Option<CaseView> {
     let (held, inside, parameter) = follow(document, place)?;
+    // A column the walk refused the step for, where the place holds no name of it: the column a
+    // Cast columns step casts, which one dtype for every column and a pair of several columns
+    // do not tell by where they stand.
+    if let Some(applied) = step
+        .walk()
+        .refusal()
+        .filter(|found| found.place() == place)
+        .and_then(WalkRefusal::column)
+    {
+        return Some(column(applied, received));
+    }
     // An argument of the step's own call, or an item of one, read against the table the step
     // receives; not, say, the `name` of a `polars.col` in an expression read against another table.
     let own = matches!(
@@ -252,7 +267,9 @@ fn dtype_after(step: &StepReport, place: &Place, methods: usize) -> Option<Strin
 mod tests {
     use dageist_editor::document::Report;
     use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId, TimeZonePolicy};
-    use polars::prelude::{Column, DataFrame, IntoLazy};
+    use polars::prelude::{
+        Column, DataFrame, IntoLazy, IntoSeries, ListChunked, NamedFrom, Series,
+    };
     use serde_json::{Value as Json, json};
 
     use super::*;
@@ -307,9 +324,6 @@ mod tests {
     /// What running `document` reports, on a table of an integer column `amount` and a string
     /// column `name`.
     fn report(document: &Document) -> Report {
-        let request = RequestContext::within(std::time::Duration::from_secs(60));
-        let engine = crate::test_support::fixture_engine();
-        let context = EngineContext::new(engine.as_ref(), &request);
         let table = DataFrame::new(
             2,
             vec![
@@ -318,6 +332,14 @@ mod tests {
             ],
         )
         .expect("columns of one length");
+        report_on(document, table)
+    }
+
+    /// What running `document` reports, on `table`.
+    fn report_on(document: &Document, table: DataFrame) -> Report {
+        let request = RequestContext::within(std::time::Duration::from_secs(60));
+        let engine = crate::test_support::fixture_engine();
+        let context = EngineContext::new(engine.as_ref(), &request);
         let frame = engine.frame_from_lazy(table.lazy());
         document
             .run_frame(&Inputs::new(), &frame, context)
@@ -333,8 +355,14 @@ mod tests {
     /// The case of the refused step `index` of `document`, and of the walk's refusal, as the view
     /// receives them.
     fn cases_of_step(document: &Document, index: usize) -> (Json, Json) {
-        let run = serde_json::to_value(RunView::of_report(&report(document), document))
-            .expect("a view serializes");
+        cases_of_report(document, &report(document), index)
+    }
+
+    /// The case of the refused step `index` of `document`, and of the walk's refusal, as the view
+    /// receives them, from what running it on a table reported.
+    fn cases_of_report(document: &Document, report: &Report, index: usize) -> (Json, Json) {
+        let run =
+            serde_json::to_value(RunView::of_report(report, document)).expect("a view serializes");
         let step = &run["steps"][index];
         assert_eq!(step["outcome"]["status"], "refused", "{step}");
         (
@@ -610,6 +638,90 @@ mod tests {
                 text: "pl.col(\"amount\").abs().sqrt()".to_owned(),
                 dtype: Some("Float64".to_owned())
             })
+        );
+    }
+
+    /// A table of an integer column `product_id` and a string column `product`.
+    fn products() -> DataFrame {
+        DataFrame::new(
+            2,
+            vec![
+                Column::new("product_id".into(), [1_i64, 2]),
+                Column::new("product".into(), ["Desk", "Chair"]),
+            ],
+        )
+        .expect("columns of one length")
+    }
+
+    /// A table of one column `tags` of lists of integers.
+    fn tags() -> DataFrame {
+        let lists = ListChunked::from_iter([
+            Some(Series::new("".into(), [1_i64, 2])),
+            Some(Series::new("".into(), [3_i64])),
+        ]);
+        DataFrame::new(2, vec![lists.into_series().with_name("tags".into()).into()])
+            .expect("a column of two rows")
+    }
+
+    /// A step that casts the columns as `dtypes`, written as a document's JSON holds them.
+    fn casts(dtypes: &Json) -> Json {
+        json!({ "id": "casts", "call": { "entry": "LazyFrame.cast", "arguments": {
+            "dtypes": dtypes
+        } } })
+    }
+
+    /// The case of the refused step of the cast `dtypes` of `products`, and of the walk's refusal.
+    fn cast_cases(dtypes: &Json) -> (Json, Json) {
+        let refused = document(&casts(dtypes));
+        cases_of_report(&refused, &report_on(&refused, products()), 0)
+    }
+
+    #[test]
+    fn a_cast_of_pairs_refused_for_one_column_is_the_case_with_that_column_and_its_dtype() {
+        // `product` is a string, which `Float64` refuses; `product_id` before it is cast.
+        let expected = json!({ "text": "product", "dtype": "String" });
+        assert_eq!(
+            cast_cases(&json!({ "pairs": [
+                [{ "columns": ["product_id"] }, { "dtype": "Float64" }],
+                [{ "columns": ["product"] }, { "dtype": "Float64" }],
+            ] })),
+            (expected.clone(), expected)
+        );
+    }
+
+    #[test]
+    fn a_cast_of_a_pair_that_names_two_columns_is_the_case_with_the_second_that_is_refused() {
+        // The pair names `product_id` and `product`; the first is cast and the second is a string.
+        let expected = json!({ "text": "product", "dtype": "String" });
+        assert_eq!(
+            cast_cases(&json!({ "pairs": [
+                [{ "columns": ["product_id", "product"] }, { "dtype": "Float64" }],
+            ] })),
+            (expected.clone(), expected)
+        );
+    }
+
+    #[test]
+    fn a_cast_of_a_list_column_is_the_case_with_that_column_and_its_list_dtype() {
+        // The tables refuse a `List` of integers cast to a string, as `cannot cast List type`.
+        let refused = document(&casts(&json!({ "pairs": [
+            [{ "columns": ["tags"] }, { "dtype": "String" }],
+        ] })));
+        let ran = report_on(&refused, tags());
+        let expected = json!({ "text": "tags", "dtype": "List(Int64)" });
+        assert_eq!(
+            cases_of_report(&refused, &ran, 0),
+            (expected.clone(), expected)
+        );
+    }
+
+    #[test]
+    fn a_cast_of_one_dtype_refused_for_one_column_is_the_case_with_that_column_and_its_dtype() {
+        // Every column is cast to `Float64`: `product_id` is, and `product` is a string.
+        let expected = json!({ "text": "product", "dtype": "String" });
+        assert_eq!(
+            cast_cases(&json!({ "dtype": "Float64" })),
+            (expected.clone(), expected)
         );
     }
 }

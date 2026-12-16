@@ -81,7 +81,7 @@
 //! when Polars allows it, refuses it for another reason, or refuses it at another call; one that a
 //! control meets too is not the mismatch's.
 
-use dageist_catalog::allowed::Representative;
+use dageist_catalog::allowed::{Representative, without_the_measuring_frame};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
 use dageist_engine_contract::{Call, Expression, Place, Segment, Start, StepId, Value};
@@ -493,6 +493,14 @@ pub fn same_reason(source: &Source, tables: &str, probe: &str) -> bool {
         // What the target says of a schema is no objection of Polars, so it is
         // neither the tables' reason nor one that a probe can be refused for.
         Source::Polars => {
+            // The tables' reason is read without the names, counts and values of the frame they
+            // were measured on, and Polars' own words of the probe, given on a frame of the same
+            // names, are read so as well: the objection is the same where what is left of it is.
+            let (tables, probe) = (
+                without_the_measuring_frame(tables),
+                without_the_measuring_frame(probe),
+            );
+            let (tables, probe) = (tables.as_ref(), probe.as_ref());
             (!is_the_targets_own(tables)
                 && !is_the_targets_own(probe)
                 && !objection(tables).is_empty()
@@ -2621,6 +2629,35 @@ mod tests {
             found.reason
         );
         assert!(found.probe.contains("Expr.or_"), "{}", found.probe);
+    }
+
+    #[test]
+    fn a_reason_is_matched_by_the_words_of_polars_that_name_the_frame_the_tables_were_measured_on()
+    {
+        // The tables' reason ends before the series or the column, and Polars' own words of the
+        // probe name them: the objection is the same, and another call's is not.
+        for (tables, probe) in [
+            (
+                "invalid series dtype: expected `String`, got `f64`",
+                "invalid series dtype: expected `String`, got `f64` for series with name `f`",
+            ),
+            (
+                "conversion from `str` to `i8` failed",
+                "conversion from `str` to `i8` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]",
+            ),
+        ] {
+            assert!(same_reason(&Source::Polars, tables, probe), "{probe}");
+            assert!(!same_reason(
+                &Source::Polars,
+                tables,
+                "casting from Date to Boolean not supported"
+            ));
+        }
+        assert!(!same_reason(
+            &Source::Polars,
+            "conversion from `str` to `i8` failed",
+            "invalid series dtype: expected `String`, got `f64` for series with name `f`"
+        ));
     }
 
     #[test]

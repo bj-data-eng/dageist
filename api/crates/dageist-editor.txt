@@ -634,6 +634,7 @@ pub struct dageist_editor::document::WalkRefusal
 impl dageist_editor::document::WalkRefusal
 pub const fn dageist_editor::document::WalkRefusal::argument_unknown(&self) -> bool
 pub const fn dageist_editor::document::WalkRefusal::at_end(&self) -> bool
+pub fn dageist_editor::document::WalkRefusal::column(&self) -> core::option::Option<&str>
 pub const fn dageist_editor::document::WalkRefusal::place(&self) -> &dageist_engine_contract::location::Place
 pub const fn dageist_editor::document::WalkRefusal::refusal(&self) -> &dageist_engine_contract::refusal::Refusal
 pub struct dageist_editor::document::WalkedExpression

@@ -42,6 +42,10 @@ const RULES: &[(&str, &[u8])] = &[
         "allowed/eligibility.rs",
         include_bytes!("allowed/eligibility.rs"),
     ),
+    (
+        "allowed/measuring_frame.rs",
+        include_bytes!("allowed/measuring_frame.rs"),
+    ),
     ("allowed/rules.rs", include_bytes!("allowed/rules.rs")),
     (
         "allowed/typed_list.rs",
@@ -111,6 +115,10 @@ mod tests {
         ),
         (
             "allowed/ownership_nested_tests.rs",
+            "Tests of the rules; they define nothing the engine and the editor agree on.",
+        ),
+        (
+            "allowed/measuring_frame_tests.rs",
             "Tests of the rules; they define nothing the engine and the editor agree on.",
         ),
         (

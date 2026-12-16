@@ -6,6 +6,7 @@ mod context;
 mod count;
 mod dtype;
 mod eligibility;
+mod measuring_frame;
 mod rules;
 pub mod table;
 #[cfg(test)]
@@ -35,6 +36,7 @@ pub use eligibility::{
     rule_forbids_a_range_that_cannot_be_made, rule_forbids_a_receiver,
     rule_forbids_a_repeated_pair_of_key_names, rule_refusal, rule_refusal_because,
 };
+pub use measuring_frame::without_the_measuring_frame;
 pub use rules::{
     FillGiven, Opaque, ReinterpretGiven, SampleGiven, ShiftFill, Shifted, TypedTexts,
     boolean_needed, clause_quotes_polars, forbids, forbids_a_folded_function_in_a_key,
@@ -51,5 +53,7 @@ pub use rules::{
 pub use table::{Outcome, Produces, Reason, Shape, dtype_name, unknown_dtype};
 pub use typed_list::{ListElement, typed_list_dtype};
 
+#[cfg(test)]
+mod measuring_frame_tests;
 #[cfg(test)]
 mod ownership_nested_tests;
