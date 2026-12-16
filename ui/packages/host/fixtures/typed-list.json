@@ -50,7 +50,7 @@
               "by": "rule",
               "rule": "is-in-takes-a-list"
             },
-            "reason": "`other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal.: `other` `String`, a form deprecated in pola-rs/polars#22149",
+            "reason": "`other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal. `other` `String`, a form deprecated in pola-rs/polars#22149",
             "statement": "`other` of `is_in` must be a `List` or `Array` one level deeper than the expression. Implode it, or give a list literal.",
             "detail": "`other` `String`, a form deprecated in pola-rs/polars#22149",
             "polars": null
