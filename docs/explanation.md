@@ -1195,8 +1195,8 @@ one value. An operation of a column and a connected list is refused for the same
 many values by chance: the editor is strict, and a list that is as long as the rows is not told apart from one that
 is not.
 
-The words of such a refusal begin by saying that a connected list is the values of another table, a count of its
-own and not this table's rows. They are said where the refusal is about counts: the count a place refuses, and the
+The words of such a refusal begin by saying that a connected list is a column of another table, of a length of its
+own and not the height of the step's table. They are said where the refusal is about counts: the count a place refuses, and the
 rules `values-meet-in-count`, `pivot-aggregate-gives-one-value` and `window-input-is-not-counted`. They are said
 where the list stands as the chain that is refused and where it is met with the rows, as an operand (`a + holidays`,
 `holidays.add(a)`), a bound (`a.clip(lower_bound = holidays)`), the value of a condition or an item of a select. A
