@@ -46,7 +46,7 @@ use dageist_engine_contract::polars::DurationUse;
 pub struct EntryId(&'static str);
 
 impl EntryId {
-    /// The identifier as text.
+    /// The identifier as a string.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         self.0
@@ -60,31 +60,30 @@ pub enum Applies {
     /// its namespaces, such as `dt.offset_by`.
     Expression,
     /// A method of a lazy frame: a step of the list. It gives a lazy frame, or, as `group_by`
-    /// does, starts a chain of calls on a lazy group by that a [`Grouped`](Self::Grouped) call
-    /// finishes.
+    /// does, a lazy group by that a [`Grouped`](Self::Grouped) call finishes.
     Frame,
     /// A method of a lazy group by, which `group_by` gives: `having`, which filters its groups, and
-    /// the calls that finish the chain, `agg`, its shortcuts, `head` and `tail`. A step holds it as
-    /// a link after the call that starts the chain.
+    /// the calls that finish it, `agg`, its shortcuts, `head` and `tail`. A step holds it as a
+    /// call after the `group_by` that begins it.
     Grouped,
     /// A function that makes an expression from its arguments, such as `col`.
     Function,
-    /// A link of a `when-then-otherwise` expression: `when`, `then` or
-    /// `otherwise`. It starts, continues or ends the condition, and only
+    /// A call of a `when-then-otherwise` expression: `when`, `then` or
+    /// `otherwise`. It begins, continues or ends the condition, and only
     /// `otherwise` gives an expression.
     Condition,
 }
 
 impl Applies {
     /// Whether the entry is a call of a step of the list, as against what stands in an
-    /// expression: a method of a lazy frame, which starts a step, or of a lazy group by, which a
+    /// expression: a method of a lazy frame, which begins a step, or of a lazy group by, which a
     /// step that groups continues and finishes with.
     #[must_use]
     pub const fn is_of_a_step(self) -> bool {
         matches!(self, Self::Frame | Self::Grouped)
     }
 
-    /// Every kind of thing an entry applies to.
+    /// Everything an entry applies to.
     pub const ALL: [Self; 5] = [
         Self::Expression,
         Self::Frame,
@@ -102,7 +101,7 @@ pub enum Family {
     Steps,
     /// Values taken from other rows, and compared with them: `shift`, `first`, `last`, `diff`.
     Rows,
-    /// The values in another order, and their places in it: `sort`, `sort_by`, `reverse`,
+    /// The values in another order, and their indices in it: `sort`, `sort_by`, `reverse`,
     /// `arg_sort` and `rank`.
     Order,
     /// Running values: `cum_sum`, `cum_count`, `cum_max`, `cum_min`, `cum_prod`.
@@ -119,8 +118,8 @@ pub enum Family {
     Maths,
     /// Angles: `sin`, `arccos`, `tanh`, `degrees`, and the like, which give a float.
     Trigonometry,
-    /// Rounding a number: `round`, `ceil`, `floor`, `truncate` and `round_sig_figs`, which give
-    /// the dtype they are given.
+    /// Rounding a numeric value: `round`, `ceil`, `floor`, `truncate` and `round_sig_figs`, which
+    /// give the dtype they are given.
     Rounding,
     /// One value for a whole group: `sum`, `min`, `max`, `len`, `mean`, `median`, `std`, `quantile`,
     /// `arg_max`, `any`, `bitwise_and`.
@@ -130,14 +129,14 @@ pub enum Family {
     /// Reading, naming and unnesting the fields of a struct: `struct.field`, `rename_fields`,
     /// `drop`, `json_encode` and `unnest`.
     Structs,
-    /// Changing the text itself: its case, the characters trimmed from its ends, padding,
+    /// Changing the string itself: its case, the characters trimmed from its ends, padding,
     /// reversing, and replacing what matches a pattern, which are the methods of the `str`
-    /// namespace that give text.
+    /// namespace that give a string.
     Text,
-    /// Taking text apart, and measuring it: `str.slice`, `str.head`, `str.split`, `str.join` and
-    /// the lengths, which give a piece of the text, a list of pieces, one text or a count.
+    /// Splitting strings, and measuring them: `str.slice`, `str.head`, `str.split`, `str.join` and
+    /// the lengths, which give a substring, a list of substrings, one string or a count.
     Pieces,
-    /// Finding in text by a pattern: where it matches, how often, and what it matches:
+    /// Searching a string with a pattern: where it matches, how often, and what it matches:
     /// `str.find`, `str.count_matches`, `str.extract` and the like, which each take the pattern.
     Search,
     /// Working within groups: `over`.
@@ -151,17 +150,17 @@ pub enum Family {
     /// Tests of what a value is, or of whether it is repeated: `is_nan`, `is_infinite`,
     /// `is_unique`, `is_first_distinct`, and the like, which give a Boolean.
     Checks,
-    /// Combining and negating truth: `and`, `or`, `xor` and `not`, which work bit
-    /// by bit on whole numbers, and the counts of bits: `bitwise_count_ones` and its kin.
+    /// Combining and negating Booleans: `and`, `or`, `xor` and `not`, which are bitwise on
+    /// integers, and the counts of bits: `bitwise_count_ones` and its kin.
     Logic,
     /// Nulls and NaNs: `fill_null`, `forward_fill`, `drop_nulls`, `null_count`, and the like.
     Nulls,
-    /// Changing what a value is: `cast`, `replace` and `replace_strict`.
+    /// Changing the dtype or the values: `cast`, `replace` and `replace_strict`.
     Conversion,
     /// What an expression is called: `alias`, and the methods of `name` that keep, add to, strip,
     /// change the case of and replace part of the name of what it gives.
     Names,
-    /// Where an expression starts: `col`, `lit`.
+    /// What an expression begins with: `col`, `lit`.
     Start,
     /// Conditions: `when`, `then`, `otherwise`.
     Condition,
@@ -253,9 +252,9 @@ pub enum Dtypes {
     String,
     /// `Boolean`.
     Boolean,
-    /// `List`, of any element dtype.
+    /// `List`, of any inner dtype.
     List,
-    /// `Array`, of any element dtype and any width.
+    /// `Array`, of any inner dtype and any width.
     Array,
     /// `Struct`, of any fields.
     Struct,
@@ -300,22 +299,22 @@ impl Dtypes {
     }
 }
 
-/// The dtype of a [`Kind::Value`]: a literal typed in, not an expression.
+/// The dtype of a [`Kind::Value`]: a literal, not an expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ValueType {
-    /// A whole number.
+    /// An integer.
     Integer,
-    /// A floating-point number.
+    /// A float.
     Float,
-    /// Text.
+    /// A string.
     String,
-    /// A calendar date.
+    /// A `Date`.
     Date,
-    /// A literal that has its own type: a whole number, a number, text or a
-    /// flag, as typed, such as the value of `fill_nan`.
+    /// A literal of its own dtype: an integer, a float, a string or a Boolean, as written, such
+    /// as the value of `fill_nan`.
     Any,
-    /// What [`Self::Any`] is, or a list of them typed in, one deep: the value of `lit`, which
-    /// makes a list of the dtype `List(T)` of them, as Python's does.
+    /// What [`Self::Any`] is, or a list literal of them, one level deep: the value of `lit`,
+    /// which makes a list of the dtype `List(T)` of them, as Python's does.
     AnyOrList,
 }
 
@@ -336,8 +335,8 @@ impl ValueType {
 /// question, not a reason for a new kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
-    /// A chain: a column, a value or a connected input, then methods. A
-    /// typed number or text is a chain of one value. It may have only the
+    /// An expression: a column, a value or a connected input, then methods. A
+    /// numeric or string literal is an expression of one value. It may have only the
     /// dtypes listed.
     Expression(&'static [Dtypes]),
     /// The names of input columns.
@@ -347,7 +346,7 @@ pub enum Kind {
     Field,
     /// A literal of the given type that cannot be an expression.
     Value(ValueType),
-    /// True or false. A flag whose default is `None` is also unset, which
+    /// A Boolean. A Boolean whose default is `None` is also unset, which
     /// leaves the choice to Polars.
     Flag,
     /// One word of a closed set, written as Polars spells it.
@@ -357,16 +356,16 @@ pub enum Kind {
     /// A Polars duration string, such as `1mo` or `-2d`.
     Duration,
     /// A regular expression, as Polars reads one: the syntax of Rust's `regex` crate, compiled with
-    /// the settings Polars compiles it with. It is text typed in, and a document that holds one
+    /// the settings Polars compiles it with. It is a string literal, and a document that holds one
     /// that is no pattern is still a document: the step is refused at the parameter, with the
-    /// reason, when it is built. Where the parameter has a flag that makes it plain text, as
-    /// `literal` does, see [`Parameter::plain_text_flag`].
+    /// reason, when it is built. Where the parameter has a Boolean option that makes it a literal
+    /// string, as `literal` does, see [`Parameter::plain_text_flag`].
     Pattern,
     /// A time zone, as Polars reads one: a name of the time zone database such as `Europe/Berlin`,
-    /// or a fixed offset. It is text typed in, and a document that holds one that is none is still a
-    /// document: the step is refused at the parameter, with Polars' reason, when it is built. A
-    /// parameter that [takes none](Parameter::takes_no_time_zone) may also be given no zone at all,
-    /// which is Python's `None`.
+    /// or a fixed offset. It is a string literal, and a document that holds one that is no time
+    /// zone is still a document: the step is refused at the parameter, with Polars' reason, when it
+    /// is built. A parameter that [takes none](Parameter::takes_no_time_zone) may also be given no
+    /// time zone at all, which is Python's `None`.
     TimeZone,
     /// A frame from the graph.
     Table,
@@ -376,7 +375,7 @@ pub enum Kind {
     Pairs(&'static Kind, &'static Kind),
     /// The dtype columns are given: pairs of a column and a dtype, or one dtype for every column,
     /// as Python's `cast` takes its one parameter. The two forms are the one parameter's, so no
-    /// kind of pairs holds the second and no flag tells them apart: the argument is a dtype or
+    /// kind of pairs holds the second and no Boolean tells them apart: the argument is a dtype or
     /// pairs, and nothing else.
     ColumnDtypes,
 }
@@ -393,92 +392,94 @@ pub enum Shape {
 }
 
 /// How an expression parameter meets the value its method follows, where Polars
-/// treats a number typed without a dtype differently for it.
+/// treats a numeric literal without an explicit dtype differently for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     /// Nothing sets it apart: a key to group by, a duration to offset by.
     Plain,
     /// The other side of an operation with the value the method follows, as
-    /// arithmetic and comparisons combine two values. A number typed without a
-    /// dtype adapts to the other side, whichever side it is.
+    /// arithmetic and comparisons combine two values. A numeric literal without an
+    /// explicit dtype adapts to the other side, whichever side it is.
     Operand,
     /// What stands in for the values the method leaves missing, as the value
-    /// `shift` fills with. A number typed without a dtype adapts to the value the
+    /// `shift` fills with. A numeric literal without an explicit dtype adapts to the value the
     /// method follows, but the value the method follows does not adapt to it.
     Filler,
-    /// A count or an index of rows, as `shift`'s `n` is. A whole number there is
-    /// that dtype and adapts to nothing.
+    /// A count or an index of rows, as `shift`'s `n` is. An integer literal there keeps
+    /// its own dtype and adapts to no other.
     Count,
-    /// How long a text is made, as `str.pad_start`'s length is: a count as [`Role::Count`] is, which
-    /// Polars converts to an unsigned whole number, so a whole number typed without a dtype that
-    /// is below zero is refused when the schema is worked out, where a count of rows or of
+    /// The length a string is padded to, as `str.pad_start`'s `length` is: a count as
+    /// [`Role::Count`] is, which Polars casts to an unsigned integer, so a negative integer literal
+    /// without an explicit dtype is refused at schema resolution, where a count of rows or of
     /// characters from an end may be negative.
     Length,
-    /// The power a value is raised to, as `pow`'s `exponent` is. A number typed
-    /// without a dtype adapts to the value the method follows, but that value
-    /// does not adapt to it: a number raised to a power is the dtype it has.
+    /// The power a value is raised to, as `pow`'s `exponent` is. A numeric literal
+    /// without an explicit dtype adapts to the value the method follows, but that value
+    /// does not adapt to it: a value raised to a power keeps its dtype.
     Exponent,
-    /// What a value is divided by, as `truediv`'s `other` is. A number typed
-    /// without a dtype adapts to the value the method follows, and a whole number
-    /// that the method follows adapts to it, but a number with a fraction that
-    /// the method follows does not: it is a `Float64` divided by any float.
+    /// What a value is divided by, as `truediv`'s `other` is. A numeric literal
+    /// without an explicit dtype adapts to the value the method follows, and an integer value
+    /// that the method follows adapts to it, but a float that the method follows does not: it is
+    /// a `Float64` divided by any float.
     Divisor,
-    /// What a value is divided by where the quotient is rounded to a whole number, down by
-    /// `floordiv` and toward zero by `truncdiv`, whose `other` are both so. A number typed without
-    /// a dtype adapts as an operand's does, except that a number with a fraction beside a
+    /// What a value is divided by where the quotient is rounded to an integer, down by
+    /// `floordiv` and toward zero by `truncdiv`, whose `other` are both so. A numeric literal
+    /// without an explicit dtype adapts as an operand's does, except that a float literal beside a
     /// Boolean is a Boolean, which Polars cannot divide so, though it divides a
-    /// Boolean by a typed float.
+    /// Boolean by a float literal with an explicit dtype.
     RoundedDivisor,
-    /// The base of a logarithm, as `log`'s `base` is. A number typed without a dtype adapts to the
-    /// value the method follows, where that is a float, as an operand's does, but the value the
-    /// method follows does not adapt to it. A number with a fraction beside a value that is no
-    /// float, a whole number, a `Boolean` or a `Decimal`, leaves the result the unresolved float
-    /// the number is, which a select resolves to a `Float64` where it ends and a sort key or a
-    /// join's key does not.
+    /// The base of a logarithm, as `log`'s `base` is. A numeric literal without an explicit dtype
+    /// adapts to the value the method follows, where that is a float, as an operand's does, but the
+    /// value the method follows does not adapt to it. A float literal beside a value that is no
+    /// float, an integer, a `Boolean` or a `Decimal`, leaves the result the unresolved float the
+    /// literal is, which a select resolves to a `Float64` where it ends and a sort key or a join's
+    /// key does not.
     Base,
-    /// A share from 0 to 1 that a statistic reads, as `quantile`'s is. A number typed without a dtype
-    /// is the number it is, whatever the value the method follows is, and adapts to nothing: an
-    /// `Int32` where it is whole and a `Float64` where it has a fraction. Polars reads the number
-    /// and not its dtype, so the call gives the same whichever it is.
+    /// A fraction from 0 to 1 that a method takes, as `quantile`'s `quantile` and `sample`'s
+    /// `fraction` are. A numeric literal without an explicit dtype keeps its own dtype, whatever
+    /// the value the method follows is, and adapts to no other: an `Int32` where it is an integer
+    /// and a `Float64` where it is a float. Polars reads the value and not its dtype, so the call
+    /// gives the same whichever it is.
     Share,
-    /// A limit a value is held to, as `clip`'s bounds are. A number typed without a dtype is cast
-    /// to the dtype of the value the method follows, as strictly as Polars can: it refuses a
-    /// number that dtype cannot hold, where an operand's would widen the dtype, and cuts a number
-    /// with a fraction to a whole number beside whole numbers. The value the method follows does
-    /// not adapt to it, and keeps the dtype it has.
+    /// A limit a value is held to, as `clip`'s bounds are. A numeric literal without an explicit
+    /// dtype is cast to the dtype of the value the method follows, as strictly as Polars can: it
+    /// refuses a value that dtype cannot hold, where an operand's would widen the dtype, and
+    /// truncates a float to an integer beside integers. The value the method follows does not adapt
+    /// to it, and keeps the dtype it has.
     Bound,
     /// What a method counts among the elements of each list or array it follows, as
-    /// `count_matches`'s element is. It is compared with the elements, so a number typed
-    /// without a dtype adapts to the dtype of the elements and not to that of the list, which is
-    /// no number; the value the method follows does not adapt to it.
+    /// `list.count_matches`'s `element` is. It is compared with the elements, so a numeric literal
+    /// without an explicit dtype adapts to the inner dtype and not to that of the list, which is
+    /// not numeric; the value the method follows does not adapt to it.
     Element,
-    /// What a method asks the elements of each list or array it follows to hold, as `contains`'s
-    /// item is. Polars reads it as the value it is, and does not adapt a number typed without a
-    /// dtype to the elements: a whole number is an `Int32` there, which is refused beside elements
-    /// that are floats, dates or text, and a number with a fraction is a `Float64`.
+    /// What a method looks for among the elements of each list or array it follows, as
+    /// `list.contains`'s `item` is. Polars takes it as the value it is, and does not adapt a
+    /// numeric literal without an explicit dtype to the inner dtype: an integer is an `Int32`
+    /// there, which is refused beside an inner dtype of floats, dates or strings, and a float is a
+    /// `Float64`.
     Member,
     /// The other list of a call that sets two lists beside each other, as `set_union`'s other is:
     /// the elements of the list the method follows are met with the elements of this one. A list
-    /// typed in is a list of its own dtype that Polars meets with the receiver's elements, where a
-    /// number typed in is no list and adapts to nothing.
+    /// literal is a list of its own dtype that Polars meets with the receiver's elements, where a
+    /// numeric literal is no list and adapts to no dtype.
     Peer,
 }
 
 impl Role {
-    /// Whether the parameter counts rows or characters, which a whole number typed without a dtype
-    /// is that dtype of and adapts to nothing.
+    /// Whether the parameter counts rows or characters, for which an integer literal without an
+    /// explicit dtype keeps its own dtype and adapts to no other.
     #[must_use]
     pub const fn is_a_count(self) -> bool {
         matches!(self, Self::Count | Self::Length)
     }
 }
 
-/// How a parameter that Polars reads as one value must be given it.
+/// How a parameter that Polars takes as one value must be given it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OneValue {
-    /// One value that Polars can tell is one before the rows run: a number typed in or an aggregate,
-    /// and neither the rows, nor a count of values, nor the one value that a method took of one value,
-    /// as the first of them is.
+    /// One value that Polars can tell is one before execution: a numeric literal or an
+    /// aggregation, and neither the rows, nor a count of values, nor the one value that a method
+    /// took of one value, as the first of them is.
     Scalar,
 }
 
@@ -586,7 +587,7 @@ impl Parameter {
     /// `and_` and `or_` are the expression they follow without an operand, and `clip` is it
     /// without a bound, which is no use to a step, so they are judged with one. The parameter is
     /// a starred one, or one of several that stand for one another, as `clip`'s two bounds do,
-    /// or a flag that another parameter stands for, as `reinterpret`'s `signed` is the one a
+    /// or a Boolean that another parameter stands for, as `reinterpret`'s `signed` is the one a
     /// step always gives and its `dtype` is given in its place.
     const fn with_at_least_one(mut self) -> Self {
         assert!(
@@ -599,18 +600,18 @@ impl Parameter {
     }
 
     /// The same parameter, of a dtype that the values of the expression parameters `named` are
-    /// converted to, as `cast` converts what it follows: `replace_strict`'s `return_dtype` is
-    /// what its `new` and its `default` are converted to. What Polars accepts of the conversion
-    /// is what it accepts of a cast, which the tables measure for `cast` and not again for each
-    /// method that converts.
+    /// cast to, as `cast` casts what it follows: `replace_strict`'s `return_dtype` is
+    /// what its `new` and its `default` are cast to. What Polars accepts of the cast
+    /// is what it accepts of a `cast`, which the tables measure for `cast` and not again for each
+    /// method that casts.
     const fn converting(mut self, named: &'static [&'static str]) -> Self {
         self.converts = named;
         self
     }
 
-    /// The same parameter, whose conversion is strict only where the expression parameter `other`
-    /// is not given: given it, Polars converts the values as a `cast` that gives a null where a
-    /// value does not convert, as `replace_strict` converts what replaces and its default to
+    /// The same parameter, whose cast is strict only where the expression parameter `other`
+    /// is not given: given it, Polars casts the values as a non-strict `cast` that gives a null
+    /// where a value does not cast, as `replace_strict` casts its `new` and its `default` to
     /// `return_dtype`.
     const fn converting_leniently_beside(mut self, other: &'static str) -> Self {
         self.lenient_beside = Some(other);
@@ -635,8 +636,8 @@ impl Parameter {
     /// The same parameter, whose value meets the one the expression parameter `other` holds in a
     /// dtype that is the supertype of both, as `replace_strict`'s `default` meets its `new`, and
     /// `is_between`'s upper bound its lower one and the receiver. Polars refuses two dtypes that
-    /// have none, and the tables, which judge each parameter apart, cannot say which pairs those
-    /// are, so a call whose two dtypes differ is not judged.
+    /// have no supertype, and the tables, which judge each parameter apart, cannot say which pairs
+    /// those are, so a call whose two dtypes differ is not judged.
     const fn sharing_a_dtype_with(mut self, other: &'static str) -> Self {
         self.shares_a_dtype_with = Some(other);
         self
@@ -653,30 +654,30 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, which Polars gives a number typed without a dtype the dtype of the
-    /// number it follows and no other: beside a date or a duration Polars refuses it as
-    /// ambiguous, where it takes a number of a dtype, so the tables, which measured numbers of
-    /// a dtype, say nothing of what the method gives with it.
+    /// The same parameter, to which Polars gives a numeric literal without an explicit dtype the
+    /// dtype of the numeric value it follows and no other: beside a `Date` or a `Duration` Polars
+    /// refuses it as ambiguous, where it takes a numeric literal of a dtype, so the tables, which
+    /// measured numeric columns of a dtype, say nothing of what the method gives with it.
     const fn adapting_numbers_only(mut self) -> Self {
         self.adapts_numbers_only = true;
         self
     }
 
-    /// The same parameter, of which Polars does not meet a receiver of one value with each of
-    /// many values: it takes one value only, as `shift`'s rows and fill, which Polars refuses
+    /// The same parameter, of which Polars does not meet a receiver of one value with each of many
+    /// values: it takes one value only, as `shift`'s `n` and `fill_value`, which Polars refuses
     /// many values of, or the values it takes are listed and met by a rule of their own, as the
     /// values of a replacement are. Every other expression parameter of a method is met by a
-    /// receiver of one value with each of its values, so a method of one value given an operand
-    /// of many gives many.
+    /// receiver of one value with each of its values, so a method of one value given an operand of
+    /// many gives many.
     const fn not_broadcasting(mut self) -> Self {
         self.broadcasts = false;
         self
     }
 
-    /// The same parameter, a pattern that Polars takes as plain text where the flag `flag` of the
-    /// same entry is true, as `literal` makes it: the text is then no regular expression, whatever
-    /// it holds. An expression parameter that has one, as the separator of a split has, is a pattern
-    /// where it is text typed in and the flag is not true.
+    /// The same parameter, a pattern that Polars takes as a literal string where the Boolean option
+    /// `flag` of the same entry is true, as `literal` makes it: the string is then no regular
+    /// expression, whatever it holds. An expression parameter that has one, as the separator of a
+    /// split has, is a pattern where it is a string literal and the option is not true.
     const fn with_plain_text_flag(mut self, flag: &'static str) -> Self {
         assert!(
             matches!(self.kind, Kind::Pattern | Kind::Expression(_)),
@@ -688,17 +689,16 @@ impl Parameter {
 
     /// The same parameter, which the editor does not offer: it is in Python's signature and so in the
     /// catalogue, but setting it changes nothing here, as `strict` of a method that takes a pattern
-    /// typed in, which is refused when it is none whatever `strict` says.
+    /// as a literal, which is refused when it is no pattern whatever `strict` says.
     const fn not_offered(mut self) -> Self {
         self.offered = false;
         self
     }
 
-    /// The same parameter, an expression that holds a duration string where it is text typed in,
-    /// as `truncate`'s `every` and `offset_by`'s `by` do, or a duration, as a rolling window's
-    /// length is: Polars reads it as one when it runs
-    /// the rows, and the editor refuses the text it does not read at the parameter, with Polars'
-    /// words, where it is built.
+    /// The same parameter, an expression that holds a duration string where it is a string
+    /// literal, as `truncate`'s `every` and `offset_by`'s `by` do, or a duration, as a rolling
+    /// window's length is: Polars parses it as one at execution, and the editor refuses the string
+    /// it does not parse at the parameter, with Polars' words, where it is built.
     const fn holding_a_duration_string(mut self, using: DurationUse) -> Self {
         assert!(
             matches!(self.kind, Kind::Expression(_) | Kind::Duration),
@@ -708,19 +708,20 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, of which Polars meets a receiver of one value with each of many values where
-    /// the expression is selected, as it does every other, but not where a window follows: a window
-    /// maps what it is given to as many values as it has, and the one value a part widens is refused
-    /// with the length of its output. `dt.replace`'s parts are so.
+    /// The same parameter, of which Polars meets a receiver of one value with each of many values
+    /// where the expression is selected, as it does every other, but not where a window follows: a
+    /// window maps what it is given to as many values as it has, and the one value a component
+    /// widens is refused with the length of its output. `dt.replace`'s components are so.
     const fn not_broadcasting_in_a_window(mut self) -> Self {
         self.broadcasts_in_a_window = false;
         self
     }
 
-    /// The same parameter, a text typed in that is a JSON path, as `json_path_match`'s is: Polars
-    /// compiles it before it reads a row, so the editor asks the engine whether it reads the path
-    /// and refuses one it does not at the parameter, with Polars' words. The text stays text, which
-    /// is why this marks the parameter and does not make it a kind of its own, as a pattern is.
+    /// The same parameter, a string literal that is a JSON path, as `json_path_match`'s is: Polars
+    /// compiles it before it reads a row, so the editor asks the engine whether it compiles the
+    /// path and refuses one it does not at the parameter, with Polars' words. The string stays a
+    /// string, which is why this marks the parameter and does not make it a kind of its own, as a
+    /// pattern is.
     const fn holding_a_json_path(mut self) -> Self {
         assert!(
             matches!(self.kind, Kind::Value(ValueType::String)),
@@ -730,8 +731,8 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, a time zone that may also be none, which takes a zone off a moment, as
-    /// Python's `replace_time_zone` is given `None`.
+    /// The same parameter, a time zone that may also be `None`, which takes the time zone off a
+    /// `Datetime`, as Python's `replace_time_zone` is given `None`.
     const fn or_no_time_zone(mut self) -> Self {
         assert!(
             matches!(self.kind, Kind::TimeZone),
@@ -741,9 +742,9 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, an expression that may also be a list of whole numbers typed in, as
-    /// Python's `gather` takes its `indices`: Python makes the list a series of 64-bit whole
-    /// numbers and selects it from the table, as it does any other expression. The list is the
+    /// The same parameter, an expression that may also be a list literal of integers, as
+    /// Python's `gather` takes its `indices`: Python makes the list a `Series` of `Int64` and
+    /// selects it from the table, as it does any other expression. The list is the
     /// parameter's own value and no expression, which is why this marks the parameter and does not
     /// make a kind of its own.
     const fn or_list_of_whole_numbers(mut self) -> Self {
@@ -785,8 +786,8 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, which Polars reads as one value and refuses to be given anything else, as
-    /// `shift`'s count of rows is.
+    /// The same parameter, which Polars takes as one value and refuses to be given anything else,
+    /// as `shift`'s `n` is.
     const fn reading_one_value(mut self, how: OneValue) -> Self {
         self.one_value = Some(how);
         self
@@ -817,8 +818,8 @@ impl Parameter {
         self.name
     }
 
-    /// How the parameter must be one value, where Polars reads it as one: it is refused the rows and
-    /// a count of values.
+    /// How the parameter must be one value, where Polars takes it as one: it is refused the rows
+    /// and a count of values.
     #[must_use]
     pub const fn one_value(&self) -> Option<OneValue> {
         self.one_value
@@ -848,7 +849,7 @@ impl Parameter {
     }
 
     /// What the parameter holds when it is not given, as Python writes it.
-    /// [`ParameterDefault::value`] reads it as a value.
+    /// [`ParameterDefault::value`] parses it as a value.
     #[must_use]
     pub const fn default(&self) -> ParameterDefault {
         self.default
@@ -874,8 +875,8 @@ impl Parameter {
         self.variadic
     }
 
-    /// The expression parameters whose values are converted to the dtype this parameter holds,
-    /// none for a parameter that converts nothing.
+    /// The expression parameters whose values are cast to the dtype this parameter holds,
+    /// empty for a parameter that casts none.
     #[must_use]
     pub const fn converts(&self) -> &'static [&'static str] {
         self.converts
@@ -887,7 +888,7 @@ impl Parameter {
         self.as_many_as
     }
 
-    /// The expression parameter that makes the conversion of this one lenient when it is given.
+    /// The expression parameter that makes the cast of this one non-strict when it is given.
     #[must_use]
     pub const fn lenient_beside(&self) -> Option<&'static str> {
         self.lenient_beside
@@ -895,9 +896,9 @@ impl Parameter {
 
     /// Whether a receiver of one value is met with each of the many values the parameter is given,
     /// so that the method gives as many: Polars broadcasts the receiver against the operand. It is
-    /// a fact about the method in Polars, apart from how a number typed without a dtype adapts,
-    /// which the role says. True for every expression parameter but those that take one value only
-    /// or list the values they take.
+    /// a fact about the method in Polars, apart from how a numeric literal without an explicit
+    /// dtype adapts, which the role says. True for every expression parameter but those that take
+    /// one value only or list the values they take.
     #[must_use]
     pub const fn broadcasts(&self) -> bool {
         self.broadcasts
@@ -911,10 +912,11 @@ impl Parameter {
         self.offered
     }
 
-    /// The flag of the same entry that makes the pattern plain text where it is true, if there is
-    /// one: Polars' `literal`. The text of a pattern whose flag is true is not read as a regular
-    /// expression, so it is never refused for being no pattern. The separator of a split, an
-    /// expression, has it too: typed text is then a pattern where the flag is false.
+    /// The Boolean option of the same entry that makes the pattern a literal string where it is
+    /// true, if there is one: Polars' `literal`. The string of a pattern whose option is true is
+    /// not parsed as a regular expression, so it is never refused for being no pattern. The
+    /// separator of a split, an expression, has it too: a string literal is then a pattern where
+    /// the option is false.
     #[must_use]
     pub const fn plain_text_flag(&self) -> Option<&'static str> {
         self.plain_text_flag
@@ -929,44 +931,45 @@ impl Parameter {
     }
 
     /// Whether a receiver of one value is met with each of the many values the parameter is given
-    /// where a window follows too, as it is where the expression is selected: false for the parts
-    /// of `dt.replace`, whose widened value a window refuses.
+    /// where a window follows too, as it is where the expression is selected: false for the
+    /// components of `dt.replace`, whose widened value a window refuses.
     #[must_use]
     pub const fn broadcasts_in_a_window(&self) -> bool {
         self.broadcasts_in_a_window
     }
 
-    /// Whether the text the parameter holds is a JSON path, which the editor asks the engine to
-    /// read, as `json_path_match`'s `json_path` is.
+    /// Whether the string the parameter holds is a JSON path, which the editor asks the engine to
+    /// compile, as `json_path_match`'s `json_path` is.
     #[must_use]
     pub const fn is_json_path(&self) -> bool {
         self.json_path
     }
 
-    /// Whether the time zone the parameter holds may be none: no zone at all, which a moment of no
-    /// zone has, as `replace_time_zone` takes a zone off with.
+    /// Whether the time zone the parameter holds may be `None`: no time zone at all, which a naive
+    /// `Datetime` has, as `replace_time_zone` takes a time zone off with.
     #[must_use]
     pub const fn takes_no_time_zone(&self) -> bool {
         self.takes_no_time_zone
     }
 
-    /// Whether the parameter, an expression, may also be a list of whole numbers typed in, which
-    /// Python reads as a series of 64-bit whole numbers, as `gather`'s `indices` is.
+    /// Whether the parameter, an expression, may also be a list literal of integers, which
+    /// Python makes a `Series` of `Int64`, as `gather`'s `indices` is.
     #[must_use]
     pub const fn takes_a_list_of_whole_numbers(&self) -> bool {
         self.takes_a_list_of_whole_numbers
     }
 
-    /// The method that reads the expression the parameter holds as a duration string where it is
-    /// text typed in, which Polars is asked to run it on: `truncate`'s `every`, `round`'s and `offset_by`'s `by`.
+    /// The method that parses the expression the parameter holds as a duration string where it is
+    /// a string literal, which Polars is asked to run it on: `truncate`'s `every`, `round`'s and
+    /// `offset_by`'s `by`.
     #[must_use]
     pub const fn duration_string(&self) -> Option<DurationUse> {
         self.duration_string
     }
 
-    /// Whether a number typed without a dtype that is given to the parameter takes the dtype of
-    /// a number the method follows and, beside any other dtype, is refused by Polars as
-    /// ambiguous where a number of a dtype is not.
+    /// Whether a numeric literal without an explicit dtype that is given to the parameter takes the
+    /// dtype of a numeric value the method follows and, beside any other dtype, is refused by
+    /// Polars as ambiguous where a numeric literal of a dtype is not.
     #[must_use]
     pub const fn adapts_numbers_only(&self) -> bool {
         self.adapts_numbers_only
@@ -1019,19 +1022,19 @@ pub enum EntryKind {
     Expression,
     /// A step on a frame.
     Frame,
-    /// The start of a group-by chain.
+    /// The `group_by` call that begins a grouped step.
     Grouping,
-    /// A step within a group-by chain.
+    /// A call within a grouped step.
     GroupedStep,
-    /// The end of a group-by chain, which gives a frame.
+    /// The call that finishes a grouped step, which gives a frame.
     GroupedEnd,
     /// An expression made from the function's arguments.
     Function,
-    /// The start of a condition chain.
+    /// The `when` that begins a `when-then-otherwise` expression.
     Condition,
-    /// A step within a condition chain.
+    /// A call within a `when-then-otherwise` expression.
     ConditionStep,
-    /// The end of a condition chain, which gives an expression.
+    /// The end of a `when-then-otherwise` expression, which gives an expression.
     ConditionEnd,
 }
 

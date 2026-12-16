@@ -68,7 +68,7 @@ fn more_samples_than_the_window_holds_are_refused_where_polars_refuses_them() {
 }
 
 #[test]
-fn the_skew_and_the_kurtosis_give_nothing_for_it_and_are_not_refused() {
+fn the_skew_and_the_kurtosis_give_null_for_it_and_are_not_refused() {
     for entry in ["Expr.rolling_skew", "Expr.rolling_kurtosis"] {
         assert!(
             forbids_numbers(entry, &[("window_size", 2), ("min_samples", 3)]).is_none(),
@@ -88,7 +88,7 @@ fn a_quantile_is_given_a_window_of_two_values_where_it_is_not_given_one() {
 }
 
 #[test]
-fn a_seed_below_nothing_is_refused_for_every_method_that_takes_a_seed() {
+fn a_negative_seed_is_refused_for_every_method_that_takes_a_seed() {
     let mut taking_a_seed = Vec::new();
     for entry in dageist_catalog::entries() {
         if entry
@@ -129,8 +129,7 @@ fn a_seed_below_nothing_is_refused_for_every_method_that_takes_a_seed() {
 }
 
 #[test]
-fn a_rolling_rank_given_a_seed_below_nothing_and_more_samples_than_its_window_is_refused_for_the_seed()
- {
+fn a_rolling_rank_given_a_negative_seed_and_more_samples_than_its_window_is_refused_for_the_seed() {
     let (rule, said) = forbids_numbers(
         "Expr.rolling_rank",
         &[("window_size", 2), ("min_samples", 3), ("seed", -1)],

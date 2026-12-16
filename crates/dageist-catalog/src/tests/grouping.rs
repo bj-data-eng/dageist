@@ -1,7 +1,7 @@
 use crate::{Applies, EntryKind, Family, entries, entry};
 
 #[test]
-fn the_calls_of_a_grouping_are_entries_of_their_own_kind_and_family() {
+fn the_methods_of_a_lazy_group_by_are_of_the_grouped_family_and_group_by_begins_them() {
     for entry in entries() {
         let id = entry.id().as_str();
         assert_eq!(
@@ -15,7 +15,7 @@ fn the_calls_of_a_grouping_are_entries_of_their_own_kind_and_family() {
             "{id}: the Grouped family is the methods of a lazy group by"
         );
     }
-    // `group_by` is a step of the list that starts the chain, and `having` is the one call
+    // `group_by` is a step of the list that begins the grouped step, and `having` is the one call
     // that continues it.
     assert_eq!(
         entry("LazyFrame.group_by").expect("an entry").kind(),

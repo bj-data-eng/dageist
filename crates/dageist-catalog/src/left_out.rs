@@ -1,14 +1,14 @@
 //! The Python Polars items the catalogue does not have an entry for, each with
 //! the reason. Together with the entries they are every item of
 //! `api/polars/python.txt`; a test proves it, so a new, renamed or removed
-//! Polars item shows up as a name to place here or in the entries.
+//! Polars item shows up as a name to list here or in the entries.
 
 /// Why an item of the inventory has no entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Reason {
     /// Polars marks the item deprecated.
     Deprecated,
-    /// A parameter takes a Python function. Its place is the custom
+    /// A parameter takes a Python function. It belongs to the custom
     /// expression language, not an entry.
     TakesPythonFunction,
     /// It only makes sense with an object that exists in Python alone, such
@@ -76,19 +76,20 @@ pub fn left_out() -> &'static [LeftOut] {
 // - `LazyFrame.describe` runs a query and hands Python a table of statistics of its rows, and
 //   `LazyFrame.remote` hands a query to a client that exists in Python alone, which runs it on a
 //   cluster.
-// - `LazyFrame.serialize` and `Expr.meta.serialize` give a plan or an expression as bytes or text
-//   for Python to keep, or write it to a file. A workspace keeps a step document itself.
+// - `LazyFrame.serialize` and `Expr.meta.serialize` give a plan or an expression as bytes or a
+//   string for Python to keep, or write it to a file. A workspace keeps a step document itself.
 // - The readers of `Expr.meta` give Python a value that says what an expression is, and not an
 //   expression: `eq` and `ne`, with `__eq__` and `__ne__`, Python's `==` and `!=` for them, say
 //   whether two expressions are the same; `has_multiple_outputs`, `is_column`,
 //   `is_column_selection`, `is_known_length`, `is_length_preserving`, `is_literal`,
 //   `is_regex_projection`, `is_row_separable` and `is_scalar` give a bool; `output_name` gives a
-//   name, and where the schema decides it raises or, if asked not to, gives none, `root_names` the
-//   names of the columns an expression reads and `pop` the inputs of its last call, the expression
-//   the call follows and those it is given. Python works each out when it is called, so a step
-//   would see only the value. The walk reads an expression itself to know what each step gives.
-// - `Expr.meta.tree_format` and `show_graph` print or draw an expression, or give its text, as
-//   `LazyFrame.explain` and `show_graph` do a plan.
+//   name, and where the schema decides it raises or, if asked not to, gives `None`, `root_names`
+//   the names of the columns an expression reads and `pop` the inputs of its last call, the
+//   expression the call follows and those it is given. Python works each out when it is called, so
+//   a step would see only the value. The walk reads an expression itself to know what each step
+//   gives.
+// - `Expr.meta.tree_format` and `show_graph` print or draw an expression, or give it as a string,
+//   as `LazyFrame.explain` and `show_graph` do a plan.
 // - `Expr.meta.as_expression` returns the expression it is given, unchanged.
 // - `Expr.inspect` prints the values of an expression and gives them back as they were, as
 //   `LazyFrame.inspect` does the rows of a table. Python builds it from a Python function.
@@ -105,16 +106,17 @@ pub fn left_out() -> &'static [LeftOut] {
 //   - the reflected forms, `__radd__`, `__rsub__`, `__rmul__`, `__rtruediv__`, `__rfloordiv__`,
 //     `__rmod__`, `__rpow__`, `__rand__`, `__ror__` and `__rxor__`, are the same operations
 //     with the sides swapped, which is what Python does when the value on the left of the
-//     operator is not an expression. A step puts a value on the left by starting its chain
-//     from that value, as `lit(2)` and then `Expr.sub`, so each reflected form is the entry of
-//     its own operation with the chain on the other side;
+//     operator is not an expression. A step puts a value on the left by beginning its expression
+//     with that value, as `lit(2)` and then `Expr.sub`, so each reflected form is the entry of
+//     its own operation with the expression on the other side;
 //   - `__pos__` returns the expression it is given, as `LazyFrame.clone` returns its frame.
 // - `Expr.list.__getitem__` is Python's subscript for `Expr.list.get`, which has its own entry; a
-//   subscript by an expression or a place is the same call as `get`.
-// - `polars.escape_regex` gives a Python string, the text with the characters of a pattern
-//   escaped, and not an expression, so no start of the catalogue is its form. What a step needs
-//   of it is there already: every method that takes a pattern takes `literal`, which makes the
-//   text plain text, and `Expr.str.escape_regex` escapes the text of a column or a literal.
+//   subscript by an expression or an index is the same call as `get`.
+// - `polars.escape_regex` gives a Python string, the string with the characters of a pattern
+//   escaped, and not an expression, so no function of the catalogue that begins an expression is
+//   its form. What a step needs of it is there already: every method that takes a pattern takes
+//   `literal`, which matches the pattern as a literal string, and `Expr.str.escape_regex` escapes
+//   the strings of a column or a literal.
 // - The functions of the names of columns that Python writes as a shorter way to the method of a
 //   column, `polars.sum`, `mean`, `min`, `max`, `median`, `std`, `var`, `quantile`, `n_unique`,
 //   `approx_n_unique`, `head`, `tail`, `cum_sum`, `cum_count`, `count`, `implode` and `any`, are
@@ -136,24 +138,24 @@ pub fn left_out() -> &'static [LeftOut] {
 //
 // Items marked `NotYetCatalogued` that wait for something, and what:
 //
-// - The `*_ranges` functions, `polars.date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges` and
-//   `linear_spaces`, give a list of values for each row, which waits for a list kind: a step has no
-//   way yet to hold or draw a list that is made of its rows. The functions that give one range, with a
-//   count of values their arguments decide, are catalogued.
-// - `Expr.interpolate` gives as many values as it follows, but whether Polars takes a column depends
-//   on its rows: it interpolates a column of `Boolean` that holds no null to a `Float64` and panics
-//   on one that holds a null, and the method `nearest` does the same for text and arrays, where the
-//   tables measured the sample's rows, which hold a null, and refuse them. A column that holds no
-//   null is accepted by Polars and refused by the tables, so it waits for a way to say that a
-//   column holds no null.
-// - `Expr.interpolate_by` refuses a key that holds a null where the rows run, with "null values in
+// - The `*_ranges` functions, `polars.date_ranges`, `datetime_ranges`, `time_ranges`, `int_ranges`
+//   and `linear_spaces`, give a list of values for each row, which waits for a way to hold one: a
+//   step has no way yet to hold or draw a list that is made of its rows. The functions that give
+//   one range, with a count of values their arguments decide, are catalogued.
+// - `Expr.interpolate` gives as many values as it follows, but whether Polars takes a column
+//   depends on its rows: it interpolates a column of `Boolean` that holds no null to a `Float64`
+//   and panics on one that holds a null, and the method `nearest` does the same for strings and
+//   arrays, where the tables measured the sample's rows, which hold a null, and refuse them. A
+//   column that holds no null is accepted by Polars and refused by the tables, so it waits for a
+//   way to say that a column holds no null.
+// - `Expr.interpolate_by` refuses a key that holds a null at execution, with "null values in
 //   `by` column are not yet supported", which no dtype tells, and `Expr.interpolate` is accepted or
 //   refused by the rows alike, as the note before it says: they wait for a way to say that a column
 //   holds no null.
 // - `Expr.repeat_by` gives a list for each value, as long as the count the column it is given holds
-//   for that row, and refuses a count below nothing where the rows run, with "conversion from `i64`
-//   to `u32` failed": how long each list is and whether a row is refused are for the rows to say,
-//   which no table of the walk measures, so it waits for a way to say what a column holds.
+//   for that row, and refuses a negative count at execution, with "conversion from `i64` to `u32`
+//   failed": how long each list is and whether a row is refused are for the rows to say, which no
+//   table of the walk measures, so it waits for a way to say what a column holds.
 // - `Expr.item` gives the single value of an expression and refuses one that has none or more than
 //   one, with "aggregation 'item' expected a single value, got 4 values". The shapes of the walk say
 //   when it is accepted without the rows: after one value, which it gives again, and after a count of
@@ -167,12 +169,12 @@ pub fn left_out() -> &'static [LeftOut] {
 //   position that no table is measured in and that gives what its body gives. They wait for the body
 //   shape, which the walk does not have, though it now carries the fields of a struct for the body to
 //   read. `polars.struct_with_fields` builds a dtype expression, which is no expression of a step,
-//   and `Expr.struct.__getitem__` is Python's subscript for `field` that also takes a place, which
-//   `Expr.struct.field` does not: a field by its place waits for a way to say which place.
+//   and `Expr.struct.__getitem__` is Python's subscript for `field` that also takes an index, which
+//   `Expr.struct.field` does not: a field by its index waits for a way to say which index.
 // - The methods of `Expr.list` and `Expr.arr` that are left take more than the list or the array
 //   they follow, and wait for what each takes. The methods that take no expression argument, a
-//   value, a place, a count, a separator or another list are catalogued, on a column of every
-//   element dtype:
+//   value, an index, a count, a separator or another list are catalogued, on a column of every
+//   inner dtype:
 //   - `list.agg`, `eval` and `filter` and `arr.agg` and `eval` take a body whose `element()` is
 //     one list's elements, a position that no table is measured in and that gives what its body
 //     gives; `list.item` is the body `element().item()`;

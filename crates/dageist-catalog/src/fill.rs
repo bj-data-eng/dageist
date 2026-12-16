@@ -1,28 +1,28 @@
 //! Which columns Python's `LazyFrame.fill_null` fills, written once for the walk and the builder.
 //!
-//! Python picks them by the Python type of `value` (`lazyframe/frame.py`): a number or a flag
-//! written as Python writes it, with no dtype, fills the columns of the dtypes its type lists and
-//! the columns of the dtype Null; any other `value`, a literal given a dtype among them, is an
-//! expression, and with every strategy it fills every column.
+//! Python picks them by the Python type of `value` (`lazyframe/frame.py`): a numeric or Boolean
+//! literal without an explicit dtype fills the columns of the dtypes its type lists and the columns
+//! of the dtype Null; any other `value`, a literal given a dtype among them, is an expression, and
+//! with every strategy it fills every column.
 
 use dageist_engine_contract::{Call, Expression, Start, Value};
 
 use crate::allowed::Representative;
 
-/// What a number or a flag written with no dtype is in Python.
+/// What a numeric or Boolean literal without an explicit dtype is in Python.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scalar {
-    /// A whole number, Python's `int`.
+    /// An integer, Python's `int`.
     Whole,
-    /// A number with a fraction, Python's `float`.
+    /// A float, Python's `float`.
     Fraction,
     /// `True` or `False`, Python's `bool`, which Python tells from an `int` first.
     Flag,
 }
 
-/// The Python scalar the `value` of a `fill_null` call is, where it is a number or a flag written
-/// bare, as Python does. A literal given a dtype is an expression to Python, whatever its value is,
-/// and so is every other expression: they are no scalar.
+/// The Python scalar the `value` of a `fill_null` call is, where it is a bare numeric or Boolean
+/// literal, as Python writes it. A literal given a dtype is an expression to Python, whatever its
+/// value is, and so is every other expression: they are no scalar.
 #[must_use]
 pub fn scalar_of(call: &Call) -> Option<Scalar> {
     let Value::Expression(expression) = call.argument("value")? else {
@@ -31,8 +31,9 @@ pub fn scalar_of(call: &Call) -> Option<Scalar> {
     bare_scalar(expression)
 }
 
-/// The Python scalar `expression` is where it is `polars.lit` of a number or a flag alone, with no
-/// dtype and no method after it, which the text of a document writes bare.
+/// The Python scalar `expression` is where it is `polars.lit` of a numeric or Boolean value alone,
+/// without an explicit dtype and with no method after it, which the text form of a document writes
+/// bare.
 #[must_use]
 pub fn bare_scalar(expression: &Expression) -> Option<Scalar> {
     let Start::Call(literal) = expression.start() else {
@@ -53,7 +54,7 @@ pub fn bare_scalar(expression: &Expression) -> Option<Scalar> {
 }
 
 /// Whether Python's `fill_null` fills a column of the class `class` where `value` is the Python
-/// `scalar` and `matches_supertype` is `supertype`, or fills every column where `scalar` is none:
+/// `scalar` and `matches_supertype` is `supertype`, or fills every column where `scalar` is `None`:
 /// the dtypes it lists and the dtype Null.
 #[must_use]
 pub const fn fills(class: Representative, scalar: Option<Scalar>, supertype: bool) -> bool {

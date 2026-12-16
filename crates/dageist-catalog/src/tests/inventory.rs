@@ -213,7 +213,7 @@ fn the_variadic_parameters_are_those_python_writes_with_stars() {
 }
 
 #[test]
-fn a_choice_default_is_one_of_its_words_and_a_flag_default_is_a_python_bool() {
+fn a_choice_default_is_one_of_its_words_and_a_boolean_default_is_a_python_bool() {
     for entry in entries() {
         for parameter in entry.parameters() {
             let context = format!("{} {}", entry.id().as_str(), parameter.name());
@@ -225,7 +225,7 @@ fn a_choice_default_is_one_of_its_words_and_a_flag_default_is_a_python_bool() {
                         "{context}: {text} is not one of {words:?}"
                     );
                 }
-                // A week mask is seven flags, which Python writes as a tuple of them.
+                // A week mask is seven Booleans, which Python writes as a tuple of them.
                 (Kind::Flag, ParameterDefault::Python(text))
                     if parameter.shape() == Shape::Many =>
                 {

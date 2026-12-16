@@ -1,5 +1,5 @@
-//! What Polars reads of the places and the counts a call is given as constant whole numbers, and
-//! the rules and the widths that follow from it, each as the probes of Python Polars 2.2.0 gave it.
+//! What Polars reads of the indices and the counts a call is given as constant integers, and the
+//! rules and the widths that follow from it, each as the probes of Python Polars 2.2.0 gave it.
 
 use dageist_engine_contract::{
     Call, DocumentDtype, Dtype, Expression, Given, Start, TimeZonePolicy, Value,
@@ -43,7 +43,7 @@ fn read(expression: Expression) -> Constant {
 }
 
 #[test]
-fn a_whole_number_typed_in_a_cast_of_one_and_a_difference_of_them_are_constants() {
+fn an_integer_literal_a_cast_to_an_integer_dtype_and_a_difference_of_them_are_constants() {
     assert_eq!(read(literal(2, None)), Constant::Bare(2));
     assert_eq!(read(literal(2, Some(Dtype::Int8))), Constant::Whole(2));
     assert_eq!(
@@ -79,7 +79,7 @@ fn a_calculation_by_any_other_operator_is_what_polars_panics_on() {
             Constant::Calculation,
             "{operator}"
         );
-        // A cast to a whole number reads through it, and an alias or an absolute value does not.
+        // A cast to an integer dtype reads through it, and an alias or an absolute value does not.
         assert_eq!(
             read(then(calculated, cast(Dtype::Int64))),
             Constant::Calculation,
@@ -104,7 +104,7 @@ fn a_calculation_by_any_other_operator_is_what_polars_panics_on() {
 }
 
 #[test]
-fn what_is_no_constant_whole_number_is_refused_and_not_a_panic() {
+fn what_is_no_constant_integer_is_refused_and_not_a_panic() {
     assert_eq!(
         read(literal(2, Some(Dtype::Float64))),
         Constant::NotConstant
@@ -128,9 +128,9 @@ fn what_is_no_constant_whole_number_is_refused_and_not_a_panic() {
 }
 
 #[test]
-fn a_difference_past_the_whole_numbers_is_none_polars_reads_and_panics_on() {
-    // Polars takes the numbers away from one another unchecked, which panics where a build checks
-    // for overflow: below the least whole number, past the greatest, and as one is typed in.
+fn a_difference_out_of_the_integer_range_is_no_constant_and_polars_panics_on_it() {
+    // Polars subtracts the integers unchecked, which panics where a build checks for overflow:
+    // below the least integer, above the greatest, and as one is written as a literal.
     for (left, right) in [(i64::MIN, 1), (i64::MAX, -1), (i64::MIN, i64::MAX)] {
         let difference = then(
             literal(left, None),
@@ -158,7 +158,7 @@ fn head(n: Option<Constant>) -> Vec<(&'static str, Constant)> {
 }
 
 #[test]
-fn the_width_of_a_cut_of_an_array_is_what_polars_gave_for_arrays_of_three() {
+fn the_width_of_a_slice_of_an_array_is_what_polars_gave_for_arrays_of_three() {
     let by = |entry: &str, given: &[(&'static str, i64)]| {
         let given: Vec<_> = given
             .iter()
@@ -196,7 +196,7 @@ fn the_width_of_a_cut_of_an_array_is_what_polars_gave_for_arrays_of_three() {
 }
 
 #[test]
-fn an_array_cut_as_an_array_is_given_constants_and_a_place_typed_in_is_within_the_width() {
+fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_the_width() {
     let set = [("as_array", "true")];
     let rule =
         |entry: &str, given: &[(&'static str, Constant)], options: &[(&str, &str)], width| {
@@ -240,7 +240,7 @@ fn an_array_cut_as_an_array_is_given_constants_and_a_place_typed_in_is_within_th
             refused.then_some(Rule::ArrayPlaceIsInTheWidth),
             "get({number})"
         );
-        // Told to give a null beyond the array, the place is the rows' to refuse or not.
+        // Told to give a null out of bounds of the array, the index is the data's to refuse or not.
         assert_eq!(
             rule(
                 "Expr.arr.get",
@@ -251,7 +251,7 @@ fn an_array_cut_as_an_array_is_given_constants_and_a_place_typed_in_is_within_th
             None
         );
     }
-    // Another form of the place is refused when the rows run, and a width not known is not read.
+    // Another form of the index is refused at execution, and a width not known is not read.
     assert_eq!(
         rule(
             "Expr.arr.get",
@@ -279,9 +279,9 @@ fn typed(value: Value, dtype: Dtype) -> Expression {
 }
 
 #[test]
-fn a_float_or_a_boolean_typed_as_a_whole_number_is_the_number_the_dtype_holds_of_it() {
-    // Python Polars 2.2.0 reads `lit(0.9999999, dtype=Int8)` as 0, `lit(127.0, dtype=Int8)` as 127
-    // and `lit(True, dtype=Int8)` as 1, for every whole number dtype but the unsigned 128 bits.
+fn a_float_or_a_boolean_with_an_integer_dtype_is_the_integer_the_dtype_holds_of_it() {
+    // Python Polars 2.2.0 takes `lit(0.9999999, dtype=Int8)` as 0, `lit(127.0, dtype=Int8)` as 127
+    // and `lit(True, dtype=Int8)` as 1, for every integer dtype but `UInt128`.
     for dtype in [Dtype::Int8, Dtype::UInt8, Dtype::Int64, Dtype::Int128] {
         assert_eq!(
             read(typed(Value::Float(0.999_999_9), dtype.clone())),
@@ -314,7 +314,7 @@ fn a_float_or_a_boolean_typed_as_a_whole_number_is_the_number_the_dtype_holds_of
 }
 
 #[test]
-fn an_array_of_an_element_stored_as_another_dtype_is_not_cut_as_an_array() {
+fn an_array_of_an_inner_dtype_stored_as_another_dtype_is_not_sliced_as_an_array() {
     let set = [("as_array", "true")];
     let array = |element: Dtype| Dtype::Array(Box::new(element), 2);
     for element in [

@@ -1,7 +1,7 @@
 //! What a parameter holds when it is not given: Polars' default as Python
-//! writes it, and that text read as a value.
+//! writes it, and that string parsed as a value.
 //!
-//! The text is kept because it is the authority: the inventory in
+//! The string is kept because it is the authority: the inventory in
 //! `api/polars/python.txt` writes each default as Python's signature does.
 //! Reading it here, once, means no host or view parses Python.
 
@@ -15,7 +15,7 @@ pub enum ParameterDefault {
     Python(&'static str),
 }
 
-/// A default read as a value.
+/// A default parsed as a value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DefaultValue {
     /// The parameter has no default: it must be given.
@@ -26,11 +26,11 @@ pub enum DefaultValue {
     Unset,
     /// `True` or `False`.
     Flag(bool),
-    /// A whole number.
+    /// An integer.
     Integer(i64),
-    /// A floating-point number.
+    /// A float.
     Float(f64),
-    /// Text, with the escapes Python wrote in it resolved.
+    /// A string, with the escapes Python wrote in it resolved.
     Text(String),
     /// An empty `*` or `**` parameter: `()` or `{}`.
     Empty,
@@ -40,7 +40,7 @@ pub enum DefaultValue {
 }
 
 impl ParameterDefault {
-    /// The default read as a value; see [`DefaultValue::from_python`].
+    /// The default parsed as a value; see [`DefaultValue::from_python`].
     #[must_use]
     pub fn value(self) -> DefaultValue {
         match self {
@@ -53,12 +53,12 @@ impl ParameterDefault {
 impl DefaultValue {
     /// Reads a default as Python writes it in a signature.
     ///
-    /// Python's literals are read as Python writes them: `None`, `True` and
+    /// Python's literals are parsed as Python writes them: `None`, `True` and
     /// `False`; decimal integers and floats, signed, with the underscores
-    /// Python allows between digits; single- or double-quoted text, with the
+    /// Python allows between digits; single- or double-quoted strings, with the
     /// escapes `\\`, `\'`, `\"`, `\n`, `\t` and `\r`; the empty `()` and
     /// `{}`; `NO_DEFAULT` as unset; and the one name of the inventory's defaults that is a
-    /// number, `math.e`, as Euler's number. Text with any other escape, or with an
+    /// number, `math.e`, as Euler's number. A string with any other escape, or with an
     /// unescaped quote inside, is [`DefaultValue::Other`], as is a number
     /// outside `i64` or `f64`.
     #[must_use]
@@ -76,7 +76,7 @@ impl DefaultValue {
     }
 }
 
-/// `digit (["_"] digit)*` at the start of `text`, and what follows it.
+/// `digit (["_"] digit)*` at the beginning of `text`, and what follows it.
 fn digits(text: &str) -> Option<&str> {
     let bytes = text.as_bytes();
     if !bytes.first()?.is_ascii_digit() {
@@ -148,7 +148,7 @@ fn string(text: &str) -> Option<String> {
     let mut characters = inner.chars();
     while let Some(character) = characters.next() {
         match character {
-            // A quote of the kind that delimits the text must be escaped.
+            // A quote of the character that delimits the string must be escaped.
             c if c == quote => return None,
             '\\' => value.push(match characters.next()? {
                 '\\' => '\\',

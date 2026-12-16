@@ -1,7 +1,7 @@
 //! The parameters that meet the value their method follows in a way of their own,
 //! as Polars' documentation describes the methods: the other side of arithmetic
 //! and of a comparison, the value `shift` fills with, the rows it counts and the characters a
-//! method of text counts, and the share a quantile reads.
+//! method of the `str` namespace counts, and the quantile a quantile method reads.
 
 use crate as catalog;
 use crate::Role;
@@ -119,11 +119,11 @@ fn only_the_operands_the_fill_the_row_count_the_power_the_divisors_and_the_share
 }
 
 #[test]
-fn a_parameter_that_holds_one_value_for_each_item_of_another_is_a_flag_or_a_choice() {
+fn a_parameter_that_holds_one_value_for_each_item_of_another_is_a_boolean_or_a_choice() {
     // The step editor draws such a parameter as a control at the end of the row of each item,
-    // which has room for a flag or a choice and for no list of its own, and says that it does
-    // not draw another kind. This keeps that unreachable: a parameter of another kind with this
-    // shape is to be drawn before it is added.
+    // which has room for a Boolean or a choice and for no list of its own, and says that it does
+    // not draw another argument kind. This keeps that unreachable: a parameter of another argument
+    // kind with this shape is to be drawn before it is added.
     let mut per_item = Vec::new();
     for entry in catalog::entries() {
         for parameter in entry.parameters() {
@@ -172,8 +172,8 @@ fn a_parameter_that_is_needed_without_being_required_is_one_of_which_a_step_give
     // refuses without a field, as the horizontal functions do without an expression. An
     // exponentially weighted method over the rows is given the centre of mass where no other way
     // of giving its decay is: Python refuses it with none. `reinterpret` is given `signed`, a
-    // flag, or the `dtype` that is given in its place: Python refuses it with neither and with both.
-    // The mark means nothing on any other parameter.
+    // Boolean, or the `dtype` that is given in its place: Python refuses it with neither and with
+    // both. The mark has no effect on any other parameter.
     let mut marked = Vec::new();
     for entry in catalog::entries() {
         for parameter in entry.parameters() {
@@ -215,8 +215,9 @@ fn a_parameter_that_is_needed_without_being_required_is_one_of_which_a_step_give
 
 #[test]
 fn the_share_of_a_quantile_takes_numbers_only() {
-    // Polars reads a text or a moment as the share it writes in a select and refuses it where a
-    // window or a pivot's aggregate evaluates the values of a group, so the editor offers numbers.
+    // Polars takes a string or a `Datetime` as the quantile it writes in a select and refuses it
+    // where a window or a pivot's aggregate evaluates the values of a group, so the editor offers
+    // numeric values.
     for id in ["Expr.quantile", "Expr.approx_quantile"] {
         let entry = catalog::entry(id).expect("an entry");
         let share = entry
@@ -240,7 +241,7 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
     // `head` took of one value, with "must be a scalar value", and so do the patterns of
     // `contains_any` and of `replace_many` and what the latter replaces them by, which refuse a list
     // for each row. A count of values that `head` takes
-    // takes any of them. Every expression a range or a repeat takes is read as one value, and
+    // takes any of them. Every expression a range or a repeat takes is taken as one value, and
     // refuses the rows, a count and the value that `head` took of one value alike, with "non-scalar
     // start passed" or "must be a scalar value".
     let mut found: Vec<(&str, &str, catalog::OneValue)> = catalog::entries()
@@ -331,12 +332,12 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
 }
 
 #[test]
-fn a_number_typed_in_is_neither_adapted_nor_kept_beside_the_peer_of_a_list_method() {
+fn a_numeric_literal_is_neither_adapted_nor_kept_beside_the_peer_of_a_list_method() {
     use crate::allowed::{Loose, operand_adapts, receiver_beside};
 
-    // Polars gives a number the dtype of what a list method meets it with only where the values
-    // meet as a list: the tables cannot say what it becomes beside a peer, so the walk keeps it
-    // open and leaves the call to the rules and the rows.
+    // Polars gives a numeric literal the dtype of what a list method meets it with only where the
+    // values meet as a list: the tables cannot say what it becomes beside a peer, so the walk keeps
+    // it open and leaves the call to the rules and the data.
     let mut peers = 0;
     for entry in catalog::entries() {
         for parameter in entry.parameters() {

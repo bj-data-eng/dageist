@@ -3,8 +3,9 @@
 use crate::allowed::{Inner, Representative, ResultDtype, dtype_name};
 use dageist_engine_contract::{Dtype, Field, TimeUnit};
 
-/// The twenty-two scalar dtypes the tables cover: every whole number,
-/// the floats, text, truth, the moments and lengths of time, the dtype of nothing and a decimal.
+/// The twenty-two scalar dtypes the tables cover: every integer dtype, the float dtypes, `String`,
+/// `Boolean`, `Date`, `Time`, `Datetime` naive and time-zone-aware, `Duration`, `Null` and
+/// `Decimal`.
 fn scalars() -> Vec<Dtype> {
     vec![
         Dtype::Int8,
@@ -46,7 +47,7 @@ fn the_names_the_tables_already_hold_keep_their_classes() {
         let class = Representative::from_name(name).expect("a class");
         assert_eq!(class.name(), name);
     }
-    // A list of a whole number other than `Int64` is its own class, and not the list of `Int64`.
+    // A list of an integer dtype other than `Int64` is its own class, and not the list of `Int64`.
     assert_ne!(
         Representative::of(&list(&Dtype::Int8)),
         Representative::of(&list(&Dtype::Int64))

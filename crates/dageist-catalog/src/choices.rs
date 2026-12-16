@@ -15,13 +15,13 @@ pub const TIME_UNIT: &[&str] = &["ns", "us", "ms"];
 /// The words Python's `epoch` takes for `time_unit`: the three units of a `TimeUnit`, and seconds
 /// and days, which `epoch` works out of them.
 pub const EPOCH_UNIT: &[&str] = &["ns", "us", "ms", "s", "d"];
-/// The words Python's `Ambiguous` takes: which of the two times a clock that is read twice, as it is
-/// where the clocks go back, stands for, and what to do where no word is given.
+/// The words Python's `Ambiguous` takes: which of the two datetimes an ambiguous datetime, as at a
+/// DST transition where the clocks go back, stands for, and what to do where no word is given.
 pub const AMBIGUOUS: &[&str] = &["earliest", "latest", "raise", "null"];
-/// The words Python's `replace_time_zone` takes for `non_existent`: what a clock that is never read,
-/// as where the clocks go forward, gives.
+/// The words Python's `replace_time_zone` takes for `non_existent`: what a non-existent datetime,
+/// as at a DST transition where the clocks go forward, gives.
 pub const NON_EXISTENT: &[&str] = &["raise", "null"];
-/// The words Python's `add_business_days` takes for `roll`: what a start that is no business day
+/// The words Python's `add_business_days` takes for `roll`: what a `Date` that is no business day
 /// gives, an error, the next business day or the one before.
 pub const BUSINESS_ROLL: &[&str] = &["raise", "forward", "backward"];
 pub const COLUMN_NAMING: &[&str] = &["auto", "combine"];
@@ -60,8 +60,8 @@ pub const APPROX_QUANTILE_METHOD: &[&str] = &["auto", "kll", "req_lo", "req_hi",
 /// The words Python's `approx_quantile` takes for `error_tightness`: `formal` is Polars'
 /// `use_formal_bound`.
 pub const ERROR_TIGHTNESS: &[&str] = &["empirical", "formal"];
-/// The words Python's `search_sorted` takes for `side`: which place among values that are equal to the one
-/// looked for, the first, the last or any.
+/// The words Python's `search_sorted` takes for `side`: which index among values that are equal to
+/// the one looked for, the first, the last or any.
 pub const SEARCH_SIDE: &[&str] = &["any", "left", "right"];
 /// Python's `diff` takes `ignore` and `drop` for `null_behavior`. `drop` leaves out the values that
 /// have none before them, as many as `n` says, so it gives as many values as the rows less `n`, a

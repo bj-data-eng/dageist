@@ -1,7 +1,7 @@
 use crate::{Applies, Family, entry};
 
 #[test]
-fn the_links_are_conditions_of_the_condition_family() {
+fn the_calls_of_a_when_then_otherwise_expression_are_of_the_condition_family() {
     let links = [
         "polars.when",
         "When.then",

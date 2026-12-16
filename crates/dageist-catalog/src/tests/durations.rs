@@ -3,7 +3,7 @@ use dageist_engine_contract::polars::DurationUse;
 use crate::entries;
 
 #[test]
-fn only_the_duration_of_a_method_that_reads_a_text_as_one_is_a_duration_string() {
+fn only_the_duration_of_a_method_that_parses_a_string_as_one_is_a_duration_string() {
     let mut named: Vec<(&str, &str, DurationUse)> = entries()
         .iter()
         .flat_map(|entry| {
@@ -17,9 +17,9 @@ fn only_the_duration_of_a_method_that_reads_a_text_as_one_is_a_duration_string()
         })
         .collect();
     named.sort_by_key(|(id, _, _)| *id);
-    // The signatures of `api/polars/python.txt`: `str | timedelta | Expr` for the length of the
-    // period a moment is cut or rounded to, and the amount `offset_by` moves it by, and the
-    // `str | timedelta` of the window of each rolling method of `_by`.
+    // The signatures of `api/polars/python.txt`: `str | timedelta | Expr` for the duration of the
+    // period a `Datetime` is truncated or rounded to, and the amount `offset_by` moves it by, and
+    // the `str | timedelta` of the window of each rolling method of `_by`.
     let windows = [
         "Expr.rolling_max_by",
         "Expr.rolling_mean_by",

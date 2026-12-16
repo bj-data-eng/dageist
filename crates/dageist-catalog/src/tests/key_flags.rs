@@ -25,7 +25,7 @@ fn keys(count: usize) -> Value {
 }
 
 #[test]
-fn a_list_of_flags_of_the_length_of_the_keys_is_not_refused() {
+fn a_list_of_booleans_of_the_length_of_the_keys_is_not_refused() {
     for (id, keys_parameter, flags_parameter) in [
         ("Expr.top_k_by", "by", "reverse"),
         ("Expr.bottom_k_by", "by", "reverse"),
@@ -81,7 +81,7 @@ fn a_list_of_another_length_is_refused_in_the_words_of_python() {
 }
 
 #[test]
-fn a_flag_that_is_not_set_is_refused_in_the_words_of_python() {
+fn a_boolean_that_is_not_set_is_refused_in_the_words_of_python() {
     let (_, rule, said) = refused(
         "LazyFrame.bottom_k",
         vec![
@@ -127,7 +127,7 @@ fn the_keys_of_a_starred_parameter_count_with_the_one_before_it() {
 }
 
 #[test]
-fn one_flag_and_an_entry_without_flags_are_never_refused() {
+fn one_boolean_and_an_entry_without_booleans_for_each_key_are_never_refused() {
     assert_eq!(
         refused(
             "Expr.top_k_by",

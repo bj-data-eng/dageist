@@ -208,7 +208,7 @@ fn a_parameter_of_shape_one_does_not_take_a_list() {
 
 #[test]
 fn a_parameter_per_item_takes_one_argument_or_a_list_of_them() {
-    // `LazyFrame.sort(..., descending=False, ...)`: one flag, or one for each key.
+    // `LazyFrame.sort(..., descending=False, ...)`: one Boolean, or one for each key.
     assert!(given("LazyFrame.sort", vec![("descending", Argument::Flag)]).is_ok());
     assert!(
         given(
@@ -266,7 +266,7 @@ fn a_word_that_is_not_one_of_the_choices_is_refused_before_building() {
 
 #[test]
 fn pairs_are_checked_on_each_side() {
-    // `LazyFrame.rename(mapping)`: a column name to a new name, which is text.
+    // `LazyFrame.rename(mapping)`: a column name to a new name, which is a string.
     let ok = Argument::Pairs(vec![(Argument::Columns, Argument::Text)]);
     assert!(given("LazyFrame.rename", vec![("mapping", ok)]).is_ok());
     let value = Argument::Pairs(vec![(Argument::Columns, Argument::Expression)]);
@@ -330,7 +330,7 @@ fn a_cast_takes_pairs_of_a_column_and_a_dtype_or_one_dtype() {
     );
     let key = Argument::Pairs(vec![(Argument::Dtype, Argument::Dtype)]);
     assert!(given("LazyFrame.cast", vec![("dtypes", key)]).is_err());
-    // Neither a list nor a text is pairs or a dtype.
+    // Neither a list nor a string is pairs or a dtype.
     assert!(
         given(
             "LazyFrame.cast",
@@ -354,8 +354,8 @@ fn lit_takes_a_value_of_any_type_a_step_can_type() {
     }
     let with_dtype = vec![("value", Argument::Integer), ("dtype", Argument::Dtype)];
     assert!(given("polars.lit", with_dtype).is_ok());
-    // A list typed in, of nothing, of values or of a null, is a value of a list; a list in a list,
-    // a list of names and a list of expressions are not.
+    // A list literal, empty, of values or of a null, is a value of a list; a list in a list, a
+    // list of names and a list of expressions are not.
     for items in [
         vec![],
         vec![Argument::Integer, Argument::Float],
@@ -429,7 +429,7 @@ fn a_later_wrong_kind_takes_precedence_over_duplicate_names() {
 }
 
 #[test]
-fn the_indices_of_a_gather_are_an_expression_or_a_list_of_whole_numbers() {
+fn the_indices_of_a_gather_are_an_expression_or_a_list_of_integers() {
     assert_eq!(
         given("LazyFrame.gather", vec![("indices", Argument::Expression)]),
         Ok(())
@@ -444,7 +444,7 @@ fn the_indices_of_a_gather_are_an_expression_or_a_list_of_whole_numbers() {
         ),
         Ok(())
     );
-    // A list of anything but whole numbers is refused where it stands, as is a list of lists.
+    // A list of anything but integers is refused where it stands, as is a list of lists.
     for item in [Argument::Float, Argument::Text, Argument::Flag] {
         let error = given(
             "LazyFrame.gather",

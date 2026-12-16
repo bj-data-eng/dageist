@@ -4,9 +4,9 @@
 //! `select` computes, a `filter`'s predicate, a window's `partition_by`. The
 //! tables record what Polars accepts in each. A context is at most two
 //! positions: a position of a step, and a position inside the expression that
-//! stands there, such as a window's `order_by` inside a `select` item. A place
-//! deeper than that is judged by its outer position and the innermost nested
-//! one.
+//! stands there, such as a window's `order_by` inside a `select` item. An
+//! expression nested deeper than that is judged by its outer position and the
+//! innermost nested one.
 
 use std::fmt;
 
@@ -26,13 +26,13 @@ pub enum Outer {
     /// `join`'s `right_on`, evaluated against the other table's columns, not
     /// those of the table the step starts from, and `on` too.
     JoinRight,
-    /// A pivot's aggregate, a chain that starts from `element()`, which
-    /// stands for the values of one group.
+    /// A pivot's aggregate, an expression on `element()`, which stands for the
+    /// values of one group.
     PivotAggregate,
     /// A key of `group_by`, a column or an expression, which names the group each row is in.
     GroupKey,
-    /// An aggregate of `agg`, evaluated on the rows of each group: a chain that aggregates gives one
-    /// value for each group, and one that does not, such as `col("a") + 1`, gives a list of its
+    /// An aggregate of `agg`, evaluated on the rows of each group: an aggregation gives one value
+    /// for each group, and an elementwise expression, such as `col("a") + 1`, gives a list of its
     /// values for each group.
     Aggregate,
     /// A predicate of `having`, evaluated on the rows of each group as an aggregate is, and
@@ -167,16 +167,16 @@ impl Position {
             ) => Self::Outer(Outer::Select),
             // Python builds `remove` as the inverse of `filter`, whose predicates it combines the same
             // way, and its documentation asks for predicates that give a Boolean, so the walk judges
-            // them as a filter's. Polars takes a predicate of `remove` that is a number or text, where
-            // it refuses one of a filter (#292).
+            // them as a filter's. Polars takes a predicate of `remove` that is numeric or a string,
+            // where it refuses one of a filter (#292).
             ("LazyFrame.filter" | "LazyFrame.remove", "predicates") => Self::Outer(Outer::Filter),
             // Python builds `gather` as a select of its indices, which Polars takes the one column of.
             ("LazyFrame.gather", "indices") => Self::Outer(Outer::Select),
             // Polars plans `quantile` as the quantile of each column it computes, in a select, so its
-            // share stands as the share of `Expr.quantile` in a select does.
+            // `quantile` stands as that of `Expr.quantile` in a select does.
             ("LazyFrame.quantile", "quantile") => Self::Outer(Outer::Select),
             // Python builds `shift` and `fill_null` as a select of the method of an expression over the
-            // columns it picks, so the count, the fill and the value stand as they do in a select.
+            // columns it picks, so `n`, `fill_value` and `value` stand as they do in a select.
             ("LazyFrame.shift", "n" | "fill_value") | ("LazyFrame.fill_null", "value") => {
                 Self::Outer(Outer::Select)
             }
@@ -208,7 +208,7 @@ impl Position {
     }
 }
 
-/// Where an expression stands: a position of a step, and when it is inside
+/// The context of an expression: a position of a step, and when it is inside
 /// another expression, the position in that one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Context {
@@ -253,11 +253,11 @@ impl Context {
     }
 
     /// The context of an expression found by following `positions`, the
-    /// outermost first. The tables go two positions deep, so a place deeper
+    /// outermost first. The tables go two positions deep, so a nesting deeper
     /// than that is judged by its outer position and the innermost nested one:
     /// an `over` key inside a condition's value is a key, and a predicate
-    /// inside a condition's value is a predicate. `None` when the way does not
-    /// start at a position of a step.
+    /// inside a condition's value is a predicate. `None` when the path does not
+    /// begin at a position of a step.
     #[must_use]
     pub fn from_positions(positions: &[Position]) -> Option<Self> {
         let Some(Position::Outer(outer)) = positions.first().copied() else {
