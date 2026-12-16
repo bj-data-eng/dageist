@@ -58,17 +58,6 @@ impl core::convert::From<dageist_engine_contract::polars::DurationUse> for dagei
 pub fn dageist_engine_contract::wire::WireDurationUse::from(using: dageist_engine_contract::polars::DurationUse) -> Self
 impl core::convert::From<dageist_engine_contract::wire::WireDurationUse> for dageist_engine_contract::polars::DurationUse
 pub fn dageist_engine_contract::polars::DurationUse::from(using: dageist_engine_contract::wire::WireDurationUse) -> Self
-pub enum dageist_engine_contract::polars::MomentDtype
-pub dageist_engine_contract::polars::MomentDtype::Counted
-pub dageist_engine_contract::polars::MomentDtype::Date
-pub dageist_engine_contract::polars::MomentDtype::Datetime(dageist_engine_contract::TimeUnit, core::option::Option<alloc::string::String>)
-pub dageist_engine_contract::polars::MomentDtype::Unknown
-impl dageist_engine_contract::polars::MomentDtype
-pub fn dageist_engine_contract::polars::MomentDtype::of_a_window_key(key: core::option::Option<&dageist_engine_contract::Dtype>) -> core::option::Option<Self>
-impl core::convert::From<&dageist_engine_contract::polars::MomentDtype> for dageist_engine_contract::wire::WireMomentDtype
-pub fn dageist_engine_contract::wire::WireMomentDtype::from(moment: &dageist_engine_contract::polars::MomentDtype) -> Self
-impl core::convert::From<dageist_engine_contract::wire::WireMomentDtype> for dageist_engine_contract::polars::MomentDtype
-pub fn dageist_engine_contract::polars::MomentDtype::from(moment: dageist_engine_contract::wire::WireMomentDtype) -> Self
 pub enum dageist_engine_contract::polars::QueryError<E>
 pub dageist_engine_contract::polars::QueryError::Engine(dageist_engine_contract::EngineError)
 pub dageist_engine_contract::polars::QueryError::Rejected(E)
@@ -118,7 +107,7 @@ pub dageist_engine_contract::polars::RangeError::IntegerDtype(dageist_engine_con
 pub dageist_engine_contract::polars::RangeError::IntervalBelowUnit
 pub dageist_engine_contract::polars::RangeError::IntervalBelowUnit::interval: alloc::string::String
 pub dageist_engine_contract::polars::RangeError::IntervalBelowUnit::unit: dageist_engine_contract::TimeUnit
-pub dageist_engine_contract::polars::RangeError::NanosecondMoment(alloc::string::String)
+pub dageist_engine_contract::polars::RangeError::NanosecondDatetime(alloc::string::String)
 pub dageist_engine_contract::polars::RangeError::NegativeRepeats(i64)
 pub dageist_engine_contract::polars::RangeError::NegativeSamples(i64)
 pub dageist_engine_contract::polars::RangeError::NonPositiveInterval
@@ -158,6 +147,17 @@ pub dageist_engine_contract::polars::TemporalConstant::Literal::allow_object: bo
 pub dageist_engine_contract::polars::TemporalConstant::Literal::dtype: core::option::Option<dageist_engine_contract::Dtype>
 pub dageist_engine_contract::polars::TemporalConstant::Literal::value: dageist_engine_contract::LiteralValue
 pub dageist_engine_contract::polars::TemporalConstant::Time(dageist_engine_contract::polars::TimeParts)
+pub enum dageist_engine_contract::polars::TemporalDtype
+pub dageist_engine_contract::polars::TemporalDtype::Counted
+pub dageist_engine_contract::polars::TemporalDtype::Date
+pub dageist_engine_contract::polars::TemporalDtype::Datetime(dageist_engine_contract::TimeUnit, core::option::Option<alloc::string::String>)
+pub dageist_engine_contract::polars::TemporalDtype::Unknown
+impl dageist_engine_contract::polars::TemporalDtype
+pub fn dageist_engine_contract::polars::TemporalDtype::of_a_window_key(key: core::option::Option<&dageist_engine_contract::Dtype>) -> core::option::Option<Self>
+impl core::convert::From<&dageist_engine_contract::polars::TemporalDtype> for dageist_engine_contract::wire::WireTemporalDtype
+pub fn dageist_engine_contract::wire::WireTemporalDtype::from(temporal: &dageist_engine_contract::polars::TemporalDtype) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireTemporalDtype> for dageist_engine_contract::polars::TemporalDtype
+pub fn dageist_engine_contract::polars::TemporalDtype::from(temporal: dageist_engine_contract::wire::WireTemporalDtype) -> Self
 pub struct dageist_engine_contract::polars::DateParts
 pub dageist_engine_contract::polars::DateParts::day: alloc::boxed::Box<dageist_engine_contract::polars::TemporalConstant>
 pub dageist_engine_contract::polars::DateParts::month: alloc::boxed::Box<dageist_engine_contract::polars::TemporalConstant>
@@ -219,13 +219,13 @@ pub const dageist_engine_contract::polars::THREADS_VARIABLE: &str
 pub const dageist_engine_contract::polars::TIME_ZONE_BYPASS_VARIABLE: &str
 pub const dageist_engine_contract::polars::TOTAL_MEMORY_OVERRIDE_VARIABLE: &str
 pub trait dageist_engine_contract::polars::LocalPolarsQuestions
-pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_duration(&self, context: &dageist_engine_contract::RequestContext, text: &str, using: dageist_engine_contract::polars::DurationUse, on: &dageist_engine_contract::polars::MomentDtype) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DurationError>>
-pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_json_path(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
-pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_pattern(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_duration(&self, context: &dageist_engine_contract::RequestContext, duration: &str, using: dageist_engine_contract::polars::DurationUse, on: &dageist_engine_contract::polars::TemporalDtype) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DurationError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_json_path(&self, context: &dageist_engine_contract::RequestContext, path: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::check_pattern(&self, context: &dageist_engine_contract::RequestContext, pattern: &str) -> core::result::Result<(), dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::literal_dtype(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue) -> core::result::Result<core::option::Option<dageist_engine_contract::Dtype>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
-pub fn dageist_engine_contract::polars::LocalPolarsQuestions::pattern_groups(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::pattern_groups(&self, context: &dageist_engine_contract::RequestContext, pattern: &str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::PatternError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::range_count(&self, context: &dageist_engine_contract::RequestContext, request: &dageist_engine_contract::polars::RangeRequest) -> core::result::Result<dageist_engine_contract::polars::RangeCount, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::RangeError>>
-pub fn dageist_engine_contract::polars::LocalPolarsQuestions::read_date(&self, context: &dageist_engine_contract::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DateReadError>>
+pub fn dageist_engine_contract::polars::LocalPolarsQuestions::read_date(&self, context: &dageist_engine_contract::RequestContext, date: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::DateReadError>>
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::time_zone_policy(&self) -> dageist_engine_contract::TimeZonePolicy
 pub fn dageist_engine_contract::polars::LocalPolarsQuestions::typed_literal(&self, context: &dageist_engine_contract::RequestContext, value: &dageist_engine_contract::LiteralValue, dtype: &dageist_engine_contract::DocumentDtype) -> core::result::Result<dageist_engine_contract::Scalar, dageist_engine_contract::polars::QueryError<dageist_engine_contract::polars::LiteralError>>
 pub trait dageist_engine_contract::polars::PolarsEngine: dageist_engine_contract::Engine + dageist_engine_contract::polars::PolarsQuestions
@@ -437,8 +437,8 @@ pub dageist_engine_contract::wire::TransferRole::Walk::ordinal: u64
 pub enum dageist_engine_contract::wire::WireBuildError
 pub dageist_engine_contract::wire::WireBuildError::Missing
 pub dageist_engine_contract::wire::WireBuildError::Missing::parameter: alloc::string::String
-pub dageist_engine_contract::wire::WireBuildError::NanosecondMoment
-pub dageist_engine_contract::wire::WireBuildError::NanosecondMoment::reason: alloc::string::String
+pub dageist_engine_contract::wire::WireBuildError::NanosecondDatetime
+pub dageist_engine_contract::wire::WireBuildError::NanosecondDatetime::reason: alloc::string::String
 pub dageist_engine_contract::wire::WireBuildError::NotADuration
 pub dageist_engine_contract::wire::WireBuildError::NotADuration::error: dageist_engine_contract::wire::WireDurationError
 pub dageist_engine_contract::wire::WireBuildError::NotADuration::parameter: alloc::string::String
@@ -613,17 +613,6 @@ impl core::convert::From<&dageist_engine_contract::ListOrigin> for dageist_engin
 pub fn dageist_engine_contract::wire::WireListOrigin::from(origin: &dageist_engine_contract::ListOrigin) -> Self
 impl core::convert::From<dageist_engine_contract::wire::WireListOrigin> for dageist_engine_contract::ListOrigin
 pub fn dageist_engine_contract::ListOrigin::from(origin: dageist_engine_contract::wire::WireListOrigin) -> Self
-pub enum dageist_engine_contract::wire::WireMomentDtype
-pub dageist_engine_contract::wire::WireMomentDtype::Counted
-pub dageist_engine_contract::wire::WireMomentDtype::Date
-pub dageist_engine_contract::wire::WireMomentDtype::Datetime
-pub dageist_engine_contract::wire::WireMomentDtype::Datetime::unit: dageist_engine_contract::wire::WireTimeUnit
-pub dageist_engine_contract::wire::WireMomentDtype::Datetime::zone: core::option::Option<alloc::string::String>
-pub dageist_engine_contract::wire::WireMomentDtype::Unknown
-impl core::convert::From<&dageist_engine_contract::polars::MomentDtype> for dageist_engine_contract::wire::WireMomentDtype
-pub fn dageist_engine_contract::wire::WireMomentDtype::from(moment: &dageist_engine_contract::polars::MomentDtype) -> Self
-impl core::convert::From<dageist_engine_contract::wire::WireMomentDtype> for dageist_engine_contract::polars::MomentDtype
-pub fn dageist_engine_contract::polars::MomentDtype::from(moment: dageist_engine_contract::wire::WireMomentDtype) -> Self
 pub enum dageist_engine_contract::wire::WireNativeOutcome
 pub dageist_engine_contract::wire::WireNativeOutcome::Refused
 pub dageist_engine_contract::wire::WireNativeOutcome::Refused::refusal: dageist_engine_contract::wire::WireStepRefusal
@@ -689,20 +678,20 @@ impl core::convert::From<dageist_engine_contract::wire::WireOrigin> for dageist_
 pub fn dageist_engine_contract::Origin::from(origin: dageist_engine_contract::wire::WireOrigin) -> Self
 pub enum dageist_engine_contract::wire::WireQuery
 pub dageist_engine_contract::wire::WireQuery::CheckDuration
-pub dageist_engine_contract::wire::WireQuery::CheckDuration::on: dageist_engine_contract::wire::WireMomentDtype
-pub dageist_engine_contract::wire::WireQuery::CheckDuration::text: alloc::string::String
+pub dageist_engine_contract::wire::WireQuery::CheckDuration::duration: alloc::string::String
+pub dageist_engine_contract::wire::WireQuery::CheckDuration::on: dageist_engine_contract::wire::WireTemporalDtype
 pub dageist_engine_contract::wire::WireQuery::CheckDuration::using: dageist_engine_contract::wire::WireDurationUse
 pub dageist_engine_contract::wire::WireQuery::CheckJsonPath
-pub dageist_engine_contract::wire::WireQuery::CheckJsonPath::text: alloc::string::String
+pub dageist_engine_contract::wire::WireQuery::CheckJsonPath::path: alloc::string::String
 pub dageist_engine_contract::wire::WireQuery::CheckPattern
-pub dageist_engine_contract::wire::WireQuery::CheckPattern::text: alloc::string::String
+pub dageist_engine_contract::wire::WireQuery::CheckPattern::pattern: alloc::string::String
 pub dageist_engine_contract::wire::WireQuery::LiteralDtype
 pub dageist_engine_contract::wire::WireQuery::LiteralDtype::value: dageist_engine_contract::wire::WireLiteralValue
 pub dageist_engine_contract::wire::WireQuery::PatternGroups
-pub dageist_engine_contract::wire::WireQuery::PatternGroups::text: alloc::string::String
+pub dageist_engine_contract::wire::WireQuery::PatternGroups::pattern: alloc::string::String
 pub dageist_engine_contract::wire::WireQuery::RangeCount(dageist_engine_contract::wire::WireRangeRequest)
 pub dageist_engine_contract::wire::WireQuery::ReadDate
-pub dageist_engine_contract::wire::WireQuery::ReadDate::text: alloc::string::String
+pub dageist_engine_contract::wire::WireQuery::ReadDate::date: alloc::string::String
 pub dageist_engine_contract::wire::WireQuery::TypedLiteral
 pub dageist_engine_contract::wire::WireQuery::TypedLiteral::dtype: dageist_engine_contract::wire::WireDocumentDtype
 pub dageist_engine_contract::wire::WireQuery::TypedLiteral::value: dageist_engine_contract::wire::WireLiteralValue
@@ -756,8 +745,8 @@ pub dageist_engine_contract::wire::WireRangeError::IntegerDtype::dtype: dageist_
 pub dageist_engine_contract::wire::WireRangeError::IntervalBelowUnit
 pub dageist_engine_contract::wire::WireRangeError::IntervalBelowUnit::interval: alloc::string::String
 pub dageist_engine_contract::wire::WireRangeError::IntervalBelowUnit::unit: dageist_engine_contract::wire::WireTimeUnit
-pub dageist_engine_contract::wire::WireRangeError::NanosecondMoment
-pub dageist_engine_contract::wire::WireRangeError::NanosecondMoment::reason: alloc::string::String
+pub dageist_engine_contract::wire::WireRangeError::NanosecondDatetime
+pub dageist_engine_contract::wire::WireRangeError::NanosecondDatetime::reason: alloc::string::String
 pub dageist_engine_contract::wire::WireRangeError::NegativeRepeats
 pub dageist_engine_contract::wire::WireRangeError::NegativeRepeats::count: i64
 pub dageist_engine_contract::wire::WireRangeError::NegativeSamples
@@ -847,6 +836,17 @@ pub dageist_engine_contract::wire::WireTableRef::Stored(dageist_engine_contract:
 pub dageist_engine_contract::wire::WireTableRef::Window(dageist_engine_contract::wire::WireHandle)
 impl dageist_engine_contract::wire::WireTableRef
 pub fn dageist_engine_contract::wire::WireTableRef::validate(self) -> core::result::Result<(), dageist_engine_contract::wire::ModelError>
+pub enum dageist_engine_contract::wire::WireTemporalDtype
+pub dageist_engine_contract::wire::WireTemporalDtype::Counted
+pub dageist_engine_contract::wire::WireTemporalDtype::Date
+pub dageist_engine_contract::wire::WireTemporalDtype::Datetime
+pub dageist_engine_contract::wire::WireTemporalDtype::Datetime::unit: dageist_engine_contract::wire::WireTimeUnit
+pub dageist_engine_contract::wire::WireTemporalDtype::Datetime::zone: core::option::Option<alloc::string::String>
+pub dageist_engine_contract::wire::WireTemporalDtype::Unknown
+impl core::convert::From<&dageist_engine_contract::polars::TemporalDtype> for dageist_engine_contract::wire::WireTemporalDtype
+pub fn dageist_engine_contract::wire::WireTemporalDtype::from(temporal: &dageist_engine_contract::polars::TemporalDtype) -> Self
+impl core::convert::From<dageist_engine_contract::wire::WireTemporalDtype> for dageist_engine_contract::polars::TemporalDtype
+pub fn dageist_engine_contract::polars::TemporalDtype::from(temporal: dageist_engine_contract::wire::WireTemporalDtype) -> Self
 pub enum dageist_engine_contract::wire::WireTimeUnit
 pub dageist_engine_contract::wire::WireTimeUnit::Microseconds
 pub dageist_engine_contract::wire::WireTimeUnit::Milliseconds
@@ -1153,7 +1153,7 @@ pub fn dageist_engine_contract::wire::compatibility_entries() -> impl core::iter
 pub enum dageist_engine_contract::BuildError
 pub dageist_engine_contract::BuildError::Missing
 pub dageist_engine_contract::BuildError::Missing::parameter: alloc::borrow::Cow<'static, str>
-pub dageist_engine_contract::BuildError::NanosecondMoment(alloc::string::String)
+pub dageist_engine_contract::BuildError::NanosecondDatetime(alloc::string::String)
 pub dageist_engine_contract::BuildError::NotADuration
 pub dageist_engine_contract::BuildError::NotADuration::error: dageist_engine_contract::polars::DurationError
 pub dageist_engine_contract::BuildError::NotADuration::parameter: alloc::borrow::Cow<'static, str>
@@ -1549,13 +1549,13 @@ pub enum dageist_engine_contract::TimeZonePolicy
 pub dageist_engine_contract::TimeZonePolicy::Bypass
 pub dageist_engine_contract::TimeZonePolicy::Validate
 pub enum dageist_engine_contract::Value
+pub dageist_engine_contract::Value::Boolean(core::option::Option<bool>)
 pub dageist_engine_contract::Value::Choice(alloc::string::String)
 pub dageist_engine_contract::Value::Columns(alloc::vec::Vec<alloc::string::String>)
 pub dageist_engine_contract::Value::Dtype(dageist_engine_contract::DocumentDtype)
 pub dageist_engine_contract::Value::Duration(alloc::string::String)
 pub dageist_engine_contract::Value::Expression(dageist_engine_contract::Expression)
 pub dageist_engine_contract::Value::Field(alloc::string::String)
-pub dageist_engine_contract::Value::Flag(core::option::Option<bool>)
 pub dageist_engine_contract::Value::Float(f64)
 pub dageist_engine_contract::Value::Integer(i64)
 pub dageist_engine_contract::Value::Many(alloc::vec::Vec<dageist_engine_contract::Value>)
