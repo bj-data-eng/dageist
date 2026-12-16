@@ -291,16 +291,18 @@ pub fn refuse_a_receiver_not_judged(
 }
 
 /// The refusal of a method that depends on the inner dtype of a list or an array, given an
-/// expression of the dtype `argument` that the tables do not judge: a list or an array of a list,
-/// an array or a struct has no class, and a class the method is not measured on is not judged.
-/// Polars panics on some of what it is given, as it does of a receiver of such a dtype. It does not
-/// matter whether the tables could follow the expression before the call: they say nothing of
-/// an argument of no class either way.
+/// expression of the dtype `argument` for `parameter` that the tables do not judge: a list or an
+/// array of a list, an array or a struct has no class, and a class the method is not measured on is
+/// not judged. Polars panics on some of what it is given, as it does of a receiver of such a dtype.
+/// It does not matter whether the tables could follow the expression before the call: they say
+/// nothing of an argument of no class either way.
 ///
 /// # Errors
-/// The rule `element-dtype-is-measured`, with the dtype the method is not measured on.
+/// The rule `element-dtype-is-measured`, with the parameter and the dtype it is given, which the
+/// method is not measured on.
 pub fn refuse_an_argument_not_judged(
     entry: &'static Entry,
+    parameter: &str,
     argument: &Dtype,
 ) -> Result<(), Refusal> {
     let id = entry.id().as_str();
@@ -314,7 +316,7 @@ pub fn refuse_an_argument_not_judged(
     if unjudged {
         Err(rule_refusal_because(
             Rule::ElementDtypeIsMeasured,
-            &format!("`{id}` given `{}`", dtype_name(argument)),
+            &format!("`{parameter}` `{}`", dtype_name(argument)),
         ))
     } else {
         Ok(())
@@ -1531,6 +1533,42 @@ mod tests {
         assert_eq!(
             refusal,
             rule_refusal_because(Rule::PlaceIsNotAStruct, &"`index` `Struct`")
+        );
+    }
+
+    #[test]
+    fn an_argument_the_tables_do_not_judge_is_refused_with_the_parameter_and_the_dtype_given() {
+        let struct_in_a_list = Dtype::List(Box::new(Dtype::Struct(vec![
+            dageist_engine_contract::Field::new("a", Dtype::Int64),
+        ])));
+        let refusal = refuse_an_argument_not_judged(entry("Expr.add"), "other", &struct_in_a_list)
+            .expect_err("a list of structs is not judged");
+        assert_eq!(
+            refusal.source(),
+            RefusalSource::Rule(Rule::ElementDtypeIsMeasured)
+        );
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`other` `List(Struct(a: Int64))`")
+        );
+        // A list of a dtype the method is not measured on is named as it is given.
+        let durations = Dtype::Array(
+            Box::new(Dtype::Duration(
+                dageist_engine_contract::TimeUnit::Nanoseconds,
+            )),
+            3,
+        );
+        let refusal = refuse_an_argument_not_judged(entry("Expr.add"), "other", &durations)
+            .expect_err("an array of durations is not judged");
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`other` `Array(Duration(ns), 3)`")
+        );
+        // A dtype the method is measured on is not refused, nor is any dtype of a method that does
+        // not depend on the inner dtype.
+        assert!(refuse_an_argument_not_judged(entry("Expr.add"), "other", &Dtype::Int64).is_ok());
+        assert!(
+            refuse_an_argument_not_judged(entry("Expr.abs"), "other", &struct_in_a_list).is_ok()
         );
     }
 
