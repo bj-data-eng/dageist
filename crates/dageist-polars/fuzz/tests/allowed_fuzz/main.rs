@@ -155,7 +155,7 @@ fn assert_no_findings(report: &Report) {
 }
 
 /// The integer that the string `text` says `name` is, or why it is not one.
-fn whole_number(name: &str, text: &str) -> Result<u64, String> {
+fn parse_integer(name: &str, text: &str) -> Result<u64, String> {
     text.trim()
         .replace('_', "")
         .parse()
@@ -164,18 +164,18 @@ fn whole_number(name: &str, text: &str) -> Result<u64, String> {
 
 /// The integer `name` is set to, if it is set. A setting that is no number is refused rather than
 /// ignored.
-fn env_whole(name: &str) -> Option<u64> {
+fn env_integer(name: &str) -> Option<u64> {
     let text = match std::env::var(name) {
         Ok(text) => text,
         Err(std::env::VarError::NotPresent) => return None,
         Err(std::env::VarError::NotUnicode(_)) => panic!("{name} is not text"),
     };
-    Some(whole_number(name, &text).unwrap_or_else(|refusal| panic!("{refusal}")))
+    Some(parse_integer(name, &text).unwrap_or_else(|refusal| panic!("{refusal}")))
 }
 
 /// How long a case of a campaign is given: `DAGEIST_FUZZ_DEADLINE_MS` milliseconds.
 fn env_deadline() -> std::time::Duration {
-    let milliseconds = env_whole("DAGEIST_FUZZ_DEADLINE_MS").unwrap_or(DEADLINE_MS);
+    let milliseconds = env_integer("DAGEIST_FUZZ_DEADLINE_MS").unwrap_or(DEADLINE_MS);
     assert!(
         milliseconds > 0,
         "DAGEIST_FUZZ_DEADLINE_MS is 0, and no case ends in no time"
@@ -190,8 +190,8 @@ fn env_deadline() -> std::time::Duration {
 #[test]
 #[ignore = "a campaign, run on request with DAGEIST_FUZZ_CASES, DAGEIST_FUZZ_SEED and DAGEIST_FUZZ_FOCUS"]
 fn a_campaign() {
-    let seed = env_whole("DAGEIST_FUZZ_SEED").unwrap_or(SEED);
-    let cases = env_whole("DAGEIST_FUZZ_CASES").map_or(5_000, |cases| {
+    let seed = env_integer("DAGEIST_FUZZ_SEED").unwrap_or(SEED);
+    let cases = env_integer("DAGEIST_FUZZ_CASES").map_or(5_000, |cases| {
         u32::try_from(cases).unwrap_or_else(|_| {
             panic!(
                 "DAGEIST_FUZZ_CASES is {cases}, more than a campaign counts, {}",
@@ -209,8 +209,8 @@ fn a_campaign() {
         let target = AllowedTarget::new();
         let mut settings = Settings::new(seed, cases, focus, keep_directory());
         settings.deadline = Some(env_deadline());
-        settings.start = env_whole("DAGEIST_FUZZ_START").unwrap_or(1);
-        settings.counted = env_whole("DAGEIST_FUZZ_COUNTED");
+        settings.start = env_integer("DAGEIST_FUZZ_START").unwrap_or(1);
+        settings.counted = env_integer("DAGEIST_FUZZ_COUNTED");
         if let Err(refusal) = settings.check() {
             panic!("{refusal}");
         }
@@ -278,7 +278,7 @@ fn polars_threads() -> usize {
 fn the_threads_polars_runs_on_are_the_ones_it_is_told_to() {
     // Where the thread count is set the pool has that size, which is why the tests of what
     // depends on it read the pool and not the setting: a machine of one core has one too.
-    if let Some(told) = env_whole("POLARS_MAX_THREADS") {
+    if let Some(told) = env_integer("POLARS_MAX_THREADS") {
         assert_eq!(polars_threads() as u64, told);
     }
     assert!(polars_threads() >= 1);
@@ -605,10 +605,10 @@ fn every_case_a_focused_campaign_makes_holds_a_method_in_focus() {
 #[test]
 fn a_case_of_another_revision_or_not_written_canonically_is_refused() {
     let target = AllowedTarget::new();
-    let kept = br#"{"a":"Int64","b":"Int64","revision":1}
+    let kept = br#"{"a":"Int64","b":"Int64","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}]}}}}]}"#;
     assert!(target.decode(kept).is_ok());
-    let other_revision = String::from_utf8_lossy(kept).replace("\"revision\":1", "\"revision\":2");
+    let other_revision = String::from_utf8_lossy(kept).replace("\"revision\":2", "\"revision\":3");
     assert!(target.decode(other_revision.as_bytes()).is_err());
     let spaced = String::from_utf8_lossy(kept).replace("\"a\":\"Int64\",", "\"a\": \"Int64\",");
     assert!(target.decode(spaced.as_bytes()).is_err());
@@ -619,13 +619,13 @@ fn a_case_of_another_revision_or_not_written_canonically_is_refused() {
 
 #[test]
 fn a_setting_that_is_no_number_is_refused_and_says_which() {
-    assert_eq!(whole_number("DAGEIST_FUZZ_START", " 1_235 "), Ok(1235));
-    let refusal = whole_number("DAGEIST_FUZZ_COUNTED", "12 cases").unwrap_err();
+    assert_eq!(parse_integer("DAGEIST_FUZZ_START", " 1_235 "), Ok(1235));
+    let refusal = parse_integer("DAGEIST_FUZZ_COUNTED", "12 cases").unwrap_err();
     assert!(
         refusal.starts_with("DAGEIST_FUZZ_COUNTED is \"12 cases\""),
         "{refusal}"
     );
-    assert!(whole_number("DAGEIST_FUZZ_START", "-1").is_err());
+    assert!(parse_integer("DAGEIST_FUZZ_START", "-1").is_err());
 }
 
 #[test]

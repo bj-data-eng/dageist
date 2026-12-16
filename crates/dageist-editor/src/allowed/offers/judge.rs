@@ -16,13 +16,13 @@ use dageist_catalog::allowed::{
     check_options, count_refusal, default_word, forbids_end, on_receiver, options, read_as_of,
     recorded_refusal, rule_refusal, rule_refusal_because, width_of_an_array_cut,
 };
-use dageist_catalog::moment::nanosecond_refusal;
+use dageist_catalog::datetime::nanosecond_refusal;
 use dageist_catalog::{Applies, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError, Refusal, Rule, TimeUnit, resolve_time_zone};
 
 /// The result that is a `Datetime` in the time unit `unit`, in the time zone `zone` or naive.
-pub(super) fn moment(unit: TimeUnit, zone: Option<&str>) -> ResultDtype {
+pub(super) fn datetime(unit: TimeUnit, zone: Option<&str>) -> ResultDtype {
     ResultDtype::of_dtype(Dtype::Datetime(unit, zone.map(str::to_owned)))
 }
 
@@ -336,11 +336,11 @@ pub(super) fn judge(
             // constants, it is held where Polars makes it; of anything the data decide, it is
             // refused, for they may hold a `Datetime` Polars panics on.
             let refusal = chosen
-                .moment
+                .datetime
                 .as_ref()
                 .and_then(nanosecond_refusal)
                 .or_else(|| {
-                    chosen.moment.is_none().then(|| {
+                    chosen.datetime.is_none().then(|| {
                         "a part is not an integer or float literal without an explicit dtype"
                             .to_owned()
                     })
@@ -372,7 +372,7 @@ pub(super) fn judge(
             .parameters()
             .iter()
             .any(|parameter| parameter.kind() == Kind::TimeZone)
-            && result.as_ref().is_some_and(ResultDtype::is_a_moment)
+            && result.as_ref().is_some_and(ResultDtype::is_datetime)
         {
             let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
             let zone = chosen
@@ -380,7 +380,7 @@ pub(super) fn judge(
                 .iter()
                 .find_map(|(_, zone)| *zone)
                 .and_then(|text| resolve_zone(text).ok().flatten());
-            result = Some(moment(unit, zone.as_ref().map(|zone| zone.as_str())));
+            result = Some(datetime(unit, zone.as_ref().map(|zone| zone.as_str())));
         }
         function_gives = Some((result, shape));
     }
@@ -462,13 +462,13 @@ pub(super) fn judge(
             .parameters()
             .iter()
             .find(|parameter| parameter.kind() == Kind::TimeZone)
-            && result.as_ref().is_some_and(ResultDtype::is_a_moment)
+            && result.as_ref().is_some_and(ResultDtype::is_datetime)
         {
             let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
             // Polars reads the empty string as no time zone: a `Datetime` given it is naive where
             // the call removes a time zone, and in UTC where the call converts, which takes none.
-            let zoned = |zone: &str| moment(unit, Some(zone));
-            let unzoned = || moment(unit, None);
+            let zoned = |zone: &str| datetime(unit, Some(zone));
+            let unzoned = || datetime(unit, None);
             result = match chosen
                 .time_zones
                 .iter()
@@ -515,8 +515,10 @@ pub(super) fn judge(
             && class.holds_a_part_the_class_does_not_say()
         {
             result = Some(match (class, chosen.unit, chosen.zone) {
-                (Representative::Datetime, Some(unit), _) => moment(unit, None),
-                (Representative::DatetimeZoned, Some(unit), Some(zone)) => moment(unit, Some(zone)),
+                (Representative::Datetime, Some(unit), _) => datetime(unit, None),
+                (Representative::DatetimeZoned, Some(unit), Some(zone)) => {
+                    datetime(unit, Some(zone))
+                }
                 _ => ResultDtype::of_class_alone(class),
             });
         }

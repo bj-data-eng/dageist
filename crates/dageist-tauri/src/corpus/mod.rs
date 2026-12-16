@@ -50,9 +50,9 @@ pub(crate) struct Part {
 /// process has run, and the files would differ from one run to the next.
 fn steady(value: &mut serde_json::Value) {
     match value {
-        serde_json::Value::String(text) => {
-            let mut steadied = String::with_capacity(text.len());
-            let mut rest = text.as_str();
+        serde_json::Value::String(string) => {
+            let mut steadied = String::with_capacity(string.len());
+            let mut rest = string.as_str();
             while let Some(at) = rest.find("_POLARS_") {
                 let (before, from) = rest.split_at(at);
                 steadied.push_str(before);
@@ -68,7 +68,7 @@ fn steady(value: &mut serde_json::Value) {
                 rest = after;
             }
             steadied.push_str(rest);
-            *text = steadied;
+            *string = steadied;
         }
         serde_json::Value::Array(items) => items.iter_mut().for_each(steady),
         serde_json::Value::Object(fields) => fields.values_mut().for_each(steady),

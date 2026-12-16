@@ -116,7 +116,7 @@ fn host(nested: Nested, outer: Outer, expression: Value) -> Value {
                 call(
                     "Then.otherwise",
                     json!({ "statement": chain(
-                        call("polars.lit", json!({ "value": { "flag": null } })),
+                        call("polars.lit", json!({ "value": { "boolean": null } })),
                         Vec::new(),
                     ) }),
                 ),

@@ -33,7 +33,7 @@
 use dageist_fuzz::grid::Scale;
 use dageist_fuzz::grid::{Choices, Grid, Known, Outcome, Pattern};
 use dageist_polars_fuzz::axes::{self, Param};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, whole};
+use dageist_polars_fuzz::doc::{call, chain, column, column_call, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists::{self, Element, Listed};
 use dageist_polars_fuzz::places;
@@ -194,14 +194,14 @@ fn known_parameters() -> Vec<Known<Kind>> {
     );
     // A Boolean or a null divided by a list of Booleans: the two pairs whose schema is not that of
     // their rows. The other two give the dtype they resolve, or panic, and the tables say so.
-    let flags = ["[true]", "[true, true]", "[true, null]", "[null, true]"];
+    let booleans = ["[true]", "[true, true]", "[true, null]", "[null, true]"];
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("column", "Boolean")
                 .is("parameter", "Expr.floordiv(other)")
-                .one_of("list", flags),
+                .one_of("list", booleans),
             "Polars resolves the floor quotient of a Boolean by a list of Booleans as a list of \
              Booleans at schema resolution and gives a list of UInt32 by the rows, so the dtype of \
              its schema is not that of its rows, which the walk refuses (a Polars bug candidate, \
@@ -215,7 +215,7 @@ fn known_parameters() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("column", "Null")
                 .is("parameter", "Expr.truediv(other)")
-                .one_of("list", flags),
+                .one_of("list", booleans),
             "Polars resolves the quotient of a null by a list of Booleans as a list of Booleans at \
              schema resolution and gives a list of floats by the rows, so the dtype of its schema \
              is not that of its rows, which the walk refuses (a Polars bug candidate, #292); the \
@@ -386,10 +386,10 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_both() {
         "no list of `Duration` among the dtypes"
     );
     for items in [
-        vec![Element::Text],
-        vec![Element::Text, Element::Text],
-        vec![Element::Text, Element::Null],
-        vec![Element::Null, Element::Text],
+        vec![Element::String],
+        vec![Element::String, Element::String],
+        vec![Element::String, Element::Null],
+        vec![Element::Null, Element::String],
     ] {
         let list = Listed::of(items.iter().map(|item| item.written()).collect());
         for word in &durations {
@@ -423,7 +423,7 @@ fn a_list_of_one_value_at_the_edges_is_what_polars_says_with_every_dtype() {
 #[test]
 fn a_list_of_strings_a_temporal_value_is_parsed_from_is_what_polars_says_with_every_dtype() {
     let question = question();
-    typed_grid("typed-list-moments", lists::moment_texts())
+    typed_grid("typed-list-datetimes", lists::temporal_strings())
         .judge(|point| question.judge(typed_case(point)))
         .assert_agree(&known_values(), 200);
 }
@@ -436,7 +436,7 @@ fn lists_of_each_kind() -> Choices<(Listed, Option<&'static str>)> {
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(label.to_owned(), (list.clone(), None));
     }
-    for (label, list) in lists::moment_texts().iter().take(1) {
+    for (label, list) in lists::temporal_strings().iter().take(1) {
         axis = axis.with(
             format!("{label} as List(Date)"),
             (list.clone(), Some("List(Date)")),
@@ -598,7 +598,7 @@ fn shifted_case(point: &Shifted) -> Result<Case, String> {
         column_call(&held.name),
         vec![call(
             "Expr.shift",
-            json!({ "n": whole(1), "fill_value": list.expression(*word) }),
+            json!({ "n": integer_literal(1), "fill_value": list.expression(*word) }),
         )],
     );
     case_at(

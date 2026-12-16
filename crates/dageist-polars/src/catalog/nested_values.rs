@@ -54,7 +54,7 @@ fn cut(
     parameters: (&'static str, &'static str),
     cut: impl FnOnce(bool) -> PolarsResult<Expr>,
 ) -> Built {
-    let as_array = arguments.flag("as_array", false)?;
+    let as_array = arguments.boolean("as_array", false)?;
     if as_array {
         for (expression, parameter) in [(offset, parameters.0), (length, parameters.1)] {
             if !is_a_number_typed_in(expression) {
@@ -89,7 +89,7 @@ pub(super) fn arr_dot(expr: Expr, arguments: &Arguments) -> Built {
 pub(super) fn list_gather(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.list().gather(
         arguments.required_expression("indices")?,
-        arguments.flag("null_on_oob", false)?,
+        arguments.boolean("null_on_oob", false)?,
     ))
 }
 
@@ -118,7 +118,7 @@ pub(super) fn list_set_symmetric_difference(expr: Expr, arguments: &Arguments) -
 pub(super) fn list_contains(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.list().contains(
         arguments.required_expression("item")?,
-        arguments.flag("nulls_equal", true)?,
+        arguments.boolean("nulls_equal", true)?,
     ))
 }
 
@@ -151,7 +151,7 @@ pub(super) fn list_gather_every(expr: Expr, arguments: &Arguments) -> Built {
 pub(super) fn list_get(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.list().get(
         arguments.required_expression("index")?,
-        arguments.flag("null_on_oob", false)?,
+        arguments.boolean("null_on_oob", false)?,
     ))
 }
 
@@ -167,7 +167,7 @@ pub(super) fn list_sample(expr: Expr, arguments: &Arguments) -> Built {
     super::refusals::sample_with_replacement(
         !matches!(
             arguments.get("with_replacement"),
-            None | Some(Argument::Flag(None | Some(false)))
+            None | Some(Argument::Boolean(None | Some(false)))
         ),
         arguments.get("n").and_then(|argument| match argument {
             Argument::Expression(held) => Some(held),
@@ -186,7 +186,7 @@ pub(super) fn list_sample(expr: Expr, arguments: &Arguments) -> Built {
             expr.list()
                 .sample_n(n, drawn.with_replacement, drawn.shuffle, drawn.seed)
         }
-        Size::Fraction(fraction) => {
+        Size::Float(fraction) => {
             expr.list()
                 .sample_fraction(fraction, drawn.with_replacement, drawn.shuffle, drawn.seed)
         }
@@ -196,7 +196,7 @@ pub(super) fn list_sample(expr: Expr, arguments: &Arguments) -> Built {
 pub(super) fn list_join(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.list().join(
         arguments.required_expression("separator")?,
-        arguments.flag("ignore_nulls", true)?,
+        arguments.boolean("ignore_nulls", true)?,
     ))
 }
 
@@ -231,7 +231,7 @@ pub(super) fn list_to_array(expr: Expr, arguments: &Arguments) -> Built {
 pub(super) fn arr_contains(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.arr().contains(
         arguments.required_expression("item")?,
-        arguments.flag("nulls_equal", true)?,
+        arguments.boolean("nulls_equal", true)?,
     ))
 }
 
@@ -244,7 +244,7 @@ pub(super) fn arr_count_matches(expr: Expr, arguments: &Arguments) -> Built {
 pub(super) fn arr_get(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.arr().get(
         arguments.required_expression("index")?,
-        arguments.flag("null_on_oob", false)?,
+        arguments.boolean("null_on_oob", false)?,
     ))
 }
 
@@ -258,7 +258,7 @@ pub(super) fn arr_head(expr: Expr, arguments: &Arguments) -> Built {
 pub(super) fn arr_join(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr.arr().join(
         arguments.required_expression("separator")?,
-        arguments.flag("ignore_nulls", true)?,
+        arguments.boolean("ignore_nulls", true)?,
     ))
 }
 

@@ -4,7 +4,7 @@
 use super::super::Argument;
 use super::super::{Arguments, BuildError, backend_error};
 use super::reading::{
-    Size, index, optional_seed, per_item_flags, predicates_and_constraints, sampling,
+    Size, index, optional_seed, per_item_booleans, predicates_and_constraints, sampling,
 };
 use dageist_catalog::choices::{MAPPING_STRATEGY, NULL_BEHAVIOR, RANK_METHOD, SEARCH_SIDE};
 use polars::chunked_array::cast::CastOptions;
@@ -28,8 +28,8 @@ pub(super) fn shift(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErro
 /// are those of what it follows.
 pub(super) fn set_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let claim = AExprSorted::default()
-        .with_desc(Some(arguments.flag("descending", false)?))
-        .with_nulls_last(Some(arguments.flag("nulls_last", false)?));
+        .with_desc(Some(arguments.boolean("descending", false)?))
+        .with_nulls_last(Some(arguments.boolean("nulls_last", false)?));
     Ok(expr.set_sorted_flag(claim))
 }
 
@@ -48,7 +48,7 @@ pub(super) fn sample(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErr
     super::super::refusals::sample_with_replacement(
         !matches!(
             arguments.get("with_replacement"),
-            None | Some(Argument::Flag(None | Some(false)))
+            None | Some(Argument::Boolean(None | Some(false)))
         ),
         arguments.get("n").and_then(|argument| match argument {
             Argument::Expression(held) => Some(held),
@@ -64,7 +64,7 @@ pub(super) fn sample(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErr
     let drawn = sampling(arguments)?;
     Ok(match drawn.size {
         Size::Count(n) => expr.sample_n(n, drawn.with_replacement, drawn.shuffle, drawn.seed),
-        Size::Fraction(fraction) => {
+        Size::Float(fraction) => {
             expr.sample_frac(fraction, drawn.with_replacement, drawn.shuffle, drawn.seed)
         }
     })
@@ -72,8 +72,8 @@ pub(super) fn sample(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErr
 
 pub(super) fn sort_values(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.sort(SortOptions {
-        descending: arguments.flag("descending", false)?,
-        nulls_last: arguments.flag("nulls_last", false)?,
+        descending: arguments.boolean("descending", false)?,
+        nulls_last: arguments.boolean("nulls_last", false)?,
         multithreaded: true,
         maintain_order: false,
         limit: None,
@@ -82,8 +82,8 @@ pub(super) fn sort_values(expr: Expr, arguments: &Arguments) -> Result<Expr, Bui
 
 pub(super) fn arg_sort(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.arg_sort(
-        arguments.flag("descending", false)?,
-        arguments.flag("nulls_last", false)?,
+        arguments.boolean("descending", false)?,
+        arguments.boolean("nulls_last", false)?,
     ))
 }
 
@@ -96,10 +96,10 @@ pub(super) fn sort_by(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildEr
     let mut by = arguments.expressions("by")?;
     by.extend(arguments.expressions("more_by")?);
     let options = SortMultipleOptions {
-        descending: per_item_flags(arguments, "descending", by.len(), false)?,
-        nulls_last: per_item_flags(arguments, "nulls_last", by.len(), false)?,
-        maintain_order: arguments.flag("maintain_order", false)?,
-        multithreaded: arguments.flag("multithreaded", true)?,
+        descending: per_item_booleans(arguments, "descending", by.len(), false)?,
+        nulls_last: per_item_booleans(arguments, "nulls_last", by.len(), false)?,
+        maintain_order: arguments.boolean("maintain_order", false)?,
+        multithreaded: arguments.boolean("multithreaded", true)?,
         limit: None,
     };
     Ok(expr.sort_by(by, options))
@@ -131,7 +131,7 @@ pub(super) fn rank(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
     let seed = optional_seed(arguments)?;
     let options = RankOptions {
         method,
-        descending: arguments.flag("descending", false)?,
+        descending: arguments.boolean("descending", false)?,
     };
     Ok(expr.rank(options, seed))
 }
@@ -190,7 +190,7 @@ pub(super) fn ranked_by(arguments: &Arguments) -> Result<(Vec<Expr>, Vec<bool>),
         });
     }
     let by = arguments.expressions("by")?;
-    let reverse = per_item_flags(arguments, "reverse", by.len(), false)?;
+    let reverse = per_item_booleans(arguments, "reverse", by.len(), false)?;
     Ok((by, reverse))
 }
 
@@ -224,7 +224,7 @@ pub(super) fn gather(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErr
             parameter: "indices".into(),
         });
     };
-    Ok(expr.gather(indices, arguments.flag("null_on_oob", false)?))
+    Ok(expr.gather(indices, arguments.boolean("null_on_oob", false)?))
 }
 
 /// The value at one index, as `Expr.get` of Python builds it: its index is read as an expression, a
@@ -235,7 +235,7 @@ pub(super) fn get(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError>
             parameter: "index".into(),
         });
     };
-    Ok(expr.get(index, arguments.flag("null_on_oob", false)?))
+    Ok(expr.get(index, arguments.boolean("null_on_oob", false)?))
 }
 
 pub(super) fn arg_unique(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
@@ -243,7 +243,7 @@ pub(super) fn arg_unique(expr: Expr, _arguments: &Arguments) -> Result<Expr, Bui
 }
 
 pub(super) fn unique(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(if arguments.flag("maintain_order", false)? {
+    Ok(if arguments.boolean("maintain_order", false)? {
         expr.unique_stable()
     } else {
         expr.unique()
@@ -251,7 +251,7 @@ pub(super) fn unique(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErr
 }
 
 pub(super) fn mode(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.mode(arguments.flag("maintain_order", false)?))
+    Ok(expr.mode(arguments.boolean("maintain_order", false)?))
 }
 
 pub(super) fn unique_counts(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
@@ -259,7 +259,7 @@ pub(super) fn unique_counts(expr: Expr, _arguments: &Arguments) -> Result<Expr, 
 }
 
 pub(super) fn implode(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.implode(arguments.flag("maintain_order", true)?))
+    Ok(expr.implode(arguments.boolean("maintain_order", true)?))
 }
 
 /// Python makes one predicate of the several it is given, which hold all together, and of each
@@ -281,7 +281,7 @@ pub(super) fn is_in(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErro
             parameter: "other".into(),
         });
     };
-    Ok(expr.is_in(other, arguments.flag("nulls_equal", false)?))
+    Ok(expr.is_in(other, arguments.boolean("nulls_equal", false)?))
 }
 
 pub(super) fn search_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
@@ -295,7 +295,7 @@ pub(super) fn search_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, B
         "right" => SearchSortedSide::Right,
         _ => SearchSortedSide::Any,
     };
-    Ok(expr.search_sorted(element, side, arguments.flag("descending", false)?))
+    Ok(expr.search_sorted(element, side, arguments.boolean("descending", false)?))
 }
 
 pub(super) fn over(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
@@ -313,8 +313,8 @@ pub(super) fn over(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
         Some(_) => Some((
             arguments.expressions("order_by")?,
             SortOptions {
-                descending: arguments.flag("descending", false)?,
-                nulls_last: arguments.flag("nulls_last", false)?,
+                descending: arguments.boolean("descending", false)?,
+                nulls_last: arguments.boolean("nulls_last", false)?,
                 maintain_order: true,
                 ..SortOptions::default()
             },

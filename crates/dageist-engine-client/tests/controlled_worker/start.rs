@@ -482,7 +482,7 @@ fn unsent_deadline_leaves_worker_healthy() {
     let client = fixture.client("held-request", TimeZonePolicy::Validate);
     let initial = ready(&client);
     thread::scope(|scope| {
-        let active = scope.spawn(|| read_date(&client, &large_text()));
+        let active = scope.spawn(|| read_date(&client, &large_string()));
         wait_for_path(&epoch_marker(&fixture.0, "held-opening", initial.epoch));
         let error =
             question_failure(client.read_date(&context(Duration::from_millis(150)), "unsent"));

@@ -159,7 +159,7 @@ export function readingRows(
   readings: Asked<readonly PreparedReading[]>,
   onPick: (literal: LiteralView) => void,
 ): Offer[] {
-  const typedRow = (reason: string, id = 'text'): Offer =>
+  const typedRow = (reason: string, id = 'string'): Offer =>
     offer(typed, 'value', '', () => undefined, { id, look: 'quoted', reason });
   switch (readings.state) {
     case 'idle':
@@ -182,7 +182,7 @@ export function readingRows(
           },
           {
             id: kind === 'integer' || kind === 'float' ? 'number' : kind,
-            look: kind === 'text' ? 'quoted' : 'plain',
+            look: kind === 'string' ? 'quoted' : 'plain',
             reason: reading.reason,
           },
         );

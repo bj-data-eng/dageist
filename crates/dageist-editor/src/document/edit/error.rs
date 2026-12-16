@@ -259,7 +259,7 @@ pub enum ValueKind {
     /// A string.
     String,
     /// A Boolean.
-    Flag,
+    Boolean,
     /// One word of a closed set.
     Choice,
     /// A dtype.
@@ -291,7 +291,7 @@ impl ValueKind {
             Value::Integer(_) => Self::Integer,
             Value::Float(_) => Self::Float,
             Value::String(_) => Self::String,
-            Value::Flag(_) => Self::Flag,
+            Value::Boolean(_) => Self::Boolean,
             Value::Choice(_) => Self::Choice,
             Value::Dtype(_) => Self::Dtype,
             Value::Duration(_) => Self::Duration,
@@ -312,7 +312,7 @@ impl ValueKind {
             Self::Integer => KindName::Integer,
             Self::Float => KindName::Float,
             Self::String => KindName::String,
-            Self::Flag => KindName::Boolean,
+            Self::Boolean => KindName::Boolean,
             Self::Choice => KindName::Choice,
             Self::Dtype => KindName::Dtype,
             Self::Duration => KindName::DurationString,

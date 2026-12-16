@@ -11,13 +11,13 @@ pub(super) fn refused(message: &'static str) -> BuildError {
 }
 
 /// The Boolean given for `parameter`, or `None` when it is unset.
-pub(super) fn optional_flag(
+pub(super) fn optional_boolean(
     arguments: &Arguments,
     parameter: &'static str,
 ) -> Result<Option<bool>, BuildError> {
     match arguments.get(parameter) {
-        None | Some(Argument::Flag(None)) => Ok(None),
-        Some(Argument::Flag(Some(value))) => Ok(Some(*value)),
+        None | Some(Argument::Boolean(None)) => Ok(None),
+        Some(Argument::Boolean(Some(value))) => Ok(Some(*value)),
         Some(other) => Err(Arguments::wrong(parameter, KindName::Boolean.name(), other)),
     }
 }
@@ -25,7 +25,7 @@ pub(super) fn optional_flag(
 /// The seed a method is given, as Python passes it on: a `u64`, or `None` where it is not given.
 pub(in crate::catalog) fn optional_seed(arguments: &Arguments) -> Result<Option<u64>, BuildError> {
     match arguments.get("seed") {
-        None | Some(Argument::Flag(None)) => Ok(None),
+        None | Some(Argument::Boolean(None)) => Ok(None),
         Some(Argument::Integer(value)) => Ok(Some(u64::try_from(*value).map_err(|_| {
             BuildError::OutOfRange {
                 parameter: "seed".into(),
@@ -48,7 +48,7 @@ pub(in crate::catalog) struct Sampling {
 /// The size of a sample: a count, or a fraction.
 pub(in crate::catalog) enum Size {
     Count(Expr),
-    Fraction(Expr),
+    Float(Expr),
 }
 
 /// As Python's `sample` takes its arguments: `n` or a `fraction`, and not both, in Python's words,
@@ -59,11 +59,11 @@ pub(in crate::catalog) fn sampling(arguments: &Arguments) -> Result<Sampling, Bu
     if arguments.get("n").is_some() && arguments.get("fraction").is_some() {
         return Err(refused("cannot specify both `n` and `fraction`"));
     }
-    let with_replacement = arguments.flag("with_replacement", false)?;
-    let shuffle = optional_flag(arguments, "shuffle")?;
+    let with_replacement = arguments.boolean("with_replacement", false)?;
+    let shuffle = optional_boolean(arguments, "shuffle")?;
     let seed = optional_seed(arguments)?;
     let size = match fraction {
-        Some(fraction) => Size::Fraction(fraction),
+        Some(fraction) => Size::Float(fraction),
         None => Size::Count(n.unwrap_or_else(|| lit(1))),
     };
     Ok(Sampling {
@@ -76,14 +76,14 @@ pub(in crate::catalog) fn sampling(arguments: &Arguments) -> Result<Sampling, Bu
 
 /// The Boolean given for `parameter`: `default` where the call is not given it, and `None` where
 /// it is given as `None`, which Python's parameters of the type `bool | None` keep apart.
-pub(super) fn flag_or_none(
+pub(super) fn boolean_or_none(
     arguments: &Arguments,
     parameter: &'static str,
     default: bool,
 ) -> Result<Option<bool>, BuildError> {
     match arguments.get(parameter) {
         None => Ok(Some(default)),
-        Some(Argument::Flag(value)) => Ok(*value),
+        Some(Argument::Boolean(value)) => Ok(*value),
         Some(other) => Err(Arguments::wrong(parameter, KindName::Boolean.name(), other)),
     }
 }
@@ -91,18 +91,18 @@ pub(super) fn flag_or_none(
 /// The Booleans of a parameter of shape per item: one for each of `count` items. One Boolean
 /// applies to every item, as Python's `extend_bool` does, and a list is as long as the items
 /// and holds no Boolean that is unset, which Python's binding refuses.
-pub(super) fn per_item_flags(
+pub(super) fn per_item_booleans(
     arguments: &Arguments,
     parameter: &'static str,
     count: usize,
     default: bool,
 ) -> Result<Vec<bool>, BuildError> {
     let one = |argument: &Argument| match argument {
-        Argument::Flag(value) => Ok(value.unwrap_or(default)),
+        Argument::Boolean(value) => Ok(value.unwrap_or(default)),
         other => Err(Arguments::wrong(parameter, KindName::Boolean.name(), other)),
     };
     let listed = |argument: &Argument| match argument {
-        Argument::Flag(None) => Err(BuildError::WrongKind {
+        Argument::Boolean(None) => Err(BuildError::WrongKind {
             parameter: parameter.into(),
             expected: format!("{}, `True` or `False`", KindName::Boolean).into(),
             found: "`None`".into(),
@@ -207,7 +207,7 @@ pub(super) fn signed(arguments: &Arguments, parameter: &'static str) -> Result<i
 
 /// The integer given for `parameter`, which Python passes on as it is, or `default` when it was
 /// not given.
-pub(super) fn whole(
+pub(super) fn integer(
     arguments: &Arguments,
     parameter: &'static str,
     default: i64,
@@ -241,9 +241,9 @@ pub(in crate::catalog) fn index(
 /// The pattern `pattern` of a call that takes `literal`, as a literal: a literal string where
 /// `literal` is true, and otherwise a regular expression, which Polars is asked is one.
 pub(super) fn pattern_with_literal(arguments: &Arguments) -> Result<(Expr, bool), BuildError> {
-    let literal = arguments.flag("literal", false)?;
+    let literal = arguments.boolean("literal", false)?;
     let means = if literal {
-        PatternMeans::PlainText
+        PatternMeans::Literal
     } else {
         PatternMeans::RegularExpression
     };
@@ -259,8 +259,8 @@ pub(super) fn one_character(
 ) -> Result<char, BuildError> {
     match arguments.get(parameter) {
         None => Ok(default),
-        Some(Argument::String(text)) => {
-            let mut characters = text.chars();
+        Some(Argument::String(string)) => {
+            let mut characters = string.chars();
             match (characters.next(), characters.next()) {
                 (Some(character), None) => Ok(character),
                 _ => Err(BuildError::OutOfRange {

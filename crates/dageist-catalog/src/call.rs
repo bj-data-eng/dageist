@@ -6,9 +6,9 @@ use dageist_engine_contract::{
     Call, Dtype, Expression, Given, Rule, Segment, Start, TimeUnit, Value,
 };
 
-use crate::allowed::TypedTexts;
+use crate::allowed::StringListLiteral;
 use crate::arguments::validate_argument_sequence;
-use crate::moment::{Part, Parts};
+use crate::datetime::{Part, Parts};
 use crate::parsing::Reading;
 use crate::{
     ArgumentError, ArgumentValue, ArgumentView, DefaultValue, Entry, EntryKind, Kind, Parameter,
@@ -266,7 +266,7 @@ impl ArgumentValue for Value {
             Self::Integer(_) => ArgumentView::Integer,
             Self::Float(_) => ArgumentView::Float,
             Self::String(_) => ArgumentView::String,
-            Self::Flag(_) => ArgumentView::Flag,
+            Self::Boolean(_) => ArgumentView::Boolean,
             Self::Choice(word) => ArgumentView::Choice(word),
             Self::Dtype(_) => ArgumentView::Dtype,
             Self::Duration(_) => ArgumentView::Duration,
@@ -292,22 +292,24 @@ pub fn patterns<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str
         .filter_map(|parameter| {
             let text = match (call.argument(parameter.name())?, parameter.kind()) {
                 (Value::Pattern(text), Kind::Pattern) => text,
-                (Value::Expression(expression), Kind::Expression(_)) => typed_text(expression)?,
+                (Value::Expression(expression), Kind::Expression(_)) => string_literal(expression)?,
                 _ => return None,
             };
             let plain = parameter
-                .plain_text_flag()
-                .is_some_and(|flag| match call.argument(flag) {
-                    Some(Value::Flag(Some(set))) => *set,
+                .literal_parameter()
+                .is_some_and(|literal_parameter| match call.argument(literal_parameter) {
+                    Some(Value::Boolean(Some(set))) => *set,
                     _ => entry
                         .parameters()
                         .iter()
-                        .find(|other| other.name() == flag)
-                        .is_some_and(|other| other.default().value() == DefaultValue::Flag(true)),
+                        .find(|other| other.name() == literal_parameter)
+                        .is_some_and(|other| {
+                            other.default().value() == DefaultValue::Boolean(true)
+                        }),
                 });
             // An expression is a pattern only where a Boolean option says it may be one.
             let may_be_one =
-                parameter.kind() == Kind::Pattern || parameter.plain_text_flag().is_some();
+                parameter.kind() == Kind::Pattern || parameter.literal_parameter().is_some();
             (may_be_one && !plain).then_some((parameter.name(), text.as_str()))
         })
         .collect()
@@ -323,9 +325,11 @@ pub fn durations<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a st
         .filter_map(|parameter| {
             let using = parameter.duration_string()?;
             match call.argument(parameter.name())? {
-                Value::Expression(expression) => {
-                    Some((parameter.name(), typed_text(expression)?.as_str(), using))
-                }
+                Value::Expression(expression) => Some((
+                    parameter.name(),
+                    string_literal(expression)?.as_str(),
+                    using,
+                )),
                 Value::Duration(text) => Some((parameter.name(), text.as_str(), using)),
                 _ => None,
             }
@@ -341,7 +345,7 @@ pub fn unread_rounds(call: &Call, entry: &Entry) -> bool {
         parameter.duration_string() == Some(DurationUse::Round)
             && matches!(
                 call.argument(parameter.name()),
-                Some(Value::Expression(expression)) if typed_text(expression).is_none()
+                Some(Value::Expression(expression)) if string_literal(expression).is_none()
             )
     })
 }
@@ -349,12 +353,12 @@ pub fn unread_rounds(call: &Call, entry: &Entry) -> bool {
 /// The components of a `Datetime` that `polars.datetime` is given, each a numeric literal or what
 /// the data decide. A component that is not given is 0, which the call does not take of a year, a
 /// month or a day, so a missing one is left to the call's own refusal.
-pub fn moment_parts(call: &Call, entry: &Entry) -> Option<Parts> {
+pub fn datetime_parts(call: &Call, entry: &Entry) -> Option<Parts> {
     if entry.id().as_str() != "polars.datetime" {
         return None;
     }
     let part = |name: &str| match call.argument(name) {
-        None => Part::Whole(0),
+        None => Part::Integer(0),
         Some(Value::Expression(expression)) => typed_number(expression).unwrap_or(Part::Rows),
         Some(_) => Part::Rows,
     };
@@ -379,7 +383,7 @@ pub fn zfill_too_wide(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
     }
     let typed = match call.argument("length")? {
         Value::Integer(number) => *number,
-        Value::Expression(expression) => typed_whole(expression)?,
+        Value::Expression(expression) => integer_literal(expression)?,
         _ => return None,
     };
     Limit::ZfillCharacters
@@ -396,14 +400,14 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
     let parameter = entry
         .parameters()
         .iter()
-        .find(|parameter| parameter.kind() == Kind::Flag && parameter.shape() == Shape::Many)?;
+        .find(|parameter| parameter.kind() == Kind::Boolean && parameter.shape() == Shape::Many)?;
     let Value::Many(items) = call.argument(parameter.name())? else {
         return None;
     };
     let mask: Vec<Option<bool>> = items
         .iter()
         .map(|item| match item {
-            Value::Flag(flag) => Some(*flag),
+            Value::Boolean(boolean) => Some(*boolean),
             _ => None,
         })
         .collect::<Option<_>>()?;
@@ -489,7 +493,7 @@ pub fn reinterpret_given_refused(
         return None;
     }
     let given = crate::allowed::ReinterpretGiven {
-        signed: matches!(call.argument("signed"), Some(Value::Flag(Some(_)))),
+        signed: matches!(call.argument("signed"), Some(Value::Boolean(Some(_)))),
         dtype: call.argument("dtype").is_some(),
     };
     let (rule, said) = crate::allowed::forbids_reinterpret_given(given)?;
@@ -551,7 +555,10 @@ pub fn starred_after(entry: &Entry, of: &str) -> Option<&'static str> {
 /// parameter that holds them and the rule and words that refuse it, as Python words it. `None`
 /// where the entry takes no Boolean for each key, or a parameter holds one Boolean or none.
 #[must_use]
-pub fn key_flags_refused(call: &Call, entry: &Entry) -> Option<(&'static str, Rule, String)> {
+pub fn per_key_booleans_refused(
+    call: &Call,
+    entry: &Entry,
+) -> Option<(&'static str, Rule, String)> {
     entry.parameters().iter().find_map(|parameter| {
         let Shape::PerItem(of) = parameter.shape() else {
             return None;
@@ -559,15 +566,20 @@ pub fn key_flags_refused(call: &Call, entry: &Entry) -> Option<(&'static str, Ru
         let Value::Many(items) = call.argument(parameter.name())? else {
             return None;
         };
-        let flags: Vec<Option<bool>> = items
+        let booleans: Vec<Option<bool>> = items
             .iter()
             .map(|item| match item {
-                Value::Flag(flag) => Some(*flag),
+                Value::Boolean(boolean) => Some(*boolean),
                 _ => None,
             })
             .collect::<Option<_>>()?;
-        crate::allowed::forbids_key_flags(parameter.name(), of, &flags, key_count(call, entry, of))
-            .map(|(rule, said)| (parameter.name(), rule, said))
+        crate::allowed::forbids_per_key_booleans(
+            parameter.name(),
+            of,
+            &booleans,
+            key_count(call, entry, of),
+        )
+        .map(|(rule, said)| (parameter.name(), rule, said))
     })
 }
 
@@ -582,7 +594,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
     if entry.id().as_str() != "Expr.str.replace_many" {
         return None;
     }
-    let listed = |name: &str| -> Option<TypedTexts> {
+    let listed = |name: &str| -> Option<StringListLiteral> {
         let Value::Expression(expression) = call.argument(name)? else {
             return None;
         };
@@ -593,7 +605,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
             return None;
         };
         let items = match lit.argument("value")? {
-            Value::Flag(None) => return Some(TypedTexts::NullList),
+            Value::Boolean(None) => return Some(StringListLiteral::NullList),
             Value::Many(items) => items,
             _ => return None,
         };
@@ -601,11 +613,11 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
         for item in items {
             match item {
                 Value::String(_) => {}
-                Value::Flag(None) => null = true,
+                Value::Boolean(None) => null = true,
                 _ => return None,
             }
         }
-        Some(TypedTexts::List {
+        Some(StringListLiteral::List {
             len: items.len(),
             null,
         })
@@ -622,7 +634,7 @@ pub enum Constant {
     Bare(i64),
     /// Another form Polars reads as one integer: a literal with an integer dtype, a cast to one,
     /// or the difference of such integers.
-    Whole(i64),
+    Integer(i64),
     /// No constant: a column, a float, a string, a null, a difference out of the integer range, or
     /// a method that gives none. Polars refuses it when it builds the slice, or panics.
     NotConstant,
@@ -634,9 +646,9 @@ pub enum Constant {
 impl Constant {
     /// The integer Polars reads, where it reads one.
     #[must_use]
-    pub const fn whole(self) -> Option<i64> {
+    pub const fn integer(self) -> Option<i64> {
         match self {
-            Self::Bare(number) | Self::Whole(number) => Some(number),
+            Self::Bare(number) | Self::Integer(number) => Some(number),
             Self::NotConstant | Self::Calculation => None,
         }
     }
@@ -645,7 +657,7 @@ impl Constant {
     /// longer a bare literal.
     const fn cast(self) -> Self {
         match self {
-            Self::Bare(number) => Self::Whole(number),
+            Self::Bare(number) => Self::Integer(number),
             other => other,
         }
     }
@@ -680,7 +692,7 @@ fn is_unsigned_128_bits(value: &Value) -> bool {
     matches!(value, Value::Dtype(dtype) if *dtype.as_dtype() == Dtype::UInt128)
 }
 
-fn is_a_whole_number_dtype(value: &Value) -> bool {
+fn is_integer_dtype(value: &Value) -> bool {
     matches!(
         value,
         Value::Dtype(dtype) if matches!(
@@ -719,46 +731,46 @@ fn read_constant(start: &Start, links: &[Call]) -> Constant {
         // so for every such dtype but `UInt128`, which it leaves as a literal it cannot read an
         // integer from.
         let dtype = call.argument("dtype");
-        let whole = match dtype {
+        let integer = match dtype {
             None => None,
-            Some(dtype) if is_a_whole_number_dtype(dtype) && !is_unsigned_128_bits(dtype) => {
-                Some(())
-            }
+            Some(dtype) if is_integer_dtype(dtype) && !is_unsigned_128_bits(dtype) => Some(()),
             Some(_) => return Constant::NotConstant,
         };
-        return match (call.argument("value"), whole) {
+        return match (call.argument("value"), integer) {
             (Some(Value::Integer(number)), None) => Constant::Bare(*number),
-            (Some(Value::Integer(number)), Some(())) => Constant::Whole(*number),
+            (Some(Value::Integer(number)), Some(())) => Constant::Integer(*number),
             (Some(Value::Float(number)), Some(())) if I64_RANGE.contains(number) => {
-                Constant::Whole(number.trunc() as i64)
+                Constant::Integer(number.trunc() as i64)
             }
             (Some(Value::String(text)), Some(())) => text
                 .parse::<i64>()
-                .map_or(Constant::NotConstant, Constant::Whole),
-            (Some(Value::Flag(Some(flag))), Some(())) => Constant::Whole(i64::from(*flag)),
+                .map_or(Constant::NotConstant, Constant::Integer),
+            (Some(Value::Boolean(Some(boolean))), Some(())) => {
+                Constant::Integer(i64::from(*boolean))
+            }
             _ => Constant::NotConstant,
         };
     };
     match last.entry_id() {
-        "Expr.cast" if last.argument("dtype").is_some_and(is_a_whole_number_dtype) => {
+        "Expr.cast" if last.argument("dtype").is_some_and(is_integer_dtype) => {
             read_constant(start, before).cast()
         }
         "Expr.sub" => {
-            let Some(left) = read_constant(start, before).whole() else {
+            let Some(left) = read_constant(start, before).integer() else {
                 return read_constant(start, before);
             };
             match last.argument("other") {
                 // A difference out of the integer range is no constant Polars reads: it subtracts
                 // the integers unchecked and panics where a build checks for overflow.
                 Some(Value::Expression(other)) => match constant_of(other) {
-                    Constant::Bare(right) | Constant::Whole(right) => left
+                    Constant::Bare(right) | Constant::Integer(right) => left
                         .checked_sub(right)
-                        .map_or(Constant::NotConstant, Constant::Whole),
+                        .map_or(Constant::NotConstant, Constant::Integer),
                     other => other,
                 },
                 Some(Value::Integer(right)) => left
                     .checked_sub(*right)
-                    .map_or(Constant::NotConstant, Constant::Whole),
+                    .map_or(Constant::NotConstant, Constant::Integer),
                 _ => Constant::NotConstant,
             }
         }
@@ -785,7 +797,7 @@ pub fn constants(call: &Call, entry: &Entry) -> Vec<(&'static str, Constant)> {
 
 /// The integer `expression` is when it is an integer literal and nothing more: a literal without
 /// an explicit dtype, which would cast it, and no methods after it.
-fn typed_whole(expression: &Expression) -> Option<i64> {
+fn integer_literal(expression: &Expression) -> Option<i64> {
     if !expression.links().is_empty() {
         return None;
     }
@@ -814,8 +826,8 @@ fn typed_number(expression: &Expression) -> Option<Part> {
         return None;
     }
     match call.argument("value")? {
-        Value::Integer(number) => Some(Part::Whole(*number)),
-        Value::Float(number) => Some(Part::Fraction(*number)),
+        Value::Integer(number) => Some(Part::Integer(*number)),
+        Value::Float(number) => Some(Part::Float(*number)),
         _ => None,
     }
 }
@@ -860,7 +872,7 @@ pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
                 Some(Value::TimeZone(Some(zone))) => Some(zone.as_str()),
                 _ => None,
             };
-            Reading::moment(unit, zone)
+            Reading::datetime(unit, zone)
         }
         "Expr.str.strptime" => match call.argument("dtype")? {
             Value::Dtype(dtype) => Reading::of_dtype(dtype.as_dtype()).ok()?,
@@ -944,7 +956,7 @@ pub fn floats(call: &Call, entry: &Entry) -> Vec<(&'static str, f64)> {
 
 /// The string `expression` is when it is a string literal and nothing more: a literal without an
 /// explicit dtype and no methods after it.
-fn typed_text(expression: &Expression) -> Option<&String> {
+fn string_literal(expression: &Expression) -> Option<&String> {
     if !expression.links().is_empty() {
         return None;
     }
@@ -955,7 +967,7 @@ fn typed_text(expression: &Expression) -> Option<&String> {
         return None;
     }
     match call.argument("value")? {
-        Value::String(text) => Some(text),
+        Value::String(string) => Some(string),
         _ => None,
     }
 }

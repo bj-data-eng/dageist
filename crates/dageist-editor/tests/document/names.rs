@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::support::{
     FixtureEngine, RequestContext, call, chain, document, engine_context, field, field_then,
-    fixture_engine, many, schema, step, whole,
+    fixture_engine, integer_literal, many, schema, step,
 };
 
 fn columns() -> Schema {
@@ -75,7 +75,7 @@ fn nothing(entry: &str) -> Value {
 fn replace(pattern: &str, value: &str, literal: Option<bool>) -> Value {
     let mut arguments = json!({ "pattern": { "pattern": pattern }, "value": string(value) });
     if let Some(literal) = literal {
-        arguments["literal"] = json!({ "flag": literal });
+        arguments["literal"] = json!({ "boolean": literal });
     }
     call("Expr.name.replace", arguments)
 }
@@ -214,7 +214,7 @@ fn keep_is_refused_of_an_expression_that_reads_no_column() {
         call("polars.len", json!({})),
         call(
             "polars.int_range",
-            json!({ "start": whole(0), "end": whole(3) }),
+            json!({ "start": integer_literal(0), "end": integer_literal(3) }),
         ),
     ] {
         let walk = selecting(vec![chain(start.clone(), vec![nothing("Expr.name.keep")])]);
@@ -293,7 +293,7 @@ fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
         vec![nothing("Expr.first"), nothing("Expr.name.keep")],
         vec![nothing("Expr.name.keep"), nothing("Expr.first")],
         vec![
-            call("Expr.add", json!({ "other": whole(1) })),
+            call("Expr.add", json!({ "other": integer_literal(1) })),
             nothing("Expr.first"),
             nothing("Expr.name.keep"),
         ],
@@ -310,7 +310,7 @@ fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         call(
             "polars.int_range",
-            json!({ "start": whole(0), "end": whole(3) }),
+            json!({ "start": integer_literal(0), "end": integer_literal(3) }),
         ),
     ] {
         let walk = pivoting(chain(
@@ -569,7 +569,7 @@ fn when_k_is_positive() -> Value {
         "polars.when",
         json!({ "predicates": many(vec![field_then(
             "k",
-            vec![call("Expr.gt", json!({ "other": whole(0) }))],
+            vec![call("Expr.gt", json!({ "other": integer_literal(0) }))],
         )]) }),
     )
 }
@@ -583,7 +583,7 @@ fn otherwise(value: Value) -> Value {
 }
 
 fn a_number() -> Value {
-    whole(1)
+    integer_literal(1)
 }
 
 /// The name `keep` gives the expression it ends, or the refusal of the walk.
@@ -634,7 +634,7 @@ fn keep_takes_the_values_of_a_condition_before_its_predicate_as_polars_finds_the
                     "Then.when",
                     json!({ "predicates": many(vec![field_then(
                         "Ab",
-                        vec![call("Expr.gt", json!({ "other": whole(0) }))],
+                        vec![call("Expr.gt", json!({ "other": integer_literal(0) }))],
                     )]) })
                 ),
                 call("ChainedWhen.then", json!({ "statement": a_number() })),
@@ -647,7 +647,7 @@ fn keep_takes_the_values_of_a_condition_before_its_predicate_as_polars_finds_the
 
 #[test]
 fn keep_takes_the_columns_that_constraints_name() {
-    let constraint = |name: &str| json!({ "pairs": [[{ "columns": [name] }, whole(1)]] });
+    let constraint = |name: &str| json!({ "pairs": [[{ "columns": [name] }, integer_literal(1)]] });
     let when = call("polars.when", json!({ "constraints": constraint("k") }));
     assert_eq!(
         kept(when, vec![then(a_number()), otherwise(a_number())]),
@@ -684,7 +684,7 @@ fn keep_takes_the_arguments_of_a_call_in_the_order_of_its_parameters() {
         kept(
             call(
                 "polars.duration",
-                json!({ "weeks": whole(1), "days": field("k") })
+                json!({ "weeks": integer_literal(1), "days": field("k") })
             ),
             vec![]
         ),

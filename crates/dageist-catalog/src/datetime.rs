@@ -14,9 +14,9 @@
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Part {
     /// An integer literal.
-    Whole(i64),
+    Integer(i64),
     /// A float literal, which Polars truncates where it casts it to an integer.
-    Fraction(f64),
+    Float(f64),
     /// What the data decide: a column, or a literal that is not numeric.
     Rows,
 }
@@ -46,12 +46,12 @@ const LAST_YEAR: i64 = 262_142;
 fn cast(part: Part, least: i64, most: i64) -> Option<Option<i64>> {
     match part {
         Part::Rows => None,
-        Part::Whole(number) => Some((least..=most).contains(&number).then_some(number)),
-        Part::Fraction(number) => {
+        Part::Integer(number) => Some((least..=most).contains(&number).then_some(number)),
+        Part::Float(number) => {
             let held = number.is_finite() && number.abs() < 9.0e18;
             #[allow(clippy::cast_possible_truncation)]
-            let whole = held.then(|| number.trunc() as i64);
-            Some(whole.filter(|whole| (least..=most).contains(whole)))
+            let integer = held.then(|| number.trunc() as i64);
+            Some(integer.filter(|integer| (least..=most).contains(integer)))
         }
     }
 }
@@ -159,13 +159,13 @@ mod tests {
 
     fn at(year: i64, month: i64, day: i64, clock: [i64; 4]) -> Parts {
         Parts {
-            year: Part::Whole(year),
-            month: Part::Whole(month),
-            day: Part::Whole(day),
-            hour: Part::Whole(clock[0]),
-            minute: Part::Whole(clock[1]),
-            second: Part::Whole(clock[2]),
-            microsecond: Part::Whole(clock[3]),
+            year: Part::Integer(year),
+            month: Part::Integer(month),
+            day: Part::Integer(day),
+            hour: Part::Integer(clock[0]),
+            minute: Part::Integer(clock[1]),
+            second: Part::Integer(clock[2]),
+            microsecond: Part::Integer(clock[3]),
         }
     }
 
@@ -219,13 +219,13 @@ mod tests {
         assert!(nanosecond_refusal(&at(2300, 1, 1, [0, 0, 0, 4_294_968])).is_some());
         assert!(nanosecond_refusal(&at(1970, 1, 1, [0, 0, 0, 4_294_968])).is_none());
         // A float is truncated to an integer, towards zero.
-        let mut fractions = at(2024, 1, 1, [0, 0, 0, 0]);
-        fractions.year = Part::Fraction(2300.9);
-        assert!(nanosecond_refusal(&fractions).is_some());
-        fractions.year = Part::Fraction(2262.9);
-        assert!(nanosecond_refusal(&fractions).is_none());
-        fractions.year = Part::Fraction(f64::NAN);
-        assert!(nanosecond_refusal(&fractions).is_none());
+        let mut floats = at(2024, 1, 1, [0, 0, 0, 0]);
+        floats.year = Part::Float(2300.9);
+        assert!(nanosecond_refusal(&floats).is_some());
+        floats.year = Part::Float(2262.9);
+        assert!(nanosecond_refusal(&floats).is_none());
+        floats.year = Part::Float(f64::NAN);
+        assert!(nanosecond_refusal(&floats).is_none());
     }
 
     #[test]

@@ -37,13 +37,16 @@ describe('a cell of the rows as a string', () => {
 
 describe('how a literal is shown', () => {
   it('is the words the engine wrote, between quotation marks for a string', () => {
-    expect(shownOf({ kind: 'integer', shown: '12' })).toEqual({ text: false, shown: '12' });
-    expect(shownOf({ kind: 'float', shown: '1.5' })).toEqual({ text: false, shown: '1.5' });
-    expect(shownOf({ kind: 'string', value: 'a b' })).toEqual({ text: true, shown: 'a b' });
-    expect(shownOf({ kind: 'duration', text: '1mo' })).toEqual({ text: true, shown: '1mo' });
-    expect(shownOf({ kind: 'pattern', text: 'a+' })).toEqual({ text: true, shown: 'a+' });
-    expect(shownOf({ kind: 'path', text: 'a/b.csv' })).toEqual({ text: true, shown: 'a/b.csv' });
-    expect(shownOf({ kind: 'timeZone', zone: 'UTC' })).toEqual({ text: true, shown: 'UTC' });
+    expect(shownOf({ kind: 'integer', shown: '12' })).toEqual({ isString: false, shown: '12' });
+    expect(shownOf({ kind: 'float', shown: '1.5' })).toEqual({ isString: false, shown: '1.5' });
+    expect(shownOf({ kind: 'string', value: 'a b' })).toEqual({ isString: true, shown: 'a b' });
+    expect(shownOf({ kind: 'duration', text: '1mo' })).toEqual({ isString: true, shown: '1mo' });
+    expect(shownOf({ kind: 'pattern', text: 'a+' })).toEqual({ isString: true, shown: 'a+' });
+    expect(shownOf({ kind: 'path', text: 'a/b.csv' })).toEqual({
+      isString: true,
+      shown: 'a/b.csv',
+    });
+    expect(shownOf({ kind: 'timeZone', zone: 'UTC' })).toEqual({ isString: true, shown: 'UTC' });
   });
 
   it('is null where no argument is held, a time zone is `None`, or the argument is not a literal', () => {
@@ -53,22 +56,22 @@ describe('how a literal is shown', () => {
   });
 
   it('is the word the engine writes for a Boolean, in the colour of a value and not of a string', () => {
-    expect(shownOf({ kind: 'flag', value: true })).toEqual({ text: false, shown: 'True' });
-    expect(shownOf({ kind: 'flag', value: false })).toEqual({ text: false, shown: 'False' });
+    expect(shownOf({ kind: 'boolean', value: true })).toEqual({ isString: false, shown: 'True' });
+    expect(shownOf({ kind: 'boolean', value: false })).toEqual({ isString: false, shown: 'False' });
   });
 
   it('is null for a Boolean that is unset, which leaves the choice to Polars', () => {
-    expect(shownOf({ kind: 'flag', value: null })).toBeNull();
+    expect(shownOf({ kind: 'boolean', value: null })).toBeNull();
   });
 });
 
 /** An integer a list holds, as the engine wrote it. */
-const whole = (shown: string): ArgumentView => ({ kind: 'integer', shown });
+const integer = (shown: string): ArgumentView => ({ kind: 'integer', shown });
 
 describe('how a list literal is shown', () => {
   it('is its values apart by commas in square brackets, as the engine wrote each', () => {
-    expect(shownOf({ kind: 'many', items: [whole('1'), whole('2'), whole('3')] })).toEqual({
-      text: false,
+    expect(shownOf({ kind: 'many', items: [integer('1'), integer('2'), integer('3')] })).toEqual({
+      isString: false,
       shown: '[1, 2, 3]',
     });
     expect(
@@ -77,28 +80,28 @@ describe('how a list literal is shown', () => {
         items: [
           { kind: 'float', shown: '2.0' },
           { kind: 'string', value: 'a b' },
-          { kind: 'flag', value: false },
-          { kind: 'flag', value: null },
+          { kind: 'boolean', value: false },
+          { kind: 'boolean', value: null },
         ],
       }),
-    ).toEqual({ text: false, shown: '[2.0, "a b", False, None]' });
+    ).toEqual({ isString: false, shown: '[2.0, "a b", False, None]' });
   });
 
   it('is two brackets for an empty list', () => {
-    expect(shownOf({ kind: 'many', items: [] })).toEqual({ text: false, shown: '[]' });
+    expect(shownOf({ kind: 'many', items: [] })).toEqual({ isString: false, shown: '[]' });
   });
 
   it('keeps the first values of a long list and counts those that follow', () => {
-    const items = ['1', '2', '3', '4', '5', '6', '7'].map(whole);
+    const items = ['1', '2', '3', '4', '5', '6', '7'].map(integer);
     expect(shownOf({ kind: 'many', items })).toEqual({
-      text: false,
+      isString: false,
       shown: '[1, 2, 3, 4, 5, … 2 more]',
     });
     expect(shownOf({ kind: 'many', items: items.slice(0, LIST_ITEMS_SHOWN) })).toEqual({
-      text: false,
+      isString: false,
       shown: '[1, 2, 3, 4, 5]',
     });
-    expect(shownOf({ kind: 'many', items: [...items, whole('8')] })?.shown).toBe(
+    expect(shownOf({ kind: 'many', items: [...items, integer('8')] })?.shown).toBe(
       '[1, 2, 3, 4, 5, … 3 more]',
     );
   });
@@ -112,7 +115,7 @@ describe('how a list literal is shown', () => {
 
   it('is null where an item is more than a numeric, string or Boolean literal, or a list in a list', () => {
     expect(
-      shownOf({ kind: 'many', items: [whole('1'), { kind: 'columns', names: ['a'] }] }),
+      shownOf({ kind: 'many', items: [integer('1'), { kind: 'columns', names: ['a'] }] }),
     ).toBeNull();
     expect(shownOf({ kind: 'many', items: [{ kind: 'many', items: [] }] })).toBeNull();
   });

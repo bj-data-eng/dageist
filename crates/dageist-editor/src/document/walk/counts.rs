@@ -3,9 +3,9 @@
 
 use super::arguments::option_words;
 use super::by_place::is_a_value_of_named_columns;
+use super::integers::{integer_value, is_a_replacement};
 use super::literals::cast_literal;
 use super::nulls::is_an_untyped_null;
-use super::whole_numbers::{is_a_replacement, whole_value};
 use super::{Operand, Taken, WalkRefusal, Walker};
 use crate::allowed;
 use crate::document::model::admitted_entry;
@@ -190,7 +190,7 @@ impl Walker<'_> {
                         values_held((given.shape, given.count))
                     })
                 } else {
-                    match whole_number(link, parameter) {
+                    match integer_literal(link, parameter) {
                         // No value is added: what it follows is what it gives.
                         Some(0) => return Ok(receiver),
                         Some(times) => u64::try_from(times).map_or(Count::NotKnown, Count::Exactly),
@@ -449,17 +449,17 @@ pub(super) fn cut_below_nothing(
             continue;
         };
         match number {
-            CutNumber::Whole(number) if number < 0 && *parameter != "offset" => {
+            CutNumber::Integer(number) if number < 0 && *parameter != "offset" => {
                 return Ok(Some(format!(
                     "values cannot be cut by {parameter} {number}: Polars cannot extract a length below nothing from them"
                 )));
             }
-            CutNumber::Fraction => {
+            CutNumber::Float => {
                 return Ok(Some(format!(
                     "values cannot be cut by {parameter} given as a number with a fraction: Polars needs it to be integral"
                 )));
             }
-            CutNumber::Whole(_) => {}
+            CutNumber::Integer(_) => {}
         }
     }
     Ok(None)
@@ -496,8 +496,8 @@ pub(super) fn extension_count_unreadable(
     Ok(match (literal.argument("dtype"), value) {
         (None, Value::Integer(number)) => (*number < 0).then(|| below_nothing(i128::from(*number))),
         (None, Value::Float(number)) => float_unreadable(*number),
-        (None, Value::String(text)) => text_unreadable(text),
-        (None, Value::Flag(None)) => Some(NULL_COUNT.to_owned()),
+        (None, Value::String(string)) => string_unreadable(string),
+        (None, Value::Boolean(None)) => Some(NULL_COUNT.to_owned()),
         (Some(Value::Dtype(dtype)), value) => match cast_literal(value, dtype, questions)? {
             Some(scalar) => scalar_unreadable(scalar.value()),
             None => None,
@@ -524,10 +524,10 @@ fn float_unreadable(number: f64) -> Option<String> {
     })
 }
 
-fn text_unreadable(text: &str) -> Option<String> {
-    text.parse::<u64>().err().map(|_| {
+fn string_unreadable(string: &str) -> Option<String> {
+    string.parse::<u64>().err().map(|_| {
         format!(
-            "n \"{text}\" is no number of values: Polars reads the text extend_constant adds by as an unsigned whole number"
+            "n \"{string}\" is no number of values: Polars reads the text extend_constant adds by as an unsigned whole number"
         )
     })
 }
@@ -539,7 +539,7 @@ fn scalar_unreadable(value: &ScalarValue) -> Option<String> {
         ScalarValue::Float32(bits) => float_unreadable(f64::from(f32::from_bits(*bits))),
         ScalarValue::Float64(bits) => float_unreadable(f64::from_bits(*bits)),
         ScalarValue::Float16(bits) => float_unreadable(half_value(*bits)),
-        ScalarValue::String(text) => text_unreadable(text),
+        ScalarValue::String(string) => string_unreadable(string),
         ScalarValue::Date(number) => (*number < 0).then(|| below_nothing(i128::from(*number))),
         ScalarValue::Datetime(number) | ScalarValue::Duration(number) => {
             (*number < 0).then(|| below_nothing(i128::from(*number)))
@@ -567,9 +567,9 @@ fn half_value(bits: u16) -> f64 {
 /// A numeric literal that a slice reads.
 enum CutNumber {
     /// An integer, as written or as a dtype of integers makes it.
-    Whole(i128),
+    Integer(i128),
     /// A float literal without an explicit dtype, which Polars does not read as an integer.
-    Fraction,
+    Float,
 }
 
 /// The number the call is given for `parameter` where it is a literal alone, and what it is.
@@ -579,7 +579,7 @@ fn cut_number(
     questions: QuestionContext<'_>,
 ) -> Result<Option<CutNumber>, EngineError> {
     let literal = match link.argument(parameter) {
-        Some(Value::Integer(number)) => return Ok(Some(CutNumber::Whole(i128::from(*number)))),
+        Some(Value::Integer(number)) => return Ok(Some(CutNumber::Integer(i128::from(*number)))),
         Some(Value::Expression(expression)) if expression.links().is_empty() => {
             match expression.start() {
                 Start::Call(start) if start.entry_id() == "polars.lit" => start,
@@ -592,17 +592,17 @@ fn cut_number(
         return Ok(None);
     };
     Ok(match (literal.argument("dtype"), value) {
-        (None, Value::Integer(number)) => Some(CutNumber::Whole(i128::from(*number))),
-        (None, Value::Float(_)) => Some(CutNumber::Fraction),
+        (None, Value::Integer(number)) => Some(CutNumber::Integer(i128::from(*number))),
+        (None, Value::Float(_)) => Some(CutNumber::Float),
         (Some(Value::Dtype(dtype)), value) => cast_literal(value, dtype, questions)?
-            .and_then(|scalar| whole_value(scalar.value()))
-            .map(CutNumber::Whole),
+            .and_then(|scalar| integer_value(scalar.value()))
+            .map(CutNumber::Integer),
         _ => None,
     })
 }
 
 /// An integer literal the call is given for `parameter`, where it is one.
-fn whole_number(link: &Call, parameter: &str) -> Option<i64> {
+fn integer_literal(link: &Call, parameter: &str) -> Option<i64> {
     match link.argument(parameter)? {
         Value::Integer(number) => Some(*number),
         Value::Expression(expression)
@@ -645,7 +645,7 @@ fn sampled_integer(link: &Call) -> Option<i64> {
     {
         return None;
     }
-    whole_number(link, "n")
+    integer_literal(link, "n")
 }
 
 /// How many values a method that takes some of the values it follows gives, from the integers
@@ -674,13 +674,13 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
             let given = if link.argument(parameter).is_none() {
                 default_of(parameter)
             } else {
-                natural(whole_number(link, parameter))
+                natural(integer_literal(link, parameter))
             };
             given.map_or_else(|| at_most(None), fixed)
         }
         Counting::FromAPlace => {
-            let offset = natural(whole_number(link, "offset"));
-            let length = natural(whole_number(link, "length"));
+            let offset = natural(integer_literal(link, "offset"));
+            let length = natural(integer_literal(link, "length"));
             match (held, offset, length) {
                 (Count::Exactly(count), Some(offset), Some(length)) => {
                     Count::Exactly(count.saturating_sub(offset).min(length))
@@ -695,8 +695,8 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
             }
         }
         Counting::EveryNth => {
-            let every = natural(whole_number(link, "n")).filter(|every| *every > 0);
-            let offset = natural(whole_number(link, "offset")).unwrap_or(0);
+            let every = natural(integer_literal(link, "n")).filter(|every| *every > 0);
+            let offset = natural(integer_literal(link, "offset")).unwrap_or(0);
             match (held, every) {
                 (Count::Exactly(count), Some(every)) => {
                     Count::Exactly(count.saturating_sub(offset).div_ceil(every))
@@ -719,7 +719,7 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
             let dropped = if link.argument(parameter).is_none() {
                 Some(1)
             } else {
-                natural(whole_number(link, parameter))
+                natural(integer_literal(link, parameter))
             };
             match (held, dropped) {
                 (Count::Exactly(count), Some(dropped)) => {

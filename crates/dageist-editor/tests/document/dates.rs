@@ -64,7 +64,7 @@ fn in_zone(id: &str, zone: Option<&str>) -> Value {
 }
 
 /// A call whose arguments are `time_zone` and the words `ambiguous` and `non_existent`.
-fn moments_then_all(then: Vec<Value>) -> Value {
+fn datetimes_then_all(then: Vec<Value>) -> Value {
     field_then("timestamp", then)
 }
 
@@ -121,7 +121,7 @@ fn a_date_of_one_row_that_a_part_widens_is_no_input_of_a_window() {
     // widens, so a window takes it.
     let alone = selecting(a_date_then(vec![replaced_by_the_days_open()]));
     assert_eq!(walked(&alone).refusal(), None);
-    let many = selecting(moments_then_all(vec![
+    let many = selecting(datetimes_then_all(vec![
         replaced_by_the_days_open(),
         over_the_owners(),
     ]));
@@ -139,7 +139,7 @@ fn datetimes_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_
             in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")),
         ]
     };
-    let utc = || moments_then_all(vec![in_zone("Expr.dt.replace_time_zone", Some("UTC"))]);
+    let utc = || datetimes_then_all(vec![in_zone("Expr.dt.replace_time_zone", Some("UTC"))]);
     for (id, parameter) in [
         ("Expr.le", "other"),
         ("Expr.eq", "other"),
@@ -155,7 +155,7 @@ fn datetimes_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_
     ] {
         let mut links = berlin();
         links.push(call(id, json!({ parameter: utc() })));
-        let walk = walked(&selecting(moments_then_all(links)));
+        let walk = walked(&selecting(datetimes_then_all(links)));
         let walked = walk
             .refusal()
             .unwrap_or_else(|| panic!("{id}: the walk refuses it"));
@@ -175,14 +175,14 @@ fn datetimes_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_
     let mut links = berlin();
     links.push(call(
         "Expr.le",
-        json!({ "other": moments_then_all(berlin()) }),
+        json!({ "other": datetimes_then_all(berlin()) }),
     ));
-    let walk = walked(&selecting(moments_then_all(links)));
+    let walk = walked(&selecting(datetimes_then_all(links)));
     assert_eq!(walk.refusal(), None);
 }
 
 /// The `Datetime` 1 microsecond after the Unix epoch in `zone`, a literal that has the zone.
-fn moment_in(zone: &str) -> Value {
+fn datetime_in(zone: &str) -> Value {
     chain(
         call(
             "polars.lit",
@@ -227,13 +227,13 @@ fn a_replacement_is_judged_by_its_new_values_and_its_default_and_not_by_the_valu
         let mut links = in_utc();
         links.push(call(
             "Expr.replace_strict",
-            json!({ "old": moment_in("UTC"), "new": new, "default": default }),
+            json!({ "old": datetime_in("UTC"), "new": new, "default": default }),
         ));
-        selecting(moments_then_all(links))
+        selecting(datetimes_then_all(links))
     };
-    let same = replace(moment_in("Europe/Berlin"), moment_in("Europe/Berlin"));
+    let same = replace(datetime_in("Europe/Berlin"), datetime_in("Europe/Berlin"));
     assert_eq!(walked(&same).refusal(), None);
-    let apart = replace(moment_in("Europe/Berlin"), moment_in("UTC"));
+    let apart = replace(datetime_in("Europe/Berlin"), datetime_in("UTC"));
     refused_for_the_zones(&walked(&apart), "replace_strict", &["Europe/Berlin", "UTC"]);
 }
 
@@ -242,9 +242,9 @@ fn the_values_of_a_condition_and_a_fill_value_are_datetimes_in_one_zone() {
     let berlin = || {
         let mut links = in_utc();
         links.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));
-        moments_then_all(links)
+        datetimes_then_all(links)
     };
-    let utc = || moments_then_all(in_utc());
+    let utc = || datetimes_then_all(in_utc());
     let condition = |then: Value, otherwise: Value| {
         selecting(chain(
             call(
@@ -268,9 +268,9 @@ fn the_values_of_a_condition_and_a_fill_value_are_datetimes_in_one_zone() {
     let mut links = berlin_links();
     links.push(call(
         "Expr.shift",
-        json!({ "fill_value": moment_in("UTC") }),
+        json!({ "fill_value": datetime_in("UTC") }),
     ));
-    let walk = walked(&selecting(moments_then_all(links)));
+    let walk = walked(&selecting(datetimes_then_all(links)));
     refused_for_the_zones(&walk, "shift", &["Europe/Berlin", "UTC"]);
 }
 
@@ -282,9 +282,9 @@ fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_with_or_without_a
     let berlin = || {
         let mut links = in_utc();
         links.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));
-        moments_then_all(links)
+        datetimes_then_all(links)
     };
-    let utc = || moments_then_all(in_utc());
+    let utc = || datetimes_then_all(in_utc());
     let predicate = || {
         crate::support::many(vec![field_then(
             "owner",

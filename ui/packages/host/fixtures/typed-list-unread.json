@@ -7,7 +7,7 @@
     {
       "kind": "read",
       "literal": {
-        "kind": "text",
+        "kind": "string",
         "value": "[1, \"a\"]",
         "shown": "[1, \"a\"]"
       },

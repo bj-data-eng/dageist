@@ -64,7 +64,7 @@ fn the_rule_of(walk: &Walk) -> (String, String) {
 }
 
 fn signed(set: bool) -> Value {
-    json!({ "signed": { "flag": set } })
+    json!({ "signed": { "boolean": set } })
 }
 
 fn dtype(word: &str) -> Value {
@@ -96,7 +96,7 @@ fn a_call_given_neither_signed_nor_a_dtype_is_refused_by_the_rule_at_the_call() 
 
 #[test]
 fn a_signed_written_as_none_is_not_given() {
-    let none = json!({ "signed": { "flag": null } });
+    let none = json!({ "signed": { "boolean": null } });
     let alone = reinterpreted(column("n"), Vec::new(), none.clone());
     assert_eq!(the_rule_of(&alone).0, EXACTLY_ONE);
     let beside_a_dtype = reinterpreted(column("n"), Vec::new(), merged(none, dtype("UInt64")));

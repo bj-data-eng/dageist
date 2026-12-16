@@ -14,10 +14,10 @@ use dageist_engine_contract::{Call, DocumentDtype, Dtype, EngineError, Scalar, V
 
 /// Whether the literal is a string of a number given no dtype, which Polars reads as the number it
 /// is where a part of a `Datetime` is given one.
-pub(super) fn is_a_text_of_a_number(call: &Call) -> bool {
+pub(super) fn is_a_numeric_string(call: &Call) -> bool {
     call.argument("dtype").is_none()
-        && matches!(call.argument("value"), Some(Value::String(text))
-            if text.trim().parse::<f64>().is_ok_and(f64::is_finite))
+        && matches!(call.argument("value"), Some(Value::String(string))
+            if string.trim().parse::<f64>().is_ok_and(f64::is_finite))
 }
 
 /// Whether the literal is a number given a dtype of numbers, as the step engine makes it: the value
@@ -109,11 +109,11 @@ pub(super) fn typed_list_of(
     let elements: Vec<ListElement> = items
         .iter()
         .map(|item| match item {
-            Value::Integer(_) => Some(ListElement::Whole),
+            Value::Integer(_) => Some(ListElement::Integer),
             Value::Float(_) => Some(ListElement::Float),
-            Value::String(_) => Some(ListElement::Text),
-            Value::Flag(Some(_)) => Some(ListElement::Flag),
-            Value::Flag(None) => Some(ListElement::Null),
+            Value::String(_) => Some(ListElement::String),
+            Value::Boolean(Some(_)) => Some(ListElement::Boolean),
+            Value::Boolean(None) => Some(ListElement::Null),
             _ => None,
         })
         .collect::<Option<_>>()?;
@@ -138,8 +138,8 @@ pub(super) fn literal_class(
     }
     Ok(match call.argument("value") {
         Some(Value::String(_)) => Some(Representative::String),
-        Some(Value::Flag(Some(_))) => Some(Representative::Boolean),
-        Some(Value::Flag(None)) => Some(Representative::Null),
+        Some(Value::Boolean(Some(_))) => Some(Representative::Boolean),
+        Some(Value::Boolean(None)) => Some(Representative::Null),
         // A numeric literal without an explicit dtype has the one Polars gives it by itself.
         Some(Value::Integer(number)) => Literal::Integer(*number).class(questions)?,
         Some(Value::Float(number)) => Literal::Float(*number).class(questions)?,
@@ -209,7 +209,7 @@ pub(super) fn open_after(
     // A logarithm gives a float for an integer, which settles it, and gives back the float a
     // float literal is, which Polars keeps open, whatever its base is: the tables say it
     // for every number, so they cannot say it for this one.
-    let keeps_a_fraction_open = matches!(entry.id().as_str(), "Expr.log" | "Expr.log10")
+    let keeps_a_float_open = matches!(entry.id().as_str(), "Expr.log" | "Expr.log10")
         && matches!(
             receiver,
             Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
@@ -217,7 +217,7 @@ pub(super) fn open_after(
     let settled_by_a_typed_operand = arguments.iter().any(|(name, operand)| {
         operand_adapts(entry, name) && !(operand.open || operand.loose.is_some())
     });
-    Ok((keeps_the_dtype || keeps_a_fraction_open) && !settled_by_a_typed_operand)
+    Ok((keeps_the_dtype || keeps_a_float_open) && !settled_by_a_typed_operand)
 }
 
 /// What an expression is to a lookup in a set that is made of it, as its methods go on.

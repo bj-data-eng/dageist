@@ -9,27 +9,27 @@ use serde_json::json;
 use super::{inside, parameter, read, refused};
 use crate::support::{call, chain, field_then, many, step};
 
-fn text(word: &str) -> Literal {
+fn string_literal(word: &str) -> Literal {
     Literal::String(word.to_owned())
 }
 
 #[test]
 fn a_string_is_the_type_of_argument_its_parameter_takes() {
-    let word = || text("1mo");
+    let word = || string_literal("1mo");
     assert_eq!(
         value_from_literal(&word(), Kind::Duration),
         Value::Duration("1mo".to_owned())
     );
     assert_eq!(
-        value_from_literal(&text("[aeiou]"), Kind::Pattern),
+        value_from_literal(&string_literal("[aeiou]"), Kind::Pattern),
         Value::Pattern("[aeiou]".to_owned())
     );
     assert_eq!(
-        value_from_literal(&text("Europe/Berlin"), Kind::TimeZone),
+        value_from_literal(&string_literal("Europe/Berlin"), Kind::TimeZone),
         Value::TimeZone(Some("Europe/Berlin".to_owned()))
     );
     assert_eq!(
-        value_from_literal(&text("data/documents.parquet"), Kind::Path),
+        value_from_literal(&string_literal("data/documents.parquet"), Kind::Path),
         Value::Path("data/documents.parquet".to_owned())
     );
     assert_eq!(

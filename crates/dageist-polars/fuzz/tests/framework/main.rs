@@ -11,7 +11,9 @@ use dageist_catalog::{Applies, Kind, Role};
 use dageist_engine_contract::EngineError;
 use dageist_fuzz::grid::{Choices, Kind as _, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
-use dageist_polars_fuzz::doc::{call, chain, column_then, fraction, many, then, whole};
+use dageist_polars_fuzz::doc::{
+    call, chain, column_then, float_literal, integer_literal, many, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
@@ -92,20 +94,20 @@ fn the_table_a_join_takes_holds_every_column_under_its_other_name() {
 #[test]
 fn the_edges_of_every_integer_class_are_written_as_integers_or_as_strings() {
     let integers = literals::edge_integers();
-    let texts = literals::edge_texts();
-    for class in literals::whole_classes() {
-        let (lowest, highest) = literals::whole_bounds(class).expect("bounds");
-        let edges = literals::whole_edges_of(class);
+    let strings = literals::edge_strings();
+    for class in literals::integer_classes() {
+        let (lowest, highest) = literals::integer_bounds(class).expect("bounds");
+        let edges = literals::integer_edges_of(class);
         assert_eq!(edges[1], lowest.to_string());
         assert_eq!(edges[2], highest.to_string());
         for edge in edges {
             let written = edge
                 .parse::<i64>()
-                .map_or_else(|_| Written::Text(edge.clone()), Written::Integer);
+                .map_or_else(|_| Written::String(edge.clone()), Written::Integer);
             let axis = if matches!(written, Written::Integer(_)) {
                 &integers
             } else {
-                &texts
+                &strings
             };
             assert!(
                 axis.get(&written.label()).is_some(),
@@ -114,16 +116,16 @@ fn the_edges_of_every_integer_class_are_written_as_integers_or_as_strings() {
         }
     }
     assert_eq!(
-        literals::whole_edges_of(Representative::UInt8),
+        literals::integer_edges_of(Representative::UInt8),
         ["-1", "0", "255", "256"]
     );
     assert_eq!(
-        literals::whole_edges_of(Representative::Int128)[0],
+        literals::integer_edges_of(Representative::Int128)[0],
         "-170141183460469231731687303715884105729"
     );
     // One beyond the highest `UInt128` holds is beyond any string of an integer the walk reads.
     assert!(
-        texts
+        strings
             .get("\"170141183460469231731687303715884105728\"")
             .is_some()
     );
@@ -302,13 +304,13 @@ fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_pola
     // A filter of a predicate given what picks no column and a Boolean column leaves the first out:
     // the walk gives it no names, Polars resolves no column for it, and the cell agrees once the
     // question holds it.
-    let flag = World::get().column("Boolean");
+    let boolean = World::get().column("Boolean");
     let filtered = || {
         Case::of_step(
             "LazyFrame.filter",
             json!({ "predicates": many(vec![
-                column_then(&flag.name, vec![call("Expr.fill_null", json!({ "value": nothing() }))]),
-                column_then(&flag.name, vec![]),
+                column_then(&boolean.name, vec![call("Expr.fill_null", json!({ "value": nothing() }))]),
+                column_then(&boolean.name, vec![]),
             ]) }),
             World::get().of(&["Boolean"]),
             Connections::new(),
@@ -632,7 +634,7 @@ fn a_cell_that_panics_polars() -> Result<Case, String> {
         "LazyFrame.select",
         json!({ "exprs": many(vec![column_then(
             &column.name,
-            vec![call("Expr.clip", json!({ "lower_bound": whole(2_147_483_647) }))],
+            vec![call("Expr.clip", json!({ "lower_bound": integer_literal(2_147_483_647) }))],
         )]) }),
         World::get().of(&["Date"]),
         Connections::new(),
@@ -647,7 +649,7 @@ fn a_step_that_panics_polars() -> Result<Case, String> {
     Case::of_step(
         "LazyFrame.select",
         json!({ "exprs": many(vec![then(
-            fraction(2.5),
+            float_literal(2.5),
             vec![call("Expr.floordiv", json!({ "other": column_then(&column.name, vec![]) }))],
         )]) }),
         World::get().of(&["Boolean"]),
@@ -757,14 +759,14 @@ fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars
     // follow, which Polars resolves as a list of `Datetime`, as the claim is open there and only
     // there.
     let name = World::get().column("List(Datetime(us))").name.clone();
-    let moments = case(
+    let datetimes = case(
         "List(Datetime(us))",
         vec![call(
             "Expr.list.concat",
             json!({ "other": many(vec![column_then(&name, Vec::new())]) }),
         )],
     );
-    assert_eq!(exact_end_dtype_difference(&moments), None);
+    assert_eq!(exact_end_dtype_difference(&datetimes), None);
 }
 
 #[test]

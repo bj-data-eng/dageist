@@ -20,7 +20,7 @@ use dageist_catalog::{Applies, Entry};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, dtype, many, named, text, then, whole,
+    call, chain, column, column_then, dtype, integer_literal, many, named, string_literal, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -120,10 +120,19 @@ enum Key {
 fn explicit_window_keys() -> [(&'static str, Key); 10] {
     let on =
         |name, entry, arguments| Key::Explicit(column_then(name, vec![call(entry, arguments)]));
-    let gt_one = column_then("n", vec![call("Expr.gt", json!({ "other": whole(1) }))]);
+    let gt_one = column_then(
+        "n",
+        vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
+    );
     [
-        ("n shift 1", on("n", "Expr.shift", json!({ "n": whole(1) }))),
-        ("n head 1", on("n", "Expr.head", json!({ "n": whole(1) }))),
+        (
+            "n shift 1",
+            on("n", "Expr.shift", json!({ "n": integer_literal(1) })),
+        ),
+        (
+            "n head 1",
+            on("n", "Expr.head", json!({ "n": integer_literal(1) })),
+        ),
         (
             "n replace n by n",
             on(
@@ -137,7 +146,7 @@ fn explicit_window_keys() -> [(&'static str, Key); 10] {
             on(
                 "n",
                 "Expr.replace",
-                json!({ "old": whole(1), "new": whole(2) }),
+                json!({ "old": integer_literal(1), "new": integer_literal(2) }),
             ),
         ),
         (
@@ -171,8 +180,8 @@ fn explicit_window_keys() -> [(&'static str, Key); 10] {
         (
             "literal head 1",
             Key::Explicit(then(
-                whole(1),
-                [call("Expr.head", json!({ "n": whole(1) }))],
+                integer_literal(1),
+                [call("Expr.head", json!({ "n": integer_literal(1) }))],
             )),
         ),
         (
@@ -216,18 +225,18 @@ fn keys_of(key: &Key) -> Result<Vec<Value>, String> {
     let n = World::get().column("Int64");
     Ok(match key {
         Key::Columns(names) => names.iter().map(|name| column(name)).collect(),
-        Key::Literal => vec![whole(1)],
+        Key::Literal => vec![integer_literal(1)],
         Key::Condition => vec![chain(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![column_then("n", vec![call("Expr.gt", json!({ "other": whole(1) }))])]) }),
+                json!({ "predicates": many(vec![column_then("n", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))])]) }),
             ),
             vec![
-                call("When.then", json!({ "statement": whole(1) })),
-                call("Then.otherwise", json!({ "statement": whole(2) })),
+                call("When.then", json!({ "statement": integer_literal(1) })),
+                call("Then.otherwise", json!({ "statement": integer_literal(2) })),
             ],
         )],
-        Key::LiteralThen(entry) => vec![then(whole(1), [axes::call_of(entry, Some(n))?])],
+        Key::LiteralThen(entry) => vec![then(integer_literal(1), [axes::call_of(entry, Some(n))?])],
         Key::AggregateAndN => vec![
             column_then("n", vec![call("Expr.sum", json!({}))]),
             column("n"),
@@ -264,7 +273,7 @@ fn windowed_case(point: &Windowed) -> Result<Case, String> {
             windowed,
             [
                 call("Expr.sum", json!({})),
-                call("Expr.gt", json!({ "other": whole(0) })),
+                call("Expr.gt", json!({ "other": integer_literal(0) })),
             ],
         )
     } else {
@@ -391,7 +400,7 @@ enum Operand {
     Literal,
     Aggregate,
     Null,
-    TextTimesText,
+    StringTimesString,
 }
 
 /// The column of the world of a class, an integer apart: `n` for a receiver, `m` for an argument,
@@ -414,11 +423,11 @@ fn operand(class: Representative, kind: Operand, receiver: bool) -> Result<Value
         },
         Operand::Aggregate => column_then(&held, vec![call("Expr.first", json!({}))]),
         Operand::Null => Written::Null.expression(None),
-        Operand::TextTimesText => {
-            let text = column_of(Representative::String, true);
+        Operand::StringTimesString => {
+            let string = column_of(Representative::String, true);
             column_then(
-                &text,
-                vec![call("Expr.mul", json!({ "other": column(&text) }))],
+                &string,
+                vec![call("Expr.mul", json!({ "other": column(&string) }))],
             )
         }
     })
@@ -427,33 +436,33 @@ fn operand(class: Representative, kind: Operand, receiver: bool) -> Result<Value
 #[derive(Clone, Copy)]
 enum LegacyFamily {
     Number,
-    Text,
+    String,
     Date,
 }
 
 /// The original operands, with non-null string and date columns and untyped literals.
 fn legacy_operand(family: LegacyFamily, kind: Operand, receiver: bool) -> Value {
     let (name, literal) = match (family, receiver) {
-        (LegacyFamily::Text, _) => ("t", text("x")),
+        (LegacyFamily::String, _) => ("t", string_literal("x")),
         (LegacyFamily::Date, true) => (
             "d",
             chain(
                 call(
                     "polars.date",
-                    json!({ "year": whole(2000), "month": whole(1), "day": whole(1) }),
+                    json!({ "year": integer_literal(2000), "month": integer_literal(1), "day": integer_literal(1) }),
                 ),
                 vec![],
             ),
         ),
-        (_, true) => ("n", whole(5)),
-        (_, false) => ("m", whole(1)),
+        (_, true) => ("n", integer_literal(5)),
+        (_, false) => ("m", integer_literal(1)),
     };
     match kind {
         Operand::Column => column(name),
         Operand::Literal => literal,
         Operand::Aggregate => column_then(name, vec![call("Expr.first", json!({}))]),
         Operand::Null => Written::Null.expression(None),
-        Operand::TextTimesText => {
+        Operand::StringTimesString => {
             column_then("t", vec![call("Expr.mul", json!({ "other": column("t") }))])
         }
     }
@@ -487,7 +496,7 @@ fn operands(name: &'static str, receiver: bool) -> Choices<Operand> {
     if receiver {
         axis
     } else {
-        axis.with("text times text", Operand::TextTimesText)
+        axis.with("text times text", Operand::StringTimesString)
     }
 }
 
@@ -522,7 +531,7 @@ fn given_case(point: &Given) -> Result<Case, String> {
     let legacy = if !point.stands_as_an_operand {
         None
     } else if id.starts_with("Expr.str.") {
-        Some(LegacyFamily::Text)
+        Some(LegacyFamily::String)
     } else if id.starts_with("Expr.dt.")
         && !matches!(
             id,
@@ -573,7 +582,7 @@ fn given_case(point: &Given) -> Result<Case, String> {
     let value = if point.stands_as_an_operand {
         let (left, combine) = match legacy {
             Some(LegacyFamily::Number) => ("m".to_owned(), "Expr.add"),
-            Some(LegacyFamily::Text) => ("t".to_owned(), "Expr.eq"),
+            Some(LegacyFamily::String) => ("t".to_owned(), "Expr.eq"),
             Some(LegacyFamily::Date) => ("d".to_owned(), "Expr.eq"),
             None => (column_of(class, false), "Expr.eq"),
         };
@@ -1063,7 +1072,7 @@ struct Conditioned {
 #[test]
 fn a_condition_given_a_predicate_the_tables_refuse_is_what_polars_says_in_a_group() {
     let date = column_of(Representative::Date, true);
-    let text = column_of(Representative::String, true);
+    let string = column_of(Representative::String, true);
     let predicates = Choices::of(
         "predicate",
         [
@@ -1078,12 +1087,15 @@ fn a_condition_given_a_predicate_the_tables_refuse_is_what_polars_says_in_a_grou
                 "a number against text",
                 column_then(
                     "m",
-                    vec![call("Expr.ge", json!({ "other": column(&text) }))],
+                    vec![call("Expr.ge", json!({ "other": column(&string) }))],
                 ),
             ),
             (
                 "a number against a number",
-                column_then("m", vec![call("Expr.ge", json!({ "other": whole(1) }))]),
+                column_then(
+                    "m",
+                    vec![call("Expr.ge", json!({ "other": integer_literal(1) }))],
+                ),
             ),
         ],
     );

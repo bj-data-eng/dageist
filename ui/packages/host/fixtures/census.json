@@ -13,11 +13,11 @@
     },
     {
       "kind": "typed",
-      "literal": "text"
+      "literal": "string"
     },
     {
       "kind": "typed",
-      "literal": "flag"
+      "literal": "boolean"
     },
     {
       "kind": "typed",
@@ -209,12 +209,12 @@
       "readable": true
     },
     {
-      "literal": "text",
+      "literal": "string",
       "dtype": "String",
       "readable": true
     },
     {
-      "literal": "flag",
+      "literal": "boolean",
       "dtype": "Boolean",
       "readable": true
     },
@@ -236,7 +236,7 @@
       "slot": {
         "kind": "expression"
       },
-      "literal": "text",
+      "literal": "string",
       "dtype": "String"
     },
     {
@@ -250,7 +250,7 @@
       "slot": {
         "kind": "expression"
       },
-      "literal": "flag",
+      "literal": "boolean",
       "dtype": "Boolean"
     },
     {
@@ -296,7 +296,7 @@
         "kind": "value",
         "type": "string"
       },
-      "literal": "text",
+      "literal": "string",
       "dtype": "String"
     },
     {
@@ -304,7 +304,7 @@
         "kind": "value",
         "type": "date"
       },
-      "literal": "text",
+      "literal": "string",
       "dtype": "Date"
     },
     {
@@ -328,7 +328,7 @@
         "kind": "value",
         "type": "any"
       },
-      "literal": "text",
+      "literal": "string",
       "dtype": "String"
     },
     {
@@ -344,7 +344,7 @@
         "kind": "value",
         "type": "any"
       },
-      "literal": "flag",
+      "literal": "boolean",
       "dtype": "Boolean"
     },
     {
@@ -360,7 +360,7 @@
         "kind": "value",
         "type": "anyorlist"
       },
-      "literal": "text",
+      "literal": "string",
       "dtype": "String"
     },
     {
@@ -376,7 +376,7 @@
         "kind": "value",
         "type": "anyorlist"
       },
-      "literal": "flag",
+      "literal": "boolean",
       "dtype": "Boolean"
     },
     {
@@ -399,7 +399,7 @@
       "slot": {
         "kind": "duration"
       },
-      "literal": "text",
+      "literal": "string",
       "dtype": null
     },
     {
@@ -413,21 +413,21 @@
       "slot": {
         "kind": "pattern"
       },
-      "literal": "text",
+      "literal": "string",
       "dtype": null
     },
     {
       "slot": {
         "kind": "timeZone"
       },
-      "literal": "text",
+      "literal": "string",
       "dtype": null
     },
     {
       "slot": {
         "kind": "path"
       },
-      "literal": "text",
+      "literal": "string",
       "dtype": null
     }
   ],
@@ -436,7 +436,7 @@
     "column",
     "field",
     "value",
-    "flag",
+    "boolean",
     "choice",
     "dtype",
     "duration",
@@ -449,6 +449,12 @@
   "valueTypes": ["integer", "float", "string", "date", "any", "anyorlist"],
   "parameterShapes": ["one", "many", "perItem"],
   "parameterForms": [
+    {
+      "shape": "many",
+      "kind": {
+        "kind": "boolean"
+      }
+    },
     {
       "shape": "many",
       "kind": {
@@ -470,12 +476,6 @@
     {
       "shape": "many",
       "kind": {
-        "kind": "flag"
-      }
-    },
-    {
-      "shape": "many",
-      "kind": {
         "kind": "value",
         "type": "integer"
       }
@@ -485,6 +485,12 @@
       "kind": {
         "kind": "value",
         "type": "string"
+      }
+    },
+    {
+      "shape": "one",
+      "kind": {
+        "kind": "boolean"
       }
     },
     {
@@ -521,12 +527,6 @@
       "shape": "one",
       "kind": {
         "kind": "field"
-      }
-    },
-    {
-      "shape": "one",
-      "kind": {
-        "kind": "flag"
       }
     },
     {
@@ -622,18 +622,18 @@
     {
       "shape": "perItem",
       "kind": {
-        "kind": "flag"
+        "kind": "boolean"
       }
     }
   ],
-  "optionKinds": ["flag", "choice"],
-  "defaultKinds": ["required", "none", "flag", "integer", "float", "text", "empty", "other"],
+  "optionKinds": ["boolean", "choice"],
+  "defaultKinds": ["required", "none", "boolean", "integer", "float", "string", "empty", "other"],
   "settingKinds": [
     "unset",
-    "flag",
+    "boolean",
     "integer",
     "float",
-    "text",
+    "string",
     "word",
     "field",
     "element",
@@ -1294,7 +1294,7 @@
     "integer",
     "float",
     "string",
-    "flag",
+    "boolean",
     "choice",
     "dtype",
     "duration",

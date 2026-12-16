@@ -17,7 +17,7 @@ pub enum Literal {
     /// A string.
     String(String),
     /// A Boolean, `True` or `False`.
-    Flag(bool),
+    Boolean(bool),
     /// A list of numbers, strings and Booleans, one deep: no item of it is a list. The dtype of the
     /// list is the one Python gives its items, which [`class`](Self::class) works out.
     List(Vec<Literal>),
@@ -42,9 +42,9 @@ impl Literal {
         match self {
             Self::Integer(value) => value.to_string(),
             Self::Float(value) => dageist_engine_contract::format_float(*value),
-            Self::String(text) => text.clone(),
-            Self::Flag(true) => "True".to_owned(),
-            Self::Flag(false) => "False".to_owned(),
+            Self::String(string) => string.clone(),
+            Self::Boolean(true) => "True".to_owned(),
+            Self::Boolean(false) => "False".to_owned(),
             Self::List(items) => {
                 let written: Vec<String> = items
                     .iter()
@@ -73,7 +73,7 @@ impl Literal {
         let value = match self {
             // A Boolean literal is a `Boolean` and a list the one Python types its items as, which
             // the walk reads as they are written, without asking Polars.
-            Self::Flag(_) => {
+            Self::Boolean(_) => {
                 questions.request.check()?;
                 return Ok(Some(Representative::Boolean));
             }
@@ -116,10 +116,10 @@ impl Literal {
         let elements: Vec<ListElement> = items
             .iter()
             .map(|item| match item {
-                Self::Integer(_) => Some(ListElement::Whole),
+                Self::Integer(_) => Some(ListElement::Integer),
                 Self::Float(_) => Some(ListElement::Float),
-                Self::String(_) => Some(ListElement::Text),
-                Self::Flag(_) => Some(ListElement::Flag),
+                Self::String(_) => Some(ListElement::String),
+                Self::Boolean(_) => Some(ListElement::Boolean),
                 Self::List(_) => None,
             })
             .collect::<Option<_>>()?;

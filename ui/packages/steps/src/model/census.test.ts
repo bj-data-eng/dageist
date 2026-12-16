@@ -42,13 +42,13 @@ describe('the census the host wrote', () => {
     expect(census.typedValues.map((value) => value.literal)).toEqual([
       'integer',
       'float',
-      'text',
-      'flag',
+      'string',
+      'boolean',
       'list',
     ]);
     // The twelve kinds of parameter the contract names, of which two are set as options.
     expect(census.parameterKinds).toHaveLength(13);
-    expect(census.optionKinds).toEqual(['flag', 'choice']);
+    expect(census.optionKinds).toEqual(['boolean', 'choice']);
     // The classes of dtype the tables hold lines for and the lists and arrays of the others, in three shapes.
     expect(census.dtypeClasses).toHaveLength(67);
     expect(census.valueShapes).toEqual(['one', 'many', 'counted']);
@@ -111,7 +111,7 @@ describe('the census the host wrote', () => {
     expect(slots).toContain('duration');
     expect(census.typedReadings).toContainEqual({
       slot: { kind: 'value', type: 'date' },
-      literal: 'text',
+      literal: 'string',
       dtype: 'Date',
     });
     expect(census.starts.filter((start) => start.kind === 'typed')).toHaveLength(5);
@@ -270,21 +270,21 @@ describe('a gap that appears when the host stops parsing what the editor types',
     const unreadable: Census = {
       ...census,
       typedValues: census.typedValues.map((value) =>
-        value.literal === 'flag' || value.literal === 'list'
+        value.literal === 'boolean' || value.literal === 'list'
           ? { ...value, readable: false }
           : value,
       ),
     };
 
     expect(compareCensus(planFor(unreadable), GAPS)).toEqual({
-      undeclared: ['typed flag', 'typed list'],
+      undeclared: ['typed boolean', 'typed list'],
       stale: [],
     });
   });
 
   it('finds no gap for a Boolean and a list that the host parses, which are typed values of the census', () => {
     const kinds = census.typedValues.map((value) => value.literal);
-    expect(kinds).toEqual(['integer', 'float', 'text', 'flag', 'list']);
+    expect(kinds).toEqual(['integer', 'float', 'string', 'boolean', 'list']);
     expect(census.typedValues.every((value) => value.readable)).toBe(true);
     expect(GAPS.filter((gap) => gap.cover.kind === 'typed')).toEqual([]);
   });

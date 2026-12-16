@@ -141,7 +141,7 @@ pub(crate) fn worker_failure(error: &EngineError) -> &WorkerFailure {
         .expect("typed worker failure")
 }
 
-pub(crate) fn large_text() -> String {
+pub(crate) fn large_string() -> String {
     let mut text = "x".repeat(FrameKind::Control.payload_limit());
     text.push_str(" end of controlled streamed text");
     text

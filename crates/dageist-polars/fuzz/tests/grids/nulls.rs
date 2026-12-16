@@ -26,7 +26,7 @@ struct Point {
     literal: Literal,
 }
 
-fn whole_columns() -> Choices<Column> {
+fn integer_columns() -> Choices<Column> {
     World::get().classes("column").keep_unless(|_, column| {
         let kind = axes::kind_of_class(column.class.expect("a class"));
         (!kind.ends_with("whole number")).then(|| "no integer class".to_owned())
@@ -42,7 +42,7 @@ fn comparisons() -> Choices<Param> {
 
 fn grid() -> Grid<Point> {
     Grid::<Point>::new("missing-comparisons")
-        .axis(whole_columns(), |point, column| {
+        .axis(integer_columns(), |point, column| {
             point.column = Some(column.clone());
         })
         .axis(comparisons(), |point, param| point.param = Some(*param))
@@ -239,7 +239,7 @@ fn original_literals() -> Choices<Literal> {
         1e18,
         2e38,
     ];
-    let texts = [
+    let strings = [
         "300",
         "-1",
         "1.5",
@@ -261,14 +261,18 @@ fn original_literals() -> Choices<Literal> {
         .into_iter()
         .map(Written::Integer)
         .chain(floats.into_iter().map(Written::Float))
-        .chain(texts.into_iter().map(|text| Written::Text(text.to_owned())));
+        .chain(
+            strings
+                .into_iter()
+                .map(|string| Written::String(string.to_owned())),
+        );
     let mut literals = Choices::new("literal");
     for excluded in dtypes.left_out() {
         literals = literals.leave_out(format!("dtype {}", excluded.label), excluded.reason.clone());
     }
     for value in values {
         for (_, word) in dtypes.iter() {
-            if word.is_none() && matches!(value, Written::Text(_)) {
+            if word.is_none() && matches!(value, Written::String(_)) {
                 literals = literals.leave_out(
                     value.label(),
                     "the original grid uses a string as the spelling of a number or a Boolean with an explicit dtype",
@@ -316,7 +320,7 @@ fn a_missing_comparison_cast_to_int64_agrees_with_polars_as_a_key_beside_a_colum
             .then(|| "the original grid compares nulls as values".to_owned())
     });
     let grid = Grid::<Point>::new("missing-comparisons-against-a-column")
-        .axis(whole_columns(), |point, column| {
+        .axis(integer_columns(), |point, column| {
             point.column = Some(column.clone());
         })
         .axis(methods, |point, param| point.param = Some(*param))

@@ -34,7 +34,7 @@
     {
       "kind": "read",
       "literal": {
-        "kind": "text",
+        "kind": "string",
         "value": "1.5",
         "shown": "1.5"
       },

@@ -117,7 +117,7 @@ impl Which {
 }
 
 /// How a Boolean parameter is given: left to its default, true and false.
-fn flag_words() -> [(&'static str, Option<bool>); 3] {
+fn boolean_settings() -> [(&'static str, Option<bool>); 3] {
     [
         ("not set", None),
         ("true", Some(true)),
@@ -138,10 +138,10 @@ impl Setting {
     fn arguments(self) -> Map<String, Value> {
         let mut arguments = Map::new();
         if let Some(set) = self.descending {
-            arguments.insert("descending".to_owned(), doc::flag(set));
+            arguments.insert("descending".to_owned(), doc::boolean(set));
         }
         if let Some(set) = self.nulls_last {
-            arguments.insert("nulls_last".to_owned(), doc::flag(set));
+            arguments.insert("nulls_last".to_owned(), doc::boolean(set));
         }
         if let Some(seed) = self.seed {
             arguments.insert("seed".to_owned(), doc::integer(seed));
@@ -173,8 +173,8 @@ const SEEDS: [i64; 2] = [0, 1];
 /// `shuffle` not set and at two values.
 fn calls(name: &'static str) -> Choices<Called> {
     let mut axis = Choices::new(name);
-    for (descending_label, descending) in flag_words() {
-        for (nulls_label, nulls_last) in flag_words() {
+    for (descending_label, descending) in boolean_settings() {
+        for (nulls_label, nulls_last) in boolean_settings() {
             axis = axis.with(
                 format!(
                     "{} descending {descending_label}, nulls_last {nulls_label}",
@@ -556,26 +556,29 @@ fn afters() -> Choices<After> {
     for (label, links) in [
         (
             "Expr.head(2)",
-            vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+            vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
         ),
         (
             "Expr.tail(2)",
-            vec![call("Expr.tail", json!({ "n": doc::whole(2) }))],
+            vec![call("Expr.tail", json!({ "n": doc::integer_literal(2) }))],
         ),
         (
             "Expr.slice(1, 1)",
             vec![call(
                 "Expr.slice",
-                json!({ "offset": doc::whole(1), "length": doc::whole(1) }),
+                json!({ "offset": doc::integer_literal(1), "length": doc::integer_literal(1) }),
             )],
         ),
         (
             "Expr.top_k(2)",
-            vec![call("Expr.top_k", json!({ "k": doc::whole(2) }))],
+            vec![call("Expr.top_k", json!({ "k": doc::integer_literal(2) }))],
         ),
         (
             "Expr.bottom_k(2)",
-            vec![call("Expr.bottom_k", json!({ "k": doc::whole(2) }))],
+            vec![call(
+                "Expr.bottom_k",
+                json!({ "k": doc::integer_literal(2) }),
+            )],
         ),
         (
             "Expr.search_sorted(1)",
@@ -590,7 +593,7 @@ fn afters() -> Choices<After> {
             "Expr.quantile(0.5)",
             vec![call(
                 "Expr.quantile",
-                json!({ "quantile": doc::fraction(0.5) }),
+                json!({ "quantile": doc::float_literal(0.5) }),
             )],
         ),
         (
@@ -608,7 +611,7 @@ fn afters() -> Choices<After> {
             "Expr.set_sorted(descending)",
             vec![call(
                 "Expr.set_sorted",
-                json!({ "descending": doc::flag(true) }),
+                json!({ "descending": doc::boolean(true) }),
             )],
         ),
         (

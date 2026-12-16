@@ -52,7 +52,7 @@ fn place_of(id: &str, way: Vec<Segment>) -> Place {
 fn a_step_that_groups_is_written_back_exactly() {
     let text = concat!(
         r#"{"version":1,"steps":[{"id":"g","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":["#,
-        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}]},"maintain_order":{"flag":true}}},"#,
+        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}]},"maintain_order":{"boolean":true}}},"#,
         r#""then":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":["#,
         r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[]}}]}}},"#,
         r#"{"entry":"LazyGroupBy.len","arguments":{"name":{"string":"rows"}}}]},"#,
@@ -164,7 +164,7 @@ fn walk_of(then: Vec<Value>) -> dageist_editor::document::Walk {
 
 #[test]
 fn a_numeric_literal_stands_alone_in_a_having_and_must_be_a_boolean_beside_another() {
-    let number = || crate::support::whole(1);
+    let number = || crate::support::integer_literal(1);
     let having = |predicates: Vec<Value>| {
         finish(
             "LazyGroupBy.having",
@@ -195,7 +195,7 @@ fn the_refusal_of_an_integer_literal_in_a_having_says_how_many_predicates_stand_
             json!({ "predicates": many(predicates) }),
         )
     };
-    let integer = || crate::support::whole(1);
+    let integer = || crate::support::integer_literal(1);
     let clause = |predicates: Vec<Value>| {
         let walk = walk_of(vec![having(predicates), len()]);
         let refusal = walk

@@ -3,14 +3,14 @@
 use std::sync::Mutex;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, LiteralValue, RequestContext, Scalar, ScalarValue, TimeZonePolicy,
 };
 
-pub type DurationReply = fn(&str, DurationUse, &MomentDtype) -> Result<(), DurationError>;
+pub type DurationReply = fn(&str, DurationUse, &TemporalDtype) -> Result<(), DurationError>;
 pub type TypedLiteralReply = fn(&LiteralValue, &DocumentDtype) -> Result<Scalar, LiteralError>;
 pub type RangeReply = fn(&RangeRequest) -> Result<RangeCount, RangeError>;
 pub type PatternReply = fn(&str) -> Result<(), PatternError>;
@@ -140,7 +140,7 @@ impl LocalPolarsQuestions for FixtureQuestions {
         context: &RequestContext,
         text: &str,
         using: DurationUse,
-        on: &MomentDtype,
+        on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         context.check().map_err(QueryError::Engine)?;
         let reply = self.duration.expect("unexpected duration question");

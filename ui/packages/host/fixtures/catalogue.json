@@ -49,7 +49,7 @@
       "title": "struct · field, rename_fields, unnest"
     },
     {
-      "key": "text",
+      "key": "strings",
       "title": "str · to_lowercase, strip_chars, pad_start, replace"
     },
     {
@@ -353,17 +353,17 @@
           "shown": "ignore_nulls",
           "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -415,17 +415,17 @@
           "shown": "ignore_nulls",
           "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -465,17 +465,17 @@
           "shown": "upcast",
           "hint": "cast both Series to the same supertype",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -554,7 +554,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "auto"
           },
           "defaultSetting": {
@@ -608,7 +608,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "empirical"
           },
           "defaultSetting": {
@@ -723,17 +723,17 @@
           "shown": "descending",
           "hint": "sort in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -744,17 +744,17 @@
           "shown": "nulls_last",
           "hint": "put null values last",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -799,17 +799,17 @@
           "shown": "ignore_nulls",
           "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -832,17 +832,17 @@
           "shown": "ignore_nulls",
           "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -904,17 +904,17 @@
           "shown": "nulls_equal",
           "hint": "treat null as a distinct value that does not propagate",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -995,17 +995,17 @@
           "shown": "empty_as_null",
           "hint": "explode an empty Array into a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -1016,17 +1016,17 @@
           "shown": "keep_nulls",
           "hint": "explode a null Array into a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -1077,17 +1077,17 @@
           "shown": "null_on_oob",
           "hint": "null for an out-of-bounds index instead of an error",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -1132,17 +1132,17 @@
           "shown": "as_array",
           "hint": "return a fixed-length Array, not a List; n must be constant",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -1182,17 +1182,17 @@
           "shown": "ignore_nulls",
           "hint": "ignore null values instead of propagating them",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -1371,17 +1371,17 @@
           "shown": "as_array",
           "hint": "return a fixed-length Array, not a List; length and offset must be constant",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -1404,17 +1404,17 @@
           "shown": "descending",
           "hint": "sort in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -1425,17 +1425,17 @@
           "shown": "nulls_last",
           "hint": "put null values last",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -1526,17 +1526,17 @@
           "shown": "as_array",
           "hint": "return a fixed-length Array, not a List; n must be constant",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -1600,17 +1600,17 @@
           "shown": "maintain_order",
           "hint": "keep the order of the input",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -1870,18 +1870,18 @@
           "shown": "reverse",
           "hint": "consider the k largest of by instead of the smallest",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "perItem",
             "of": "by"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -1921,17 +1921,17 @@
           "shown": "strict",
           "hint": "raise an error if a cast is invalid, instead of a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -1942,17 +1942,17 @@
           "shown": "wrap_numerical",
           "hint": "wrap overflowing values in numeric casts instead of marking the cast invalid",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -2087,17 +2087,17 @@
           "shown": "reverse",
           "hint": "reverse the operation",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -2120,17 +2120,17 @@
           "shown": "reverse",
           "hint": "reverse the operation",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -2153,17 +2153,17 @@
           "shown": "reverse",
           "hint": "reverse the operation",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -2186,17 +2186,17 @@
           "shown": "reverse",
           "hint": "reverse the operation",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -2219,17 +2219,17 @@
           "shown": "reverse",
           "hint": "reverse the operation",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -2301,7 +2301,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "ignore"
           },
           "defaultSetting": {
@@ -2396,7 +2396,7 @@
           "shown": "week_mask",
           "hint": "days of the week that count, Monday first",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "many"
@@ -2450,7 +2450,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "raise"
           },
           "defaultSetting": {
@@ -2579,7 +2579,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "us"
           },
           "defaultSetting": {
@@ -2708,7 +2708,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "us"
           },
           "defaultSetting": {
@@ -2746,7 +2746,7 @@
           "shown": "week_mask",
           "hint": "days of the week that count, Monday first",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "many"
@@ -3096,7 +3096,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "raise"
           },
           "defaultSetting": {
@@ -3168,7 +3168,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "raise"
           },
           "defaultSetting": {
@@ -3199,7 +3199,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "raise"
           },
           "defaultSetting": {
@@ -3255,17 +3255,17 @@
           "shown": "fractional",
           "hint": "include the fractional component of the second",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -3349,7 +3349,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "us"
           },
           "defaultSetting": {
@@ -3406,17 +3406,17 @@
           "shown": "fractional",
           "hint": "include the fractional component of the day",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -3439,17 +3439,17 @@
           "shown": "fractional",
           "hint": "include the fractional component of the hour",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -3472,17 +3472,17 @@
           "shown": "fractional",
           "hint": "include the fractional component of the microsecond",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -3505,17 +3505,17 @@
           "shown": "fractional",
           "hint": "include the fractional component of the millisecond",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -3538,17 +3538,17 @@
           "shown": "fractional",
           "hint": "include the fractional component of the minute",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -3571,17 +3571,17 @@
           "shown": "fractional",
           "hint": "return the result as a Float64",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -3604,17 +3604,17 @@
           "shown": "fractional",
           "hint": "include the fractional component of the second",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -3722,17 +3722,17 @@
           "shown": "normalize",
           "hint": "normalize the probabilities if they do not sum to 1",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -3907,17 +3907,17 @@
           "shown": "adjust",
           "hint": "divide by a decaying adjustment factor in the beginning periods",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -3951,17 +3951,17 @@
           "shown": "ignore_nulls",
           "hint": "ignore null values when calculating the weights",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -4102,17 +4102,17 @@
           "shown": "adjust",
           "hint": "divide by a decaying adjustment factor in the beginning periods",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -4123,17 +4123,17 @@
           "shown": "bias",
           "hint": "do not correct for statistical bias",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -4167,17 +4167,17 @@
           "shown": "ignore_nulls",
           "hint": "ignore null values when calculating the weights",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -4295,17 +4295,17 @@
           "shown": "ignore_nulls",
           "hint": "ignore null values when calculating the weights",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -4446,17 +4446,17 @@
           "shown": "adjust",
           "hint": "divide by a decaying adjustment factor in the beginning periods",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -4467,17 +4467,17 @@
           "shown": "bias",
           "hint": "do not correct for statistical bias",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -4511,17 +4511,17 @@
           "shown": "ignore_nulls",
           "hint": "ignore null values when calculating the weights",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -4555,17 +4555,17 @@
           "shown": "empty_as_null",
           "hint": "explode an empty List or Array into a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -4576,17 +4576,17 @@
           "shown": "keep_nulls",
           "hint": "explode a null List or Array into a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -4831,17 +4831,17 @@
           "shown": "ignore_nulls",
           "hint": "return the first non-null value",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -4951,17 +4951,17 @@
           "shown": "null_on_oob",
           "hint": "null for an out-of-bounds index instead of an error",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -5083,17 +5083,17 @@
           "shown": "null_on_oob",
           "hint": "null for an out-of-bounds index instead of an error",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -5225,17 +5225,17 @@
           "shown": "maintain_order",
           "hint": "preserve the order of the elements in the List",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -5345,7 +5345,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "both"
           },
           "defaultSetting": {
@@ -5435,17 +5435,17 @@
           "shown": "nans_equal",
           "hint": "consider NaN values equal",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -5479,17 +5479,17 @@
           "shown": "ignore_nulls",
           "hint": "a column of only nulls also counts as empty",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -5551,17 +5551,17 @@
           "shown": "nulls_equal",
           "hint": "treat null as a distinct value that does not propagate",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -5650,17 +5650,17 @@
           "shown": "descending",
           "hint": "check for descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -5671,17 +5671,17 @@
           "shown": "nulls_last",
           "hint": "treat null values as ordered last",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -5715,17 +5715,17 @@
           "shown": "fisher",
           "hint": "use Fisher's definition (normal is 0.0), not Pearson's (3.0)",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -5736,17 +5736,17 @@
           "shown": "bias",
           "hint": "do not correct for statistical bias",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -5769,17 +5769,17 @@
           "shown": "ignore_nulls",
           "hint": "return the last non-null value",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -5876,17 +5876,17 @@
           "shown": "ignore_nulls",
           "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -5909,17 +5909,17 @@
           "shown": "ignore_nulls",
           "hint": "null values are ignored; if False, Kleene logic is used",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -6010,17 +6010,17 @@
           "shown": "nulls_equal",
           "hint": "treat null as a distinct value that does not propagate",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -6111,7 +6111,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "ignore"
           },
           "defaultSetting": {
@@ -6149,17 +6149,17 @@
           "shown": "empty_as_null",
           "hint": "explode an empty List into a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -6170,17 +6170,17 @@
           "shown": "keep_nulls",
           "hint": "explode a null List into a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -6231,17 +6231,17 @@
           "shown": "null_on_oob",
           "hint": "null for an out-of-bounds index instead of an error",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -6332,17 +6332,17 @@
           "shown": "null_on_oob",
           "hint": "null for an out-of-bounds index instead of an error",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -6416,17 +6416,17 @@
           "shown": "ignore_nulls",
           "hint": "ignore null values instead of propagating them",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -6571,17 +6571,17 @@
           "shown": "with_replacement",
           "hint": "allow values to be sampled more than once",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -6592,7 +6592,7 @@
           "shown": "shuffle",
           "hint": "shuffle the sampled values explicitly",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
@@ -6835,17 +6835,17 @@
           "shown": "descending",
           "hint": "sort in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -6856,17 +6856,17 @@
           "shown": "nulls_last",
           "hint": "put null values last",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -7029,17 +7029,17 @@
           "shown": "maintain_order",
           "hint": "keep the order of the input",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -7324,17 +7324,17 @@
           "shown": "maintain_order",
           "hint": "keep the order of the input",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -7469,7 +7469,7 @@
           "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
-            "plainTextFlag": "literal"
+            "literalParameter": "literal"
           },
           "shape": {
             "shape": "one"
@@ -7504,17 +7504,17 @@
           "shown": "literal",
           "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -7881,17 +7881,17 @@
           "shown": "descending",
           "hint": "order by order_by in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -7902,17 +7902,17 @@
           "shown": "nulls_last",
           "hint": "put nulls last when ordering by order_by",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -7943,7 +7943,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "group_to_rows"
           },
           "defaultSetting": {
@@ -8115,7 +8115,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "nearest"
           },
           "defaultSetting": {
@@ -8185,7 +8185,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "average"
           },
           "defaultSetting": {
@@ -8200,17 +8200,17 @@
           "shown": "descending",
           "hint": "rank in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -8251,7 +8251,7 @@
           "shown": "signed",
           "hint": "reinterpret as a signed integer, otherwise as an unsigned integer",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
@@ -8474,17 +8474,17 @@
           "shown": "fisher",
           "hint": "use Fisher's definition (normal is 0.0), not Pearson's (3.0)",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -8495,17 +8495,17 @@
           "shown": "bias",
           "hint": "do not correct for statistical bias",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -8534,17 +8534,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -8621,17 +8621,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -8735,7 +8735,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "right"
           },
           "defaultSetting": {
@@ -8816,17 +8816,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -8930,7 +8930,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "right"
           },
           "defaultSetting": {
@@ -9011,17 +9011,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -9125,7 +9125,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "right"
           },
           "defaultSetting": {
@@ -9206,17 +9206,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -9320,7 +9320,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "right"
           },
           "defaultSetting": {
@@ -9397,7 +9397,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "nearest"
           },
           "defaultSetting": {
@@ -9471,17 +9471,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -9588,7 +9588,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "nearest"
           },
           "defaultSetting": {
@@ -9650,7 +9650,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "right"
           },
           "defaultSetting": {
@@ -9723,7 +9723,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "average"
           },
           "defaultSetting": {
@@ -9774,17 +9774,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -9869,7 +9869,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "average"
           },
           "defaultSetting": {
@@ -9949,7 +9949,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "right"
           },
           "defaultSetting": {
@@ -9994,17 +9994,17 @@
           "shown": "bias",
           "hint": "do not correct for statistical bias",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -10033,17 +10033,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -10120,17 +10120,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -10257,7 +10257,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "right"
           },
           "defaultSetting": {
@@ -10361,17 +10361,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -10475,7 +10475,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "right"
           },
           "defaultSetting": {
@@ -10556,17 +10556,17 @@
           "shown": "center",
           "hint": "set the labels at the center of the window",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -10693,7 +10693,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "right"
           },
           "defaultSetting": {
@@ -10782,7 +10782,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "half_to_even"
           },
           "defaultSetting": {
@@ -10873,17 +10873,17 @@
           "shown": "with_replacement",
           "hint": "allow values to be sampled more than once",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -10894,7 +10894,7 @@
           "shown": "shuffle",
           "hint": "shuffle the sampled values explicitly",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
@@ -10978,7 +10978,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "any"
           },
           "defaultSetting": {
@@ -10993,17 +10993,17 @@
           "shown": "descending",
           "hint": "the values are sorted in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11026,17 +11026,17 @@
           "shown": "descending",
           "hint": "the values are sorted in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11047,17 +11047,17 @@
           "shown": "nulls_last",
           "hint": "the nulls are at the end",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11194,17 +11194,17 @@
           "shown": "bias",
           "hint": "do not correct for statistical bias",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -11273,17 +11273,17 @@
           "shown": "descending",
           "hint": "sort in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11294,17 +11294,17 @@
           "shown": "nulls_last",
           "hint": "put null values last",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11361,18 +11361,18 @@
           "shown": "descending",
           "hint": "sort in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "perItem",
             "of": "by"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11383,18 +11383,18 @@
           "shown": "nulls_last",
           "hint": "put null values last",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "perItem",
             "of": "by"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11405,17 +11405,17 @@
           "shown": "multithreaded",
           "hint": "sort using multiple threads",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -11426,17 +11426,17 @@
           "shown": "maintain_order",
           "hint": "keep the input order of equal elements",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11506,7 +11506,7 @@
           "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
-            "plainTextFlag": "literal"
+            "literalParameter": "literal"
           },
           "shape": {
             "shape": "one"
@@ -11523,17 +11523,17 @@
           "shown": "literal",
           "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11544,17 +11544,17 @@
           "shown": "strict",
           "hint": "raise an error if pattern is not a valid regular expression, instead of a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -11594,17 +11594,17 @@
           "shown": "ascii_case_insensitive",
           "hint": "match ASCII letters a-z and A-Z without regard to case",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11628,7 +11628,7 @@
           "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
-            "plainTextFlag": "literal"
+            "literalParameter": "literal"
           },
           "shape": {
             "shape": "one"
@@ -11645,17 +11645,17 @@
           "shown": "literal",
           "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11735,7 +11735,7 @@
       "id": "Expr.str.escape_regex",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.escape_regex",
       "hint": "each string with all regular expression meta characters escaped",
       "head": null,
@@ -11758,7 +11758,7 @@
           "hint": "regular expression with at least one capture group",
           "kind": {
             "kind": "pattern",
-            "plainTextFlag": null
+            "literalParameter": null
           },
           "shape": {
             "shape": "one"
@@ -11811,7 +11811,7 @@
           "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
-            "plainTextFlag": null
+            "literalParameter": null
           },
           "shape": {
             "shape": "one"
@@ -11841,7 +11841,7 @@
           "hint": "regular expression with at least one capture group",
           "kind": {
             "kind": "pattern",
-            "plainTextFlag": null
+            "literalParameter": null
           },
           "shape": {
             "shape": "one"
@@ -11887,17 +11887,17 @@
           "shown": "ascii_case_insensitive",
           "hint": "match ASCII letters a-z and A-Z without regard to case",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11908,17 +11908,17 @@
           "shown": "overlapping",
           "hint": "allow matches to overlap",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11929,17 +11929,17 @@
           "shown": "leftmost",
           "hint": "use the leftmost match where matches overlap",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -11963,7 +11963,7 @@
           "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
-            "plainTextFlag": "literal"
+            "literalParameter": "literal"
           },
           "shape": {
             "shape": "one"
@@ -11980,17 +11980,17 @@
           "shown": "literal",
           "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -12001,17 +12001,17 @@
           "shown": "strict",
           "hint": "raise an error if pattern is not a valid regular expression, instead of a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -12051,17 +12051,17 @@
           "shown": "ascii_case_insensitive",
           "hint": "match ASCII letters a-z and A-Z without regard to case",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -12072,17 +12072,17 @@
           "shown": "overlapping",
           "hint": "allow matches to overlap",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -12093,17 +12093,17 @@
           "shown": "leftmost",
           "hint": "use the leftmost match where matches overlap",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -12173,11 +12173,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": ""
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": "",
             "shown": ""
           },
@@ -12189,17 +12189,17 @@
           "shown": "ignore_nulls",
           "hint": "ignore null values instead of propagating them",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -12263,7 +12263,7 @@
       "id": "Expr.str.normalize",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.normalize",
       "hint": "Unicode normal form of each string",
       "head": null,
@@ -12298,7 +12298,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "NFC"
           },
           "defaultSetting": {
@@ -12314,7 +12314,7 @@
       "id": "Expr.str.pad_end",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.pad_end",
       "hint": "each string padded at the end with fill_char to length",
       "head": null,
@@ -12349,11 +12349,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": " "
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": " ",
             "shown": " "
           },
@@ -12366,7 +12366,7 @@
       "id": "Expr.str.pad_start",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.pad_start",
       "hint": "each string padded at the start with fill_char to length",
       "head": null,
@@ -12401,11 +12401,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": " "
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": " ",
             "shown": " "
           },
@@ -12418,7 +12418,7 @@
       "id": "Expr.str.replace",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.replace",
       "hint": "first n matches of pattern replaced by value",
       "head": null,
@@ -12430,7 +12430,7 @@
           "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
-            "plainTextFlag": "literal"
+            "literalParameter": "literal"
           },
           "shape": {
             "shape": "one"
@@ -12464,17 +12464,17 @@
           "shown": "literal",
           "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -12509,7 +12509,7 @@
       "id": "Expr.str.replace_all",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.replace_all",
       "hint": "all matches of pattern replaced by value",
       "head": null,
@@ -12521,7 +12521,7 @@
           "hint": "regular expression to match",
           "kind": {
             "kind": "pattern",
-            "plainTextFlag": "literal"
+            "literalParameter": "literal"
           },
           "shape": {
             "shape": "one"
@@ -12555,17 +12555,17 @@
           "shown": "literal",
           "hint": "treat pattern as a literal string, not a regular expression",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -12577,7 +12577,7 @@
       "id": "Expr.str.replace_many",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.replace_many",
       "hint": "matches of patterns replaced by the strings of replace_with",
       "head": null,
@@ -12622,17 +12622,17 @@
           "shown": "ascii_case_insensitive",
           "hint": "match ASCII letters a-z and A-Z without regard to case",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -12643,17 +12643,17 @@
           "shown": "leftmost",
           "hint": "use the leftmost match where matches overlap",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -12665,7 +12665,7 @@
       "id": "Expr.str.reverse",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.reverse",
       "hint": "each string reversed",
       "head": null,
@@ -12750,17 +12750,17 @@
           "shown": "inclusive",
           "hint": "include the split string, by, in the results",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -12771,17 +12771,17 @@
           "shown": "literal",
           "hint": "treat by as a literal string, not a regular expression",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -12792,17 +12792,17 @@
           "shown": "strict",
           "hint": "raise an error if by is not a valid regular expression, instead of a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -12860,17 +12860,17 @@
           "shown": "inclusive",
           "hint": "include the split string, by, in the results",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -12958,7 +12958,7 @@
       "id": "Expr.str.strip_chars",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.strip_chars",
       "hint": "each string with leading and trailing characters removed",
       "head": null,
@@ -12987,7 +12987,7 @@
       "id": "Expr.str.strip_chars_end",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.strip_chars_end",
       "hint": "each string with trailing characters removed",
       "head": null,
@@ -13016,7 +13016,7 @@
       "id": "Expr.str.strip_chars_start",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.strip_chars_start",
       "hint": "each string with leading characters removed",
       "head": null,
@@ -13045,7 +13045,7 @@
       "id": "Expr.str.strip_prefix",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.strip_prefix",
       "hint": "each string with prefix removed",
       "head": null,
@@ -13074,7 +13074,7 @@
       "id": "Expr.str.strip_suffix",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.strip_suffix",
       "hint": "each string with suffix removed",
       "head": null,
@@ -13149,17 +13149,17 @@
           "shown": "strict",
           "hint": "raise an error if a string fails to parse, instead of a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13170,17 +13170,17 @@
           "shown": "exact",
           "hint": "require the format to match the whole string, not anywhere in it",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13191,17 +13191,17 @@
           "shown": "cache",
           "hint": "use a cache of unique parsed values",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13236,7 +13236,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "raise"
           },
           "defaultSetting": {
@@ -13310,17 +13310,17 @@
           "shown": "strict",
           "hint": "raise an error if a string fails to parse, instead of a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13331,17 +13331,17 @@
           "shown": "exact",
           "hint": "require the format to match the whole string, not anywhere in it",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13352,17 +13352,17 @@
           "shown": "cache",
           "hint": "use a cache of unique parsed values",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13455,17 +13455,17 @@
           "shown": "strict",
           "hint": "raise an error if a string fails to parse, instead of a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13476,17 +13476,17 @@
           "shown": "exact",
           "hint": "require the format to match the whole string, not anywhere in it",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13497,17 +13497,17 @@
           "shown": "cache",
           "hint": "use a cache of unique parsed values",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13542,7 +13542,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "raise"
           },
           "defaultSetting": {
@@ -13638,17 +13638,17 @@
           "shown": "strict",
           "hint": "raise an error if a string fails to parse, instead of a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13660,7 +13660,7 @@
       "id": "Expr.str.to_lowercase",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.to_lowercase",
       "hint": "each string in lowercase",
       "head": null,
@@ -13700,17 +13700,17 @@
           "shown": "strict",
           "hint": "raise an error if a string fails to parse, instead of a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13721,17 +13721,17 @@
           "shown": "cache",
           "hint": "use a cache of unique parsed values",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -13743,7 +13743,7 @@
       "id": "Expr.str.to_titlecase",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.to_titlecase",
       "hint": "each string in titlecase: the first letter of each word capitalized",
       "head": null,
@@ -13754,7 +13754,7 @@
       "id": "Expr.str.to_uppercase",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.to_uppercase",
       "hint": "each string in uppercase",
       "head": null,
@@ -13765,7 +13765,7 @@
       "id": "Expr.str.zfill",
       "applies": "expression",
       "grouped": null,
-      "family": "text",
+      "family": "strings",
       "name": "str.zfill",
       "hint": "each string padded at the start with zeros to length",
       "head": null,
@@ -13822,17 +13822,17 @@
           "shown": "strict",
           "hint": "raise an error if a field in names is not in the Struct",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -14133,18 +14133,18 @@
           "shown": "reverse",
           "hint": "consider the k smallest of by instead of the largest",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "perItem",
             "of": "by"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -14260,17 +14260,17 @@
           "shown": "maintain_order",
           "hint": "keep the order of the input",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -14315,17 +14315,17 @@
           "shown": "sort",
           "hint": "sort the output by count, in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -14336,17 +14336,17 @@
           "shown": "parallel",
           "hint": "execute the computation in parallel",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -14375,17 +14375,17 @@
           "shown": "normalize",
           "hint": "return relative frequencies normalized to 1.0 instead of counts",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -14562,18 +14562,18 @@
           "shown": "reverse",
           "hint": "consider the k largest of by instead of the smallest",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "perItem",
             "of": "by"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -14622,17 +14622,17 @@
           "shown": "strict",
           "hint": "raise an error if a cast is invalid, instead of a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -14718,17 +14718,17 @@
           "shown": "strict",
           "hint": "raise an error if a column name is not in the schema",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -14843,17 +14843,17 @@
           "shown": "empty_as_null",
           "hint": "explode an empty List or Array into a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -14864,17 +14864,17 @@
           "shown": "keep_nulls",
           "hint": "explode a null List or Array into a null",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -15012,17 +15012,17 @@
           "shown": "matches_supertype",
           "hint": "fill all matching supertypes of the value literal",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -15132,17 +15132,17 @@
           "shown": "null_on_oob",
           "hint": "null for an out-of-bounds index instead of an error",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -15238,17 +15238,17 @@
           "shown": "maintain_order",
           "hint": "keep the order of the groups consistent with the input",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -15406,7 +15406,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "inner"
           },
           "defaultSetting": {
@@ -15468,11 +15468,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "_right"
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": "_right",
             "shown": "_right"
           },
@@ -15508,7 +15508,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "m:m"
           },
           "defaultSetting": {
@@ -15523,17 +15523,17 @@
           "shown": "nulls_equal",
           "hint": "join on null values: null keys match each other",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -15544,7 +15544,7 @@
           "shown": "coalesce",
           "hint": "always coalesce the join columns, merging them",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
@@ -15628,7 +15628,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "auto"
           },
           "defaultSetting": {
@@ -15643,17 +15643,17 @@
           "shown": "allow_parallel",
           "hint": "allow both frames to be computed in parallel up to the join",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -15664,17 +15664,17 @@
           "shown": "force_parallel",
           "hint": "force both frames to be computed in parallel up to the join",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -15886,17 +15886,17 @@
           "shown": "maintain_order",
           "hint": "sort the values of index by discovery order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -15914,11 +15914,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "_"
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": "_",
             "shown": "_"
           },
@@ -15946,7 +15946,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "auto"
           },
           "defaultSetting": {
@@ -16025,7 +16025,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "nearest"
           },
           "defaultSetting": {
@@ -16133,17 +16133,17 @@
           "shown": "strict",
           "hint": "raise an error if a column name is not in the schema",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -16440,18 +16440,18 @@
           "shown": "descending",
           "hint": "sort in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "perItem",
             "of": "by"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -16462,18 +16462,18 @@
           "shown": "nulls_last",
           "hint": "put null values last",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "perItem",
             "of": "by"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -16484,17 +16484,17 @@
           "shown": "maintain_order",
           "hint": "keep the input order of equal elements",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -16505,17 +16505,17 @@
           "shown": "multithreaded",
           "hint": "sort using multiple threads",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -16657,18 +16657,18 @@
           "shown": "reverse",
           "hint": "consider the k smallest of by instead of the largest",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "perItem",
             "of": "by"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -16735,7 +16735,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "any"
           },
           "defaultSetting": {
@@ -16750,17 +16750,17 @@
           "shown": "maintain_order",
           "hint": "keep the order of the input",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -17089,11 +17089,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "index"
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": "index",
             "shown": "index"
           },
@@ -17210,17 +17210,17 @@
           "shown": "ignore_nulls",
           "hint": "return the first non-null value",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -17310,17 +17310,17 @@
           "shown": "ignore_nulls",
           "hint": "return the last non-null value",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -17478,7 +17478,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "nearest"
           },
           "defaultSetting": {
@@ -17809,18 +17809,18 @@
           "shown": "descending",
           "hint": "sort in descending order",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "perItem",
             "of": "exprs"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -17831,18 +17831,18 @@
           "shown": "nulls_last",
           "hint": "put null values last",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "perItem",
             "of": "exprs"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -17853,17 +17853,17 @@
           "shown": "multithreaded",
           "hint": "sort using multiple threads",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -17874,17 +17874,17 @@
           "shown": "maintain_order",
           "hint": "keep the input order of equal elements",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -17924,17 +17924,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series; needs a Series argument",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -17991,7 +17991,7 @@
           "shown": "week_mask",
           "hint": "days of the week that count, Monday first",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "many"
@@ -18071,17 +18071,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series; needs a Series argument",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -18283,11 +18283,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": ""
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": "",
             "shown": ""
           },
@@ -18299,17 +18299,17 @@
           "shown": "ignore_nulls",
           "hint": "ignore null values instead of propagating them",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -18382,7 +18382,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "pearson"
           },
           "defaultSetting": {
@@ -18397,17 +18397,17 @@
           "shown": "propagate_nans",
           "hint": "NaN in the output for any NaN in the input",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -18418,17 +18418,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series; needs a Series argument",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -18508,17 +18508,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series; needs a Series argument",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -18673,11 +18673,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "1d"
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": "1d",
             "shown": "1d"
           },
@@ -18713,7 +18713,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "both"
           },
           "defaultSetting": {
@@ -18728,17 +18728,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -18900,7 +18900,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "us"
           },
           "defaultSetting": {
@@ -18960,7 +18960,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "raise"
           },
           "defaultSetting": {
@@ -19027,11 +19027,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "1d"
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": "1d",
             "shown": "1d"
           },
@@ -19067,7 +19067,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "both"
           },
           "defaultSetting": {
@@ -19134,17 +19134,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -19478,7 +19478,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "s"
           },
           "defaultSetting": {
@@ -19584,17 +19584,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -19732,7 +19732,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "both"
           },
           "defaultSetting": {
@@ -19747,17 +19747,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -19815,17 +19815,17 @@
           "shown": "allow_object",
           "hint": "use the Object dtype where the dtype is unknown, instead of raising an error",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -19894,17 +19894,17 @@
           "shown": "ignore_nulls",
           "hint": "ignore null values instead of propagating them",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -19974,17 +19974,17 @@
           "shown": "strict",
           "hint": "raise an error for an out-of-bounds index instead of ignoring it",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -20041,17 +20041,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -20125,17 +20125,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -20352,11 +20352,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "index"
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": "index",
             "shown": "index"
           },
@@ -20421,17 +20421,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -20495,17 +20495,17 @@
           "shown": "ignore_nulls",
           "hint": "ignore null values instead of propagating them",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": true
           },
           "position": null,
@@ -20648,11 +20648,11 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "1h"
           },
           "defaultSetting": {
-            "kind": "text",
+            "kind": "string",
             "value": "1h",
             "shown": "1h"
           },
@@ -20688,7 +20688,7 @@
             "shape": "one"
           },
           "default": {
-            "kind": "text",
+            "kind": "string",
             "value": "both"
           },
           "defaultSetting": {
@@ -20703,17 +20703,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,
@@ -20826,17 +20826,17 @@
           "shown": "eager",
           "hint": "evaluate immediately and return a Series",
           "kind": {
-            "kind": "flag"
+            "kind": "boolean"
           },
           "shape": {
             "shape": "one"
           },
           "default": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "defaultSetting": {
-            "kind": "flag",
+            "kind": "boolean",
             "value": false
           },
           "position": null,

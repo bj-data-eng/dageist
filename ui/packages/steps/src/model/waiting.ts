@@ -124,8 +124,8 @@ export function waitingArgument(request: ValueRequest | null): ArgumentView | un
       return { kind: 'field', name: request.name };
     case 'string':
       return { kind: 'string', value: request.value };
-    case 'flag':
-      return { kind: 'flag', value: request.value };
+    case 'boolean':
+      return { kind: 'boolean', value: request.value };
     case 'choice':
       return { kind: 'choice', word: request.word };
     case 'dtype':

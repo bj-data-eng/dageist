@@ -92,7 +92,7 @@ fn the_walk_gives_a_value_for_each_row_after_a_method_that_keeps_the_rows_and_on
     each("Expr.set_sorted", json!({}), Representative::Int64);
     each(
         "Expr.set_sorted",
-        json!({ "descending": { "flag": true }, "nulls_last": { "flag": true } }),
+        json!({ "descending": { "boolean": true }, "nulls_last": { "boolean": true } }),
         Representative::Int64,
     );
     each("Expr.shuffle", json!({}), Representative::Int64);
@@ -250,7 +250,7 @@ fn a_count_beside_a_column_is_refused_in_a_join_key_as_any_aggregate_is() {
 /// so a join may hold it, as Polars resolves it at schema resolution.
 #[test]
 fn a_claim_of_an_order_is_an_elementwise_join_key() {
-    for arguments in [json!({}), json!({ "descending": { "flag": true } })] {
+    for arguments in [json!({}), json!({ "descending": { "boolean": true } })] {
         let walk = join_walk(method("a", "Expr.set_sorted", arguments));
         assert_eq!(
             walk.refusal().map(|refusal| refusal.refusal().source()),

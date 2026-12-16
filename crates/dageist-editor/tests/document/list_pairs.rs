@@ -9,7 +9,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, engine_context, field, many, step, whole,
+    RequestContext, call, chain, col_call, document, engine_context, field, integer_literal, many,
+    step,
 };
 
 fn array(element: Dtype, width: usize) -> Dtype {
@@ -126,7 +127,7 @@ fn an_array_of_nulls_that_concat_follows_is_the_width_it_is() {
 }
 
 fn a_null() -> Value {
-    call("polars.lit", json!({ "value": { "flag": null } }))
+    call("polars.lit", json!({ "value": { "boolean": null } }))
 }
 
 const SETS: [&str; 4] = [
@@ -140,7 +141,7 @@ const SETS: [&str; 4] = [
 fn a_typed_null() -> Value {
     call(
         "polars.lit",
-        json!({ "value": { "flag": null }, "dtype": { "dtype": "List(Int64)" } }),
+        json!({ "value": { "boolean": null }, "dtype": { "dtype": "List(Int64)" } }),
     )
 }
 
@@ -323,7 +324,7 @@ fn number_start() -> Value {
 }
 
 fn typed_in_without_a_dtype() -> Value {
-    whole(1)
+    integer_literal(1)
 }
 
 #[test]

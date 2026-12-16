@@ -96,7 +96,7 @@ pub enum ArgumentView {
     /// A string.
     String { value: String },
     /// True, false, or unset.
-    Flag { value: Option<bool> },
+    Boolean { value: Option<bool> },
     /// One word of a closed set.
     Choice { word: String },
     /// A dtype, as the document spells it.
@@ -176,7 +176,7 @@ fn argument_view(value: &Value) -> ArgumentView {
         Value::String(value) => ArgumentView::String {
             value: value.clone(),
         },
-        Value::Flag(value) => ArgumentView::Flag { value: *value },
+        Value::Boolean(value) => ArgumentView::Boolean { value: *value },
         Value::Choice(word) => ArgumentView::Choice { word: word.clone() },
         Value::Dtype(dtype) => ArgumentView::Dtype {
             name: dtype.to_string(),
@@ -238,8 +238,8 @@ pub struct DocumentStateView {
 pub(crate) enum LiteralRequest {
     Integer { value: i64 },
     Float { value: f64 },
-    Text { value: String },
-    Flag { value: bool },
+    String { value: String },
+    Boolean { value: bool },
     List { items: Vec<LiteralRequest> },
 }
 
@@ -248,8 +248,8 @@ impl LiteralRequest {
         match self {
             Self::Integer { value } => Literal::Integer(*value),
             Self::Float { value } => Literal::Float(*value),
-            Self::Text { value } => Literal::String(value.clone()),
-            Self::Flag { value } => Literal::Flag(*value),
+            Self::String { value } => Literal::String(value.clone()),
+            Self::Boolean { value } => Literal::Boolean(*value),
             Self::List { items } => Literal::List(items.iter().map(Self::literal).collect()),
         }
     }
@@ -331,7 +331,7 @@ pub(crate) enum ValueRequest {
     Integer { value: i64 },
     Float { value: f64 },
     String { value: String },
-    Flag { value: Option<bool> },
+    Boolean { value: Option<bool> },
     Choice { word: String },
     Dtype { name: String },
     Duration { text: String },
@@ -352,7 +352,7 @@ impl ValueRequest {
             Self::Integer { value } => Value::Integer(*value),
             Self::Float { value } => Value::Float(*value),
             Self::String { value } => Value::String(value.clone()),
-            Self::Flag { value } => Value::Flag(*value),
+            Self::Boolean { value } => Value::Boolean(*value),
             Self::Choice { word } => Value::Choice(word.clone()),
             Self::Dtype { name } => {
                 Value::Dtype(DocumentDtype::parse(name, policy).map_err(|error| {
@@ -639,7 +639,7 @@ pub(crate) enum ValueKindView {
     Integer,
     Float,
     String,
-    Flag,
+    Boolean,
     Choice,
     Dtype,
     Duration,
@@ -659,7 +659,7 @@ pub(crate) const fn value_kind_view(kind: ValueKind) -> ValueKindView {
         ValueKind::Integer => ValueKindView::Integer,
         ValueKind::Float => ValueKindView::Float,
         ValueKind::String => ValueKindView::String,
-        ValueKind::Flag => ValueKindView::Flag,
+        ValueKind::Boolean => ValueKindView::Boolean,
         ValueKind::Choice => ValueKindView::Choice,
         ValueKind::Dtype => ValueKindView::Dtype,
         ValueKind::Duration => ValueKindView::Duration,
@@ -682,7 +682,7 @@ impl ValueKindView {
         Self::Integer,
         Self::Float,
         Self::String,
-        Self::Flag,
+        Self::Boolean,
         Self::Choice,
         Self::Dtype,
         Self::Duration,

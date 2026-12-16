@@ -25,13 +25,13 @@ pub enum DefaultValue {
     /// can be: `replace`'s `new` and `replace_strict`'s `default`.
     Unset,
     /// `True` or `False`.
-    Flag(bool),
+    Boolean(bool),
     /// An integer.
     Integer(i64),
     /// A float.
     Float(f64),
     /// A string, with the escapes Python wrote in it resolved.
-    Text(String),
+    String(String),
     /// An empty `*` or `**` parameter: `()` or `{}`.
     Empty,
     /// Anything else Python can write: a name such as `DEFAULT_QUERY_OPT_FLAGS`,
@@ -65,12 +65,12 @@ impl DefaultValue {
     pub fn from_python(text: &str) -> Self {
         match text {
             "None" | "NO_DEFAULT" => Self::Unset,
-            "True" => Self::Flag(true),
-            "False" => Self::Flag(false),
+            "True" => Self::Boolean(true),
+            "False" => Self::Boolean(false),
             "()" | "{}" => Self::Empty,
             "math.e" => Self::Float(std::f64::consts::E),
             _ => number(text)
-                .or_else(|| string(text).map(Self::Text))
+                .or_else(|| string(text).map(Self::String))
                 .unwrap_or(Self::Other),
         }
     }

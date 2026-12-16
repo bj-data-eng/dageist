@@ -7,11 +7,11 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series, col};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{flag, method, run};
+use super::build::{boolean, method, run};
 
 /// What a call is given: `signed`, as a document gives a Boolean.
 fn signed(set: bool) -> Arguments {
-    Arguments::new().with("signed", flag(set))
+    Arguments::new().with("signed", boolean(set))
 }
 
 /// What a call is given: a `dtype`.
@@ -31,7 +31,7 @@ fn reinterpreted(values: Series, arguments: &Arguments) -> Series {
 }
 
 /// The values of `series` as strings, where a dtype has no accessor that holds them all.
-fn texts(series: &Series) -> Vec<Option<String>> {
+fn strings(series: &Series) -> Vec<Option<String>> {
     series
         .cast(&DataType::String)
         .expect("a cast to text")
@@ -42,8 +42,8 @@ fn texts(series: &Series) -> Vec<Option<String>> {
         .collect()
 }
 
-fn some_text(text: &str) -> Option<String> {
-    Some(text.to_owned())
+fn some_string(string: &str) -> Option<String> {
+    Some(string.to_owned())
 }
 
 /// A negative integer is the bits of an unsigned one: Python Polars 2.2.0 gives, of the `Int64`
@@ -122,11 +122,11 @@ fn the_bits_of_a_float_are_an_integer_of_its_width_and_back() {
             None
         ]
     );
-    let whole = Series::new(
+    let integer = Series::new(
         "a".into(),
         [Some(1_065_353_216_i32), Some(1), Some(-1), None],
     );
-    let result = reinterpreted(whole, &dtype(DataType::Float32));
+    let result = reinterpreted(integer, &dtype(DataType::Float32));
     assert_eq!(result.dtype(), &DataType::Float32);
     let found: Vec<_> = result.f32().expect("f32").iter().collect();
     assert_eq!(found[0], Some(1.0));
@@ -185,10 +185,10 @@ fn the_widest_integers_are_each_the_bits_of_the_other() {
     let result = reinterpreted(signed_values, &signed(false));
     assert_eq!(result.dtype(), &DataType::UInt128);
     assert_eq!(
-        texts(&result),
+        strings(&result),
         [
-            some_text("340282366920938463463374607431768211455"),
-            some_text("1"),
+            some_string("340282366920938463463374607431768211455"),
+            some_string("1"),
             None
         ]
     );
@@ -201,7 +201,7 @@ fn the_widest_integers_are_each_the_bits_of_the_other() {
     .with_name("a".into());
     let result = reinterpreted(unsigned_values, &dtype(DataType::Int128));
     assert_eq!(result.dtype(), &DataType::Int128);
-    assert_eq!(texts(&result), [some_text("-1"), None]);
+    assert_eq!(strings(&result), [some_string("-1"), None]);
 }
 
 /// A decimal is reinterpreted as `Int128` by its unscaled value, and stays a decimal for `signed`:
@@ -217,13 +217,16 @@ fn a_decimal_is_its_unscaled_value_as_an_integer() {
     };
     let result = reinterpreted(decimals(), &dtype(DataType::Int128));
     assert_eq!(result.dtype(), &DataType::Int128);
-    assert_eq!(texts(&result), [some_text("100"), None, some_text("-300")]);
+    assert_eq!(
+        strings(&result),
+        [some_string("100"), None, some_string("-300")]
+    );
     for set in [false, true] {
         let result = reinterpreted(decimals(), &signed(set));
         assert_eq!(result.dtype(), &DataType::Decimal(10, 2));
         assert_eq!(
-            texts(&result),
-            [some_text("1.00"), None, some_text("-3.00")]
+            strings(&result),
+            [some_string("1.00"), None, some_string("-3.00")]
         );
     }
 }
@@ -241,12 +244,12 @@ fn a_call_gives_signed_or_a_dtype_and_not_both_and_not_neither() {
     };
     let neither = Arguments::new();
     let both = signed(true).with("dtype", Argument::Dtype(DataType::UInt64));
-    let none_alone = Arguments::new().with("signed", Argument::Flag(None));
+    let none_alone = Arguments::new().with("signed", Argument::Boolean(None));
     for arguments in [&neither, &both, &none_alone] {
         assert!(refused(arguments).contains(WORDS), "{}", refused(arguments));
     }
     let none_and_a_dtype = Arguments::new()
-        .with("signed", Argument::Flag(None))
+        .with("signed", Argument::Boolean(None))
         .with("dtype", Argument::Dtype(DataType::UInt64));
     let result = reinterpreted(
         Series::new("a".into(), [Some(-1_i64), None]),
@@ -265,6 +268,6 @@ fn a_call_gives_signed_or_a_dtype_and_not_both_and_not_neither() {
 fn an_argument_of_the_wrong_kind_is_refused() {
     let word = Arguments::new().with("signed", Argument::Choice("yes".to_owned()));
     assert!(method("Expr.reinterpret", col("a"), &word).is_err());
-    let flag_for_a_dtype = Arguments::new().with("dtype", flag(true));
-    assert!(method("Expr.reinterpret", col("a"), &flag_for_a_dtype).is_err());
+    let boolean_for_a_dtype = Arguments::new().with("dtype", boolean(true));
+    assert!(method("Expr.reinterpret", col("a"), &boolean_for_a_dtype).is_err());
 }

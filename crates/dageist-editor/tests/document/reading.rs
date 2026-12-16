@@ -8,7 +8,9 @@ use dageist_editor::document::{
 use dageist_engine_contract::{BuildError, DtypeError, Expression, Segment, TimeZonePolicy, Value};
 use serde_json::{Value as Json, json};
 
-use crate::support::{call, chain, col_call, document, field, field_then, many, named, step, text};
+use crate::support::{
+    call, chain, col_call, document, field, field_then, many, named, step, string_literal,
+};
 
 fn refused(text: &str) -> DocumentRefusal {
     match Document::read(text, TimeZonePolicy::Validate) {
@@ -97,7 +99,7 @@ fn a_document_of_no_steps_is_valid() {
 
 #[test]
 fn a_version_but_one_is_refused() {
-    for (written, as_text) in [
+    for (written, as_string) in [
         (r#"{"version":2,"steps":[]}"#, "2"),
         (r#"{"version":0,"steps":[]}"#, "0"),
         (r#"{"version":1.0,"steps":[]}"#, "1.0"),
@@ -106,7 +108,7 @@ fn a_version_but_one_is_refused() {
     ] {
         let refusal = refused(written);
         assert!(
-            matches!(refusal.cause(), Cause::UnsupportedVersion(version) if version == as_text),
+            matches!(refusal.cause(), Cause::UnsupportedVersion(version) if version == as_string),
             "{written}: {refusal}"
         );
         assert_eq!(refusal.place().step_index(), None);
@@ -359,8 +361,8 @@ fn statement(value: Json) -> Json {
 fn condition_methods_out_of_order_are_refused_at_the_method() {
     let by = [parameter("by"), Segment::Item(0)];
     let at = |link: usize| [by.to_vec(), vec![Segment::Link(link)]].concat();
-    let then = || call("When.then", statement(text("x")));
-    let otherwise = || call("Then.otherwise", statement(text("y")));
+    let then = || call("When.then", statement(string_literal("x")));
+    let otherwise = || call("Then.otherwise", statement(string_literal("y")));
     let again = || call("Then.when", json!({ "predicates": many(vec![field("b")]) }));
 
     // otherwise before its then
@@ -427,7 +429,7 @@ fn condition_methods_out_of_order_are_refused_at_the_method() {
     let refusal = refused_steps(vec![when_then(vec![
         then(),
         again(),
-        call("ChainedWhen.then", statement(text("z"))),
+        call("ChainedWhen.then", statement(string_literal("z"))),
         otherwise(),
     ])]);
     assert!(
@@ -478,7 +480,7 @@ fn a_condition_that_ends_without_its_then_is_refused() {
     );
 
     let links = vec![
-        call("When.then", statement(text("x"))),
+        call("When.then", statement(string_literal("x"))),
         call("Then.when", json!({ "predicates": many(vec![field("b")]) })),
     ];
     let refusal = refused_steps(vec![when_then(links)]);
@@ -497,7 +499,7 @@ fn a_condition_that_ends_without_its_then_is_refused() {
 #[test]
 fn a_condition_that_has_its_then_is_an_expression_and_methods_may_follow_it() {
     let links = vec![
-        call("When.then", statement(text("x"))),
+        call("When.then", statement(string_literal("x"))),
         call("Expr.is_null", json!({})),
     ];
     let document = Document::read(&document(vec![when_then(links)]), TimeZonePolicy::Validate)
@@ -714,7 +716,7 @@ fn the_value_of_an_argument_must_be_of_its_json_type() {
         ),
         (json!({ "float": 1 }), "float"),
         (json!({ "float": "1.5" }), "float"),
-        (json!({ "flag": "true" }), "flag"),
+        (json!({ "boolean": "true" }), "boolean"),
         (json!({ "string": 1 }), "string"),
         (json!({ "choice": ["a"] }), "choice"),
         (json!({ "columns": "a" }), "columns"),
@@ -826,7 +828,7 @@ fn structural_argument_errors_precede_nonfinite_values() {
         lit,
         [
             ("value", Value::Float(f64::NAN)),
-            ("extra", Value::Flag(None)),
+            ("extra", Value::Boolean(None)),
             ("dtype", Value::Integer(1)),
         ],
     )

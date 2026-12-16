@@ -6,7 +6,7 @@ use polars::prelude::{col, lit};
 
 use crate::catalog::{Argument, Arguments};
 
-use super::build::{flag, function, many, method, sample, step, text};
+use super::build::{boolean, function, many, method, sample, step, string};
 
 /// The parameter, the words of what it takes and the words of what was found of a wrong kind.
 fn wrong(error: &BuildError) -> (&str, &str, &str) {
@@ -45,7 +45,7 @@ fn a_week_mask_that_is_no_list_names_a_list_of_booleans() {
 
 #[test]
 fn the_indices_of_nth_that_are_no_list_name_a_list_of_integers() {
-    let given = Arguments::new().with("indices", text("a"));
+    let given = Arguments::new().with("indices", string("a"));
     let refused = function("polars.nth", &given).expect_err("a string");
     assert_eq!(
         wrong(&refused),
@@ -65,13 +65,13 @@ fn the_names_of_fields_that_are_no_list_name_a_list_of_strings() {
 
 #[test]
 fn a_parameter_that_takes_an_integer_or_a_float_names_both() {
-    let base = Arguments::new().with("base", text("e"));
+    let base = Arguments::new().with("base", string("e"));
     let refused = method("Expr.entropy", col("f"), &base).expect_err("a string");
     assert_eq!(
         wrong(&refused),
         ("base", "an integer or a float", "a string")
     );
-    let decay = Arguments::new().with("com", text("a"));
+    let decay = Arguments::new().with("com", string("a"));
     let refused = method("Expr.ewm_mean", col("x"), &decay).expect_err("a string");
     assert_eq!(
         wrong(&refused),
@@ -83,7 +83,7 @@ fn a_parameter_that_takes_an_integer_or_a_float_names_both() {
 fn sort_directions_of_another_length_name_a_list_of_booleans() {
     let given = Arguments::new()
         .with("by", many(vec![Argument::Expression(col("s"))]))
-        .with("descending", many(vec![flag(true), flag(false)]));
+        .with("descending", many(vec![boolean(true), boolean(false)]));
     let refused = step("LazyFrame.sort", sample(), &given)
         .err()
         .expect("a list of another length");
@@ -105,7 +105,7 @@ fn a_slice_of_an_array_that_polars_cannot_cut_is_refused_in_polars_words_at_the_
             Arguments::new()
                 .with("offset", Argument::Expression(lit(1.5_f64)))
                 .with("length", Argument::Expression(lit(2_i64)))
-                .with("as_array", flag(true)),
+                .with("as_array", boolean(true)),
             "Offset must be a constant `i64` value if `as_array=true`, got: dyn float: 1.5",
         ),
         (
@@ -113,14 +113,14 @@ fn a_slice_of_an_array_that_polars_cannot_cut_is_refused_in_polars_words_at_the_
             Arguments::new()
                 .with("offset", Argument::Expression(lit(0_i64)))
                 .with("length", Argument::Expression(lit(1.5_f64)))
-                .with("as_array", flag(true)),
+                .with("as_array", boolean(true)),
             "Length must be a constant `i64` value if `as_array=true`, got: dyn float: 1.5",
         ),
         (
             "Expr.arr.head",
             Arguments::new()
                 .with("n", Argument::Expression(lit(1.5_f64)))
-                .with("as_array", flag(true)),
+                .with("as_array", boolean(true)),
             "Length must be a constant `i64` value if `as_array=true`, got: dyn float: 1.5",
         ),
     ] {
@@ -139,7 +139,7 @@ fn an_offset_that_is_no_literal_where_as_array_is_set_is_refused_at_the_offset()
     let given = Arguments::new()
         .with("offset", Argument::Expression(col("x")))
         .with("length", Argument::Expression(lit(2_i64)))
-        .with("as_array", flag(true));
+        .with("as_array", boolean(true));
     let refused = method("Expr.arr.slice", col("a"), &given).expect_err("a column");
     assert_eq!(
         wrong(&refused),

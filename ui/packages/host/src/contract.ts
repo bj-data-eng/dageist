@@ -102,16 +102,16 @@ export type KindView =
   | { readonly kind: 'field' }
   /** A literal; `type` is the type of literal it takes. */
   | { readonly kind: 'value'; readonly type: ValueTypeView }
-  | { readonly kind: 'flag' }
+  | { readonly kind: 'boolean' }
   | { readonly kind: 'choice'; readonly words: readonly ChoiceView[] }
   | { readonly kind: 'dtype' }
   | { readonly kind: 'duration' }
   /**
-   * A regular expression, as Polars parses one. `plainTextFlag` names the Boolean parameter of the
+   * A regular expression, as Polars parses one. `literalParameter` names the Boolean parameter of the
    * same entry that makes the pattern a literal string where it is true, such as `literal`, or is
    * `null`.
    */
-  | { readonly kind: 'pattern'; readonly plainTextFlag: string | null }
+  | { readonly kind: 'pattern'; readonly literalParameter: string | null }
   /**
    * A time zone, as Polars reads one. `none` is set where the parameter may also be given no zone at
    * all, which is Python's `None`: the word for it and what it does, as the language file gives them.
@@ -160,20 +160,20 @@ export type ShapeView =
 export type DefaultView =
   | { readonly kind: 'required' }
   | { readonly kind: 'none' }
-  | { readonly kind: 'flag'; readonly value: boolean }
+  | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'integer'; readonly value: number }
   | { readonly kind: 'float'; readonly value: number }
-  | { readonly kind: 'text'; readonly value: string }
+  | { readonly kind: 'string'; readonly value: string }
   | { readonly kind: 'empty' }
   | { readonly kind: 'other' };
 
 /** The kinds of setting the engine reports, mirroring `Setting` in the engine's catalogue. */
 export const SETTING_KINDS = [
   'unset',
-  'flag',
+  'boolean',
   'integer',
   'float',
-  'text',
+  'string',
   'word',
   'field',
   'element',
@@ -191,12 +191,12 @@ export const SETTING_KINDS = [
 export type SettingView =
   /** Still to be given. */
   | { readonly kind: 'unset' }
-  | { readonly kind: 'flag'; readonly value: boolean }
+  | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'integer'; readonly value: number; readonly shown: string }
   /** A float, which stays a float though its value is an integer. */
   | { readonly kind: 'float'; readonly value: number; readonly shown: string }
   /** A string that is typed: a string literal, a duration or a path. */
-  | { readonly kind: 'text'; readonly value: string; readonly shown: string }
+  | { readonly kind: 'string'; readonly value: string; readonly shown: string }
   /** A name picked from a list: a choice's word, a dtype, a column or a table. */
   | { readonly kind: 'word'; readonly value: string }
   /** An expression that reads this column. */
@@ -1043,7 +1043,7 @@ export type ArgumentView =
   | { readonly kind: 'float'; readonly shown: string }
   | { readonly kind: 'string'; readonly value: string }
   /** True, false, or unset, which leaves the choice to Polars. */
-  | { readonly kind: 'flag'; readonly value: boolean | null }
+  | { readonly kind: 'boolean'; readonly value: boolean | null }
   | { readonly kind: 'choice'; readonly word: string }
   | { readonly kind: 'dtype'; readonly name: string }
   | { readonly kind: 'duration'; readonly text: string }
@@ -1093,7 +1093,7 @@ export const VALUE_KINDS = [
   'integer',
   'float',
   'string',
-  'flag',
+  'boolean',
   'choice',
   'dtype',
   'duration',
@@ -1234,8 +1234,8 @@ export type EditAnswerView =
 export type LiteralRequest =
   | { readonly kind: 'integer'; readonly value: number }
   | { readonly kind: 'float'; readonly value: number }
-  | { readonly kind: 'text'; readonly value: string }
-  | { readonly kind: 'flag'; readonly value: boolean }
+  | { readonly kind: 'string'; readonly value: string }
+  | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'list'; readonly items: readonly LiteralRequest[] };
 
 /** An expression of one word, which an edit puts where an expression stands. */
@@ -1263,7 +1263,7 @@ export type ValueRequest =
   | { readonly kind: 'integer'; readonly value: number }
   | { readonly kind: 'float'; readonly value: number }
   | { readonly kind: 'string'; readonly value: string }
-  | { readonly kind: 'flag'; readonly value: boolean | null }
+  | { readonly kind: 'boolean'; readonly value: boolean | null }
   | { readonly kind: 'choice'; readonly word: string }
   | { readonly kind: 'dtype'; readonly name: string }
   | { readonly kind: 'duration'; readonly text: string }
@@ -1406,8 +1406,8 @@ export interface PlaceRequest {
 export type LiteralView =
   | { readonly kind: 'integer'; readonly value: number; readonly shown: string }
   | { readonly kind: 'float'; readonly value: number; readonly shown: string }
-  | { readonly kind: 'text'; readonly value: string; readonly shown: string }
-  | { readonly kind: 'flag'; readonly value: boolean; readonly shown: string }
+  | { readonly kind: 'string'; readonly value: string; readonly shown: string }
+  | { readonly kind: 'boolean'; readonly value: boolean; readonly shown: string }
   | { readonly kind: 'list'; readonly items: readonly LiteralView[]; readonly shown: string };
 
 /**

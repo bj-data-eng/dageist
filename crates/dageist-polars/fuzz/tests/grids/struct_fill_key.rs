@@ -10,7 +10,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, column, column_then, fraction, then, whole};
+use dageist_polars_fuzz::doc::{call, column, column_then, float_literal, integer_literal, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 
@@ -90,8 +90,8 @@ fn typed(class: Representative) -> Value {
 fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
-        ("an open whole number", whole(1)),
-        ("an open number with a fraction", fraction(0.5)),
+        ("an open whole number", integer_literal(1)),
+        ("an open number with a fraction", float_literal(0.5)),
     ] {
         // A method alone, the expressions of two or more methods reaching other kernels than the
         // fill.
@@ -114,8 +114,8 @@ fn fills() -> Choices<Value> {
     for (label, value) in [
         ("an Int64 typed in", typed(Representative::Int64)),
         ("a Float64 typed in", typed(Representative::Float64)),
-        ("a text", Written::Text("a".to_owned()).expression(None)),
-        ("a flag", Written::Flag(true).expression(None)),
+        ("a text", Written::String("a".to_owned()).expression(None)),
+        ("a flag", Written::Boolean(true).expression(None)),
         ("a null", Written::Null.expression(None)),
     ] {
         axis = axis.with(label, value);
@@ -139,7 +139,7 @@ fn case(point: &Point) -> Result<Case, String> {
     };
     let mut arguments = json!({ "by": { "many": keys } });
     if let Some(keep) = point.order.ok_or("no order")? {
-        arguments["maintain_order"] = json!({ "flag": keep });
+        arguments["maintain_order"] = json!({ "boolean": keep });
     }
     Case::of_grouping(
         arguments,

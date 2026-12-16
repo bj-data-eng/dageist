@@ -63,7 +63,7 @@ fn launch_worker(spill: &SpillRoot, compatibility: CompatibilityDigest) -> Engin
     .expect("a client for the native worker")
 }
 
-fn whole(number: i64) -> Value {
+fn integer_literal(number: i64) -> Value {
     Value::Expression(Expression::from_parts(
         Start::Call(Call::from_parts(
             "polars.lit",
@@ -241,7 +241,7 @@ fn native_worker_refuses_a_string_padded_with_zeros_past_what_polars_writes_and_
 
     // A width given as a literal is refused where the call is built, naming the width and the most.
     let name = "zfill of a typed width";
-    let (outcome, _) = running.run(name, &pad(whole(MOST_ZFILL + 5)));
+    let (outcome, _) = running.run(name, &pad(integer_literal(MOST_ZFILL + 5)));
     let refusal = built_refusal(name, &outcome);
     let RunCause::Build(error) = refusal.cause() else {
         panic!("{name}: refused for another cause: {:?}", refusal.cause());
@@ -272,7 +272,7 @@ fn native_worker_refuses_a_string_padded_with_zeros_past_what_polars_writes_and_
 
     // The most Polars writes is still made.
     let name = "zfill of the most";
-    let (_, rows) = running.run(name, &pad(whole(MOST_ZFILL)));
+    let (_, rows) = running.run(name, &pad(integer_literal(MOST_ZFILL)));
     assert!(
         matches!(&rows, StepRows::Counted(counted) if counted.kept() == ROWS),
         "{name}: a text padded to the most is made: {rows:?}"
@@ -301,7 +301,7 @@ fn run_document(running: &Running, text: &str) -> dageist_editor::document::Repo
 fn native_worker_run_refuses_a_group_by_of_the_literal_keys_that_counts_its_groups_and_keeps_answering()
  {
     use dageist_test_support::document_json::{
-        call, chain, document, field_then, grouping, many, whole,
+        call, chain, document, field_then, grouping, integer_literal, many,
     };
     use serde_json::json;
 
@@ -312,7 +312,7 @@ fn native_worker_run_refuses_a_group_by_of_the_literal_keys_that_counts_its_grou
     let range = chain(
         call(
             "polars.int_range",
-            json!({ "start": whole(0), "end": whole(3) }),
+            json!({ "start": integer_literal(0), "end": integer_literal(3) }),
         ),
         vec![],
     );
@@ -385,7 +385,7 @@ fn native_worker_refuses_a_repeat_by_a_count_the_rows_decide_that_polars_panics_
             Start::Call(Call::from_parts(
                 "polars.repeat",
                 vec![
-                    Given::new("value", whole(1)),
+                    Given::new("value", integer_literal(1)),
                     Given::new(
                         "n",
                         column(count, vec![Call::from_parts("Expr.first", vec![])]),
@@ -465,7 +465,10 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
     let range = || {
         Call::from_parts(
             "polars.int_range",
-            vec![Given::new("start", whole(0)), Given::new("end", whole(3))],
+            vec![
+                Given::new("start", integer_literal(0)),
+                Given::new("end", integer_literal(3)),
+            ],
         )
     };
     let method = |entry: &'static str, arguments: Vec<(&'static str, Value)>| {
@@ -497,7 +500,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
                 vec![method(
                     "Expr.clip",
                     vec![
-                        ("lower_bound", whole(0)),
+                        ("lower_bound", integer_literal(0)),
                         ("upper_bound", expression(range(), vec![])),
                     ],
                 )],
@@ -505,7 +508,10 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
         ),
         (
             "the head of a literal",
-            expression(literal(1), vec![method("Expr.head", vec![("n", whole(1))])]),
+            expression(
+                literal(1),
+                vec![method("Expr.head", vec![("n", integer_literal(1))])],
+            ),
         ),
         // Polars cannot say whether the value counts of a literal are one value without the table
         // they unnest into, so the engine resolves each key against the table the step reads.
@@ -538,7 +544,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
             "a sum of literals",
             expression(
                 literal(1),
-                vec![method("Expr.add", vec![("other", whole(2))])],
+                vec![method("Expr.add", vec![("other", integer_literal(2))])],
             ),
             &count[..],
         ),
@@ -553,7 +559,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
                 literal(1),
                 vec![method(
                     "Expr.over",
-                    vec![("partition_by", Value::Many(vec![whole(2)]))],
+                    vec![("partition_by", Value::Many(vec![integer_literal(2)]))],
                 )],
             ),
             &count[..],
@@ -586,7 +592,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
 #[test]
 fn native_worker_refuses_a_literal_looked_up_in_a_list_of_dynamic_literals_and_keeps_answering() {
     use dageist_test_support::document_json::{
-        call, chain, col_call, document, grouping, many, named, step, whole,
+        call, chain, col_call, document, grouping, integer_literal, many, named, step,
     };
     use serde_json::json;
 
@@ -595,7 +601,7 @@ fn native_worker_refuses_a_literal_looked_up_in_a_list_of_dynamic_literals_and_k
         df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
     );
     let repeat = |dtype: Option<&str>| {
-        let mut arguments = json!({ "value": whole(1), "n": whole(3) });
+        let mut arguments = json!({ "value": integer_literal(1), "n": integer_literal(3) });
         if let Some(word) = dtype {
             arguments["dtype"] = json!({ "dtype": word });
         }
@@ -697,7 +703,10 @@ fn native_worker_refuses_a_literal_looked_up_in_a_list_of_dynamic_literals_and_k
     // in the in-memory and the streaming engine, and the walk refuses it where it judges the
     // lookup. Cast to Int32 it is made.
     let first_of_repeat = chain(
-        call("polars.repeat", json!({ "value": whole(1), "n": whole(3) })),
+        call(
+            "polars.repeat",
+            json!({ "value": integer_literal(1), "n": integer_literal(3) }),
+        ),
         vec![
             call("Expr.implode", json!({})),
             call("Expr.first", json!({})),
@@ -758,7 +767,7 @@ fn native_worker_refuses_a_literal_looked_up_in_a_list_of_dynamic_literals_and_k
 #[test]
 fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_answering() {
     use dageist_test_support::document_json::{
-        call, chain, document, field_then, grouping, many, named, whole,
+        call, chain, document, field_then, grouping, integer_literal, many, named,
     };
     use serde_json::json;
 
@@ -770,7 +779,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
         chain(
             call(
                 "polars.int_range",
-                json!({ "start": whole(0), "end": whole(end) }),
+                json!({ "start": integer_literal(0), "end": integer_literal(end) }),
             ),
             vec![],
         )
@@ -780,7 +789,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
         links.push(call("Expr.sum", json!({})));
         links.push(call(
             "Expr.over",
-            json!({ "partition_by": many(vec![whole(2)]) }),
+            json!({ "partition_by": many(vec![integer_literal(2)]) }),
         ));
         chain(input["expression"]["start"].clone(), links)
     };
@@ -814,7 +823,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
     let name = "a window in an aggregate of keys that make more groups than the rows";
     let aggregate = call(
         "LazyGroupBy.agg",
-        json!({ "named_aggs": named(vec![("x", window(whole(1)))]) }),
+        json!({ "named_aggs": named(vec![("x", window(integer_literal(1)))]) }),
     );
     let text = document(vec![grouping(
         "g",
@@ -832,7 +841,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
     let name = "a window in an aggregate of a key typed in";
     let text = document(vec![grouping(
         "g",
-        json!({ "by": many(vec![whole(2)]) }),
+        json!({ "by": many(vec![integer_literal(2)]) }),
         vec![aggregate],
     )]);
     assert_eq!(kept(name, &text), 1, "{name}");
@@ -876,7 +885,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
 #[test]
 fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_stands() {
     use dageist_test_support::document_json::{
-        call, chain, document, grouping, many, named, whole,
+        call, chain, document, grouping, integer_literal, many, named,
     };
     use serde_json::json;
 
@@ -888,7 +897,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
         chain(
             call(
                 "polars.int_range",
-                json!({ "start": whole(0), "end": whole(end) }),
+                json!({ "start": integer_literal(0), "end": integer_literal(end) }),
             ),
             vec![],
         )
@@ -898,7 +907,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
         links.push(call("Expr.sum", json!({})));
         links.push(call(
             "Expr.over",
-            json!({ "partition_by": many(vec![whole(2)]) }),
+            json!({ "partition_by": many(vec![integer_literal(2)]) }),
         ));
         chain(input["expression"]["start"].clone(), links)
     };
@@ -952,14 +961,14 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
     assert_eq!(
         placed(
             "a window in an aggregate given by position",
-            &aggregates(json!({ "aggs": many(vec![window(whole(1))]) })),
+            &aggregates(json!({ "aggs": many(vec![window(integer_literal(1))]) })),
         ),
         vec![Segment::Link(0), parameter("aggs"), Segment::Item(0)]
     );
     assert_eq!(
         placed(
             "a window in an aggregate given by name",
-            &aggregates(json!({ "named_aggs": named(vec![("x", window(whole(1)))]) })),
+            &aggregates(json!({ "named_aggs": named(vec![("x", window(integer_literal(1)))]) })),
         ),
         vec![Segment::Link(0), parameter("named_aggs"), Segment::Value(0)]
     );
@@ -969,8 +978,8 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
         placed(
             "a window in an aggregate given by name beside one given by position",
             &aggregates(json!({
-                "aggs": many(vec![whole(1)]),
-                "named_aggs": named(vec![("x", window(whole(1)))]),
+                "aggs": many(vec![integer_literal(1)]),
+                "named_aggs": named(vec![("x", window(integer_literal(1)))]),
             })),
         ),
         vec![Segment::Link(0), parameter("named_aggs"), Segment::Value(0)]
@@ -984,20 +993,20 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
             call(
                 "LazyGroupBy.having",
                 json!({ "predicates": many(vec![chain(
-                    window(whole(1))["expression"]["start"].clone(),
+                    window(integer_literal(1))["expression"]["start"].clone(),
                     {
-                        let mut links = window(whole(1))["expression"]["then"]
+                        let mut links = window(integer_literal(1))["expression"]["then"]
                             .as_array()
                             .cloned()
                             .unwrap();
-                        links.push(call("Expr.gt", json!({ "other": whole(0) })));
+                        links.push(call("Expr.gt", json!({ "other": integer_literal(0) })));
                         links
                     },
                 )]) }),
             ),
             call(
                 "LazyGroupBy.agg",
-                json!({ "named_aggs": named(vec![("x", whole(1))]) }),
+                json!({ "named_aggs": named(vec![("x", integer_literal(1))]) }),
             ),
         ],
     )]);
@@ -1053,7 +1062,7 @@ fn floor_division(receiver: serde_json::Value, divisor: serde_json::Value) -> St
 
 #[test]
 fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_answering() {
-    use dageist_test_support::document_json::{call, chain, col_call, whole};
+    use dageist_test_support::document_json::{call, chain, col_call, integer_literal};
     use serde_json::json;
 
     let running = Running::over(
@@ -1061,7 +1070,7 @@ fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_ans
         df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
     );
     let null = |dtype: Option<&str>| {
-        let mut arguments = json!({ "value": { "flag": null } });
+        let mut arguments = json!({ "value": { "boolean": null } });
         if let Some(word) = dtype {
             arguments["dtype"] = json!({ "dtype": word });
         }
@@ -1098,11 +1107,11 @@ fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_ans
     // kernel panics in the in-memory and the streaming engine.
     refused_by_the_rule(
         "an open number divided by a null",
-        &floor_division(whole(1), null(None)),
+        &floor_division(integer_literal(1), null(None)),
     );
     refused_by_the_rule(
         "an open number divided by a null of the dtype Null",
-        &floor_division(whole(1), null(Some("Null"))),
+        &floor_division(integer_literal(1), null(Some("Null"))),
     );
 
     // A numeric literal given a dtype, a literal whose dtype a sum resolves and a column are
@@ -1127,7 +1136,7 @@ fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_ans
     );
     made(
         "an open number divided by a null of a number",
-        &floor_division(whole(1), null(Some("Int64"))),
+        &floor_division(integer_literal(1), null(Some("Int64"))),
     );
     running
         .worker
@@ -1153,7 +1162,7 @@ fn shifted_with(name: &str, fill: serde_json::Value) -> String {
 
 #[test]
 fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keeps_answering() {
-    use dageist_test_support::document_json::{call, chain, whole};
+    use dageist_test_support::document_json::{call, chain, integer_literal};
     use polars::prelude::{DataType, NamedFrom, Series};
     use serde_json::json;
 
@@ -1204,7 +1213,7 @@ fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keep
     // panics at execution.
     refused_by_the_rule(
         "a date shifted in a whole number",
-        &shifted_with("d", whole(1)),
+        &shifted_with("d", integer_literal(1)),
     );
     refused_by_the_rule(
         "a date shifted in a number with a fraction",
@@ -1218,12 +1227,15 @@ fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keep
     );
     refused_by_the_rule(
         "a time shifted in a whole number",
-        &shifted_with("t", whole(1)),
+        &shifted_with("t", integer_literal(1)),
     );
 
     // A numeric column shifted with a numeric fill, and a `Date` shifted with a null of its own
     // dtype, are made.
-    made("a number shifted in a number", &shifted_with("n", whole(1)));
+    made(
+        "a number shifted in a number",
+        &shifted_with("n", integer_literal(1)),
+    );
     made(
         "a date shifted in a null of a dtype",
         &shifted_with(
@@ -1231,7 +1243,7 @@ fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keep
             chain(
                 call(
                     "polars.lit",
-                    json!({ "value": { "flag": null }, "dtype": { "dtype": "Date" } }),
+                    json!({ "value": { "boolean": null }, "dtype": { "dtype": "Date" } }),
                 ),
                 vec![],
             ),
@@ -1248,7 +1260,7 @@ fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keep
 /// fill, is made.
 #[test]
 fn native_worker_refuses_a_binary_shifted_in_a_number_and_keeps_answering() {
-    use dageist_test_support::document_json::whole;
+    use dageist_test_support::document_json::integer_literal;
     use polars::prelude::{NamedFrom, Series};
 
     let table = polars::prelude::DataFrame::new(
@@ -1260,7 +1272,7 @@ fn native_worker_refuses_a_binary_shifted_in_a_number_and_keeps_answering() {
     )
     .unwrap();
     let running = Running::over("shift-fill-binary", table);
-    let report = run_document(&running, &shifted_with("b", whole(1)));
+    let report = run_document(&running, &shifted_with("b", integer_literal(1)));
     let refusal = report.steps()[0]
         .walk()
         .refusal()
@@ -1270,7 +1282,7 @@ fn native_worker_refuses_a_binary_shifted_in_a_number_and_keeps_answering() {
     };
     assert_eq!(rule.name(), "shift-fill-meets-the-shifted-dtype");
     running.still_runs("a binary shifted in a number");
-    let report = run_document(&running, &shifted_with("n", whole(1)));
+    let report = run_document(&running, &shifted_with("n", integer_literal(1)));
     assert!(
         matches!(report.steps()[0].rows(), StepRows::Counted(_)),
         "{:?}",
@@ -1286,7 +1298,7 @@ fn native_worker_refuses_a_binary_shifted_in_a_number_and_keeps_answering() {
 #[test]
 fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
     use dageist_test_support::document_json::{
-        call, chain, col_call, document, named, step, whole,
+        call, chain, col_call, document, integer_literal, named, step,
     };
     use polars::prelude::{IntoSeries, NamedFrom, Series, StructChunked};
     use serde_json::json;
@@ -1339,15 +1351,15 @@ fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
     // engine.
     refused_by_the_rule(
         "a number clipped by a struct as its lower bound",
-        &clipped("lower_bound", whole(5), "st"),
+        &clipped("lower_bound", integer_literal(5), "st"),
     );
     refused_by_the_rule(
         "a number clipped by a struct as its upper bound",
-        &clipped("upper_bound", whole(5), "st"),
+        &clipped("upper_bound", integer_literal(5), "st"),
     );
 
     // The same number clipped by a numeric column is made.
-    let report = run_document(&running, &clipped("lower_bound", whole(5), "n"));
+    let report = run_document(&running, &clipped("lower_bound", integer_literal(5), "n"));
     assert!(
         matches!(report.steps()[0].rows(), StepRows::Counted(_)),
         "a number clipped by a column: {:?}",
@@ -1363,7 +1375,7 @@ fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
 #[test]
 fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering() {
     use dageist_test_support::document_json::{
-        call, chain, col_call, document, grouping, many, whole,
+        call, chain, col_call, document, grouping, integer_literal, many,
     };
     use polars::prelude::{IntoSeries, NamedFrom, Series, StructChunked};
     use serde_json::json;
@@ -1399,7 +1411,7 @@ fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering()
     // A `Struct` filled with a numeric literal without an explicit dtype, as the key of a group
     // by, is refused by its rule, which the host names, and Polars is never asked: its streaming
     // engine panics.
-    let report = run_document(&running, &grouped_by(whole(1)));
+    let report = run_document(&running, &grouped_by(integer_literal(1)));
     let refusal = report.steps()[0]
         .walk()
         .refusal()
@@ -1414,7 +1426,7 @@ fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering()
     // own rows, no rule's.
     let report = run_document(
         &running,
-        &grouped_by(dageist_test_support::document_json::text("a")),
+        &grouped_by(dageist_test_support::document_json::string_literal("a")),
     );
     let refusal = report.steps()[0]
         .walk()
@@ -1435,7 +1447,7 @@ fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering()
 /// A float literal floor divided by a `Boolean` column: Polars borrows the column as a `Series` of
 /// floats and panics, whatever the values are, which no rule of the walk refuses yet, so the step
 /// is given to the worker as a walk that allows it would give it.
-fn floor_division_by_a_flag() -> Call {
+fn floor_division_by_a_boolean() -> Call {
     select(Value::Expression(Expression::from_parts(
         Start::Call(Call::from_parts(
             "polars.lit",
@@ -1526,7 +1538,7 @@ fn native_worker_answers_a_panic_of_polars_and_is_replaced_without_failing_the_q
             state,
         );
         let began = Instant::now();
-        let answer = running.try_run(&floor_division_by_a_flag());
+        let answer = running.try_run(&floor_division_by_a_boolean());
         let step_span = (began, Instant::now());
         // And let some be asked after it has been answered, behind the panic.
         let before = asked.load(Ordering::Relaxed);

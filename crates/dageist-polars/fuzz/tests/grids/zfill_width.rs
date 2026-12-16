@@ -13,7 +13,7 @@
 use dageist_catalog::allowed::Context;
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, fraction, whole};
+use dageist_polars_fuzz::doc::{call, chain, column, column_then, float_literal, integer_literal};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::places::places;
 use dageist_polars_fuzz::world::World;
@@ -52,9 +52,9 @@ enum Source {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Width {
     /// An integer.
-    Whole(i64),
+    Integer(i64),
     /// A float, which Polars truncates to an integer.
-    Fraction(f64),
+    Float(f64),
     /// A null.
     Null,
 }
@@ -63,15 +63,15 @@ impl Width {
     /// The characters a cell is asked of Polars for, where it is asked: the width, if it is one.
     fn asked(self) -> Option<i64> {
         match self {
-            Self::Whole(width) => Some(width),
-            Self::Fraction(_) | Self::Null => Some(0),
+            Self::Integer(width) => Some(width),
+            Self::Float(_) | Self::Null => Some(0),
         }
     }
 }
 
 /// The strings the width pads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Text {
+enum PaddedString {
     /// The strings of the world, of a character each.
     Short,
     /// Strings of 5,000 characters, which a width past the most pads where Polars accepts it.
@@ -83,7 +83,7 @@ struct Point {
     place: Option<Context>,
     width: Option<Width>,
     source: Option<Source>,
-    text: Option<Text>,
+    string: Option<PaddedString>,
     rows: Option<usize>,
 }
 
@@ -91,18 +91,18 @@ fn widths() -> Choices<Width> {
     Choices::of(
         "width",
         [
-            ("below nothing", Width::Whole(-1)),
-            ("none", Width::Whole(0)),
-            ("one", Width::Whole(1)),
-            ("under the most", Width::Whole(MOST - 1)),
-            ("the most", Width::Whole(MOST)),
-            ("a half past the most", Width::Fraction(65_535.5)),
-            ("one past the most", Width::Whole(MOST + 1)),
-            ("a half past one past the most", Width::Fraction(65_536.5)),
-            ("two past the most", Width::Whole(MOST + 2)),
-            ("a hundred thousand", Width::Whole(100_000)),
-            ("2^32", Width::Whole(1 << 32)),
-            ("the most a whole number holds", Width::Whole(i64::MAX)),
+            ("below nothing", Width::Integer(-1)),
+            ("none", Width::Integer(0)),
+            ("one", Width::Integer(1)),
+            ("under the most", Width::Integer(MOST - 1)),
+            ("the most", Width::Integer(MOST)),
+            ("a half past the most", Width::Float(65_535.5)),
+            ("one past the most", Width::Integer(MOST + 1)),
+            ("a half past one past the most", Width::Float(65_536.5)),
+            ("two past the most", Width::Integer(MOST + 2)),
+            ("a hundred thousand", Width::Integer(100_000)),
+            ("2^32", Width::Integer(1 << 32)),
+            ("the most a whole number holds", Width::Integer(i64::MAX)),
             ("null", Width::Null),
         ],
     )
@@ -119,12 +119,12 @@ fn sources() -> Choices<Source> {
     )
 }
 
-fn texts() -> Choices<Text> {
+fn strings() -> Choices<PaddedString> {
     Choices::of(
         "text",
         [
-            ("short texts", Text::Short),
-            ("texts of 5,000 characters", Text::Long),
+            ("short texts", PaddedString::Short),
+            ("texts of 5,000 characters", PaddedString::Long),
         ],
     )
 }
@@ -142,22 +142,22 @@ fn width_json(width: Width, source: Source) -> Value {
     };
     match (source, width) {
         (Source::Rows, _) => column("w"),
-        (Source::Typed, Width::Whole(width)) => whole(width),
-        (Source::Typed, Width::Fraction(width)) => fraction(width),
+        (Source::Typed, Width::Integer(width)) => integer_literal(width),
+        (Source::Typed, Width::Float(width)) => float_literal(width),
         (Source::Typed, Width::Null) => null(),
-        (Source::Sum, Width::Whole(width)) => chain(
+        (Source::Sum, Width::Integer(width)) => chain(
             call("polars.lit", json!({ "value": { "integer": width - 1 } })),
-            vec![call("Expr.add", json!({ "other": whole(1) }))],
+            vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
         ),
-        (Source::Sum, Width::Fraction(width)) => chain(
+        (Source::Sum, Width::Float(width)) => chain(
             call("polars.lit", json!({ "value": { "float": width - 1.0 } })),
-            vec![call("Expr.add", json!({ "other": whole(1) }))],
+            vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
         ),
         (Source::Sum, Width::Null) => {
             let first = null();
             chain(
                 first["expression"]["start"].clone(),
-                vec![call("Expr.add", json!({ "other": whole(1) }))],
+                vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
             )
         }
     }
@@ -167,20 +167,20 @@ fn width_json(width: Width, source: Source) -> Value {
 fn width_native(width: Width, source: Source, prefix: &str) -> Expr {
     match (source, width) {
         (Source::Rows, _) => col(format!("{prefix}w")),
-        (Source::Typed, Width::Whole(width)) => lit(width),
-        (Source::Typed, Width::Fraction(width)) => lit(width),
+        (Source::Typed, Width::Integer(width)) => lit(width),
+        (Source::Typed, Width::Float(width)) => lit(width),
         (Source::Typed, Width::Null) => lit(NULL).cast(DataType::Int64),
-        (Source::Sum, Width::Whole(width)) => lit(width - 1) + lit(1),
-        (Source::Sum, Width::Fraction(width)) => lit(width - 1.0) + lit(1),
+        (Source::Sum, Width::Integer(width)) => lit(width - 1) + lit(1),
+        (Source::Sum, Width::Float(width)) => lit(width - 1.0) + lit(1),
         (Source::Sum, Width::Null) => lit(NULL).cast(DataType::Int64) + lit(1),
     }
 }
 
 /// The call: the strings of the cell, padded to the width.
-fn made(width: Width, source: Source, text: Text) -> Made {
-    let name = match text {
-        Text::Short => World::get().column("String").name.clone(),
-        Text::Long => "long".to_owned(),
+fn made(width: Width, source: Source, string: PaddedString) -> Made {
+    let name = match string {
+        PaddedString::Short => World::get().column("String").name.clone(),
+        PaddedString::Long => "long".to_owned(),
     };
     let length = width_json(width, source);
     let named = name.clone();
@@ -194,15 +194,15 @@ fn made(width: Width, source: Source, text: Text) -> Made {
                 .str()
                 .zfill(width_native(width, source, prefix))
         }),
-        text: true,
+        is_string: true,
     }
 }
 
 /// The column of the widths the rows hold, each row the same.
 fn widths_held(width: Width) -> Series {
     match width {
-        Width::Whole(width) => Series::new("w".into(), [width; 3]),
-        Width::Fraction(width) => Series::new("w".into(), [width; 3]),
+        Width::Integer(width) => Series::new("w".into(), [width; 3]),
+        Width::Float(width) => Series::new("w".into(), [width; 3]),
         Width::Null => Series::new("w".into(), [None::<i64>; 3]),
     }
 }
@@ -211,12 +211,12 @@ fn cell(point: &Point) -> Result<Cell, String> {
     let context = point.place.expect("a place");
     let width = point.width.expect("a width");
     let source = point.source.expect("a source");
-    let text = point.text.expect("a text");
+    let string = point.string.expect("a string");
     let rows = point.rows.expect("a table");
     let label = World::get().column("String").label.clone();
     let long = Series::new("long".into(), [&*"x".repeat(LONG); 3]);
     let (table, other) = tables(&[label.as_str()], &[widths_held(width), long], rows);
-    at(context, made(width, source, text), table, other)
+    at(context, made(width, source, string), table, other)
 }
 
 fn judged(point: &Point) -> Judged<Verdict> {
@@ -395,7 +395,7 @@ fn a_string_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_
             })
             .axis(widths(), |point, width| point.width = Some(*width))
             .axis(sources(), |point, source| point.source = Some(*source))
-            .axis(texts(), |point, text| point.text = Some(*text))
+            .axis(strings(), |point, string| point.string = Some(*string))
             .axis(rows(), |point, rows| point.rows = Some(*rows))
             .judge(judged);
         drop(std::panic::take_hook());

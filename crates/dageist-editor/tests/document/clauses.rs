@@ -13,8 +13,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, field_then, fixture_engine, many,
-    schema, step, text, whole,
+    FixtureEngine, RequestContext, call, chain, document, field, field_then, fixture_engine,
+    integer_literal, many, schema, step, string_literal,
 };
 
 fn unclassified(name: &str) -> Dtype {
@@ -176,7 +176,7 @@ fn a_shift_fill_clause_says_a_literal_without_an_explicit_dtype_and_the_dtypes_o
         )
     };
     assert_eq!(
-        clause("st", whole(1)).as_deref(),
+        clause("st", integer_literal(1)).as_deref(),
         Some("`fill_value` is a literal without an explicit dtype")
     );
     // A `Binary` given for a column of integers, and a column of `Binary` shifted with one of
@@ -335,7 +335,7 @@ fn an_append_without_an_upcast_names_the_part_of_the_dtype_that_differs() {
             method(
                 receiver,
                 "Expr.append",
-                json!({ "other": field(other), "upcast": { "flag": false } }),
+                json!({ "other": field(other), "upcast": { "boolean": false } }),
             ),
         )
     };
@@ -375,7 +375,7 @@ fn an_append_without_an_upcast_of_a_literal_without_an_explicit_dtype_says_so() 
         method(
             "a",
             "Expr.append",
-            json!({ "other": whole(1), "upcast": { "flag": false } }),
+            json!({ "other": integer_literal(1), "upcast": { "boolean": false } }),
         ),
     );
     assert_eq!(
@@ -427,7 +427,7 @@ fn a_window_given_another_mapping_strategy_names_it() {
     let item = chain(
         call("polars.col", json!({ "name": { "columns": ["a"] } })),
         vec![
-            call("Expr.head", json!({ "n": whole(2) })),
+            call("Expr.head", json!({ "n": integer_literal(2) })),
             call(
                 "Expr.over",
                 json!({
@@ -447,7 +447,11 @@ fn a_window_given_another_mapping_strategy_names_it() {
 fn a_date_shifted_with_a_literal_names_the_literal_given() {
     let item = |fill: Value| method("d", "Expr.shift", json!({ "fill_value": fill }));
     assert_eq!(
-        clause_of(Rule::MomentIsNotShiftedInAnOpenNumber, item(whole(5))).as_deref(),
+        clause_of(
+            Rule::MomentIsNotShiftedInAnOpenNumber,
+            item(integer_literal(5))
+        )
+        .as_deref(),
         Some("`fill_value=5`")
     );
     assert_eq!(
@@ -489,7 +493,7 @@ fn holidays_that_are_not_a_list_of_dates_name_the_dtype_given() {
             method(
                 "d",
                 "Expr.dt.add_business_days",
-                json!({ "n": whole(1), "holidays": field(holidays) }),
+                json!({ "n": integer_literal(1), "holidays": field(holidays) }),
             ),
         )
     };
@@ -517,7 +521,7 @@ fn holidays_of_a_class_the_walk_follows_no_further_name_the_class() {
         method(
             "d",
             "Expr.dt.add_business_days",
-            json!({ "n": whole(1), "holidays": holidays }),
+            json!({ "n": integer_literal(1), "holidays": holidays }),
         ),
     );
     assert_eq!(
@@ -609,7 +613,11 @@ fn a_struct_with_a_field_that_is_not_numeric_is_refused_with_the_field_and_its_d
     // as dageist's words.
     let refusal = refused_by(
         Rule::StructArithmeticNeedsNumbers,
-        method("st_text", "Expr.add", json!({ "other": whole(1) })),
+        method(
+            "st_text",
+            "Expr.add",
+            json!({ "other": integer_literal(1) }),
+        ),
     );
     assert_eq!(
         reason_parts(&refusal).detail(),
@@ -699,7 +707,7 @@ fn the_bounds_of_a_linear_space_of_no_dtype_in_common_name_the_dtypes_given() {
             chain(
                 call(
                     "polars.linear_space",
-                    json!({ "start": start, "end": end, "num_samples": whole(5) }),
+                    json!({ "start": start, "end": end, "num_samples": integer_literal(5) }),
                 ),
                 vec![],
             ),
@@ -718,13 +726,13 @@ fn the_bounds_of_a_linear_space_of_no_dtype_in_common_name_the_dtypes_given() {
     );
     // A literal without an explicit dtype is no dtype that was given.
     assert_eq!(
-        space(first("t_us"), whole(1)).as_deref(),
+        space(first("t_us"), integer_literal(1)).as_deref(),
         Some(
             "'start' and 'end' have incompatible dtypes, got Datetime(us) and a literal without an explicit dtype"
         )
     );
     assert_eq!(
-        space(whole(1), first("u_ns")).as_deref(),
+        space(integer_literal(1), first("u_ns")).as_deref(),
         Some(
             "'start' and 'end' have incompatible dtypes, got a literal without an explicit dtype and Duration(ns)"
         )
@@ -741,7 +749,7 @@ fn an_append_of_arrays_of_two_widths_is_refused_by_the_rule_of_widths_and_names_
             method(
                 receiver,
                 "Expr.append",
-                json!({ "other": field(other), "upcast": { "flag": false } }),
+                json!({ "other": field(other), "upcast": { "boolean": false } }),
             ),
         );
         assert_eq!(
@@ -829,7 +837,12 @@ fn an_array_of_a_connected_list_has_no_known_width_and_the_refusal_says_so() {
 fn the_values_of_a_condition_where_a_width_is_not_known_say_which() {
     let inputs = inputs_of_arrays();
     let input = |name: &str| chain(json!({ "input": name }), vec![]);
-    let head = |column: &str| field_then(column, vec![call("Expr.head", json!({ "n": whole(2) }))]);
+    let head = |column: &str| {
+        field_then(
+            column,
+            vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
+        )
+    };
     let condition = |then: Value, otherwise: Value| {
         chain(
             call(
@@ -868,7 +881,7 @@ fn a_power_of_a_struct_whose_fields_the_walk_does_not_carry_names_the_class_alon
         call("polars.col", json!({ "name": { "columns": ["s"] } })),
         vec![call(
             "Expr.str.splitn",
-            json!({ "by": text("-"), "n": { "integer": 5000 } }),
+            json!({ "by": string_literal("-"), "n": { "integer": 5000 } }),
         )],
     );
     let refusal = refused_by(

@@ -106,13 +106,13 @@ describe('the words that stand at a position', () => {
     // A step whose first parameter is not the expressions it takes, as select's would be after a
     // Boolean parameter, holds its position with an option, and so does the one that shares the
     // position.
-    const flag = entryOf('LazyFrame.sort').parameters.find(
-      (parameter) => parameter.kind.kind === 'flag',
+    const booleanParameter = entryOf('LazyFrame.sort').parameters.find(
+      (parameter) => parameter.kind.kind === 'boolean',
     );
-    if (flag === undefined) throw new Error('sort has no flag');
+    if (booleanParameter === undefined) throw new Error('sort has no booleanParameter');
     const reorder = (id: string): [string, EntryView] => {
       const entry = entryOf(id);
-      return [id, { ...entry, parameters: [flag, ...entry.parameters] }];
+      return [id, { ...entry, parameters: [booleanParameter, ...entry.parameters] }];
     };
     const reordered = {
       ...catalogue,
@@ -272,7 +272,7 @@ describe('whether a parameter has a drawing', () => {
     const inner = {
       kind: 'pairs',
       key: { kind: 'column' },
-      value: { kind: 'flag' },
+      value: { kind: 'boolean' },
       orOne: null,
     } as const;
     const nested: ParameterView = {
@@ -287,7 +287,7 @@ describe('whether a parameter has a drawing', () => {
   it('is so unless one of its arguments is of a kind with none', () => {
     const none = { control: 'none', why: 'no' } as const;
     expect(isDrawn({ shape: 'columns' })).toBe(true);
-    expect(isDrawn({ shape: 'one', one: { control: 'flag' } })).toBe(true);
+    expect(isDrawn({ shape: 'one', one: { control: 'boolean' } })).toBe(true);
     expect(isDrawn({ shape: 'one', one: none })).toBe(false);
     expect(isDrawn({ shape: 'many', each: none })).toBe(false);
     expect(isDrawn({ shape: 'pairs', key: { control: 'column' }, value: none, orOne: null })).toBe(

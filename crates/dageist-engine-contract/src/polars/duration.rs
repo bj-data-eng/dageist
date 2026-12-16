@@ -8,7 +8,7 @@ use crate::{Dtype, TimeUnit};
 /// `Date` or `Datetime`, with its time unit and time zone when known, or the key a rolling window
 /// follows.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MomentDtype {
+pub enum TemporalDtype {
     /// A `Date`.
     Date,
     /// A `Datetime` in the given time unit and optional time zone.
@@ -19,7 +19,7 @@ pub enum MomentDtype {
     Unknown,
 }
 
-impl MomentDtype {
+impl TemporalDtype {
     /// What the length of a rolling window is read against, by the dtype of the key it follows:
     /// `None` where the key is known and is not `Int32`, `Int64`, `Date` or `Datetime`, which no
     /// length is asked of, since the tables refuse every such key whatever the length is; the

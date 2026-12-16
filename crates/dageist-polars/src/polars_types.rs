@@ -461,7 +461,7 @@ mod tests {
                 ScalarValue::Integer(127),
             ),
             (
-                Argument::Flag(None),
+                Argument::Boolean(None),
                 DataType::Float64,
                 Dtype::Float64,
                 ScalarValue::Null,

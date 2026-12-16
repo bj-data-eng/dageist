@@ -9,7 +9,7 @@
 //! string.
 
 use dageist_fuzz::grid::{Choices, Known, Pattern, Verdicts};
-use dageist_polars_fuzz::doc::{call, column, column_then, many, text};
+use dageist_polars_fuzz::doc::{call, column, column_then, many, string_literal};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::{DataType, IntoColumn, NamedFrom, Series};
@@ -64,7 +64,7 @@ fn lengths() -> Choices<Every> {
 
 fn every_of(every: Every) -> Value {
     match every {
-        Every::Typed(length) => text(length),
+        Every::Typed(length) => string_literal(length),
         Every::Column(name) => column(name),
         Every::Made(length) => dageist_polars_fuzz::doc::chain(
             call("polars.lit", json!({ "value": { "string": length } })),

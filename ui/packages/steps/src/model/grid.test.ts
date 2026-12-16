@@ -109,8 +109,8 @@ describe('what the expressions that are run begin with', () => {
       'connectedList',
       'typedInteger',
       'typedFloat',
-      'typedText',
-      'typedFlag',
+      'typedString',
+      'typedBoolean',
       'typedList',
       ...FUNCTIONS.map(() => 'function'),
       'function',
@@ -135,15 +135,15 @@ describe('what the expressions that are run begin with', () => {
     expect(leadsTo('typedInteger', 'Int32', 'one')).toBe(true);
     expect(leadsTo('typedInteger', 'Int64', 'one')).toBe(false);
     expect(leadsTo('typedFloat', 'Float64', 'one')).toBe(true);
-    expect(leadsTo('typedText', 'String', 'one')).toBe(true);
-    expect(leadsTo('typedText', 'Date', 'one')).toBe(true);
-    expect(leadsTo('typedText', 'Int32', 'one')).toBe(false);
+    expect(leadsTo('typedString', 'String', 'one')).toBe(true);
+    expect(leadsTo('typedString', 'Date', 'one')).toBe(true);
+    expect(leadsTo('typedString', 'Int32', 'one')).toBe(false);
   });
 
   it('lead to the Boolean positions of one value for a typed Boolean, as the host parses it', () => {
-    expect(leadsTo('typedFlag', 'Boolean', 'one')).toBe(true);
-    expect(leadsTo('typedFlag', 'String', 'one')).toBe(false);
-    expect(leadsTo('typedFlag', 'Boolean', 'many')).toBe(false);
+    expect(leadsTo('typedBoolean', 'Boolean', 'one')).toBe(true);
+    expect(leadsTo('typedBoolean', 'String', 'one')).toBe(false);
+    expect(leadsTo('typedBoolean', 'Boolean', 'many')).toBe(false);
   });
 
   it('lead to the positions of one list of the dtype the host gives a typed list of integers', () => {
@@ -347,7 +347,12 @@ describe('a gap that is found and not declared, or declared and not found', () =
           kind: {
             kind: 'pairs',
             key: { kind: 'column' },
-            value: { kind: 'pairs', key: { kind: 'column' }, value: { kind: 'flag' }, orOne: null },
+            value: {
+              kind: 'pairs',
+              key: { kind: 'column' },
+              value: { kind: 'boolean' },
+              orOne: null,
+            },
             orOne: null,
           },
         },
@@ -406,7 +411,7 @@ describe('what the engine tells of an entry beside its position', () => {
     for (const option of options.options) {
       const parameter = join.find((candidate) => candidate.name === option.parameter);
       expect(parameter, option.parameter).toBeDefined();
-      expect(['flag', 'choice'], option.parameter).toContain(parameter?.kind.kind);
+      expect(['boolean', 'choice'], option.parameter).toContain(parameter?.kind.kind);
     }
   });
 });

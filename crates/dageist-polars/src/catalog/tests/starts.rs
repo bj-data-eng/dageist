@@ -10,7 +10,7 @@ use polars::prelude::{AnyValue, DataFrame, DataType, IntoLazy, Series, TimeUnit,
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{expression_arg, flag, function, many, run, text};
+use super::build::{boolean, expression_arg, function, many, run, string};
 
 fn table() -> DataFrame {
     df!(
@@ -75,7 +75,7 @@ fn floats(series: &Series) -> Vec<Option<f64>> {
         .collect()
 }
 
-fn texts(series: &Series) -> Vec<Option<String>> {
+fn strings(series: &Series) -> Vec<Option<String>> {
     series
         .str()
         .unwrap()
@@ -102,9 +102,9 @@ fn row_index_counts_the_rows_from_zero_as_the_index_dtype_under_the_name() {
             .collect::<Vec<_>>(),
         [Some(0), Some(1), Some(2)]
     );
-    let out = selected("polars.row_index", &given("name", text("i")), table());
+    let out = selected("polars.row_index", &given("name", string("i")), table());
     assert_eq!(names(&out), ["i"]);
-    let out = selected("polars.row_index", &given("name", text("")), table());
+    let out = selected("polars.row_index", &given("name", string("")), table());
     assert_eq!(names(&out), [""]);
 }
 
@@ -171,11 +171,11 @@ fn the_one_and_the_zero_of_a_dtype_are_the_number_the_boolean_and_the_digit() {
     );
     let ones = made("polars.ones", 2, Some(DataType::String)).unwrap();
     assert_eq!(
-        texts(&column(&ones, "ones")),
+        strings(&column(&ones, "ones")),
         [Some("1".to_owned()), Some("1".to_owned())]
     );
     let zeros = made("polars.zeros", 1, Some(DataType::String)).unwrap();
-    assert_eq!(texts(&column(&zeros, "zeros")), [Some("0".to_owned())]);
+    assert_eq!(strings(&column(&zeros, "zeros")), [Some("0".to_owned())]);
 }
 
 /// The decimal of a scale keeps its scale: Python gives `Decimal('1.00')` of `Decimal(10, 2)`.
@@ -228,7 +228,7 @@ fn a_list_of_lists_holds_the_value_of_its_elements_and_a_list_of_no_value_holds_
     assert_eq!(held.dtype(), &nested);
     let inner = held.list().unwrap().get_as_series(0).unwrap();
     let inner = inner.list().unwrap().get_as_series(0).unwrap();
-    assert_eq!(texts(&inner), [Some("1".to_owned())]);
+    assert_eq!(strings(&inner), [Some("1".to_owned())]);
     let dates = DataType::List(Box::new(DataType::Date));
     let ones = made("polars.ones", 2, Some(dates.clone())).unwrap();
     let held = column(&ones, "ones");
@@ -247,8 +247,8 @@ fn leaves(series: &Series, row: usize) -> Vec<String> {
                 .flat_map(|at| of(inner.get(at).expect("a value")))
                 .collect(),
             AnyValue::Null => vec!["null".to_owned()],
-            AnyValue::String(text) => vec![text.to_owned()],
-            AnyValue::StringOwned(text) => vec![text.to_string()],
+            AnyValue::String(string) => vec![string.to_owned()],
+            AnyValue::StringOwned(string) => vec![string.to_string()],
             other => vec![other.to_string()],
         }
     }
@@ -327,7 +327,7 @@ fn a_dtype_with_no_one_or_zero_is_refused_as_python_refuses_it() {
 /// A step is lazy: a series made at once is no part of a plan, as for `repeat`.
 #[test]
 fn eager_is_refused() {
-    let arguments = given("n", count(2)).with("eager", flag(true));
+    let arguments = given("n", count(2)).with("eager", boolean(true));
     for id in ["polars.ones", "polars.zeros"] {
         assert!(function(id, &arguments).is_err(), "{id}");
     }
@@ -409,7 +409,7 @@ fn given_names_first_and_last_are_the_first_and_the_last_value_of_the_columns() 
     assert_eq!(floats(&column(&last, "c")), [Some(2.5)]);
     let one = given("columns", column_names(&["b"]));
     let last = selected("polars.last", &one, table());
-    assert_eq!(texts(&column(&last, "b")), [Some("z".to_owned())]);
+    assert_eq!(strings(&column(&last, "b")), [Some("z".to_owned())]);
 }
 
 /// Python gives `b` for `nth(1)`, `c` and `a` for `nth(-1, 0)` in that order, `a` and `c` for
@@ -438,7 +438,7 @@ fn nth_gives_the_columns_at_the_indices_in_the_order_written_counted_from_the_en
 /// is not, down to no column: `nth(5, 0, strict=False)` is `a`.
 #[test]
 fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not() {
-    for strict in [Argument::Flag(None), flag(true)] {
+    for strict in [Argument::Boolean(None), boolean(true)] {
         for outside in [3, 5, -4, i64::MAX, i64::MIN] {
             let arguments = given("indices", places(&[0, outside])).with("strict", strict.clone());
             let error = planned("polars.nth", &arguments).expect_err("a place the table lacks");
@@ -451,7 +451,7 @@ fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not()
     let loose = |list: &[i64]| {
         planned(
             "polars.nth",
-            &given("indices", places(list)).with("strict", flag(false)),
+            &given("indices", places(list)).with("strict", boolean(false)),
         )
         .expect("a place the table lacks is left out")
     };

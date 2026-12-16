@@ -22,28 +22,34 @@ use crate::literals::{self, Written};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Element {
     /// An integer.
-    Whole,
+    Integer,
     /// A float.
     Float,
     /// A string.
-    Text,
+    String,
     /// A Boolean.
-    Flag,
+    Boolean,
     /// A null.
     Null,
 }
 
 impl Element {
     /// Every value type of an element, in the order the axes list them.
-    pub const ALL: [Self; 5] = [Self::Whole, Self::Float, Self::Text, Self::Flag, Self::Null];
+    pub const ALL: [Self; 5] = [
+        Self::Integer,
+        Self::Float,
+        Self::String,
+        Self::Boolean,
+        Self::Null,
+    ];
 
     /// The class the framework gives the value type a literal of.
     const fn class(self) -> Representative {
         match self {
-            Self::Whole => Representative::Int64,
+            Self::Integer => Representative::Int64,
             Self::Float => Representative::Float64,
-            Self::Text => Representative::String,
-            Self::Flag => Representative::Boolean,
+            Self::String => Representative::String,
+            Self::Boolean => Representative::Boolean,
             Self::Null => Representative::Null,
         }
     }
@@ -87,10 +93,10 @@ impl Listed {
         self.items
             .iter()
             .map(|item| match item {
-                Written::Integer(_) => Element::Whole,
+                Written::Integer(_) => Element::Integer,
                 Written::Float(_) => Element::Float,
-                Written::Text(_) => Element::Text,
-                Written::Flag(_) => Element::Flag,
+                Written::String(_) => Element::String,
+                Written::Boolean(_) => Element::Boolean,
                 Written::Null => Element::Null,
             })
             .collect()
@@ -221,8 +227,8 @@ pub fn one_of_class(class: Representative) -> Option<(Listed, String)> {
     }
     let word = DocumentDtype::new(class.example_dtype(), crate::asked_policy()).ok()?;
     let element = match class {
-        Representative::Date => Written::Text("2020-01-06".to_owned()),
-        Representative::Time => Written::Text("01:02:03".to_owned()),
+        Representative::Date => Written::String("2020-01-06".to_owned()),
+        Representative::Time => Written::String("01:02:03".to_owned()),
         _ => literals::one_of(class)?.written().clone(),
     };
     Some((Listed::of(vec![element]), format!("List({word})")))
@@ -231,7 +237,7 @@ pub fn one_of_class(class: Representative) -> Option<(Listed, String)> {
 /// The strings a `Datetime`, a `Date` or a `Time` is parsed from, and one that none of them is
 /// parsed from.
 #[must_use]
-pub fn moment_texts() -> Choices<Listed> {
+pub fn temporal_strings() -> Choices<Listed> {
     Choices::of(
         "elements",
         [
@@ -244,8 +250,8 @@ pub fn moment_texts() -> Choices<Listed> {
             "not a moment",
         ]
         .into_iter()
-        .map(|text| {
-            let list = Listed::of(vec![Written::Text(text.to_owned())]);
+        .map(|string| {
+            let list = Listed::of(vec![Written::String(string.to_owned())]);
             (list.label(), list)
         }),
     )

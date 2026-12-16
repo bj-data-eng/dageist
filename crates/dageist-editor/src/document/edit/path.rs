@@ -309,7 +309,7 @@ fn held_as_the_list(call: &Call, parameter: &str, value: Value) -> Value {
     let takes_the_list = admitted_entry(call)
         .parameters()
         .iter()
-        .any(|known| known.name() == parameter && known.takes_a_list_of_whole_numbers());
+        .any(|known| known.name() == parameter && known.takes_a_list_of_integers());
     if !takes_the_list {
         return value;
     }

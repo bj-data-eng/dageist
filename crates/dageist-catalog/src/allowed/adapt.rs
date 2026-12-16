@@ -38,7 +38,7 @@ impl Loose {
     }
 
     /// Whether it is an integer.
-    pub const fn is_whole(self) -> bool {
+    pub const fn is_integer(self) -> bool {
         matches!(self.0, Number::Integer(_))
     }
 
@@ -222,8 +222,8 @@ pub fn is_left_unresolved(
     receiver: Representative,
 ) -> bool {
     match role(entry, name) {
-        Some(Role::Exponent) => !number.is_whole() && is_integer(receiver),
-        Some(Role::Base) => !number.is_whole() && !is_float(receiver),
+        Some(Role::Exponent) => !number.is_integer() && is_integer(receiver),
+        Some(Role::Base) => !number.is_integer() && !is_float(receiver),
         _ => false,
     }
 }
@@ -240,7 +240,7 @@ pub fn adapted_dtype(
     receiver: Representative,
 ) -> Option<Representative> {
     if role(entry, name) == Some(Role::RoundedDivisor)
-        && !number.is_whole()
+        && !number.is_integer()
         && receiver == Representative::Boolean
     {
         return Some(Representative::Boolean);
@@ -277,7 +277,7 @@ pub fn receiver_beside(entry: &Entry, name: &str, number: Loose) -> Option<Recei
     match role(entry, name)? {
         Role::Operand | Role::RoundedDivisor => Some(Receiver::Adapts),
         Role::Exponent | Role::Base | Role::Bound => Some(Receiver::Keeps),
-        Role::Divisor if number.is_whole() => Some(Receiver::Adapts),
+        Role::Divisor if number.is_integer() => Some(Receiver::Adapts),
         Role::Divisor => Some(Receiver::Keeps),
         Role::Plain
         | Role::Filler

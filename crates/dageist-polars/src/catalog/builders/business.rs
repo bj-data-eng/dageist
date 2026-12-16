@@ -28,8 +28,8 @@ fn week_mask(arguments: &Arguments) -> Result<[bool; 7], BuildError> {
     let mut week = [false; 7];
     for (day, item) in week.iter_mut().zip(items) {
         match item {
-            Argument::Flag(Some(on)) => *day = *on,
-            Argument::Flag(None) => {
+            Argument::Boolean(Some(on)) => *day = *on,
+            Argument::Boolean(None) => {
                 return Err(backend_error(PolarsError::InvalidOperation(
                     "'None' is not an instance of 'bool'".into(),
                 )));

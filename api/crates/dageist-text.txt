@@ -21,8 +21,8 @@ pub dageist_text::Problem::NumberOutOfRange(alloc::string::String)
 pub dageist_text::Problem::Refused(dageist_editor::document::error::DocumentRefusal)
 pub dageist_text::Problem::ReservedName(alloc::string::String)
 pub dageist_text::Problem::Spread
+pub dageist_text::Problem::StringForAnExpression
 pub dageist_text::Problem::Syntax(dageist_syntax::error::SyntaxProblem)
-pub dageist_text::Problem::TextForAnExpression
 pub dageist_text::Problem::TooManyArguments
 pub dageist_text::Problem::TooManyArguments::entry: &'static str
 pub dageist_text::Problem::TooManyArguments::takes: usize

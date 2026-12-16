@@ -22,11 +22,11 @@ use dageist_catalog::allowed::{Context, Position, Representative};
 use dageist_catalog::{DefaultValue, EntryKind, Kind};
 use dageist_editor::allowed;
 use dageist_editor::document::{Step, WalkedExpression};
-use dageist_engine_contract::polars::{DurationUse, MomentDtype, PatternError};
+use dageist_engine_contract::polars::{DurationUse, PatternError, TemporalDtype};
 use dageist_engine_contract::{BuildError, EngineError};
 use dageist_engine_contract::{Call, Expression, Place, Segment, Start, Value};
 use dageist_polars::catalog::{
-    Argument, Arguments, Build, Conditional, any_moment, builder, check_duration, counted_key,
+    Argument, Arguments, Build, Conditional, any_datetime, builder, check_duration, counted_key,
 };
 use dageist_polars::polars_types::{from_polars_dtype, try_to_polars_dtype};
 use polars::prelude::{
@@ -513,7 +513,7 @@ impl<'a> Asking<'a> {
                 | BuildError::Repeated { parameter } => Some(parameter.to_string()),
                 BuildError::UnknownParameter { parameter } => Some(parameter.clone()),
                 BuildError::OutOfOrder { .. }
-                | BuildError::NanosecondMoment(_)
+                | BuildError::NanosecondDatetime(_)
                 | BuildError::Rejected(_) => None,
             };
             path.extend(parameter.map(Segment::Parameter));
@@ -681,8 +681,8 @@ impl<'a> Asking<'a> {
             Value::Field(name) => Argument::Field(name.clone()),
             Value::Integer(number) => Argument::Integer(*number),
             Value::Float(number) => Argument::Float(*number),
-            Value::String(text) => Argument::String(text.clone()),
-            Value::Flag(flag) => Argument::Flag(*flag),
+            Value::String(string) => Argument::String(string.clone()),
+            Value::Boolean(boolean) => Argument::Boolean(*boolean),
             Value::Choice(word) => Argument::Choice(word.clone()),
             Value::Dtype(dtype) => Argument::Dtype(
                 self.built(
@@ -766,17 +766,17 @@ impl<'a> Asking<'a> {
             // Polars for the `Datetime` or `Date` it is applied to.
             let durations = durations_of(link);
             if durations.iter().any(|(.., using)| !using.follows_a_key()) {
-                let moment = match self.resolve(&state, from_element) {
+                let temporal = match self.resolve(&state, from_element) {
                     Some(Said::Dtype(dtype @ (DataType::Datetime(..) | DataType::Date), ..)) => {
                         dtype
                     }
-                    _ => any_moment(),
+                    _ => any_datetime(),
                 };
                 for &(parameter, text, using) in &durations {
                     if using.follows_a_key() {
                         continue;
                     }
-                    if let Err(error) = check_duration(text, using, &moment) {
+                    if let Err(error) = check_duration(text, using, &temporal) {
                         return self.built(Err(BuildError::NotADuration {
                             parameter: parameter.into(),
                             error,
@@ -796,12 +796,12 @@ impl<'a> Asking<'a> {
                     .iter()
                     .find(|(name, _)| name == "by")
                     .map(|(_, dtype)| dtype);
-                let moment = match (
+                let temporal = match (
                     key,
-                    MomentDtype::of_a_window_key(key.map(from_polars_dtype).as_ref()),
+                    TemporalDtype::of_a_window_key(key.map(from_polars_dtype).as_ref()),
                 ) {
                     (_, None) => continue,
-                    (_, Some(MomentDtype::Counted)) => counted_key(),
+                    (_, Some(TemporalDtype::Counted)) => counted_key(),
                     // A `Date` or `Datetime` key is asked as it is given.
                     (Some(dtype), Some(_)) => dtype.clone(),
                     (None, Some(_)) => {
@@ -810,10 +810,10 @@ impl<'a> Asking<'a> {
                         if check_duration(text, using, &counted_key()).is_ok() {
                             continue;
                         }
-                        any_moment()
+                        any_datetime()
                     }
                 };
-                if let Err(error) = check_duration(text, using, &moment) {
+                if let Err(error) = check_duration(text, using, &temporal) {
                     return self.built(Err(BuildError::NotADuration {
                         parameter: parameter.into(),
                         error,
@@ -986,7 +986,7 @@ fn probe_of(table: LazyFrame) -> Option<LazyFrame> {
 
 /// The string `expression` holds when it is a string literal alone: a literal with no dtype and no
 /// methods after it.
-fn typed_text(expression: &Expression) -> Option<&String> {
+fn string_literal(expression: &Expression) -> Option<&String> {
     if !expression.links().is_empty() {
         return None;
     }
@@ -997,14 +997,14 @@ fn typed_text(expression: &Expression) -> Option<&String> {
         return None;
     }
     match call.argument("value")? {
-        Value::String(text) => Some(text),
+        Value::String(string) => Some(string),
         _ => None,
     }
 }
 
 /// The patterns `call` was given that are regular expressions, each by its parameter's name and as
 /// written: a value of `Kind::Pattern`, and the separator of a split, which is an expression, where
-/// it is a string literal alone, unless the Boolean parameter that `plain_text_flag` names makes it
+/// it is a string literal alone, unless the Boolean parameter that `literal_parameter` names makes it
 /// a literal string.
 fn patterns_of(call: &Call) -> Vec<(&'static str, &str)> {
     let entry = entry_of(call);
@@ -1014,21 +1014,24 @@ fn patterns_of(call: &Call) -> Vec<(&'static str, &str)> {
         .filter_map(|parameter| {
             let text = match (call.argument(parameter.name())?, parameter.kind()) {
                 (Value::Pattern(text), Kind::Pattern) => text,
-                (Value::Expression(expression), Kind::Expression(_)) => typed_text(expression)?,
+                (Value::Expression(expression), Kind::Expression(_)) => string_literal(expression)?,
                 _ => return None,
             };
-            let plain = parameter
-                .plain_text_flag()
-                .is_some_and(|flag| match call.argument(flag) {
-                    Some(Value::Flag(Some(set))) => *set,
-                    _ => entry
-                        .parameters()
-                        .iter()
-                        .find(|other| other.name() == flag)
-                        .is_some_and(|other| other.default().value() == DefaultValue::Flag(true)),
-                });
+            let plain =
+                parameter
+                    .literal_parameter()
+                    .is_some_and(|boolean| match call.argument(boolean) {
+                        Some(Value::Boolean(Some(set))) => *set,
+                        _ => entry
+                            .parameters()
+                            .iter()
+                            .find(|other| other.name() == boolean)
+                            .is_some_and(|other| {
+                                other.default().value() == DefaultValue::Boolean(true)
+                            }),
+                    });
             let may_be_one =
-                parameter.kind() == Kind::Pattern || parameter.plain_text_flag().is_some();
+                parameter.kind() == Kind::Pattern || parameter.literal_parameter().is_some();
             (may_be_one && !plain).then_some((parameter.name(), text.as_str()))
         })
         .collect()
@@ -1044,9 +1047,11 @@ fn durations_of(call: &Call) -> Vec<(&'static str, &str, DurationUse)> {
         .filter_map(|parameter| {
             let using = parameter.duration_string()?;
             match call.argument(parameter.name())? {
-                Value::Expression(expression) => {
-                    Some((parameter.name(), typed_text(expression)?.as_str(), using))
-                }
+                Value::Expression(expression) => Some((
+                    parameter.name(),
+                    string_literal(expression)?.as_str(),
+                    using,
+                )),
                 Value::Duration(text) => Some((parameter.name(), text.as_str(), using)),
                 _ => None,
             }

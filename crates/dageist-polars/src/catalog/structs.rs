@@ -73,7 +73,9 @@ pub(super) fn struct_drop(expr: Expr, arguments: &Arguments) -> Built {
             parameter: "names".into(),
         });
     }
-    Ok(expr.struct_().drop(names, arguments.flag("strict", true)?))
+    Ok(expr
+        .struct_()
+        .drop(names, arguments.boolean("strict", true)?))
 }
 
 pub(super) fn struct_json_encode(expr: Expr, _arguments: &Arguments) -> Built {
@@ -121,7 +123,7 @@ pub(super) fn polars_struct(arguments: &Arguments) -> Built {
 pub(super) fn str_split_exact(expr: Expr, arguments: &Arguments) -> Built {
     let by = arguments.required_expression("by")?;
     let n = parts(arguments, "n")?;
-    Ok(if arguments.flag("inclusive", false)? {
+    Ok(if arguments.boolean("inclusive", false)? {
         expr.str().split_exact_inclusive(by, n)
     } else {
         expr.str().split_exact(by, n)
@@ -148,13 +150,13 @@ pub(super) fn arr_to_struct(expr: Expr, arguments: &Arguments) -> Built {
 }
 
 pub(super) fn value_counts(expr: Expr, arguments: &Arguments) -> Built {
-    let normalize = arguments.flag("normalize", false)?;
+    let normalize = arguments.boolean("normalize", false)?;
     let name = arguments
         .string("name")?
         .unwrap_or_else(|| if normalize { "proportion" } else { "count" }.to_owned());
     Ok(expr.value_counts(
-        arguments.flag("sort", false)?,
-        arguments.flag("parallel", false)?,
+        arguments.boolean("sort", false)?,
+        arguments.boolean("parallel", false)?,
         &name,
         normalize,
     ))

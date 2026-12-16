@@ -10,8 +10,8 @@ use dageist_engine_contract::{Dtype, RefusalSource, Schema, TimeUnit, TimeZonePo
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, many, schema, step,
-    whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
+    many, schema, step,
 };
 
 fn walked(written: &str) -> Walk {
@@ -41,8 +41,13 @@ fn the_rule_of(walk: &Walk) -> String {
     }
 }
 
-fn flags(items: &[Option<bool>]) -> Value {
-    many(items.iter().map(|flag| json!({ "flag": flag })).collect())
+fn booleans(items: &[Option<bool>]) -> Value {
+    many(
+        items
+            .iter()
+            .map(|boolean| json!({ "boolean": boolean }))
+            .collect(),
+    )
 }
 
 /// The walk of the entry `id` with the keys `a` and `b` and the Booleans `given` for the parameter
@@ -78,7 +83,7 @@ fn walk_of(id: &str, parameter: &str, given: Value) -> Walk {
             "a",
             vec![call(
                 id,
-                json!({ "by": keys, "k": whole(2), parameter: given }),
+                json!({ "by": keys, "k": integer_literal(2), parameter: given }),
             )],
         )),
     }
@@ -109,7 +114,7 @@ const ENTRIES: [(&str, &str); 9] = [
 fn a_list_of_booleans_that_is_not_one_for_each_key_is_refused_by_its_rule() {
     for (id, parameter) in ENTRIES {
         for length in [0, 1, 3] {
-            let walk = walk_of(id, parameter, flags(&vec![Some(true); length]));
+            let walk = walk_of(id, parameter, booleans(&vec![Some(true); length]));
             assert_eq!(
                 the_rule_of(&walk),
                 "key-flags-are-one-for-each-key",
@@ -122,7 +127,7 @@ fn a_list_of_booleans_that_is_not_one_for_each_key_is_refused_by_its_rule() {
 #[test]
 fn a_boolean_of_the_list_that_is_not_set_is_refused_by_the_same_rule() {
     for (id, parameter) in ENTRIES {
-        let walk = walk_of(id, parameter, flags(&[Some(true), None]));
+        let walk = walk_of(id, parameter, booleans(&[Some(true), None]));
         assert_eq!(
             the_rule_of(&walk),
             "key-flags-are-one-for-each-key",
@@ -135,9 +140,9 @@ fn a_boolean_of_the_list_that_is_not_set_is_refused_by_the_same_rule() {
 fn one_boolean_or_a_boolean_for_each_key_is_taken() {
     for (id, parameter) in ENTRIES {
         for given in [
-            json!({ "flag": true }),
-            flags(&[Some(false), Some(true)]),
-            flags(&[Some(true), Some(true)]),
+            json!({ "boolean": true }),
+            booleans(&[Some(false), Some(true)]),
+            booleans(&[Some(true), Some(true)]),
         ] {
             assert_eq!(
                 walk_of(id, parameter, given.clone()).refusal(),
@@ -156,7 +161,10 @@ fn a_ranking_given_no_key_is_taken_as_a_step_given_none_is() {
     for id in ["Expr.top_k_by", "Expr.bottom_k_by"] {
         let walk = selected(field_then(
             "a",
-            vec![call(id, json!({ "by": many(vec![]), "k": whole(2) }))],
+            vec![call(
+                id,
+                json!({ "by": many(vec![]), "k": integer_literal(2) }),
+            )],
         ));
         assert!(walk.refusal().is_none(), "{id}");
     }
@@ -219,7 +227,7 @@ fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_co
             let mut links = between;
             links.push(call(
                 id,
-                json!({ "by": many(vec![field("b")]), "k": whole(1) }),
+                json!({ "by": many(vec![field("b")]), "k": integer_literal(1) }),
             ));
             let walk = walked_over(
                 &table,

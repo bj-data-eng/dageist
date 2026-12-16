@@ -5,7 +5,7 @@ use std::sync::Arc;
 use dageist_catalog::allowed::{self, Context, Outer, Position};
 use dageist_catalog::call::{durations, patterns};
 use dageist_catalog::{Entry, Finish, GroupValues, Kind};
-use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
+use dageist_engine_contract::polars::{QueryError, QuestionContext, TemporalDtype};
 use dageist_engine_contract::{
     AllowedStep, BuildError, Call, Change, ColumnChange, ColumnValues, Counted, DocumentExecution,
     DocumentGate, DocumentMode, Dtype, EngineError, Expression, ExpressionDtypes, InputBinding,
@@ -550,7 +550,7 @@ impl Builder<'_> {
                 | BuildError::Repeated { parameter } => Some(parameter.to_string()),
                 BuildError::UnknownParameter { parameter } => Some(parameter.clone()),
                 BuildError::OutOfOrder { .. }
-                | BuildError::NanosecondMoment(_)
+                | BuildError::NanosecondDatetime(_)
                 | BuildError::Rejected(_) => None,
             };
             path.extend(parameter.map(Segment::Parameter));
@@ -904,8 +904,8 @@ impl Builder<'_> {
             Value::Field(name) => Argument::Field(name.clone()),
             Value::Integer(number) => Argument::Integer(*number),
             Value::Float(number) => Argument::Float(*number),
-            Value::String(text) => Argument::String(text.clone()),
-            Value::Flag(flag) => Argument::Flag(*flag),
+            Value::String(string) => Argument::String(string.clone()),
+            Value::Boolean(boolean) => Argument::Boolean(*boolean),
             Value::Choice(word) => Argument::Choice(word.clone()),
             Value::Dtype(dtype) => {
                 Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).map_err(|error| {
@@ -1004,15 +1004,15 @@ impl Builder<'_> {
             let (link_entry, build) = self.operation(link)?;
             let durations = durations(link, link_entry);
             if durations.iter().any(|(.., using)| !using.follows_a_key()) {
-                let moment = match self.resolve(&state, from_element) {
-                    Some(NativeResolution::Dtype(DataType::Date)) => MomentDtype::Date,
+                let temporal = match self.resolve(&state, from_element) {
+                    Some(NativeResolution::Dtype(DataType::Date)) => TemporalDtype::Date,
                     Some(NativeResolution::Dtype(dtype @ DataType::Datetime(..))) => {
                         match from_polars_dtype(&dtype) {
-                            Dtype::Datetime(unit, zone) => MomentDtype::Datetime(unit, zone),
-                            _ => MomentDtype::Unknown,
+                            Dtype::Datetime(unit, zone) => TemporalDtype::Datetime(unit, zone),
+                            _ => TemporalDtype::Unknown,
                         }
                     }
-                    _ => MomentDtype::Unknown,
+                    _ => TemporalDtype::Unknown,
                 };
                 for &(parameter, text, using) in &durations {
                     if using.follows_a_key() {
@@ -1023,7 +1023,7 @@ impl Builder<'_> {
                             self.questions.request,
                             text,
                             using,
-                            &moment,
+                            &temporal,
                         ),
                         |error| BuildError::NotADuration {
                             parameter: parameter.into(),
@@ -1069,7 +1069,7 @@ impl Builder<'_> {
                     .iter()
                     .find(|(name, _)| name == "by")
                     .map(|(_, dtype)| dtype);
-                let Some(on) = MomentDtype::of_a_window_key(key) else {
+                let Some(on) = TemporalDtype::of_a_window_key(key) else {
                     continue;
                 };
                 self.checked(
@@ -1594,11 +1594,11 @@ mod tests {
     #[test]
     fn counted_builder_queries_distinguish_rejections_from_cancellation() {
         let expression = |start, links| Value::Expression(Expression::from_parts(start, links));
-        let literal = |text: &str| {
+        let literal = |string: &str| {
             expression(
                 Start::Call(Call::from_parts(
                     "polars.lit",
-                    vec![Given::new("value", Value::String(text.to_owned()))],
+                    vec![Given::new("value", Value::String(string.to_owned()))],
                 )),
                 Vec::new(),
             )
@@ -1608,7 +1608,7 @@ mod tests {
                 "Expr.str.split",
                 vec![
                     Given::new("by", literal("(")),
-                    Given::new("literal", Value::Flag(Some(false))),
+                    Given::new("literal", Value::Boolean(Some(false))),
                 ],
             ),
             Call::from_parts("Expr.dt.offset_by", vec![Given::new("by", literal("bad"))]),

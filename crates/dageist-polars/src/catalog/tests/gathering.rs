@@ -8,7 +8,7 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{expression_arg, flag, function, many, run, schema, text};
+use super::build::{boolean, expression_arg, function, many, run, schema, string};
 
 /// Four rows, with a null in the rows each column lacks a value:
 ///
@@ -53,7 +53,7 @@ fn positions(id: &str, arguments: &Arguments) -> Vec<Option<u32>> {
         .collect()
 }
 
-fn texts(arguments: &Arguments) -> Vec<Option<String>> {
+fn strings(arguments: &Arguments) -> Vec<Option<String>> {
     selected("polars.format", arguments)
         .column("out")
         .unwrap()
@@ -80,7 +80,7 @@ fn first_and_more(names: &[&str]) -> Arguments {
 }
 
 /// The rows of a list column as integers, a null of the list being `None`.
-fn whole_lists(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
+fn integer_lists(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
     frame
         .column("out")
         .unwrap()
@@ -93,12 +93,12 @@ fn whole_lists(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
 }
 
 /// An array column's rows as integers: Polars reads an array through its list.
-fn whole_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
+fn integer_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
     let lists = frame
         .clone()
         .lazy()
         .select([col("out").cast(DataType::List(Box::new(DataType::Int64)))]);
-    whole_lists(&run(lists))
+    integer_lists(&run(lists))
 }
 
 /// `pl.len()` is the four rows of the table as one value of the index dtype, `UInt32`.
@@ -115,7 +115,7 @@ fn len_is_the_row_count_as_one_index_value() {
 fn concat_list_gathers_each_row_into_a_list() {
     let both = selected("polars.concat_list", &first_and_more(&["a", "b"]));
     assert_eq!(
-        whole_lists(&both),
+        integer_lists(&both),
         [
             vec![Some(1), Some(10)],
             vec![None, Some(20)],
@@ -125,7 +125,7 @@ fn concat_list_gathers_each_row_into_a_list() {
     );
     let alone = selected("polars.concat_list", &first_and_more(&["a"]));
     assert_eq!(
-        whole_lists(&alone),
+        integer_lists(&alone),
         [vec![Some(1)], vec![None], vec![Some(3)], vec![Some(4)]]
     );
 }
@@ -153,7 +153,7 @@ fn concat_arr_gathers_each_row_into_an_array_as_wide_as_its_expressions() {
         DataType::Array(Box::new(DataType::Int64), 3)
     );
     assert_eq!(
-        whole_arrays(&selected("polars.concat_arr", &three)),
+        integer_arrays(&selected("polars.concat_arr", &three)),
         [
             vec![Some(1), Some(10), Some(1)],
             vec![None, Some(20), None],
@@ -177,12 +177,12 @@ fn concat_arr_refuses_elements_of_two_dtypes() {
 /// makes a null string, not a gap in it.
 #[test]
 fn format_fills_each_placeholder_with_its_expression_and_a_null_makes_a_null() {
-    let arguments = Arguments::new().with("f_string", text("{}-{}")).with(
+    let arguments = Arguments::new().with("f_string", string("{}-{}")).with(
         "args",
         many(vec![expression_arg(col("s")), expression_arg(col("t"))]),
     );
     assert_eq!(
-        texts(&arguments),
+        strings(&arguments),
         [Some("x-1".to_owned()), None, None, Some("z-4".to_owned())]
     );
 }
@@ -192,10 +192,10 @@ fn format_fills_each_placeholder_with_its_expression_and_a_null_makes_a_null() {
 #[test]
 fn format_writes_numbers_as_digits_and_a_doubled_brace_as_one() {
     let number = Arguments::new()
-        .with("f_string", text("[{}]"))
+        .with("f_string", string("[{}]"))
         .with("args", many(vec![expression_arg(col("a"))]));
     assert_eq!(
-        texts(&number),
+        strings(&number),
         [
             Some("[1]".to_owned()),
             None,
@@ -204,10 +204,10 @@ fn format_writes_numbers_as_digits_and_a_doubled_brace_as_one() {
         ]
     );
     let braces = Arguments::new()
-        .with("f_string", text("{{}}={}"))
+        .with("f_string", string("{{}}={}"))
         .with("args", many(vec![expression_arg(col("s"))]));
     assert_eq!(
-        texts(&braces),
+        strings(&braces),
         [
             Some("{}=x".to_owned()),
             Some("{}=y".to_owned()),
@@ -222,13 +222,13 @@ fn format_writes_numbers_as_digits_and_a_doubled_brace_as_one() {
 #[test]
 fn format_refuses_a_count_of_placeholders_that_is_not_the_count_of_expressions() {
     let too_few = Arguments::new()
-        .with("f_string", text("{}{}"))
+        .with("f_string", string("{}{}"))
         .with("args", many(vec![expression_arg(col("s"))]));
     assert!(matches!(
         function("polars.format", &too_few),
         Err(BuildError::Rejected(_))
     ));
-    let too_many = Arguments::new().with("f_string", text("{}")).with(
+    let too_many = Arguments::new().with("f_string", string("{}")).with(
         "args",
         many(vec![expression_arg(col("s")), expression_arg(col("t"))]),
     );
@@ -239,8 +239,8 @@ fn format_refuses_a_count_of_placeholders_that_is_not_the_count_of_expressions()
 /// null condition is not true.
 #[test]
 fn arg_where_gives_the_indices_where_the_condition_is_true() {
-    let flags = Arguments::new().with("condition", expression_arg(col("p")));
-    assert_eq!(positions("polars.arg_where", &flags), [Some(0), Some(3)]);
+    let booleans = Arguments::new().with("condition", expression_arg(col("p")));
+    assert_eq!(positions("polars.arg_where", &booleans), [Some(0), Some(3)]);
     let greater = Arguments::new().with("condition", expression_arg(col("a").gt(lit(1))));
     assert_eq!(positions("polars.arg_where", &greater), [Some(2), Some(3)]);
     assert_eq!(planned("polars.arg_where", &greater), DataType::UInt32);
@@ -251,18 +251,18 @@ fn arg_where_gives_the_indices_where_the_condition_is_true() {
 fn arg_where_refuses_eager() {
     let eager = Arguments::new()
         .with("condition", expression_arg(col("p")))
-        .with("eager", flag(true));
+        .with("eager", boolean(true));
     assert!(function("polars.arg_where", &eager).is_err());
     let lazy = Arguments::new()
         .with("condition", expression_arg(col("p")))
-        .with("eager", flag(false));
+        .with("eager", boolean(false));
     assert!(function("polars.arg_where", &lazy).is_ok());
 }
 
-fn sorted(names: &[&str], flags: &[(&'static str, bool)]) -> Vec<Option<u32>> {
+fn sorted(names: &[&str], booleans: &[(&'static str, bool)]) -> Vec<Option<u32>> {
     let mut arguments = first_and_more(names);
-    for (name, value) in flags {
-        arguments = arguments.with(name, flag(*value));
+    for (name, value) in booleans {
+        arguments = arguments.with(name, boolean(*value));
     }
     positions("polars.arg_sort_by", &arguments)
 }
@@ -309,13 +309,13 @@ fn arg_sort_by_breaks_a_tie_with_the_next_expression_under_the_same_boolean() {
 /// each is what one Boolean is, which is the Boolean of every expression.
 #[test]
 fn arg_sort_by_gives_each_expression_its_own_descending_boolean() {
-    let with = |name: &'static str, flags: Argument| {
+    let with = |name: &'static str, booleans: Argument| {
         positions(
             "polars.arg_sort_by",
-            &first_and_more(&["q", "b"]).with(name, flags),
+            &first_and_more(&["q", "b"]).with(name, booleans),
         )
     };
-    let pair = |first: bool, second: bool| many(vec![flag(first), flag(second)]);
+    let pair = |first: bool, second: bool| many(vec![boolean(first), boolean(second)]);
     assert_eq!(
         with("descending", pair(false, false)),
         [Some(3), Some(2), Some(0), Some(1)]
@@ -333,7 +333,7 @@ fn arg_sort_by_gives_each_expression_its_own_descending_boolean() {
         [Some(3), Some(1), Some(0), Some(2)]
     );
     assert_eq!(
-        with("descending", flag(true)),
+        with("descending", boolean(true)),
         with("descending", pair(true, true))
     );
 }
@@ -346,10 +346,10 @@ fn arg_sort_by_gives_each_expression_its_own_descending_boolean() {
 fn arg_sort_by_gives_each_expression_its_own_nulls_last_boolean() {
     let frame =
         df!("k1" => [1_i64, 1, 1, 2], "k2" => [None, Some(5_i64), Some(3), Some(0)]).unwrap();
-    let ranked = |flags: Argument| {
+    let ranked = |booleans: Argument| {
         let built = function(
             "polars.arg_sort_by",
-            &first_and_more(&["k1", "k2"]).with("nulls_last", flags),
+            &first_and_more(&["k1", "k2"]).with("nulls_last", booleans),
         )
         .unwrap();
         run(frame.clone().lazy().select([built.alias("out")]))
@@ -360,7 +360,7 @@ fn arg_sort_by_gives_each_expression_its_own_nulls_last_boolean() {
             .iter()
             .collect::<Vec<_>>()
     };
-    let pair = |first: bool, second: bool| many(vec![flag(first), flag(second)]);
+    let pair = |first: bool, second: bool| many(vec![boolean(first), boolean(second)]);
     assert_eq!(
         ranked(pair(false, false)),
         [Some(0), Some(2), Some(1), Some(3)]
@@ -373,7 +373,7 @@ fn arg_sort_by_gives_each_expression_its_own_nulls_last_boolean() {
         ranked(pair(true, false)),
         [Some(0), Some(2), Some(1), Some(3)]
     );
-    assert_eq!(ranked(flag(true)), ranked(pair(true, true)));
+    assert_eq!(ranked(boolean(true)), ranked(pair(true, true)));
     let by = first_and_more(&["q", "b"]).with("nulls_last", pair(true, false));
     assert_eq!(
         positions("polars.arg_sort_by", &by),
@@ -386,7 +386,7 @@ fn arg_sort_by_gives_each_expression_its_own_nulls_last_boolean() {
 #[test]
 fn arg_sort_by_refuses_booleans_that_do_not_pair_with_its_expressions() {
     for name in ["descending", "nulls_last"] {
-        let short = first_and_more(&["q", "b"]).with(name, many(vec![flag(true)]));
+        let short = first_and_more(&["q", "b"]).with(name, many(vec![boolean(true)]));
         assert!(
             matches!(
                 function("polars.arg_sort_by", &short),
@@ -394,8 +394,8 @@ fn arg_sort_by_refuses_booleans_that_do_not_pair_with_its_expressions() {
             ),
             "{name}: one flag for two expressions"
         );
-        let unset =
-            first_and_more(&["q", "b"]).with(name, many(vec![flag(true), Argument::Flag(None)]));
+        let unset = first_and_more(&["q", "b"])
+            .with(name, many(vec![boolean(true), Argument::Boolean(None)]));
         assert!(
             matches!(
                 function("polars.arg_sort_by", &unset),

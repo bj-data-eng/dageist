@@ -194,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn the_memory_is_written_as_strings_with_the_machines_share_in_whole_percent() {
+    fn the_memory_is_written_as_strings_with_the_machines_share_in_integer_percent() {
         let views = views();
         assert_eq!(
             views["holding"],

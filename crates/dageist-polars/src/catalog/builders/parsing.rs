@@ -28,12 +28,12 @@ fn reading_of_dtype(dtype: &DataType) -> Result<Reading, BuildError> {
 fn options(arguments: &Arguments, reading: &Reading) -> Result<StrptimeOptions, BuildError> {
     Ok(StrptimeOptions {
         format: arguments.string("format")?.map(Into::into),
-        strict: arguments.flag("strict", true)?,
+        strict: arguments.boolean("strict", true)?,
         exact: match reading {
             Reading::Time => true,
-            _ => arguments.flag("exact", true)?,
+            _ => arguments.boolean("exact", true)?,
         },
-        cache: arguments.flag("cache", true)?,
+        cache: arguments.boolean("cache", true)?,
     })
 }
 
@@ -100,7 +100,7 @@ pub(super) fn str_to_datetime(expr: Expr, arguments: &Arguments) -> Result<Expr,
     };
     read(
         expr,
-        &Reading::moment(unit, zone.as_ref().map(|zone| zone.as_str())),
+        &Reading::datetime(unit, zone.as_ref().map(|zone| zone.as_str())),
         arguments,
     )
 }
@@ -121,5 +121,5 @@ pub(super) fn str_to_integer(expr: Expr, arguments: &Arguments) -> Result<Expr, 
     let dtype = optional_dtype(arguments, "dtype")?.unwrap_or(DataType::Int64);
     Ok(expr
         .str()
-        .to_integer(base, Some(dtype), arguments.flag("strict", true)?))
+        .to_integer(base, Some(dtype), arguments.boolean("strict", true)?))
 }

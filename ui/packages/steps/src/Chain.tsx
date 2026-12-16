@@ -214,7 +214,7 @@ function shownArgument(
       return {
         label: shape.shown,
         tone: 'value',
-        look: shape.text ? 'quoted' : 'plain',
+        look: shape.isString ? 'quoted' : 'plain',
         wrong: false,
       };
     case 'chain':
@@ -1002,7 +1002,7 @@ export function ChainBlocks({
         {startSlot(
           chainBody.shown,
           'value',
-          chainBody.text ? 'quoted' : 'plain',
+          chainBody.isString ? 'quoted' : 'plain',
           [],
           `Literal ${chainBody.shown}, which the expression begins with`,
         )}

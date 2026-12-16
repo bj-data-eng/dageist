@@ -9,17 +9,17 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, col, df};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{dtype_of, expression_arg, flag, function, many, method, run, text};
+use super::build::{boolean, dtype_of, expression_arg, function, many, method, run, string};
 
 fn table() -> DataFrame {
     df!("t" => [Some("abc"), Some("xAbcx"), Some("ABc a"), None, Some("cab")]).expect("a table")
 }
 
 /// A list literal of strings, as `pl.lit` of it, with a null where `None` is given.
-fn texts(items: &[Option<&str>]) -> Argument {
+fn strings(items: &[Option<&str>]) -> Argument {
     let items = items
         .iter()
-        .map(|item| item.map_or(Argument::Flag(None), text))
+        .map(|item| item.map_or(Argument::Boolean(None), string))
         .collect();
     let list = function("polars.lit", &Arguments::new().with("value", many(items)))
         .expect("the list builds");
@@ -27,13 +27,13 @@ fn texts(items: &[Option<&str>]) -> Argument {
 }
 
 fn words(items: &[&str]) -> Argument {
-    texts(&items.iter().map(|item| Some(*item)).collect::<Vec<_>>())
+    strings(&items.iter().map(|item| Some(*item)).collect::<Vec<_>>())
 }
 
 fn given(patterns: &Argument, options: &[(&'static str, bool)]) -> Arguments {
     options.iter().fold(
         Arguments::new().with("patterns", patterns.clone()),
-        |arguments, (name, value)| arguments.with(name, flag(*value)),
+        |arguments, (name, value)| arguments.with(name, boolean(*value)),
     )
 }
 
@@ -45,7 +45,7 @@ fn ask(id: &str, arguments: &Arguments) -> polars::prelude::Column {
         .clone()
 }
 
-fn flags(id: &str, arguments: &Arguments) -> Vec<Option<bool>> {
+fn booleans(id: &str, arguments: &Arguments) -> Vec<Option<bool>> {
     ask(id, arguments).bool().expect("flags").iter().collect()
 }
 
@@ -93,7 +93,7 @@ fn replaced(arguments: &Arguments) -> Vec<Option<String>> {
         .collect()
 }
 
-fn whole(values: &[u32]) -> Option<Vec<Option<u32>>> {
+fn integer_values(values: &[u32]) -> Option<Vec<Option<u32>>> {
     Some(values.iter().copied().map(Some).collect())
 }
 
@@ -106,7 +106,7 @@ fn replacing(patterns: &[&str], with: &Argument, options: &[(&'static str, bool)
         Arguments::new()
             .with("patterns", words(patterns))
             .with("replace_with", with.clone()),
-        |arguments, (name, value)| arguments.with(name, flag(*value)),
+        |arguments, (name, value)| arguments.with(name, boolean(*value)),
     )
 }
 
@@ -116,11 +116,11 @@ fn replacing(patterns: &[&str], with: &Argument, options: &[(&'static str, bool)
 fn contains_any_tests_for_any_of_the_strings_and_reads_the_case_as_asked() {
     let patterns = words(&["ab", "zz"]);
     assert_eq!(
-        flags("Expr.str.contains_any", &given(&patterns, &[])),
+        booleans("Expr.str.contains_any", &given(&patterns, &[])),
         vec![Some(true), Some(false), Some(false), None, Some(true)]
     );
     assert_eq!(
-        flags(
+        booleans(
             "Expr.str.contains_any",
             &given(&patterns, &[("ascii_case_insensitive", true)])
         ),
@@ -137,20 +137,32 @@ fn find_many_gives_the_offsets_of_the_matches_as_asked() {
     let id = "Expr.str.find_many";
     assert_eq!(
         places(id, &given(&patterns, &[])),
-        vec![whole(&[0]), whole(&[]), whole(&[4]), None, whole(&[1])]
+        vec![
+            integer_values(&[0]),
+            integer_values(&[]),
+            integer_values(&[4]),
+            None,
+            integer_values(&[1])
+        ]
     );
     assert_eq!(
         places(id, &given(&patterns, &[("ascii_case_insensitive", true)])),
-        vec![whole(&[0]), whole(&[1]), whole(&[0, 4]), None, whole(&[1])]
+        vec![
+            integer_values(&[0]),
+            integer_values(&[1]),
+            integer_values(&[0, 4]),
+            None,
+            integer_values(&[1])
+        ]
     );
     assert_eq!(
         places(id, &given(&patterns, &[("overlapping", true)])),
         vec![
-            whole(&[0, 0]),
-            whole(&[]),
-            whole(&[4]),
+            integer_values(&[0, 0]),
+            integer_values(&[]),
+            integer_values(&[4]),
             None,
-            whole(&[1, 1])
+            integer_values(&[1, 1])
         ]
     );
     assert_eq!(
@@ -162,11 +174,11 @@ fn find_many_gives_the_offsets_of_the_matches_as_asked() {
             )
         ),
         vec![
-            whole(&[0, 0]),
-            whole(&[1, 1]),
-            whole(&[0, 0, 4]),
+            integer_values(&[0, 0]),
+            integer_values(&[1, 1]),
+            integer_values(&[0, 0, 4]),
             None,
-            whole(&[1, 1])
+            integer_values(&[1, 1])
         ]
     );
 }
@@ -181,15 +193,33 @@ fn find_many_gives_the_offset_of_the_match_that_starts_first_where_leftmost_is_s
     let id = "Expr.str.find_many";
     assert_eq!(
         places(id, &given(&patterns, &[])),
-        vec![whole(&[1]), whole(&[2]), whole(&[]), None, whole(&[2])]
+        vec![
+            integer_values(&[1]),
+            integer_values(&[2]),
+            integer_values(&[]),
+            None,
+            integer_values(&[2])
+        ]
     );
     assert_eq!(
         places(id, &given(&patterns, &[("leftmost", true)])),
-        vec![whole(&[0]), whole(&[2]), whole(&[]), None, whole(&[2])]
+        vec![
+            integer_values(&[0]),
+            integer_values(&[2]),
+            integer_values(&[]),
+            None,
+            integer_values(&[2])
+        ]
     );
     assert_eq!(
         places(id, &given(&patterns, &[("ascii_case_insensitive", true)])),
-        vec![whole(&[1]), whole(&[2]), whole(&[1]), None, whole(&[2])]
+        vec![
+            integer_values(&[1]),
+            integer_values(&[2]),
+            integer_values(&[1]),
+            None,
+            integer_values(&[2])
+        ]
     );
     assert_eq!(
         places(
@@ -199,11 +229,23 @@ fn find_many_gives_the_offset_of_the_match_that_starts_first_where_leftmost_is_s
                 &[("ascii_case_insensitive", true), ("leftmost", true)]
             )
         ),
-        vec![whole(&[0]), whole(&[1]), whole(&[0]), None, whole(&[2])]
+        vec![
+            integer_values(&[0]),
+            integer_values(&[1]),
+            integer_values(&[0]),
+            None,
+            integer_values(&[2])
+        ]
     );
     assert_eq!(
         places(id, &given(&patterns, &[("overlapping", true)])),
-        vec![whole(&[1, 0]), whole(&[2]), whole(&[]), None, whole(&[2])]
+        vec![
+            integer_values(&[1, 0]),
+            integer_values(&[2]),
+            integer_values(&[]),
+            None,
+            integer_values(&[2])
+        ]
     );
 }
 
@@ -317,10 +359,12 @@ fn replace_many_replaces_every_string_by_the_one_string_of_a_list_of_one() {
 fn replace_many_by_a_null_list_gives_nulls() {
     let null_list = function(
         "polars.lit",
-        &Arguments::new().with("value", Argument::Flag(None)).with(
-            "dtype",
-            Argument::Dtype(DataType::List(Box::new(DataType::String))),
-        ),
+        &Arguments::new()
+            .with("value", Argument::Boolean(None))
+            .with(
+                "dtype",
+                Argument::Dtype(DataType::List(Box::new(DataType::String))),
+            ),
     )
     .expect("the null builds");
     assert_eq!(

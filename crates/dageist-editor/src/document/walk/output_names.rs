@@ -4,7 +4,7 @@
 use super::by_place::{Picked, is_by_place, picked};
 use super::literals::is_a_number_of_a_dtype;
 use super::structs::struct_inputs;
-use super::time::{PARTS_OF_A_LENGTH, PARTS_OF_A_MOMENT, all_parts_fold};
+use super::time::{DATETIME_PARTS, PARTS_OF_A_LENGTH, all_parts_fold};
 use super::{Standing, WalkRefusal, Walker};
 use crate::allowed::{Ending, Fields};
 use dageist_catalog::allowed::{
@@ -317,9 +317,9 @@ fn root_in_value(value: &Value, parameter: &str, reading: Reading<'_>) -> Root {
 }
 
 /// The string a call is given for the parameter `parameter`.
-fn text<'a>(link: &'a Call, parameter: &str) -> Option<&'a str> {
+fn string_argument<'a>(link: &'a Call, parameter: &str) -> Option<&'a str> {
     match link.argument(parameter) {
-        Some(Value::String(text)) => Some(text),
+        Some(Value::String(string)) => Some(string),
         _ => None,
     }
 }
@@ -340,8 +340,8 @@ fn replaced(link: &Call, name: &str) -> Option<String> {
         Some(Value::Pattern(pattern) | Value::String(pattern)) => pattern.as_str(),
         _ => return None,
     };
-    let value = text(link, "value")?;
-    let literal = matches!(link.argument("literal"), Some(Value::Flag(Some(true))));
+    let value = string_argument(link, "value")?;
+    let literal = matches!(link.argument("literal"), Some(Value::Boolean(Some(true))));
     (literal || is_plain(pattern, value)).then(|| name.replace(pattern, value))
 }
 
@@ -357,7 +357,7 @@ pub(super) fn name_after(
 ) -> Option<String> {
     match link.entry_id() {
         // The names that follow come from the column `alias` names, whatever came before.
-        "Expr.alias" => text(link, "name").map(str::to_owned),
+        "Expr.alias" => string_argument(link, "name").map(str::to_owned),
         _ => {
             let before = before.map(|before| vec![before]);
             let mut names = names_after(link, before.as_deref(), followed, root)?;
@@ -384,7 +384,7 @@ pub(super) fn names_after(
     };
     match link.entry_id() {
         "Expr.alias" => {
-            let name = text(link, "name")?;
+            let name = string_argument(link, "name")?;
             Some(vec![name.to_owned(); before.map_or(1, <[String]>::len)])
         }
         "Expr.name.keep" => match root {
@@ -393,19 +393,19 @@ pub(super) fn names_after(
             Root::Unknown | Root::Absent => None,
         },
         "Expr.name.prefix" => {
-            let prefix = text(link, "prefix")?;
+            let prefix = string_argument(link, "prefix")?;
             each(&|name| Some(format!("{prefix}{name}")))
         }
         "Expr.name.suffix" => {
-            let suffix = text(link, "suffix")?;
+            let suffix = string_argument(link, "suffix")?;
             each(&|name| Some(format!("{name}{suffix}")))
         }
         "Expr.name.strip_prefix" => {
-            let prefix = text(link, "prefix")?;
+            let prefix = string_argument(link, "prefix")?;
             each(&|name| Some(name.strip_prefix(prefix).unwrap_or(name).to_owned()))
         }
         "Expr.name.strip_suffix" => {
-            let suffix = text(link, "suffix")?;
+            let suffix = string_argument(link, "suffix")?;
             each(&|name| Some(name.strip_suffix(suffix).unwrap_or(name).to_owned()))
         }
         "Expr.name.to_lowercase" => each(&|name| Some(name.to_lowercase())),
@@ -537,7 +537,7 @@ pub(super) fn start_name(
         // or leaves it as a call where it cannot, which depends on the values.
         "polars.datetime" => {
             let zoned = matches!(start.argument("time_zone"), Some(Value::TimeZone(Some(_))));
-            first_part_name(start, "year", &PARTS_OF_A_MOMENT, !zoned, reading)?
+            first_part_name(start, "year", &DATETIME_PARTS, !zoned, reading)?
         }
         "polars.duration" => first_part_name(start, "weeks", &PARTS_OF_A_LENGTH, true, reading)?,
         // A range is named as the first of the expressions it is given, which Python makes of
@@ -648,7 +648,7 @@ fn first_part_name(
         && all_parts_fold(start, parts, |call| {
             Ok(matches!(
                 call.argument("value"),
-                Some(Value::Integer(_) | Value::Float(_) | Value::Flag(Some(_)))
+                Some(Value::Integer(_) | Value::Float(_) | Value::Boolean(Some(_)))
             ) || is_a_number_of_a_dtype(call, reading.questions)?)
         })?
     {

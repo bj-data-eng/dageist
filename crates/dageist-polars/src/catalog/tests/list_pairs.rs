@@ -17,7 +17,7 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, NamedFrom, Series, co
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{expression_arg, flag, function, many, method, run, schema};
+use super::build::{boolean, expression_arg, function, many, method, run, schema};
 
 fn lists(name: &str, rows: &[Option<&[i64]>]) -> Series {
     let items: Vec<Option<Series>> = rows
@@ -79,7 +79,7 @@ fn rows(built: Expr) -> Rows {
         .collect()
 }
 
-fn whole(values: &[i64]) -> Option<Vec<Option<i64>>> {
+fn integer_values(values: &[i64]) -> Option<Vec<Option<i64>>> {
     Some(values.iter().copied().map(Some).collect())
 }
 
@@ -96,7 +96,7 @@ fn dtype(built: Expr) -> DataType {
     planned.get("out").expect("one column, out").clone()
 }
 
-fn list_of_whole() -> DataType {
+fn list_of_int64() -> DataType {
     DataType::List(Box::new(DataType::Int64))
 }
 
@@ -105,7 +105,12 @@ fn list_of_whole() -> DataType {
 fn set_union_gives_each_element_of_either_list_once() {
     assert_eq!(
         ask("Expr.list.set_union", "l", &other("m")),
-        vec![whole(&[1, 2, 3]), whole(&[3, 4]), None, None]
+        vec![
+            integer_values(&[1, 2, 3]),
+            integer_values(&[3, 4]),
+            None,
+            None
+        ]
     );
 }
 
@@ -114,7 +119,7 @@ fn set_union_gives_each_element_of_either_list_once() {
 fn set_difference_keeps_what_only_the_first_list_holds() {
     assert_eq!(
         ask("Expr.list.set_difference", "l", &other("m")),
-        vec![whole(&[1]), whole(&[]), None, None]
+        vec![integer_values(&[1]), integer_values(&[]), None, None]
     );
 }
 
@@ -123,7 +128,7 @@ fn set_difference_keeps_what_only_the_first_list_holds() {
 fn set_intersection_keeps_what_both_lists_hold() {
     assert_eq!(
         ask("Expr.list.set_intersection", "l", &other("m")),
-        vec![whole(&[2]), whole(&[3]), None, None]
+        vec![integer_values(&[2]), integer_values(&[3]), None, None]
     );
 }
 
@@ -132,7 +137,7 @@ fn set_intersection_keeps_what_both_lists_hold() {
 fn set_symmetric_difference_keeps_what_only_one_list_holds() {
     assert_eq!(
         ask("Expr.list.set_symmetric_difference", "l", &other("m")),
-        vec![whole(&[1, 3]), whole(&[4]), None, None]
+        vec![integer_values(&[1, 3]), integer_values(&[4]), None, None]
     );
 }
 
@@ -140,7 +145,7 @@ fn set_symmetric_difference_keeps_what_only_one_list_holds() {
 #[test]
 fn a_set_of_two_lists_is_a_list_of_the_receivers_dtype() {
     let built = expression("Expr.list.set_union", "l", &other("m")).expect("builds");
-    assert_eq!(dtype(built), list_of_whole());
+    assert_eq!(dtype(built), list_of_int64());
 }
 
 // pl.col("l").list.set_union(pl.lit([2, 9])) gives [[1, 2, 9], [3, 2, 9], None, [2, 9]]
@@ -157,7 +162,12 @@ fn a_set_meets_a_list_literal_beside_every_row() {
     let arguments = Arguments::new().with("other", expression_arg(typed));
     assert_eq!(
         ask("Expr.list.set_union", "l", &arguments),
-        vec![whole(&[1, 2, 9]), whole(&[3, 2, 9]), None, whole(&[2, 9])]
+        vec![
+            integer_values(&[1, 2, 9]),
+            integer_values(&[3, 2, 9]),
+            None,
+            integer_values(&[2, 9])
+        ]
     );
 }
 
@@ -167,7 +177,12 @@ fn concat_joins_the_lists_of_each_row() {
     let arguments = Arguments::new().with("other", many(vec![expression_arg(col("m"))]));
     assert_eq!(
         ask("Expr.list.concat", "l", &arguments),
-        vec![whole(&[1, 2, 2, 2, 3]), whole(&[3, 3, 4]), None, None]
+        vec![
+            integer_values(&[1, 2, 2, 2, 3]),
+            integer_values(&[3, 3, 4]),
+            None,
+            None
+        ]
     );
 }
 
@@ -177,7 +192,12 @@ fn concat_appends_a_value_to_each_list() {
     let arguments = Arguments::new().with("other", many(vec![expression_arg(col("n"))]));
     assert_eq!(
         ask("Expr.list.concat", "l", &arguments),
-        vec![whole(&[1, 2, 2, 10]), whole(&[3, 20]), None, whole(&[40])]
+        vec![
+            integer_values(&[1, 2, 2, 10]),
+            integer_values(&[3, 20]),
+            None,
+            integer_values(&[40])
+        ]
     );
 }
 
@@ -192,8 +212,8 @@ fn concat_joins_several_lists_in_the_order_given() {
     assert_eq!(
         ask("Expr.list.concat", "l", &arguments),
         vec![
-            whole(&[1, 2, 2, 2, 3, 10]),
-            whole(&[3, 3, 4, 20]),
+            integer_values(&[1, 2, 2, 2, 3, 10]),
+            integer_values(&[3, 3, 4, 20]),
             None,
             None
         ]
@@ -212,7 +232,12 @@ fn gather_takes_the_indices_each_row_names() {
     let arguments = Arguments::new().with("indices", expression_arg(col("i")));
     assert_eq!(
         ask("Expr.list.gather", "m", &arguments),
-        vec![whole(&[2]), whole(&[4, 3]), whole(&[5]), None]
+        vec![
+            integer_values(&[2]),
+            integer_values(&[4, 3]),
+            integer_values(&[5]),
+            None
+        ]
     );
 }
 
@@ -227,7 +252,12 @@ fn gather_takes_the_same_places_of_every_row_from_a_list_literal() {
     let arguments = Arguments::new().with("indices", expression_arg(typed));
     assert_eq!(
         ask("Expr.list.gather", "m", &arguments),
-        vec![whole(&[2]), whole(&[3]), whole(&[5]), None]
+        vec![
+            integer_values(&[2]),
+            integer_values(&[3]),
+            integer_values(&[5]),
+            None
+        ]
     );
 }
 
@@ -251,11 +281,11 @@ fn gather_refuses_an_index_out_of_bounds_of_a_list_where_it_is_not_told_otherwis
 fn gather_gives_a_null_for_an_index_out_of_bounds_where_it_is_told_to() {
     let arguments = Arguments::new()
         .with("indices", expression_arg(col("i")))
-        .with("null_on_oob", flag(true));
+        .with("null_on_oob", boolean(true));
     assert_eq!(
         ask("Expr.list.gather", "l", &arguments),
         vec![
-            whole(&[1]),
+            integer_values(&[1]),
             Some(vec![None, Some(3)]),
             None,
             Some(vec![None])

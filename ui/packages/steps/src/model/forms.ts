@@ -36,7 +36,7 @@ interface FormWords {
 }
 
 /** The dtype every dtype can be cast to. */
-const TEXT_DTYPE = 'String';
+const STRING_DTYPE = 'String';
 
 /** The words of the forms of a parameter of columns and dtypes. */
 const DTYPE_WORDS: Readonly<Record<Form, FormWords>> = {
@@ -94,7 +94,7 @@ function firstDtype(argument: ArgumentView | undefined): string | null {
  * first dtype the engine lists.
  */
 function fallbackDtype(listed: readonly string[]): string | null {
-  return listed.includes(TEXT_DTYPE) ? TEXT_DTYPE : (listed[0] ?? null);
+  return listed.includes(STRING_DTYPE) ? STRING_DTYPE : (listed[0] ?? null);
 }
 
 /**

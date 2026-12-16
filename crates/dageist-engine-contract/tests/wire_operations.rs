@@ -3,13 +3,13 @@
 use std::num::NonZeroU64;
 
 use dageist_engine_contract::polars::{
-    DateParts, DurationUse, MomentDtype, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
-    RangeRequest, TemporalConstant, TemporalRange, TimeParts,
+    DateParts, DurationUse, RangeAmbiguity, RangeBound, RangeClosed, RangeCount, RangeRequest,
+    TemporalConstant, TemporalDtype, TemporalRange, TimeParts,
 };
 use dageist_engine_contract::wire::{
     Capability, Epoch, HandleKind, ModelError, NativePath, OperationKind, WireEngineError,
-    WireHandle, WireInputs, WireMomentDtype, WireOperation, WirePreview, WireQuery,
-    WireQueryAnswer, WireRangeCount, WireRangeRequest, WireReply, WireResult,
+    WireHandle, WireInputs, WireOperation, WirePreview, WireQuery, WireQueryAnswer, WireRangeCount,
+    WireRangeRequest, WireReply, WireResult, WireTemporalDtype,
 };
 use dageist_engine_contract::{
     ColumnDescription, Dtype, EngineError, LiteralValue, PolarsPanic, Preview, TimeUnit,
@@ -46,7 +46,7 @@ fn every_operation_uses_a_closed_tag_and_preserves_its_fields() {
         json!({"open_parquet":{"directory":path}}),
         json!({"table_metadata":{"table":window}}),
         json!({"block":{"table":stored,"offset":42,"length":100,"columns":["y","x"]}}),
-        json!({"ask":{"read_date":{"text":"2026-03-12"}}}),
+        json!({"ask":{"read_date":{"date":"2026-03-12"}}}),
         json!("memory"),
     ];
     for expected in cases {
@@ -226,15 +226,19 @@ fn a_question_accepts_only_an_answer_of_its_own_type() {
     let questions = || {
         vec![
             WireQuery::ReadDate {
-                text: "2026-03-12".into(),
+                date: "2026-03-12".into(),
             },
-            WireQuery::CheckPattern { text: "(x)".into() },
-            WireQuery::CheckJsonPath { text: "$.a".into() },
-            WireQuery::PatternGroups { text: "(x)".into() },
+            WireQuery::CheckPattern {
+                pattern: "(x)".into(),
+            },
+            WireQuery::CheckJsonPath { path: "$.a".into() },
+            WireQuery::PatternGroups {
+                pattern: "(x)".into(),
+            },
             WireQuery::CheckDuration {
-                text: "3h".into(),
+                duration: "3h".into(),
                 using: DurationUse::Cut.into(),
-                on: WireMomentDtype::from(&MomentDtype::Datetime(
+                on: WireTemporalDtype::from(&TemporalDtype::Datetime(
                     TimeUnit::Milliseconds,
                     Some("UTC".into()),
                 )),
@@ -493,7 +497,9 @@ fn pure_reply_rejections_and_engine_faults_survive_their_operation_tags() {
             ))),
         ),
         (
-            WireQuery::CheckPattern { text: "[".into() },
+            WireQuery::CheckPattern {
+                pattern: "[".into(),
+            },
             WireQueryAnswer::CheckPattern(WireResult::Engine(WireEngineError::from_model(
                 &EngineError::cancelled("question"),
             ))),
@@ -734,7 +740,7 @@ fn one_of_each_operation() -> Vec<WireOperation> {
         json!({"open_parquet":{"directory":path}}),
         json!({"table_metadata":{"table":{"window":wire_handle("table")}}}),
         json!({"block":{"table":{"stored":wire_handle("parquet_table")},"offset":0,"length":1,"columns":[]}}),
-        json!({"ask":{"read_date":{"text":"2026-03-12"}}}),
+        json!({"ask":{"read_date":{"date":"2026-03-12"}}}),
         json!("memory"),
     ]
     .into_iter()

@@ -48,7 +48,7 @@ pub fn column_then(name: &str, then: Vec<Value>) -> Value {
 
 /// The expression argument `polars.lit(number)`, an integer literal without an explicit dtype.
 #[must_use]
-pub fn whole(number: i64) -> Value {
+pub fn integer_literal(number: i64) -> Value {
     chain(
         call("polars.lit", json!({ "value": { "integer": number } })),
         Vec::new(),
@@ -57,7 +57,7 @@ pub fn whole(number: i64) -> Value {
 
 /// The expression argument `polars.lit(number)`, a float literal without an explicit dtype.
 #[must_use]
-pub fn fraction(number: f64) -> Value {
+pub fn float_literal(number: f64) -> Value {
     chain(
         call("polars.lit", json!({ "value": { "float": number } })),
         Vec::new(),
@@ -66,17 +66,17 @@ pub fn fraction(number: f64) -> Value {
 
 /// The expression argument `polars.lit("text")`.
 #[must_use]
-pub fn text(text: &str) -> Value {
+pub fn string_literal(string: &str) -> Value {
     chain(
-        call("polars.lit", json!({ "value": { "string": text } })),
+        call("polars.lit", json!({ "value": { "string": string } })),
         Vec::new(),
     )
 }
 
 /// The argument that is the Boolean `flag`.
 #[must_use]
-pub fn flag(flag: bool) -> Value {
-    json!({ "flag": flag })
+pub fn boolean(boolean: bool) -> Value {
+    json!({ "boolean": boolean })
 }
 
 /// The argument that is the integer `number`, given to a parameter that takes no expression.
@@ -93,8 +93,8 @@ pub fn float(number: f64) -> Value {
 
 /// The argument that is the string `text`, given to a parameter that takes no expression.
 #[must_use]
-pub fn string(text: &str) -> Value {
-    json!({ "string": text })
+pub fn string(string: &str) -> Value {
+    json!({ "string": string })
 }
 
 /// The argument that is one word of a choice.
@@ -229,7 +229,7 @@ pub fn numbers_written(value: &Value) -> Vec<f64> {
     fn numbers(value: &Value, found: &mut Vec<f64>) {
         match value {
             Value::Number(number) => found.extend(number.as_f64()),
-            Value::String(text) => found.extend(text.trim().parse::<f64>().ok()),
+            Value::String(string) => found.extend(string.trim().parse::<f64>().ok()),
             Value::Array(items) => items.iter().for_each(|item| numbers(item, found)),
             Value::Object(map) => map.values().for_each(|item| numbers(item, found)),
             _ => {}
@@ -338,25 +338,26 @@ mod tests {
     use super::*;
 
     fn extended_by(count: &Value) -> String {
-        let step = json!({ "entry": "Expr.extend_constant", "arguments": { "value": whole(1), "n": count } });
+        let step = json!({ "entry": "Expr.extend_constant", "arguments": { "value": integer_literal(1), "n": count } });
         json!({ "version": 1, "steps": [{ "id": "s", "call": chain(column_call("a"), vec![step]) }] })
             .to_string()
     }
 
     #[test]
     fn the_counts_of_extension_come_inner_first_and_a_number_elsewhere_is_not_a_count() {
-        let inner = extended_by(&whole(3));
-        let inner_call = json!({ "entry": "Expr.extend_constant", "arguments": { "value": whole(1), "n": whole(3) } });
+        let inner = extended_by(&integer_literal(3));
+        let inner_call = json!({ "entry": "Expr.extend_constant", "arguments": { "value": integer_literal(1), "n": integer_literal(3) } });
         let outer = json!({ "entry": "Expr.extend_constant", "arguments": {
-            "value": whole(2), "n": chain(column_call("a"), vec![inner_call]) } });
+            "value": integer_literal(2), "n": chain(column_call("a"), vec![inner_call]) } });
         let text =
             json!({ "steps": [{ "call": chain(column_call("a"), vec![outer]) }] }).to_string();
         let counts = counts_of_extension(&text);
         assert_eq!(counts.len(), 2);
-        assert_eq!(counts[0], whole(3));
-        assert_ne!(counts[1], whole(3));
-        assert_eq!(counts_of_extension(&inner), vec![whole(3)]);
-        let elsewhere = json!({ "entry": "Expr.shift", "arguments": { "n": whole(9_000_000) } });
+        assert_eq!(counts[0], integer_literal(3));
+        assert_ne!(counts[1], integer_literal(3));
+        assert_eq!(counts_of_extension(&inner), vec![integer_literal(3)]);
+        let elsewhere =
+            json!({ "entry": "Expr.shift", "arguments": { "n": integer_literal(9_000_000) } });
         let text =
             json!({ "steps": [{ "call": chain(column_call("a"), vec![elsewhere]) }] }).to_string();
         assert!(counts_of_extension(&text).is_empty());
@@ -378,7 +379,7 @@ mod tests {
 
     #[test]
     fn a_count_of_literals_columns_and_casts_is_worth_the_same_wherever_it_stands() {
-        assert!(is_worth_the_same_wherever_it_stands(&whole(5)));
+        assert!(is_worth_the_same_wherever_it_stands(&integer_literal(5)));
         assert!(is_worth_the_same_wherever_it_stands(&column("a")));
         assert!(is_worth_the_same_wherever_it_stands(&then(
             column("a"),
@@ -394,12 +395,12 @@ mod tests {
 
     #[test]
     fn what_a_count_writes_is_read_without_polars_only_where_it_calls_a_literal_alone() {
-        assert!(calls_only_literals(&whole(5)));
+        assert!(calls_only_literals(&integer_literal(5)));
         assert!(calls_only_literals(&integer(5)));
-        assert!(calls_only_literals(&fraction(1e19)));
+        assert!(calls_only_literals(&float_literal(1e19)));
         assert!(!calls_only_literals(&column("a")));
         assert!(!calls_only_literals(&then(
-            whole(5),
+            integer_literal(5),
             [call("Expr.cast", json!({ "dtype": dtype("Int64") }))]
         )));
         assert_eq!(
@@ -407,6 +408,6 @@ mod tests {
             vec![4_294_967_295.0]
         );
         assert_eq!(numbers_written(&string("many")), Vec::<f64>::new());
-        assert_eq!(numbers_written(&whole(70_001)), vec![70_001.0]);
+        assert_eq!(numbers_written(&integer_literal(70_001)), vec![70_001.0]);
     }
 }

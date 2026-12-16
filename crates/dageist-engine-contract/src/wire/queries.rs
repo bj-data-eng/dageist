@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::polars::{
-    DateParts, DurationUse, MomentDtype, PolarsQuestions, RangeAmbiguity, RangeBound, RangeClosed,
-    RangeCount, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
+    DateParts, DurationUse, PolarsQuestions, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
+    RangeRequest, TemporalConstant, TemporalDtype, TemporalRange, TimeParts,
 };
 use crate::{RequestContext, TimeZonePolicy};
 
@@ -36,31 +36,31 @@ pub enum WireQuery {
     /// Parses a date into its canonical display string.
     ReadDate {
         /// The authored date.
-        text: String,
+        date: String,
     },
     /// Checks whether a regular expression is accepted.
     CheckPattern {
         /// The authored pattern.
-        text: String,
+        pattern: String,
     },
     /// Checks whether a JSONPath string is parsed by the engine.
     CheckJsonPath {
         /// The authored path.
-        text: String,
+        path: String,
     },
     /// Reads capture group names in schema order.
     PatternGroups {
         /// The authored pattern.
-        text: String,
+        pattern: String,
     },
     /// Checks the duration as used by an operation and receiver.
     CheckDuration {
         /// The authored duration.
-        text: String,
+        duration: String,
         /// The use of the duration.
         using: WireDurationUse,
         /// The receiver at the call site.
-        on: WireMomentDtype,
+        on: WireTemporalDtype,
     },
     /// Counts a range where its input determines the count.
     RangeCount(WireRangeRequest),
@@ -127,33 +127,35 @@ impl WireQuery {
                     |error| Ok(WireLiteralError::from_model(&error)),
                 )?)
             }
-            Self::ReadDate { text } => WireQueryAnswer::ReadDate(WireResult::from_query(
-                questions.read_date(context, &text),
+            Self::ReadDate { date } => WireQueryAnswer::ReadDate(WireResult::from_query(
+                questions.read_date(context, &date),
                 Ok,
                 |error| Ok(WireDateReadError::from_model(&error)),
             )?),
-            Self::CheckPattern { text } => WireQueryAnswer::CheckPattern(WireResult::from_query(
-                questions.check_pattern(context, &text),
+            Self::CheckPattern { pattern } => WireQueryAnswer::CheckPattern(
+                WireResult::from_query(questions.check_pattern(context, &pattern), Ok, |error| {
+                    Ok(WirePatternError::from_model(&error))
+                })?,
+            ),
+            Self::CheckJsonPath { path } => WireQueryAnswer::CheckJsonPath(WireResult::from_query(
+                questions.check_json_path(context, &path),
                 Ok,
                 |error| Ok(WirePatternError::from_model(&error)),
             )?),
-            Self::CheckJsonPath { text } => WireQueryAnswer::CheckJsonPath(WireResult::from_query(
-                questions.check_json_path(context, &text),
+            Self::PatternGroups { pattern } => WireQueryAnswer::PatternGroups(
+                WireResult::from_query(questions.pattern_groups(context, &pattern), Ok, |error| {
+                    Ok(WirePatternError::from_model(&error))
+                })?,
+            ),
+            Self::CheckDuration {
+                duration,
+                using,
+                on,
+            } => WireQueryAnswer::CheckDuration(WireResult::from_query(
+                questions.check_duration(context, &duration, using.into(), &on.into()),
                 Ok,
-                |error| Ok(WirePatternError::from_model(&error)),
+                |error| Ok(WireDurationError::from_model(&error)),
             )?),
-            Self::PatternGroups { text } => WireQueryAnswer::PatternGroups(WireResult::from_query(
-                questions.pattern_groups(context, &text),
-                Ok,
-                |error| Ok(WirePatternError::from_model(&error)),
-            )?),
-            Self::CheckDuration { text, using, on } => {
-                WireQueryAnswer::CheckDuration(WireResult::from_query(
-                    questions.check_duration(context, &text, using.into(), &on.into()),
-                    Ok,
-                    |error| Ok(WireDurationError::from_model(&error)),
-                )?)
-            }
             Self::RangeCount(request) => WireQueryAnswer::RangeCount(WireResult::from_query(
                 questions.range_count(context, &request.into_model()?),
                 |count| Ok(count.into()),
@@ -276,7 +278,7 @@ impl From<WireDurationUse> for DurationUse {
 /// The receiver a duration is checked against.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum WireMomentDtype {
+pub enum WireTemporalDtype {
     /// A `Date`.
     Date,
     /// A `Datetime` with its time unit and observed optional time zone spelling.
@@ -293,27 +295,27 @@ pub enum WireMomentDtype {
     Unknown,
 }
 
-impl From<&MomentDtype> for WireMomentDtype {
-    fn from(moment: &MomentDtype) -> Self {
-        match moment {
-            MomentDtype::Date => Self::Date,
-            MomentDtype::Datetime(unit, zone) => Self::Datetime {
+impl From<&TemporalDtype> for WireTemporalDtype {
+    fn from(temporal: &TemporalDtype) -> Self {
+        match temporal {
+            TemporalDtype::Date => Self::Date,
+            TemporalDtype::Datetime(unit, zone) => Self::Datetime {
                 unit: (*unit).into(),
                 zone: zone.clone(),
             },
-            MomentDtype::Counted => Self::Counted,
-            MomentDtype::Unknown => Self::Unknown,
+            TemporalDtype::Counted => Self::Counted,
+            TemporalDtype::Unknown => Self::Unknown,
         }
     }
 }
 
-impl From<WireMomentDtype> for MomentDtype {
-    fn from(moment: WireMomentDtype) -> Self {
-        match moment {
-            WireMomentDtype::Date => Self::Date,
-            WireMomentDtype::Datetime { unit, zone } => Self::Datetime(unit.into(), zone),
-            WireMomentDtype::Counted => Self::Counted,
-            WireMomentDtype::Unknown => Self::Unknown,
+impl From<WireTemporalDtype> for TemporalDtype {
+    fn from(temporal: WireTemporalDtype) -> Self {
+        match temporal {
+            WireTemporalDtype::Date => Self::Date,
+            WireTemporalDtype::Datetime { unit, zone } => Self::Datetime(unit.into(), zone),
+            WireTemporalDtype::Counted => Self::Counted,
+            WireTemporalDtype::Unknown => Self::Unknown,
         }
     }
 }

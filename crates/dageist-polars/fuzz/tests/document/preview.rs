@@ -8,8 +8,8 @@ use serde_json::json;
 
 use crate::documents::{documents, inputs, storyboard_text};
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, many, named, step,
-    whole, working_rows,
+    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
+    many, named, step, working_rows,
 };
 
 fn preview_through(text: &str, id: &str, limit: usize) -> Result<Preview, RowsError> {
@@ -63,14 +63,14 @@ fn gaps() -> String {
                             "Expr.sub",
                             json!({ "other": field_then(
                                 "timestamp",
-                                vec![call("Expr.shift", json!({ "n": whole(1) }))],
+                                vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
                             ) }),
                         )],
                     ),
                 ),
                 (
                     "slow",
-                    field_then("row_days", vec![call("Expr.gt", json!({ "other": whole(1) }))]),
+                    field_then("row_days", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))]),
                 ),
             ]) }),
         ),

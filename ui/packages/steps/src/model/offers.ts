@@ -329,7 +329,7 @@ export function chosenOptions(entry: EntryView, given: readonly GivenView[]): Ch
   return entry.parameters.flatMap((parameter) => {
     const held = given.find((candidate) => candidate.parameter === parameter.name)?.value;
     if (held === undefined) return [];
-    if (parameter.kind.kind === 'flag' && held.kind === 'flag' && held.value !== null) {
+    if (parameter.kind.kind === 'boolean' && held.kind === 'boolean' && held.value !== null) {
       return [{ parameter: parameter.name, word: String(held.value) }];
     }
     if (parameter.kind.kind === 'choice' && held.kind === 'choice') {

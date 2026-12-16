@@ -7,7 +7,7 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{expression_arg, flag, function, many, names, run, text};
+use super::build::{boolean, expression_arg, function, many, names, run, string};
 
 /// Four rows, with a null in the rows each column lacks a value:
 ///
@@ -36,7 +36,7 @@ fn selected(arguments: &Arguments, id: &str) -> DataFrame {
     run(table().lazy().select([built.alias("out")]))
 }
 
-fn whole(arguments: &Arguments, id: &str) -> Vec<Option<i64>> {
+fn integer_values(arguments: &Arguments, id: &str) -> Vec<Option<i64>> {
     selected(arguments, id)
         .column("out")
         .unwrap()
@@ -56,7 +56,7 @@ fn floats(arguments: &Arguments, id: &str) -> Vec<Option<f64>> {
         .collect()
 }
 
-fn flags(arguments: &Arguments, id: &str) -> Vec<Option<bool>> {
+fn booleans(arguments: &Arguments, id: &str) -> Vec<Option<bool>> {
     selected(arguments, id)
         .column("out")
         .unwrap()
@@ -66,7 +66,7 @@ fn flags(arguments: &Arguments, id: &str) -> Vec<Option<bool>> {
         .collect()
 }
 
-fn texts(arguments: &Arguments, id: &str) -> Vec<Option<String>> {
+fn strings(arguments: &Arguments, id: &str) -> Vec<Option<String>> {
     selected(arguments, id)
         .column("out")
         .unwrap()
@@ -114,11 +114,11 @@ fn first_and_more(first: Expr, more: Vec<Expr>) -> Arguments {
 fn all_and_any_read_a_null_as_unknown() {
     let arguments = starred(&["p", "q"]);
     assert_eq!(
-        flags(&arguments, "polars.all_horizontal"),
+        booleans(&arguments, "polars.all_horizontal"),
         [Some(true), Some(false), Some(false), None]
     );
     assert_eq!(
-        flags(&arguments, "polars.any_horizontal"),
+        booleans(&arguments, "polars.any_horizontal"),
         [Some(true), Some(true), None, Some(true)]
     );
 }
@@ -129,7 +129,7 @@ fn all_and_any_read_a_null_as_unknown() {
 fn all_of_one_expression_is_that_expression() {
     let arguments = starred_of(vec![col("a").gt(lit(1))]);
     assert_eq!(
-        flags(&arguments, "polars.all_horizontal"),
+        booleans(&arguments, "polars.all_horizontal"),
         [Some(false), None, Some(true), Some(true)]
     );
 }
@@ -140,11 +140,11 @@ fn all_of_one_expression_is_that_expression() {
 fn min_and_max_skip_a_null() {
     let arguments = starred(&["a", "b"]);
     assert_eq!(
-        whole(&arguments, "polars.min_horizontal"),
+        integer_values(&arguments, "polars.min_horizontal"),
         [Some(1), Some(20), Some(3), Some(4)]
     );
     assert_eq!(
-        whole(&arguments, "polars.max_horizontal"),
+        integer_values(&arguments, "polars.max_horizontal"),
         [Some(10), Some(20), Some(3), Some(40)]
     );
 }
@@ -166,17 +166,17 @@ fn min_of_an_integer_and_a_float_is_a_float() {
 fn sum_skips_a_null_unless_it_is_told_not_to() {
     let arguments = starred(&["a", "b"]);
     assert_eq!(
-        whole(&arguments, "polars.sum_horizontal"),
+        integer_values(&arguments, "polars.sum_horizontal"),
         [Some(11), Some(20), Some(3), Some(44)]
     );
-    let strict = starred(&["a", "b"]).with("ignore_nulls", flag(false));
+    let strict = starred(&["a", "b"]).with("ignore_nulls", boolean(false));
     assert_eq!(
-        whole(&strict, "polars.sum_horizontal"),
+        integer_values(&strict, "polars.sum_horizontal"),
         [Some(11), None, None, Some(44)]
     );
     let of_one = starred(&["a"]);
     assert_eq!(
-        whole(&of_one, "polars.sum_horizontal"),
+        integer_values(&of_one, "polars.sum_horizontal"),
         [Some(1), Some(0), Some(3), Some(4)]
     );
 }
@@ -202,7 +202,7 @@ fn mean_is_over_the_values_a_row_has_unless_a_null_is_not_skipped() {
         floats(&arguments, "polars.mean_horizontal"),
         [Some(5.5), Some(20.0), Some(3.0), Some(22.0)]
     );
-    let strict = starred(&["a", "b"]).with("ignore_nulls", flag(false));
+    let strict = starred(&["a", "b"]).with("ignore_nulls", boolean(false));
     assert_eq!(
         floats(&strict, "polars.mean_horizontal"),
         [Some(5.5), None, None, Some(22.0)]
@@ -217,7 +217,7 @@ fn a_call_of_three_expressions_meets_all_of_them() {
     let mean = floats(&arguments, "polars.mean_horizontal");
     assert!((mean[0].unwrap() - 11.5 / 3.0).abs() < 1e-12);
     assert_eq!(mean[2], Some(3.0));
-    let strict = starred(&["a", "b", "f"]).with("ignore_nulls", flag(false));
+    let strict = starred(&["a", "b", "f"]).with("ignore_nulls", boolean(false));
     assert_eq!(
         floats(&strict, "polars.sum_horizontal"),
         [Some(11.5), None, None, Some(45.5)]
@@ -231,12 +231,12 @@ fn a_call_of_three_expressions_meets_all_of_them() {
 fn coalesce_gives_the_first_value_that_is_not_null_in_the_order_written() {
     let a_then_b = first_and_more(col("a"), vec![col("b")]);
     assert_eq!(
-        whole(&a_then_b, "polars.coalesce"),
+        integer_values(&a_then_b, "polars.coalesce"),
         [Some(1), Some(20), Some(3), Some(4)]
     );
     let b_then_a = first_and_more(col("b"), vec![col("a")]);
     assert_eq!(
-        whole(&b_then_a, "polars.coalesce"),
+        integer_values(&b_then_a, "polars.coalesce"),
         [Some(10), Some(20), Some(3), Some(40)]
     );
 }
@@ -258,12 +258,12 @@ fn coalesce_meets_its_values_in_one_dtype_and_ends_on_a_literal() {
 fn concat_str_joins_the_strings_and_gives_null_where_one_is() {
     let arguments = first_and_more(col("s"), vec![col("t")]);
     assert_eq!(
-        texts(&arguments, "polars.concat_str"),
+        strings(&arguments, "polars.concat_str"),
         [Some("x1".to_owned()), None, None, Some("z4".to_owned())]
     );
-    let separated = first_and_more(col("s"), vec![col("t")]).with("separator", text(", "));
+    let separated = first_and_more(col("s"), vec![col("t")]).with("separator", string(", "));
     assert_eq!(
-        texts(&separated, "polars.concat_str"),
+        strings(&separated, "polars.concat_str"),
         [Some("x, 1".to_owned()), None, None, Some("z, 4".to_owned())]
     );
 }
@@ -273,10 +273,10 @@ fn concat_str_joins_the_strings_and_gives_null_where_one_is() {
 #[test]
 fn concat_str_can_leave_a_null_out() {
     let arguments = first_and_more(col("s"), vec![col("t")])
-        .with("separator", text("-"))
-        .with("ignore_nulls", flag(true));
+        .with("separator", string("-"))
+        .with("ignore_nulls", boolean(true));
     assert_eq!(
-        texts(&arguments, "polars.concat_str"),
+        strings(&arguments, "polars.concat_str"),
         [
             Some("x-1".to_owned()),
             Some("y".to_owned()),
@@ -291,7 +291,7 @@ fn concat_str_can_leave_a_null_out() {
 fn concat_str_casts_a_number_to_a_string() {
     let arguments = first_and_more(col("a"), vec![col("s")]);
     assert_eq!(
-        texts(&arguments, "polars.concat_str"),
+        strings(&arguments, "polars.concat_str"),
         [Some("1x".to_owned()), None, None, Some("4z".to_owned())]
     );
 }
@@ -399,7 +399,7 @@ fn coalesce_and_concat_str_require_their_first_expression() {
     let argument: Argument = expression_arg(col("s"));
     let alone = Arguments::new().with("exprs", argument);
     assert_eq!(
-        texts(&alone, "polars.concat_str"),
+        strings(&alone, "polars.concat_str"),
         [
             Some("x".to_owned()),
             Some("y".to_owned()),
@@ -415,7 +415,7 @@ fn coalesce_and_concat_str_require_their_first_expression() {
 fn coalesce_is_refused_when_it_is_told_to_be_eager() {
     let lazy = first_and_more(col("a"), vec![col("b")]);
     assert!(function("polars.coalesce", &lazy).is_ok());
-    let eager = lazy.with("eager", flag(true));
+    let eager = lazy.with("eager", boolean(true));
     let refused = function("polars.coalesce", &eager).expect_err("an eager coalesce is refused");
     assert!(
         refused

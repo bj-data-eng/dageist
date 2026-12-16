@@ -5,8 +5,8 @@
 //! engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, many, schema, step,
-    whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
+    many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
@@ -16,7 +16,7 @@ use dageist_engine_contract::{
 };
 use serde_json::{Value, json};
 
-fn moment(unit: TimeUnit) -> Dtype {
+fn datetime(unit: TimeUnit) -> Dtype {
     Dtype::Datetime(unit, None)
 }
 
@@ -33,24 +33,24 @@ fn source() -> Schema {
         ("r4", Dtype::Array(Box::new(Dtype::Int64), 4)),
         (
             "l_ms",
-            Dtype::List(Box::new(moment(TimeUnit::Milliseconds))),
+            Dtype::List(Box::new(datetime(TimeUnit::Milliseconds))),
         ),
         (
             "l_us",
-            Dtype::List(Box::new(moment(TimeUnit::Microseconds))),
+            Dtype::List(Box::new(datetime(TimeUnit::Microseconds))),
         ),
         ("l_date", Dtype::List(Box::new(Dtype::Date))),
         (
             "m_ms",
-            Dtype::Array(Box::new(moment(TimeUnit::Milliseconds)), 2),
+            Dtype::Array(Box::new(datetime(TimeUnit::Milliseconds)), 2),
         ),
         (
             "m_us",
-            Dtype::Array(Box::new(moment(TimeUnit::Microseconds)), 2),
+            Dtype::Array(Box::new(datetime(TimeUnit::Microseconds)), 2),
         ),
         (
             "m_us3",
-            Dtype::Array(Box::new(moment(TimeUnit::Microseconds)), 3),
+            Dtype::Array(Box::new(datetime(TimeUnit::Microseconds)), 3),
         ),
         (
             "s",
@@ -179,7 +179,7 @@ fn the_indices_where_a_condition_holds_are_a_count_of_the_index_dtype() {
 
     let two = selecting(
         "polars.arg_where",
-        json!({ "condition": field_then("f", vec![call("Expr.head", json!({ "n": whole(2) }))]) }),
+        json!({ "condition": field_then("f", vec![call("Expr.head", json!({ "n": integer_literal(2) }))]) }),
     );
     assert_eq!(two.refusal(), None);
     assert_eq!(item(&two, 0).count(), Some(Count::AtMost(2)));
@@ -203,7 +203,7 @@ fn an_index_of_the_rows_is_a_value_for_each_row_whatever_the_keys_are() {
         "polars.arg_sort_by",
         first_and_more(vec![field_then(
             "a",
-            vec![call("Expr.head", json!({ "n": whole(2) }))],
+            vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         )]),
     );
     assert!(counted.refusal().is_some());
@@ -280,9 +280,9 @@ fn a_list_gathered_has_the_supertype_of_its_expressions_as_its_inner_dtype() {
             Shape::Many
         )
     );
-    let moments = gathering("polars.concat_list", &["t_ms", "t_us"]);
+    let datetimes = gathering("polars.concat_list", &["t_ms", "t_us"]);
     assert_eq!(
-        dtype_given(&moments),
+        dtype_given(&datetimes),
         Some(Dtype::List(Box::new(Dtype::Datetime(
             TimeUnit::Milliseconds,
             None
@@ -339,14 +339,14 @@ fn an_array_is_gathered_of_one_unit_at_every_depth() {
     assert_eq!(same.refusal(), None);
     assert_eq!(
         dtype_given(&same),
-        Some(Dtype::Array(Box::new(moment(TimeUnit::Milliseconds)), 4))
+        Some(Dtype::Array(Box::new(datetime(TimeUnit::Milliseconds)), 4))
     );
     let lists = gathering("polars.concat_arr", &["l_ms", "l_ms"]);
     assert_eq!(lists.refusal(), None);
     assert_eq!(
         dtype_given(&lists),
         Some(Dtype::Array(
-            Box::new(Dtype::List(Box::new(moment(TimeUnit::Milliseconds)))),
+            Box::new(Dtype::List(Box::new(datetime(TimeUnit::Milliseconds)))),
             2
         ))
     );
@@ -354,7 +354,7 @@ fn an_array_is_gathered_of_one_unit_at_every_depth() {
     assert_eq!(beside.refusal(), None);
     assert_eq!(
         dtype_given(&beside),
-        Some(Dtype::Array(Box::new(moment(TimeUnit::Milliseconds)), 3))
+        Some(Dtype::Array(Box::new(datetime(TimeUnit::Milliseconds)), 3))
     );
 }
 
@@ -364,7 +364,7 @@ fn a_list_gathers_the_coarser_unit_of_the_datetimes_inside_what_it_gathers() {
     // one in microseconds is `List(Datetime("ms"))`, of arrays of them
     // `List(Array(Datetime("ms"), 2))`, of a list of dates beside a list of `Datetime` values
     // `List(Datetime("ms"))`.
-    let ms = || Dtype::List(Box::new(moment(TimeUnit::Milliseconds)));
+    let ms = || Dtype::List(Box::new(datetime(TimeUnit::Milliseconds)));
     for columns in [
         vec!["l_ms", "l_us"],
         vec!["l_us", "l_ms"],
@@ -378,7 +378,7 @@ fn a_list_gathers_the_coarser_unit_of_the_datetimes_inside_what_it_gathers() {
     assert_eq!(
         dtype_given(&arrays),
         Some(Dtype::List(Box::new(Dtype::Array(
-            Box::new(moment(TimeUnit::Milliseconds)),
+            Box::new(datetime(TimeUnit::Milliseconds)),
             2
         ))))
     );
@@ -533,7 +533,7 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
     let taken = || {
         field_then(
             "a",
-            vec![sum(), call("Expr.head", json!({ "n": whole(1) }))],
+            vec![sum(), call("Expr.head", json!({ "n": integer_literal(1) }))],
         )
     };
     let whole_group = || field_then("a", vec![sum()]);
@@ -584,7 +584,7 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
             "a",
             vec![
                 call("Expr.first", json!({})),
-                call("Expr.head", json!({ "n": whole(1) })),
+                call("Expr.head", json!({ "n": integer_literal(1) })),
             ],
         )
     };

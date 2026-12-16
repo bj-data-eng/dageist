@@ -189,7 +189,7 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
         Kind::Value(ValueType::String | ValueType::Any | ValueType::AnyOrList) => doc::string("a"),
         Kind::Value(ValueType::Date) => doc::string("2020-01-01"),
         Kind::Choice(words) => doc::choice(words.first().ok_or("a choice of no word")?),
-        Kind::Flag => doc::flag(true),
+        Kind::Boolean => doc::boolean(true),
         Kind::Pattern => doc::pattern("a"),
         Kind::Duration => serde_json::json!({ "duration": "1d" }),
         Kind::TimeZone => serde_json::json!({ "time_zone": "UTC" }),
@@ -219,7 +219,7 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
 /// Whether `param` of `entry` is a list of strings that a `str` method matches many of at once: the
 /// patterns, and what `replace_many` replaces them by, which are one list for the whole column and
 /// not a string for each row.
-fn takes_a_list_of_texts(entry: &Entry, param: &Parameter) -> bool {
+fn takes_a_list_of_strings(entry: &Entry, param: &Parameter) -> bool {
     matches!(
         (entry.id().as_str(), param.name()),
         (
@@ -248,8 +248,8 @@ pub fn filler_of(
         && !param.role().is_a_count()
         && param.name() != "offset"
         && param.role() != Role::Share;
-    if takes_a_list_of_texts(entry, param) {
-        let one = Listed::of(vec![Written::Text("a".to_owned())]).expression(None);
+    if takes_a_list_of_strings(entry, param) {
+        let one = Listed::of(vec![Written::String("a".to_owned())]).expression(None);
         return Ok(one);
     }
     if !nested_value {
@@ -322,7 +322,7 @@ pub fn method_given(
 ) -> Result<Value, String> {
     // A string padded to millions of characters for each row takes Polars longer than a cell may.
     if param.role() == Role::Length
-        && param.entry.family() == dageist_catalog::Family::Text
+        && param.entry.family() == dageist_catalog::Family::Strings
         && literal.written().is_at_least(f64::from(1_u32 << 24))
     {
         return Err("Polars never ends: it pads a text to the length it is given".to_owned());
@@ -352,8 +352,8 @@ pub fn method_given(
 pub fn companion(column: Option<&Column>) -> Written {
     use polars::prelude::DataType;
     match column.map(|column| &column.dtype) {
-        Some(DataType::Boolean) => Written::Flag(true),
-        Some(DataType::String) => Written::Text("1".to_owned()),
+        Some(DataType::Boolean) => Written::Boolean(true),
+        Some(DataType::String) => Written::String("1".to_owned()),
         Some(DataType::Float16 | DataType::Float32 | DataType::Float64) => Written::Float(1.0),
         _ => Written::Integer(1),
     }
@@ -687,9 +687,9 @@ fn option_values(parameter: &Parameter) -> Vec<(String, Value, Option<usize>)> {
             .collect()
     };
     let fixed = match parameter.kind() {
-        Kind::Flag => vec![
-            ("true".to_owned(), doc::flag(true)),
-            ("false".to_owned(), doc::flag(false)),
+        Kind::Boolean => vec![
+            ("true".to_owned(), doc::boolean(true)),
+            ("false".to_owned(), doc::boolean(false)),
         ],
         Kind::Choice(words) => words
             .iter()

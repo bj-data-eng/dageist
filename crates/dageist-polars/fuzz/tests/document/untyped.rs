@@ -12,7 +12,8 @@ use polars::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, many, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
+    many, step,
 };
 
 fn source() -> DataFrame {
@@ -26,7 +27,7 @@ fn source() -> DataFrame {
     .expect("the table")
 }
 
-fn fraction(number: f64) -> Value {
+fn float_literal(number: f64) -> Value {
     chain(
         call("polars.lit", json!({ "value": { "float": number } })),
         vec![],
@@ -96,22 +97,22 @@ fn a_number_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
     // behind it does.
     let cases = [
         (
-            on_a_column("u8", sub(whole(1))),
+            on_a_column("u8", sub(integer_literal(1))),
             col("u8") - lit(1),
             Representative::UInt8,
         ),
         (
-            on_a_column("f32", sub(whole(1))),
+            on_a_column("f32", sub(integer_literal(1))),
             col("f32") - lit(1),
             Representative::Float32,
         ),
         (
-            on_a_column("i8", sub(whole(1))),
+            on_a_column("i8", sub(integer_literal(1))),
             col("i8") - lit(1),
             Representative::Int8,
         ),
         (
-            on_a_column("a", sub(whole(1))),
+            on_a_column("a", sub(integer_literal(1))),
             col("a") - lit(1),
             Representative::Int64,
         ),
@@ -124,12 +125,12 @@ fn a_number_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
             Representative::UInt8,
         ),
         (
-            on_a_column("u8", sub(fraction(1.5))),
+            on_a_column("u8", sub(float_literal(1.5))),
             col("u8") - lit(1.5),
             Representative::Float64,
         ),
         (
-            on_a_column("f32", sub(fraction(1.5))),
+            on_a_column("f32", sub(float_literal(1.5))),
             col("f32") - lit(1.5),
             Representative::Float32,
         ),
@@ -142,7 +143,10 @@ fn a_number_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
             Representative::Float64,
         ),
         (
-            on_a_column("u8", call("Expr.shift", json!({ "fill_value": whole(1) }))),
+            on_a_column(
+                "u8",
+                call("Expr.shift", json!({ "fill_value": integer_literal(1) })),
+            ),
             col("u8").shift_and_fill(lit(1), lit(1)),
             Representative::UInt8,
         ),
@@ -248,11 +252,16 @@ fn walked_in(entry: &str, parameter: &str, item: Value) -> Option<Representative
 }
 
 #[test]
-fn an_integer_raised_to_a_fraction_is_not_known_where_it_ends_or_is_a_key_and_a_float_it_fits_is() {
+fn an_integer_raised_to_a_float_is_not_known_where_it_ends_or_is_a_key_and_a_float_it_fits_is() {
     // Polars gives `i8 ** 1.5` the unresolved dtype of the number, which a select resolves to a
     // `Float64` where it ends and a sort key or a join's key does not: it refuses them for it.
     // The walk says none of them, for a call after it or an operand that meets it adapts it.
-    let power = || on_a_column("i8", call("Expr.pow", json!({ "exponent": fraction(1.5) })));
+    let power = || {
+        on_a_column(
+            "i8",
+            call("Expr.pow", json!({ "exponent": float_literal(1.5) })),
+        )
+    };
     assert_eq!(
         polars(col("i8").pow(lit(1.5))),
         Some(Representative::Float64)
@@ -262,7 +271,7 @@ fn an_integer_raised_to_a_fraction_is_not_known_where_it_ends_or_is_a_key_and_a_
     // A float it fits is no unresolved number: `f32 ** 1.5` is a `Float32` everywhere.
     let float = on_a_column(
         "f32",
-        call("Expr.pow", json!({ "exponent": fraction(1.5) })),
+        call("Expr.pow", json!({ "exponent": float_literal(1.5) })),
     );
     assert_eq!(
         walked_in("LazyFrame.sort", "by", float),
@@ -271,13 +280,13 @@ fn an_integer_raised_to_a_fraction_is_not_known_where_it_ends_or_is_a_key_and_a_
 }
 
 #[test]
-fn an_integer_raised_to_a_fraction_adapts_to_what_it_meets_and_is_not_said_to_be_a_float64() {
+fn an_integer_raised_to_a_float_adapts_to_what_it_meets_and_is_not_said_to_be_a_float64() {
     // The unresolved float that `i8 ** 1.5` is adapts to the operand it meets as the number does:
     // `f32 / (i8 ** 1.5)` is a `Float32`, so the dtype of the power is not a `Float64` the walk
     // may say, and it says none.
     let power = field_then(
         "i8",
-        vec![call("Expr.pow", json!({ "exponent": fraction(1.5) }))],
+        vec![call("Expr.pow", json!({ "exponent": float_literal(1.5) }))],
     );
     let item = on_a_column("f32", call("Expr.truediv", json!({ "other": power })));
     let expression = col("f32").true_div(col("i8").pow(lit(1.5)));
@@ -313,11 +322,11 @@ fn a_boolean_floor_divided_by_a_float_is_refused_as_polars_refuses_it() {
     };
     let runs = |expression: Expr| source().lazy().select([expression]).collect().is_ok();
     assert!(!runs(col("f").floor_div(lit(1.5))));
-    assert!(refused("Expr.floordiv", fraction(1.5)));
+    assert!(refused("Expr.floordiv", float_literal(1.5)));
     assert!(runs(col("f").floor_div(lit(1))));
-    assert!(!refused("Expr.floordiv", whole(1)));
+    assert!(!refused("Expr.floordiv", integer_literal(1)));
     assert!(runs(col("f") * lit(1.5)));
-    assert!(!refused("Expr.mul", fraction(1.5)));
+    assert!(!refused("Expr.mul", float_literal(1.5)));
 }
 
 #[test]
@@ -326,27 +335,27 @@ fn a_comparison_with_a_number_is_a_boolean_whatever_dtype_the_number_takes() {
     // beside a column the number fits and beside one it does not.
     let cases = [
         (
-            on_a_column("a", compare("Expr.gt", whole(1))),
+            on_a_column("a", compare("Expr.gt", integer_literal(1))),
             col("a").gt(lit(1)),
         ),
         (
-            on_a_column("u8", compare("Expr.gt", whole(300))),
+            on_a_column("u8", compare("Expr.gt", integer_literal(300))),
             col("u8").gt(lit(300)),
         ),
         (
-            on_a_column("u8", compare("Expr.lt", fraction(1.5))),
+            on_a_column("u8", compare("Expr.lt", float_literal(1.5))),
             col("u8").lt(lit(1.5)),
         ),
         (
-            on_a_column("f32", compare("Expr.ge", whole(1))),
+            on_a_column("f32", compare("Expr.ge", integer_literal(1))),
             col("f32").gt_eq(lit(1)),
         ),
         (
-            on_a_column("i8", compare("Expr.eq", whole(1000))),
+            on_a_column("i8", compare("Expr.eq", integer_literal(1000))),
             col("i8").eq(lit(1000)),
         ),
         (
-            on_a_column("f", compare("Expr.ne", whole(1))),
+            on_a_column("f", compare("Expr.ne", integer_literal(1))),
             col("f").neq(lit(1)),
         ),
         (
@@ -369,17 +378,17 @@ fn an_integer_that_does_not_fit_the_column_is_not_given_the_columns_dtype() {
     // `Int16`, which the walk does not say, and it never says the dtype of the column instead.
     let cases = [
         (
-            on_a_column("u8", sub(whole(300))),
+            on_a_column("u8", sub(integer_literal(300))),
             col("u8") - lit(300),
             Representative::UInt16,
         ),
         (
-            on_a_column("u8", sub(whole(-1))),
+            on_a_column("u8", sub(integer_literal(-1))),
             col("u8") - lit(-1),
             Representative::Int16,
         ),
         (
-            on_a_column("i8", sub(whole(1000))),
+            on_a_column("i8", sub(integer_literal(1000))),
             col("i8") - lit(1000),
             Representative::Int16,
         ),
@@ -394,7 +403,7 @@ fn an_integer_that_does_not_fit_the_column_is_not_given_the_columns_dtype() {
         (
             on_a_column(
                 "u8",
-                call("Expr.shift", json!({ "fill_value": whole(300) })),
+                call("Expr.shift", json!({ "fill_value": integer_literal(300) })),
             ),
             col("u8").shift_and_fill(lit(1), lit(300)),
             Representative::UInt16,
@@ -413,9 +422,12 @@ fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
     // After `u8 - 1` the expression has a `UInt8`, and after `a > 1` a `Boolean`, so what follows
     // is asked: `dt.total_days` takes a duration, and neither is one.
     for (first, polars_item) in [
-        (sub(whole(1)), (col("u8") - lit(1)).dt().total_days(false)),
         (
-            compare("Expr.gt", whole(1)),
+            sub(integer_literal(1)),
+            (col("u8") - lit(1)).dt().total_days(false),
+        ),
+        (
+            compare("Expr.gt", integer_literal(1)),
             col("u8").gt(lit(1)).dt().total_days(false),
         ),
     ] {
@@ -469,20 +481,20 @@ fn a_number_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
     // A float literal does not adapt down to integers, and 1000 is no `Int8`.
     let cases = [
         (
-            condition("a", fraction(1.5)),
+            condition("a", float_literal(1.5)),
             when(col("f")).then(col("a")).otherwise(lit(1.5)),
         ),
         (
-            condition("i8", whole(1000)),
+            condition("i8", integer_literal(1000)),
             when(col("f")).then(col("i8")).otherwise(lit(1000)),
         ),
         // 300 is no `UInt8`, and an integer literal beside a `Float32` is a `Float32`.
         (
-            condition("u8", whole(300)),
+            condition("u8", integer_literal(300)),
             when(col("f")).then(col("u8")).otherwise(lit(300)),
         ),
         (
-            condition("f32", whole(1)),
+            condition("f32", integer_literal(1)),
             when(col("f")).then(col("f32")).otherwise(lit(1)),
         ),
     ];
@@ -502,7 +514,7 @@ fn a_number_that_stands_alone_or_counts_rows_or_adapts_unambiguously_is_still_kn
     assert_eq!(walked(null), Some(Representative::Boolean));
     let shifted = chain(
         call("polars.col", json!({ "name": { "columns": ["u8"] } })),
-        vec![call("Expr.shift", json!({ "n": whole(1) }))],
+        vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
     );
     assert_eq!(walked(shifted), Some(Representative::UInt8));
     let adapted = chain(
@@ -512,7 +524,7 @@ fn a_number_that_stands_alone_or_counts_rows_or_adapts_unambiguously_is_still_kn
         ),
         vec![
             call("When.then", json!({ "statement": field("a") })),
-            call("Then.otherwise", json!({ "statement": whole(0) })),
+            call("Then.otherwise", json!({ "statement": integer_literal(0) })),
         ],
     );
     assert_eq!(walked(adapted), Some(Representative::Int64));
@@ -527,7 +539,10 @@ fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
     let item = chain(
-        call("polars.when", json!({ "predicates": many(vec![whole(1)]) })),
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![integer_literal(1)]) }),
+        ),
         vec![
             call("When.then", json!({ "statement": field("a") })),
             call("Then.otherwise", json!({ "statement": field("a") })),
@@ -569,8 +584,8 @@ fn numeric_literals_without_an_explicit_dtype_alone_in_a_condition_have_no_dtype
             json!({ "predicates": many(vec![field("f")]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": whole(1) })),
-            call("Then.otherwise", json!({ "statement": whole(2) })),
+            call("When.then", json!({ "statement": integer_literal(1) })),
+            call("Then.otherwise", json!({ "statement": integer_literal(2) })),
         ],
     );
     assert_eq!(walked(item), None);
@@ -587,7 +602,10 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
         ),
-        vec![call("When.then", json!({ "statement": whole(1) }))],
+        vec![call(
+            "When.then",
+            json!({ "statement": integer_literal(1) }),
+        )],
     );
     let text = document(vec![step(
         "s",

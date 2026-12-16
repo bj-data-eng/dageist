@@ -11,7 +11,9 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, fraction, named, then, whole};
+use dageist_polars_fuzz::doc::{
+    call, chain, column, column_call, float_literal, integer_literal, named, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, World};
@@ -51,11 +53,11 @@ fn places() -> Choices<Place> {
 /// and an integer, a float and a string for the shifts that answer.
 pub(super) fn columns() -> Choices<Column> {
     World::get().classes("column").keep_unless(|label, column| {
-        let moment = matches!(
+        let temporal = matches!(
             column.dtype,
             DataType::Date | DataType::Datetime(..) | DataType::Duration(..) | DataType::Time
         );
-        (!moment && !matches!(label, "Int64" | "Float64" | "String")).then(|| {
+        (!temporal && !matches!(label, "Int64" | "Float64" | "String")).then(|| {
             "its shift is not the shift of a temporal column, and the three beside the temporal \
              columns hold the shifts that answer"
                 .to_owned()
@@ -74,8 +76,8 @@ pub(super) fn typed(class: Representative) -> Value {
 pub(super) fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
-        ("an open whole number", whole(1)),
-        ("an open number with a fraction", fraction(0.5)),
+        ("an open whole number", integer_literal(1)),
+        ("an open number with a fraction", float_literal(0.5)),
     ] {
         for (calls, links) in open::calls()
             .into_iter()
@@ -144,7 +146,7 @@ fn case(point: &Point) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
     let mut arguments = json!({ "fill_value": point.fill.clone().ok_or("no fill")? });
     if let Some(count) = point.count.ok_or("no count")? {
-        arguments["n"] = whole(count);
+        arguments["n"] = integer_literal(count);
     }
     let shifted = chain(column_call(&held.name), vec![call("Expr.shift", arguments)]);
     let working = World::get().of(&[&held.label]);

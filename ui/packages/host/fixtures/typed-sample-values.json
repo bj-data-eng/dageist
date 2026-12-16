@@ -14,7 +14,7 @@
       {
         "kind": "read",
         "literal": {
-          "kind": "text",
+          "kind": "string",
           "value": "1",
           "shown": "1"
         },
@@ -38,7 +38,7 @@
       {
         "kind": "read",
         "literal": {
-          "kind": "text",
+          "kind": "string",
           "value": "0",
           "shown": "0"
         },
@@ -52,7 +52,7 @@
       {
         "kind": "read",
         "literal": {
-          "kind": "text",
+          "kind": "string",
           "value": "Company A",
           "shown": "Company A"
         },
@@ -66,7 +66,7 @@
       {
         "kind": "read",
         "literal": {
-          "kind": "text",
+          "kind": "string",
           "value": "within",
           "shown": "within"
         },
@@ -80,7 +80,7 @@
       {
         "kind": "read",
         "literal": {
-          "kind": "text",
+          "kind": "string",
           "value": "late",
           "shown": "late"
         },
@@ -94,7 +94,7 @@
       {
         "kind": "read",
         "literal": {
-          "kind": "text",
+          "kind": "string",
           "value": "holiday",
           "shown": "holiday"
         },
@@ -108,7 +108,7 @@
       {
         "kind": "read",
         "literal": {
-          "kind": "text",
+          "kind": "string",
           "value": "over",
           "shown": "over"
         },
@@ -122,7 +122,7 @@
       {
         "kind": "read",
         "literal": {
-          "kind": "text",
+          "kind": "string",
           "value": "ok",
           "shown": "ok"
         },

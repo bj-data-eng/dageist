@@ -28,19 +28,19 @@ export function cellText(cell: string | null): string {
  */
 export interface Shown {
   /** Whether it is drawn as a string, between quotation marks. */
-  readonly text: boolean;
+  readonly isString: boolean;
   /** The words the engine shows it as. */
   readonly shown: string;
 }
 
 /** The words a Boolean is shown as, as the engine writes one: Python's. */
-const FLAG_WORDS = { true: 'True', false: 'False', none: 'None' } as const;
+const BOOLEAN_WORDS = { true: 'True', false: 'False', none: 'None' } as const;
 
 /** How many items of a list are shown before the rest are counted. */
 export const LIST_ITEMS_SHOWN = 5;
 
 /** The longest string of a list's item that is shown whole. */
-const LIST_TEXT_SHOWN = 24;
+const LIST_STRING_SHOWN = 24;
 
 /** Returns the item of a list as one word, or `null` where it is not one a list literal holds. */
 function itemWord(item: ArgumentView): string | null {
@@ -50,17 +50,17 @@ function itemWord(item: ArgumentView): string | null {
       return item.shown;
     case 'string': {
       const cut =
-        item.value.length > LIST_TEXT_SHOWN
-          ? `${item.value.slice(0, LIST_TEXT_SHOWN)}…`
+        item.value.length > LIST_STRING_SHOWN
+          ? `${item.value.slice(0, LIST_STRING_SHOWN)}…`
           : item.value;
       return `"${cut}"`;
     }
-    case 'flag':
+    case 'boolean':
       return item.value === null
-        ? FLAG_WORDS.none
+        ? BOOLEAN_WORDS.none
         : item.value
-          ? FLAG_WORDS.true
-          : FLAG_WORDS.false;
+          ? BOOLEAN_WORDS.true
+          : BOOLEAN_WORDS.false;
     default:
       // A list holds numeric, string and Boolean literals, and no list or expression.
       return null;
@@ -96,25 +96,25 @@ export function shownOf(argument: ArgumentView | undefined): Shown | null {
   switch (argument?.kind) {
     case 'integer':
     case 'float':
-      return { text: false, shown: argument.shown };
+      return { isString: false, shown: argument.shown };
     case 'string':
-      return { text: true, shown: argument.value };
-    case 'flag':
+      return { isString: true, shown: argument.value };
+    case 'boolean':
       return argument.value === null
         ? null
-        : { text: false, shown: argument.value ? FLAG_WORDS.true : FLAG_WORDS.false };
+        : { isString: false, shown: argument.value ? BOOLEAN_WORDS.true : BOOLEAN_WORDS.false };
     case 'many': {
       const line = listLine(argument.items);
-      return line === null ? null : { text: false, shown: line };
+      return line === null ? null : { isString: false, shown: line };
     }
     case 'duration':
     case 'pattern':
     case 'path':
-      return { text: true, shown: argument.text };
+      return { isString: true, shown: argument.text };
     case 'field':
-      return { text: true, shown: argument.name };
+      return { isString: true, shown: argument.name };
     case 'timeZone':
-      return argument.zone === null ? null : { text: true, shown: argument.zone };
+      return argument.zone === null ? null : { isString: true, shown: argument.zone };
     default:
       return null;
   }

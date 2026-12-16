@@ -535,7 +535,7 @@ impl<'doc> DocumentGate<'doc> for CooperativePlanGate<'doc> {
             ),
             CooperativePlanFixture::HeldTypedQuestion => {
                 let dtype = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate).unwrap();
-                let literal = LiteralValue::String(COOPERATIVE_TYPED_TEXT.to_owned());
+                let literal = LiteralValue::String(COOPERATIVE_CAST_LITERAL.to_owned());
                 let received =
                     turn.questions
                         .engine
@@ -550,7 +550,7 @@ impl<'doc> DocumentGate<'doc> for CooperativePlanGate<'doc> {
                 assert_eq!(received.dtype(), &Dtype::String);
                 assert_eq!(
                     received.value(),
-                    &ScalarValue::String(COOPERATIVE_TYPED_TEXT.to_owned())
+                    &ScalarValue::String(COOPERATIVE_CAST_LITERAL.to_owned())
                 );
             }
             CooperativePlanFixture::LateDecision => self.should_stop.set(true),

@@ -5,7 +5,7 @@ use super::super::fields::{Fields, Input};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::call::Constant;
-use dageist_catalog::moment::Parts as MomentParts;
+use dageist_catalog::datetime::Parts as DatetimeParts;
 use dageist_engine_contract::limits::LimitExceeded;
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{Dtype, Rule, TimeUnit};
@@ -30,7 +30,7 @@ pub struct Chosen<'a> {
     /// A round is given an `every` that is no string literal, which Polars parses at execution.
     pub(super) unread_rounds: bool,
     /// The components of the `Datetime` that `polars.datetime` is given.
-    pub(super) moment: Option<MomentParts>,
+    pub(super) datetime: Option<DatetimeParts>,
     /// What a call of `str.zfill` asks for, where it is given a `length` literal that Polars
     /// cannot write.
     pub(super) zfill_too_wide: Option<LimitExceeded>,
@@ -154,8 +154,8 @@ impl<'a> Chosen<'a> {
 
     /// The components of the `Datetime` that `polars.datetime` is given.
     #[must_use]
-    pub const fn with_moment(mut self, moment: Option<MomentParts>) -> Self {
-        self.moment = moment;
+    pub const fn with_datetime(mut self, datetime: Option<DatetimeParts>) -> Self {
+        self.datetime = datetime;
         self
     }
 

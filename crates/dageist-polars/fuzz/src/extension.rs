@@ -169,7 +169,7 @@ mod tests {
     use polars::prelude::df;
 
     use super::*;
-    use crate::doc::{call, chain, column, column_call, dtype, named, string, whole};
+    use crate::doc::{call, chain, column, column_call, dtype, integer_literal, named, string};
 
     /// `a.extend_constant(value, n = count)` in a `select`.
     fn extended(value: Value, count: Value) -> Value {
@@ -208,7 +208,7 @@ mod tests {
             call("polars.lit", json!({ "value": { "integer": number } })),
             vec![
                 call("Expr.cast", json!({ "dtype": dtype("Int64") })),
-                call("Expr.mul", json!({ "other": whole(by) })),
+                call("Expr.mul", json!({ "other": integer_literal(by) })),
             ],
         )
     }
@@ -227,8 +227,8 @@ mod tests {
         chain(
             column_call("a"),
             vec![
-                call("Expr.sub", json!({ "other": whole(2) })),
-                call("Expr.mul", json!({ "other": whole(by) })),
+                call("Expr.sub", json!({ "other": integer_literal(2) })),
+                call("Expr.mul", json!({ "other": integer_literal(by) })),
                 call("Expr.sum", json!({})),
             ],
         )
@@ -241,7 +241,10 @@ mod tests {
     }
 
     fn then_pow(count: Value) -> Value {
-        doc::then(count, [call("Expr.pow", json!({ "exponent": whole(2) }))])
+        doc::then(
+            count,
+            [call("Expr.pow", json!({ "exponent": integer_literal(2) }))],
+        )
     }
 
     fn table() -> DataFrame {
@@ -259,7 +262,7 @@ mod tests {
         assert_eq!(asked(&text), Some(Held::Past(3.6e9)));
         // The same count made of numbers that are no more than the count that is asked.
         assert_eq!(
-            asked(&selecting(extended(whole(1), product(300, 200)))),
+            asked(&selecting(extended(integer_literal(1), product(300, 200)))),
             None
         );
         // A count that calculates a string of digits, which Polars reads as a count: "6" padded
@@ -269,7 +272,7 @@ mod tests {
             call("polars.lit", json!({ "value": { "string": "6" } })),
             vec![call(
                 "Expr.str.pad_end",
-                json!({ "length": whole(8), "fill_char": string("0") }),
+                json!({ "length": integer_literal(8), "fill_char": string("0") }),
             )],
         );
         assert_eq!(
@@ -278,12 +281,24 @@ mod tests {
         );
         // A count written plainly, with no Polars to read it, and one that cannot be a count.
         assert_eq!(
-            asked(&selecting(extended(whole(1), whole(70_001)))),
+            asked(&selecting(extended(
+                integer_literal(1),
+                integer_literal(70_001)
+            ))),
             Some(Held::Past(70_001.0))
         );
-        assert_eq!(asked(&selecting(extended(whole(1), whole(70_000)))), None);
         assert_eq!(
-            asked(&selecting(extended(whole(1), product(-60_000, 60_000)))),
+            asked(&selecting(extended(
+                integer_literal(1),
+                integer_literal(70_000)
+            ))),
+            None
+        );
+        assert_eq!(
+            asked(&selecting(extended(
+                integer_literal(1),
+                product(-60_000, 60_000)
+            ))),
             None
         );
     }
@@ -308,7 +323,7 @@ mod tests {
             "s",
             json!({ "by": many(vec![chain(
                 column_call("n"),
-                vec![extended(one(), whole(2))],
+                vec![extended(one(), integer_literal(2))],
             )]) }),
             vec![call(
                 "LazyGroupBy.agg",
@@ -334,7 +349,10 @@ mod tests {
         assert_eq!(asked(&over), Some(Held::InAContext));
         // A count that calls only a literal needs no rows, and is read where it stands; a count of
         // a column and a cast is worth what the column's values are in any group.
-        assert_eq!(asked(&grouping(extended(one(), whole(60_000)))), None);
+        assert_eq!(
+            asked(&grouping(extended(one(), integer_literal(60_000)))),
+            None
+        );
         let cast_column = doc::then(
             column("a"),
             [call("Expr.cast", json!({ "dtype": dtype("Int64") }))],
@@ -351,7 +369,7 @@ mod tests {
             "LazyFrame.filter",
             json!({ "predicates": many(vec![doc::then(
                 column("a"),
-                [call("Expr.gt", json!({ "other": whole(2) }))],
+                [call("Expr.gt", json!({ "other": integer_literal(2) }))],
             )]) }),
         );
         let selected = |count: Value| {
@@ -372,9 +390,9 @@ mod tests {
         );
         // A count of a literal is worth what it writes after any step, and one it writes past the
         // bound is held back as a number.
-        assert_eq!(asked(&after_a_filter(whole(60_000))), None);
+        assert_eq!(asked(&after_a_filter(integer_literal(60_000))), None);
         assert_eq!(
-            asked(&after_a_filter(whole(70_001))),
+            asked(&after_a_filter(integer_literal(70_001))),
             Some(Held::Past(70_001.0))
         );
         // A column is what an earlier step leaves of it, so it is held back too.
@@ -385,7 +403,7 @@ mod tests {
     fn what_changes_what_a_count_reads_is_a_group_a_pivot_a_window_or_an_element() {
         assert!(changes_what_a_count_reads(&grouping(extended(
             one(),
-            whole(1)
+            integer_literal(1)
         ))));
         for entry in [
             "Expr.over",
@@ -398,7 +416,7 @@ mod tests {
         }
         assert!(!changes_what_a_count_reads(&selecting(extended(
             one(),
-            whole(1)
+            integer_literal(1)
         ))));
     }
 
@@ -421,7 +439,7 @@ mod tests {
             ],
         );
         assert_eq!(
-            asked(&selecting(extended(whole(1), inner))),
+            asked(&selecting(extended(integer_literal(1), inner))),
             Some(Held::Past(90_000.0))
         );
         // An inner call that is asked, and an outer count that its value makes past what is asked,
@@ -429,12 +447,12 @@ mod tests {
         let inner = chain(
             column_call("a"),
             vec![
-                extended(product(300, 400), whole(3)),
+                extended(product(300, 400), integer_literal(3)),
                 call("Expr.last", json!({})),
             ],
         );
         assert_eq!(
-            asked(&selecting(extended(whole(1), inner))),
+            asked(&selecting(extended(integer_literal(1), inner))),
             Some(Held::Past(120_000.0))
         );
     }

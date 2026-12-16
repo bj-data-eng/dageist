@@ -125,11 +125,11 @@ fn judge(text: &str, policy: TimeZonePolicy) -> Judged<Verdict> {
 /// cells, so the strings the grids judge are fewer: 7998 of the names' 8596, 12510 of the offsets'
 /// 12600 and 218 of the decorated offsets' 336.
 fn names_grid(grid: &'static str, policy: TimeZonePolicy) {
-    let texts = timezones::texts();
+    let time_zone_strings = timezones::time_zone_strings();
     let spellings = timezones::spellings();
-    let size = texts.len() * spellings.len();
+    let size = time_zone_strings.len() * spellings.len();
     Grid::<NameCell>::new(grid)
-        .axis(texts, |point, text| point.text.clone_from(text))
+        .axis(time_zone_strings, |point, text| point.text.clone_from(text))
         .axis(spellings, |point, spelling| point.spelling = *spelling)
         .judge(|point| {
             judge(&point.spelling.write(&point.text), policy).second_judge(parity::unwired())

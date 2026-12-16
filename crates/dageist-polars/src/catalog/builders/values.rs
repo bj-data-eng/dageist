@@ -1,7 +1,7 @@
 //! Builders of the methods that fill, cast and replace the values of an expression.
 
 use super::super::{Arguments, BuildError};
-use super::reading::{optional_dtype, optional_flag, optional_unsigned, refused, whole};
+use super::reading::{integer, optional_boolean, optional_dtype, optional_unsigned, refused};
 use dageist_catalog::KindName;
 use dageist_catalog::choices::FILL_STRATEGY;
 use polars::chunked_array::cast::CastOptions;
@@ -45,7 +45,7 @@ pub(super) fn fill_null(expr: Expr, arguments: &Arguments) -> Result<Expr, Build
 /// As Python's `reinterpret` takes its arguments: `signed` or a `dtype`, and not both and not
 /// neither; a `signed` given as `None` is not given, and the refusal is Python's own.
 pub(super) fn reinterpret(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    let signed = optional_flag(arguments, "signed")?;
+    let signed = optional_boolean(arguments, "signed")?;
     let dtype = optional_dtype(arguments, "dtype")?;
     if signed.is_some() == dtype.is_some() {
         return Err(refused(
@@ -81,9 +81,9 @@ pub(super) fn cast(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
     let dtype = optional_dtype(arguments, "dtype")?.ok_or(BuildError::Missing {
         parameter: "dtype".into(),
     })?;
-    let options = if arguments.flag("wrap_numerical", false)? {
+    let options = if arguments.boolean("wrap_numerical", false)? {
         CastOptions::Overflowing
-    } else if arguments.flag("strict", true)? {
+    } else if arguments.boolean("strict", true)? {
         CastOptions::Strict
     } else {
         CastOptions::NonStrict
@@ -112,7 +112,7 @@ pub(super) fn replace_strict(expr: Expr, arguments: &Arguments) -> Result<Expr, 
 /// Python's `hash`, whose `seed` its binding takes as a `u64`: a negative seed is refused as the
 /// binding refuses it, and the seed is 0 where none was given.
 pub(super) fn hash(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    let seed = whole(arguments, "seed", 0)?;
+    let seed = integer(arguments, "seed", 0)?;
     let seed = u64::try_from(seed).map_err(|_| BuildError::OutOfRange {
         parameter: "seed".into(),
         expected: format!("{} `n >= 0`", KindName::Integer).into(),

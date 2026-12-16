@@ -7,7 +7,7 @@ use dageist_engine_contract::{Dtype, Field, Inputs, RefusalSource, Schema, TimeZ
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, engine_context, many, step, whole,
+    RequestContext, call, chain, col_call, document, engine_context, integer_literal, many, step,
 };
 
 fn schema() -> Schema {
@@ -48,12 +48,12 @@ fn refused_by(expression: Value) -> Option<String> {
 }
 
 /// `pl.lit` of a list of strings, where `None` is a null.
-fn texts(items: &[Option<&str>]) -> Value {
+fn strings(items: &[Option<&str>]) -> Value {
     let items: Vec<Value> = items
         .iter()
         .map(|item| match item {
-            Some(text) => json!({ "string": text }),
-            None => json!({ "flag": null }),
+            Some(string) => json!({ "string": string }),
+            None => json!({ "boolean": null }),
         })
         .collect();
     chain(
@@ -65,7 +65,7 @@ fn texts(items: &[Option<&str>]) -> Value {
 /// `pl.lit` of a list of strings of the dtype `List(String)`, which is what a list of no string or
 /// of nulls alone is without it a list of `Null`, which Polars refuses; `None` is a null.
 fn listed(items: &[Option<&str>]) -> Value {
-    let mut held = texts(items);
+    let mut held = strings(items);
     held["expression"]["start"]["arguments"]["dtype"] = json!({ "dtype": "List(String)" });
     held
 }
@@ -75,7 +75,7 @@ fn null_list() -> Value {
     chain(
         call(
             "polars.lit",
-            json!({ "value": { "flag": null }, "dtype": { "dtype": "List(String)" } }),
+            json!({ "value": { "boolean": null }, "dtype": { "dtype": "List(String)" } }),
         ),
         vec![],
     )
@@ -87,18 +87,18 @@ fn imploded() -> Value {
 }
 
 fn words(items: &[&str]) -> Value {
-    texts(&items.iter().map(|item| Some(*item)).collect::<Vec<_>>())
+    strings(&items.iter().map(|item| Some(*item)).collect::<Vec<_>>())
 }
 
 fn on(method: &str, arguments: Value) -> Value {
     chain(col_call("t"), vec![call(method, arguments)])
 }
 
-fn flagged(patterns: Value, overlapping: bool, leftmost: bool) -> Value {
+fn with_boolean_options(patterns: Value, overlapping: bool, leftmost: bool) -> Value {
     json!({
         "patterns": patterns,
-        "overlapping": { "flag": overlapping },
-        "leftmost": { "flag": leftmost },
+        "overlapping": { "boolean": overlapping },
+        "leftmost": { "boolean": leftmost },
     })
 }
 
@@ -113,13 +113,16 @@ fn replacing(patterns: Value, with: Value) -> Value {
 fn matches_that_overlap_are_not_asked_for_with_the_match_that_starts_first() {
     for method in ["Expr.str.find_many", "Expr.str.extract_many"] {
         assert_eq!(
-            refused_by(on(method, flagged(words(&["a"]), true, true))).as_deref(),
+            refused_by(on(method, with_boolean_options(words(&["a"]), true, true))).as_deref(),
             Some("overlapping-is-not-leftmost"),
             "{method}"
         );
         for (overlapping, leftmost) in [(true, false), (false, true), (false, false)] {
             assert_eq!(
-                refused_by(on(method, flagged(words(&["a"]), overlapping, leftmost))),
+                refused_by(on(
+                    method,
+                    with_boolean_options(words(&["a"]), overlapping, leftmost)
+                )),
                 None,
                 "{method} {overlapping} {leftmost}"
             );
@@ -227,18 +230,18 @@ fn no_string_replaces_a_list_of_strings_and_an_empty_list_is_replaced_by_none_or
 fn a_list_of_strings_that_is_replaced_or_replaces_holds_no_null() {
     let rule = Some("replacement-lists-hold-no-null");
     assert_eq!(
-        refused_by(replacing(texts(&[Some("a"), None]), words(&["1", "2"]))).as_deref(),
+        refused_by(replacing(strings(&[Some("a"), None]), words(&["1", "2"]))).as_deref(),
         rule
     );
     assert_eq!(
-        refused_by(replacing(words(&["a", "b"]), texts(&[Some("1"), None]))).as_deref(),
+        refused_by(replacing(words(&["a", "b"]), strings(&[Some("1"), None]))).as_deref(),
         rule
     );
     // The lengths are met before the nulls: two replacements for three patterns are refused for
     // their number, which Polars says first.
     assert_eq!(
         refused_by(replacing(
-            texts(&[Some("a"), None, Some("c")]),
+            strings(&[Some("a"), None, Some("c")]),
             words(&["1", "2"])
         ))
         .as_deref(),
@@ -318,15 +321,15 @@ fn the_other_methods_take_a_null_among_their_patterns() {
     for (method, arguments) in [
         (
             "Expr.str.contains_any",
-            json!({ "patterns": texts(&[Some("a"), None]) }),
+            json!({ "patterns": strings(&[Some("a"), None]) }),
         ),
         (
             "Expr.str.find_many",
-            json!({ "patterns": texts(&[Some("a"), None]) }),
+            json!({ "patterns": strings(&[Some("a"), None]) }),
         ),
         (
             "Expr.str.extract_many",
-            json!({ "patterns": texts(&[Some("a"), None]) }),
+            json!({ "patterns": strings(&[Some("a"), None]) }),
         ),
     ] {
         assert_eq!(refused_by(on(method, arguments)), None, "{method}");
@@ -342,7 +345,7 @@ fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
             "polars.lit",
             json!({ "value": { "many": [{ "string": "a" }, { "string": "b" }, { "string": "c" }] } }),
         ),
-        vec![call("Expr.list.head", json!({ "n": whole(2) }))],
+        vec![call("Expr.list.head", json!({ "n": integer_literal(2) }))],
     );
     assert_ne!(
         refused_by(replacing(cut, words(&["1", "2"]))).as_deref(),
@@ -369,12 +372,12 @@ fn a_list_literal_of_numbers_is_refused_for_that_and_not_for_its_length() {
 fn a_string_literal_as_a_list_is_no_list_whose_length_is_read() {
     // A string where a list is wanted is refused for its dtype, and the number of the replacements
     // is no reason: the rule reads list literals only.
-    let text = chain(
+    let string = chain(
         call("polars.lit", json!({ "value": { "string": "a" } })),
         vec![],
     );
     assert_ne!(
-        refused_by(replacing(text, words(&["1", "2"]))).as_deref(),
+        refused_by(replacing(string, words(&["1", "2"]))).as_deref(),
         Some("replacement-list-meets-the-patterns")
     );
 }
@@ -385,8 +388,8 @@ fn a_numeric_literal_is_no_list_so_a_null_beside_it_is_left_to_the_rule_of_no_li
     // being known: it is no list literal, so the rules of the two lists read no pair that holds
     // it, and the walk says it cannot tell the dtype, which Polars refuses.
     for (patterns, replacements) in [
-        (listed(&[Some("a"), None]), whole(1)),
-        (whole(1), listed(&[Some("a"), None])),
+        (listed(&[Some("a"), None]), integer_literal(1)),
+        (integer_literal(1), listed(&[Some("a"), None])),
     ] {
         let walk = walked(replacing(patterns, replacements));
         assert!(walk.refusal().is_none());

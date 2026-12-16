@@ -13,7 +13,7 @@ pub enum ArgumentView<'a, A> {
     Integer,
     Float,
     String,
-    Flag,
+    Boolean,
     Choice(&'a str),
     Dtype,
     Duration,
@@ -36,7 +36,7 @@ impl<A> ArgumentView<'_, A> {
             Self::Integer => KindName::Integer,
             Self::Float => KindName::Float,
             Self::String => KindName::String,
-            Self::Flag => KindName::Boolean,
+            Self::Boolean => KindName::Boolean,
             Self::Choice(_) => KindName::Choice,
             Self::Dtype => KindName::Dtype,
             Self::Duration => KindName::DurationString,
@@ -69,7 +69,7 @@ const fn expects(kind: Kind) -> &'static str {
         Kind::Value(ValueType::Date) => KindName::Date,
         Kind::Value(ValueType::Any) => KindName::Literal,
         Kind::Value(ValueType::AnyOrList) => KindName::LiteralOrList,
-        Kind::Flag => KindName::Boolean,
+        Kind::Boolean => KindName::Boolean,
         Kind::Choice(_) => KindName::Choice,
         Kind::Dtype => KindName::Dtype,
         Kind::Duration => KindName::DurationString,
@@ -187,9 +187,9 @@ fn check_kind<A: ArgumentValue>(
         | (Kind::Value(ValueType::String), V::String)
         | (
             Kind::Value(ValueType::Any | ValueType::AnyOrList),
-            V::Integer | V::Float | V::String | V::Flag,
+            V::Integer | V::Float | V::String | V::Boolean,
         )
-        | (Kind::Flag, V::Flag)
+        | (Kind::Boolean, V::Boolean)
         | (Kind::Dtype, V::Dtype)
         | (Kind::Duration, V::Duration)
         | (Kind::Pattern, V::Pattern)
@@ -247,7 +247,7 @@ fn check<A: ArgumentValue>(
             Err(ArgumentError::wrong(name, KindName::List.name(), &other))
         }
         // A list literal of integers, where the parameter is an expression that takes one.
-        (Shape::One, ArgumentView::Many(items)) if parameter.takes_a_list_of_whole_numbers() => {
+        (Shape::One, ArgumentView::Many(items)) if parameter.takes_a_list_of_integers() => {
             for (at, item) in items.iter().enumerate() {
                 check_kind(name, Kind::Value(ValueType::Integer), item.view(), purpose)
                     .map_err(|error| error.under(ArgumentPart::Item(at)))?;

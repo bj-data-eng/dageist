@@ -25,7 +25,7 @@ pub(super) fn sample(kind: Kind, outer: Outer) -> Value {
         Kind::Value(ValueType::Float) => Value::Float(1.5),
         Kind::Value(ValueType::String) => Value::String("a".to_owned()),
         Kind::Value(ValueType::Date) => Value::String("2026-03-02".to_owned()),
-        Kind::Flag => Value::Flag(Some(true)),
+        Kind::Boolean => Value::Boolean(Some(true)),
         Kind::Choice(words) => {
             Value::Choice((*words.first().expect("a choice has a word")).to_owned())
         }
@@ -51,7 +51,7 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
     // no array, as every row of the tables does: the forms that give an `Array` are held to
     // Polars by the grids of the lists, and the corpus sets `as_array=False`, which gives a `List`.
     if parameter.name() == "as_array" {
-        return Value::Flag(Some(false));
+        return Value::Boolean(Some(false));
     }
     // A path of JSON that Polars can compile, which it refuses to build the method of without.
     if parameter.name() == "json_path" {
@@ -149,15 +149,15 @@ enum Fill {
     First(Representative),
 }
 
-const WHOLE: Literal = Literal::Integer(1);
-const FRACTION: Literal = Literal::Float(0.5);
+const INTEGER: Literal = Literal::Integer(1);
+const FLOAT: Literal = Literal::Float(0.5);
 
 fn fills() -> Vec<Fill> {
     // `Literal::String` owns its string, so it is written where it is used.
     vec![
         Fill::Argument,
-        Fill::Literal(&WHOLE),
-        Fill::Literal(&FRACTION),
+        Fill::Literal(&INTEGER),
+        Fill::Literal(&FLOAT),
         Fill::Field(Representative::Int64),
         Fill::Field(Representative::Float64),
         Fill::Field(Representative::String),

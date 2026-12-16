@@ -1,8 +1,8 @@
 //! The editor's duration question, answered by the pinned Polars probe.
 
-use dageist_engine_contract::polars::{DurationError, DurationUse, MomentDtype};
+use dageist_engine_contract::polars::{DurationError, DurationUse, TemporalDtype};
 
-use crate::catalog::{any_moment, check_duration as check_native, counted_key};
+use crate::catalog::{any_datetime, check_duration as check_native, counted_key};
 use crate::polars_types::try_to_polars_dtype;
 use dageist_engine_contract::Dtype;
 
@@ -15,21 +15,21 @@ use dageist_engine_contract::Dtype;
 pub fn check_duration(
     text: &str,
     using: DurationUse,
-    on: &MomentDtype,
+    on: &TemporalDtype,
 ) -> Result<(), DurationError> {
     // A key that is not known accepts a window of any length that an integer or a `Datetime` key
     // does.
-    if using.follows_a_key() && *on == MomentDtype::Unknown {
+    if using.follows_a_key() && *on == TemporalDtype::Unknown {
         return check_native(text, using, &counted_key())
-            .or_else(|_| check_native(text, using, &any_moment()));
+            .or_else(|_| check_native(text, using, &any_datetime()));
     }
     let native = match on {
-        MomentDtype::Date => try_to_polars_dtype(&Dtype::Date),
-        MomentDtype::Datetime(unit, zone) => {
+        TemporalDtype::Date => try_to_polars_dtype(&Dtype::Date),
+        TemporalDtype::Datetime(unit, zone) => {
             try_to_polars_dtype(&Dtype::Datetime(*unit, zone.clone()))
         }
-        MomentDtype::Counted => Ok(counted_key()),
-        MomentDtype::Unknown => Ok(any_moment()),
+        TemporalDtype::Counted => Ok(counted_key()),
+        TemporalDtype::Unknown => Ok(any_datetime()),
     }
     .map_err(|error| DurationError::new(error.to_string()))?;
     check_native(text, using, &native)
@@ -52,24 +52,24 @@ mod tests {
             .expect("a zone");
         let receivers = [
             (
-                MomentDtype::Unknown,
+                TemporalDtype::Unknown,
                 DataType::Datetime(NativeUnit::Nanoseconds, None),
             ),
-            (MomentDtype::Date, DataType::Date),
+            (TemporalDtype::Date, DataType::Date),
             (
-                MomentDtype::Datetime(TimeUnit::Microseconds, None),
+                TemporalDtype::Datetime(TimeUnit::Microseconds, None),
                 DataType::Datetime(NativeUnit::Microseconds, None),
             ),
             (
-                MomentDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".to_owned())),
+                TemporalDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".to_owned())),
                 DataType::Datetime(NativeUnit::Milliseconds, Some(TimeZone::UTC)),
             ),
             (
-                MomentDtype::Datetime(TimeUnit::Nanoseconds, Some("America/New_York".to_owned())),
+                TemporalDtype::Datetime(TimeUnit::Nanoseconds, Some("America/New_York".to_owned())),
                 DataType::Datetime(NativeUnit::Nanoseconds, Some(new_york)),
             ),
             (
-                MomentDtype::Datetime(TimeUnit::Microseconds, Some("*".to_owned())),
+                TemporalDtype::Datetime(TimeUnit::Microseconds, Some("*".to_owned())),
                 DataType::Datetime(NativeUnit::Microseconds, Some(selector)),
             ),
         ];

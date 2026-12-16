@@ -32,18 +32,22 @@ fn word(text: &str) -> Setting {
 fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
     let cases = [
         // A Boolean, a choice's word, a string and an integer, as Python's signatures write them.
-        ("LazyFrame.sort", "descending", Some(Setting::Flag(false))),
+        (
+            "LazyFrame.sort",
+            "descending",
+            Some(Setting::Boolean(false)),
+        ),
         (
             "LazyFrame.join",
             "allow_parallel",
-            Some(Setting::Flag(true)),
+            Some(Setting::Boolean(true)),
         ),
         ("LazyFrame.join", "how", Some(word("inner"))),
         ("LazyFrame.join", "validate", Some(word("m:m"))),
         (
             "LazyFrame.join",
             "suffix",
-            Some(Setting::Text("_right".to_owned())),
+            Some(Setting::String("_right".to_owned())),
         ),
         ("Expr.shift", "n", Some(Setting::Integer(1))),
         // Polars decides where the default is `None`; the others are not given a value or are
@@ -61,14 +65,14 @@ fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
         (
             "LazyFrame.with_row_index",
             "name",
-            Some(Setting::Text("index".to_owned())),
+            Some(Setting::String("index".to_owned())),
         ),
         (
             "LazyFrame.with_row_index",
             "offset",
             Some(Setting::Integer(0)),
         ),
-        ("LazyFrame.drop", "strict", Some(Setting::Flag(true))),
+        ("LazyFrame.drop", "strict", Some(Setting::Boolean(true))),
         // `slice(offset, length=None)`, `fill_nan(value)` and `drop_nulls(subset=None)`.
         ("LazyFrame.slice", "offset", None),
         ("LazyFrame.slice", "length", None),
@@ -95,9 +99,9 @@ fn a_parameter_that_is_added_is_set_to_a_value_that_differs_from_its_default() {
     let cases = [
         // A Boolean parameter is set to the opposite of its default, and `true` where Polars
         // decides.
-        ("LazyFrame.sort", "descending", Setting::Flag(true)),
-        ("LazyFrame.join", "allow_parallel", Setting::Flag(false)),
-        ("LazyFrame.join", "coalesce", Setting::Flag(true)),
+        ("LazyFrame.sort", "descending", Setting::Boolean(true)),
+        ("LazyFrame.join", "allow_parallel", Setting::Boolean(false)),
+        ("LazyFrame.join", "coalesce", Setting::Boolean(true)),
         // A choice is set to the first word that is not the default: `inner` is, and
         // `m:m`, `auto`; where the default is `None`, every word differs.
         ("LazyFrame.join", "how", word("left")),
@@ -122,7 +126,7 @@ fn a_parameter_that_is_added_is_set_to_a_value_that_differs_from_its_default() {
         ("LazyFrame.join", "other", Setting::ToGive),
         // `drop` takes a list of columns, and its `strict` is set to the opposite of its default.
         ("LazyFrame.drop", "columns", unset_list()),
-        ("LazyFrame.drop", "strict", Setting::Flag(false)),
+        ("LazyFrame.drop", "strict", Setting::Boolean(false)),
         ("LazyFrame.slice", "offset", Setting::ToGive),
         ("LazyFrame.fill_nan", "value", Setting::ToGive),
     ];
@@ -135,8 +139,8 @@ fn a_parameter_that_is_added_is_set_to_a_value_that_differs_from_its_default() {
     }
 }
 
-fn names(texts: &[&str]) -> Vec<String> {
-    texts.iter().map(|text| (*text).to_owned()).collect()
+fn names(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
 }
 
 /// What the step `id` is added with on `columns`, with `tables` connected, by parameter.
@@ -206,7 +210,7 @@ fn a_new_step_is_added_with_what_it_cannot_be_built_without_still_to_be_given() 
         [(
             "named_exprs",
             Setting::Pairs(vec![(
-                Setting::Text("new_column".to_owned()),
+                Setting::String("new_column".to_owned()),
                 Setting::ToGive
             )])
         )]
@@ -409,7 +413,7 @@ fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_cal
         [(
             "named_aggs",
             Setting::Pairs(vec![(
-                Setting::Text("new_column".to_owned()),
+                Setting::String("new_column".to_owned()),
                 Setting::ToGive
             )])
         )]

@@ -9,7 +9,7 @@ use polars::prelude::{DataType, IntoLazy, PolarsError, TimeUnit, TimeZone, df};
 
 use crate::catalog::{Argument, Arguments};
 
-use super::build::{function, many, run, schema, text};
+use super::build::{function, many, run, schema, string};
 
 fn listed(items: Vec<Argument>, dtype: Option<DataType>) -> Arguments {
     let arguments = Arguments::new().with("value", many(items));
@@ -33,17 +33,20 @@ fn selected(arguments: &Arguments) -> (DataType, String) {
     )
 }
 
-fn whole(value: i64) -> Argument {
+fn integer_literal(value: i64) -> Argument {
     Argument::Integer(value)
 }
 
 fn nothing() -> Argument {
-    Argument::Flag(None)
+    Argument::Boolean(None)
 }
 
 #[test]
 fn a_list_of_integers_is_a_list_of_integers_of_64_bits() {
-    let (dtype, value) = selected(&listed(vec![whole(1), whole(2), whole(3)], None));
+    let (dtype, value) = selected(&listed(
+        vec![integer_literal(1), integer_literal(2), integer_literal(3)],
+        None,
+    ));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Int64)));
     assert_eq!(value, "[1, 2, 3]");
 }
@@ -60,13 +63,16 @@ fn a_list_of_floats_is_a_list_of_floats_of_64_bits() {
 
 #[test]
 fn the_first_element_that_is_no_null_types_the_list_and_a_null_is_kept() {
-    let (dtype, value) = selected(&listed(vec![nothing(), whole(1)], None));
+    let (dtype, value) = selected(&listed(vec![nothing(), integer_literal(1)], None));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Int64)));
     assert_eq!(value, "[null, 1]");
-    let (dtype, value) = selected(&listed(vec![text("a"), text("b")], None));
+    let (dtype, value) = selected(&listed(vec![string("a"), string("b")], None));
     assert_eq!(dtype, DataType::List(Box::new(DataType::String)));
     assert_eq!(value, "[\"a\", \"b\"]");
-    let (dtype, value) = selected(&listed(vec![Argument::Flag(Some(true)), nothing()], None));
+    let (dtype, value) = selected(&listed(
+        vec![Argument::Boolean(Some(true)), nothing()],
+        None,
+    ));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Boolean)));
     assert_eq!(value, "[true, null]");
 }
@@ -81,20 +87,20 @@ fn an_empty_list_is_a_list_of_the_dtype_null() {
 #[test]
 fn a_dtype_of_a_list_types_the_elements_as_it_says() {
     let (dtype, value) = selected(&listed(
-        vec![whole(1), whole(2)],
+        vec![integer_literal(1), integer_literal(2)],
         Some(DataType::List(Box::new(DataType::Int8))),
     ));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Int8)));
     assert_eq!(value, "[1, 2]");
     // A string is parsed as the date it names.
     let (dtype, value) = selected(&listed(
-        vec![text("2020-01-06")],
+        vec![string("2020-01-06")],
         Some(DataType::List(Box::new(DataType::Date))),
     ));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Date)));
     assert_eq!(value, "[2020-01-06]");
     let (dtype, _) = selected(&listed(
-        vec![text("2020-01-06T01:02:03")],
+        vec![string("2020-01-06T01:02:03")],
         Some(DataType::List(Box::new(DataType::Datetime(
             TimeUnit::Milliseconds,
             None,
@@ -108,14 +114,17 @@ fn a_dtype_of_a_list_types_the_elements_as_it_says() {
 
 #[test]
 fn a_dtype_that_is_not_of_a_list_is_refused_and_so_is_a_value_it_cannot_hold() {
-    let scalar = listed(vec![whole(1)], Some(DataType::Int64));
+    let scalar = listed(vec![integer_literal(1)], Some(DataType::Int64));
     assert!(function("polars.lit", &scalar).is_err());
     let too_big = listed(
-        vec![whole(300)],
+        vec![integer_literal(300)],
         Some(DataType::List(Box::new(DataType::Int8))),
     );
     assert!(function("polars.lit", &too_big).is_err());
-    let mixed = listed(vec![Argument::Flag(Some(true)), Argument::Float(1.0)], None);
+    let mixed = listed(
+        vec![Argument::Boolean(Some(true)), Argument::Float(1.0)],
+        None,
+    );
     let refused = function("polars.lit", &mixed).expect_err("a float after a flag");
     assert_eq!(
         refused.to_string(),
@@ -126,7 +135,11 @@ fn a_dtype_that_is_not_of_a_list_is_refused_and_so_is_a_value_it_cannot_hold() {
 #[test]
 fn a_list_literal_stays_one_value_beside_the_rows() {
     let frame = df!("x" => [10_i64, 20, 30]).expect("a table").lazy();
-    let built = function("polars.lit", &listed(vec![whole(1), whole(2)], None)).expect("builds");
+    let built = function(
+        "polars.lit",
+        &listed(vec![integer_literal(1), integer_literal(2)], None),
+    )
+    .expect("builds");
     let out = run(frame.select([built.alias("out")]));
     assert_eq!(
         out.height(),
@@ -161,13 +174,16 @@ fn refused(items: Vec<Argument>, element: DataType) -> bool {
     .is_err()
 }
 
-fn flag(value: bool) -> Argument {
-    Argument::Flag(Some(value))
+fn boolean(value: bool) -> Argument {
+    Argument::Boolean(Some(value))
 }
 
 #[test]
 fn a_boolean_is_read_as_the_integer_it_counts_where_the_dtype_is_an_integer() {
-    let series = elements(vec![flag(true), whole(2), flag(false)], DataType::Int8);
+    let series = elements(
+        vec![boolean(true), integer_literal(2), boolean(false)],
+        DataType::Int8,
+    );
     assert_eq!(
         series.i8().expect("8-bit").iter().collect::<Vec<_>>(),
         [Some(1), Some(2), Some(0)]
@@ -176,10 +192,10 @@ fn a_boolean_is_read_as_the_integer_it_counts_where_the_dtype_is_an_integer() {
 
 #[test]
 fn an_integer_a_dtype_cannot_hold_is_refused_and_one_it_holds_at_its_edge_is_not() {
-    let int8 = |value| refused(vec![whole(value)], DataType::Int8);
+    let int8 = |value| refused(vec![integer_literal(value)], DataType::Int8);
     assert!(!int8(127) && !int8(-128));
     assert!(int8(128) && int8(-129));
-    let uint8 = |value| refused(vec![whole(value)], DataType::UInt8);
+    let uint8 = |value| refused(vec![integer_literal(value)], DataType::UInt8);
     assert!(!uint8(0) && !uint8(255));
     assert!(uint8(-1) && uint8(256));
     // A float is no integer, whatever it is.
@@ -190,7 +206,11 @@ fn an_integer_a_dtype_cannot_hold_is_refused_and_one_it_holds_at_its_edge_is_not
 #[test]
 fn an_integer_or_a_boolean_is_read_as_a_float_that_rounds_to_its_dtype() {
     let wide = elements(
-        vec![whole(16_777_217), Argument::Float(0.5), flag(true)],
+        vec![
+            integer_literal(16_777_217),
+            Argument::Float(0.5),
+            boolean(true),
+        ],
         DataType::Float32,
     );
     assert_eq!(
@@ -200,26 +220,26 @@ fn an_integer_or_a_boolean_is_read_as_a_float_that_rounds_to_its_dtype() {
     // Past what 32 bits hold the number is infinite, as Python makes it.
     let over = elements(vec![Argument::Float(1e39)], DataType::Float32);
     assert_eq!(over.f32().expect("32-bit").get(0), Some(f32::INFINITY));
-    assert!(refused(vec![text("1")], DataType::Float64));
+    assert!(refused(vec![string("1")], DataType::Float64));
 }
 
 #[test]
 fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from_and_never_both() {
-    let days = elements(vec![whole(1), flag(true)], DataType::Date);
+    let days = elements(vec![integer_literal(1), boolean(true)], DataType::Date);
     assert_eq!(format!("{}", days.get(0).expect("a day")), "1970-01-02");
     assert_eq!(format!("{}", days.get(1).expect("a day")), "1970-01-02");
-    let moment = elements(
-        vec![whole(1)],
+    let datetime = elements(
+        vec![integer_literal(1)],
         DataType::Datetime(TimeUnit::Microseconds, None),
     );
     assert_eq!(
-        format!("{}", moment.get(0).expect("a moment")),
+        format!("{}", datetime.get(0).expect("a moment")),
         "1970-01-01 00:00:00.000001"
     );
     let offset = elements(
         vec![
-            text("2020-01-06T01:02:03+02:00"),
-            text("2020-01-06T01:02:03Z"),
+            string("2020-01-06T01:02:03+02:00"),
+            string("2020-01-06T01:02:03Z"),
         ],
         DataType::Datetime(TimeUnit::Microseconds, None),
     );
@@ -240,7 +260,7 @@ fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from
         ("2020-01-06 02:02:03 CET", "2020-01-06T01:02:03Z"),
     ] {
         let berlin = elements(
-            vec![text(written)],
+            vec![string(written)],
             DataType::Datetime(
                 TimeUnit::Milliseconds,
                 TimeZone::opt_try_new(Some("Europe/Berlin")).expect("a zone"),
@@ -248,10 +268,13 @@ fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from
         );
         assert_eq!(format!("{}", berlin.get(0).expect("a moment")), said);
     }
-    let named = elements(vec![text("2020-01-06")], DataType::Date);
+    let named = elements(vec![string("2020-01-06")], DataType::Date);
     assert_eq!(format!("{}", named.get(0).expect("a day")), "2020-01-06");
-    assert!(refused(vec![whole(1), text("2020-01-06")], DataType::Date));
-    assert!(refused(vec![text("not a day")], DataType::Date));
+    assert!(refused(
+        vec![integer_literal(1), string("2020-01-06")],
+        DataType::Date
+    ));
+    assert!(refused(vec![string("not a day")], DataType::Date));
     assert!(refused(vec![Argument::Float(0.5)], DataType::Date));
 }
 
@@ -299,14 +322,14 @@ fn a_string_that_follows_another_pattern_than_the_first_is_refused_not_made_a_nu
         (&["2020-01-06", "x"], &naive),
         (&["2020-01-06", "x"], &berlin),
     ];
-    for (texts, element) in refusals {
-        let items = texts.iter().map(|written| text(written)).collect();
-        assert!(refused(items, element.clone()), "{texts:?} as {element}");
+    for (strings, element) in refusals {
+        let items = strings.iter().map(|written| string(written)).collect();
+        assert!(refused(items, element.clone()), "{strings:?} as {element}");
     }
     // What Python reads is read: a date then a `Datetime`, a `Datetime` of a form with a space,
     // `Time` values of one pattern, an offset beside an offset, and a null beside a string.
     let both = elements(
-        vec![text("2020-01-06"), text("2020-01-06T01:02:03")],
+        vec![string("2020-01-06"), string("2020-01-06T01:02:03")],
         naive.clone(),
     );
     assert_eq!(
@@ -318,25 +341,31 @@ fn a_string_that_follows_another_pattern_than_the_first_is_refused_not_made_a_nu
         "2020-01-06 01:02:03"
     );
     let spaced = elements(
-        vec![text("2020-01-06 01:02:03"), text("2020-01-06T01:02:03")],
+        vec![string("2020-01-06 01:02:03"), string("2020-01-06T01:02:03")],
         berlin.clone(),
     );
     assert_eq!(spaced.null_count(), 0);
-    let times = elements(vec![text("01:02:03"), text("1:2:3")], DataType::Time);
+    let times = elements(vec![string("01:02:03"), string("1:2:3")], DataType::Time);
     assert_eq!(times.null_count(), 0);
-    let kept = elements(vec![text("2020-01-06"), nothing()], DataType::Date);
+    let kept = elements(vec![string("2020-01-06"), nothing()], DataType::Date);
     assert_eq!(kept.null_count(), 1);
     assert_eq!(format!("{}", kept.get(0).expect("a day")), "2020-01-06");
 }
 
 #[test]
 fn a_duration_is_integers_of_its_time_unit_and_no_string_is_parsed_as_one() {
-    let micro = elements(vec![whole(1)], DataType::Duration(TimeUnit::Microseconds));
+    let micro = elements(
+        vec![integer_literal(1)],
+        DataType::Duration(TimeUnit::Microseconds),
+    );
     assert_eq!(format!("{}", micro.get(0).expect("a length")), "1µs");
-    let nano = elements(vec![whole(1)], DataType::Duration(TimeUnit::Nanoseconds));
+    let nano = elements(
+        vec![integer_literal(1)],
+        DataType::Duration(TimeUnit::Nanoseconds),
+    );
     assert_eq!(format!("{}", nano.get(0).expect("a length")), "1ns");
     assert!(refused(
-        vec![text("1d")],
+        vec![string("1d")],
         DataType::Duration(TimeUnit::Microseconds)
     ));
 }
@@ -358,7 +387,7 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_what_the_literal_takes(
         ),
     ] {
         let given = listed(
-            vec![text("x"), nothing()],
+            vec![string("x"), nothing()],
             Some(DataType::List(Box::new(DataType::Duration(unit)))),
         );
         let refused = function("polars.lit", &given).expect_err("a string as a length of time");
@@ -368,22 +397,22 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_what_the_literal_takes(
 
 #[test]
 fn booleans_and_strings_are_held_only_by_their_own_dtype() {
-    let flags = elements(vec![flag(true), nothing()], DataType::Boolean);
+    let booleans = elements(vec![boolean(true), nothing()], DataType::Boolean);
     assert_eq!(
-        flags.get(1).expect("a null"),
+        booleans.get(1).expect("a null"),
         polars::prelude::AnyValue::Null
     );
-    assert!(refused(vec![whole(1)], DataType::Boolean));
-    assert!(refused(vec![whole(1)], DataType::String));
-    assert!(refused(vec![flag(true)], DataType::String));
-    let texts = elements(vec![text("a")], DataType::String);
-    assert_eq!(texts.str().expect("text").get(0), Some("a"));
+    assert!(refused(vec![integer_literal(1)], DataType::Boolean));
+    assert!(refused(vec![integer_literal(1)], DataType::String));
+    assert!(refused(vec![boolean(true)], DataType::String));
+    let strings = elements(vec![string("a")], DataType::String);
+    assert_eq!(strings.str().expect("text").get(0), Some("a"));
 }
 
 #[test]
 fn an_integer_or_a_boolean_after_a_float_is_read_as_a_float() {
     let (dtype, value) = selected(&listed(
-        vec![Argument::Float(1.5), whole(2), flag(true)],
+        vec![Argument::Float(1.5), integer_literal(2), boolean(true)],
         None,
     ));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Float64)));
@@ -392,7 +421,7 @@ fn an_integer_or_a_boolean_after_a_float_is_read_as_a_float() {
     assert!(
         function(
             "polars.lit",
-            &listed(vec![whole(1), Argument::Float(1.5)], None)
+            &listed(vec![integer_literal(1), Argument::Float(1.5)], None)
         )
         .is_err()
     );
@@ -401,7 +430,7 @@ fn an_integer_or_a_boolean_after_a_float_is_read_as_a_float() {
 #[test]
 fn a_boolean_that_is_off_is_zero_beside_floats() {
     let (dtype, value) = selected(&listed(
-        vec![Argument::Float(1.5), flag(false), whole(2)],
+        vec![Argument::Float(1.5), boolean(false), integer_literal(2)],
         None,
     ));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Float64)));
@@ -411,18 +440,24 @@ fn a_boolean_that_is_off_is_zero_beside_floats() {
 #[test]
 fn an_element_python_cannot_read_is_named_by_the_type_found() {
     for (items, said) in [
-        (vec![whole(1), text("a")], "found value of type String"),
         (
-            vec![Argument::Float(1.5), text("a")],
+            vec![integer_literal(1), string("a")],
             "found value of type String",
         ),
         (
-            vec![text("a"), Argument::Float(1.5)],
+            vec![Argument::Float(1.5), string("a")],
+            "found value of type String",
+        ),
+        (
+            vec![string("a"), Argument::Float(1.5)],
             "found value of type Float64",
         ),
-        (vec![text("a"), flag(true)], "found value of type Boolean"),
         (
-            vec![whole(1), Argument::Float(1.5)],
+            vec![string("a"), boolean(true)],
+            "found value of type Boolean",
+        ),
+        (
+            vec![integer_literal(1), Argument::Float(1.5)],
             "found value of type Float64",
         ),
     ] {
@@ -439,31 +474,40 @@ fn a_null_beside_elements_of_more_than_one_dtype_is_refused_as_polars_refuses_it
     // Polars attaches to an error it raises while it builds a `Series`.
     for (items, said) in [
         (
-            vec![Argument::Flag(Some(true)), whole(1), nothing()],
+            vec![Argument::Boolean(Some(true)), integer_literal(1), nothing()],
             "unexpected value while building Series of type Int64; found value of type Boolean: true",
         ),
         (
-            vec![nothing(), whole(1), Argument::Float(1.5)],
+            vec![nothing(), integer_literal(1), Argument::Float(1.5)],
             "unexpected value while building Series of type Float64; found value of type Int64: 1",
         ),
         (
-            vec![whole(1), nothing(), text("a")],
+            vec![integer_literal(1), nothing(), string("a")],
             "unexpected value while building Series of type String; found value of type Int64: 1",
         ),
         (
-            vec![text("a"), nothing(), Argument::Float(1.5)],
+            vec![string("a"), nothing(), Argument::Float(1.5)],
             "unexpected value while building Series of type String; found value of type Float64: 1.5",
         ),
         (
-            vec![text("a"), nothing(), Argument::Flag(Some(true))],
+            vec![string("a"), nothing(), Argument::Boolean(Some(true))],
             "unexpected value while building Series of type String; found value of type Boolean: true",
         ),
         (
-            vec![Argument::Float(1.5), nothing(), Argument::Flag(Some(true))],
+            vec![
+                Argument::Float(1.5),
+                nothing(),
+                Argument::Boolean(Some(true)),
+            ],
             "unexpected value while building Series of type Float64; found value of type Boolean: true",
         ),
         (
-            vec![whole(1), Argument::Float(1.5), nothing(), text("a")],
+            vec![
+                integer_literal(1),
+                Argument::Float(1.5),
+                nothing(),
+                string("a"),
+            ],
             "unexpected value while building Series of type String; found value of type Int64: 1",
         ),
     ] {
@@ -483,6 +527,6 @@ fn a_null_beside_elements_of_more_than_one_dtype_is_refused_as_polars_refuses_it
         );
     }
     // Without the null the same elements are read as one dtype where Python reads them so.
-    let (dtype, _) = selected(&listed(vec![whole(1), flag(true)], None));
+    let (dtype, _) = selected(&listed(vec![integer_literal(1), boolean(true)], None));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Int64)));
 }

@@ -16,7 +16,7 @@
 
 use dageist_catalog::allowed::{Context, boolean_needed};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, whole};
+use dageist_polars_fuzz::doc::{call, chain, column, column_call, integer_literal, many};
 use dageist_polars_fuzz::places::{self, places};
 use dageist_polars_fuzz::world::Column;
 use serde_json::{Value, json};
@@ -114,7 +114,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
     let then = point.then.ok_or("nothing follows")?;
     let mut arguments = json!({ "fill_value": point.fill.clone().ok_or("no fill")? });
     if let Some(count) = point.count.ok_or("no count")? {
-        arguments["n"] = whole(count);
+        arguments["n"] = integer_literal(count);
     }
     let mut links = vec![call("Expr.shift", arguments)];
     if then == Then::Window {
@@ -123,11 +123,11 @@ fn cell(point: &Point) -> Result<Cell, String> {
             json!({ "partition_by": many(vec![column("k")]) }),
         ));
     }
-    let flag_here = boolean_needed(context);
+    let boolean_here = boolean_needed(context);
     match then {
         Then::Compared => links.push(call("Expr.eq", json!({ "other": column(&held.name) }))),
         Then::NullTest => links.push(call("Expr.is_not_null", json!({}))),
-        Then::Nothing | Then::Window if flag_here => {
+        Then::Nothing | Then::Window if boolean_here => {
             links.push(call("Expr.is_not_null", json!({})));
         }
         Then::Distinct(name) => links.push(call(name, json!({}))),
@@ -137,7 +137,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
         }
         Then::DistinctCountCompared => {
             links.push(call("Expr.n_unique", json!({})));
-            links.push(call("Expr.gt", json!({ "other": whole(1) })));
+            links.push(call("Expr.gt", json!({ "other": integer_literal(1) })));
         }
         Then::Nothing | Then::Window => {}
     }
@@ -168,7 +168,7 @@ fn judged(point: &Point) -> Judged<Verdict> {
 
 /// The temporal columns of the world: a `Date`, a naive and a time-zone-aware `Datetime`, a
 /// `Duration` and a `Time`.
-const MOMENTS: [&str; 5] = [
+const TEMPORAL_COLUMNS: [&str; 5] = [
     "Date",
     "Datetime(us)",
     "Datetime(us, UTC)",
@@ -196,7 +196,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .one_of("column", MOMENTS)
+                .one_of("column", TEMPORAL_COLUMNS)
                 .one_of("fill", OPEN_NUMBERS),
             "the walk requires a fill with an explicit dtype for the shift of a temporal column, \
              by design, in every context: a literal without an explicit dtype makes Polars panic \

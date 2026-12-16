@@ -21,5 +21,5 @@ mod probe;
 #[path = "../tables/sample.rs"]
 mod sample;
 mod starting;
-mod text;
+mod strings;
 mod typed;

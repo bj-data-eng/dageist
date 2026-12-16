@@ -4,7 +4,7 @@
 use polars::prelude::Expr;
 
 use super::super::{Arguments, BuildError};
-use super::reading::flag_or_none;
+use super::reading::boolean_or_none;
 
 /// Each function applies the method of the same name that Polars' `Expr` has, as the binding
 /// does, to the expression it follows: they take no other argument.
@@ -109,7 +109,7 @@ unary_str!(
 /// Python passes `ignore_nulls` on as it is, and a column of zero rows or of nulls only gives
 /// an empty result where it is set.
 pub(super) fn is_empty(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.is_empty(arguments.flag("ignore_nulls", false)?))
+    Ok(expr.is_empty(arguments.boolean("ignore_nulls", false)?))
 }
 
 /// Python passes `descending` and `nulls_last` on as they are: each a Boolean or `None`, `False`
@@ -117,7 +117,7 @@ pub(super) fn is_empty(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
 /// setting.
 pub(super) fn is_sorted(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.is_sorted(
-        flag_or_none(arguments, "descending", false)?,
-        flag_or_none(arguments, "nulls_last", false)?,
+        boolean_or_none(arguments, "descending", false)?,
+        boolean_or_none(arguments, "nulls_last", false)?,
     ))
 }

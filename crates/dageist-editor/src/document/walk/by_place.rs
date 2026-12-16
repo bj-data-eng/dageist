@@ -112,7 +112,7 @@ pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) ->
         },
         _ => return None,
     };
-    let strict = !matches!(start.argument("strict"), Some(Value::Flag(Some(false))));
+    let strict = !matches!(start.argument("strict"), Some(Value::Boolean(Some(false))));
     let Some(schema) = schema else {
         return Some(Picked::Unknown);
     };
@@ -167,7 +167,7 @@ mod tests {
     fn nth(places_given: &[i64], strict: Option<bool>) -> Call {
         let mut arguments = vec![("indices", places(places_given))];
         if let Some(strict) = strict {
-            arguments.push(("strict", Value::Flag(Some(strict))));
+            arguments.push(("strict", Value::Boolean(Some(strict))));
         }
         call("polars.nth", arguments)
     }

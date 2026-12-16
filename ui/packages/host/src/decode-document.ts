@@ -117,10 +117,10 @@ function readArgumentTagged(): Decode<ArgumentView> {
         value: readField(fields, path, 'value', readString),
       }),
     },
-    flag: {
+    boolean: {
       fields: ['value'],
       read: (fields, path) => ({
-        kind: 'flag',
+        kind: 'boolean',
         value: readField(fields, path, 'value', readNullable(readBoolean)),
       }),
     },

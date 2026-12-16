@@ -2,7 +2,7 @@
 
 use crate::support::{
     RequestContext, call, chain, col_call, document, engine_context, field, field_then,
-    fixture_engine, many, schema, step, whole,
+    fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, OfferPlace};
@@ -113,7 +113,7 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
         "then": [
             call("When.then", json!({ "statement": one() })),
             call("Then.otherwise", json!({ "statement": one() })),
-            call("Expr.mod", json!({ "other": whole(1) })),
+            call("Expr.mod", json!({ "other": integer_literal(1) })),
             call("Expr.replace_strict", json!({
                 "old": field("a"), "new": field("f"), "default": field("f") })),
         ],
@@ -172,7 +172,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
     // Polars refuses a date and a numeric literal without an explicit dtype as ambiguous for this
     // test, where it takes a typed number, so what the test gives of them is not said, as it is
     // beside a number, which the number adapts to.
-    let close = call("Expr.is_close", json!({ "other": whole(1) }));
+    let close = call("Expr.is_close", json!({ "other": integer_literal(1) }));
     let as_a_date = call("Expr.cast", json!({ "dtype": dtype("Date") }));
     let after_a_date = walk_of(
         "LazyFrame.select",
@@ -210,7 +210,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
 fn a_cast_gives_the_dtype_it_is_told_and_the_walk_follows_it() {
     let cast = call(
         "Expr.cast",
-        json!({ "dtype": dtype("Int32"), "strict": { "flag": true } }),
+        json!({ "dtype": dtype("Int32"), "strict": { "boolean": true } }),
     );
     let walked = walk_of(
         "LazyFrame.select",
@@ -276,7 +276,7 @@ fn a_numeric_literal_without_an_explicit_dtype_that_is_cast_has_the_dtype_it_is_
         "Expr.arr.head",
         "n",
         "Int8",
-        json!({ "as_array": { "flag": true } }),
+        json!({ "as_array": { "boolean": true } }),
     );
     assert_eq!(walked.refusal(), None);
     assert_eq!(walked.not_known(), None);
@@ -310,7 +310,10 @@ fn a_missing_comparison_of_a_column_whose_dtype_is_not_known_is_not_judged_in_a_
     for method in ["Expr.eq_missing", "Expr.ne_missing"] {
         let beside = chain(
             col_call("x"),
-            vec![cast(), call(method, json!({ "other": whole(300) }))],
+            vec![
+                cast(),
+                call(method, json!({ "other": integer_literal(300) })),
+            ],
         );
         let swapped = chain(
             call("polars.lit", json!({ "value": { "integer": 300 } })),
@@ -334,7 +337,7 @@ fn a_null_literal_of_another_dtype_given_to_a_fill_leaves_what_it_gives_not_know
     let filler = chain(
         json!({
             "entry": "polars.lit",
-            "arguments": { "value": { "flag": null }, "dtype": dtype("Float64") },
+            "arguments": { "value": { "boolean": null }, "dtype": dtype("Float64") },
         }),
         Vec::new(),
     );

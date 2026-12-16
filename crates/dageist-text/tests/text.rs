@@ -343,7 +343,7 @@ fn what_is_no_expression_where_one_goes_is_refused_there() {
     refused(
         "lf.filter(\"a\")",
         (1, 11, 14),
-        |problem| matches!(problem, Problem::TextForAnExpression),
+        |problem| matches!(problem, Problem::StringForAnExpression),
         "pl.col(...)",
     );
     refused(
@@ -688,7 +688,7 @@ fn a_list_of_strings_given_to_concat_is_refused_and_never_read_as_a_list_literal
     )
     .expect_err("a list of texts is no list of columns");
     assert!(
-        matches!(refused.problem(), Problem::TextForAnExpression),
+        matches!(refused.problem(), Problem::StringForAnExpression),
         "{:?}",
         refused.problem()
     );

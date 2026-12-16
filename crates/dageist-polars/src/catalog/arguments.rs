@@ -21,7 +21,7 @@ pub enum PatternMeans {
     /// A regular expression, which must be one Polars can compile.
     RegularExpression,
     /// A literal string, which is never refused.
-    PlainText,
+    Literal,
 }
 
 /// One filled-in argument, ready for Polars. Its variant follows the
@@ -41,7 +41,7 @@ pub enum Argument {
     /// A string literal.
     String(String),
     /// `true`, `false`, or unset, which leaves the choice to Polars.
-    Flag(Option<bool>),
+    Boolean(Option<bool>),
     /// One word of a closed set.
     Choice(String),
     /// A Polars dtype.
@@ -71,7 +71,7 @@ impl ArgumentValue for Argument {
             Self::Integer(_) => ArgumentView::Integer,
             Self::Float(_) => ArgumentView::Float,
             Self::String(_) => ArgumentView::String,
-            Self::Flag(_) => ArgumentView::Flag,
+            Self::Boolean(_) => ArgumentView::Boolean,
             Self::Choice(word) => ArgumentView::Choice(word),
             Self::Dtype(_) => ArgumentView::Dtype,
             Self::Duration(_) => ArgumentView::Duration,
@@ -332,7 +332,7 @@ impl Arguments {
             Some(Argument::Many(items)) => items
                 .iter()
                 .map(|item| match item {
-                    Argument::String(text) => Ok(text.clone()),
+                    Argument::String(string) => Ok(string.clone()),
                     other => Err(Self::wrong(parameter, KindName::String.name(), other)),
                 })
                 .collect::<Result<Vec<_>, _>>()
@@ -350,10 +350,10 @@ impl Arguments {
     /// # Errors
     ///
     /// When another kind of argument was given.
-    pub fn flag(&self, parameter: &'static str, default: bool) -> Result<bool, BuildError> {
+    pub fn boolean(&self, parameter: &'static str, default: bool) -> Result<bool, BuildError> {
         match self.get(parameter) {
-            None | Some(Argument::Flag(None)) => Ok(default),
-            Some(Argument::Flag(Some(value))) => Ok(*value),
+            None | Some(Argument::Boolean(None)) => Ok(default),
+            Some(Argument::Boolean(Some(value))) => Ok(*value),
             Some(other) => Err(Self::wrong(parameter, KindName::Boolean.name(), other)),
         }
     }
@@ -366,7 +366,7 @@ impl Arguments {
     pub fn string(&self, parameter: &'static str) -> Result<Option<String>, BuildError> {
         match self.get(parameter) {
             None => Ok(None),
-            Some(Argument::String(text)) => Ok(Some(text.clone())),
+            Some(Argument::String(string)) => Ok(Some(string.clone())),
             Some(other) => Err(Self::wrong(parameter, KindName::String.name(), other)),
         }
     }

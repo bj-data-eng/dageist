@@ -857,7 +857,7 @@ mod tests {
     /// replacement and is given the number `size` as `parameter`.
     fn sample_document(entry: &str, parameter: &str, size: &str) -> Document {
         let text = format!(
-            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"then":[{{"entry":"{entry}","arguments":{{"{parameter}":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{size}}}}},"then":[]}}}},"with_replacement":{{"flag":true}}}}}}]}}}}]}}}}}}}}]}}"#
+            r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"then":[{{"entry":"{entry}","arguments":{{"{parameter}":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{size}}}}},"then":[]}}}},"with_replacement":{{"boolean":true}}}}}}]}}}}]}}}}}}}}]}}"#
         );
         Document::read(&text, TimeZonePolicy::Validate).expect("a document")
     }
@@ -906,8 +906,8 @@ mod tests {
         // is refused: Polars names either, with the values of either row it meets first, so the
         // engine and the asker are each run again and say the smallest of what they name.
         let case = Case::decode(
-            br#"{"a":"Float64","b":"Float32","revision":1}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.datetime","arguments":{"year":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":16777216.0}}},"then":[]}},"month":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}},"day":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"flag":true}}},"then":[]}},"time_zone":{"time_zone":"EST"}}},"then":[{"entry":"Expr.dt.strftime","arguments":{"format":{"string":"%Q"}}}]}}]}}},"then":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Float64","b":"Float32","revision":2}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.datetime","arguments":{"year":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":16777216.0}}},"then":[]}},"month":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}},"day":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"then":[]}},"time_zone":{"time_zone":"EST"}}},"then":[{"entry":"Expr.dt.strftime","arguments":{"format":{"string":"%Q"}}}]}}]}}},"then":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         for _ in 0..6 {
@@ -1176,7 +1176,7 @@ mod tests {
         assert!(parameter(&place, "pattern"), "{place:?}");
         let (rule, place) = refused_by(&selecting(
             "String",
-            r#"{"entry":"Expr.str.split","arguments":{"by":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"("}}},"then":[]}},"literal":{"flag":false}}}"#,
+            r#"{"entry":"Expr.str.split","arguments":{"by":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"("}}},"then":[]}},"literal":{"boolean":false}}}"#,
         ));
         assert_eq!(rule, "pattern-is-valid");
         assert!(parameter(&place, "by"), "{place:?}");
@@ -1221,7 +1221,7 @@ mod tests {
     #[test]
     fn a_separator_a_boolean_makes_a_literal_string_is_allowed_by_the_engine_and_the_asker() {
         // `(` is no regular expression, and `literal` makes it a literal string.
-        let case = splitting_by_a_bracket(r#","literal":{"flag":true}"#);
+        let case = splitting_by_a_bracket(r#","literal":{"boolean":true}"#);
         assert_eq!(predict(&case).verdict, Verdict::Allows);
         let observed = observe_checked(&case);
         assert_eq!((&observed.refusal, &observed.drift), (&None, &None));
@@ -1246,7 +1246,7 @@ mod tests {
         let observed = observe_checked(&default);
         assert_eq!((&observed.refusal, &observed.drift), (&None, &None));
         // Where `literal` is false it is a pattern, which `(` is not, and both refuse it at `by`.
-        let pattern = splitting_by_a_bracket(r#","literal":{"flag":false}"#);
+        let pattern = splitting_by_a_bracket(r#","literal":{"boolean":false}"#);
         let (rule, place) = refused_by(&pattern);
         assert_eq!(rule, "pattern-is-valid");
         assert!(parameter(&place, "by"), "{place:?}");
@@ -1291,7 +1291,7 @@ mod tests {
     fn the_asker_takes_a_pattern_a_boolean_makes_a_literal_string_and_a_duration_that_is_one() {
         let plain = selecting(
             "String",
-            r#"{"entry":"Expr.str.contains","arguments":{"pattern":{"pattern":"("},"literal":{"flag":true}}}"#,
+            r#"{"entry":"Expr.str.contains","arguments":{"pattern":{"pattern":"("},"literal":{"boolean":true}}}"#,
         );
         assert_eq!(predict(&plain).verdict, Verdict::Allows);
         assert_eq!(observe_checked(&plain).drift, None);

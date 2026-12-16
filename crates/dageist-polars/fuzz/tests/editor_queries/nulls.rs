@@ -378,20 +378,20 @@ fn a_strict_replacement_casts_its_replacements_leniently_beside_a_default_and_st
                 .with_options(&[("return_dtype", "UInt16")]),
         )
     };
-    let text = Representative::String;
-    let with_a_default = asked(&[("old", text), ("new", text), ("default", text)]);
+    let string = Representative::String;
+    let with_a_default = asked(&[("old", string), ("new", string), ("default", string)]);
     assert!(with_a_default.allowance().is_some(), "{with_a_default:?}");
     // A default whose dtype is not known is a default all the same.
     let unclassed = offer(
         entry("Expr.replace_strict"),
         &select_after(Representative::String),
         &Chosen::default()
-            .with_arguments(&[("old", text), ("new", text)])
+            .with_arguments(&[("old", string), ("new", string)])
             .with_unclassed(&["default"])
             .with_options(&[("return_dtype", "UInt16")]),
     );
     assert!(unclassed.allowance().is_some(), "{unclassed:?}");
-    let without = asked(&[("old", text), ("new", text)]);
+    let without = asked(&[("old", string), ("new", string)]);
     assert_eq!(
         without.refusal().map(|refusal| refusal.source()),
         Some(RefusalSource::Polars(Stage::Rows)),

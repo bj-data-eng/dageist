@@ -14,7 +14,7 @@ use dageist_engine_contract::{Call, Dtype, EngineError, Expression, ScalarValue,
 
 /// The whole-number dtypes a column may have, which a comparison of missing values with a literal
 /// is decided for or kept by their own bounds.
-const WHOLE_NUMBERS: [Representative; 10] = [
+const INTEGERS: [Representative; 10] = [
     Representative::Int8,
     Representative::Int16,
     Representative::Int32,
@@ -51,13 +51,13 @@ const fn holds_strictly(dtype: Representative, number: i128) -> bool {
 pub(super) enum Typed {
     /// An integer literal without an explicit dtype, which takes the dtype of the expression beside
     /// it.
-    UntypedWhole(i64),
+    IntegerWithoutDtype(i64),
     /// A float given no dtype: a 64 bit float.
     UntypedFloat(f64),
     /// A 32 or 64 bit float, which is 32 bit where `narrow`.
     Float { value: f64, narrow: bool },
     /// An integer of a dtype of its own.
-    Whole { dtype: Representative, value: i128 },
+    Integer { dtype: Representative, value: i128 },
     /// An integer of `UInt128` above what `Int128` holds, which no signed dtype holds.
     AboveSigned,
     /// Any other: 16 bit floats, `Boolean`, a string, or a value that does not cast to its dtype.
@@ -76,7 +76,7 @@ fn literal_of(call: &Call, questions: QuestionContext<'_>) -> Result<Option<Type
     };
     Ok(match call.argument("dtype") {
         None => Some(match value {
-            Value::Integer(number) => Typed::UntypedWhole(*number),
+            Value::Integer(number) => Typed::IntegerWithoutDtype(*number),
             Value::Float(number) => Typed::UntypedFloat(*number),
             _ => Typed::Other,
         }),
@@ -98,9 +98,9 @@ fn literal_of(call: &Call, questions: QuestionContext<'_>) -> Result<Option<Type
                 {
                     Typed::AboveSigned
                 }
-                (dtype, value) => match (Representative::of(dtype), whole_value(value)) {
-                    (Some(dtype), Some(value)) if is_a_whole_number(dtype) => {
-                        Typed::Whole { dtype, value }
+                (dtype, value) => match (Representative::of(dtype), integer_value(value)) {
+                    (Some(dtype), Some(value)) if is_an_integer(dtype) => {
+                        Typed::Integer { dtype, value }
                     }
                     _ => Typed::Other,
                 },
@@ -111,7 +111,7 @@ fn literal_of(call: &Call, questions: QuestionContext<'_>) -> Result<Option<Type
 }
 
 /// The integer a cast scalar holds, where it fits in a signed 128-bit integer.
-pub(super) fn whole_value(value: &ScalarValue) -> Option<i128> {
+pub(super) fn integer_value(value: &ScalarValue) -> Option<i128> {
     match *value {
         ScalarValue::Integer(value) => Some(value),
         ScalarValue::Unsigned(value) => i128::try_from(value).ok(),
@@ -138,7 +138,7 @@ pub(super) fn whole_value(value: &ScalarValue) -> Option<i128> {
 /// A comparison with `UInt128` of an integer typed as a float is decided where the number is
 /// negative, as it is not where the number is typed as an integer.
 pub(super) fn decides(column: Representative, literal: Typed) -> bool {
-    if !is_a_whole_number(column) {
+    if !is_an_integer(column) {
         return false;
     }
     // The floats that Polars rounds to integers: the value as the float holds it, and the
@@ -152,7 +152,7 @@ pub(super) fn decides(column: Representative, literal: Typed) -> bool {
     };
     match literal {
         // `UInt128` holds every number a document can write, even a negative one.
-        Typed::UntypedWhole(number) => {
+        Typed::IntegerWithoutDtype(number) => {
             column != Representative::UInt128 && !holds_strictly(column, i128::from(number))
         }
         Typed::UntypedFloat(value) => rounded(value, 2f64.powi(53)),
@@ -173,7 +173,7 @@ pub(super) fn decides(column: Representative, literal: Typed) -> bool {
                 },
             )
         }
-        Typed::Whole { dtype, value } => {
+        Typed::Integer { dtype, value } => {
             dtype != column && column != Representative::UInt128 && !holds_strictly(column, value)
         }
         // Polars decides it for the unsigned columns of 8 to 64 bits; with the rest of the integer
@@ -244,7 +244,7 @@ pub(super) fn fold_of_a_missing_comparison(
     }
     // A literal that some dtype of integers is decided for.
     let is_decided_for_some_dtype =
-        |literal: Typed| WHOLE_NUMBERS.iter().any(|dtype| decides(*dtype, literal));
+        |literal: Typed| INTEGERS.iter().any(|dtype| decides(*dtype, literal));
     let mut fold = Fold::Kept;
     for (dtype, shape, literals) in compared {
         for literal in literals {
@@ -277,16 +277,16 @@ pub(super) fn fold_of_a_missing_comparison(
 
 /// Whether the value an expression has is an integer of a dtype other than `Int32`, the dtype that
 /// numeric literals without one fall back to.
-pub(super) fn reads_another_whole_number(cur: &Cur) -> bool {
+pub(super) fn reads_another_integer(cur: &Cur) -> bool {
     matches!(
         cur,
         Cur::Value { dtype: Some(dtype), .. }
-            if is_a_whole_number(*dtype) && *dtype != Representative::Int32
+            if is_an_integer(*dtype) && *dtype != Representative::Int32
     )
 }
 
 /// Whether a dtype holds integers only.
-const fn is_a_whole_number(dtype: Representative) -> bool {
+const fn is_an_integer(dtype: Representative) -> bool {
     matches!(
         dtype,
         Representative::Int8
@@ -303,7 +303,7 @@ const fn is_a_whole_number(dtype: Representative) -> bool {
 }
 
 /// Whether an expression is a negative integer and no more.
-pub(super) fn is_a_negative_whole_number(expression: &Expression) -> bool {
+pub(super) fn is_a_negative_integer(expression: &Expression) -> bool {
     expression.links().is_empty()
         && matches!(expression.start(), Start::Call(start)
             if start.entry_id() == "polars.lit"

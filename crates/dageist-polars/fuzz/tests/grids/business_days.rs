@@ -27,7 +27,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Outcome, Pattern};
-use dageist_polars_fuzz::doc::{self, call, chain, column, flag, many, whole};
+use dageist_polars_fuzz::doc::{self, boolean, call, chain, column, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists::{self, Listed};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -79,8 +79,8 @@ impl Mask {
             self.0
                 .iter()
                 .map(|set| match set {
-                    Some(set) => flag(*set),
-                    None => json!({ "flag": null }),
+                    Some(set) => boolean(*set),
+                    None => json!({ "boolean": null }),
                 })
                 .collect(),
         )
@@ -121,9 +121,9 @@ fn masks() -> Choices<Option<Mask>> {
         );
     }
     for at in [0_usize, 6] {
-        let mut flags = vec![Some(true); 7];
-        flags[at] = None;
-        axis = axis.with(format!("flag {at} unset"), Some(Mask(flags)));
+        let mut booleans = vec![Some(true); 7];
+        booleans[at] = None;
+        axis = axis.with(format!("flag {at} unset"), Some(Mask(booleans)));
     }
     axis
 }
@@ -169,7 +169,7 @@ impl Holidays {
 /// typed null, and a numeric literal without an explicit dtype, integer and float.
 fn holidays() -> Choices<Holidays> {
     let mut axis = Choices::new("holidays").with("omitted", Holidays::Omitted);
-    let a_date = Listed::of(vec![Written::Text("2020-01-06".to_owned())]);
+    let a_date = Listed::of(vec![Written::String("2020-01-06".to_owned())]);
     axis = axis
         .with(
             format!("{} as List(Date)", a_date.label()),
@@ -186,7 +186,7 @@ fn holidays() -> Choices<Holidays> {
         .with(
             "[\"not a date\"] as List(Date)",
             Holidays::of(
-                Listed::of(vec![Written::Text("not a date".to_owned())])
+                Listed::of(vec![Written::String("not a date".to_owned())])
                     .expression(Some("List(Date)")),
             ),
         )
@@ -270,7 +270,7 @@ fn days() -> Choices<Days> {
 
 fn days_expression(days: &Days) -> Result<Value, String> {
     match days {
-        Days::Open(number) => Ok(whole(*number)),
+        Days::Open(number) => Ok(integer_literal(*number)),
         Days::Of(held, form) => {
             let (start, links) = given(held, *form, select(), "as the number of days")?;
             Ok(chain(start, links))
@@ -347,7 +347,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
         Which::Add => {
             let n = match &point.n {
                 Some(days) => days_expression(days)?,
-                None => whole(1),
+                None => integer_literal(1),
             };
             if let Some(Days::Of(held, _) | Days::TypedNull(held)) = &point.n {
                 labels.push(held.label.clone());
@@ -758,7 +758,7 @@ fn counted(name: &'static str) -> Choices<Vec<Value>> {
         .with("one value", vec![call("Expr.max", json!({}))])
         .with(
             "two values",
-            vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+            vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
         )
 }
 

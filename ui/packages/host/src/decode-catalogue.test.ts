@@ -63,7 +63,7 @@ describe('the catalogue the host sends', () => {
       'aggregate',
       'temporal',
       'structs',
-      'text',
+      'strings',
       'pieces',
       'search',
       'window',
@@ -148,19 +148,19 @@ describe('the catalogue the host sends', () => {
     // regular expression always.
     expect(kindOf('Expr.str.contains', 'pattern')).toEqual({
       kind: 'pattern',
-      plainTextFlag: 'literal',
+      literalParameter: 'literal',
     });
     expect(kindOf('Expr.str.replace_all', 'pattern')).toEqual({
       kind: 'pattern',
-      plainTextFlag: 'literal',
+      literalParameter: 'literal',
     });
     expect(kindOf('Expr.str.extract_groups', 'pattern')).toEqual({
       kind: 'pattern',
-      plainTextFlag: null,
+      literalParameter: null,
     });
     // The Boolean parameter is a parameter of the same entry, which the editor draws as it draws
     // any Boolean.
-    expect(kindOf('Expr.str.contains', 'literal')).toEqual({ kind: 'flag' });
+    expect(kindOf('Expr.str.contains', 'literal')).toEqual({ kind: 'boolean' });
   });
 
   it('is read with which parameters the editor offers, and those it does not offer left out of its options', () => {
@@ -283,7 +283,7 @@ describe('the catalogue the host sends', () => {
     );
     expect(refused.path).toBe(`$.entries[${String(shift)}].parameters[0].kind.kind`);
     expect(refused.problem).toBe(
-      'must be one of "expression", "column", "field", "value", "flag", "choice", "dtype", "duration", "pattern", "timeZone", "table", "path", "pairs", not "map"',
+      'must be one of "expression", "column", "field", "value", "boolean", "choice", "dtype", "duration", "pattern", "timeZone", "table", "path", "pairs", not "map"',
     );
   });
 
@@ -386,7 +386,7 @@ describe('the default setting of a parameter', () => {
     const how = parameterOf('LazyFrame.join', 'how');
     expect(how.defaultSetting).toEqual({ kind: 'word', value: 'inner' });
     expect(parameterOf('LazyFrame.join', 'suffix').defaultSetting).toEqual({
-      kind: 'text',
+      kind: 'string',
       value: '_right',
       shown: '_right',
     });
@@ -405,7 +405,7 @@ describe('the default setting of a parameter', () => {
       refusal(replaced(catalogue, [...how, 'defaultSetting'], { kind: 'text-ish' })).message,
     ).toContain(`${here}.defaultSetting.kind`);
     expect(
-      refusal(replaced(catalogue, [...how, 'defaultSetting'], { kind: 'flag', value: 'yes' }))
+      refusal(replaced(catalogue, [...how, 'defaultSetting'], { kind: 'boolean', value: 'yes' }))
         .message,
     ).toBe(`${here}.defaultSetting.value: must be a Boolean, not a string`);
     // A numeric or string value the engine reports comes with the words it is shown as.

@@ -38,7 +38,7 @@ fn value_of(
         Setting::ToGive => {
             return Ok(expression.then(|| Value::Expression(Expression::hole())));
         }
-        Setting::Flag(flag) => Value::Flag(Some(*flag)),
+        Setting::Boolean(boolean) => Value::Boolean(Some(*boolean)),
         Setting::Integer(value) if expression => {
             Value::Expression(literal_expression(&allowed::Literal::Integer(*value))?)
         }
@@ -47,12 +47,14 @@ fn value_of(
             Value::Expression(literal_expression(&allowed::Literal::Float(*value))?)
         }
         Setting::Float(value) => value_from_literal(&allowed::Literal::Float(*value), kind),
-        Setting::Text(text) if expression => {
-            Value::Expression(literal_expression(&allowed::Literal::String(text.clone()))?)
+        Setting::String(string) if expression => Value::Expression(literal_expression(
+            &allowed::Literal::String(string.clone()),
+        )?),
+        Setting::String(string) if kind == Kind::Column => Value::Columns(vec![string.clone()]),
+        Setting::String(string) if kind == Kind::Field => Value::Field(string.clone()),
+        Setting::String(string) => {
+            value_from_literal(&allowed::Literal::String(string.clone()), kind)
         }
-        Setting::Text(text) if kind == Kind::Column => Value::Columns(vec![text.clone()]),
-        Setting::Text(text) if kind == Kind::Field => Value::Field(text.clone()),
-        Setting::Text(text) => value_from_literal(&allowed::Literal::String(text.clone()), kind),
         Setting::Word(word) => match kind {
             Kind::Column => Value::Columns(vec![word.clone()]),
             Kind::Field => Value::Field(word.clone()),
@@ -413,13 +415,13 @@ pub(super) fn wrapping_calls(
 
 /// What the option `parameter` of `call` is set to when it is added.
 pub(super) fn option_start(call: &Call, parameter: &'static Parameter) -> Result<Value, Fault> {
-    if matches!(parameter.kind(), Kind::Flag | Kind::Choice(_)) {
+    if matches!(parameter.kind(), Kind::Boolean | Kind::Choice(_)) {
         // Which word it may be set to depends on the options already set.
         let chosen: Vec<(&str, String)> = call
             .arguments()
             .iter()
             .filter_map(|held| match held.value() {
-                Value::Flag(Some(flag)) => Some((held.parameter(), flag.to_string())),
+                Value::Boolean(Some(boolean)) => Some((held.parameter(), boolean.to_string())),
                 Value::Choice(word) => Some((held.parameter(), word.clone())),
                 _ => None,
             })
@@ -434,8 +436,8 @@ pub(super) fn option_start(call: &Call, parameter: &'static Parameter) -> Result
             .find(|offer| offer.parameter() == parameter.name())
         {
             return match (offer.starter(), offer.stuck()) {
-                (Some(word), _) if parameter.kind() == Kind::Flag => {
-                    Ok(Value::Flag(Some(word == "true")))
+                (Some(word), _) if parameter.kind() == Kind::Boolean => {
+                    Ok(Value::Boolean(Some(word == "true")))
                 }
                 (Some(word), _) => Ok(Value::Choice(word.to_owned())),
                 (None, Some(refusal)) => {
@@ -473,9 +475,9 @@ fn at_parameter(parameter: &Parameter, problem: EditProblem) -> Fault {
 pub(super) fn default_value(parameter: &Parameter) -> Option<Value> {
     use dageist_catalog::DefaultValue;
     Some(match (parameter.kind(), parameter.default().value()) {
-        (Kind::Flag, DefaultValue::Flag(flag)) => Value::Flag(Some(flag)),
-        (Kind::Flag, DefaultValue::Unset) => Value::Flag(None),
-        (Kind::Choice(_), DefaultValue::Text(word)) => Value::Choice(word),
+        (Kind::Boolean, DefaultValue::Boolean(boolean)) => Value::Boolean(Some(boolean)),
+        (Kind::Boolean, DefaultValue::Unset) => Value::Boolean(None),
+        (Kind::Choice(_), DefaultValue::String(word)) => Value::Choice(word),
         (Kind::Value(_), DefaultValue::Integer(value)) => Value::Integer(value),
         (Kind::Value(_), DefaultValue::Float(value)) => Value::Float(value),
         _ => return None,

@@ -2,7 +2,7 @@
 //! folds or evaluates.
 
 use super::counts::{is_counting, is_one_value, operands, wholly_single};
-use super::whole_numbers::{holds_a_replacement_of_columns, is_a_negative_whole_number};
+use super::integers::{holds_a_replacement_of_columns, is_a_negative_integer};
 use crate::document::model::{admitted_entry, checked_call, checked_expression};
 use dageist_catalog::Comparison;
 use dageist_engine_contract::{Call, Dtype, Expression, Schema, Start, Value};
@@ -252,9 +252,9 @@ pub(super) fn keeps_a_null(link: &Call) -> bool {
     )
 }
 
-/// Whether an expression begins with a function that makes a `Datetime` of parts, one of which is a
-/// null literal: the `Datetime` is a null.
-pub(super) fn starts_from_a_moment_with_a_null_part(expression: &Expression) -> bool {
+/// Whether an expression begins with a function that makes a `Date`, a `Datetime` or a `Time` of
+/// parts, one of which is a null literal: the value is a null.
+pub(super) fn root_is_a_temporal_with_a_null_part(expression: &Expression) -> bool {
     matches!(
         expression.start(),
         Start::Call(start)
@@ -269,7 +269,7 @@ pub(super) fn starts_from_a_null(expression: &Expression) -> bool {
         expression.start(),
         Start::Call(start)
             if start.entry_id() == "polars.lit"
-                && matches!(start.argument("value"), Some(Value::Flag(None)))
+                && matches!(start.argument("value"), Some(Value::Boolean(None)))
     )
 }
 
@@ -479,7 +479,7 @@ fn holds_a_comparison_that_polars_may_fold(expression: &Expression) -> bool {
             && operands(call).into_iter().any(|operand| {
                 (is_a_null(operand)
                     && matches!(operand.start(), Start::Call(start) if start.argument("dtype").is_some()))
-                    || is_a_negative_whole_number(operand)
+                    || is_a_negative_integer(operand)
             }))
             || operands(call)
                 .into_iter()

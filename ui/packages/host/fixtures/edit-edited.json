@@ -42,7 +42,7 @@
                 "kind": "many",
                 "items": [
                   {
-                    "kind": "flag",
+                    "kind": "boolean",
                     "value": false
                   }
                 ]

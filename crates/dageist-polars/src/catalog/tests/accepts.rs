@@ -93,7 +93,7 @@ fn columns() -> Vec<(&'static str, Vec<Dtypes>)> {
 /// The methods that join the strings in a list or an array, which Polars refuses for any
 /// other element: they are asked of the sample's lists and arrays of strings, `ls` and
 /// `as`.
-const JOIN_THE_TEXT_OF: [&str; 2] = ["Expr.arr.join", "Expr.list.join"];
+const JOIN_STRINGS_OF: [&str; 2] = ["Expr.arr.join", "Expr.list.join"];
 
 /// The methods that Python Polars 2.2.0 takes a list and an array for, which the catalogue does not
 /// offer: the greatest and the least list, and the approximate quantile of each index across the
@@ -274,7 +274,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 // A pattern that every `str` method that takes one accepts: a group of `a`.
                 Kind::Pattern => Argument::Pattern("(a)".to_owned()),
                 // The Boolean a method is given that a step always gives: `reinterpret`'s `signed`.
-                Kind::Flag => Argument::Flag(Some(true)),
+                Kind::Boolean => Argument::Boolean(Some(true)),
                 other => panic!("{} takes {other:?}", entry.id().as_str()),
             };
             let value = if matches!(value, Argument::Many(_)) {
@@ -314,7 +314,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
         if entry.id().as_str() != "Expr.str.to_integer" {
             given.push(("format", Argument::String("%d".to_owned())));
         }
-        given.push(("strict", Argument::Flag(Some(false))));
+        given.push(("strict", Argument::Boolean(Some(false))));
     }
     // The sample's dates include one that is no business day, which a start date refuses at
     // execution unless it is rolled to the next one that is.
@@ -333,8 +333,8 @@ fn built(entry: &Entry, column: &str, operand: &str) -> Expr {
         panic!("{} is not an expression method", entry.id().as_str());
     };
     let receiver = match column {
-        "l" if JOIN_THE_TEXT_OF.contains(&entry.id().as_str()) => "ls",
-        "ar" if JOIN_THE_TEXT_OF.contains(&entry.id().as_str()) => "as",
+        "l" if JOIN_STRINGS_OF.contains(&entry.id().as_str()) => "ls",
+        "ar" if JOIN_STRINGS_OF.contains(&entry.id().as_str()) => "as",
         other => other,
     };
     build(col(receiver), &arguments_for(entry, column, operand)).expect("the method builds")

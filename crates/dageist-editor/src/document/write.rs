@@ -169,8 +169,8 @@ fn expression(expression: &Expression) -> Json {
     ])
 }
 
-fn strings(texts: &[String]) -> Json {
-    Json::Array(texts.iter().cloned().map(Json::String).collect())
+fn strings(strings: &[String]) -> Json {
+    Json::Array(strings.iter().cloned().map(Json::String).collect())
 }
 
 fn value(value: &Value) -> Json {
@@ -181,8 +181,8 @@ fn value(value: &Value) -> Json {
         Value::Integer(number) => ("integer", Json::integer(*number)),
         // A float is finite wherever a `Call` holds it; `null` is not reachable.
         Value::Float(number) => ("float", Json::float(*number).unwrap_or(Json::Null)),
-        Value::String(text) => ("string", Json::String(text.clone())),
-        Value::Flag(flag) => ("flag", flag.map_or(Json::Null, Json::Bool)),
+        Value::String(string) => ("string", Json::String(string.clone())),
+        Value::Boolean(boolean) => ("boolean", boolean.map_or(Json::Null, Json::Bool)),
         Value::Choice(word) => ("choice", Json::String(word.clone())),
         Value::Dtype(dtype) => ("dtype", Json::String(dtype.to_string())),
         Value::Duration(text) => ("duration", Json::String(text.clone())),

@@ -151,7 +151,7 @@ impl Which {
     }
 
     /// The parameters that hold a Boolean for each key.
-    const fn flags(self) -> &'static [&'static str] {
+    const fn boolean_parameters(self) -> &'static [&'static str] {
         match self {
             Self::TopKBy | Self::BottomKBy | Self::TopK | Self::BottomK => &["reverse"],
             Self::ArgSortBy | Self::SortBy | Self::Sort => &["descending", "nulls_last"],
@@ -191,11 +191,11 @@ impl Setting {
     fn json(&self) -> Option<Value> {
         match self {
             Self::Omitted => None,
-            Self::One(set) => Some(doc::flag(*set)),
+            Self::One(set) => Some(doc::boolean(*set)),
             Self::Listed(items) => Some(many(
                 items
                     .iter()
-                    .map(|item| item.map_or_else(|| json!({ "flag": null }), doc::flag))
+                    .map(|item| item.map_or_else(|| json!({ "boolean": null }), doc::boolean))
                     .collect(),
             )),
         }
@@ -243,7 +243,7 @@ enum Count {
     /// An expression, as an argument of the ranking methods of a column.
     Expression(Operand),
     /// An integer literal given to a step.
-    Whole(i64),
+    Integer(i64),
 }
 
 /// The table a cell runs on besides the table of no rows, which every cell is asked on.
@@ -300,7 +300,7 @@ struct Spec {
     receiver: Option<Receiver>,
     keys: Vec<Operand>,
     count: Count,
-    flags: [Setting; 2],
+    boolean_parameters: [Setting; 2],
     /// What follows the call, where the cell asks of the table it gives or of the value it gives.
     after: Vec<Value>,
     table: Table,
@@ -347,7 +347,11 @@ fn arguments(spec: &Spec) -> Result<Map<String, Value>, String> {
             arguments.insert(more.to_owned(), many(rest));
         }
     }
-    for (name, setting) in which.flags().iter().zip(&spec.flags) {
+    for (name, setting) in which
+        .boolean_parameters()
+        .iter()
+        .zip(&spec.boolean_parameters)
+    {
         if let Some(value) = setting.json() {
             arguments.insert((*name).to_owned(), value);
         }
@@ -357,7 +361,7 @@ fn arguments(spec: &Spec) -> Result<Map<String, Value>, String> {
         (Count::Expression(operand), _) => {
             arguments.insert("k".to_owned(), key_expression(operand, spec.stand)?);
         }
-        (Count::Whole(number), _) => {
+        (Count::Integer(number), _) => {
             arguments.insert("k".to_owned(), doc::integer(*number));
         }
     }
@@ -484,7 +488,7 @@ struct Point {
     /// positions and the base key the rest.
     count: Option<usize>,
     k: Option<Count>,
-    flags: [Setting; 2],
+    boolean_parameters: [Setting; 2],
     after: Vec<Value>,
     table: Option<Table>,
     stand: Option<Stand>,
@@ -520,7 +524,7 @@ impl Point {
             receiver,
             keys,
             count: self.k.clone().unwrap_or(Count::Omitted),
-            flags: self.flags.clone(),
+            boolean_parameters: self.boolean_parameters.clone(),
             after: self.after.clone(),
             table: self.table.unwrap_or(Table::Rows),
             stand: self.stand.unwrap_or_else(select),
@@ -889,19 +893,19 @@ fn every_form_of_a_key_is_what_polars_says() {
 /// and `nulls_last`, which are crossed with each other), for `keys` keys, beside a first key of
 /// every class. A second parameter of Booleans exists only in the grid of the entries that take
 /// two.
-fn flags_verdicts(keys: usize, two_parameters: bool) -> Verdicts<Outcome> {
+fn boolean_parameters_verdicts(keys: usize, two_parameters: bool) -> Verdicts<Outcome> {
     let question = question();
     let name = match (keys, two_parameters) {
         (1, false) => "keys-reverse-one",
         (2, false) => "keys-reverse-two",
         (_, false) => "keys-reverse-three",
-        (1, true) => "keys-flags-one",
-        (2, true) => "keys-flags-two",
-        (_, true) => "keys-flags-three",
+        (1, true) => "keys-boolean-parameters-one",
+        (2, true) => "keys-boolean-parameters-two",
+        (_, true) => "keys-boolean-parameters-three",
     };
     let methods_of_the_grid: Vec<Which> = Which::ALL
         .into_iter()
-        .filter(|which| (which.flags().len() == 2) == two_parameters)
+        .filter(|which| (which.boolean_parameters().len() == 2) == two_parameters)
         .collect();
     let grid = Grid::<Point>::new(name)
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
@@ -918,11 +922,11 @@ fn flags_verdicts(keys: usize, two_parameters: bool) -> Verdicts<Outcome> {
             point.give(0, key.clone());
         })
         .axis(settings("first flags", keys), |point, setting| {
-            point.flags[0] = setting.clone();
+            point.boolean_parameters[0] = setting.clone();
         });
     let grid = if two_parameters {
         grid.axis(settings("second flags", keys), |point, setting| {
-            point.flags[1] = setting.clone();
+            point.boolean_parameters[1] = setting.clone();
         })
     } else {
         grid
@@ -932,32 +936,32 @@ fn flags_verdicts(keys: usize, two_parameters: bool) -> Verdicts<Outcome> {
 
 #[test]
 fn every_reverse_beside_one_key_is_what_polars_says() {
-    flags_verdicts(1, false).assert_agree(&known(), 1760);
+    boolean_parameters_verdicts(1, false).assert_agree(&known(), 1760);
 }
 
 #[test]
 fn every_reverse_beside_two_keys_is_what_polars_says() {
-    flags_verdicts(2, false).assert_agree(&known(), 2080);
+    boolean_parameters_verdicts(2, false).assert_agree(&known(), 2080);
 }
 
 #[test]
 fn every_reverse_beside_three_keys_is_what_polars_says() {
-    flags_verdicts(3, false).assert_agree(&known(), 2400);
+    boolean_parameters_verdicts(3, false).assert_agree(&known(), 2400);
 }
 
 #[test]
 fn every_descending_and_nulls_last_beside_one_key_is_what_polars_says() {
-    flags_verdicts(1, true).assert_agree(&known(), 14520);
+    boolean_parameters_verdicts(1, true).assert_agree(&known(), 14520);
 }
 
 #[test]
 fn every_descending_and_nulls_last_beside_two_keys_is_what_polars_says() {
-    flags_verdicts(2, true).assert_agree(&known(), 20280);
+    boolean_parameters_verdicts(2, true).assert_agree(&known(), 20280);
 }
 
 #[test]
 fn every_descending_and_nulls_last_beside_three_keys_is_what_polars_says() {
-    flags_verdicts(3, true).assert_agree(&known(), 27000);
+    boolean_parameters_verdicts(3, true).assert_agree(&known(), 27000);
 }
 
 // ---------------------------------------------------------------------------
@@ -1004,7 +1008,7 @@ fn step_counts_verdicts() -> Verdicts<Outcome> {
         })
         .axis(
             literals::edge_integers().map(|written| match written {
-                Written::Integer(number) => Count::Whole(number),
+                Written::Integer(number) => Count::Integer(number),
                 _ => Count::Omitted,
             }),
             |point, k| point.k = Some(k.clone()),
@@ -1344,7 +1348,7 @@ fn no_keys_verdicts() -> Verdicts<Outcome> {
             point.receiver = Some(receiver.clone());
         })
         .axis(settings("flags", 1), |point, setting| {
-            point.flags[0] = setting.clone();
+            point.boolean_parameters[0] = setting.clone();
         })
         .axis(tables_of_no_key(), |point, table| {
             point.table = Some(*table)

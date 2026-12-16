@@ -189,12 +189,14 @@ pub(super) fn operand_forms() -> Choices<Form> {
 /// The integers a call is given beside another value, at a quick run one of each group the code
 /// tells apart: the sign of the number, and the smallest integer class that holds it, so that zero,
 /// each side of each class's edges and each sign are kept.
-pub(super) fn whole_numbers() -> Choices<Written> {
+pub(super) fn integers() -> Choices<Written> {
     literals::edge_integers().one_of_each(
         Scale::of_run(),
         "the sign of the number and the smallest class of whole numbers that holds it",
         |_, written| match written {
-            Written::Integer(number) => format!("{:?}", literals::kind_of_whole_number(*number)),
+            Written::Integer(number) => {
+                format!("{:?}", literals::sign_and_dtype_of_integer(*number))
+            }
             other => other.label(),
         },
     )
@@ -213,7 +215,7 @@ pub(super) fn operands(name: &'static str) -> Choices<Operand> {
             );
         }
     }
-    for (label, written) in whole_numbers()
+    for (label, written) in integers()
         .iter()
         .chain(literals::of_run(literals::edge_floats(), 8).iter())
     {
@@ -273,10 +275,10 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         labels.push(operand.label.as_str());
     }
     let mut working = World::get().of(&labels);
-    if let (Some(text), Some(dageist_catalog::allowed::Representative::String)) =
+    if let (Some(strings), Some(dageist_catalog::allowed::Representative::String)) =
         (&spec.sample, spec.receiver.class)
     {
-        let values: Vec<Option<&str>> = text.iter().map(Option::as_deref).collect();
+        let values: Vec<Option<&str>> = strings.iter().map(Option::as_deref).collect();
         working
             .with_column(Series::new(spec.receiver.name.as_str().into(), values).into())
             .map_err(|error| format!("the text cannot be set: {error}"))?;
@@ -590,11 +592,11 @@ fn paths() -> Choices<String> {
     for path in PATHS {
         axis = axis.with(format!("{path:?}"), path.to_owned());
     }
-    for (label, written) in literals::of_run(literals::edge_texts(), 4).iter() {
-        if let Written::Text(text) = written
-            && !PATHS.contains(&text.as_str())
+    for (label, written) in literals::of_run(literals::edge_strings(), 4).iter() {
+        if let Written::String(string) = written
+            && !PATHS.contains(&string.as_str())
         {
-            axis = axis.with(label.to_owned(), text.clone());
+            axis = axis.with(label.to_owned(), string.clone());
         }
     }
     axis
@@ -685,7 +687,7 @@ fn bases() -> Choices<Written> {
         kept.push(written.clone());
         axis = axis.with(label.to_owned(), written.clone());
     }
-    for (label, written) in whole_numbers().iter() {
+    for (label, written) in integers().iter() {
         let Written::Integer(number) = written else {
             continue;
         };

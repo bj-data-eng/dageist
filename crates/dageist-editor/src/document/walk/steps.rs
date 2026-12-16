@@ -70,7 +70,7 @@ impl Walker<'_> {
         // that takes some of the values is not either, but by chance of the data.
         if matches!(
             step.call().argument("maintain_order"),
-            Some(Value::Flag(Some(true)))
+            Some(Value::Boolean(Some(true)))
         ) {
             let some = self
                 .selected
@@ -298,7 +298,7 @@ impl Walker<'_> {
             .flatten();
         let supertype = !matches!(
             self.step.argument("matches_supertype"),
-            Some(Value::Flag(Some(false)))
+            Some(Value::Boolean(Some(false)))
         );
         let mut names = Vec::new();
         for field in self.source.iter() {
@@ -673,12 +673,12 @@ impl Walker<'_> {
     /// `index` where `on` is left to every column but it, picks columns the walk does not read,
     /// which leaves the columns turned into rows unknown.
     fn unpivot_columns(&mut self) -> Result<(), EngineError> {
-        let text = |step: &Call, parameter: &str| match step.argument(parameter) {
-            Some(Value::String(text)) => Some(text.clone()),
+        let string_argument = |step: &Call, parameter: &str| match step.argument(parameter) {
+            Some(Value::String(string)) => Some(string.clone()),
             _ => None,
         };
-        let variable = text(self.step, "variable_name");
-        let value = text(self.step, "value_name");
+        let variable = string_argument(self.step, "variable_name");
+        let value = string_argument(self.step, "value_name");
         let (variable_name, value_name) = (
             variable.clone().unwrap_or_else(|| "variable".to_owned()),
             value.clone().unwrap_or_else(|| "value".to_owned()),

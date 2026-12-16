@@ -953,7 +953,7 @@ pub fn forbids_explode_of_none(names: usize) -> Option<(Rule, String)> {
 /// The rule that forbids the step `gather` indices of a class that is not an integer dtype.
 #[must_use]
 pub fn forbids_gather_indices_of(class: Representative) -> Option<(Rule, String)> {
-    let whole = matches!(
+    let integer = matches!(
         class,
         Representative::Int8
             | Representative::Int16
@@ -966,7 +966,7 @@ pub fn forbids_gather_indices_of(class: Representative) -> Option<(Rule, String)
             | Representative::UInt64
             | Representative::UInt128
     );
-    (!whole).then(|| {
+    (!integer).then(|| {
         (
             Rule::GatherIndicesAreWholeNumbers,
             format!(
@@ -1281,22 +1281,22 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule
 /// the keys. A list of another length is refused by `extend_bool`, and one that holds a Boolean
 /// that is unset by the binding, before Polars is asked.
 #[must_use]
-pub fn forbids_key_flags(
+pub fn forbids_per_key_booleans(
     parameter: &str,
     of: &str,
-    flags: &[Option<bool>],
+    booleans: &[Option<bool>],
     keys: usize,
 ) -> Option<(Rule, String)> {
-    if flags.len() != keys {
+    if booleans.len() != keys {
         return Some((
             Rule::KeyFlagsAreOneForEachKey,
             format!(
                 "the length of `{parameter}` ({}) does not match the length of `{of}` ({keys})",
-                flags.len()
+                booleans.len()
             ),
         ));
     }
-    flags.contains(&None).then(|| {
+    booleans.contains(&None).then(|| {
         (
             Rule::KeyFlagsAreOneForEachKey,
             "'None' is not an instance of 'bool'".to_owned(),
@@ -1308,7 +1308,10 @@ pub fn forbids_key_flags(
 /// does: matches that overlap are not asked for together with the leftmost match, which Python
 /// refuses before it asks Polars.
 #[must_use]
-pub fn forbids_match_flags(entry: &str, options: &[(&str, &str)]) -> Option<(Rule, String)> {
+pub fn forbids_overlapping_with_leftmost(
+    entry: &str,
+    options: &[(&str, &str)],
+) -> Option<(Rule, String)> {
     if !matches!(entry, "Expr.str.extract_many" | "Expr.str.find_many") {
         return None;
     }
@@ -1324,7 +1327,7 @@ pub fn forbids_match_flags(entry: &str, options: &[(&str, &str)]) -> Option<(Rul
 /// A list of strings that `replace_many` is given, as the rules read it where it is a list literal
 /// written with `polars.lit`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TypedTexts {
+pub enum StringListLiteral {
     /// `lit(None, dtype=List(String))`, one null where a list is meant, which Polars answers with
     /// nulls before it reads anything else of the two lists.
     NullList,
@@ -1350,15 +1353,15 @@ pub enum TypedTexts {
 /// pair of which one is an expression and leaves it to Polars.
 #[must_use]
 pub fn forbids_replacement_lists(
-    patterns: TypedTexts,
-    replacements: TypedTexts,
+    patterns: StringListLiteral,
+    replacements: StringListLiteral,
 ) -> Option<(Rule, String)> {
     let (
-        TypedTexts::List {
+        StringListLiteral::List {
             len: patterns_len,
             null: patterns_null,
         },
-        TypedTexts::List {
+        StringListLiteral::List {
             len: replacements_len,
             null: replacements_null,
         },
@@ -1479,7 +1482,7 @@ pub fn forbids_conversion(
                             .to_owned(),
                     )
                 })
-                .or_else(|| of_a_format(Reading::moment(None, None)))
+                .or_else(|| of_a_format(Reading::datetime(None, None)))
                 .or_else(in_nanoseconds)
         }
         "Expr.str.strptime" => {
@@ -1499,7 +1502,7 @@ pub fn forbids_conversion(
                 .iter()
                 .find(|(name, _)| *name == "base")?
                 .1
-                .whole()?;
+                .integer()?;
             forbids_base(base).map(|said| (Rule::IntegerBaseFitsThirtyTwoBits, said))
         }
         _ => None,
@@ -1720,7 +1723,7 @@ pub fn forbids_constants(
                     Rule::ArrayCutIsOfAConstant,
                     format!("`{name}` applies an operator other than `sub`"),
                 )),
-                Constant::Bare(_) | Constant::Whole(_) => None,
+                Constant::Bare(_) | Constant::Integer(_) => None,
             });
     }
     if entry == "Expr.arr.get" && !set("null_on_oob", "true") {
@@ -1752,7 +1755,7 @@ pub fn width_of_an_array_cut(
 ) -> Option<usize> {
     let given = |name: &str, default: i64| match constants.iter().find(|(given, _)| *given == name)
     {
-        Some((_, constant)) => constant.whole(),
+        Some((_, constant)) => constant.integer(),
         None => Some(default),
     };
     let (offset, length) = match entry {

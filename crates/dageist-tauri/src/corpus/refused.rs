@@ -23,13 +23,13 @@ use super::source::{OTHER, column_of, right_column_of};
 /// accepts at schema resolution and fails on at execution, and the step that follows each step
 /// that is refused or fails.
 pub(super) fn cause_cases() -> Vec<Case> {
-    let whole = column_of(Representative::Int64);
+    let integer = column_of(Representative::Int64);
     let unknown_table = one_step(
         "LazyFrame.join",
         vec![
             ("other", Value::Table("missing".to_owned())),
-            ("left_on", Value::Many(vec![field(&whole)])),
-            ("right_on", Value::Many(vec![field(&whole)])),
+            ("left_on", Value::Many(vec![field(&integer)])),
+            ("right_on", Value::Many(vec![field(&integer)])),
         ],
     );
     // The connected table is no value or list, so an expression cannot begin with it.
@@ -54,7 +54,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     let raised = checked_expression(
         Start::Call(call(
             "polars.col",
-            vec![("name", Value::Columns(vec![whole.clone()]))],
+            vec![("name", Value::Columns(vec![integer.clone()]))],
         )),
         vec![call(
             "Expr.pow",
@@ -167,7 +167,7 @@ fn week_mask_cases() -> Vec<Case> {
         "Expr.dt.is_business_day",
         vec![Given::new(
             "week_mask",
-            Value::Many(vec![Value::Flag(Some(false)); 7]),
+            Value::Many(vec![Value::Boolean(Some(false)); 7]),
         )],
     );
     vec![Case {
@@ -193,8 +193,14 @@ fn key_cases() -> Vec<Case> {
             .expect("a chain"),
         )
     };
-    let flags =
-        |items: &[bool]| Value::Many(items.iter().map(|flag| Value::Flag(Some(*flag))).collect());
+    let booleans = |items: &[bool]| {
+        Value::Many(
+            items
+                .iter()
+                .map(|boolean| Value::Boolean(Some(*boolean)))
+                .collect(),
+        )
+    };
     let ranked = |given: Vec<Given>| {
         selected(
             call(
@@ -209,7 +215,7 @@ fn key_cases() -> Vec<Case> {
             name: "a ranking given two flags for one key".to_owned(),
             document: ranked(vec![
                 Given::new("by", Value::Many(vec![key()])),
-                Given::new("reverse", flags(&[true, false])),
+                Given::new("reverse", booleans(&[true, false])),
             ]),
         },
         Case {
@@ -220,7 +226,7 @@ fn key_cases() -> Vec<Case> {
                 vec![
                     ("k", Value::Integer(1)),
                     ("by", Value::Many(vec![key()])),
-                    ("reverse", flags(&[true, false])),
+                    ("reverse", booleans(&[true, false])),
                 ],
             ),
         },
@@ -272,7 +278,7 @@ fn unique_cases() -> Vec<Case> {
                 .to_owned(),
             document: one_step(
                 "LazyFrame.fill_null",
-                vec![("matches_supertype", Value::Flag(Some(true)))],
+                vec![("matches_supertype", Value::Boolean(Some(true)))],
             ),
         },
         Case {
@@ -333,7 +339,7 @@ fn unique_cases() -> Vec<Case> {
 /// keeps, and an unpivot that names a column of the table, and a gather whose indices are a string
 /// column. No call gives them where it stands: the tables measure no step by the columns it names.
 fn reshape_cases() -> Vec<Case> {
-    let whole = column_of(Representative::Int64);
+    let integer = column_of(Representative::Int64);
     let struct_column = column_of(Representative::Struct);
     // A column that is the name of the first field of the struct, which the unnest of the struct makes
     // a second time.
@@ -343,7 +349,10 @@ fn reshape_cases() -> Vec<Case> {
             "LazyFrame.with_columns",
             vec![(
                 "named_exprs",
-                Value::Pairs(vec![(Value::Columns(vec!["x".to_owned()]), field(&whole))]),
+                Value::Pairs(vec![(
+                    Value::Columns(vec!["x".to_owned()]),
+                    field(&integer),
+                )]),
             )],
         ),
     )
@@ -366,7 +375,7 @@ fn reshape_cases() -> Vec<Case> {
                 .to_owned(),
             document: one_step(
                 "LazyFrame.explode",
-                vec![("columns", Value::Columns(vec![whole.clone()]))],
+                vec![("columns", Value::Columns(vec![integer.clone()]))],
             ),
         },
         Case {
@@ -382,7 +391,7 @@ fn reshape_cases() -> Vec<Case> {
                 .to_owned(),
             document: one_step(
                 "LazyFrame.unnest",
-                vec![("columns", Value::Columns(vec![whole.clone()]))],
+                vec![("columns", Value::Columns(vec![integer.clone()]))],
             ),
         },
         Case {
@@ -396,8 +405,8 @@ fn reshape_cases() -> Vec<Case> {
             document: one_step(
                 "LazyFrame.unpivot",
                 vec![
-                    ("on", Value::Columns(vec![whole.clone()])),
-                    ("variable_name", Value::String(whole)),
+                    ("on", Value::Columns(vec![integer.clone()])),
+                    ("variable_name", Value::String(integer)),
                 ],
             ),
         },
@@ -655,8 +664,8 @@ fn typed(literal: &Literal) -> Value {
 /// engine does not hold, a key that is no elementwise, two pairs of keys named alike, a window
 /// given a count of values, and a value looked up in a column of its own dtype.
 pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
-    let whole = column_of(Representative::Int64);
-    let text = |words: &str| typed(&Literal::String(words.to_owned()));
+    let integer = column_of(Representative::Int64);
+    let string = |words: &str| typed(&Literal::String(words.to_owned()));
     let mut cases = vec![
         Case {
             name: "a pattern that is no regular expression".to_owned(),
@@ -675,7 +684,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 Representative::Datetime,
                 Shape::Many,
                 "Expr.dt.truncate",
-                vec![("every", text("1x"))],
+                vec![("every", string("1x"))],
             ),
         },
         Case {
@@ -712,7 +721,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             Representative::Int64,
             Shape::Many,
             "Expr.is_in",
-            vec![("other", field(&whole))],
+            vec![("other", field(&integer))],
         ),
     });
 
@@ -724,7 +733,10 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             Representative::Int64,
             Shape::Many,
             "Expr.replace",
-            vec![("old", typed(&Literal::Integer(1))), ("new", field(&whole))],
+            vec![
+                ("old", typed(&Literal::Integer(1))),
+                ("new", field(&integer)),
+            ],
         ),
     });
 
@@ -802,12 +814,12 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     // A key that holds an aggregate beside a column is not elementwise.
     let hosted = host_in(Context::step(Outer::JoinLeft), Representative::Int64);
     let sum = checked_expression(
-        field_start(whole.clone()).expect("a field"),
+        field_start(integer.clone()).expect("a field"),
         vec![call("Expr.sum", vec![])],
     )
     .expect("a chain");
     let key = checked_expression(
-        field_start(whole.clone()).expect("a field"),
+        field_start(integer.clone()).expect("a field"),
         vec![call("Expr.add", vec![("other", Value::Expression(sum))])],
     )
     .expect("a chain");
@@ -845,10 +857,10 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         )
     };
     let len =
-        format!(r#"{{"entry":"LazyGroupBy.len","arguments":{{"name":{{"string":"{whole}"}}}}}}"#);
+        format!(r#"{{"entry":"LazyGroupBy.len","arguments":{{"name":{{"string":"{integer}"}}}}}}"#);
     cases.push(Case {
         name: "a group by that gives two columns of one name".to_owned(),
-        document: named(&step(&key(&whole), &len)),
+        document: named(&step(&key(&integer), &len)),
     });
     // The values of a group are no one value to keep the group by.
     let boolean = column_of(Representative::Boolean);
@@ -856,7 +868,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     cases.push(Case {
         name: "a having that gives the values of each group".to_owned(),
         document: named(&step(
-            &key(&whole),
+            &key(&integer),
             &format!("{},{finishing}", having(&column(&boolean, ""))),
         )),
     });
@@ -865,7 +877,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     cases.push(Case {
         name: "a having that gives text".to_owned(),
         document: named(&step(
-            &key(&whole),
+            &key(&integer),
             &format!(
                 "{},{finishing}",
                 having(&column(&column_of(Representative::String), first))
@@ -877,8 +889,8 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     // rows.
     let head = r#"{"entry":"Expr.head","arguments":{"n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":2}}},"then":[]}}}}"#;
     let ordered = format!(
-        r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{}]}},"maintain_order":{{"flag":true}}}}}}"#,
-        column(&whole, head)
+        r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{}]}},"maintain_order":{{"boolean":true}}}}}}"#,
+        column(&integer, head)
     );
     cases.push(Case {
         name: "a group by that keeps its order and a key that takes the first values".to_owned(),
@@ -893,7 +905,10 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             "LazyFrame.join",
             vec![
                 ("other", Value::Table(OTHER.to_owned())),
-                ("left_on", Value::Many(vec![field(&whole), field(&whole)])),
+                (
+                    "left_on",
+                    Value::Many(vec![field(&integer), field(&integer)]),
+                ),
                 ("right_on", Value::Many(vec![field(&right), field(&right)])),
             ],
         ),

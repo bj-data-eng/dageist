@@ -55,7 +55,7 @@ impl Reading {
     /// The `Datetime` in the time unit and the time zone a call is given: the time zone as a string
     /// literal, which is `None` where it is the empty string or no time zone Polars reads.
     #[must_use]
-    pub fn moment(unit: Option<TimeUnit>, zone: Option<&str>) -> Self {
+    pub fn datetime(unit: Option<TimeUnit>, zone: Option<&str>) -> Self {
         let zone = zone
             .and_then(|text| resolve_time_zone(text, TimeZonePolicy::Validate).ok())
             .flatten()
@@ -226,7 +226,7 @@ pub(crate) fn forbids_base(base: i64) -> Option<String> {
 /// Whether `entry` parses a string as a temporal value, by the dtype it makes or by its own: the
 /// four methods whose result is a `Date`, a `Datetime` or a `Time` that [`Reading`] holds.
 #[must_use]
-pub fn reads_text_as_a_time(entry: &str) -> bool {
+pub fn parses_strings_to_temporal(entry: &str) -> bool {
     matches!(
         entry,
         "Expr.str.strptime" | "Expr.str.to_date" | "Expr.str.to_datetime" | "Expr.str.to_time"
@@ -263,8 +263,8 @@ mod tests {
 
     #[test]
     fn the_time_unit_and_the_time_zone_of_a_datetime_follow_the_format_where_none_is_given() {
-        let moment = Reading::moment(None, None);
-        let of = |format: Option<&str>| moment.dtype(format);
+        let datetime = Reading::datetime(None, None);
+        let of = |format: Option<&str>| datetime.dtype(format);
         assert_eq!(of(None), Dtype::Datetime(TimeUnit::Microseconds, None));
         assert_eq!(
             of(Some("%Y-%m-%d %H:%M:%S%.3f")),
@@ -279,7 +279,7 @@ mod tests {
             Dtype::Datetime(TimeUnit::Microseconds, Some("UTC".into()))
         );
         // A time unit and a time zone that are given win over the format.
-        let given = Reading::moment(Some(TimeUnit::Nanoseconds), Some("+01:00"));
+        let given = Reading::datetime(Some(TimeUnit::Nanoseconds), Some("+01:00"));
         assert_eq!(
             given.dtype(Some("%H:%M%z")),
             Dtype::Datetime(TimeUnit::Nanoseconds, Some("Etc/GMT-1".into()))

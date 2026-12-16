@@ -15,7 +15,7 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, LazyFrame, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 
 use super::build::{
-    columns, expression_arg, flag, integers, many, none, pairs, run, schema, step, text,
+    boolean, columns, expression_arg, integers, many, none, pairs, run, schema, step, string,
 };
 
 fn table() -> LazyFrame {
@@ -40,7 +40,7 @@ fn strings(frame: &DataFrame, name: &str) -> Vec<Option<String>> {
         .collect()
 }
 
-fn flags(frame: &DataFrame, name: &str) -> Vec<Option<bool>> {
+fn booleans(frame: &DataFrame, name: &str) -> Vec<Option<bool>> {
     frame.column(name).unwrap().bool().unwrap().iter().collect()
 }
 
@@ -77,7 +77,7 @@ fn stepped(id: &str, arguments: &Arguments) -> DataFrame {
     run(step(id, table(), arguments).unwrap())
 }
 
-fn whole(value: i64) -> Argument {
+fn integer_literal(value: i64) -> Argument {
     expression_arg(lit(value))
 }
 
@@ -122,7 +122,7 @@ fn remove_drops_the_rows_a_predicate_is_true_of_and_keeps_the_false_and_the_null
     kept_the_table(&frame);
     assert_eq!(integers(&frame, "i"), [None, Some(3)]);
     assert_eq!(strings(&frame, "s"), [None, Some("c".into())]);
-    assert_eq!(flags(&frame, "b"), [Some(false), None]);
+    assert_eq!(booleans(&frame, "b"), [Some(false), None]);
     assert_eq!(small(&frame, "u"), [Some(2), Some(3)]);
 }
 
@@ -159,7 +159,7 @@ fn several_predicates_remove_the_rows_all_of_them_are_true_of() {
 /// there are none.
 #[test]
 fn a_constraint_removes_the_rows_its_column_equals_and_all_of_them_together() {
-    let one = Arguments::new().with("constraints", equals(vec![("i", whole(1))]));
+    let one = Arguments::new().with("constraints", equals(vec![("i", integer_literal(1))]));
     let frame = stepped("LazyFrame.remove", &one);
     kept_the_table(&frame);
     assert_eq!(integers(&frame, "i"), [None, Some(3), Some(4)]);
@@ -167,7 +167,10 @@ fn a_constraint_removes_the_rows_its_column_equals_and_all_of_them_together() {
 
     let both = Arguments::new().with(
         "constraints",
-        equals(vec![("i", whole(1)), ("s", expression_arg(lit("a")))]),
+        equals(vec![
+            ("i", integer_literal(1)),
+            ("s", expression_arg(lit("a"))),
+        ]),
     );
     let frame = stepped("LazyFrame.remove", &both);
     assert_eq!(integers(&frame, "i"), [None, Some(3), Some(4)]);
@@ -222,7 +225,7 @@ fn gather_takes_the_rows_at_the_indices_of_a_list_in_its_order() {
     assert_eq!(dtypes(&frame), own_dtypes());
     assert_eq!(integers(&frame, "i"), [Some(1), Some(3)]);
     assert_eq!(strings(&frame, "s"), [Some("a".into()), Some("c".into())]);
-    assert_eq!(flags(&frame, "b"), [Some(true), None]);
+    assert_eq!(booleans(&frame, "b"), [Some(true), None]);
     assert_eq!(small(&frame, "u"), [Some(1), Some(3)]);
 
     // `gather([3, 0, 0])`: an index may come twice, and the order is the list's.
@@ -268,26 +271,26 @@ fn gather_of_no_index_gives_no_row_and_the_columns() {
 fn gather_gives_a_row_of_nulls_for_an_index_out_of_bounds_only_where_asked() {
     let asked = Arguments::new()
         .with("indices", places(&[1, 7]))
-        .with("null_on_oob", flag(true));
+        .with("null_on_oob", boolean(true));
     let frame = stepped("LazyFrame.gather", &asked);
     assert_eq!(dtypes(&frame), own_dtypes());
     assert_eq!(integers(&frame, "i"), [None, None]);
     assert_eq!(strings(&frame, "s"), [None, None]);
-    assert_eq!(flags(&frame, "b"), [Some(false), None]);
+    assert_eq!(booleans(&frame, "b"), [Some(false), None]);
     assert_eq!(small(&frame, "u"), [Some(2), None]);
 
     let past = Arguments::new()
         .with("indices", places(&[-9, 1]))
-        .with("null_on_oob", flag(true));
+        .with("null_on_oob", boolean(true));
     let frame = stepped("LazyFrame.gather", &past);
-    assert_eq!(flags(&frame, "b"), [None, Some(false)]);
+    assert_eq!(booleans(&frame, "b"), [None, Some(false)]);
     assert_eq!(small(&frame, "u"), [None, Some(2)]);
 
     for refused in [
         Arguments::new().with("indices", places(&[1, 7])),
         Arguments::new()
             .with("indices", places(&[1, 7]))
-            .with("null_on_oob", flag(false)),
+            .with("null_on_oob", boolean(false)),
         Arguments::new().with("indices", places(&[-5])),
     ] {
         let error = step("LazyFrame.gather", table(), &refused)
@@ -313,10 +316,10 @@ fn gather_takes_the_places_an_expression_gives_of_any_integer_dtype() {
     assert_eq!(dtypes(&frame), own_dtypes());
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), Some(4)]);
 
-    let by_number = Arguments::new().with("indices", whole(2));
+    let by_number = Arguments::new().with("indices", integer_literal(2));
     let frame = stepped("LazyFrame.gather", &by_number);
     assert_eq!(integers(&frame, "i"), [Some(3)]);
-    assert_eq!(flags(&frame, "b"), [None]);
+    assert_eq!(booleans(&frame, "b"), [None]);
 
     // `-1 * u`, as `Int64` indices: `[-1, -2, -3, -4]`, the rows from the last.
     let negative = Arguments::new().with(
@@ -338,7 +341,7 @@ fn gather_gives_a_row_of_nulls_for_a_null_index() {
     let by_column = Arguments::new().with("indices", expression_arg(col("i") - lit(1)));
     let frame = stepped("LazyFrame.gather", &by_column);
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), Some(4)]);
-    assert_eq!(flags(&frame, "b"), [Some(true), None, None, Some(true)]);
+    assert_eq!(booleans(&frame, "b"), [Some(true), None, None, Some(true)]);
     assert_eq!(small(&frame, "u"), [Some(1), None, Some(3), Some(4)]);
 }
 
@@ -346,7 +349,7 @@ fn gather_gives_a_row_of_nulls_for_a_null_index() {
 /// indices.
 #[test]
 fn gather_refuses_a_list_that_holds_a_value_that_is_no_integer() {
-    let given = Arguments::new().with("indices", many(vec![text("a")]));
+    let given = Arguments::new().with("indices", many(vec![string("a")]));
     assert!(step("LazyFrame.gather", table(), &given).is_err());
 }
 

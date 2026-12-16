@@ -56,7 +56,7 @@ fn engine_diagnostics_preserve_context_message_and_control_classification() {
             [false, true, false],
         ),
     ];
-    for (original, text, flags) in cases {
+    for (original, text, classification) in cases {
         let wire = WireEngineError::from_model(&original);
         let restored = json_roundtrip(&wire).into_model();
         assert_eq!(original.to_string(), text);
@@ -71,7 +71,7 @@ fn engine_diagnostics_preserve_context_message_and_control_classification() {
                 restored.is_deadline_exceeded(),
                 restored.is_invalid_request()
             ],
-            flags,
+            classification,
         );
         assert_eq!(WireEngineError::from_model(&restored), wire);
     }
@@ -405,7 +405,7 @@ fn range_failures_keep_their_numeric_dtype_and_calendar_details() {
             interval: "2ns".to_owned(),
             unit: TimeUnit::Milliseconds,
         },
-        RangeError::NanosecondMoment("a moment nanoseconds do not hold".to_owned()),
+        RangeError::NanosecondDatetime("a moment nanoseconds do not hold".to_owned()),
         RangeError::Polars("native diagnostic".to_owned()),
     ];
     for case in cases {

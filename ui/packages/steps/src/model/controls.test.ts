@@ -39,7 +39,7 @@ describe('how an argument of one kind is drawn', () => {
     expect(oneControlOf({ kind: 'column' })).toEqual({ control: 'column' });
     // The name of a field of a struct is picked among the fields the engine says the value has.
     expect(oneControlOf({ kind: 'field' })).toEqual({ control: 'field' });
-    expect(oneControlOf({ kind: 'flag' })).toEqual({ control: 'flag' });
+    expect(oneControlOf({ kind: 'boolean' })).toEqual({ control: 'boolean' });
     expect(oneControlOf({ kind: 'dtype' })).toEqual({ control: 'dtype' });
     expect(oneControlOf({ kind: 'table' })).toEqual({ control: 'table' });
   });
@@ -54,7 +54,7 @@ describe('how an argument of one kind is drawn', () => {
       type: 'any',
     });
     expect(oneControlOf({ kind: 'duration' })).toEqual({ control: 'literal', type: 'duration' });
-    expect(oneControlOf({ kind: 'pattern', plainTextFlag: 'literal' })).toEqual({
+    expect(oneControlOf({ kind: 'pattern', literalParameter: 'literal' })).toEqual({
       control: 'literal',
       type: 'pattern',
     });
@@ -73,7 +73,7 @@ describe('how an argument of one kind is drawn', () => {
       oneControlOf({
         kind: 'pairs',
         key: { kind: 'column' },
-        value: { kind: 'flag' },
+        value: { kind: 'boolean' },
         orOne: null,
       }),
     ).toEqual({ control: 'none', why: 'the editor does not draw pairs within pairs' });
@@ -88,7 +88,7 @@ describe('how a parameter is drawn', () => {
     });
     expect(controlOf(parameterOf('Expr.cast', 'strict'))).toEqual({
       shape: 'one',
-      one: { control: 'flag' },
+      one: { control: 'boolean' },
     });
   });
 
@@ -142,7 +142,7 @@ describe('how a parameter is drawn', () => {
 
 describe('what an option waits for', () => {
   it('is the engine’s word for a Boolean and a choice, and none for any other kind', () => {
-    expect(startsWithEngineWord({ kind: 'flag' })).toBe(true);
+    expect(startsWithEngineWord({ kind: 'boolean' })).toBe(true);
     expect(startsWithEngineWord({ kind: 'choice', words: [] })).toBe(true);
     expect(startsWithEngineWord({ kind: 'dtype' })).toBe(false);
     expect(startsWithEngineWord({ kind: 'expression' })).toBe(false);

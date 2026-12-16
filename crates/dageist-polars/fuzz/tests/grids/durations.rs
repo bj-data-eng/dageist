@@ -31,14 +31,14 @@ const TOO_LARGE: &str =
 
 /// A `Date` or `Datetime` receiver Polars reads a duration of.
 #[derive(Clone)]
-struct Moment {
+struct Receiver {
     dtype: DataType,
 }
 
 /// A string, and what its units add up to where it is a duration of integer amounts of units.
 #[derive(Clone)]
 struct Length {
-    text: String,
+    string: String,
     /// The amounts and the units they are of, where the string is made of them.
     parts: Vec<(u64, &'static str)>,
 }
@@ -46,7 +46,7 @@ struct Length {
 #[derive(Default)]
 struct Point {
     method: Option<(&'static Entry, DurationUse)>,
-    moment: Option<Moment>,
+    receiver: Option<Receiver>,
     length: Option<Length>,
 }
 
@@ -129,7 +129,7 @@ const COMPOUNDS: [&[(u64, &str)]; 14] = [
 ];
 
 /// Strings that are no duration, or a duration written with a sign.
-const OTHER_TEXTS: [&str; 15] = [
+const OTHER_STRINGS: [&str; 15] = [
     "", "-", "+", "d", "1", "1x", "1d-1h", "1.5d", "1 d", "1D", "+1ns", "-1ns", "-0d", "+0d", "-1d",
 ];
 
@@ -138,23 +138,23 @@ fn lengths() -> Choices<Length> {
     for unit in UNITS {
         for amount in AMOUNTS {
             made.push(Length {
-                text: format!("{amount}{unit}"),
+                string: format!("{amount}{unit}"),
                 parts: vec![(amount, unit)],
             });
         }
     }
     for parts in COMPOUNDS {
         made.push(Length {
-            text: parts
+            string: parts
                 .iter()
                 .map(|(amount, unit)| format!("{amount}{unit}"))
                 .collect(),
             parts: parts.to_vec(),
         });
     }
-    for text in OTHER_TEXTS {
+    for string in OTHER_STRINGS {
         made.push(Length {
-            text: text.to_owned(),
+            string: string.to_owned(),
             parts: Vec::new(),
         });
     }
@@ -162,9 +162,9 @@ fn lengths() -> Choices<Length> {
         "length",
         made.into_iter().map(|length| {
             let label = if length.overflows() {
-                format!("{} [too large]", length.text)
+                format!("{} [too large]", length.string)
             } else {
-                length.text.clone()
+                length.string.clone()
             };
             (label, length)
         }),
@@ -173,17 +173,17 @@ fn lengths() -> Choices<Length> {
 
 /// The receivers: a `Date`, and a `Datetime` of every time unit, naive and with UTC, which the
 /// world holds, and with the time zones named here, which no column of the world has.
-fn moments() -> Choices<Moment> {
-    let columns = World::get().columns("moment");
+fn receivers() -> Choices<Receiver> {
+    let columns = World::get().columns("receiver");
     let world = Choices::of(
-        "moment",
+        "receiver",
         columns
             .iter()
             .filter(|(_, column)| matches!(column.dtype, DataType::Date | DataType::Datetime(..)))
             .map(|(label, column)| {
                 (
                     label.to_owned(),
-                    Moment {
+                    Receiver {
                         dtype: column.dtype.clone(),
                     },
                 )
@@ -193,7 +193,7 @@ fn moments() -> Choices<Moment> {
         "every other dtype of the world",
         "a duration is read of a date or a datetime",
     );
-    let mut zoned = Choices::new("moment");
+    let mut zoned = Choices::new("receiver");
     for (unit, word) in [
         (TimeUnit::Nanoseconds, "ns"),
         (TimeUnit::Microseconds, "us"),
@@ -205,7 +205,7 @@ fn moments() -> Choices<Moment> {
                 .expect("a zone");
             zoned = zoned.with(
                 format!("Datetime({word}, {zone})"),
-                Moment {
+                Receiver {
                     dtype: DataType::Datetime(unit, Some(named)),
                 },
             );
@@ -245,17 +245,17 @@ enum Polars {
     Panics(String),
 }
 
-fn polars_says(using: DurationUse, dtype: &DataType, text: &str) -> Polars {
+fn polars_says(using: DurationUse, dtype: &DataType, string: &str) -> Polars {
     let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let moments = Series::new("t".into(), [Some(1_i64), None, Some(3)])
+        let receivers = Series::new("t".into(), [Some(1_i64), None, Some(3)])
             .cast(dtype)
             .map_err(|error| error.to_string())?;
-        let frame = DataFrame::new(3, vec![moments.into()]).map_err(|error| error.to_string())?;
-        let moment = col("t");
+        let frame = DataFrame::new(3, vec![receivers.into()]).map_err(|error| error.to_string())?;
+        let receiver = col("t");
         let asked = match using {
-            DurationUse::Offset => moment.dt().offset_by(lit(text)),
-            DurationUse::Cut => moment.dt().truncate(lit(text)),
-            DurationUse::Round => moment.dt().round(lit(text)),
+            DurationUse::Offset => receiver.dt().offset_by(lit(string)),
+            DurationUse::Cut => receiver.dt().truncate(lit(string)),
+            DurationUse::Round => receiver.dt().round(lit(string)),
             DurationUse::Window | DurationUse::HalfLife => {
                 unreachable!("the methods of a key are left out of this grid")
             }
@@ -346,9 +346,9 @@ fn unit_word(dtype: &DataType) -> &'static str {
 
 fn judge(point: &Point) -> Judged<Verdict> {
     let (_, using) = point.method.expect("a method");
-    let moment = point.moment.as_ref().expect("a moment");
+    let receiver = point.receiver.as_ref().expect("a receiver");
     let length = point.length.as_ref().expect("a length");
-    let engine = check_duration(&length.text, using, &moment.dtype);
+    let engine = check_duration(&length.string, using, &receiver.dtype);
     let said = |kind, words: String| Judged::new(Verdict(kind, words));
     if length.overflows() {
         return match engine {
@@ -359,7 +359,7 @@ fn judge(point: &Point) -> Judged<Verdict> {
             ),
         };
     }
-    let polars = polars_says(using, &moment.dtype, &length.text);
+    let polars = polars_says(using, &receiver.dtype, &length.string);
     let verdict = match (&engine, &polars) {
         (Ok(()), Polars::Runs) => Verdict(Kind::Agreed, String::new()),
         (Err(error), Polars::Refuses(reason)) if error.reason() == reason => {
@@ -376,8 +376,8 @@ fn judge(point: &Point) -> Judged<Verdict> {
             // receiver is the one thing that does, so that the words are the ones of that refusal.
             let expected = format!(
                 "interval {} is too small for time unit {} and was rounded down to zero",
-                length.text,
-                unit_word(&moment.dtype)
+                length.string,
+                unit_word(&receiver.dtype)
             );
             if error.reason() == expected {
                 Verdict(Kind::Prevented, panic.clone())
@@ -422,8 +422,8 @@ fn a_duration_string_is_held_to_polars_on_every_receiver_and_never_asked_to_pani
         // Polars panics on some cells, and the default hook would print each of them.
         std::panic::set_hook(Box::new(|_| {}));
         let lengths = lengths();
-        let (length_count, moment_count, method_count) =
-            (lengths.len(), moments().len(), methods().len());
+        let (length_count, receiver_count, method_count) =
+            (lengths.len(), receivers().len(), methods().len());
         assert_eq!(method_count, 3, "offset_by, round and truncate");
         let known = [Known::new(
             Kind::NotAsked,
@@ -437,13 +437,13 @@ fn a_duration_string_is_held_to_polars_on_every_receiver_and_never_asked_to_pani
         let verdicts =
             super::panic_support::grid_in_a_process_of_its_own::<Point>("durations-typed-in")
                 .axis(methods(), |point, method| point.method = Some(*method))
-                .axis(moments(), |point, moment| {
-                    point.moment = Some(moment.clone())
+                .axis(receivers(), |point, receiver| {
+                    point.receiver = Some(receiver.clone())
                 })
                 .axis(lengths, |point, length| point.length = Some(length.clone()))
                 .judge(|point| judge(point).second_judge(parity::unwired()));
         // What fails the run is said by the default hook.
         drop(std::panic::take_hook());
-        verdicts.assert_agree(&known, method_count * moment_count * length_count / 2);
+        verdicts.assert_agree(&known, method_count * receiver_count * length_count / 2);
     });
 }

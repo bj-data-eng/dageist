@@ -10,7 +10,7 @@ use polars::prelude::{
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{expression_arg, flag, method, none, run};
+use super::build::{boolean, expression_arg, method, none, run};
 
 /// The frame `frame` selected through `expression`, as the column `out`.
 fn selected(frame: &DataFrame, expression: Expr) -> Series {
@@ -37,7 +37,7 @@ fn given(name: &'static str, argument: Argument) -> Arguments {
 
 /// A Boolean as a document holds it where it is `None`.
 fn unset() -> Argument {
-    Argument::Flag(None)
+    Argument::Boolean(None)
 }
 
 /// `descending` and `nulls_last` are passed on as Python passes them: absent is `False`, none asks
@@ -69,22 +69,34 @@ fn is_sorted_reads_each_boolean_as_absent_true_false_and_none() {
         both(&arguments, &falling, &rising)
     };
     assert_eq!(by_descending(None), [Some(false), Some(true)]);
-    assert_eq!(by_descending(Some(flag(false))), [Some(false), Some(true)]);
-    assert_eq!(by_descending(Some(flag(true))), [Some(true), Some(false)]);
+    assert_eq!(
+        by_descending(Some(boolean(false))),
+        [Some(false), Some(true)]
+    );
+    assert_eq!(
+        by_descending(Some(boolean(true))),
+        [Some(true), Some(false)]
+    );
     assert_eq!(by_descending(Some(unset())), [Some(true), Some(true)]);
     let by_nulls_last = |argument: Option<Argument>| {
         let arguments = argument.map_or_else(none, |argument| given("nulls_last", argument));
         both(&arguments, &nulls_first, &nulls_last)
     };
     assert_eq!(by_nulls_last(None), [Some(true), Some(false)]);
-    assert_eq!(by_nulls_last(Some(flag(false))), [Some(true), Some(false)]);
-    assert_eq!(by_nulls_last(Some(flag(true))), [Some(false), Some(true)]);
+    assert_eq!(
+        by_nulls_last(Some(boolean(false))),
+        [Some(true), Some(false)]
+    );
+    assert_eq!(
+        by_nulls_last(Some(boolean(true))),
+        [Some(false), Some(true)]
+    );
     assert_eq!(by_nulls_last(Some(unset())), [Some(true), Some(true)]);
     // Both Booleans together: a falling run that ends in nulls.
     let falling_then_nulls = df!("x" => [Some(3_i64), Some(1), None]).unwrap();
     let both_set = Arguments::new()
-        .with("descending", flag(true))
-        .with("nulls_last", flag(true));
+        .with("descending", boolean(true))
+        .with("nulls_last", boolean(true));
     assert_eq!(sorted(&falling_then_nulls, &both_set), Some(true));
     assert_eq!(sorted(&falling_then_nulls, &none()), Some(false));
     // An argument that is not a Boolean is refused as it is for any parameter.
@@ -101,7 +113,7 @@ fn is_sorted_says_true_of_values_that_cannot_be_out_of_order() {
     let nulls = df!("x" => [None::<i64>, None]).unwrap();
     for frame in [&nothing, &one, &nulls] {
         for descending in [None, Some(false), Some(true)] {
-            let arguments = given("descending", Argument::Flag(descending));
+            let arguments = given("descending", Argument::Boolean(descending));
             assert_eq!(sorted(frame, &arguments), Some(true));
         }
     }
@@ -110,7 +122,7 @@ fn is_sorted_says_true_of_values_that_cannot_be_out_of_order() {
 fn value_at(frame: &DataFrame, index: Expr, null_on_oob: Option<bool>) -> Series {
     let mut arguments = given("index", expression_arg(index));
     if let Some(set) = null_on_oob {
-        arguments = arguments.with("null_on_oob", flag(set));
+        arguments = arguments.with("null_on_oob", boolean(set));
     }
     selected(
         frame,
@@ -152,7 +164,7 @@ fn get_refuses_an_index_out_of_bounds_unless_it_is_told_to_give_a_null() {
     let refused = |frame: &DataFrame, place: i64, set: Option<bool>| {
         let mut arguments = given("index", expression_arg(lit(place)));
         if let Some(set) = set {
-            arguments = arguments.with("null_on_oob", flag(set));
+            arguments = arguments.with("null_on_oob", boolean(set));
         }
         let expression = method("Expr.get", col("x"), &arguments).expect("the method builds");
         frame
@@ -194,7 +206,7 @@ fn get_keeps_the_dtype_and_gives_a_null_for_a_null_index() {
     );
     assert_eq!(said.dtype(), &DataType::Int64);
     assert_eq!(said.i64().expect("whole numbers").get(0), None);
-    let text = selected(
+    let string_series = selected(
         &frame,
         method(
             "Expr.get",
@@ -203,8 +215,8 @@ fn get_keeps_the_dtype_and_gives_a_null_for_a_null_index() {
         )
         .expect("the method builds"),
     );
-    assert_eq!(text.dtype(), &DataType::String);
-    assert_eq!(text.str().expect("text").get(0), Some("b"));
+    assert_eq!(string_series.dtype(), &DataType::String);
+    assert_eq!(string_series.str().expect("text").get(0), Some("b"));
     // The index is the first value of another column, as an expression that is one value.
     let place = col("x").first().cast(DataType::Int64) / lit(10) - lit(1) + lit(2);
     let read = selected(
@@ -284,7 +296,7 @@ fn to_physical_gives_the_values_as_they_are_stored() {
     let days = Series::new("d".into(), [Some(18262_i32), None, Some(1)])
         .cast(&DataType::Date)
         .unwrap();
-    let moments = Series::new(
+    let datetimes = Series::new(
         "m".into(),
         [Some(1_577_836_800_000_000_i64), None, Some(1_000_000)],
     )
@@ -303,7 +315,7 @@ fn to_physical_gives_the_values_as_they_are_stored() {
         3,
         vec![
             days.into(),
-            moments.into(),
+            datetimes.into(),
             lengths.into(),
             times.into(),
             Series::new("i".into(), [Some(1_i64), None, Some(3)]).into(),
@@ -318,7 +330,7 @@ fn to_physical_gives_the_values_as_they_are_stored() {
             method("Expr.to_physical", col(name), &none()).expect("the method builds"),
         )
     };
-    let whole = |name: &str| -> Vec<Option<i64>> {
+    let integer_values = |name: &str| -> Vec<Option<i64>> {
         stored(name)
             .cast(&DataType::Int64)
             .unwrap()
@@ -328,21 +340,21 @@ fn to_physical_gives_the_values_as_they_are_stored() {
             .collect()
     };
     assert_eq!(stored("d").dtype(), &DataType::Int32);
-    assert_eq!(whole("d"), [Some(18262), None, Some(1)]);
+    assert_eq!(integer_values("d"), [Some(18262), None, Some(1)]);
     assert_eq!(stored("m").dtype(), &DataType::Int64);
     assert_eq!(
-        whole("m"),
+        integer_values("m"),
         [Some(1_577_836_800_000_000), None, Some(1_000_000)]
     );
     assert_eq!(stored("l").dtype(), &DataType::Int64);
-    assert_eq!(whole("l"), [Some(1500), None, Some(0)]);
+    assert_eq!(integer_values("l"), [Some(1500), None, Some(0)]);
     assert_eq!(stored("t").dtype(), &DataType::Int64);
     assert_eq!(
-        whole("t"),
+        integer_values("t"),
         [Some(3_600_000_000_000), None, Some(1_000_000_000)]
     );
     assert_eq!(stored("i").dtype(), &DataType::Int64);
-    assert_eq!(whole("i"), [Some(1), None, Some(3)]);
+    assert_eq!(integer_values("i"), [Some(1), None, Some(3)]);
     assert_eq!(stored("s").dtype(), &DataType::String);
     assert_eq!(stored("b").dtype(), &DataType::Boolean);
     // The count is kept, a null staying a null.
@@ -432,8 +444,8 @@ fn to_physical_gives_the_same_inside_a_list_an_array_and_a_struct() {
     let days = Series::new("d".into(), [Some(18262_i32), None, Some(1)])
         .cast(&DataType::Date)
         .unwrap();
-    let texts = Series::new("s".into(), [Some("a"), None, Some("c")]);
-    let made = polars::prelude::StructChunked::from_series("st".into(), 3, [days, texts].iter())
+    let strings = Series::new("s".into(), [Some("a"), None, Some("c")]);
+    let made = polars::prelude::StructChunked::from_series("st".into(), 3, [days, strings].iter())
         .unwrap()
         .into_series();
     let frame = DataFrame::new(3, vec![made.into()]).unwrap();

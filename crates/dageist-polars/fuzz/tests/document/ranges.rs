@@ -2,8 +2,8 @@
 //! engine fuzz test package. Keep this frame's distinct four-, two-, and one-row groups.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    step, whole, working_rows,
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, step, working_rows,
 };
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::Count;
@@ -122,7 +122,7 @@ fn polars_int_range(start: Expr, end: Expr) -> Expr {
     native::int_range(start, end, 1, DataType::Int64)
 }
 
-fn polars_moment(month: i32, day: i32) -> Expr {
+fn polars_datetime(month: i32, day: i32) -> Expr {
     native::datetime(DatetimeArgs::new(
         native::lit(2024),
         native::lit(month),
@@ -216,7 +216,7 @@ fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
     let arguments: Vec<(&str, Value)> = parts_of(text)
         .into_iter()
         .filter(|(name, _)| only.contains(name))
-        .map(|(name, number)| (name, whole(number)))
+        .map(|(name, number)| (name, integer_literal(number)))
         .collect();
     start_of(id, arguments)
 }
@@ -225,7 +225,7 @@ fn date(text: &str) -> Value {
     made_of("polars.date", text, &["year", "month", "day"])
 }
 
-fn moment(text: &str) -> Value {
+fn datetime(text: &str) -> Value {
     made_of(
         "polars.datetime",
         text,
@@ -290,7 +290,7 @@ fn on_column(column: &str, links: Vec<Value>) -> Value {
 }
 
 fn head(count: i64) -> Value {
-    call("Expr.head", json!({ "n": whole(count) }))
+    call("Expr.head", json!({ "n": integer_literal(count) }))
 }
 
 fn start_call(expression: &Value) -> Value {
@@ -314,15 +314,24 @@ fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs
     let ones = [
         (
             "int_range",
-            int_range(vec![("start", whole(0)), ("end", whole(1))]),
+            int_range(vec![
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
+            ]),
         ),
-        ("repeat", repeat(vec![("value", whole(1)), ("n", whole(1))])),
+        (
+            "repeat",
+            repeat(vec![
+                ("value", integer_literal(1)),
+                ("n", integer_literal(1)),
+            ]),
+        ),
         (
             "linear_space",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
-                ("num_samples", whole(1)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
+                ("num_samples", integer_literal(1)),
             ]),
         ),
     ];
@@ -358,11 +367,11 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
     let cases: Vec<(&str, Value)> = vec![
         (
             "int_range of a column's end",
-            int_range(vec![("start", whole(0)), ("end", first("a"))]),
+            int_range(vec![("start", integer_literal(0)), ("end", first("a"))]),
         ),
         (
             "int_range of a column's start",
-            int_range(vec![("start", first("a")), ("end", whole(9))]),
+            int_range(vec![("start", first("a")), ("end", integer_literal(9))]),
         ),
         (
             "date_range of a column's start",
@@ -377,7 +386,7 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
         (
             "datetime_range of a column's end",
             datetime_range(vec![
-                ("start", moment("2024-01-01 00:00:00")),
+                ("start", datetime("2024-01-01 00:00:00")),
                 ("end", field_then("dt", vec![call("Expr.max", json!({}))])),
             ]),
         ),
@@ -391,27 +400,27 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
         (
             "linear_space of a column's count",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
                 ("num_samples", first("n")),
             ]),
         ),
         (
             "repeat a column's first value as many times as it says",
-            repeat(vec![("value", whole(1)), ("n", first("n"))]),
+            repeat(vec![("value", integer_literal(1)), ("n", first("n"))]),
         ),
         (
             "int_range of a count not an integer",
             int_range(vec![
                 ("start", lit(json!({ "value": { "float": 0.5 } }))),
-                ("end", whole(3)),
+                ("end", integer_literal(3)),
             ]),
         ),
         (
             "linear_space of a count not an integer",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
                 ("num_samples", lit(json!({ "value": { "float": 2.5 } }))),
             ]),
         ),
@@ -422,7 +431,7 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
                     "start",
                     lit(json!({ "value": { "integer": 0 }, "dtype": { "dtype": "Int8" } })),
                 ),
-                ("end", whole(3)),
+                ("end", integer_literal(3)),
             ]),
         ),
     ];
@@ -431,14 +440,14 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
         polars_int_range(col("a").first(), native::lit(9)),
         native::date_range(
             Some(col("d").first()),
-            Some(polars_moment(1, 10).cast(DataType::Date)),
+            Some(polars_datetime(1, 10).cast(DataType::Date)),
             Some(Duration::parse("1d")),
             None,
             ClosedWindow::Both,
         )
         .expect("a native date range"),
         native::datetime_range(
-            Some(polars_moment(1, 1)),
+            Some(polars_datetime(1, 1)),
             Some(col("dt").max()),
             Some(Duration::parse("1d")),
             None,
@@ -503,30 +512,39 @@ fn a_range_of_more_values_than_polars_holds_is_refused_where_the_step_is_walked(
     let too_many = [
         (
             "int_range of one past the most",
-            int_range(vec![("start", whole(0)), ("end", whole(4_294_967_296))]),
+            int_range(vec![
+                ("start", integer_literal(0)),
+                ("end", integer_literal(4_294_967_296)),
+            ]),
         ),
         (
             "int_range down to the most",
             int_range(vec![
-                ("start", whole(4_294_967_296)),
-                ("end", whole(0)),
+                ("start", integer_literal(4_294_967_296)),
+                ("end", integer_literal(0)),
                 ("step", json!({ "integer": -1 })),
             ]),
         ),
         (
             "int_range from the smallest to the largest",
-            int_range(vec![("start", whole(i64::MIN)), ("end", whole(i64::MAX))]),
+            int_range(vec![
+                ("start", integer_literal(i64::MIN)),
+                ("end", integer_literal(i64::MAX)),
+            ]),
         ),
         (
             "repeat one past the most",
-            repeat(vec![("value", whole(1)), ("n", whole(4_294_967_296))]),
+            repeat(vec![
+                ("value", integer_literal(1)),
+                ("n", integer_literal(4_294_967_296)),
+            ]),
         ),
         (
             "linear_space of one past the most",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
-                ("num_samples", whole(4_294_967_296)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
+                ("num_samples", integer_literal(4_294_967_296)),
             ]),
         ),
     ];
@@ -550,22 +568,25 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
     let first = |name: &str| field_then(name, vec![call("Expr.first", json!({}))]);
     let cases = [
         ("int_range of nothing", int_range(vec![])),
-        ("int_range of an end", int_range(vec![("start", whole(2))])),
+        (
+            "int_range of an end",
+            int_range(vec![("start", integer_literal(2))]),
+        ),
         (
             "int_range of a column",
-            int_range(vec![("start", first("a")), ("end", whole(9))]),
+            int_range(vec![("start", first("a")), ("end", integer_literal(9))]),
         ),
         (
             "linear_space of numbers",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
-                ("num_samples", whole(3)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
+                ("num_samples", integer_literal(3)),
             ]),
         ),
         (
             "repeat of a column",
-            repeat(vec![("value", first("a")), ("n", whole(3))]),
+            repeat(vec![("value", first("a")), ("n", integer_literal(3))]),
         ),
     ];
     let native = [
@@ -654,18 +675,21 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
     }
     // Each entry that is given a count and no value is set `eager`, as `repeat` is, and is refused
     // where it is built.
-    let flag = json!({ "flag": true });
+    let boolean = json!({ "boolean": true });
     let mut arguments: Vec<(&str, Vec<(&str, Value)>)> = vec![(
         "polars.repeat",
         vec![
-            ("value", whole(1)),
-            ("n", whole(3)),
-            ("eager", flag.clone()),
+            ("value", integer_literal(1)),
+            ("n", integer_literal(3)),
+            ("eager", boolean.clone()),
         ],
     )];
     for id in ["polars.ones", "polars.zeros"] {
         assert!(ids.contains(&id));
-        arguments.push((id, vec![("n", whole(3)), ("eager", flag.clone())]));
+        arguments.push((
+            id,
+            vec![("n", integer_literal(3)), ("eager", boolean.clone())],
+        ));
     }
     for (id, arguments) in arguments {
         let report = select_of(vec![start_of(id, arguments)]);
@@ -691,8 +715,8 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
     // interval is, and refuses a zero or negative interval only where it is not. The editor is
     // strict where the data decide, so it refuses the interval whatever the bounds are.
     let backwards = |first: &str, last: &str| vec![("start", date(first)), ("end", date(last))];
-    let with = |mut arguments: Vec<(&'static str, Value)>, interval_text: &str| {
-        arguments.push(("interval", interval(interval_text)));
+    let with = |mut arguments: Vec<(&'static str, Value)>, interval_string: &str| {
+        arguments.push(("interval", interval(interval_string)));
         arguments
     };
     let cases = [
@@ -708,8 +732,8 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
             "datetime_range of nothing",
             datetime_range(with(
                 vec![
-                    ("start", moment("2024-01-02 00:00:00")),
-                    ("end", moment("2024-01-01 00:00:00")),
+                    ("start", datetime("2024-01-02 00:00:00")),
+                    ("end", datetime("2024-01-01 00:00:00")),
                 ],
                 "0h",
             )),
@@ -727,8 +751,8 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
     ];
     let polars_date = |day, month, interval| {
         native::date_range(
-            Some(polars_moment(month, day).cast(DataType::Date)),
-            Some(polars_moment(1, 1).cast(DataType::Date)),
+            Some(polars_datetime(month, day).cast(DataType::Date)),
+            Some(polars_datetime(1, 1).cast(DataType::Date)),
             Some(Duration::parse(interval)),
             None,
             ClosedWindow::Both,
@@ -739,8 +763,8 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
         polars_date(1, 2, "0d"),
         polars_date(1, 2, "-1d"),
         native::datetime_range(
-            Some(polars_moment(1, 2)),
-            Some(polars_moment(1, 1)),
+            Some(polars_datetime(1, 2)),
+            Some(polars_datetime(1, 1)),
             Some(Duration::parse("0h")),
             None,
             ClosedWindow::Both,
@@ -780,8 +804,18 @@ fn a_count_of_exactly_one_is_refused_as_every_argument_that_polars_broadcasts_it
     // Stricter by design, as for a select beside the rows: the streaming engine meets a count of one
     // with each of the values of an operand, a fill and an exponent, where Python's in-memory
     // engine refuses it. A count is not one value, and the editor refuses all of them.
-    let one = || int_range(vec![("start", whole(0)), ("end", whole(1))]);
-    let four = || int_range(vec![("start", whole(0)), ("end", whole(4))]);
+    let one = || {
+        int_range(vec![
+            ("start", integer_literal(0)),
+            ("end", integer_literal(1)),
+        ])
+    };
+    let four = || {
+        int_range(vec![
+            ("start", integer_literal(0)),
+            ("end", integer_literal(4)),
+        ])
+    };
     let cases = [
         (
             "an operand",
@@ -835,14 +869,22 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
             ],
         )
     };
-    let four = || int_range(vec![("start", whole(0)), ("end", whole(4))]);
+    let four = || {
+        int_range(vec![
+            ("start", integer_literal(0)),
+            ("end", integer_literal(4)),
+        ])
+    };
     let sum = || on_column("a", vec![call("Expr.sum", json!({}))]);
     let cases = [
         ("a count in both", when(field("f"), four()), false),
         (
             "a count as the predicate",
             when(
-                on_start(&four(), vec![call("Expr.gt", json!({ "other": whole(1) }))]),
+                on_start(
+                    &four(),
+                    vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
+                ),
                 field("a"),
             ),
             false,
@@ -858,7 +900,11 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
             false,
         ),
         ("the rows in both", when(field("f"), field("a")), true),
-        ("a number in both", when(field("f"), whole(1)), true),
+        (
+            "a number in both",
+            when(field("f"), integer_literal(1)),
+            true,
+        ),
         ("a sum in both", when(field("f"), sum()), true),
     ];
     let choose = |predicate: Expr, branch: Expr| {
@@ -951,7 +997,10 @@ fn a_repeat_of_a_list_or_an_array_is_taken_as_polars_takes_it() {
     let mut found = Vec::new();
     for column in ["l", "arr", "st"] {
         let value = on_column(column, vec![call("Expr.first", json!({}))]);
-        let report = select_of(vec![repeat(vec![("value", value), ("n", whole(3))])]);
+        let report = select_of(vec![repeat(vec![
+            ("value", value),
+            ("n", integer_literal(3)),
+        ])]);
         let control = native::repeat(col(column).first(), native::lit(3));
         let (polars, walk) = (polars_says(polars_rows([control])), walk_says(&report));
         if !polars.accepts() || !walk.accepts() {
@@ -972,7 +1021,7 @@ fn a_repeat_of_a_struct_is_refused_as_another_dtype_where_polars_casts_a_struct_
     let value = on_column("st", vec![call("Expr.first", json!({}))]);
     let report = select_of(vec![repeat(vec![
         ("value", value),
-        ("n", whole(3)),
+        ("n", integer_literal(3)),
         ("dtype", json!({ "dtype": "Int64" })),
     ])]);
     let control = native::repeat(col("st").first().cast(DataType::Int64), native::lit(3));

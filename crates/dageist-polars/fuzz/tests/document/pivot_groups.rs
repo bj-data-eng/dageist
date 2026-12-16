@@ -30,9 +30,9 @@ use serde_json::{Value, json};
 /// A cell of the pivot, as the expectation says it.
 #[derive(Debug, Clone, PartialEq)]
 enum Cell {
-    Whole(i64),
-    Fraction(f64),
-    Text(String),
+    Integer(i64),
+    Float(f64),
+    String(String),
     Missing,
 }
 
@@ -97,7 +97,7 @@ fn pivot(values: &str, links: Vec<Value>, maintain_order: bool) -> String {
             "index": { "columns": ["k"] },
             "values": { "columns": [values] },
             "aggregate_function": chain(call("polars.element", json!({})), links),
-            "maintain_order": { "flag": maintain_order },
+            "maintain_order": { "boolean": maintain_order },
         }),
     )])
 }
@@ -116,10 +116,10 @@ fn cells_of(rows: &DataFrame) -> Vec<Vec<Cell>> {
             rows.columns()
                 .iter()
                 .map(|column| match column.get(row).expect("a cell") {
-                    AnyValue::Int64(whole) => Cell::Whole(whole),
-                    AnyValue::UInt32(whole) => Cell::Whole(i64::from(whole)),
-                    AnyValue::Float64(fraction) => Cell::Fraction(fraction),
-                    AnyValue::String(text) => Cell::Text(text.to_owned()),
+                    AnyValue::Int64(integer) => Cell::Integer(integer),
+                    AnyValue::UInt32(integer) => Cell::Integer(i64::from(integer)),
+                    AnyValue::Float64(float) => Cell::Float(float),
+                    AnyValue::String(string) => Cell::String(string.to_owned()),
                     AnyValue::Null => Cell::Missing,
                     other => panic!("a cell of a kind no expectation names: {other:?}"),
                 })
@@ -133,9 +133,7 @@ fn same(found: &[Vec<Cell>], expected: &[Vec<Cell>]) -> bool {
         && found.iter().zip(expected).all(|(found, expected)| {
             found.len() == expected.len()
                 && found.iter().zip(expected).all(|pair| match pair {
-                    (Cell::Fraction(found), Cell::Fraction(expected)) => {
-                        (found - expected).abs() < 1e-9
-                    }
+                    (Cell::Float(found), Cell::Float(expected)) => (found - expected).abs() < 1e-9,
                     (found, expected) => found == expected,
                 })
         })
@@ -186,8 +184,8 @@ fn ran(text: &str, frame: &DataFrame) -> Result<Vec<Vec<Cell>>, String> {
     })
 }
 
-fn whole(k: i64, x: i64, y: i64) -> Vec<Cell> {
-    vec![Cell::Whole(k), Cell::Whole(x), Cell::Whole(y)]
+fn integer_literal(k: i64, x: i64, y: i64) -> Vec<Cell> {
+    vec![Cell::Integer(k), Cell::Integer(x), Cell::Integer(y)]
 }
 
 #[test]
@@ -200,7 +198,7 @@ fn a_sum_of_the_group_sorted_in_a_pivot_gives_the_sum_of_each_group() {
         );
         assert_eq!(
             ran(&text, &working("n")),
-            Ok(vec![whole(1, 12, 0), whole(2, 0, 9)]),
+            Ok(vec![integer_literal(1, 12, 0), integer_literal(2, 0, 9)]),
             "maintain_order {maintain_order}"
         );
     }
@@ -211,24 +209,44 @@ fn every_aggregate_of_the_group_sorted_in_a_pivot_gives_one_value_for_each_group
     // The numbers `n` of the group `x` are 1, 2, 4 and 5, those of `y` are 3 and 6, and a group
     // that holds no row gives no value, or a count of 0.
     let aggregates = [
-        ("Expr.first", Cell::Whole(1), Cell::Whole(3), Cell::Missing),
-        ("Expr.last", Cell::Whole(5), Cell::Whole(6), Cell::Missing),
-        ("Expr.max", Cell::Whole(5), Cell::Whole(6), Cell::Missing),
+        (
+            "Expr.first",
+            Cell::Integer(1),
+            Cell::Integer(3),
+            Cell::Missing,
+        ),
+        (
+            "Expr.last",
+            Cell::Integer(5),
+            Cell::Integer(6),
+            Cell::Missing,
+        ),
+        (
+            "Expr.max",
+            Cell::Integer(5),
+            Cell::Integer(6),
+            Cell::Missing,
+        ),
         (
             "Expr.n_unique",
-            Cell::Whole(4),
-            Cell::Whole(2),
-            Cell::Whole(0),
+            Cell::Integer(4),
+            Cell::Integer(2),
+            Cell::Integer(0),
         ),
-        ("Expr.len", Cell::Whole(4), Cell::Whole(2), Cell::Whole(0)),
+        (
+            "Expr.len",
+            Cell::Integer(4),
+            Cell::Integer(2),
+            Cell::Integer(0),
+        ),
     ];
     for (entry, x, y, none) in aggregates {
         let text = pivot("n", vec![link(entry), link("Expr.sort")], true);
         assert_eq!(
             ran(&text, &working("n")),
             Ok(vec![
-                vec![Cell::Whole(1), x, none.clone()],
-                vec![Cell::Whole(2), none, y],
+                vec![Cell::Integer(1), x, none.clone()],
+                vec![Cell::Integer(2), none, y],
             ]),
             "{entry}"
         );
@@ -241,8 +259,16 @@ fn the_largest_string_of_the_group_sorted_in_a_pivot_is_the_string_of_each_group
     assert_eq!(
         ran(&text, &working("s")),
         Ok(vec![
-            vec![Cell::Whole(1), Cell::Text("t".to_owned()), Cell::Missing],
-            vec![Cell::Whole(2), Cell::Missing, Cell::Text("u".to_owned())],
+            vec![
+                Cell::Integer(1),
+                Cell::String("t".to_owned()),
+                Cell::Missing
+            ],
+            vec![
+                Cell::Integer(2),
+                Cell::Missing,
+                Cell::String("u".to_owned())
+            ],
         ])
     );
 }
@@ -256,11 +282,11 @@ fn the_skew_of_the_means_of_arrays_sorted_in_a_pivot_is_the_skew_of_each_group()
     for (values, maintain_order) in [("w", false), ("w", true), ("d", true)] {
         let expected = vec![
             vec![
-                Cell::Whole(1),
-                Cell::Fraction(0.578_740_245_002_337),
+                Cell::Integer(1),
+                Cell::Float(0.578_740_245_002_337),
                 Cell::Missing,
             ],
-            vec![Cell::Whole(2), Cell::Missing, Cell::Fraction(0.0)],
+            vec![Cell::Integer(2), Cell::Missing, Cell::Float(0.0)],
         ];
         let found = ran(&pivot(values, links(), maintain_order), &working(values));
         assert!(
@@ -275,8 +301,8 @@ fn the_sum_of_the_means_of_arrays_sorted_in_a_pivot_is_the_sum_of_each_group() {
     let links = vec![link("Expr.arr.mean"), link("Expr.sum"), link("Expr.sort")];
     let found = ran(&pivot("w", links, true), &working("w"));
     let expected = vec![
-        vec![Cell::Whole(1), Cell::Fraction(19.0), Cell::Fraction(0.0)],
-        vec![Cell::Whole(2), Cell::Fraction(0.0), Cell::Fraction(14.0)],
+        vec![Cell::Integer(1), Cell::Float(19.0), Cell::Float(0.0)],
+        vec![Cell::Integer(2), Cell::Float(0.0), Cell::Float(14.0)],
     ];
     assert!(
         found.as_ref().is_ok_and(|found| same(found, &expected)),

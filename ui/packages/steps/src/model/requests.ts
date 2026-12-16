@@ -42,10 +42,10 @@ function literalOf(literal: LiteralView): LiteralRequest {
       return { kind: 'integer', value: literal.value };
     case 'float':
       return { kind: 'float', value: literal.value };
-    case 'text':
-      return { kind: 'text', value: literal.value };
-    case 'flag':
-      return { kind: 'flag', value: literal.value };
+    case 'string':
+      return { kind: 'string', value: literal.value };
+    case 'boolean':
+      return { kind: 'boolean', value: literal.value };
     case 'list':
       return { kind: 'list', items: literal.items.map(literalOf) };
     default:
@@ -67,8 +67,8 @@ export function literalStart(literal: LiteralView): StartRequest {
 }
 
 /** Returns the string a literal is shown as, whichever kind it is. */
-function textOf(literal: LiteralView): string {
-  return literal.kind === 'text' ? literal.value : literal.shown;
+function stringOf(literal: LiteralView): string {
+  return literal.kind === 'string' ? literal.value : literal.shown;
 }
 
 /**
@@ -88,10 +88,10 @@ function itemArgument(literal: LiteralView): ValueRequest | null {
     case 'integer':
     case 'float':
       return Number.isFinite(literal.value) ? numberArgument(literal.kind, literal.value) : null;
-    case 'text':
+    case 'string':
       return { kind: 'string', value: literal.value };
-    case 'flag':
-      return flagArgument(literal.value);
+    case 'boolean':
+      return booleanArgument(literal.value);
     case 'list':
       // A list holds no list.
       return null;
@@ -123,7 +123,7 @@ export function literalArgument(kind: KindView, literal: LiteralView): ValueRequ
     case 'expression':
       return literalExpression(literal);
     case 'value':
-      if (kind.type === 'string') return { kind: 'string', value: textOf(literal) };
+      if (kind.type === 'string') return { kind: 'string', value: stringOf(literal) };
       // A string holds no integer or float for a parameter that takes one, and a NaN is no value
       // the engine could parse.
       if (kind.type === 'integer' || kind.type === 'float') {
@@ -139,15 +139,15 @@ export function literalArgument(kind: KindView, literal: LiteralView): ValueRequ
       }
       return itemArgument(literal);
     case 'duration':
-      return { kind: 'duration', text: textOf(literal) };
+      return { kind: 'duration', text: stringOf(literal) };
     case 'pattern':
-      return { kind: 'pattern', text: textOf(literal) };
+      return { kind: 'pattern', text: stringOf(literal) };
     case 'timeZone':
-      return { kind: 'timeZone', zone: textOf(literal) };
+      return { kind: 'timeZone', zone: stringOf(literal) };
     case 'path':
-      return { kind: 'path', text: textOf(literal) };
+      return { kind: 'path', text: stringOf(literal) };
     default:
-      return { kind: 'string', value: textOf(literal) };
+      return { kind: 'string', value: stringOf(literal) };
   }
 }
 
@@ -175,8 +175,8 @@ export function wordArgument(kind: KindView, word: string): ValueRequest {
 }
 
 /** Returns the Boolean `value` as an argument. */
-export function flagArgument(value: boolean): ValueRequest {
-  return { kind: 'flag', value };
+export function booleanArgument(value: boolean): ValueRequest {
+  return { kind: 'boolean', value };
 }
 
 /** Returns the list of `items` as an argument. */

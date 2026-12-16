@@ -90,23 +90,23 @@ describe('what an expression is, as the editor draws it', () => {
     expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'integer', shown: '1' }) }))).toEqual({
       kind: 'literal',
       shown: '1',
-      text: false,
+      isString: false,
     });
     expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'float', shown: '1.5' }) }))).toEqual({
       kind: 'literal',
       shown: '1.5',
-      text: false,
+      isString: false,
     });
     expect(
       shapeOf(chain({ kind: 'call', call: lit({ kind: 'string', value: 'Company A' }) })),
-    ).toEqual({ kind: 'literal', shown: 'Company A', text: true });
+    ).toEqual({ kind: 'literal', shown: 'Company A', isString: true });
   });
 
   it('is a literal, with the word of the Boolean or the values of the list, for a Boolean or a list alone', () => {
-    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'flag', value: true }) }))).toEqual({
+    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'boolean', value: true }) }))).toEqual({
       kind: 'literal',
       shown: 'True',
-      text: false,
+      isString: false,
     });
     expect(
       shapeOf(
@@ -121,11 +121,11 @@ describe('what an expression is, as the editor draws it', () => {
           }),
         }),
       ),
-    ).toEqual({ kind: 'literal', shown: '[1, 2]', text: false });
+    ).toEqual({ kind: 'literal', shown: '[1, 2]', isString: false });
   });
 
   it('is `chain` for a Boolean that is unset, a list that holds more than literals, or a literal with another argument', () => {
-    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'flag', value: null }) }))).toEqual({
+    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'boolean', value: null }) }))).toEqual({
       kind: 'chain',
     });
     expect(
@@ -354,7 +354,7 @@ describe('a list a parameter that takes an expression holds itself', () => {
           { kind: 'integer', shown: '2' },
         ],
       }),
-    ).toEqual({ kind: 'literal', shown: '[0, 2]', text: false });
+    ).toEqual({ kind: 'literal', shown: '[0, 2]', isString: false });
   });
 
   it('is `null` for an expression, a missing argument or a list of more than values', () => {

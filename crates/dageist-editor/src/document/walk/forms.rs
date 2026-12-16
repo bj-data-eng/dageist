@@ -10,7 +10,7 @@ use dageist_catalog::call::week_mask_refused;
 use dageist_engine_contract::{Call, EngineError, Refusal, Rule, Value};
 
 use super::counts::{cut_below_nothing, extension_count_unreadable, given_values_beside_a_literal};
-use super::whole_numbers::reads_another_whole_number;
+use super::integers::reads_another_integer;
 use super::{Around, Cur, Operand, Taken, Walker};
 use crate::document::model::admitted_entry;
 
@@ -147,7 +147,7 @@ impl Walker<'_> {
         // numbers fall back to, as a group by or a window evaluates it, in the engine that runs it
         // in memory.
         if ((matches!(*cur, Cur::Value { .. }) && receiver_is_literal)
-            || reads_another_whole_number(cur))
+            || reads_another_integer(cur))
             && link.entry_id() == "Expr.is_in"
             && arguments
                 .iter()

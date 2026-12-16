@@ -8,7 +8,7 @@ use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, BUSINESS_ROLL, CLOSED, COLUMN_NAMING,
     CORRELATION_METHOD, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER,
     MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
-    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, TEXT_ENCODING, TIME_UNIT, UNICODE_FORM,
+    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM,
     UNIQUE_KEEP, VALIDATE,
 };
 
@@ -201,7 +201,7 @@ const fn min_samples_by(default: &'static str) -> Parameter {
 
 /// `center` of a rolling method of a count of values: whether a result is written at the middle of
 /// its window and not at its end.
-const CENTER: Parameter = flag("center", "False").keyword_only();
+const CENTER: Parameter = boolean("center", "False").keyword_only();
 
 /// `by` of a time-based rolling method: the column the window follows. Polars refuses a
 /// key of other numbers of values than the values it follows, one value beside many included.
@@ -235,15 +235,15 @@ const fn decay(way: Decay) -> Parameter {
 
 /// `adjust` of an exponentially weighted method: whether the weights are divided by their sum, as
 /// the average of the values seen so far, or the values enter a recursion.
-const EWM_ADJUST: Parameter = flag("adjust", "True").keyword_only();
+const EWM_ADJUST: Parameter = boolean("adjust", "True").keyword_only();
 
 /// `bias` of an exponentially weighted standard deviation and variance: whether the result is not
 /// corrected for the bias of its estimate.
-const EWM_BIAS: Parameter = flag("bias", "False").keyword_only();
+const EWM_BIAS: Parameter = boolean("bias", "False").keyword_only();
 
 /// `ignore_nulls` of an exponentially weighted method: whether the weights follow the indices of
 /// the values that are not null, or the indices of every row.
-const EWM_IGNORE_NULLS: Parameter = flag("ignore_nulls", "False").keyword_only();
+const EWM_IGNORE_NULLS: Parameter = boolean("ignore_nulls", "False").keyword_only();
 
 /// `half_life` of a time-based exponentially weighted method: the duration in which a weight falls
 /// to a half, a duration string that is no month, and for a key in a time zone no day or week,
@@ -283,7 +283,7 @@ const EXPRESSION: Kind = Kind::Expression(ANY);
 /// is a business day. Python reads any sequence of seven Booleans, which a step writes as the list.
 const WEEK_MASK: Parameter = optional(
     "week_mask",
-    Kind::Flag,
+    Kind::Boolean,
     Shape::Many,
     "(True, True, True, True, True, False, False)",
 );
@@ -333,8 +333,8 @@ const fn double_starred(name: &'static str) -> Parameter {
 }
 
 /// A Boolean with Python's default as written, which may be `None` where Polars decides.
-const fn flag(name: &'static str, default: &'static str) -> Parameter {
-    optional(name, Kind::Flag, Shape::One, default)
+const fn boolean(name: &'static str, default: &'static str) -> Parameter {
+    optional(name, Kind::Boolean, Shape::One, default)
 }
 
 /// The `strftime` format of the methods that parse a string as a temporal value: a string literal,
@@ -350,7 +350,7 @@ const K_BY: &[Parameter] = &[
         .with_role(Role::Count)
         .not_broadcasting()
         .reading_one_value(OneValue::Scalar),
-    optional("reverse", Kind::Flag, Shape::PerItem("by"), "False").keyword_only(),
+    optional("reverse", Kind::Boolean, Shape::PerItem("by"), "False").keyword_only(),
 ];
 
 /// The parameters `LazyFrame.top_k` and `bottom_k` take: the number of rows, which Python's binding
@@ -359,7 +359,7 @@ const K_BY: &[Parameter] = &[
 const FRAME_K: &[Parameter] = &[
     required("k", Kind::Value(ValueType::Integer), Shape::One),
     required("by", EXPRESSION, Shape::Many).keyword_only(),
-    optional("reverse", Kind::Flag, Shape::PerItem("by"), "False").keyword_only(),
+    optional("reverse", Kind::Boolean, Shape::PerItem("by"), "False").keyword_only(),
 ];
 
 /// `n` of `shift`, a method of an expression and a step alike: how many rows the values move, one
@@ -490,15 +490,15 @@ const REPLACE_WITH: Parameter = optional(
 
 /// `ascii_case_insensitive`: whether the patterns of a string-matching method match the letters of
 /// the ASCII range of either case.
-const ASCII_CASE_INSENSITIVE: Parameter = flag("ascii_case_insensitive", "False").keyword_only();
+const ASCII_CASE_INSENSITIVE: Parameter = boolean("ascii_case_insensitive", "False").keyword_only();
 
 /// `overlapping`: whether the matches that `find_many` and `extract_many` give may overlap, which
 /// Python refuses together with `leftmost`.
-const OVERLAPPING: Parameter = flag("overlapping", "False").keyword_only();
+const OVERLAPPING: Parameter = boolean("overlapping", "False").keyword_only();
 
 /// `leftmost`: whether the leftmost match is the one that is taken, as the order of the
 /// patterns breaks a tie.
-const LEFTMOST: Parameter = flag("leftmost", "False").keyword_only();
+const LEFTMOST: Parameter = boolean("leftmost", "False").keyword_only();
 
 /// `characters`: what `strip_chars` and its two sides take off the string, which is whitespace
 /// where it is not given.
@@ -519,15 +519,15 @@ const FILL_CHAR: Parameter = optional(
 const PATTERN: Parameter = required("pattern", Kind::Pattern, Shape::One);
 
 /// A `pattern` that is a literal string where `literal` is true, and so no regular expression.
-const PATTERN_OR_TEXT: Parameter = PATTERN.with_plain_text_flag("literal");
+const PATTERN_OR_LITERAL: Parameter = PATTERN.with_literal_parameter("literal");
 
 /// `literal`: whether the pattern is a literal string. Python's default for the methods that search
 /// and replace is a regular expression.
-const LITERAL: Parameter = flag("literal", "False").keyword_only();
+const LITERAL: Parameter = boolean("literal", "False").keyword_only();
 
 /// `strict`: whether a pattern that is no regular expression is refused. Polars asks it of each
 /// row's pattern where they are a column, which a split's separator may be, so it is offered there.
-const STRICT: Parameter = flag("strict", "True").keyword_only();
+const STRICT: Parameter = boolean("strict", "True").keyword_only();
 
 /// `strict` of a method whose pattern is a literal, which is refused when it is no pattern whatever
 /// `strict` says, as the editor holds every argument to what Polars accepts: it is in Python's
@@ -605,7 +605,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.all"),
         family: Family::Aggregate,
         accepts: NUMERIC_OR_BOOLEAN,
-        parameters: &[flag("ignore_nulls", "True").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "True").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -623,7 +623,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.any"),
         family: Family::Aggregate,
         accepts: NUMERIC_OR_BOOLEAN,
-        parameters: &[flag("ignore_nulls", "True").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "True").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -635,7 +635,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("other", EXPRESSION, Shape::One)
                 .with_role(Role::Operand)
                 .not_broadcasting(),
-            flag("upcast", "True").keyword_only(),
+            boolean("upcast", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -745,8 +745,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Order,
         accepts: ANY,
         parameters: &[
-            flag("descending", "False").keyword_only(),
-            flag("nulls_last", "False").keyword_only(),
+            boolean("descending", "False").keyword_only(),
+            boolean("nulls_last", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -771,7 +771,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.arr.all"),
         family: Family::Aggregate,
         accepts: ARRAY,
-        parameters: &[flag("ignore_nulls", "True").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "True").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -779,7 +779,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.arr.any"),
         family: Family::Aggregate,
         accepts: ARRAY,
-        parameters: &[flag("ignore_nulls", "True").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "True").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -803,7 +803,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.arr.contains"),
         family: Family::Compare,
         accepts: ARRAY,
-        parameters: &[ITEM, flag("nulls_equal", "True").keyword_only()],
+        parameters: &[ITEM, boolean("nulls_equal", "True").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -828,8 +828,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Rows,
         accepts: ARRAY,
         parameters: &[
-            flag("empty_as_null", "False").keyword_only(),
-            flag("keep_nulls", "True").keyword_only(),
+            boolean("empty_as_null", "False").keyword_only(),
+            boolean("keep_nulls", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -848,7 +848,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: ARRAY,
         parameters: &[
             required("index", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
-            flag("null_on_oob", "False").keyword_only(),
+            boolean("null_on_oob", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -859,7 +859,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: ARRAY,
         parameters: &[
             optional("n", Kind::Expression(INTEGER), Shape::One, "5").with_role(Role::Count),
-            flag("as_array", "False").keyword_only(),
+            boolean("as_array", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -870,7 +870,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: ARRAY,
         parameters: &[
             required("separator", Kind::Expression(STRING), Shape::One).not_broadcasting(),
-            flag("ignore_nulls", "True").keyword_only(),
+            boolean("ignore_nulls", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -957,7 +957,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("offset", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
             optional("length", Kind::Expression(INTEGER), Shape::One, "None")
                 .with_role(Role::Count),
-            flag("as_array", "False").keyword_only(),
+            boolean("as_array", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -967,8 +967,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Order,
         accepts: ARRAY,
         parameters: &[
-            flag("descending", "False").keyword_only(),
-            flag("nulls_last", "False").keyword_only(),
+            boolean("descending", "False").keyword_only(),
+            boolean("nulls_last", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -995,7 +995,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: ARRAY,
         parameters: &[
             optional("n", Kind::Expression(INTEGER), Shape::One, "5").with_role(Role::Count),
-            flag("as_array", "False").keyword_only(),
+            boolean("as_array", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1025,7 +1025,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.arr.unique"),
         family: Family::Rows,
         accepts: ARRAY,
-        parameters: &[flag("maintain_order", "False").keyword_only()],
+        parameters: &[boolean("maintain_order", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1142,8 +1142,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: ANY,
         parameters: &[
             required("dtype", Kind::Dtype, Shape::One),
-            flag("strict", "True").keyword_only(),
-            flag("wrap_numerical", "False").keyword_only(),
+            boolean("strict", "True").keyword_only(),
+            boolean("wrap_numerical", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1208,7 +1208,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.cum_count"),
         family: Family::Cumulative,
         accepts: ANY,
-        parameters: &[flag("reverse", "False").keyword_only()],
+        parameters: &[boolean("reverse", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1216,7 +1216,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.cum_max"),
         family: Family::Cumulative,
         accepts: CUM_MAX,
-        parameters: &[flag("reverse", "False").keyword_only()],
+        parameters: &[boolean("reverse", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1224,7 +1224,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.cum_min"),
         family: Family::Cumulative,
         accepts: CUM_MAX,
-        parameters: &[flag("reverse", "False").keyword_only()],
+        parameters: &[boolean("reverse", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1232,7 +1232,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.cum_prod"),
         family: Family::Cumulative,
         accepts: NUMERIC_OR_BOOLEAN,
-        parameters: &[flag("reverse", "False").keyword_only()],
+        parameters: &[boolean("reverse", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1240,7 +1240,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.cum_sum"),
         family: Family::Cumulative,
         accepts: CUM_SUM,
-        parameters: &[flag("reverse", "False").keyword_only()],
+        parameters: &[boolean("reverse", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1437,7 +1437,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     temporal(
         "Expr.dt.second",
         TIME_PART,
-        &[flag("fractional", "False").keyword_only()],
+        &[boolean("fractional", "False").keyword_only()],
     ),
     temporal(
         "Expr.dt.strftime",
@@ -1480,39 +1480,39 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.dt.total_days"),
         family: Family::Temporal,
         accepts: DURATION,
-        parameters: &[flag("fractional", "False").keyword_only()],
+        parameters: &[boolean("fractional", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
     temporal(
         "Expr.dt.total_hours",
         DURATION,
-        &[flag("fractional", "False").keyword_only()],
+        &[boolean("fractional", "False").keyword_only()],
     ),
     temporal(
         "Expr.dt.total_microseconds",
         DURATION,
-        &[flag("fractional", "False").keyword_only()],
+        &[boolean("fractional", "False").keyword_only()],
     ),
     temporal(
         "Expr.dt.total_milliseconds",
         DURATION,
-        &[flag("fractional", "False").keyword_only()],
+        &[boolean("fractional", "False").keyword_only()],
     ),
     temporal(
         "Expr.dt.total_minutes",
         DURATION,
-        &[flag("fractional", "False").keyword_only()],
+        &[boolean("fractional", "False").keyword_only()],
     ),
     temporal(
         "Expr.dt.total_nanoseconds",
         DURATION,
-        &[flag("fractional", "False").keyword_only()],
+        &[boolean("fractional", "False").keyword_only()],
     ),
     temporal(
         "Expr.dt.total_seconds",
         DURATION,
-        &[flag("fractional", "False").keyword_only()],
+        &[boolean("fractional", "False").keyword_only()],
     ),
     temporal(
         "Expr.dt.truncate",
@@ -1530,7 +1530,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: NUMERIC_OR_BOOLEAN,
         parameters: &[
             optional("base", Kind::Value(ValueType::Float), Shape::One, "math.e"),
-            flag("normalize", "True").keyword_only(),
+            boolean("normalize", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1661,8 +1661,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Rows,
         accepts: ANY,
         parameters: &[
-            flag("empty_as_null", "False").keyword_only(),
-            flag("keep_nulls", "True").keyword_only(),
+            boolean("empty_as_null", "False").keyword_only(),
+            boolean("keep_nulls", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1712,7 +1712,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.first"),
         family: Family::Rows,
         accepts: ANY,
-        parameters: &[flag("ignore_nulls", "False").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1746,7 +1746,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: ANY,
         parameters: &[
             required("indices", Kind::Expression(INTEGER), Shape::One),
-            flag("null_on_oob", "False").keyword_only(),
+            boolean("null_on_oob", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1779,7 +1779,7 @@ pub(super) const ENTRIES: &[Entry] = &[
                 .with_role(Role::Count)
                 .not_broadcasting()
                 .reading_one_value(OneValue::Scalar),
-            flag("null_on_oob", "False").keyword_only(),
+            boolean("null_on_oob", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1827,7 +1827,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.implode"),
         family: Family::Aggregate,
         accepts: ANY,
-        parameters: &[flag("maintain_order", "True").keyword_only()],
+        parameters: &[boolean("maintain_order", "True").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1864,7 +1864,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             CLOSE_OTHER,
             tolerance("abs_tol", "0.0"),
             tolerance("rel_tol", "1e-09"),
-            flag("nans_equal", "False").keyword_only(),
+            boolean("nans_equal", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1881,7 +1881,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.is_empty"),
         family: Family::Checks,
         accepts: ANY,
-        parameters: &[flag("ignore_nulls", "False").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -1907,7 +1907,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: ANY,
         parameters: &[
             required("other", EXPRESSION, Shape::One),
-            flag("nulls_equal", "False").keyword_only(),
+            boolean("nulls_equal", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1965,8 +1965,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Checks,
         accepts: ANY,
         parameters: &[
-            flag("descending", "False").keyword_only(),
-            flag("nulls_last", "False").keyword_only(),
+            boolean("descending", "False").keyword_only(),
+            boolean("nulls_last", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1984,8 +1984,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Aggregate,
         accepts: MOMENTS,
         parameters: &[
-            flag("fisher", "True").keyword_only(),
-            flag("bias", "True").keyword_only(),
+            boolean("fisher", "True").keyword_only(),
+            boolean("bias", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -1994,7 +1994,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.last"),
         family: Family::Rows,
         accepts: ANY,
-        parameters: &[flag("ignore_nulls", "False").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2028,7 +2028,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.list.all"),
         family: Family::Aggregate,
         accepts: LIST,
-        parameters: &[flag("ignore_nulls", "True").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "True").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2036,7 +2036,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.list.any"),
         family: Family::Aggregate,
         accepts: LIST,
-        parameters: &[flag("ignore_nulls", "True").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "True").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2068,7 +2068,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.list.contains"),
         family: Family::Compare,
         accepts: LIST,
-        parameters: &[ITEM, flag("nulls_equal", "True").keyword_only()],
+        parameters: &[ITEM, boolean("nulls_equal", "True").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2109,8 +2109,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Rows,
         accepts: LIST,
         parameters: &[
-            flag("empty_as_null", "False").keyword_only(),
-            flag("keep_nulls", "True").keyword_only(),
+            boolean("empty_as_null", "False").keyword_only(),
+            boolean("keep_nulls", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2129,7 +2129,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: LIST,
         parameters: &[
             required("indices", EXPRESSION, Shape::One),
-            flag("null_on_oob", "False").keyword_only(),
+            boolean("null_on_oob", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2151,7 +2151,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: LIST,
         parameters: &[
             required("index", Kind::Expression(INTEGER), Shape::One).with_role(Role::Count),
-            flag("null_on_oob", "False").keyword_only(),
+            boolean("null_on_oob", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2172,7 +2172,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: LIST,
         parameters: &[
             required("separator", Kind::Expression(STRING), Shape::One),
-            flag("ignore_nulls", "True").keyword_only(),
+            boolean("ignore_nulls", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2251,8 +2251,8 @@ pub(super) const ENTRIES: &[Entry] = &[
                 .keyword_only()
                 .with_role(Role::Share)
                 .given_in_place_of("n"),
-            flag("with_replacement", "False").keyword_only(),
-            flag("shuffle", "None").keyword_only(),
+            boolean("with_replacement", "False").keyword_only(),
+            boolean("shuffle", "None").keyword_only(),
             optional("seed", Kind::Value(ValueType::Integer), Shape::One, "None").keyword_only(),
         ],
         laziness: Laziness::Lazy,
@@ -2317,8 +2317,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Order,
         accepts: LIST,
         parameters: &[
-            flag("descending", "False").keyword_only(),
-            flag("nulls_last", "False").keyword_only(),
+            boolean("descending", "False").keyword_only(),
+            boolean("nulls_last", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -2377,7 +2377,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.list.unique"),
         family: Family::Rows,
         accepts: LIST,
-        parameters: &[flag("maintain_order", "False").keyword_only()],
+        parameters: &[boolean("maintain_order", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2489,7 +2489,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.mode"),
         family: Family::Rows,
         accepts: ANY,
-        parameters: &[flag("maintain_order", "False").keyword_only()],
+        parameters: &[boolean("maintain_order", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -2546,7 +2546,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Names,
         accepts: ANY,
         parameters: &[
-            PATTERN_OR_TEXT,
+            PATTERN_OR_LITERAL,
             required("value", Kind::Value(ValueType::String), Shape::One),
             LITERAL,
         ],
@@ -2691,8 +2691,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("partition_by", EXPRESSION, Shape::Many, "None"),
             starred("more_exprs", EXPRESSION),
             optional("order_by", EXPRESSION, Shape::Many, "None").keyword_only(),
-            flag("descending", "False").keyword_only(),
-            flag("nulls_last", "False").keyword_only(),
+            boolean("descending", "False").keyword_only(),
+            boolean("nulls_last", "False").keyword_only(),
             optional(
                 "mapping_strategy",
                 Kind::Choice(MAPPING_STRATEGY),
@@ -2780,7 +2780,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: ANY,
         parameters: &[
             optional("method", Kind::Choice(RANK_METHOD), Shape::One, "'average'"),
-            flag("descending", "False").keyword_only(),
+            boolean("descending", "False").keyword_only(),
             optional("seed", Kind::Value(ValueType::Integer), Shape::One, "None").keyword_only(),
         ],
         laziness: Laziness::Lazy,
@@ -2795,7 +2795,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Conversion,
         accepts: NUMERIC,
         parameters: &[
-            flag("signed", "None").keyword_only().with_at_least_one(),
+            boolean("signed", "None").keyword_only().with_at_least_one(),
             optional("dtype", Kind::Dtype, Shape::One, "None")
                 .keyword_only()
                 .given_in_place_of("signed"),
@@ -2875,8 +2875,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: NUMERIC,
         parameters: &[
             WINDOW_SIZE,
-            flag("fisher", "True").keyword_only(),
-            flag("bias", "True").keyword_only(),
+            boolean("fisher", "True").keyword_only(),
+            boolean("bias", "True").keyword_only(),
             MIN_SAMPLES,
             CENTER,
         ],
@@ -3037,7 +3037,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: NUMERIC,
         parameters: &[
             WINDOW_SIZE,
-            flag("bias", "True").keyword_only(),
+            boolean("bias", "True").keyword_only(),
             MIN_SAMPLES,
             CENTER,
         ],
@@ -3152,8 +3152,8 @@ pub(super) const ENTRIES: &[Entry] = &[
                 .not_broadcasting()
                 .reading_one_value(OneValue::Scalar)
                 .given_in_place_of("n"),
-            flag("with_replacement", "False").keyword_only(),
-            flag("shuffle", "None").keyword_only(),
+            boolean("with_replacement", "False").keyword_only(),
+            boolean("shuffle", "None").keyword_only(),
             optional("seed", Kind::Value(ValueType::Integer), Shape::One, "None").keyword_only(),
         ],
         laziness: Laziness::Lazy,
@@ -3166,7 +3166,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("element", EXPRESSION, Shape::One),
             optional("side", Kind::Choice(SEARCH_SIDE), Shape::One, "'any'"),
-            flag("descending", "False").keyword_only(),
+            boolean("descending", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3176,8 +3176,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Order,
         accepts: ANY,
         parameters: &[
-            flag("descending", "False").keyword_only(),
-            flag("nulls_last", "False").keyword_only(),
+            boolean("descending", "False").keyword_only(),
+            boolean("nulls_last", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3231,7 +3231,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.skew"),
         family: Family::Aggregate,
         accepts: MOMENTS,
-        parameters: &[flag("bias", "True").keyword_only()],
+        parameters: &[boolean("bias", "True").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3257,8 +3257,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Order,
         accepts: ANY,
         parameters: &[
-            flag("descending", "False").keyword_only(),
-            flag("nulls_last", "False").keyword_only(),
+            boolean("descending", "False").keyword_only(),
+            boolean("nulls_last", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3270,10 +3270,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("by", EXPRESSION, Shape::Many),
             starred("more_by", EXPRESSION),
-            optional("descending", Kind::Flag, Shape::PerItem("by"), "False").keyword_only(),
-            optional("nulls_last", Kind::Flag, Shape::PerItem("by"), "False").keyword_only(),
-            flag("multithreaded", "True").keyword_only(),
-            flag("maintain_order", "False").keyword_only(),
+            optional("descending", Kind::Boolean, Shape::PerItem("by"), "False").keyword_only(),
+            optional("nulls_last", Kind::Boolean, Shape::PerItem("by"), "False").keyword_only(),
+            boolean("multithreaded", "True").keyword_only(),
+            boolean("maintain_order", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3298,7 +3298,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.str.contains"),
         family: Family::Compare,
         accepts: STRING,
-        parameters: &[PATTERN_OR_TEXT, LITERAL, TYPED_STRICT],
+        parameters: &[PATTERN_OR_LITERAL, LITERAL, TYPED_STRICT],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3314,7 +3314,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.str.count_matches"),
         family: Family::Search,
         accepts: STRING,
-        parameters: &[PATTERN_OR_TEXT, LITERAL],
+        parameters: &[PATTERN_OR_LITERAL, LITERAL],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3324,7 +3324,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: STRING,
         parameters: &[required(
             "encoding",
-            Kind::Choice(TEXT_ENCODING),
+            Kind::Choice(STRING_ENCODING),
             Shape::One,
         )],
         laziness: Laziness::Lazy,
@@ -3340,7 +3340,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.escape_regex"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3390,7 +3390,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.str.find"),
         family: Family::Search,
         accepts: STRING,
-        parameters: &[PATTERN_OR_TEXT, LITERAL, TYPED_STRICT],
+        parameters: &[PATTERN_OR_LITERAL, LITERAL, TYPED_STRICT],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3429,7 +3429,7 @@ pub(super) const ENTRIES: &[Entry] = &[
                 Shape::One,
                 "''",
             ),
-            flag("ignore_nulls", "True").keyword_only(),
+            boolean("ignore_nulls", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3462,7 +3462,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.normalize"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[optional(
             "form",
@@ -3475,7 +3475,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.pad_end"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[a_length("length"), FILL_CHAR],
         laziness: Laziness::Lazy,
@@ -3483,7 +3483,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.pad_start"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[a_length("length"), FILL_CHAR],
         laziness: Laziness::Lazy,
@@ -3491,10 +3491,10 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.replace"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[
-            PATTERN_OR_TEXT,
+            PATTERN_OR_LITERAL,
             REPLACEMENT,
             LITERAL,
             optional("n", Kind::Value(ValueType::Integer), Shape::One, "1").keyword_only(),
@@ -3504,15 +3504,15 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.replace_all"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
-        parameters: &[PATTERN_OR_TEXT, REPLACEMENT, LITERAL],
+        parameters: &[PATTERN_OR_LITERAL, REPLACEMENT, LITERAL],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
     Entry {
         id: EntryId("Expr.str.replace_many"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[
             PATTERNS_FOR_THE_COLUMN,
@@ -3525,7 +3525,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.reverse"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3549,10 +3549,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             // A column of separators is Polars' to check, row by row; a string literal is a pattern
             // where `literal` is false, and is refused as one.
-            required("by", EXPRESSION, Shape::One).with_plain_text_flag("literal"),
-            flag("inclusive", "False").keyword_only(),
-            flag("literal", "True").keyword_only(),
-            flag("strict", "True").keyword_only(),
+            required("by", EXPRESSION, Shape::One).with_literal_parameter("literal"),
+            boolean("inclusive", "False").keyword_only(),
+            boolean("literal", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3566,7 +3566,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             // has no rows, so a separator is one value or as many as the strings.
             required("by", EXPRESSION, Shape::One).not_broadcasting(),
             required("n", Kind::Value(ValueType::Integer), Shape::One),
-            flag("inclusive", "False").keyword_only(),
+            boolean("inclusive", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3592,7 +3592,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.strip_chars"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[CHARACTERS],
         laziness: Laziness::Lazy,
@@ -3600,7 +3600,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.strip_chars_end"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[CHARACTERS],
         laziness: Laziness::Lazy,
@@ -3608,7 +3608,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.strip_chars_start"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[CHARACTERS],
         laziness: Laziness::Lazy,
@@ -3616,7 +3616,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.strip_prefix"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[required("prefix", EXPRESSION, Shape::One)],
         laziness: Laziness::Lazy,
@@ -3624,7 +3624,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.strip_suffix"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[required("suffix", EXPRESSION, Shape::One)],
         laziness: Laziness::Lazy,
@@ -3637,9 +3637,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("dtype", Kind::Dtype, Shape::One),
             FORMAT,
-            flag("strict", "True").keyword_only(),
-            flag("exact", "True").keyword_only(),
-            flag("cache", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
+            boolean("exact", "True").keyword_only(),
+            boolean("cache", "True").keyword_only(),
             optional("ambiguous", Kind::Choice(AMBIGUOUS), Shape::One, "'raise'").keyword_only(),
         ],
         laziness: Laziness::Lazy,
@@ -3659,9 +3659,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: STRING,
         parameters: &[
             FORMAT,
-            flag("strict", "True").keyword_only(),
-            flag("exact", "True").keyword_only(),
-            flag("cache", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
+            boolean("exact", "True").keyword_only(),
+            boolean("cache", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3676,9 +3676,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("time_zone", Kind::TimeZone, Shape::One, "None")
                 .keyword_only()
                 .or_no_time_zone(),
-            flag("strict", "True").keyword_only(),
-            flag("exact", "True").keyword_only(),
-            flag("cache", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
+            boolean("exact", "True").keyword_only(),
+            boolean("cache", "True").keyword_only(),
             optional("ambiguous", Kind::Choice(AMBIGUOUS), Shape::One, "'raise'").keyword_only(),
         ],
         laziness: Laziness::Lazy,
@@ -3701,14 +3701,14 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             optional("base", EXPRESSION, Shape::One, "10").keyword_only(),
             optional("dtype", Kind::Dtype, Shape::One, "Int64").keyword_only(),
-            flag("strict", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
     Entry {
         id: EntryId("Expr.str.to_lowercase"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3720,15 +3720,15 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: STRING,
         parameters: &[
             FORMAT,
-            flag("strict", "True").keyword_only(),
-            flag("cache", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
+            boolean("cache", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
     Entry {
         id: EntryId("Expr.str.to_titlecase"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3736,7 +3736,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.to_uppercase"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3744,7 +3744,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.zfill"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[a_length("length")],
         laziness: Laziness::Lazy,
@@ -3756,7 +3756,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: STRUCT,
         parameters: &[
             required("names", Kind::Field, Shape::Many),
-            flag("strict", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3898,7 +3898,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.unique"),
         family: Family::Rows,
         accepts: ANY,
-        parameters: &[flag("maintain_order", "False").keyword_only()],
+        parameters: &[boolean("maintain_order", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3923,10 +3923,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Rows,
         accepts: ANY,
         parameters: &[
-            flag("sort", "False").keyword_only(),
-            flag("parallel", "False").keyword_only().not_offered(),
+            boolean("sort", "False").keyword_only(),
+            boolean("parallel", "False").keyword_only().not_offered(),
             optional("name", Kind::Value(ValueType::String), Shape::One, "None").keyword_only(),
-            flag("normalize", "False").keyword_only(),
+            boolean("normalize", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
@@ -3972,7 +3972,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: &[],
         parameters: &[
             required("dtypes", Kind::ColumnDtypes, Shape::One),
-            flag("strict", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
@@ -4004,7 +4004,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: &[],
         parameters: &[
             starred("columns", Kind::Column),
-            flag("strict", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
@@ -4032,8 +4032,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("columns", Kind::Column, Shape::One),
             starred("more_columns", Kind::Column),
-            flag("empty_as_null", "False").keyword_only(),
-            flag("keep_nulls", "True").keyword_only(),
+            boolean("empty_as_null", "False").keyword_only(),
+            boolean("keep_nulls", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
@@ -4054,7 +4054,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             FILL_VALUE,
             FILL_BY_STRATEGY,
             LIMIT,
-            flag("matches_supertype", "True").keyword_only(),
+            boolean("matches_supertype", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
@@ -4080,8 +4080,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Steps,
         accepts: &[],
         parameters: &[
-            required("indices", Kind::Expression(INTEGER), Shape::One).or_list_of_whole_numbers(),
-            flag("null_on_oob", "False").keyword_only(),
+            required("indices", Kind::Expression(INTEGER), Shape::One).or_list_of_integers(),
+            boolean("null_on_oob", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
@@ -4103,7 +4103,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: &[],
         parameters: &[
             starred("by", EXPRESSION),
-            flag("maintain_order", "False").keyword_only(),
+            boolean("maintain_order", "False").keyword_only(),
             double_starred("named_by"),
         ],
         laziness: Laziness::Lazy,
@@ -4140,8 +4140,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             )
             .keyword_only(),
             optional("validate", Kind::Choice(VALIDATE), Shape::One, "'m:m'").keyword_only(),
-            flag("nulls_equal", "False").keyword_only(),
-            flag("coalesce", "None").keyword_only(),
+            boolean("nulls_equal", "False").keyword_only(),
+            boolean("coalesce", "None").keyword_only(),
             optional(
                 "maintain_order",
                 Kind::Choice(MAINTAIN_ORDER),
@@ -4150,8 +4150,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             )
             .keyword_only(),
             optional("build_side", Kind::Choice(BUILD_SIDE), Shape::One, "'auto'").keyword_only(),
-            flag("allow_parallel", "True").keyword_only(),
-            flag("force_parallel", "False").keyword_only(),
+            boolean("allow_parallel", "True").keyword_only(),
+            boolean("force_parallel", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
@@ -4228,7 +4228,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("index", Kind::Column, Shape::One, "None").keyword_only(),
             optional("values", Kind::Column, Shape::One, "None").keyword_only(),
             optional("aggregate_function", EXPRESSION, Shape::One, "None").keyword_only(),
-            flag("maintain_order", "False").keyword_only(),
+            boolean("maintain_order", "False").keyword_only(),
             optional(
                 "separator",
                 Kind::Value(ValueType::String),
@@ -4286,7 +4286,7 @@ pub(super) const ENTRIES: &[Entry] = &[
                 Kind::Pairs(&Kind::Column, &Kind::Value(ValueType::String)),
                 Shape::One,
             ),
-            flag("strict", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
@@ -4352,10 +4352,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("by", EXPRESSION, Shape::Many),
             starred("more_by", EXPRESSION),
-            optional("descending", Kind::Flag, Shape::PerItem("by"), "False").keyword_only(),
-            optional("nulls_last", Kind::Flag, Shape::PerItem("by"), "False").keyword_only(),
-            flag("maintain_order", "False").keyword_only(),
-            flag("multithreaded", "True").keyword_only(),
+            optional("descending", Kind::Boolean, Shape::PerItem("by"), "False").keyword_only(),
+            optional("nulls_last", Kind::Boolean, Shape::PerItem("by"), "False").keyword_only(),
+            boolean("maintain_order", "False").keyword_only(),
+            boolean("multithreaded", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
@@ -4404,7 +4404,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             optional("subset", EXPRESSION, Shape::Many, "None"),
             optional("keep", Kind::Choice(UNIQUE_KEEP), Shape::One, "'any'").keyword_only(),
-            flag("maintain_order", "False").keyword_only(),
+            boolean("maintain_order", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Frame,
@@ -4518,7 +4518,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("LazyGroupBy.first"),
         family: Family::Grouped,
         accepts: &[],
-        parameters: &[flag("ignore_nulls", "False").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::GroupedEnd,
     },
@@ -4547,7 +4547,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("LazyGroupBy.last"),
         family: Family::Grouped,
         accepts: &[],
-        parameters: &[flag("ignore_nulls", "False").keyword_only()],
+        parameters: &[boolean("ignore_nulls", "False").keyword_only()],
         laziness: Laziness::Lazy,
         kind: EntryKind::GroupedEnd,
     },
@@ -4699,10 +4699,24 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("exprs", EXPRESSION, Shape::One),
             starred("more_exprs", EXPRESSION),
-            optional("descending", Kind::Flag, Shape::PerItem("exprs"), "False").keyword_only(),
-            optional("nulls_last", Kind::Flag, Shape::PerItem("exprs"), "False").keyword_only(),
-            flag("multithreaded", "True").keyword_only().not_offered(),
-            flag("maintain_order", "False").keyword_only(),
+            optional(
+                "descending",
+                Kind::Boolean,
+                Shape::PerItem("exprs"),
+                "False",
+            )
+            .keyword_only(),
+            optional(
+                "nulls_last",
+                Kind::Boolean,
+                Shape::PerItem("exprs"),
+                "False",
+            )
+            .keyword_only(),
+            boolean("multithreaded", "True")
+                .keyword_only()
+                .not_offered(),
+            boolean("maintain_order", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -4713,7 +4727,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: &[],
         parameters: &[
             required("condition", Kind::Expression(BOOLEAN), Shape::One),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -4740,7 +4754,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("exprs", EXPRESSION, Shape::One),
             starred("more_exprs", EXPRESSION),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -4792,7 +4806,7 @@ pub(super) const ENTRIES: &[Entry] = &[
                 "''",
             )
             .keyword_only(),
-            flag("ignore_nulls", "False").keyword_only(),
+            boolean("ignore_nulls", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -4811,8 +4825,8 @@ pub(super) const ENTRIES: &[Entry] = &[
                 "'pearson'",
             )
             .keyword_only(),
-            flag("propagate_nans", "False").keyword_only(),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("propagate_nans", "False").keyword_only(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -4825,7 +4839,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("a", EXPRESSION, Shape::One),
             required("b", EXPRESSION, Shape::One),
             ROLLING_DDOF,
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -4859,7 +4873,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("end", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
             optional("interval", Kind::Duration, Shape::One, "'1d'"),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -4898,7 +4912,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("time_zone", Kind::TimeZone, Shape::One, "None")
                 .keyword_only()
                 .or_no_time_zone(),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -4973,7 +4987,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("end", EXPRESSION, Shape::One, "None").reading_one_value(OneValue::Scalar),
             optional("step", Kind::Value(ValueType::Integer), Shape::One, "1"),
             optional("dtype", Kind::Dtype, Shape::One, "Int64").keyword_only(),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -5006,7 +5020,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("end", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
             required("num_samples", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -5018,7 +5032,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("value", Kind::Value(ValueType::AnyOrList), Shape::One),
             optional("dtype", Kind::Dtype, Shape::One, "None"),
-            flag("allow_object", "False").keyword_only(),
+            boolean("allow_object", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -5037,7 +5051,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: &[],
         parameters: &[
             starred("exprs", EXPRESSION).with_at_least_one(),
-            flag("ignore_nulls", "True").keyword_only(),
+            boolean("ignore_nulls", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -5056,7 +5070,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: &[],
         parameters: &[
             starred("indices", Kind::Value(ValueType::Integer)),
-            flag("strict", "True").keyword_only(),
+            boolean("strict", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -5068,7 +5082,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
             optional("dtype", Kind::Dtype, Shape::One, "Float64"),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -5081,7 +5095,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             required("value", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
             required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
             optional("dtype", Kind::Dtype, Shape::One, "None").keyword_only(),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -5140,7 +5154,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             )
             .keyword_only()
             .not_offered(),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
             double_starred("named_exprs"),
         ],
         laziness: Laziness::Lazy,
@@ -5152,7 +5166,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: &[],
         parameters: &[
             starred("exprs", EXPRESSION).with_at_least_one(),
-            flag("ignore_nulls", "True").keyword_only(),
+            boolean("ignore_nulls", "True").keyword_only(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -5179,7 +5193,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             optional("end", EXPRESSION, Shape::One, "None").reading_one_value(OneValue::Scalar),
             optional("interval", Kind::Duration, Shape::One, "'1h'"),
             optional("closed", Kind::Choice(CLOSED), Shape::One, "'both'").keyword_only(),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,
@@ -5199,7 +5213,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         parameters: &[
             required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
             optional("dtype", Kind::Dtype, Shape::One, "Float64"),
-            flag("eager", "False").keyword_only().not_offered(),
+            boolean("eager", "False").keyword_only().not_offered(),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Function,

@@ -70,7 +70,7 @@ fn place_of(id: &str, way: Vec<Segment>) -> Place {
 fn a_group_by_that_ends_in_one_finishing_call_is_a_step_that_gives_a_table() {
     let report = run(vec![grouping(
         "g",
-        json!({ "by": by_k(), "maintain_order": { "flag": true } }),
+        json!({ "by": by_k(), "maintain_order": { "boolean": true } }),
         vec![having(), len()],
     )]);
     let [group] = report.steps() else {
@@ -101,7 +101,7 @@ fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
         "x",
         vec![call(
             "Expr.add",
-            json!({ "other": crate::support::whole(1) }),
+            json!({ "other": crate::support::integer_literal(1) }),
         )],
     );
     let report = run(vec![grouping(

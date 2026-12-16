@@ -437,7 +437,7 @@ pub enum WireBuildError {
         error: WireDurationError,
     },
     /// A `Datetime` in `ns` out of range for it, or with a component that is not a literal.
-    NanosecondMoment {
+    NanosecondDatetime {
         /// The words that refuse it.
         reason: String,
     },
@@ -507,7 +507,7 @@ impl WireBuildError {
                 parameter: parameter.to_string(),
                 error: WireDurationError::from_model(error),
             },
-            BuildError::NanosecondMoment(reason) => Self::NanosecondMoment {
+            BuildError::NanosecondDatetime(reason) => Self::NanosecondDatetime {
                 reason: reason.clone(),
             },
             BuildError::OverLimit {
@@ -571,7 +571,7 @@ impl WireBuildError {
                 parameter: parameter.into(),
                 error: error.into_model(),
             },
-            Self::NanosecondMoment { reason } => BuildError::NanosecondMoment(reason),
+            Self::NanosecondDatetime { reason } => BuildError::NanosecondDatetime(reason),
             Self::OverLimit {
                 parameter,
                 limit,
@@ -814,7 +814,7 @@ pub enum WireRangeError {
         unit: WireTimeUnit,
     },
     /// A `Datetime` in `ns` out of range for it, or with a component that is not a literal.
-    NanosecondMoment {
+    NanosecondDatetime {
         /// The words that refuse it.
         reason: String,
     },
@@ -865,7 +865,7 @@ impl WireRangeError {
                 interval: interval.clone(),
                 unit: (*unit).into(),
             },
-            RangeError::NanosecondMoment(reason) => Self::NanosecondMoment {
+            RangeError::NanosecondDatetime(reason) => Self::NanosecondDatetime {
                 reason: reason.clone(),
             },
             RangeError::Polars(message) => Self::Polars {
@@ -906,7 +906,7 @@ impl WireRangeError {
                 interval,
                 unit: unit.into(),
             },
-            Self::NanosecondMoment { reason } => RangeError::NanosecondMoment(reason),
+            Self::NanosecondDatetime { reason } => RangeError::NanosecondDatetime(reason),
             Self::Polars { message } => RangeError::Polars(message),
         })
     }

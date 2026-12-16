@@ -7,8 +7,8 @@
 //! rules, not read from a run.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    named, schema, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, named, schema, step,
 };
 use dageist_catalog::allowed::{Context, Count, Inner, Nested, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, ConditionState, Ending, OfferPlace, Unknown};
@@ -239,18 +239,18 @@ fn a_window_ordered_without_a_partition_gives_the_walk_its_dtype() {
     let cases = [
         (json!({ "order_by": ordered() }), Representative::Int64),
         (
-            json!({ "order_by": ordered(), "nulls_last": { "flag": true } }),
+            json!({ "order_by": ordered(), "nulls_last": { "boolean": true } }),
             Representative::Int64,
         ),
         (
-            json!({ "order_by": ordered(), "descending": { "flag": true } }),
+            json!({ "order_by": ordered(), "descending": { "boolean": true } }),
             Representative::Int64,
         ),
         (
             json!({
                 "order_by": ordered(),
-                "descending": { "flag": true },
-                "nulls_last": { "flag": true },
+                "descending": { "boolean": true },
+                "nulls_last": { "boolean": true },
             }),
             Representative::Int64,
         ),
@@ -265,7 +265,7 @@ fn a_window_ordered_without_a_partition_gives_the_walk_its_dtype() {
         (
             json!({
                 "order_by": ordered(),
-                "nulls_last": { "flag": true },
+                "nulls_last": { "boolean": true },
                 "mapping_strategy": { "choice": "join" },
             }),
             Representative::List(Inner::Int64),
@@ -287,8 +287,8 @@ fn a_window_given_neither_partition_by_nor_order_by_gives_the_walk_no_dtype() {
     // so there is no dtype to know after it.
     for arguments in [
         json!({}),
-        json!({ "nulls_last": { "flag": true } }),
-        json!({ "descending": { "flag": true } }),
+        json!({ "nulls_last": { "boolean": true } }),
+        json!({ "descending": { "boolean": true } }),
         json!({ "mapping_strategy": { "choice": "join" } }),
         json!({ "more_exprs": many(vec![field("k")]) }),
     ] {
@@ -572,7 +572,7 @@ fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_
         ),
         vec![
             call("When.then", json!({ "statement": field("a") })),
-            call("Then.otherwise", json!({ "statement": whole(0) })),
+            call("Then.otherwise", json!({ "statement": integer_literal(0) })),
             call("Expr.is_null", json!({})),
         ],
     );
@@ -641,7 +641,7 @@ fn a_join_key_that_holds_a_null_beside_a_column_is_not_refused() {
         vec![call(
             "Expr.sub",
             json!({ "other": chain(
-                call("polars.lit", json!({ "value": { "flag": null } })),
+                call("polars.lit", json!({ "value": { "boolean": null } })),
                 vec![],
             ) }),
         )],
@@ -671,7 +671,7 @@ fn a_join_key_whose_aggregate_is_compared_with_a_null_is_not_refused() {
                     call(
                         "Expr.eq",
                         json!({ "other": chain(
-                            call("polars.lit", json!({ "value": { "flag": null } })),
+                            call("polars.lit", json!({ "value": { "boolean": null } })),
                             vec![],
                         ) }),
                     ),
@@ -693,7 +693,7 @@ fn a_join_key_whose_aggregate_is_compared_with_a_null_is_not_refused() {
 /// The literal null, which a comparison with it folds to a null.
 fn null() -> Value {
     chain(
-        call("polars.lit", json!({ "value": { "flag": null } })),
+        call("polars.lit", json!({ "value": { "boolean": null } })),
         vec![],
     )
 }
@@ -742,7 +742,7 @@ fn a_join_key_with_a_comparison_of_a_column_with_a_null_at_any_depth_is_refused(
             vec![compared(
                 "Expr.le",
                 chain(
-                    call("polars.lit", json!({ "value": { "flag": null } })),
+                    call("polars.lit", json!({ "value": { "boolean": null } })),
                     vec![compared("Expr.eq", field("f"))],
                 ),
             )],
@@ -751,7 +751,7 @@ fn a_join_key_with_a_comparison_of_a_column_with_a_null_at_any_depth_is_refused(
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![chain(
-                    call("polars.lit", json!({ "value": { "flag": null } })),
+                    call("polars.lit", json!({ "value": { "boolean": null } })),
                     vec![compared("Expr.lt", field("f"))],
                 )]) }),
             ),
@@ -768,7 +768,7 @@ fn a_comparison_of_a_null_after_a_call_that_is_not_a_step_of_the_plan_is_still_w
     // `and_` and `or_` given no operand are the expression they follow, so Polars meets
     // `null > f` as if they were not there and folds it into a null.
     let rule = Some(RefusalSource::Rule(Rule::KeyIsElementwise));
-    let null_start = || call("polars.lit", json!({ "value": { "flag": null } }));
+    let null_start = || call("polars.lit", json!({ "value": { "boolean": null } }));
     for identity in ["Expr.and_", "Expr.or_"] {
         let key = chain(
             null_start(),
@@ -785,7 +785,7 @@ fn a_comparison_of_a_null_after_a_call_that_is_not_a_step_of_the_plan_is_still_w
                 vec![compared(
                     "Expr.gt",
                     chain(
-                        call("polars.lit", json!({ "value": { "flag": null } })),
+                        call("polars.lit", json!({ "value": { "boolean": null } })),
                         vec![call("Expr.or_", json!({}))],
                     ),
                 )],
@@ -814,7 +814,7 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
     let null_start = || {
         call(
             "polars.lit",
-            json!({ "value": { "flag": null }, "dtype": { "dtype": "UInt32" } }),
+            json!({ "value": { "boolean": null }, "dtype": { "dtype": "UInt32" } }),
         )
     };
     let not = || call("Expr.not_", json!({}));
@@ -925,7 +925,7 @@ fn a_join_key_that_compares_nothing_of_a_column_with_a_null_is_not_refused() {
         ),
         // A null compared with a null, then taken from a column.
         chain(
-            call("polars.lit", json!({ "value": { "flag": null } })),
+            call("polars.lit", json!({ "value": { "boolean": null } })),
             vec![
                 compared("Expr.eq", null()),
                 compared("Expr.sub", field("k")),
@@ -936,7 +936,7 @@ fn a_join_key_that_compares_nothing_of_a_column_with_a_null_is_not_refused() {
             call(
                 "polars.when",
                 json!({ "predicates": many(vec![chain(
-                    call("polars.lit", json!({ "value": { "flag": null } })),
+                    call("polars.lit", json!({ "value": { "boolean": null } })),
                     vec![call("Expr.is_not_null", json!({}))],
                 )]) }),
             ),
@@ -953,7 +953,7 @@ fn a_join_key_that_is_wholly_one_value_is_not_refused_for_a_null_it_compares() {
     // An aggregate is the whole key, whatever is compared inside it.
     let keys = [
         chain(
-            call("polars.lit", json!({ "value": { "flag": null } })),
+            call("polars.lit", json!({ "value": { "boolean": null } })),
             vec![compared(
                 "Expr.le",
                 field_then("b", vec![call("Expr.max", json!({}))]),
@@ -979,7 +979,7 @@ fn a_join_key_that_is_wholly_one_value_is_not_refused_for_a_null_it_compares() {
 /// `lit(true) != null`, which Polars folds into a null.
 fn folded() -> Value {
     chain(
-        call("polars.lit", json!({ "value": { "flag": true } })),
+        call("polars.lit", json!({ "value": { "boolean": true } })),
         vec![compared("Expr.ne", null())],
     )
 }
@@ -992,7 +992,7 @@ fn a_comparison_with_what_an_earlier_one_folded_is_left_to_a_limit() {
     // compared with a null literal itself.
     let keys = [
         chain(
-            call("polars.lit", json!({ "value": { "flag": true } })),
+            call("polars.lit", json!({ "value": { "boolean": true } })),
             vec![compared("Expr.ne", null()), compared("Expr.eq", field("f"))],
         ),
         field_then("f", vec![compared("Expr.eq", folded())]),
@@ -1025,12 +1025,12 @@ fn an_aggregate_that_a_comparison_folded_by_a_null_reaches_is_not_a_cause() {
                     chain(
                         call(
                             "polars.lit",
-                            json!({ "value": { "flag": null }, "dtype": { "dtype": "Float32" } }),
+                            json!({ "value": { "boolean": null }, "dtype": { "dtype": "Float32" } }),
                         ),
                         vec![compared(
                             "Expr.ne",
                             chain(
-                                call("polars.lit", json!({ "value": { "flag": true } })),
+                                call("polars.lit", json!({ "value": { "boolean": true } })),
                                 vec![],
                             ),
                         )],
@@ -1055,7 +1055,7 @@ fn an_aggregate_that_a_comparison_folded_by_a_null_reaches_is_not_a_cause() {
                             compared(
                                 "Expr.ge",
                                 chain(
-                                    call("polars.lit", json!({ "value": { "flag": true } })),
+                                    call("polars.lit", json!({ "value": { "boolean": true } })),
                                     vec![call("Expr.first", json!({}))],
                                 ),
                             ),
@@ -1200,7 +1200,7 @@ fn condition_of_a_null_compared_with(compared_with: Value) -> Value {
         call(
             "polars.when",
             json!({ "predicates": many(vec![chain(
-                call("polars.lit", json!({ "value": { "flag": null } })),
+                call("polars.lit", json!({ "value": { "boolean": null } })),
                 vec![compared("Expr.ne", compared_with)],
             )]) }),
         ),
@@ -1230,7 +1230,7 @@ fn a_comparison_of_a_null_drops_what_it_is_given_where_that_is_one_value() {
             vec![compared(
                 "Expr.eq",
                 chain(
-                    call("polars.lit", json!({ "value": { "flag": null } })),
+                    call("polars.lit", json!({ "value": { "boolean": null } })),
                     vec![compared("Expr.ne", given())],
                 ),
             )],
@@ -1299,7 +1299,7 @@ fn a_comparison_with_a_null_that_follows_one_value_drops_a_null_compared_before_
     ];
     for (at, links) in keys.into_iter().enumerate() {
         let key = chain(
-            call("polars.lit", json!({ "value": { "flag": null } })),
+            call("polars.lit", json!({ "value": { "boolean": null } })),
             links,
         );
         assert_eq!(joined_on(key), None, "key {at}");
@@ -1326,7 +1326,7 @@ fn a_comparison_with_a_null_drops_a_null_compared_before_it_only_where_it_follow
         let mut all = a_null_compared_with_a_column_start();
         all.extend(links);
         let key = chain(
-            call("polars.lit", json!({ "value": { "flag": null } })),
+            call("polars.lit", json!({ "value": { "boolean": null } })),
             all,
         );
         assert_eq!(joined_on(key), rule, "key {at}");
@@ -1347,7 +1347,7 @@ fn a_comparison_given_a_null_drops_the_aggregate_it_follows_after_an_earlier_fol
             compared(
                 "Expr.lt",
                 chain(
-                    call("polars.lit", json!({ "value": { "flag": true } })),
+                    call("polars.lit", json!({ "value": { "boolean": true } })),
                     vec![],
                 ),
             ),
@@ -1359,7 +1359,7 @@ fn a_comparison_given_a_null_drops_the_aggregate_it_follows_after_an_earlier_fol
         links.push(call(test, json!({})));
         links.push(compared("Expr.ne", field("f")));
         chain(
-            call("polars.lit", json!({ "value": { "flag": null } })),
+            call("polars.lit", json!({ "value": { "boolean": null } })),
             links,
         )
     };
@@ -1379,12 +1379,12 @@ fn a_column_compared_with_the_null_that_a_dropping_comparison_gives_is_left_to_a
     // tightening of the rule turns this test, and the kept case of the limit
     // that says the same, over.
     let key = chain(
-        call("polars.lit", json!({ "value": { "flag": null } })),
+        call("polars.lit", json!({ "value": { "boolean": null } })),
         vec![
             compared(
                 "Expr.lt",
                 chain(
-                    call("polars.lit", json!({ "value": { "flag": true } })),
+                    call("polars.lit", json!({ "value": { "boolean": true } })),
                     vec![],
                 ),
             ),
@@ -1805,14 +1805,14 @@ fn a_refusal_of_a_connected_list_that_is_not_about_counts_does_not_say_whose_val
     assert_eq!(source, RefusalSource::Rule(Rule::FilterPredicateIsBoolean));
     assert!(!says_another_table(&said), "{said}");
     // The same of a method Polars refuses the dtype of, where the list stands as the receiver.
-    let text = walk_of(
+    let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![from_input(
             "holidays",
             vec![call("Expr.str.to_uppercase", json!({}))],
         )]) }),
     );
-    let (_, said) = refused_with(&text);
+    let (_, said) = refused_with(&walk);
     assert!(!says_another_table(&said), "{said}");
 }
 
@@ -1870,10 +1870,10 @@ fn a_connected_input_is_held_to_what_a_context_needs_of_the_dtype_it_gives() {
             json!({ "predicates": many(vec![from_input(name, vec![])]) }),
         )
     };
-    let flag = predicate("on");
-    assert_eq!(flag.refusal(), None);
+    let boolean = predicate("on");
+    assert_eq!(boolean.refusal(), None);
     assert_eq!(
-        expression_at(&flag, &item("predicates", 0)).ending(),
+        expression_at(&boolean, &item("predicates", 0)).ending(),
         Some(&Ending::Allowed)
     );
     let number = predicate("cutoff");

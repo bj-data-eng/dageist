@@ -2,8 +2,8 @@
 //! The independent Polars plan for these cases is in the engine-fuzz join-key grid.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    schema, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_editor::allowed::Ending;
@@ -165,7 +165,10 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
     let walked = join_of(
         left(),
         right(),
-        keys(vec![whole(1), whole(2)], vec![whole(1), whole(2)]),
+        keys(
+            vec![integer_literal(1), integer_literal(2)],
+            vec![integer_literal(1), integer_literal(2)],
+        ),
     );
     assert_eq!(
         refused(&walked).map(|found| found.0),
@@ -690,7 +693,7 @@ fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
                                 "entry": "polars.nth",
                                 "arguments": {
                                     "indices": many(vec![json!({ "integer": 5 })]),
-                                    "strict": { "flag": false },
+                                    "strict": { "boolean": false },
                                 },
                             },
                             "then": [],
@@ -768,7 +771,7 @@ fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_ta
         chain(
             call(
                 "polars.nth",
-                json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "flag": false } }),
+                json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "boolean": false } }),
             ),
             vec![],
         )
@@ -839,7 +842,7 @@ fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named
         chain(
             call(
                 "polars.nth",
-                json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "flag": false } }),
+                json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "boolean": false } }),
             ),
             vec![],
         )

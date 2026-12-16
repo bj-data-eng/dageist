@@ -221,9 +221,9 @@ pub(crate) fn oversized_typed_literal() -> LiteralValue {
     const UNIT: &str = "χαίρε — 列 — café — ";
     let repeats =
         (FrameKind::Control.payload_limit() + WireChunk::data_limit() / 2) / UNIT.len() + 1;
-    let mut text = UNIT.repeat(repeats);
-    text.push_str("last typed literal bytes: λ芬\n\"end\"");
-    LiteralValue::String(text)
+    let mut string = UNIT.repeat(repeats);
+    string.push_str("last typed literal bytes: λ芬\n\"end\"");
+    LiteralValue::String(string)
 }
 
 pub(crate) fn typed_lookup_schema() -> Schema {
@@ -289,7 +289,7 @@ impl CooperativePlanFixture {
     }
 }
 
-pub(crate) const COOPERATIVE_TYPED_TEXT: &str = "held typed literal é";
+pub(crate) const COOPERATIVE_CAST_LITERAL: &str = "held typed literal é";
 
 pub(crate) fn cooperative_plan_gate_error() -> EngineError {
     EngineError::request("fixture Plan editor", "ordinary gate error")

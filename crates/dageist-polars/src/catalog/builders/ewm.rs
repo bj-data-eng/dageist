@@ -14,7 +14,7 @@ fn alpha(arguments: &Arguments) -> Result<f64, BuildError> {
     let mut given = Vec::new();
     for way in Decay::ALL {
         let number = match arguments.get(way.parameter()) {
-            None | Some(Argument::Flag(None)) => continue,
+            None | Some(Argument::Boolean(None)) => continue,
             Some(Argument::Float(number)) => *number,
             #[allow(clippy::cast_precision_loss)]
             Some(Argument::Integer(number)) => *number as f64,
@@ -41,12 +41,12 @@ fn options(
 ) -> Result<EWMOptions, BuildError> {
     let alpha = alpha(arguments)?;
     let adjust = if takes_adjust {
-        arguments.flag("adjust", true)?
+        arguments.boolean("adjust", true)?
     } else {
         EWMOptions::default().adjust
     };
     let bias = if takes_bias {
-        arguments.flag("bias", false)?
+        arguments.boolean("bias", false)?
     } else {
         false
     };
@@ -58,7 +58,7 @@ fn options(
             None => 1,
             Some(argument) => count("min_samples", argument)?,
         },
-        ignore_nulls: arguments.flag("ignore_nulls", false)?,
+        ignore_nulls: arguments.boolean("ignore_nulls", false)?,
     })
 }
 

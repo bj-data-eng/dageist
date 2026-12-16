@@ -3,8 +3,8 @@
 //! gives. The expected dtypes are what Python Polars documents, and the reasons are Polars'.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    schema, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Ending, OfferPlace};
@@ -14,7 +14,7 @@ use dageist_engine_contract::{
 };
 use serde_json::{Value, json};
 
-use dageist_engine_contract::polars::{DurationError, DurationUse, MomentDtype};
+use dageist_engine_contract::polars::{DurationError, DurationUse, TemporalDtype};
 
 fn source() -> Schema {
     schema([
@@ -71,8 +71,8 @@ fn select_after(dtype: Representative, shape: Shape) -> Option<OfferPlace> {
 #[test]
 fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars_refuses_it() {
     // `duration` takes numbers: Polars refuses the string at schema resolution.
-    let text = walk_of("polars.duration", json!({ "days": field("b") }));
-    let refusal = text.refusal().expect("text is no number of days");
+    let walk = walk_of("polars.duration", json!({ "days": field("b") }));
+    let refusal = walk.refusal().expect("text is no number of days");
     assert_eq!(
         refusal.refusal().source(),
         RefusalSource::Polars(Stage::Schema)
@@ -110,7 +110,7 @@ fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars
 #[test]
 fn what_a_function_gives_is_one_value_of_one_value_parts_and_a_value_for_each_row_of_a_column() {
     let literal = |function: &str, extra: Value| {
-        let mut arguments = json!({ "year": whole(2026), "month": whole(3), "day": whole(5) });
+        let mut arguments = json!({ "year": integer_literal(2026), "month": integer_literal(3), "day": integer_literal(5) });
         arguments
             .as_object_mut()
             .expect("an object")
@@ -138,7 +138,10 @@ fn what_a_function_gives_is_one_value_of_one_value_parts_and_a_value_for_each_ro
         select_after(Representative::Time, Shape::One)
     );
     assert_eq!(
-        gives(&walk_of("polars.duration", json!({ "days": whole(1) }))),
+        gives(&walk_of(
+            "polars.duration",
+            json!({ "days": integer_literal(1) })
+        )),
         select_after(Representative::Duration, Shape::One)
     );
 }
@@ -148,9 +151,9 @@ fn a_datetime_made_with_a_zone_is_in_it_and_a_count_of_days_is_a_date() {
     let zoned = walk_of(
         "polars.datetime",
         json!({
-            "year": whole(2026),
-            "month": whole(3),
-            "day": whole(5),
+            "year": integer_literal(2026),
+            "month": integer_literal(3),
+            "day": integer_literal(5),
             "time_zone": { "time_zone": "UTC" },
         }),
     );
@@ -245,7 +248,7 @@ fn a_boolean_is_a_part_of_a_date_because_true_is_one_and_what_the_rows_hold_is_t
     // A Boolean column of true is the month and the day 1, which Polars makes a date of: that a
     // row of false is no day is the rows' to say, so the walk does not refuse the dtype.
     for part in ["month", "day"] {
-        let mut arguments = json!({ "year": whole(2026), "month": whole(1), "day": whole(1) });
+        let mut arguments = json!({ "year": integer_literal(2026), "month": integer_literal(1), "day": integer_literal(1) });
         arguments[part] = field("f");
         for function in ["polars.date", "polars.datetime"] {
             let walk = walk_of(function, arguments.clone());
@@ -258,13 +261,13 @@ fn a_boolean_is_a_part_of_a_date_because_true_is_one_and_what_the_rows_hold_is_t
 fn a_datetime_and_a_duration_are_named_as_their_first_part_for_the_keys_of_a_join() {
     // Polars names a function that is made of parts by the first of them, so two keys made of
     // `rk` are both named `rk`, and a join that pairs `a` with it twice repeats a pair of names.
-    let moment = || {
+    let datetime = || {
         made_by(
             "polars.datetime",
-            json!({ "year": field("rk"), "month": whole(1), "day": whole(1) }),
+            json!({ "year": field("rk"), "month": integer_literal(1), "day": integer_literal(1) }),
         )
     };
-    let walk = join_keys_walk(vec![field("a"), field("a")], vec![moment(), moment()]);
+    let walk = join_keys_walk(vec![field("a"), field("a")], vec![datetime(), datetime()]);
     let refusal = walk.refusal().expect("the pair of names comes twice");
     assert_eq!(
         refusal.refusal().source(),
@@ -288,11 +291,11 @@ fn a_datetime_or_a_duration_of_numeric_literals_is_no_join_key_because_polars_al
         ("polars.duration", json!({})),
         (
             "polars.duration",
-            json!({ "days": whole(1), "hours": whole(2) }),
+            json!({ "days": integer_literal(1), "hours": integer_literal(2) }),
         ),
         (
             "polars.datetime",
-            json!({ "year": whole(2026), "month": whole(3), "day": whole(5) }),
+            json!({ "year": integer_literal(2026), "month": integer_literal(3), "day": integer_literal(5) }),
         ),
     ];
     for (function, arguments) in folded {
@@ -323,15 +326,15 @@ fn a_datetime_or_a_duration_of_numeric_literals_is_no_join_key_because_polars_al
         (
             "polars.datetime",
             json!({
-                "year": whole(2026),
-                "month": whole(3),
-                "day": whole(5),
+                "year": integer_literal(2026),
+                "month": integer_literal(3),
+                "day": integer_literal(5),
                 "time_zone": { "time_zone": "UTC" },
             }),
         ),
         (
             "polars.datetime",
-            json!({ "year": field("a"), "month": whole(3), "day": whole(5) }),
+            json!({ "year": field("a"), "month": integer_literal(3), "day": integer_literal(5) }),
         ),
     ];
     for (function, arguments) in kept {
@@ -346,14 +349,14 @@ fn what_a_function_gives_is_not_said_where_the_dtype_of_an_argument_is_not_known
     // and Polars, which may refuse the argument for its dtype, is not said to give a date.
     let walk = walk_of(
         "polars.date",
-        json!({ "year": whole(2026), "month": whole(1), "day": field("missing") }),
+        json!({ "year": integer_literal(2026), "month": integer_literal(1), "day": field("missing") }),
     );
     assert_eq!(gives(&walk), None);
     assert!(walk.not_known().is_some());
     // Where every argument is known, it is.
     let known = walk_of(
         "polars.date",
-        json!({ "year": whole(2026), "month": whole(1), "day": field("k") }),
+        json!({ "year": integer_literal(2026), "month": integer_literal(1), "day": field("k") }),
     );
     assert_eq!(
         gives(&known),
@@ -366,23 +369,23 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = crate::support::FixtureEngine::with_duration(truncate_reply);
     let context = engine.context(&request);
-    let moment = call(
+    let datetime = call(
         "polars.datetime",
         json!({
-            "year": whole(2026),
-            "month": whole(3),
-            "day": whole(5),
+            "year": integer_literal(2026),
+            "month": integer_literal(3),
+            "day": integer_literal(5),
             "time_zone": { "time_zone": zone },
         }),
     );
     let truncate = call(
         "Expr.dt.truncate",
-        json!({ "every": crate::support::text(every) }),
+        json!({ "every": crate::support::string_literal(every) }),
     );
     let written = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![chain(moment, vec![truncate])]) }),
+        json!({ "exprs": many(vec![chain(datetime, vec![truncate])]) }),
     )]);
     Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
@@ -452,7 +455,7 @@ fn a_duration_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold_it() 
             json!({ "milliseconds": chain(
                 call(
                     "polars.lit",
-                    json!({ "value": { "flag": null }, "dtype": { "dtype": "UInt8" } })
+                    json!({ "value": { "boolean": null }, "dtype": { "dtype": "UInt8" } })
                 ),
                 vec![]
             ) }),
@@ -467,9 +470,9 @@ fn a_duration_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold_it() 
 }
 
 /// Fixed answers for the duration inputs of the truncation rule below.
-fn truncate_reply(text: &str, using: DurationUse, on: &MomentDtype) -> Result<(), DurationError> {
+fn truncate_reply(text: &str, using: DurationUse, on: &TemporalDtype) -> Result<(), DurationError> {
     assert_eq!(using, DurationUse::Cut);
-    let MomentDtype::Datetime(TimeUnit::Microseconds, Some(zone)) = on else {
+    let TemporalDtype::Datetime(TimeUnit::Microseconds, Some(zone)) = on else {
         panic!("unexpected duration receiver {on:?}");
     };
     match (text, zone.as_str()) {

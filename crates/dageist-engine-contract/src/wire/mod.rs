@@ -57,8 +57,8 @@ pub use operations::{
     WireTableMetadata, WireTableRef, WireWorkingRows,
 };
 pub use queries::{
-    WireDurationUse, WireMomentDtype, WireQuery, WireQueryAnswer, WireRangeBound, WireRangeCount,
-    WireRangeRequest, WireTemporalRange,
+    WireDurationUse, WireQuery, WireQueryAnswer, WireRangeBound, WireRangeCount, WireRangeRequest,
+    WireTemporalDtype, WireTemporalRange,
 };
 pub use results::WireResult;
 pub use scalars::{WireLiteralValue, WireScalar};

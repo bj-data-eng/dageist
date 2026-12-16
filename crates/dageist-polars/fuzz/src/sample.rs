@@ -120,7 +120,7 @@ fn samples_that_replace(text: &str) -> Option<Vec<Value>> {
                     let arguments = map.get("arguments").cloned().unwrap_or(Value::Null);
                     let replaces = arguments
                         .get("with_replacement")
-                        .is_some_and(|flag| *flag != doc::flag(false));
+                        .is_some_and(|boolean| *boolean != doc::boolean(false));
                     // Arguments that are no object are not read, so they are held as replacing.
                     if replaces || !arguments.is_object() {
                         found.push(arguments);
@@ -294,7 +294,7 @@ fn literal_size(arguments: &Value) -> Option<f64> {
     };
     let number = match (kind.as_str(), inner) {
         ("integer" | "float", Value::Number(number)) => number.as_f64()?,
-        ("flag", Value::Bool(_) | Value::Null) => 1.0,
+        ("boolean", Value::Bool(_) | Value::Null) => 1.0,
         _ => return None,
     };
     (number.is_finite() && number.abs() <= MOST_GROWTH_OF_SAMPLES).then_some(number)
@@ -418,7 +418,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::doc::{call, chain, column, column_call, document, many, step, whole};
+    use crate::doc::{call, chain, column, column_call, document, integer_literal, many, step};
 
     /// A table of three rows.
     fn three() -> DataFrame {
@@ -440,7 +440,7 @@ mod tests {
 
     fn replacing(arguments: Value) -> Value {
         let mut arguments = arguments;
-        arguments["with_replacement"] = doc::flag(true);
+        arguments["with_replacement"] = doc::boolean(true);
         arguments
     }
 
@@ -482,14 +482,14 @@ mod tests {
     fn a_size_past_what_a_literal_is_read_for_holds_the_document() {
         for entry in SAMPLES {
             let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
-            assert!(held(whole(17)), "{entry}");
-            assert!(held(whole(4_294_967_295)), "{entry}");
-            assert!(held(whole(-17)), "{entry}");
-            assert!(held(doc::fraction(1e300)), "{entry}");
-            assert!(!held(whole(16)), "{entry}");
-            assert!(!held(whole(-1)), "{entry}");
-            assert!(!held(doc::fraction(-1.0)), "{entry}");
-            assert!(!held(doc::fraction(16.0)), "{entry}");
+            assert!(held(integer_literal(17)), "{entry}");
+            assert!(held(integer_literal(4_294_967_295)), "{entry}");
+            assert!(held(integer_literal(-17)), "{entry}");
+            assert!(held(doc::float_literal(1e300)), "{entry}");
+            assert!(!held(integer_literal(16)), "{entry}");
+            assert!(!held(integer_literal(-1)), "{entry}");
+            assert!(!held(doc::float_literal(-1.0)), "{entry}");
+            assert!(!held(doc::float_literal(16.0)), "{entry}");
         }
     }
 
@@ -497,13 +497,13 @@ mod tests {
     fn a_sample_without_replacement_is_never_held() {
         for entry in SAMPLES {
             for arguments in [
-                json!({ "n": whole(4_294_967_295) }),
-                json!({ "n": whole(1_001) }),
-                json!({ "fraction": doc::fraction(3.5) }),
-                json!({ "fraction": doc::fraction(1e300) }),
-                json!({ "n": whole(1_001), "with_replacement": doc::flag(false) }),
-                json!({ "n": doc::text("abc") }),
-                json!({ "n": then_cast(whole(1_000)) }),
+                json!({ "n": integer_literal(4_294_967_295) }),
+                json!({ "n": integer_literal(1_001) }),
+                json!({ "fraction": doc::float_literal(3.5) }),
+                json!({ "fraction": doc::float_literal(1e300) }),
+                json!({ "n": integer_literal(1_001), "with_replacement": doc::boolean(false) }),
+                json!({ "n": doc::string_literal("abc") }),
+                json!({ "n": then_cast(integer_literal(1_000)) }),
             ] {
                 assert!(!held(&sampled(entry, arguments), &three()), "{entry}");
             }
@@ -511,9 +511,9 @@ mod tests {
         assert!(
             !(held(
                 &document(vec![
-                    sample_step("Expr.sample", json!({ "n": whole(1_001) })),
-                    sample_step("Expr.list.sample", json!({ "n": whole(1_001) })),
-                    sample_step("Expr.sample", json!({ "n": whole(1_001) })),
+                    sample_step("Expr.sample", json!({ "n": integer_literal(1_001) })),
+                    sample_step("Expr.list.sample", json!({ "n": integer_literal(1_001) })),
+                    sample_step("Expr.sample", json!({ "n": integer_literal(1_001) })),
                 ]),
                 &three()
             ))
@@ -529,11 +529,11 @@ mod tests {
         for entry in SAMPLES {
             let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
             // A cast of a literal, whatever it is cast to.
-            assert!(held(then_cast(whole(5))), "{entry}");
+            assert!(held(then_cast(integer_literal(5))), "{entry}");
             // A cast of a cast, which changes the unit: Polars reads 1,000 milliseconds in
             // nanoseconds as 1,000,000,000.
             let unit = doc::then(
-                whole(1_000),
+                integer_literal(1_000),
                 [
                     cast("Datetime(time_unit='ms', time_zone=None)"),
                     cast("Datetime(time_unit='ns', time_zone=None)"),
@@ -541,7 +541,7 @@ mod tests {
             );
             assert!(held(unit), "{entry}");
             let duration = doc::then(
-                whole(1),
+                integer_literal(1),
                 [
                     cast("Duration(time_unit='ms')"),
                     cast("Duration(time_unit='ns')"),
@@ -569,8 +569,8 @@ mod tests {
     fn a_string_a_dtype_that_is_no_number_and_a_number_a_dtype_changes_are_unread() {
         for entry in SAMPLES {
             let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
-            for text in ["3", "abc", " 1", "NaN", "1e300", ""] {
-                assert!(held(doc::text(text)), "{entry} {text:?}");
+            for string in ["3", "abc", " 1", "NaN", "1e300", ""] {
+                assert!(held(doc::string_literal(string)), "{entry} {string:?}");
             }
             let three = json!({ "integer": 3 });
             for dtype in ["String", "Null", "List(Int64)"] {
@@ -583,7 +583,7 @@ mod tests {
             // number.
             for arguments in [
                 json!({ "value": doc::string("3") }),
-                json!({ "value": {"integer": 3}, "allow_object": doc::flag(true) }),
+                json!({ "value": {"integer": 3}, "allow_object": doc::boolean(true) }),
                 json!({ "dtype": doc::dtype("Int64") }),
                 json!({ "value": {"many": [{"integer": 3}]} }),
             ] {
@@ -628,14 +628,14 @@ mod tests {
         for entry in SAMPLES {
             for size in [
                 chain(
-                    call("polars.lit", json!({ "value": { "flag": null } })),
+                    call("polars.lit", json!({ "value": { "boolean": null } })),
                     Vec::new(),
                 ),
                 chain(
-                    call("polars.lit", json!({ "value": doc::flag(true) })),
+                    call("polars.lit", json!({ "value": doc::boolean(true) })),
                     Vec::new(),
                 ),
-                literal(doc::flag(true), "Float32"),
+                literal(doc::boolean(true), "Float32"),
             ] {
                 assert!(
                     !(asked_with_replacement(entry, json!({ "n": size }))),
@@ -646,7 +646,7 @@ mod tests {
         // Three samples of the size 1 are held, being a third sample, and so is a product past 16.
         let samples = |count: usize, n: i64| {
             let links = (0..count)
-                .map(|_| call("Expr.sample", replacing(json!({ "n": whole(n) }))))
+                .map(|_| call("Expr.sample", replacing(json!({ "n": integer_literal(n) }))))
                 .collect();
             let text = document(vec![step(
                 "s",
@@ -659,7 +659,7 @@ mod tests {
         assert!(!samples(2, 1));
         assert!(!samples(1, 0));
         // Two samples that give no size draw one value of each.
-        let neither = json!({ "with_replacement": doc::flag(true) });
+        let neither = json!({ "with_replacement": doc::boolean(true) });
         let two = (0..2)
             .map(|_| call("Expr.sample", neither.clone()))
             .collect();
@@ -683,8 +683,8 @@ mod tests {
                     "s",
                     "LazyFrame.select",
                     json!({ "exprs": many(vec![chain(column_call("a"), vec![
-                        call("Expr.sample", replacing(json!({ "n": whole(first) }))),
-                        call("Expr.list.sample", replacing(json!({ "n": whole(second) }))),
+                        call("Expr.sample", replacing(json!({ "n": integer_literal(first) }))),
+                        call("Expr.list.sample", replacing(json!({ "n": integer_literal(second) }))),
                     ])]) }),
                 )]),
                 &three(),
@@ -698,7 +698,7 @@ mod tests {
         let both = |n: i64, fraction: f64| {
             asked_with_replacement(
                 "Expr.sample",
-                json!({ "n": whole(n), "fraction": doc::fraction(fraction) }),
+                json!({ "n": integer_literal(n), "fraction": doc::float_literal(fraction) }),
             )
         };
         assert!(!both(16, 3.0));
@@ -711,20 +711,26 @@ mod tests {
         for entry in SAMPLES {
             let held =
                 |fraction: Value| asked_with_replacement(entry, json!({ "fraction": fraction }));
-            assert!(held(doc::fraction(3.5)), "{entry}");
-            assert!(!held(doc::fraction(3.0)), "{entry}");
-            assert!(!held(doc::fraction(-1.0)), "{entry}");
-            assert!(!held(doc::fraction(0.5)), "{entry}");
-            assert!(held(whole(4)), "{entry}");
-            assert!(!held(whole(3)), "{entry}");
+            assert!(held(doc::float_literal(3.5)), "{entry}");
+            assert!(!held(doc::float_literal(3.0)), "{entry}");
+            assert!(!held(doc::float_literal(-1.0)), "{entry}");
+            assert!(!held(doc::float_literal(0.5)), "{entry}");
+            assert!(held(integer_literal(4)), "{entry}");
+            assert!(!held(integer_literal(3)), "{entry}");
         }
     }
 
     #[test]
     fn a_size_of_arithmetic_or_an_aggregation_is_unread() {
         let sum = doc::then(column("a"), [end("Expr.sum")]);
-        let add = doc::then(whole(1), [call("Expr.add", json!({ "other": whole(1) }))]);
-        let head = doc::then(column("a"), [call("Expr.head", json!({ "n": whole(1) }))]);
+        let add = doc::then(
+            integer_literal(1),
+            [call("Expr.add", json!({ "other": integer_literal(1) }))],
+        );
+        let head = doc::then(
+            column("a"),
+            [call("Expr.head", json!({ "n": integer_literal(1) }))],
+        );
         let first_of_sum = doc::then(column("a"), [end("Expr.first"), end("Expr.sum")]);
         for entry in SAMPLES {
             for size in [&sum, &add, &head, &first_of_sum] {
@@ -833,16 +839,19 @@ mod tests {
             assert!(!held(&document(vec![after]), &three()));
         }
         // A literal is read wherever it stands.
-        let literal = sample_step("Expr.sample", replacing(json!({ "n": whole(2) })));
+        let literal = sample_step("Expr.sample", replacing(json!({ "n": integer_literal(2) })));
         assert!(!held(&document(vec![before.clone(), literal]), &three()));
-        let past = sample_step("Expr.sample", replacing(json!({ "n": whole(17) })));
+        let past = sample_step(
+            "Expr.sample",
+            replacing(json!({ "n": integer_literal(17) })),
+        );
         assert!(held(&document(vec![before, past]), &three()));
     }
 
     /// The document of a select with a sample with replacement given `n`, written over lines the
     /// way a person indents it.
     fn indented(n: i64) -> String {
-        let text = sampled("Expr.sample", replacing(json!({ "n": whole(n) })));
+        let text = sampled("Expr.sample", replacing(json!({ "n": integer_literal(n) })));
         let parsed: Value = serde_json::from_str(&text).expect("JSON");
         serde_json::to_string_pretty(&parsed).expect("text")
     }
@@ -867,7 +876,7 @@ mod tests {
     fn an_entry_written_with_an_escape_is_parsed_as_the_sample_it_names() {
         // `\u0061` is an `a`: the text parses, and the entry is `Expr.sample`.
         let escaped = |n: i64| {
-            sampled("Expr.sample", replacing(json!({ "n": whole(n) })))
+            sampled("Expr.sample", replacing(json!({ "n": integer_literal(n) })))
                 .replace("Expr.sample", "Expr.s\\u0061mple")
         };
         assert!(escaped(2).contains("\\u0061"));
@@ -911,7 +920,7 @@ mod tests {
         // A Boolean it cannot read counts as set, and so does arguments that are no object.
         let unreadable = sampled(
             "Expr.sample",
-            json!({ "n": whole(17), "with_replacement": { "flag": null } }),
+            json!({ "n": integer_literal(17), "with_replacement": { "boolean": null } }),
         );
         assert!(held(&unreadable, &three()));
         let no_object = sampled("Expr.sample", json!([1]));
@@ -923,7 +932,7 @@ mod tests {
         // Two valid JSON lines are no one value, so the guard reads each: the second is a one-step
         // document with a sample with replacement, which the size decides.
         let lines = |n: i64| {
-            let second = sampled("Expr.sample", replacing(json!({ "n": whole(n) })));
+            let second = sampled("Expr.sample", replacing(json!({ "n": integer_literal(n) })));
             format!("{{\"classes\": [\"a\", \"b\"]}}\n{second}")
         };
         assert!(serde_json::from_str::<Value>(&lines(2)).is_err());
@@ -949,8 +958,8 @@ mod tests {
         use crate::judge::{Case, Connections};
         for entry in SAMPLES {
             for arguments in [
-                replacing(json!({ "n": whole(1_001) })),
-                replacing(json!({ "fraction": doc::fraction(3.5) })),
+                replacing(json!({ "n": integer_literal(1_001) })),
+                replacing(json!({ "fraction": doc::float_literal(3.5) })),
             ] {
                 let made = Case::of_step(entry, arguments, three(), Connections::new());
                 assert_eq!(
@@ -1058,22 +1067,22 @@ mod tests {
 
     #[test]
     fn a_with_replacement_given_as_an_expression_is_taken_as_set() {
-        let flag_as_literal = |set: bool| {
+        let boolean_as_literal = |set: bool| {
             chain(
-                call("polars.lit", json!({ "value": doc::flag(set) })),
+                call("polars.lit", json!({ "value": doc::boolean(set) })),
                 Vec::new(),
             )
         };
         for entry in SAMPLES {
-            let given = |flag: Value| {
-                let arguments = json!({ "n": whole(17), "with_replacement": flag });
+            let given = |boolean: Value| {
+                let arguments = json!({ "n": integer_literal(17), "with_replacement": boolean });
                 held(&sampled(entry, arguments), &three())
             };
             // An expression that happens to be false is taken as set, so the size is held; only the
             // literal `false` says that the sample does not replace.
-            assert!(given(flag_as_literal(false)), "{entry}");
-            assert!(!(given(doc::flag(false))), "{entry}");
-            assert!(given(doc::flag(true)), "{entry}");
+            assert!(given(boolean_as_literal(false)), "{entry}");
+            assert!(!(given(doc::boolean(false))), "{entry}");
+            assert!(given(doc::boolean(true)), "{entry}");
         }
     }
 

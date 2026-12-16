@@ -27,7 +27,7 @@ fn turn(request: u64, ordinal: u64) -> WireDocumentTurn {
 }
 
 fn request(
-    text: &str,
+    string: &str,
     remaining_ms: u64,
     parent_document: Option<WireDocumentTurn>,
 ) -> WireControl {
@@ -39,7 +39,7 @@ fn request(
             remaining_ms,
             parent_document,
             operation: WireOperation::Ask(WireQuery::TypedLiteral {
-                value: WireLiteralValue::from_model(&LiteralValue::String(text.to_owned())),
+                value: WireLiteralValue::from_model(&LiteralValue::String(string.to_owned())),
                 dtype: WireDocumentDtype::from_model(&dtype).unwrap(),
             }),
         }),
@@ -114,9 +114,9 @@ fn receive(
 
 #[test]
 fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
-    let text = "a".repeat(CONTROL_LIMIT);
+    let string = "a".repeat(CONTROL_LIMIT);
     let budget = Cell::new(155);
-    let original = request(&text, 99, None);
+    let original = request(&string, 99, None);
     let packet = ControlPacket::encode_request(&original, STREAM, || budget.replace(0)).unwrap();
     assert_eq!(budget.get(), 0);
     let decoded = receive(packet, TransferRole::Request, Some(155));
@@ -135,10 +135,12 @@ fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
             .as_dtype(),
         &Dtype::String
     );
-    assert!(matches!(value.into_model().unwrap(), LiteralValue::String(actual) if actual == text));
+    assert!(
+        matches!(value.into_model().unwrap(), LiteralValue::String(actual) if actual == string)
+    );
     drop(original);
 
-    let scalar = Scalar::new(Dtype::String, ScalarValue::String(text)).unwrap();
+    let scalar = Scalar::new(Dtype::String, ScalarValue::String(string)).unwrap();
     let packet = ControlPacket::encode(&reply(&scalar), STREAM).unwrap();
     let decoded = receive(packet, TransferRole::Reply, None);
     let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(WireResult::Value(value)))) =
@@ -152,19 +154,19 @@ fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
 #[test]
 fn request_size_alone_selects_direct_or_streamed_encoding() {
     let envelope = request("", 0, None).encode().unwrap().payload().len();
-    let text = "a".repeat(CONTROL_LIMIT - envelope);
-    let control = request(&text, u64::MAX, None);
+    let string = "a".repeat(CONTROL_LIMIT - envelope);
+    let control = request(&string, u64::MAX, None);
 
     for budget in [0, 10, u64::MAX] {
         let mut direct = ControlPacket::encode_request(&control, STREAM, || budget).unwrap();
         assert!(direct.stream_id().is_none());
         let exact = direct.next_frame().unwrap().unwrap();
-        assert_eq!(exact, request(&text, budget, None).encode().unwrap());
+        assert_eq!(exact, request(&string, budget, None).encode().unwrap());
         assert_eq!(exact.payload().len(), CONTROL_LIMIT);
         assert!(direct.next_frame().unwrap().is_none());
     }
 
-    let larger = request(&format!("{text}a"), 0, None);
+    let larger = request(&format!("{string}a"), 0, None);
     let streamed = ControlPacket::encode_request(&larger, STREAM, || 10).unwrap();
     let control = receive(streamed, TransferRole::Request, Some(10));
     assert!(matches!(control.body(), ControlBody::Request(request) if request.remaining_ms == 10));
@@ -291,7 +293,7 @@ fn date_request(text: String) -> WireControl {
         ControlBody::Request(WireRequest {
             remaining_ms: 0,
             parent_document: None,
-            operation: WireOperation::Ask(WireQuery::ReadDate { text }),
+            operation: WireOperation::Ask(WireQuery::ReadDate { date: text }),
         }),
     )
     .unwrap()
@@ -408,8 +410,8 @@ fn reject_completed(bytes: &[u8], role: TransferRole, remaining_ms: Option<u64>)
 #[test]
 fn document_walk_and_children_use_exact_scoped_control_transfers() {
     let parent = turn(6, 2);
-    let text = "a".repeat(CONTROL_LIMIT);
-    let schema = Schema::try_from_fields(vec![Field::new(text.clone(), Dtype::String)]).unwrap();
+    let string = "a".repeat(CONTROL_LIMIT);
+    let schema = Schema::try_from_fields(vec![Field::new(string.clone(), Dtype::String)]).unwrap();
     let walk = walk_control(&schema, parent.ordinal);
     let walk = receive(
         ControlPacket::encode(&walk, STREAM).unwrap(),
@@ -424,7 +426,7 @@ fn document_walk_and_children_use_exact_scoped_control_transfers() {
     assert_eq!(walk.ordinal, parent.ordinal);
     assert_eq!(walk.schema.into_model().unwrap(), schema);
 
-    let request = request(&text, 99, Some(parent));
+    let request = request(&string, 99, Some(parent));
     let request = receive(
         ControlPacket::encode_request(&request, STREAM, || 155).unwrap(),
         TransferRole::ChildRequest { parent },
@@ -439,10 +441,10 @@ fn document_walk_and_children_use_exact_scoped_control_transfers() {
         panic!("expected one literal question");
     };
     assert!(
-        matches!(value.into_model().unwrap(), LiteralValue::String(observed) if observed == text)
+        matches!(value.into_model().unwrap(), LiteralValue::String(observed) if observed == string)
     );
 
-    let scalar = Scalar::new(Dtype::String, ScalarValue::String(text)).unwrap();
+    let scalar = Scalar::new(Dtype::String, ScalarValue::String(string)).unwrap();
     let reply = reply(&scalar);
     let reply = receive(
         ControlPacket::encode_child_reply(&reply, STREAM, parent).unwrap(),
@@ -462,8 +464,8 @@ fn decide_size_alone_selects_the_exact_direct_control_boundary_or_a_scoped_trans
     let ordinal = 2;
     let empty = decide_control(String::new(), ordinal, 0);
     let overhead = empty.encode().unwrap().payload().len();
-    let text = "d".repeat(CONTROL_LIMIT - overhead);
-    let decision = decide_control(text.clone(), ordinal, u64::MAX);
+    let string = "d".repeat(CONTROL_LIMIT - overhead);
+    let decision = decide_control(string.clone(), ordinal, u64::MAX);
     for budget in [0, 9, 10, u64::MAX] {
         let mut direct = ControlPacket::encode_decide(&decision, STREAM, || budget).unwrap();
         assert_eq!(direct.stream_id(), None);
@@ -478,7 +480,7 @@ fn decide_size_alone_selects_the_exact_direct_control_boundary_or_a_scoped_trans
         assert_eq!(direct.ordinal, ordinal);
     }
 
-    let larger = decide_control(format!("{text}d"), ordinal, 0);
+    let larger = decide_control(format!("{string}d"), ordinal, 0);
     let streamed = receive(
         ControlPacket::encode_decide(&larger, STREAM, || 10).unwrap(),
         TransferRole::Decide { ordinal },
@@ -494,7 +496,7 @@ fn decide_size_alone_selects_the_exact_direct_control_boundary_or_a_scoped_trans
     };
     assert_eq!(
         call.into_model(TimeZonePolicy::Validate).unwrap(),
-        literal_call(format!("{text}d"))
+        literal_call(format!("{string}d"))
     );
 }
 
@@ -610,11 +612,14 @@ fn walk_control(schema: &Schema, ordinal: u64) -> WireControl {
     .unwrap()
 }
 
-fn literal_call(text: String) -> Call {
-    Call::from_parts("polars.lit", vec![Given::new("value", Value::String(text))])
+fn literal_call(string: String) -> Call {
+    Call::from_parts(
+        "polars.lit",
+        vec![Given::new("value", Value::String(string))],
+    )
 }
 
-fn decide_control(text: String, ordinal: u64, remaining_ms: u64) -> WireControl {
+fn decide_control(string: String, ordinal: u64, remaining_ms: u64) -> WireControl {
     WireControl::new(
         EPOCH,
         Some(ID),
@@ -625,7 +630,7 @@ fn decide_control(text: String, ordinal: u64, remaining_ms: u64) -> WireControl 
                 index: ordinal,
                 id: WireStepId::from_model(&StepId::new("step").unwrap()),
                 ordinal,
-                call: WireCall::from_model(&literal_call(text)).unwrap(),
+                call: WireCall::from_model(&literal_call(string)).unwrap(),
                 links: Vec::new(),
                 unjudged: false,
             },

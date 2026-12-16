@@ -120,7 +120,7 @@ fn methods(name: &'static str) -> Choices<Which> {
 }
 
 /// How a Boolean parameter is given: left to its default, true and false.
-fn flag_words(name: &'static str) -> Choices<Option<bool>> {
+fn boolean_settings(name: &'static str) -> Choices<Option<bool>> {
     Choices::of(
         name,
         [
@@ -138,19 +138,19 @@ fn flag_words(name: &'static str) -> Choices<Option<bool>> {
 
 /// The Boolean parameters a grid sets: the two Python names, each given or left to its default.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Flags {
+struct BooleanParameters {
     empty_as_null: Option<bool>,
     keep_nulls: Option<bool>,
 }
 
-impl Flags {
+impl BooleanParameters {
     fn arguments(self) -> Map<String, Value> {
         let mut arguments = Map::new();
         if let Some(set) = self.empty_as_null {
-            arguments.insert("empty_as_null".to_owned(), doc::flag(set));
+            arguments.insert("empty_as_null".to_owned(), doc::boolean(set));
         }
         if let Some(set) = self.keep_nulls {
-            arguments.insert("keep_nulls".to_owned(), doc::flag(set));
+            arguments.insert("keep_nulls".to_owned(), doc::boolean(set));
         }
         arguments
     }
@@ -158,8 +158,8 @@ impl Flags {
 
 /// The four settings the grids that do not cross every Boolean parameter give: each alone as it is
 /// not its default, both, and neither.
-fn flag_pairs() -> Choices<Flags> {
-    let set = |empty_as_null, keep_nulls| Flags {
+fn boolean_parameter_pairs() -> Choices<BooleanParameters> {
+    let set = |empty_as_null, keep_nulls| BooleanParameters {
         empty_as_null: Some(empty_as_null),
         keep_nulls: Some(keep_nulls),
     };
@@ -168,7 +168,7 @@ fn flag_pairs() -> Choices<Flags> {
     Choices::of(
         "flags",
         [
-            ("defaults", Flags::default()),
+            ("defaults", BooleanParameters::default()),
             ("empty_as_null", set(true, true)),
             ("no keep_nulls", set(false, false)),
             ("both", set(true, false)),
@@ -617,17 +617,17 @@ fn afters() -> Choices<After> {
     for (label, links) in [
         (
             "Expr.head(2)",
-            vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+            vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
         ),
         (
             "Expr.tail(2)",
-            vec![call("Expr.tail", json!({ "n": doc::whole(2) }))],
+            vec![call("Expr.tail", json!({ "n": doc::integer_literal(2) }))],
         ),
         (
             "Expr.slice(1, 1)",
             vec![call(
                 "Expr.slice",
-                json!({ "offset": doc::whole(1), "length": doc::whole(1) }),
+                json!({ "offset": doc::integer_literal(1), "length": doc::integer_literal(1) }),
             )],
         ),
         (
@@ -684,7 +684,7 @@ fn afters_beside() -> Choices<After> {
 #[derive(Debug, Clone)]
 struct Spec {
     which: Which,
-    flags: Flags,
+    boolean_parameters: BooleanParameters,
     receiver: Receiver,
     form: Form,
     /// The methods that follow the call.
@@ -701,7 +701,10 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         spec.stand,
         "as the receiver",
     )?;
-    links.push(call(spec.which.id(), Value::Object(spec.flags.arguments())));
+    links.push(call(
+        spec.which.id(),
+        Value::Object(spec.boolean_parameters.arguments()),
+    ));
     links.extend(spec.after.iter().cloned());
     Ok(chain(start, links))
 }
@@ -735,7 +738,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                     "LazyFrame.select",
                     beside_a_column(call(
                         "Expr.top_k_by",
-                        json!({ "by": many(vec![held]), "k": doc::whole(2) }),
+                        json!({ "by": many(vec![held]), "k": doc::integer_literal(2) }),
                     )),
                 ),
                 Beside::MinKey => (
@@ -812,7 +815,7 @@ fn question() -> Question {
 #[derive(Default)]
 struct Point {
     which: Option<Which>,
-    flags: Flags,
+    boolean_parameters: BooleanParameters,
     receiver: Option<Receiver>,
     form: Option<Form>,
     after: Vec<Value>,
@@ -825,7 +828,7 @@ impl Point {
     fn spec(&self) -> Result<Spec, String> {
         Ok(Spec {
             which: self.which.ok_or("no method")?,
-            flags: self.flags,
+            boolean_parameters: self.boolean_parameters,
             receiver: self.receiver.clone().ok_or("no receiver")?,
             form: self.form.ok_or("no form")?,
             after: self.after.clone(),
@@ -927,7 +930,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
 }
 
 /// Why the grids that cross the Boolean parameters stand in a select only.
-const SELECT_ONLY_FLAGS: &str = "every Boolean parameter is crossed in a select only: a context \
+const SELECT_ONLY_BOOLEAN_PARAMETERS: &str = "every Boolean parameter is crossed in a select only: a context \
      does not read a Boolean parameter differently, except that Polars may not evaluate a call in \
      a context, which the grids of every context cross each method with the Boolean parameters it \
      is given for";
@@ -937,9 +940,12 @@ const SELECT_ONLY_FLAGS: &str = "every Boolean parameter is crossed in a select 
 fn receivers_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("explode-elements-receivers")
-        .axis(Stand::select_only(SELECT_ONLY_FLAGS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+        .axis(
+            Stand::select_only(SELECT_ONLY_BOOLEAN_PARAMETERS),
+            |point, stand| {
+                point.stand = Some(*stand);
+            },
+        )
         .axis(methods("method"), |point, which| point.which = Some(*which))
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
@@ -951,18 +957,21 @@ fn receivers_grid() -> Verdicts<Outcome> {
 
 /// The grid of each Boolean parameter, not set, true and false, beside every receiver, in each
 /// engine.
-fn flags_grid() -> Verdicts<Outcome> {
+fn boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("explode-elements-flags")
-        .axis(Stand::select_only(SELECT_ONLY_FLAGS), |point, stand| {
-            point.stand = Some(*stand);
-        })
+    Grid::<Point>::new("explode-elements-boolean-parameters")
+        .axis(
+            Stand::select_only(SELECT_ONLY_BOOLEAN_PARAMETERS),
+            |point, stand| {
+                point.stand = Some(*stand);
+            },
+        )
         .axis(methods("method"), |point, which| point.which = Some(*which))
-        .axis(flag_words("empty_as_null"), |point, set| {
-            point.flags.empty_as_null = *set;
+        .axis(boolean_settings("empty_as_null"), |point, set| {
+            point.boolean_parameters.empty_as_null = *set;
         })
-        .axis(flag_words("keep_nulls"), |point, set| {
-            point.flags.keep_nulls = *set;
+        .axis(boolean_settings("keep_nulls"), |point, set| {
+            point.boolean_parameters.keep_nulls = *set;
         })
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
@@ -984,7 +993,7 @@ fn flags_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of every context, for each method, over the receivers `own_receivers` names, as a
-/// column and as one value of it, with the four settings of the Boolean parameters `flag_pairs`
+/// column and as one value of it, with the four settings of the Boolean parameters `boolean_parameter_pairs`
 /// names, in each engine.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -993,7 +1002,9 @@ fn places_grid() -> Verdicts<Outcome> {
             point.stand = Some(*stand);
         })
         .axis(methods("method"), |point, which| point.which = Some(*which))
-        .axis(flag_pairs(), |point, flags| point.flags = *flags)
+        .axis(boolean_parameter_pairs(), |point, boolean_parameters| {
+            point.boolean_parameters = *boolean_parameters
+        })
         .axis(own_receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -1048,7 +1059,7 @@ fn after_grid() -> Verdicts<Outcome> {
 /// and as the key of a group by whose aggregate reads a column, with each call after the explode
 /// the axis `call after` names (no method, an aggregate and a call that keeps the values, each as a
 /// plain call; none given arguments), over the receivers `own_receivers` names, as a column and as
-/// one value of it, with the four settings of the Boolean parameters `flag_pairs` names, in each
+/// one value of it, with the four settings of the Boolean parameters `boolean_parameter_pairs` names, in each
 /// engine.
 fn beside_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -1065,7 +1076,9 @@ fn beside_grid() -> Verdicts<Outcome> {
         .axis(afters_beside(), |point, after| {
             point.after.clone_from(&after.links);
         })
-        .axis(flag_pairs(), |point, flags| point.flags = *flags)
+        .axis(boolean_parameter_pairs(), |point, boolean_parameters| {
+            point.boolean_parameters = *boolean_parameters
+        })
         .axis(own_receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -1845,7 +1858,7 @@ fn every_receiver_of_the_explodes_is_what_polars_says() {
 
 #[test]
 fn every_boolean_parameter_of_the_explodes_is_what_polars_says() {
-    flags_grid().assert_agree(&known(), 22_032);
+    boolean_parameters_grid().assert_agree(&known(), 22_032);
 }
 
 #[test]

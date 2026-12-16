@@ -6,9 +6,9 @@ use crate::allowed::{
 };
 use dageist_catalog::Entry;
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError,
-    RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    PolarsQuestions, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
+    TemporalDtype,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, TimeUnit,
@@ -135,7 +135,7 @@ impl LocalPolarsQuestions for FixtureQuestions {
         request: &RequestContext,
         text: &str,
         using: DurationUse,
-        moment: &MomentDtype,
+        temporal: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         request.check()?;
         assert_eq!(
@@ -145,10 +145,10 @@ impl LocalPolarsQuestions for FixtureQuestions {
         );
         assert!(
             matches!(
-                moment,
-                MomentDtype::Unknown | MomentDtype::Datetime(TimeUnit::Microseconds, None)
+                temporal,
+                TemporalDtype::Unknown | TemporalDtype::Datetime(TimeUnit::Microseconds, None)
             ),
-            "unexpected duration receiver: {moment:?}"
+            "unexpected duration receiver: {temporal:?}"
         );
         Err(QueryError::Rejected(DurationError::new(
             "invalid duration".to_owned(),

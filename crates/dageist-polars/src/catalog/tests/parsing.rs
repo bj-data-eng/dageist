@@ -7,14 +7,14 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, TimeUnit, TimeZone, col, df
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{dtype_of, flag, method, run, text};
+use super::build::{boolean, dtype_of, method, run, string};
 
 fn dtype(value: DataType) -> Argument {
     Argument::Dtype(value)
 }
 
 /// Strings that hold a date, a time, a `Datetime` and fractional seconds, with a null among them.
-fn texts() -> DataFrame {
+fn string_frame() -> DataFrame {
     df!("t" => [Some("2020-01-31"), None, Some("1999-12-01")]).expect("a table")
 }
 
@@ -31,15 +31,15 @@ fn dates_of(frame: &DataFrame) -> Vec<Option<i32>> {
 
 #[test]
 fn a_date_is_the_days_since_the_epoch_of_what_the_format_reads_and_a_null_stays_one() {
-    let given = Arguments::new().with("format", text("%Y-%m-%d"));
+    let given = Arguments::new().with("format", string("%Y-%m-%d"));
     let expr = method("Expr.str.to_date", col("t"), &given).unwrap();
-    let out = run(texts().lazy().select([expr.alias("out")]));
+    let out = run(string_frame().lazy().select([expr.alias("out")]));
     assert_eq!(dates_of(&out), [Some(18_292), None, Some(10_926)]);
 }
 
 #[test]
 fn strptime_of_each_dtype_it_makes_is_the_method_that_dtype_names() {
-    let format = || Arguments::new().with("format", text("%Y-%m-%d"));
+    let format = || Arguments::new().with("format", string("%Y-%m-%d"));
     // A date.
     let by_dtype = method(
         "Expr.str.strptime",
@@ -49,21 +49,21 @@ fn strptime_of_each_dtype_it_makes_is_the_method_that_dtype_names() {
     .unwrap();
     let by_method = method("Expr.str.to_date", col("t"), &format()).unwrap();
     assert_eq!(
-        dates_of(&run(texts().lazy().select([by_dtype.alias("out")]))),
-        dates_of(&run(texts().lazy().select([by_method.alias("out")])))
+        dates_of(&run(string_frame().lazy().select([by_dtype.alias("out")]))),
+        dates_of(&run(string_frame().lazy().select([by_method.alias("out")])))
     );
     // A `Datetime`, in the time unit and the time zone of the dtype.
-    let moment = DataType::Datetime(
+    let datetime = DataType::Datetime(
         TimeUnit::Milliseconds,
         TimeZone::opt_try_new(Some("UTC")).unwrap(),
     );
     let by_dtype = method(
         "Expr.str.strptime",
         col("s"),
-        &format().with("dtype", dtype(moment.clone())),
+        &format().with("dtype", dtype(datetime.clone())),
     )
     .unwrap();
-    assert_eq!(dtype_of(&by_dtype), moment);
+    assert_eq!(dtype_of(&by_dtype), datetime);
     let by_method = method(
         "Expr.str.to_datetime",
         col("s"),
@@ -72,7 +72,7 @@ fn strptime_of_each_dtype_it_makes_is_the_method_that_dtype_names() {
             .with("time_zone", Argument::TimeZone(Some("UTC".to_owned()))),
     )
     .unwrap();
-    assert_eq!(dtype_of(&by_method), moment);
+    assert_eq!(dtype_of(&by_method), datetime);
     // A `Time`.
     let by_dtype = method(
         "Expr.str.strptime",
@@ -106,7 +106,7 @@ fn a_datetime_is_in_the_unit_its_fraction_sets_and_in_utc_where_its_format_holds
         let expr = method(
             "Expr.str.to_datetime",
             col("s"),
-            &Arguments::new().with("format", text(format)),
+            &Arguments::new().with("format", string(format)),
         )
         .unwrap();
         dtype_of(&expr)
@@ -168,7 +168,7 @@ fn an_integer_is_read_in_the_base_given_as_the_dtype_given() {
     };
     let lenient = Arguments::new()
         .with("base", Argument::Expression(lit(16)))
-        .with("strict", flag(false));
+        .with("strict", boolean(false));
     assert_eq!(read(lenient), [Some(255), Some(16), None]);
     let defaults = method("Expr.str.to_integer", col("s"), &Arguments::new()).unwrap();
     assert_eq!(dtype_of(&defaults), DataType::Int64);

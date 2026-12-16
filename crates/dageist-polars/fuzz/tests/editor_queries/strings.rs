@@ -43,15 +43,15 @@ fn a_str_method_is_offered_after_a_string_and_refused_after_what_is_not() {
         "Expr.str.reverse",
         "Expr.str.strip_chars",
     ] {
-        let after_text = offer(
+        let after_string = offer(
             entry(id),
             &select_after(Representative::String),
             &Chosen::default(),
         );
         assert_eq!(
-            result_of(&after_text).as_deref(),
+            result_of(&after_string).as_deref(),
             Some("String"),
-            "{id}: {after_text:?}"
+            "{id}: {after_string:?}"
         );
         for receiver in [
             Representative::Int64,
@@ -133,12 +133,12 @@ fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one
         ("Expr.str.strip_suffix", "suffix"),
         ("Expr.str.split", "by"),
     ] {
-        let text = offer(
+        let string_offer = offer(
             entry(id),
             &place,
             &Chosen::default().with_arguments(&[(parameter, Representative::String)]),
         );
-        assert!(text.is_allowed(), "{id}: {text:?}");
+        assert!(string_offer.is_allowed(), "{id}: {string_offer:?}");
         let number = offer(
             entry(id),
             &place,

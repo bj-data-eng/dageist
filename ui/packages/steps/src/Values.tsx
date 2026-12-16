@@ -140,8 +140,8 @@ export interface ValueSlotProps {
  * Returns how a literal is shown as a block: in the words the engine gave it, a string between
  * quotation marks the block draws.
  */
-function literalBlock(shown: string, text: boolean): { label: string; look: Look } {
-  return { label: shown, look: text ? 'quoted' : 'plain' };
+function literalBlock(shown: string, isString: boolean): { label: string; look: Look } {
+  return { label: shown, look: isString ? 'quoted' : 'plain' };
 }
 
 /**
@@ -286,7 +286,12 @@ export function ValueSlot({
       lines: fieldHint(column),
     };
   } else if (shape.kind === 'literal') {
-    shown = { ...literalBlock(shape.shown, shape.text), tone: 'value', wrong: false, lines: [] };
+    shown = {
+      ...literalBlock(shape.shown, shape.isString),
+      tone: 'value',
+      wrong: false,
+      lines: [],
+    };
   } else {
     // No value is picked yet, so the slot says what goes there, in the colour of what is missing.
     shown = { label: 'value', tone: 'value', look: 'none', wrong: true, lines: [] };

@@ -117,7 +117,7 @@ impl Step {
                 .arguments()
                 .iter()
                 .map(Given::value)
-                .find(|value| !matches!(value, Value::Flag(_)))
+                .find(|value| !matches!(value, Value::Boolean(_)))
                 .map_or_else(String::new, |value| say.given(value)),
         }
     }
@@ -261,14 +261,14 @@ impl Say<'_> {
             Some(Value::Pairs(pairs)) => pairs,
             _ => &[],
         };
-        let text = |value: &Value, missing: SummaryPhrase<'_>| match value {
+        let name_of = |value: &Value, missing: SummaryPhrase<'_>| match value {
             Value::Columns(names) if names.len() == 1 => self.listed(names),
-            Value::String(text) => text.clone(),
+            Value::String(string) => string.clone(),
             _ => self.phrase(missing),
         };
         let from: Vec<String> = pairs
             .iter()
-            .map(|(name, _)| text(name, SummaryPhrase::Field))
+            .map(|(name, _)| name_of(name, SummaryPhrase::Field))
             .collect();
         if pairs.is_empty() || pairs.len() > RENAMES_NAMED {
             return self.fields(&from);
@@ -279,7 +279,7 @@ impl Say<'_> {
             .map(|((_, to), from)| {
                 self.phrase(SummaryPhrase::Renamed {
                     from,
-                    to: &text(to, SummaryPhrase::Name),
+                    to: &name_of(to, SummaryPhrase::Name),
                 })
             })
             .collect();

@@ -231,7 +231,7 @@ fn a_list_gives_its_first_values_as_strings_and_how_many_more_there_are() {
             other => panic!("not a list: {other:?}"),
         })
         .collect();
-    let texts = |cells: &[Option<&str>]| -> Vec<Option<String>> {
+    let strings = |cells: &[Option<&str>]| -> Vec<Option<String>> {
         cells.iter().map(|cell| cell.map(str::to_owned)).collect()
     };
     assert_eq!(
@@ -239,13 +239,13 @@ fn a_list_gives_its_first_values_as_strings_and_how_many_more_there_are() {
         [
             (
                 "few".to_owned(),
-                texts(&[Some("2026-03-03"), Some("2026-03-05")]),
+                strings(&[Some("2026-03-03"), Some("2026-03-05")]),
                 0
             ),
-            ("gaps".to_owned(), texts(&[Some("1"), None]), 0),
+            ("gaps".to_owned(), strings(&[Some("1"), None]), 0),
             (
                 "many".to_owned(),
-                texts(&[
+                strings(&[
                     Some("2026-03-02"),
                     Some("2026-03-03"),
                     Some("2026-03-04"),

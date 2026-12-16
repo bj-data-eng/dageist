@@ -26,8 +26,8 @@ fn words(place: &Place) -> String {
         .join("/")
 }
 
-fn flag(value: bool) -> Json {
-    json!({ "flag": value })
+fn boolean(value: bool) -> Json {
+    json!({ "boolean": value })
 }
 
 #[test]
@@ -36,7 +36,7 @@ fn a_step_report_carries_the_default_locations_whether_or_not_the_step_ran() {
         step(
             id,
             "LazyFrame.sort",
-            json!({ "by": many(vec![field(by)]), "descending": flag(false) }),
+            json!({ "by": many(vec![field(by)]), "descending": boolean(false) }),
         )
     };
     let document = read(vec![sort("first", "a"), sort("second", "missing")]);

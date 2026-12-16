@@ -348,8 +348,8 @@ const fn typed_word(value: &Held) -> Option<&'static str> {
     match value {
         Held::Integer(_) => Some("integer"),
         Held::Float(_) => Some("float"),
-        Held::String(_) => Some("text"),
-        Held::Flag(_) => Some("flag"),
+        Held::String(_) => Some("string"),
+        Held::Boolean(_) => Some("boolean"),
         Held::Many(_) => Some("list"),
         Held::Expression(_)
         | Held::Columns(_)
@@ -374,7 +374,7 @@ fn held_values() -> Vec<Held> {
         Integer => [Held::Integer(0)],
         Float => [Held::Float(0.0)],
         String => [Held::String(String::new())],
-        Flag => [Held::Flag(Some(true))],
+        Boolean => [Held::Boolean(Some(true))],
         Choice => [Held::Choice(String::new())],
         Dtype => [Held::Dtype(
             DocumentDtype::parse("Int64", TimeZonePolicy::Validate).expect("a dtype")
@@ -393,8 +393,8 @@ const fn literal_word(literal: &Literal) -> &'static str {
     match literal {
         Literal::Integer(_) => "integer",
         Literal::Float(_) => "float",
-        Literal::String(_) => "text",
-        Literal::Flag(_) => "flag",
+        Literal::String(_) => "string",
+        Literal::Boolean(_) => "boolean",
         Literal::List(_) => "list",
     }
 }
@@ -404,7 +404,7 @@ fn literals() -> Vec<Literal> {
         Integer => [Literal::Integer(0)],
         Float => [Literal::Float(0.0)],
         String => [Literal::String(String::new())],
-        Flag => [Literal::Flag(true)],
+        Boolean => [Literal::Boolean(true)],
         List => [Literal::List(vec![Literal::Integer(0)])],
     )
 }
@@ -417,10 +417,10 @@ fn typed_class(
     questions: QuestionContext<'_>,
 ) -> Result<Option<Representative>, EngineError> {
     match value {
-        Held::Integer(whole) => Literal::Integer(*whole).class(questions),
+        Held::Integer(integer) => Literal::Integer(*integer).class(questions),
         Held::Float(number) => Literal::Float(*number).class(questions),
-        Held::String(text) => Literal::String(text.clone()).class(questions),
-        Held::Flag(_) => Ok(Some(Representative::Boolean)),
+        Held::String(string) => Literal::String(string.clone()).class(questions),
+        Held::Boolean(_) => Ok(Some(Representative::Boolean)),
         // A list literal is one value of the dtype of a list that Python's constructor of a
         // series gives its elements, which the walk reads as they are typed: an integer in a
         // list is of 64 bits, where one typed alone is settled by Polars as one of 32.
@@ -428,11 +428,11 @@ fn typed_class(
             let elements: Option<Vec<ListElement>> = items
                 .iter()
                 .map(|item| match item {
-                    Held::Integer(_) => Some(ListElement::Whole),
+                    Held::Integer(_) => Some(ListElement::Integer),
                     Held::Float(_) => Some(ListElement::Float),
-                    Held::String(_) => Some(ListElement::Text),
-                    Held::Flag(Some(_)) => Some(ListElement::Flag),
-                    Held::Flag(None) => Some(ListElement::Null),
+                    Held::String(_) => Some(ListElement::String),
+                    Held::Boolean(Some(_)) => Some(ListElement::Boolean),
+                    Held::Boolean(None) => Some(ListElement::Null),
                     _ => None,
                 })
                 .collect();
@@ -583,7 +583,7 @@ const fn kind_word(kind: Kind) -> &'static str {
         Kind::Column => "column",
         Kind::Field => "field",
         Kind::Value(_) => "value",
-        Kind::Flag => "flag",
+        Kind::Boolean => "boolean",
         Kind::Choice(_) => "choice",
         Kind::Dtype => "dtype",
         Kind::Duration => "duration",
@@ -623,7 +623,7 @@ fn kind_json(kind: Kind) -> Value {
         Kind::Expression(_)
         | Kind::Column
         | Kind::Field
-        | Kind::Flag
+        | Kind::Boolean
         | Kind::Choice(_)
         | Kind::Dtype
         | Kind::Duration
@@ -643,7 +643,7 @@ fn kinds() -> Vec<Kind> {
         Column => [Kind::Column],
         Field => [Kind::Field],
         Value => [Kind::Value(ValueType::Integer)],
-        Flag => [Kind::Flag],
+        Boolean => [Kind::Boolean],
         Choice => [Kind::Choice(&[])],
         Dtype => [Kind::Dtype],
         Duration => [Kind::Duration],
@@ -664,7 +664,7 @@ fn kinds() -> Vec<Kind> {
 /// options: only a Boolean and a choice have words to be set to.
 const fn option_word(kind: Kind) -> Option<&'static str> {
     match kind {
-        Kind::Flag => Some("flag"),
+        Kind::Boolean => Some("boolean"),
         Kind::Choice(_) => Some("choice"),
         Kind::Expression(_)
         | Kind::Column
@@ -764,10 +764,10 @@ fn defaults() -> Vec<DefaultView> {
     every_variant!(DefaultView;
         Required => [DefaultView::Required],
         Unset => [DefaultView::Unset],
-        Flag => [DefaultView::Flag { value: false }],
+        Boolean => [DefaultView::Boolean { value: false }],
         Integer => [DefaultView::Integer { value: 0 }],
         Float => [DefaultView::Float { value: 0.0 }],
-        Text => [DefaultView::Text { value: String::new() }],
+        String => [DefaultView::String { value: String::new() }],
         Empty => [DefaultView::Empty],
         Other => [DefaultView::Other],
     )
@@ -777,10 +777,10 @@ fn defaults() -> Vec<DefaultView> {
 fn settings() -> Vec<Setting> {
     every_variant!(Setting;
         ToGive => [Setting::ToGive],
-        Flag => [Setting::Flag(true)],
+        Boolean => [Setting::Boolean(true)],
         Integer => [Setting::Integer(1)],
         Float => [Setting::Float(1.5)],
-        Text => [Setting::Text(String::new())],
+        String => [Setting::String(String::new())],
         Word => [Setting::Word(String::new())],
         Field => [Setting::Field(String::new())],
         Element => [Setting::Element("first")],

@@ -8,8 +8,8 @@
 //! from a run.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    schema, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Inner, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
@@ -123,7 +123,7 @@ fn after(dtype: Representative, shape: Shape) -> After {
 }
 
 fn head(n: i64) -> Value {
-    call("Expr.head", json!({ "n": whole(n) }))
+    call("Expr.head", json!({ "n": integer_literal(n) }))
 }
 
 fn on(name: &str, calls: Vec<Value>) -> Value {
@@ -155,35 +155,35 @@ fn a_method_that_takes_some_of_the_values_gives_a_count_the_arguments_state() {
         ("head", vec![head(2)], Count::AtMost(2)),
         (
             "limit",
-            vec![call("Expr.limit", json!({ "n": whole(4) }))],
+            vec![call("Expr.limit", json!({ "n": integer_literal(4) }))],
             Count::AtMost(4),
         ),
         (
             "tail",
-            vec![call("Expr.tail", json!({ "n": whole(3) }))],
+            vec![call("Expr.tail", json!({ "n": integer_literal(3) }))],
             Count::AtMost(3),
         ),
         (
             "top_k",
-            vec![call("Expr.top_k", json!({ "k": whole(2) }))],
+            vec![call("Expr.top_k", json!({ "k": integer_literal(2) }))],
             Count::AtMost(2),
         ),
         (
             "bottom_k",
-            vec![call("Expr.bottom_k", json!({ "k": whole(1) }))],
+            vec![call("Expr.bottom_k", json!({ "k": integer_literal(1) }))],
             Count::AtMost(1),
         ),
         (
             "slice with a length",
             vec![call(
                 "Expr.slice",
-                json!({ "offset": whole(1), "length": whole(2) }),
+                json!({ "offset": integer_literal(1), "length": integer_literal(2) }),
             )],
             Count::AtMost(2),
         ),
         (
             "slice with none",
-            vec![call("Expr.slice", json!({ "offset": whole(1) }))],
+            vec![call("Expr.slice", json!({ "offset": integer_literal(1) }))],
             Count::NotKnown,
         ),
         (
@@ -356,7 +356,7 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
             "tail(0)",
             on(
                 "a",
-                vec![sum(), call("Expr.tail", json!({ "n": whole(0) }))],
+                vec![sum(), call("Expr.tail", json!({ "n": integer_literal(0) }))],
             ),
             Representative::Int64,
             Shape::Counted,
@@ -366,7 +366,7 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
             "tail(5)",
             on(
                 "a",
-                vec![sum(), call("Expr.tail", json!({ "n": whole(5) }))],
+                vec![sum(), call("Expr.tail", json!({ "n": integer_literal(5) }))],
             ),
             Representative::Int64,
             Shape::One,
@@ -376,7 +376,10 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
             "slice(1)",
             on(
                 "a",
-                vec![sum(), call("Expr.slice", json!({ "offset": whole(1) }))],
+                vec![
+                    sum(),
+                    call("Expr.slice", json!({ "offset": integer_literal(1) })),
+                ],
             ),
             Representative::Int64,
             Shape::Counted,
@@ -386,7 +389,10 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
             "slice(0)",
             on(
                 "a",
-                vec![sum(), call("Expr.slice", json!({ "offset": whole(0) }))],
+                vec![
+                    sum(),
+                    call("Expr.slice", json!({ "offset": integer_literal(0) })),
+                ],
             ),
             Representative::Int64,
             Shape::One,
@@ -396,7 +402,10 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
             "top_k(0)",
             on(
                 "a",
-                vec![sum(), call("Expr.top_k", json!({ "k": whole(0) }))],
+                vec![
+                    sum(),
+                    call("Expr.top_k", json!({ "k": integer_literal(0) })),
+                ],
             ),
             Representative::Int64,
             Shape::Counted,
@@ -406,7 +415,10 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
             "top_k(1)",
             on(
                 "a",
-                vec![sum(), call("Expr.top_k", json!({ "k": whole(1) }))],
+                vec![
+                    sum(),
+                    call("Expr.top_k", json!({ "k": integer_literal(1) })),
+                ],
             ),
             Representative::Int64,
             Shape::One,
@@ -472,7 +484,10 @@ fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value()
         ),
         (
             "the tail(3) of a literal",
-            chain(literal(), vec![call("Expr.tail", json!({ "n": whole(3) }))]),
+            chain(
+                literal(),
+                vec![call("Expr.tail", json!({ "n": integer_literal(3) }))],
+            ),
             Representative::Int32,
             Shape::One,
             None,
@@ -537,15 +552,18 @@ fn a_window_takes_no_one_value_that_a_method_took_of_one_value_but_the_aggregate
     for (name, calls) in [
         ("head(2)", vec![head(2)]),
         ("unique", vec![call("Expr.unique", json!({}))]),
-        ("tail(5)", vec![call("Expr.tail", json!({ "n": whole(5) }))]),
+        (
+            "tail(5)",
+            vec![call("Expr.tail", json!({ "n": integer_literal(5) }))],
+        ),
         ("mode", vec![call("Expr.mode", json!({}))]),
         (
             "top_k(1)",
-            vec![call("Expr.top_k", json!({ "k": whole(1) }))],
+            vec![call("Expr.top_k", json!({ "k": integer_literal(1) }))],
         ),
         (
             "slice(0)",
-            vec![call("Expr.slice", json!({ "offset": whole(0) }))],
+            vec![call("Expr.slice", json!({ "offset": integer_literal(0) }))],
         ),
         ("arg_unique", vec![call("Expr.arg_unique", json!({}))]),
         ("unique_counts", vec![call("Expr.unique_counts", json!({}))]),
@@ -696,7 +714,7 @@ fn a_count_beside_an_aggregate_stands_in_a_filter_and_a_sort() {
         "LazyFrame.filter",
         json!({ "predicates": many(vec![on(
             "a",
-            vec![head(2), call("Expr.sum", json!({})), call("Expr.gt", json!({ "other": whole(1) }))],
+            vec![head(2), call("Expr.sum", json!({})), call("Expr.gt", json!({ "other": integer_literal(1) }))],
         )]) }),
     );
     assert_eq!(filter.refusal(), None);
@@ -825,9 +843,9 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
         )
     };
     let counted_predicate = on("f", vec![head(2)]);
-    let flag = |on: bool| {
+    let boolean = |on: bool| {
         chain(
-            call("polars.lit", json!({ "value": { "flag": on } })),
+            call("polars.lit", json!({ "value": { "boolean": on } })),
             Vec::new(),
         )
     };
@@ -835,8 +853,8 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
     // predicate.
     let walk = select_of(vec![condition(
         counted_predicate.clone(),
-        flag(true),
-        flag(false),
+        boolean(true),
+        boolean(false),
     )]);
     assert_eq!(walk.refusal(), None);
     assert_eq!(item(&walk, 0).count(), Some(Count::AtMost(2)));
@@ -883,7 +901,7 @@ fn a_replacement_is_given_what_it_replaces_by_as_many_as_it_replaces_or_one() {
         refusal_source(&replacing(on("a", vec![head(2)]))),
         RefusalSource::Rule(Rule::ValuesMeetInCount)
     );
-    assert_eq!(replacing(whole(1)).refusal(), None);
+    assert_eq!(replacing(integer_literal(1)).refusal(), None);
 }
 
 #[test]
@@ -1118,7 +1136,7 @@ fn a_window_takes_no_value_that_a_method_took_of_one_value_by_whatever_it_meets_
                     "a",
                     vec![
                         call("Expr.sum", json!({})),
-                        call("Expr.gt", json!({ "other": whole(0) })),
+                        call("Expr.gt", json!({ "other": integer_literal(0) })),
                     ],
                 ),
                 taken(),
@@ -1133,7 +1151,7 @@ fn a_window_takes_no_value_that_a_method_took_of_one_value_by_whatever_it_meets_
                     vec![
                         call("Expr.sum", json!({})),
                         head(1),
-                        call("Expr.gt", json!({ "other": whole(0) })),
+                        call("Expr.gt", json!({ "other": integer_literal(0) })),
                     ],
                 ),
                 a_sum(),
@@ -1401,9 +1419,9 @@ const COLUMN_EXPLODES: [&str; 2] = ["Expr.explode", "Expr.list.explode"];
 #[test]
 fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_and_are_given() {
     let explode = |id: &str, arguments: Value| call(id, arguments);
-    let flags = json!({
-        "empty_as_null": { "flag": true },
-        "keep_nulls": { "flag": false },
+    let booleans = json!({
+        "empty_as_null": { "boolean": true },
+        "keep_nulls": { "boolean": false },
     });
     let first = || call("Expr.first", json!({}));
     for (id, column) in [
@@ -1413,12 +1431,12 @@ fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_a
     ] {
         for (what, links) in [
             ("the column", vec![explode(id, json!({}))]),
-            ("with the flags", vec![explode(id, flags.clone())]),
+            ("with the flags", vec![explode(id, booleans.clone())]),
             ("one value of it", vec![first(), explode(id, json!({}))]),
             ("its first rows", vec![head(2), explode(id, json!({}))]),
             (
                 "its first row, with the flags",
-                vec![head(1), explode(id, flags.clone())],
+                vec![head(1), explode(id, booleans.clone())],
             ),
         ] {
             let walk = select_of(vec![on(column, links)]);
@@ -1563,13 +1581,13 @@ fn a_join_key_that_gives_the_elements_of_what_it_follows_is_not_elementwise() {
 fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_arrays_only(
     id: &str,
 ) {
-    let flags = json!({
-        "empty_as_null": { "flag": true },
-        "keep_nulls": { "flag": false },
+    let booleans = json!({
+        "empty_as_null": { "boolean": true },
+        "keep_nulls": { "boolean": false },
     });
     let explode = |arguments: &Value| call(id, arguments.clone());
     for column in ["arr", "l"] {
-        for arguments in [json!({}), flags.clone()] {
+        for arguments in [json!({}), booleans.clone()] {
             let walk = select_of(vec![on(column, vec![explode(&arguments)])]);
             assert_eq!(walk.refusal(), None, "{id} of {column}");
             assert_eq!(
@@ -1590,7 +1608,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
         }
     }
     for (column, dtype) in [("a", Representative::Int64), ("b", Representative::String)] {
-        for arguments in [json!({}), flags.clone()] {
+        for arguments in [json!({}), booleans.clone()] {
             let walk = select_of(vec![on(column, vec![explode(&arguments)])]);
             assert_eq!(walk.refusal(), None, "{id} of {column}");
             assert_eq!(

@@ -11,8 +11,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use dageist::WorkedCache;
 use dageist_editor::document::Outcome;
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
     ColumnDescription, ConnectedColumn, DocumentDtype, DocumentExecution, DocumentGate,
@@ -171,7 +171,7 @@ impl LocalPolarsQuestions for TestEngine {
         fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
         fn check_json_path(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
         fn pattern_groups(request: &RequestContext, text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
-        fn check_duration(request: &RequestContext, text: &str, using: DurationUse, on: &MomentDtype)
+        fn check_duration(request: &RequestContext, text: &str, using: DurationUse, on: &TemporalDtype)
             -> Result<(), QueryError<DurationError>>;
         fn range_count(request: &RequestContext, range: &RangeRequest)
             -> Result<RangeCount, QueryError<RangeError>>;

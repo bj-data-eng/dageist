@@ -35,7 +35,7 @@ mod tests {
                     {"expression": {
                         "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
                         "then": [{"entry": "Expr.str.split", "arguments": {
-                            "by": bad_pattern, "literal": {"flag": false}
+                            "by": bad_pattern, "literal": {"boolean": false}
                         }}]
                     }},
                     {"expression": {"start": {"hole": null}, "then": []}}

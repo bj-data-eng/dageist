@@ -74,7 +74,7 @@ enum KindView {
         #[serde(rename = "type")]
         value_type: ValueTypeView,
     },
-    Flag,
+    Boolean,
     Choice {
         words: Vec<ChoiceView>,
     },
@@ -83,8 +83,8 @@ enum KindView {
     /// A regular expression. Where the entry has a Boolean parameter that makes the pattern a
     /// literal string, as `literal` does, that parameter's name.
     Pattern {
-        #[serde(rename = "plainTextFlag")]
-        plain_text_flag: Option<&'static str>,
+        #[serde(rename = "literalParameter")]
+        literal_parameter: Option<&'static str>,
     },
     /// A time zone, as Polars reads one. A parameter that may also be given `None`, as
     /// `replace_time_zone`'s is, says so.
@@ -113,7 +113,7 @@ pub(crate) enum DefaultView {
     /// Python's `None`: unset, which leaves the choice to Polars.
     #[serde(rename = "none")]
     Unset,
-    Flag {
+    Boolean {
         value: bool,
     },
     Integer {
@@ -122,7 +122,7 @@ pub(crate) enum DefaultView {
     Float {
         value: f64,
     },
-    Text {
+    String {
         value: String,
     },
     /// An empty `*` or `**` parameter.
@@ -140,7 +140,7 @@ pub(crate) enum SettingView {
     /// Still to be given. The view's own word for it is `unset`.
     #[serde(rename = "unset")]
     ToGive,
-    Flag {
+    Boolean {
         value: bool,
     },
     Integer {
@@ -152,7 +152,7 @@ pub(crate) enum SettingView {
         shown: String,
     },
     /// A value given as a string: a string, a duration or a path.
-    Text {
+    String {
         value: String,
         shown: String,
     },
@@ -193,7 +193,7 @@ pub(crate) struct PairView {
 pub(crate) fn setting_view(setting: &Setting) -> SettingView {
     match setting {
         Setting::ToGive => SettingView::ToGive,
-        Setting::Flag(value) => SettingView::Flag { value: *value },
+        Setting::Boolean(value) => SettingView::Boolean { value: *value },
         Setting::Integer(value) => SettingView::Integer {
             value: *value,
             shown: Literal::Integer(*value).shown(),
@@ -202,7 +202,7 @@ pub(crate) fn setting_view(setting: &Setting) -> SettingView {
             value: *value,
             shown: Literal::Float(*value).shown(),
         },
-        Setting::Text(value) => SettingView::Text {
+        Setting::String(value) => SettingView::String {
             value: value.clone(),
             shown: Literal::String(value.clone()).shown(),
         },
@@ -389,10 +389,10 @@ fn default_view(default: ParameterDefault) -> DefaultView {
     match default.value() {
         DefaultValue::Required => DefaultView::Required,
         DefaultValue::Unset => DefaultView::Unset,
-        DefaultValue::Flag(value) => DefaultView::Flag { value },
+        DefaultValue::Boolean(value) => DefaultView::Boolean { value },
         DefaultValue::Integer(value) => DefaultView::Integer { value },
         DefaultValue::Float(value) => DefaultView::Float { value },
-        DefaultValue::Text(value) => DefaultView::Text { value },
+        DefaultValue::String(value) => DefaultView::String { value },
         DefaultValue::Empty => DefaultView::Empty,
         DefaultValue::Other => DefaultView::Other,
     }
@@ -434,7 +434,7 @@ fn kind_of(
         Kind::Value(value_type) => KindView::Value {
             value_type: value_type_view(value_type),
         },
-        Kind::Flag => KindView::Flag,
+        Kind::Boolean => KindView::Boolean,
         Kind::Choice(choices) => KindView::Choice {
             words: choices
                 .iter()
@@ -458,7 +458,7 @@ fn kind_of(
         Kind::Dtype => KindView::Dtype,
         Kind::Duration => KindView::Duration,
         Kind::Pattern => KindView::Pattern {
-            plain_text_flag: parameter.plain_text_flag(),
+            literal_parameter: parameter.literal_parameter(),
         },
         Kind::TimeZone => KindView::TimeZone {
             none: if parameter.takes_no_time_zone() {
@@ -727,7 +727,7 @@ mod tests {
                 "hint": "join strategy",
                 "kind": { "kind": "choice", "words": words },
                 "shape": { "shape": "one" },
-                "default": { "kind": "text", "value": "inner" },
+                "default": { "kind": "string", "value": "inner" },
                 "defaultSetting": { "kind": "word", "value": "inner" },
                 "position": null,
                 "offered": true
@@ -745,10 +745,10 @@ mod tests {
                 "name": "descending",
                 "shown": "descending",
                 "hint": "sort in descending order",
-                "kind": { "kind": "flag" },
+                "kind": { "kind": "boolean" },
                 "shape": { "shape": "perItem", "of": "by" },
-                "default": { "kind": "flag", "value": false },
-                "defaultSetting": { "kind": "flag", "value": false },
+                "default": { "kind": "boolean", "value": false },
+                "defaultSetting": { "kind": "boolean", "value": false },
                 "position": null,
                 "offered": true
             })
@@ -836,7 +836,7 @@ mod tests {
             (
                 "LazyFrame.join",
                 "allow_parallel",
-                json!({ "kind": "flag", "value": true }),
+                json!({ "kind": "boolean", "value": true }),
             ),
             ("LazyFrame.filter", "predicates", json!({ "kind": "empty" })),
             (
@@ -847,7 +847,7 @@ mod tests {
             (
                 "LazyFrame.pivot",
                 "separator",
-                json!({ "kind": "text", "value": "_" }),
+                json!({ "kind": "string", "value": "_" }),
             ),
         ];
         for (id, name, read) in cases {
@@ -863,7 +863,7 @@ mod tests {
             ("7", json!({ "kind": "integer", "value": 7 })),
             ("-2", json!({ "kind": "integer", "value": -2 })),
             ("0.5", json!({ "kind": "float", "value": 0.5 })),
-            ("'x'", json!({ "kind": "text", "value": "x" })),
+            ("'x'", json!({ "kind": "string", "value": "x" })),
             ("DEFAULT_QUERY_OPT_FLAGS", json!({ "kind": "other" })),
         ];
         for (python, read) in cases {
@@ -1029,11 +1029,11 @@ mod tests {
         );
         assert_eq!(
             setting("LazyFrame.join", "suffix", "defaultSetting"),
-            json!({ "kind": "text", "value": "_right", "shown": "_right" })
+            json!({ "kind": "string", "value": "_right", "shown": "_right" })
         );
         assert_eq!(
             setting("LazyFrame.sort", "descending", "defaultSetting"),
-            json!({ "kind": "flag", "value": false })
+            json!({ "kind": "boolean", "value": false })
         );
         assert_eq!(
             setting("Expr.shift", "n", "defaultSetting"),
@@ -1075,7 +1075,7 @@ mod tests {
                 "aggregate",
                 "temporal",
                 "structs",
-                "text",
+                "strings",
                 "pieces",
                 "search",
                 "window",

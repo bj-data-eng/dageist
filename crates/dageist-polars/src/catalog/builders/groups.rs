@@ -10,7 +10,7 @@ use polars::prelude::{Expr, LazyFrame, QuantileMethod, col, lit};
 /// name, grouped by in a stable order where `maintain_order` is true.
 pub(super) fn group_by(frame: LazyFrame, arguments: &Arguments) -> Result<LazyGroupBy, BuildError> {
     let keys = group_keys(arguments)?;
-    Ok(if arguments.flag("maintain_order", false)? {
+    Ok(if arguments.boolean("maintain_order", false)? {
         frame.group_by_stable(keys)
     } else {
         frame.group_by(keys)
@@ -82,7 +82,7 @@ pub(super) fn group_first(
     grouped: LazyGroupBy,
     arguments: &Arguments,
 ) -> Result<LazyFrame, BuildError> {
-    let ignore_nulls = arguments.flag("ignore_nulls", false)?;
+    let ignore_nulls = arguments.boolean("ignore_nulls", false)?;
     group_every_column(grouped, |every| {
         if ignore_nulls {
             every.first_non_null()
@@ -96,7 +96,7 @@ pub(super) fn group_last(
     grouped: LazyGroupBy,
     arguments: &Arguments,
 ) -> Result<LazyFrame, BuildError> {
-    let ignore_nulls = arguments.flag("ignore_nulls", false)?;
+    let ignore_nulls = arguments.boolean("ignore_nulls", false)?;
     group_every_column(grouped, |every| {
         if ignore_nulls {
             every.last_non_null()

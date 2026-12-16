@@ -20,7 +20,7 @@ pub(super) enum Made {
     Refused(String),
     /// A `Datetime` made in nanoseconds that nanoseconds do not hold, or of a component the rows
     /// decide, which Polars panics on: the rule of such a `Datetime` says it.
-    NanosecondMomentNotHeld(String),
+    NanosecondDatetimeNotHeld(String),
 }
 
 /// The count a call's authored arguments fix, or the refusal they cause.
@@ -32,7 +32,7 @@ pub(super) fn made_by(
     if Counting::of(entry, &[]) != Some(Counting::TheArguments) {
         return Ok(None);
     }
-    let bound = |parameter| project_bound(call.argument(parameter), typed_whole);
+    let bound = |parameter| project_bound(call.argument(parameter), integer_literal);
     let request = match call.entry_id() {
         "polars.int_range" => RangeRequest::Integer {
             start: bound("start"),
@@ -64,8 +64,8 @@ pub(super) fn made_by(
     let made = match questions.engine.range_count(questions.request, &request) {
         Ok(RangeCount::Exact(count)) => Made::Counts(Count::Exactly(count)),
         Ok(RangeCount::Unknown) => Made::Counts(Count::NotKnown),
-        Err(QueryError::Rejected(RangeError::NanosecondMoment(said))) => {
-            Made::NanosecondMomentNotHeld(said)
+        Err(QueryError::Rejected(RangeError::NanosecondDatetime(said))) => {
+            Made::NanosecondDatetimeNotHeld(said)
         }
         Err(QueryError::Rejected(error)) => Made::Refused(error.to_string()),
         Err(QueryError::Engine(error)) => return Err(error),
@@ -85,7 +85,7 @@ fn project_bound<T>(
 
 /// The integer an expression is where it is an integer literal without an explicit dtype and
 /// no method after it.
-fn typed_whole(value: &Value) -> Option<i64> {
+fn integer_literal(value: &Value) -> Option<i64> {
     let Value::Expression(expression) = value else {
         return None;
     };
@@ -119,7 +119,7 @@ fn temporal_range(call: &Call) -> TemporalRange {
             Some("none") => Some(RangeClosed::None),
             _ => None,
         },
-        eager: flag(call, "eager"),
+        eager: boolean(call, "eager"),
     }
 }
 
@@ -142,7 +142,7 @@ fn boxed_constant(value: &Value) -> Option<Box<TemporalConstant>> {
                     Some(Value::Dtype(dtype)) => Some(dtype.as_dtype().clone()),
                     _ => None,
                 },
-                allow_object: flag(start, "allow_object"),
+                allow_object: boolean(start, "allow_object"),
             }
         }
         "polars.date" => TemporalConstant::Date(date_parts(start)?),
@@ -193,8 +193,8 @@ fn choice<'a>(call: &'a Call, parameter: &str) -> Option<&'a str> {
     }
 }
 
-fn flag(call: &Call, parameter: &str) -> bool {
-    matches!(call.argument(parameter), Some(Value::Flag(Some(true))))
+fn boolean(call: &Call, parameter: &str) -> bool {
+    matches!(call.argument(parameter), Some(Value::Boolean(Some(true))))
 }
 
 fn time_unit(call: &Call) -> Option<TimeUnit> {

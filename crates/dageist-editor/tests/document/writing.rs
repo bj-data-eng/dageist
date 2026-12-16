@@ -13,13 +13,13 @@ use dageist_test_support::corpus::timing_steps;
 const CANONICAL: &str = concat!(
     r#"{"version":1,"steps":["#,
     r#"{"id":"columns","call":{"entry":"LazyFrame.with_columns","arguments":{"named_exprs":{"pairs":["#,
-    r#"[{"columns":["x"]},{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":2.5},"dtype":{"dtype":"Float32"}}},"then":[{"entry":"Expr.cum_sum","arguments":{"reverse":{"flag":true}}}]}}],"#,
+    r#"[{"columns":["x"]},{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":2.5},"dtype":{"dtype":"Float32"}}},"then":[{"entry":"Expr.cum_sum","arguments":{"reverse":{"boolean":true}}}]}}],"#,
     r#"[{"columns":["y"]},{"expression":{"start":{"input":"cutoff"},"then":[{"entry":"Expr.dt.offset_by","arguments":{"by":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"1mo"}}},"then":[]}}}}]}}],"#,
     r#"[{"columns":["z"]},{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":-7},"dtype":{"dtype":"Datetime(time_unit='ns', time_zone='UTC')"}}},"then":[]}}]"#,
     r#"]}}}},"#,
     r#"{"id":"join","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"left_on":{"many":["#,
     r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}]},"#,
-    r#""how":{"choice":"left"},"coalesce":{"flag":null},"suffix":{"string":"_r"},"force_parallel":{"flag":false}}}},"#,
+    r#""how":{"choice":"left"},"coalesce":{"boolean":null},"suffix":{"string":"_r"},"force_parallel":{"boolean":false}}}},"#,
     r#"{"id":"condition","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.when","arguments":{"predicates":{"many":["#,
     r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[]}}]}}},"then":["#,
     r#"{"entry":"When.then","arguments":{"statement":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"y"}}},"then":[]}}}},"#,
@@ -138,8 +138,8 @@ fn a_pattern_is_written_and_read_as_a_type_of_its_own_and_one_that_is_no_regular
     // A pattern is no string: an argument of the one type is refused where the other is taken.
     let as_a_string = step(r#"{"string":"a"}"#);
     assert!(Document::read(&as_a_string, TimeZonePolicy::Validate).is_err());
-    let not_text = step(r#"{"pattern":1}"#);
-    assert!(Document::read(&not_text, TimeZonePolicy::Validate).is_err());
+    let not_a_string = step(r#"{"pattern":1}"#);
+    assert!(Document::read(&not_a_string, TimeZonePolicy::Validate).is_err());
 }
 
 #[test]

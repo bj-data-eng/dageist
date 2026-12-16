@@ -9,8 +9,8 @@ fn read(text: &str) -> DefaultValue {
     DefaultValue::from_python(text)
 }
 
-fn text(value: &str) -> DefaultValue {
-    DefaultValue::Text(value.to_owned())
+fn string(value: &str) -> DefaultValue {
+    DefaultValue::String(value.to_owned())
 }
 
 #[test]
@@ -18,8 +18,8 @@ fn python_literals_are_parsed_as_python_writes_them() {
     // Each case is Python's syntax for the value on the right, from the language reference.
     let cases = [
         ("None", DefaultValue::Unset),
-        ("True", DefaultValue::Flag(true)),
-        ("False", DefaultValue::Flag(false)),
+        ("True", DefaultValue::Boolean(true)),
+        ("False", DefaultValue::Boolean(false)),
         ("()", DefaultValue::Empty),
         ("{}", DefaultValue::Empty),
         ("0", DefaultValue::Integer(0)),
@@ -35,20 +35,20 @@ fn python_literals_are_parsed_as_python_writes_them() {
         (".5", DefaultValue::Float(0.5)),
         ("1.", DefaultValue::Float(1.0)),
         ("1_0.2_5", DefaultValue::Float(10.25)),
-        ("'auto'", text("auto")),
-        ("\"auto\"", text("auto")),
-        ("''", text("")),
-        ("' '", text(" ")),
-        ("'{}'", text("{}")),
-        ("'m:m'", text("m:m")),
+        ("'auto'", string("auto")),
+        ("\"auto\"", string("auto")),
+        ("''", string("")),
+        ("' '", string(" ")),
+        ("'{}'", string("{}")),
+        ("'m:m'", string("m:m")),
         // Python writes a string holding a double quote in single quotes, and the reverse.
-        ("'\"'", text("\"")),
-        ("\"it's\"", text("it's")),
-        ("'it\\'s'", text("it's")),
+        ("'\"'", string("\"")),
+        ("\"it's\"", string("it's")),
+        ("'it\\'s'", string("it's")),
         // Escapes Python writes for a new line and a backslash.
-        ("'\\n'", text("\n")),
-        ("'a\\\\b'", text("a\\b")),
-        ("'\\t\\r'", text("\t\r")),
+        ("'\\n'", string("\n")),
+        ("'a\\\\b'", string("a\\b")),
+        ("'\\t\\r'", string("\t\r")),
     ];
     for (python, expected) in cases {
         assert_eq!(read(python), expected, "{python}");
@@ -163,18 +163,18 @@ fn every_default_the_catalogue_writes_is_parsed_as_the_value_its_argument_kind_h
                 // A week mask's default is the tuple of seven Booleans Python writes, which the
                 // builder gives where none is: no value of the argument kind, a list of Booleans,
                 // parses it.
-                (Kind::Flag, DefaultValue::Other) => {
+                (Kind::Boolean, DefaultValue::Other) => {
                     assert!(parameter.shape() == Shape::Many, "{context}");
                 }
                 (_, DefaultValue::Other) => panic!("{context}: a default that is not read"),
                 (_, DefaultValue::Required) => {
                     assert_eq!(parameter.default(), ParameterDefault::Required, "{context}");
                 }
-                (Kind::Flag, value) => assert!(
-                    matches!(value, DefaultValue::Flag(_) | DefaultValue::Unset),
+                (Kind::Boolean, value) => assert!(
+                    matches!(value, DefaultValue::Boolean(_) | DefaultValue::Unset),
                     "{context}: {value:?}"
                 ),
-                (Kind::Choice(words), DefaultValue::Text(word)) => {
+                (Kind::Choice(words), DefaultValue::String(word)) => {
                     assert!(words.contains(&word.as_str()), "{context}: {word}");
                 }
                 (Kind::Choice(_), value) => {
@@ -236,16 +236,16 @@ fn the_catalogue_defaults_read_to_the_values_of_the_python_signatures() {
     // `LazyFrame.join(other, on=None, how='inner', ..., suffix='_right', ..., coalesce=None,
     // ..., allow_parallel=True, force_parallel=False)`
     assert_eq!(default("LazyFrame.join", "other"), DefaultValue::Required);
-    assert_eq!(default("LazyFrame.join", "how"), text("inner"));
-    assert_eq!(default("LazyFrame.join", "suffix"), text("_right"));
+    assert_eq!(default("LazyFrame.join", "how"), string("inner"));
+    assert_eq!(default("LazyFrame.join", "suffix"), string("_right"));
     assert_eq!(default("LazyFrame.join", "coalesce"), DefaultValue::Unset);
     assert_eq!(
         default("LazyFrame.join", "allow_parallel"),
-        DefaultValue::Flag(true)
+        DefaultValue::Boolean(true)
     );
     assert_eq!(
         default("LazyFrame.join", "force_parallel"),
-        DefaultValue::Flag(false)
+        DefaultValue::Boolean(false)
     );
     // `LazyFrame.filter(*predicates, **constraints)`
     assert_eq!(

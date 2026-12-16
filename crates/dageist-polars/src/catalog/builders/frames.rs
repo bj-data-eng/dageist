@@ -5,7 +5,7 @@ use super::aggregates::{ddof, quantile_method};
 use super::functions::untyped_literal;
 use super::ordering::{ranked_by, shift};
 use super::reading::{
-    index, join_keys, name_of, optional_flag, per_item_flags, positional_and_named,
+    index, join_keys, name_of, optional_boolean, per_item_booleans, positional_and_named,
     predicates_and_constraints, refused, required_columns, unsigned,
 };
 use super::values::fill_null;
@@ -71,7 +71,7 @@ pub(super) fn gather(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFram
         }
         Some(_) => arguments.required_expression("indices")?,
     };
-    let null_on_oob = arguments.flag("null_on_oob", false)?;
+    let null_on_oob = arguments.boolean("null_on_oob", false)?;
     Ok(frame.clone().gather(frame.select([indices]), null_on_oob))
 }
 
@@ -84,10 +84,10 @@ pub(super) fn sort(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame,
     let mut by = arguments.expressions("by")?;
     by.extend(arguments.expressions("more_by")?);
     let options = SortMultipleOptions {
-        descending: per_item_flags(arguments, "descending", by.len(), false)?,
-        nulls_last: per_item_flags(arguments, "nulls_last", by.len(), false)?,
-        maintain_order: arguments.flag("maintain_order", false)?,
-        multithreaded: arguments.flag("multithreaded", true)?,
+        descending: per_item_booleans(arguments, "descending", by.len(), false)?,
+        nulls_last: per_item_booleans(arguments, "nulls_last", by.len(), false)?,
+        maintain_order: arguments.boolean("maintain_order", false)?,
+        multithreaded: arguments.boolean("multithreaded", true)?,
         limit: None,
     };
     Ok(frame.sort_by_exprs(by, options))
@@ -275,7 +275,7 @@ pub(super) fn frame_fill_null(
     frame: LazyFrame,
     arguments: &Arguments,
 ) -> Result<LazyFrame, BuildError> {
-    let supertype = arguments.flag("matches_supertype", true)?;
+    let supertype = arguments.boolean("matches_supertype", true)?;
     if let Some(scalar) = arguments.bare("value") {
         let filled = fill_null(
             picked_dtypes(scalar, supertype)?.as_selector().as_expr(),
@@ -337,7 +337,7 @@ pub(super) fn frame_unique(
         "none" => UniqueKeepStrategy::None,
         _ => UniqueKeepStrategy::Any,
     };
-    Ok(if arguments.flag("maintain_order", false)? {
+    Ok(if arguments.boolean("maintain_order", false)? {
         frame.unique_stable_generic(subset, keep)
     } else {
         frame.unique_generic(subset, keep)
@@ -348,7 +348,7 @@ pub(super) fn frame_unique(
 /// `cast`, which casts each column as the method of an expression does, and one dtype into `cast_all`,
 /// which casts every column.
 pub(super) fn frame_cast(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
-    let strict = arguments.flag("strict", true)?;
+    let strict = arguments.boolean("strict", true)?;
     match arguments.get("dtypes") {
         Some(Argument::Dtype(dtype)) => Ok(frame.cast_all(dtype.clone(), strict)),
         Some(Argument::Pairs(_)) => {
@@ -401,8 +401,8 @@ pub(super) fn frame_explode(
     Ok(frame.explode(
         by_name(names, true, true),
         ExplodeOptions {
-            empty_as_null: arguments.flag("empty_as_null", false)?,
-            keep_nulls: arguments.flag("keep_nulls", true)?,
+            empty_as_null: arguments.boolean("empty_as_null", false)?,
+            keep_nulls: arguments.boolean("keep_nulls", true)?,
         },
     ))
 }
@@ -459,7 +459,7 @@ pub(super) fn frame_reverse(frame: LazyFrame, _: &Arguments) -> Result<LazyFrame
 /// a name the table lacks refused where `strict` is true.
 pub(super) fn frame_drop(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
     let names = arguments.columns("columns")?;
-    Ok(frame.drop(by_name(names, arguments.flag("strict", true)?, true)))
+    Ok(frame.drop(by_name(names, arguments.boolean("strict", true)?, true)))
 }
 
 /// The columns `drop_nulls` and `drop_nans` look at, if the step names them.
@@ -544,7 +544,7 @@ pub(super) fn rename(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFram
             other => return Err(Arguments::wrong("mapping", KindName::String.name(), &other)),
         });
     }
-    Ok(frame.rename(existing, new, arguments.flag("strict", true)?))
+    Ok(frame.rename(existing, new, arguments.boolean("strict", true)?))
 }
 
 pub(super) fn join(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame, BuildError> {
@@ -572,7 +572,7 @@ pub(super) fn join(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame,
     if left_on.is_some() != right_on.is_some() {
         return Err(refused("'left_on' requires corresponding 'right_on'"));
     }
-    let coalesce = match optional_flag(arguments, "coalesce")? {
+    let coalesce = match optional_boolean(arguments, "coalesce")? {
         None => JoinCoalesce::JoinSpecific,
         Some(true) => JoinCoalesce::CoalesceColumns,
         Some(false) => JoinCoalesce::KeepColumns,
@@ -617,9 +617,9 @@ pub(super) fn join(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame,
         .with(other)
         .left_on(left_on)
         .right_on(right_on)
-        .allow_parallel(arguments.flag("allow_parallel", true)?)
-        .force_parallel(arguments.flag("force_parallel", false)?)
-        .join_nulls(arguments.flag("nulls_equal", false)?)
+        .allow_parallel(arguments.boolean("allow_parallel", true)?)
+        .force_parallel(arguments.boolean("force_parallel", false)?)
+        .join_nulls(arguments.boolean("nulls_equal", false)?)
         .how(how)
         .suffix(suffix)
         .validate(validate)
@@ -675,7 +675,7 @@ pub(super) fn pivot(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame
         index,
         values,
         aggregate,
-        arguments.flag("maintain_order", false)?,
+        arguments.boolean("maintain_order", false)?,
         separator.into(),
         column_naming,
     ))

@@ -89,7 +89,7 @@ use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::ask::{self, Connected};
-use dageist_polars_fuzz::doc::{call, column, column_then, columns, dtype, flag, many, string};
+use dageist_polars_fuzz::doc::{boolean, call, column, column_then, columns, dtype, many, string};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::polars_example_dtype;
@@ -300,9 +300,9 @@ fn name_arguments(point: &mut Point, first: &str, names: &[&str], more: &[&str])
 }
 
 /// A Boolean given as the axis says, which leaves it to the step's default where it is unset.
-fn set_flag(point: &mut Point, parameter: &str, value: Option<bool>) {
+fn set_boolean_parameter(point: &mut Point, parameter: &str, value: Option<bool>) {
     if let Some(value) = value {
-        point.set(parameter, flag(value));
+        point.set(parameter, boolean(value));
     }
 }
 
@@ -449,7 +449,7 @@ fn cast_native(
 }
 
 fn set_strict(point: &mut Point, strict: Option<bool>) {
-    set_flag(point, "strict", strict);
+    set_boolean_parameter(point, "strict", strict);
     if let (Some(strict), Some(Native::Cast { strict: held, .. })) = (strict, &mut point.native) {
         *held = strict;
     }
@@ -609,7 +609,7 @@ fn a_column_given_two_pairs_is_cast_by_the_last_as_polars_says() {
 // ---------------------------------------------------------------------------
 // explode
 
-fn flags(name: &'static str) -> Choices<Option<bool>> {
+fn booleans(name: &'static str) -> Choices<Option<bool>> {
     Choices::of(
         name,
         [
@@ -620,8 +620,8 @@ fn flags(name: &'static str) -> Choices<Option<bool>> {
     )
 }
 
-fn set_explode_flag(point: &mut Point, parameter: &str, value: Option<bool>) {
-    set_flag(point, parameter, value);
+fn set_explode_boolean_parameter(point: &mut Point, parameter: &str, value: Option<bool>) {
+    set_boolean_parameter(point, parameter, value);
     let Some(Native::Explode {
         empty_as_null,
         keep_nulls,
@@ -654,11 +654,11 @@ fn explode_verdicts() -> Verdicts<Outcome> {
             point.set("columns", columns(&[held.name.as_str()]));
             point.native = Some(explode_of(&[held.name.as_str()]));
         })
-        .axis(flags("empty_as_null"), |point, value| {
-            set_explode_flag(point, "empty_as_null", *value);
+        .axis(booleans("empty_as_null"), |point, value| {
+            set_explode_boolean_parameter(point, "empty_as_null", *value);
         })
-        .axis(flags("keep_nulls"), |point, value| {
-            set_explode_flag(point, "keep_nulls", *value);
+        .axis(booleans("keep_nulls"), |point, value| {
+            set_explode_boolean_parameter(point, "keep_nulls", *value);
         })
         .axis(tables(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
@@ -682,11 +682,11 @@ fn explode_every_column_verdicts() -> Verdicts<Outcome> {
             point.set("columns", columns(&[held.name.as_str()]));
             point.native = Some(explode_of(&[held.name.as_str()]));
         })
-        .axis(flags("empty_as_null"), |point, value| {
-            set_explode_flag(point, "empty_as_null", *value);
+        .axis(booleans("empty_as_null"), |point, value| {
+            set_explode_boolean_parameter(point, "empty_as_null", *value);
         })
-        .axis(flags("keep_nulls"), |point, value| {
-            set_explode_flag(point, "keep_nulls", *value);
+        .axis(booleans("keep_nulls"), |point, value| {
+            set_explode_boolean_parameter(point, "keep_nulls", *value);
         })
         .axis(tables(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
@@ -769,11 +769,11 @@ fn explode_several_verdicts() -> Verdicts<Outcome> {
                 }
             }
         })
-        .axis(flags("empty_as_null"), |point, value| {
-            set_explode_flag(point, "empty_as_null", *value);
+        .axis(booleans("empty_as_null"), |point, value| {
+            set_explode_boolean_parameter(point, "empty_as_null", *value);
         })
-        .axis(flags("keep_nulls"), |point, value| {
-            set_explode_flag(point, "keep_nulls", *value);
+        .axis(booleans("keep_nulls"), |point, value| {
+            set_explode_boolean_parameter(point, "keep_nulls", *value);
         })
         .axis(
             fixed(
@@ -1576,9 +1576,9 @@ fn four_columns_unpivoted_are_what_polars_says() {
     unpivot_four_verdicts().assert_agree(&known(), 10_000);
 }
 
-/// A datetime, a duration or a decimal of a time unit, time zone, precision or scale: those of the
-/// world and some it holds none of, made of the world's columns.
-fn moment_list() -> Vec<(String, Pick)> {
+/// A `Date`, a `Time`, a `Datetime`, a `Duration` or a `Decimal` of a time unit, time zone,
+/// precision or scale: those of the world and some it holds none of, made of the world's columns.
+fn parameterised_list() -> Vec<(String, Pick)> {
     let world = World::get();
     let mut picks = Vec::new();
     for (label, column) in world.columns("column").iter() {
@@ -1612,13 +1612,13 @@ fn moment_list() -> Vec<(String, Pick)> {
             .expect("a moment in another zone");
         picks.push((label.to_owned(), Pick { series: moved }));
     }
-    let whole = Series::new("n".into(), [Some(1_i64), None, Some(3)]);
+    let integer = Series::new("n".into(), [Some(1_i64), None, Some(3)]);
     for (label, precision, scale) in [
         ("Decimal(5, 1)", 5, 1),
         ("Decimal(20, 6)", 20, 6),
         ("Decimal(38, 0)", 38, 0),
     ] {
-        let made = whole
+        let made = integer
             .cast(&DataType::Decimal(precision, scale))
             .expect("a decimal of the whole numbers");
         picks.push((label.to_owned(), Pick { series: made }));
@@ -1626,9 +1626,9 @@ fn moment_list() -> Vec<(String, Pick)> {
     picks
 }
 
-fn moment_picks(name: &'static str) -> Choices<Pick> {
+fn parameterised_picks(name: &'static str) -> Choices<Pick> {
     let mut axis = Choices::new(name);
-    for (label, pick) in moment_list() {
+    for (label, pick) in parameterised_list() {
         axis = axis.with(label, pick);
     }
     axis.leave_out(
@@ -1641,7 +1641,7 @@ fn moment_picks(name: &'static str) -> Choices<Pick> {
 /// The datetimes, durations and decimals that three columns meet in an order of their own: one of
 /// each time unit, a datetime in each of two time zones and a naive one, and a decimal of two
 /// precisions and scales.
-fn three_moment_picks(name: &'static str) -> Choices<Pick> {
+fn three_parameterised_picks(name: &'static str) -> Choices<Pick> {
     let kept = [
         "Date",
         "Datetime(us)",
@@ -1654,7 +1654,7 @@ fn three_moment_picks(name: &'static str) -> Choices<Pick> {
         "Decimal(20, 6)",
     ];
     let mut axis = Choices::new(name);
-    for (label, pick) in moment_list() {
+    for (label, pick) in parameterised_list() {
         if kept.contains(&label.as_str()) {
             axis = axis.with(label, pick);
         }
@@ -1671,13 +1671,13 @@ fn three_moment_picks(name: &'static str) -> Choices<Pick> {
 
 /// Two datetimes, durations or decimals of every time unit, time zone, precision and scale as `on`,
 /// which Polars reads the dtype of the value column of by the supertype of the two.
-fn unpivot_moments_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("frame-unpivot-moments")
-        .axis(moment_picks("first column"), |point, first| {
+fn unpivot_parameterised_verdicts() -> Verdicts<Outcome> {
+    Grid::<Point>::new("frame-unpivot-parameterised")
+        .axis(parameterised_picks("first column"), |point, first| {
             point.entry = Some(UNPIVOT);
             point.base = Some(table_of_picks(&[first, first]));
         })
-        .axis(moment_picks("second column"), |point, second| {
+        .axis(parameterised_picks("second column"), |point, second| {
             let base = point.base.clone().expect("a table");
             let held = vec![
                 base.column("a").expect("a").clone(),
@@ -1706,22 +1706,25 @@ fn unpivot_moments_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn datetimes_and_decimals_of_every_time_unit_and_time_zone_unpivoted_are_what_polars_says() {
-    unpivot_moments_verdicts().assert_agree(&known(), 2_900);
+    unpivot_parameterised_verdicts().assert_agree(&known(), 2_900);
 }
 
 /// Three datetimes, durations or decimals as `on`, whose time zone, time unit and precision the
 /// fold keeps from one meeting to the next.
-fn unpivot_three_moments_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("frame-unpivot-three-moments")
-        .axis(three_moment_picks("first column"), |point, first| {
+fn unpivot_three_parameterised_verdicts() -> Verdicts<Outcome> {
+    Grid::<Point>::new("frame-unpivot-three-parameterised")
+        .axis(three_parameterised_picks("first column"), |point, first| {
             point.entry = Some(UNPIVOT);
             point.base = None;
             with_pick(point, 0, first);
         })
-        .axis(three_moment_picks("second column"), |point, second| {
-            with_pick(point, 1, second);
-        })
-        .axis(three_moment_picks("third column"), |point, third| {
+        .axis(
+            three_parameterised_picks("second column"),
+            |point, second| {
+                with_pick(point, 1, second);
+            },
+        )
+        .axis(three_parameterised_picks("third column"), |point, third| {
             with_pick(point, 2, third);
             set_unpivot(point, Some(on_places(3)), vec!["n".to_owned()]);
         })
@@ -1740,7 +1743,7 @@ fn unpivot_three_moments_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn three_datetimes_and_decimals_unpivoted_are_what_polars_says() {
-    unpivot_three_moments_verdicts().assert_agree(&known(), 5_000);
+    unpivot_three_parameterised_verdicts().assert_agree(&known(), 5_000);
 }
 
 /// What an unpivot is given of `on` and `index`, on a table of the columns `a`, `b` and `c` and the
@@ -2474,7 +2477,7 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(known_where_the_rows_decide());
     known.extend(known_no_class());
     known.extend(known_polars_bugs());
-    known.extend(known_whole_beside_a_decimal());
+    known.extend(known_integer_beside_a_decimal());
     known.into_iter().map(Known::shared).collect()
 }
 
@@ -2672,7 +2675,7 @@ fn labels_of(keep: fn(&DataType) -> bool) -> Vec<String> {
         .collect()
 }
 
-fn wholes() -> Vec<String> {
+fn integers() -> Vec<String> {
     labels_of(DataType::is_integer)
 }
 
@@ -2689,19 +2692,19 @@ fn decimals() -> Vec<String> {
 /// common with the decimal it resolves, a panic at schema resolution, which the tally counts among
 /// the cells that agree: a step the walk cannot tell is not a step it allows, and a cell where the
 /// walk cannot tell and Polars refuses is the one answer both give.
-fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
-    let (whole, decimal) = (wholes(), decimals());
-    let with_null: Vec<String> = whole.iter().cloned().chain(["Null".to_owned()]).collect();
+fn known_integer_beside_a_decimal() -> Vec<Known<Kind>> {
+    let (integer, decimal) = (integers(), decimals());
+    let with_null: Vec<String> = integer.iter().cloned().chain(["Null".to_owned()]).collect();
     // What a decimal that an integer meets in, which is a decimal, takes beside it, and Polars
     // resolves the decimal still: an integer, the dtype Null and a decimal. A string beside it is
     // not among them, for Polars resolves a string for the three.
-    let takes: Vec<String> = whole
+    let takes: Vec<String> = integer
         .iter()
         .cloned()
         .chain(["Null".to_owned()])
         .chain(decimal.iter().cloned())
         .collect();
-    let moments = ["Date", "Datetime(us)", "Datetime(us, UTC)"];
+    let temporals = ["Date", "Datetime(us)", "Datetime(us, UTC)"];
     let pair = "the tables answer an integer beside a decimal by their class alone, which says the \
                 result is a decimal and gives no precision or scale, so the walk cannot tell what \
                 the step gives; Polars resolves the decimal they meet in (#413)";
@@ -2728,7 +2731,7 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
                         which says the result is a decimal and gives no precision or scale, so the \
                         walk cannot tell what the step gives; Polars resolves the decimal they \
                         meet in (#413)";
-    let moment = "a date or a datetime beside an integer meets, as the tables say, in an integer, \
+    let temporal = "a date or a datetime beside an integer meets, as the tables say, in an integer, \
                   which they answer beside a decimal by their class alone, which says the result \
                   is a decimal and gives no precision or scale, so the walk cannot tell what the \
                   step gives; Polars resolves the decimal they meet in and refuses the step where \
@@ -2741,19 +2744,19 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
     vec![
         line(
             Pattern::new()
-                .one_of("column", &whole)
+                .one_of("column", &integer)
                 .one_of("second column", &decimal),
             pair,
         ),
         line(
             Pattern::new()
                 .one_of("column", &decimal)
-                .one_of("second column", &whole),
+                .one_of("second column", &integer),
             pair,
         ),
         line(
             Pattern::new()
-                .one_of("first column", &whole)
+                .one_of("first column", &integer)
                 .one_of("second column", &decimal)
                 .one_of("third column", &takes),
             after,
@@ -2761,13 +2764,13 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
         line(
             Pattern::new()
                 .one_of("first column", &decimal)
-                .one_of("second column", &whole)
+                .one_of("second column", &integer)
                 .one_of("third column", &takes),
             after,
         ),
         line(
             Pattern::new()
-                .one_of("first column", &whole)
+                .one_of("first column", &integer)
                 .one_of("second column", &decimal)
                 .is("third column", "String"),
             text_after,
@@ -2775,13 +2778,13 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
         line(
             Pattern::new()
                 .one_of("first column", &decimal)
-                .one_of("second column", &whole)
+                .one_of("second column", &integer)
                 .is("third column", "String"),
             text_after,
         ),
         line(
             Pattern::new()
-                .one_of("first column", &whole)
+                .one_of("first column", &integer)
                 .one_of("second column", &with_null)
                 .one_of("third column", &decimal),
             whole_then,
@@ -2789,7 +2792,7 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
         line(
             Pattern::new()
                 .is("first column", "Null")
-                .one_of("second column", &whole)
+                .one_of("second column", &integer)
                 .one_of("third column", &decimal),
             whole_then,
         ),
@@ -2797,29 +2800,29 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("first column", &decimal)
                 .one_of("second column", decimal.iter().chain(&["Null".to_owned()]))
-                .one_of("third column", &whole),
+                .one_of("third column", &integer),
             decimal_then,
         ),
         line(
             Pattern::new()
                 .is("first column", "Null")
                 .one_of("second column", &decimal)
-                .one_of("third column", &whole),
+                .one_of("third column", &integer),
             decimal_then,
         ),
         line(
             Pattern::new()
-                .one_of("first column", moments)
-                .one_of("second column", &whole)
+                .one_of("first column", temporals)
+                .one_of("second column", &integer)
                 .one_of("third column", &decimal),
-            moment,
+            temporal,
         ),
         line(
             Pattern::new()
-                .one_of("first column", &whole)
-                .one_of("second column", moments)
+                .one_of("first column", &integer)
+                .one_of("second column", temporals)
                 .one_of("third column", &decimal),
-            moment,
+            temporal,
         ),
     ]
 }

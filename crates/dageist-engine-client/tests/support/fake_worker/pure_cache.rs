@@ -39,8 +39,8 @@ pub(crate) fn request(control: WireControl, epoch: Epoch) -> (RequestId, WireReq
     (id, request)
 }
 
-pub(crate) fn date_text(operation: WireOperation) -> String {
-    let WireOperation::Ask(WireQuery::ReadDate { text }) = operation else {
+pub(crate) fn date_string(operation: WireOperation) -> String {
+    let WireOperation::Ask(WireQuery::ReadDate { date: text }) = operation else {
         panic!("expected a date question");
     };
     text
@@ -84,7 +84,7 @@ pub(crate) fn serve(
     while let Some(open) = read_control(input) {
         let (id, question) = request(open, epoch);
         assert!(question.parent_document.is_none());
-        let text = date_text(question.operation);
+        let text = date_string(question.operation);
         record(root, epoch, &text);
         if text == RETIRE {
             assert!(matches!(case, Case::Rebuilt | Case::SameBuild) && first);
@@ -103,7 +103,7 @@ pub(crate) fn serve_parent_turn(
 ) {
     let (id, question) = request(read_control(input).unwrap(), epoch);
     assert!(question.parent_document.is_none());
-    assert_eq!(date_text(question.operation), REPEATED);
+    assert_eq!(date_string(question.operation), REPEATED);
     record(root, epoch, REPEATED);
     answer_date(output, epoch, id, REPEATED, false);
 
@@ -159,7 +159,7 @@ pub(crate) fn serve_parent_turn(
                 ordinal: 0
             })
         );
-        assert_eq!(date_text(question.operation), REPEATED);
+        assert_eq!(date_string(question.operation), REPEATED);
         record(root, epoch, REPEATED);
         answer_date(output, epoch, child_id, REPEATED, false);
         next = read_control(input).unwrap();

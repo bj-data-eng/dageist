@@ -616,7 +616,7 @@ fn polars_makes(shape: &Shape, span: &Span, interval: &str, closed: Option<Range
                 TimeZone::opt_try_new(Some(name)).map_err(|error| first(&error.to_string()))?
             }
         };
-        let moment = |end: (i64, i64, i64, i64), microseconds: i64| {
+        let datetime = |end: (i64, i64, i64, i64), microseconds: i64| {
             datetime(DatetimeArgs {
                 year: lit(end.0),
                 month: lit(end.1),
@@ -638,8 +638,8 @@ fn polars_makes(shape: &Shape, span: &Span, interval: &str, closed: Option<Range
         };
         let made = match shape.of {
             Of::Date => date_range(
-                Some(moment(span.start, 0).cast(DataType::Date)),
-                Some(moment(span.end, 0).cast(DataType::Date)),
+                Some(datetime(span.start, 0).cast(DataType::Date)),
+                Some(datetime(span.end, 0).cast(DataType::Date)),
                 Some(parsed),
                 None,
                 closed,
@@ -661,8 +661,8 @@ fn polars_makes(shape: &Shape, span: &Span, interval: &str, closed: Option<Range
                 ))
             }
             Of::Datetime => datetime_range(
-                Some(raw(false).unwrap_or_else(|| moment(span.start, 0))),
-                Some(raw(true).unwrap_or_else(|| moment(span.end, span.microseconds))),
+                Some(raw(false).unwrap_or_else(|| datetime(span.start, 0))),
+                Some(raw(true).unwrap_or_else(|| datetime(span.end, span.microseconds))),
                 Some(parsed),
                 None,
                 closed,
@@ -697,7 +697,7 @@ fn polars_refuses_the_bounds(shape: &Shape, span: &Span) -> bool {
             None => None,
             Some(name) => TimeZone::opt_try_new(Some(name)).ok()?,
         };
-        let moment = |end: (i64, i64, i64, i64)| {
+        let datetime = |end: (i64, i64, i64, i64)| {
             datetime(DatetimeArgs {
                 year: lit(end.0),
                 month: lit(end.1),
@@ -715,7 +715,7 @@ fn polars_refuses_the_bounds(shape: &Shape, span: &Span) -> bool {
             DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
                 .ok()?
                 .lazy()
-                .select([moment(span.start), moment(span.end)])
+                .select([datetime(span.start), datetime(span.end)])
                 .collect()
                 .is_err(),
         )

@@ -1,8 +1,8 @@
 //! The in-process implementation of the pure editor questions.
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, FrameCacheGeneration, HandleOwner, LiteralValue, RequestContext, Scalar,
@@ -111,7 +111,7 @@ impl LocalPolarsQuestions for InProcessEngine {
         context: &RequestContext,
         text: &str,
         using: DurationUse,
-        on: &MomentDtype,
+        on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         probe(context, || check_duration(text, using, on))
     }

@@ -1,10 +1,10 @@
 //! The zones and units of `Datetime` values and `Duration` values that an expression holds, and
 //! what the functions that make them give.
 
-use super::literals::{is_a_number_of_a_dtype, is_a_text_of_a_number};
+use super::literals::{is_a_number_of_a_dtype, is_a_numeric_string};
 use super::{Cur, Operand, Standing, Walker, Zone};
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
-use dageist_catalog::{Entry, Kind, Role, reads_text_as_a_time};
+use dageist_catalog::{Entry, Kind, Role, parses_strings_to_temporal};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
     Call, Dtype, EngineError, Start, TimeUnit, TimeZonePolicy, Value, resolve_time_zone,
@@ -73,7 +73,7 @@ impl Met {
             values.all(|value| value == Some(first)).then_some(first)
         }
         let (wrapped, basis) = Self::wrapping(function, class);
-        let moment = matches!(
+        let temporal = matches!(
             basis,
             Representative::Datetime | Representative::DatetimeZoned | Representative::Duration
         );
@@ -88,7 +88,7 @@ impl Met {
         let of_the_class = || Self::of_the_class(basis, arguments);
         Some(Self {
             class,
-            unit: (moment && followed)
+            unit: (temporal && followed)
                 .then(|| coarsest(of_the_class().map(|operand| operand.unit)))
                 .flatten(),
             zone: match basis {
@@ -357,7 +357,7 @@ pub(super) fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> 
 }
 
 /// The parts a `Datetime` is made of, which `polars.datetime` folds into a literal where all are.
-pub(super) const PARTS_OF_A_MOMENT: [&str; 7] = [
+pub(super) const DATETIME_PARTS: [&str; 7] = [
     "year",
     "month",
     "day",
@@ -413,7 +413,7 @@ pub(super) fn is_folded_into_a_literal(
 ) -> Result<bool, EngineError> {
     let (parts, zoned): (&[&str], bool) = match start.entry_id() {
         "polars.datetime" => (
-            &PARTS_OF_A_MOMENT,
+            &DATETIME_PARTS,
             matches!(start.argument("time_zone"), Some(Value::TimeZone(Some(_)))),
         ),
         "polars.duration" => (&PARTS_OF_A_LENGTH, false),
@@ -426,7 +426,7 @@ pub(super) fn is_folded_into_a_literal(
         Ok(matches!(
             call.argument("value"),
             Some(Value::Integer(_) | Value::Float(_))
-        ) || is_a_text_of_a_number(call)
+        ) || is_a_numeric_string(call)
             || is_a_number_of_a_dtype(call, questions)?)
     })
 }
@@ -606,7 +606,7 @@ pub(super) fn unit_after(
     }
     // A call that is given a unit, or that parses a string as a `Datetime`, counts it in a unit of
     // its own.
-    if reads_text_as_a_time(entry.id().as_str())
+    if parses_strings_to_temporal(entry.id().as_str())
         || entry
             .parameters()
             .iter()
@@ -771,7 +771,7 @@ impl Walker<'_> {
         match result.class() {
             Some(Representative::Datetime) => Some(Zone::Naive),
             Some(Representative::DatetimeZoned) => {
-                if reads_text_as_a_time(entry.id().as_str())
+                if parses_strings_to_temporal(entry.id().as_str())
                     || entry
                         .parameters()
                         .iter()

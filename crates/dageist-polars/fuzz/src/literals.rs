@@ -15,8 +15,8 @@ use crate::doc;
 pub enum Written {
     Integer(i64),
     Float(f64),
-    Text(String),
-    Flag(bool),
+    String(String),
+    Boolean(bool),
     Null,
 }
 
@@ -27,9 +27,9 @@ impl Written {
         match self {
             Self::Integer(number) => json!({ "integer": number }),
             Self::Float(number) => json!({ "float": number }),
-            Self::Text(text) => json!({ "string": text }),
-            Self::Flag(flag) => json!({ "flag": flag }),
-            Self::Null => json!({ "flag": null }),
+            Self::String(string) => json!({ "string": string }),
+            Self::Boolean(boolean) => json!({ "boolean": boolean }),
+            Self::Null => json!({ "boolean": null }),
         }
     }
 
@@ -40,8 +40,8 @@ impl Written {
         match self {
             Self::Integer(number) => number.to_string(),
             Self::Float(number) => format!("{number:?}"),
-            Self::Text(text) => format!("{text:?}"),
-            Self::Flag(flag) => flag.to_string(),
+            Self::String(string) => format!("{string:?}"),
+            Self::Boolean(boolean) => boolean.to_string(),
             Self::Null => "null".to_owned(),
         }
     }
@@ -52,11 +52,11 @@ impl Written {
         match self {
             Self::Integer(number) => (*number as f64) >= limit,
             Self::Float(number) => *number >= limit,
-            Self::Text(text) => text
+            Self::String(string) => string
                 .trim()
                 .parse::<f64>()
                 .is_ok_and(|number| number >= limit),
-            Self::Flag(_) | Self::Null => false,
+            Self::Boolean(_) | Self::Null => false,
         }
     }
 
@@ -143,8 +143,8 @@ pub fn one_of(class: Representative) -> Option<Literal> {
         Representative::Float16 | Representative::Float32 | Representative::Float64 => {
             (Written::Float(1.0), Some(word()?))
         }
-        Representative::String => (Written::Text("1".to_owned()), None),
-        Representative::Boolean => (Written::Flag(true), None),
+        Representative::String => (Written::String("1".to_owned()), None),
+        Representative::Boolean => (Written::Boolean(true), None),
         Representative::Null => (Written::Null, Some(word()?)),
         _ => (Written::Integer(1), Some(word()?)),
     };
@@ -192,7 +192,7 @@ pub fn falls_back_to(number: &Written) -> Option<Representative> {
 
 /// The lowest and the highest value of an integer class, and `None` for another class.
 #[must_use]
-pub const fn whole_bounds(class: Representative) -> Option<(i128, u128)> {
+pub const fn integer_bounds(class: Representative) -> Option<(i128, u128)> {
     Some(match class {
         Representative::Int8 => (i8::MIN as i128, i8::MAX as u128),
         Representative::Int16 => (i16::MIN as i128, i16::MAX as u128),
@@ -236,8 +236,8 @@ fn one_more(text: &str) -> String {
 /// The edges of an integer class as the decimal string of each: its lowest and highest value, and
 /// one beyond each.
 #[must_use]
-pub fn whole_edges_of(class: Representative) -> Vec<String> {
-    let Some((lowest, highest)) = whole_bounds(class) else {
+pub fn integer_edges_of(class: Representative) -> Vec<String> {
+    let Some((lowest, highest)) = integer_bounds(class) else {
         return Vec::new();
     };
     let below = if lowest == 0 {
@@ -266,10 +266,10 @@ pub const fn float_bounds(class: Representative) -> Option<(f64, u32)> {
 }
 
 /// The integer classes.
-pub fn whole_classes() -> impl Iterator<Item = Representative> {
+pub fn integer_classes() -> impl Iterator<Item = Representative> {
     Representative::MEASURED
         .into_iter()
-        .filter(|class| whole_bounds(*class).is_some())
+        .filter(|class| integer_bounds(*class).is_some())
 }
 
 /// The classes of floats.
@@ -280,8 +280,8 @@ pub fn float_classes() -> impl Iterator<Item = Representative> {
 }
 
 /// The edges of every integer class, as the decimal string of each.
-fn whole_edges() -> Vec<String> {
-    whole_classes().flat_map(whole_edges_of).collect()
+fn integer_edges() -> Vec<String> {
+    integer_classes().flat_map(integer_edges_of).collect()
 }
 
 /// The limits below which every integer is a float of each class exactly, `2^bits`, and the numbers
@@ -298,12 +298,12 @@ fn exact_limits() -> Vec<i128> {
 
 /// The integers a document writes that sit at an edge: the edges of every integer class that an
 /// `i64` holds, the limits of exactness of the floats and the numbers beside them, and the small
-/// numbers every rule meets. An edge no `i64` holds is a string of [`edge_texts`].
+/// numbers every rule meets. An edge no `i64` holds is a string of [`edge_strings`].
 #[must_use]
 pub fn edge_integers() -> Choices<Written> {
     let mut numbers: Vec<i64> = vec![-1, 0, 1, 2, 127, 128, 255, 256, 300, 70_000];
     numbers.extend(
-        whole_edges()
+        integer_edges()
             .iter()
             .filter_map(|edge| edge.parse::<i64>().ok())
             .chain(
@@ -326,7 +326,7 @@ pub fn edge_integers() -> Choices<Written> {
 /// The group of an integer a quick run keeps one of: its sign and the smallest integer class that
 /// holds it.
 #[must_use]
-pub fn kind_of_whole_number(number: i64) -> (i64, &'static str) {
+pub fn sign_and_dtype_of_integer(number: i64) -> (i64, &'static str) {
     let classes = [
         ("Int8", i64::from(i8::MIN), i64::from(i8::MAX)),
         ("UInt8", 0, i64::from(u8::MAX)),
@@ -365,7 +365,7 @@ pub fn edge_floats() -> Choices<Written> {
         5e-324,
         f64::from(f32::MIN_POSITIVE),
     ];
-    for edge in whole_edges() {
+    for edge in integer_edges() {
         numbers.push(
             edge.parse::<f64>()
                 .expect("a whole number reads as a float"),
@@ -410,8 +410,8 @@ pub fn edge_floats() -> Choices<Written> {
 /// those no `i64` holds among them, numbers that are not integers, and words that are no number or
 /// are a value of another dtype.
 #[must_use]
-pub fn edge_texts() -> Choices<Written> {
-    let mut texts: Vec<String> = [
+pub fn edge_strings() -> Choices<Written> {
+    let mut strings: Vec<String> = [
         "",
         "1d",
         "abc",
@@ -433,11 +433,11 @@ pub fn edge_texts() -> Choices<Written> {
     .into_iter()
     .map(str::to_owned)
     .collect();
-    texts.extend(whole_edges());
+    strings.extend(integer_edges());
     let mut seen = std::collections::BTreeSet::new();
     let mut axis = Choices::new("value");
-    for text in texts {
-        let written = Written::Text(text);
+    for string in strings {
+        let written = Written::String(string);
         if seen.insert(written.label()) {
             axis = axis.with(written.label(), written);
         }
@@ -447,12 +447,16 @@ pub fn edge_texts() -> Choices<Written> {
 
 /// The Booleans and the null.
 #[must_use]
-pub fn flags_and_null() -> Choices<Written> {
+pub fn booleans_and_null() -> Choices<Written> {
     Choices::of(
         "value",
-        [Written::Flag(true), Written::Flag(false), Written::Null]
-            .into_iter()
-            .map(|written| (written.label(), written)),
+        [
+            Written::Boolean(true),
+            Written::Boolean(false),
+            Written::Null,
+        ]
+        .into_iter()
+        .map(|written| (written.label(), written)),
     )
 }
 
@@ -461,8 +465,8 @@ pub fn flags_and_null() -> Choices<Written> {
 pub fn every_value() -> Choices<Written> {
     edge_integers()
         .and(edge_floats())
-        .and(edge_texts())
-        .and(flags_and_null())
+        .and(edge_strings())
+        .and(booleans_and_null())
 }
 
 /// Every value of [`every_value`] at the run's [`Scale`]: a quick run keeps one value in `every` of
@@ -484,8 +488,8 @@ pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
             let kind = match written {
                 Written::Integer(_) => "a whole number",
                 Written::Float(_) => "a number with a fraction",
-                Written::Text(_) => "a text",
-                Written::Flag(_) => "a flag",
+                Written::String(_) => "a text",
+                Written::Boolean(_) => "a flag",
                 Written::Null => "a null",
             };
             let mut seen = seen.borrow_mut();

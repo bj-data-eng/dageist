@@ -193,7 +193,7 @@ fn strings(frame: &DataFrame, name: &str) -> Vec<Option<String>> {
         .collect()
 }
 
-fn whole_numbers(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
+fn integers(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
     frame
         .column(name)
         .expect("a column")
@@ -221,7 +221,7 @@ fn rows_through(id: &str, limit: usize) -> DataFrame {
     native_rows(&rows).clone()
 }
 
-fn text_of(frame: &DataFrame, name: &str) -> Vec<String> {
+fn string_values(frame: &DataFrame, name: &str) -> Vec<String> {
     strings(frame, name)
         .into_iter()
         .map(|value| value.expect("no nulls"))
@@ -231,12 +231,16 @@ fn text_of(frame: &DataFrame, name: &str) -> Vec<String> {
 #[test]
 fn the_hand_computed_calendar_matches_the_dates_it_stands_for() {
     // The anchors for every number in this file: Polars' own string representation of them.
-    let moment = Series::new("at".into(), [at(2, 13, 30)])
+    let datetime = Series::new("at".into(), [at(2, 13, 30)])
         .cast(&datetime())
         .and_then(|series| series.cast(&DataType::String))
         .expect("text");
     assert_eq!(
-        moment.str().expect("text").get(0).map(|text| &text[..19]),
+        datetime
+            .str()
+            .expect("text")
+            .get(0)
+            .map(|string| &string[..19]),
         Some("2026-03-02 13:30:00")
     );
     let day = Series::new("on".into(), [date(5)])
@@ -471,11 +475,11 @@ fn a_condition_has_no_dtype_until_its_then_and_the_dtype_of_its_values_after() {
 #[test]
 fn the_expressions_inside_a_condition_are_resolved_where_they_stand() {
     let report = run();
-    let flag = vec![parameter("named_exprs"), Segment::Value(0)];
+    let boolean = vec![parameter("named_exprs"), Segment::Value(0)];
     // The first condition: a timestamp, its date, and the comparison with the
     // connected date, a Boolean.
     let holiday_test = [
-        flag.clone(),
+        boolean.clone(),
         vec![Segment::Start, parameter("predicates"), Segment::Item(0)],
     ]
     .concat();
@@ -494,7 +498,7 @@ fn the_expressions_inside_a_condition_are_resolved_where_they_stand() {
         [DataType::Date]
     );
     // The `otherwise` holds another condition, which is a string throughout.
-    let otherwise = [flag, vec![Segment::Link(1), parameter("statement")]].concat();
+    let otherwise = [boolean, vec![Segment::Link(1), parameter("statement")]].concat();
     let inner = expression_at(&report, "flag", &otherwise);
     assert!(matches!(inner.start(), Resolution::Unfinished));
     assert_eq!(
@@ -528,13 +532,13 @@ fn rows_after_sorting_are_in_key_then_time_order() {
     let rows = rows_through("sort", 100);
     assert_eq!(rows.height(), 7);
     assert_eq!(
-        text_of(&rows, "document_id"),
+        string_values(&rows, "document_id"),
         [
             "A-1001", "A-1001", "A-1001", "A-1001", "A-1002", "A-1002", "A-1002"
         ]
     );
     assert_eq!(
-        text_of(&rows, "step_to"),
+        string_values(&rows, "step_to"),
         [
             "Intake", "Review", "Pending", "Complete", "Intake", "Review", "Complete"
         ]
@@ -545,19 +549,19 @@ fn rows_after_sorting_are_in_key_then_time_order() {
 fn rows_number_the_steps_of_each_key_from_one_and_carry_the_one_before() {
     let rows = rows_through("days_open", 100);
     assert_eq!(
-        whole_numbers(&rows, "step_index"),
+        integers(&rows, "step_index"),
         [1, 2, 3, 4, 1, 2, 3].map(Some)
     );
     // The first row of each key has no row before it.
     let day = |d: i32| Some(i64::from(date(d)));
     assert_eq!(
-        whole_numbers(&rows, "resolved_day"),
+        integers(&rows, "resolved_day"),
         [None, day(2), day(3), day(5), None, day(2), day(4)]
     );
     // Whole days between the row and the one before it, dropping the rest of a
     // day: 1d 7h25m, 1d 15h10m, 4d 3h15m, then 2d 3h50m and 1d 16h40m.
     assert_eq!(
-        whole_numbers(&rows, "days_open"),
+        integers(&rows, "days_open"),
         [None, Some(1), Some(1), Some(4), None, Some(2), Some(1)]
     );
 }
@@ -566,22 +570,16 @@ fn rows_number_the_steps_of_each_key_from_one_and_carry_the_one_before() {
 fn rows_of_a_running_total_count_only_the_rows_of_one_owner() {
     let rows = rows_through("a_days", 100);
     // Company A's days run up, other owners' rows add 0, and each key starts again.
-    assert_eq!(
-        whole_numbers(&rows, "a_days"),
-        [0, 0, 2, 2, 0, 2, 2].map(Some)
-    );
+    assert_eq!(integers(&rows, "a_days"), [0, 0, 2, 2, 0, 2, 2].map(Some));
 }
 
 #[test]
 fn rows_after_a_left_join_carry_the_other_tables_values_in_order() {
     let rows = rows_through("sla_status", 100);
-    assert_eq!(
-        whole_numbers(&rows, "sla_days"),
-        [1, 1, 2, 3, 1, 1, 3].map(Some)
-    );
+    assert_eq!(integers(&rows, "sla_days"), [1, 1, 2, 3, 1, 1, 3].map(Some));
     // row_days <= sla_days is true for every row but the second key's Review.
     assert_eq!(
-        text_of(&rows, "sla_status"),
+        string_values(&rows, "sla_status"),
         [
             "within", "within", "within", "within", "within", "late", "within"
         ]
@@ -592,7 +590,7 @@ fn rows_after_a_left_join_carry_the_other_tables_values_in_order() {
 fn rows_of_the_nested_condition_follow_its_first_matching_case() {
     let rows = rows_through("flag", 100);
     assert_eq!(
-        text_of(&rows, "flag"),
+        string_values(&rows, "flag"),
         ["holiday", "ok", "over", "over", "holiday", "over", "over"]
     );
 }
@@ -601,7 +599,10 @@ fn rows_of_the_nested_condition_follow_its_first_matching_case() {
 fn rows_stop_at_the_limit() {
     let rows = rows_through("sla_status", 3);
     assert_eq!(rows.height(), 3);
-    assert_eq!(text_of(&rows, "step_to"), ["Intake", "Review", "Pending"]);
+    assert_eq!(
+        string_values(&rows, "step_to"),
+        ["Intake", "Review", "Pending"]
+    );
 }
 
 #[test]
@@ -609,12 +610,12 @@ fn rows_of_the_pivot_collect_there_and_give_one_row_for_each_key() {
     let rows = rows_through("pivot", 100)
         .sort(["document_id"], SortMultipleOptions::default())
         .expect("sorted");
-    assert_eq!(text_of(&rows, "document_id"), ["A-1001", "A-1002"]);
-    assert_eq!(whole_numbers(&rows, "Intake"), [Some(0), Some(0)]);
-    assert_eq!(whole_numbers(&rows, "Review"), [Some(1), Some(2)]);
+    assert_eq!(string_values(&rows, "document_id"), ["A-1001", "A-1002"]);
+    assert_eq!(integers(&rows, "Intake"), [Some(0), Some(0)]);
+    assert_eq!(integers(&rows, "Review"), [Some(1), Some(2)]);
     // A-1002 never reached Pending.
-    assert_eq!(whole_numbers(&rows, "Pending"), [Some(2), None]);
-    assert_eq!(whole_numbers(&rows, "Complete"), [Some(2), Some(2)]);
+    assert_eq!(integers(&rows, "Pending"), [Some(2), None]);
+    assert_eq!(integers(&rows, "Complete"), [Some(2), Some(2)]);
 }
 
 #[test]

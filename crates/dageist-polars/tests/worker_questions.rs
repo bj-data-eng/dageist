@@ -14,9 +14,9 @@ use std::time::{Duration, Instant};
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::polars::{
-    DateParts, DurationUse, LocalPolarsQuestions, MomentDtype, PolarsEngine, PolarsQuestions,
-    QueryError, RangeBound, RangeCount, RangeError, RangeRequest, TemporalConstant, TemporalRange,
-    TimeParts,
+    DateParts, DurationUse, LocalPolarsQuestions, PolarsEngine, PolarsQuestions, QueryError,
+    RangeBound, RangeCount, RangeError, RangeRequest, TemporalConstant, TemporalDtype,
+    TemporalRange, TimeParts,
 };
 use dageist_engine_contract::sample::{DOCUMENT_COLUMNS, documents_generated};
 use dageist_engine_contract::wire::{Capability, CompatibilityDigest, FrameKind, PROTOCOL_VERSION};
@@ -149,42 +149,43 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
         .expect("a verified Welcome from the native worker");
     let in_process = InProcessEngine::new();
 
-    let moment = |unit, zone: Option<&str>| MomentDtype::Datetime(unit, zone.map(str::to_owned));
+    let datetime =
+        |unit, zone: Option<&str>| TemporalDtype::Datetime(unit, zone.map(str::to_owned));
     let refused = [
         (
             "round microseconds by a nanosecond",
             "1ns",
-            moment(TimeUnit::Microseconds, None),
+            datetime(TimeUnit::Microseconds, None),
             "us",
         ),
         (
             "round UTC microseconds by 999 nanoseconds",
             "999ns",
-            moment(TimeUnit::Microseconds, Some("UTC")),
+            datetime(TimeUnit::Microseconds, Some("UTC")),
             "us",
         ),
         (
             "round milliseconds by 999 microseconds",
             "999us",
-            moment(TimeUnit::Milliseconds, None),
+            datetime(TimeUnit::Milliseconds, None),
             "ms",
         ),
         (
             "round UTC milliseconds by a microsecond and a nanosecond",
             "1us1ns",
-            moment(TimeUnit::Milliseconds, Some("UTC")),
+            datetime(TimeUnit::Milliseconds, Some("UTC")),
             "ms",
         ),
         (
             "round nanoseconds by a length of nothing",
             "0d",
-            moment(TimeUnit::Nanoseconds, None),
+            datetime(TimeUnit::Nanoseconds, None),
             "ns",
         ),
         (
             "round an unknown moment by a length of nothing",
             "0ns",
-            MomentDtype::Unknown,
+            TemporalDtype::Unknown,
             "ns",
         ),
     ];
@@ -209,7 +210,7 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
 
     // What Polars executes is still executed: a truncation by a nanosecond leaves a `Datetime` as
     // it is, and a round by a duration the time unit holds works.
-    let microseconds = moment(TimeUnit::Microseconds, None);
+    let microseconds = datetime(TimeUnit::Microseconds, None);
     agrees(
         "cut microseconds by a nanosecond",
         in_process.check_duration(&request, "1ns", DurationUse::Cut, &microseconds),
@@ -234,7 +235,7 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
 
 /// A `datetime_range` of literal bounds whose interval is the one given, from 1 January to 5
 /// January 2024.
-fn january_moments(interval: &str) -> RangeRequest {
+fn january_datetime_range(interval: &str) -> RangeRequest {
     let literal = |value: i64| {
         Box::new(TemporalConstant::Literal {
             value: LiteralValue::Integer(value),
@@ -242,7 +243,7 @@ fn january_moments(interval: &str) -> RangeRequest {
             allow_object: false,
         })
     };
-    let moment = |day: i64| {
+    let datetime = |day: i64| {
         RangeBound::Constant(Box::new(TemporalConstant::Datetime {
             date: DateParts {
                 year: literal(2024),
@@ -257,8 +258,8 @@ fn january_moments(interval: &str) -> RangeRequest {
     };
     RangeRequest::Datetime {
         range: TemporalRange {
-            start: moment(1),
-            end: moment(5),
+            start: datetime(1),
+            end: datetime(5),
             interval: Some(interval.to_owned()),
             closed: None,
             eager: false,
@@ -281,7 +282,7 @@ fn native_worker_refuses_a_range_interval_polars_panics_on_and_keeps_answering()
     let in_process = InProcessEngine::new();
 
     for interval in ["99999999999y", "9223372036854775808ns", "106752d", "15250w"] {
-        let asked = january_moments(interval);
+        let asked = january_datetime_range(interval);
         let over_the_pipe = worker.range_count(&request, &asked);
         let again = worker
             .readiness(&request)
@@ -303,7 +304,7 @@ fn native_worker_refuses_a_range_interval_polars_panics_on_and_keeps_answering()
     }
 
     // What Polars counts is still counted.
-    let week = january_moments("1d");
+    let week = january_datetime_range("1d");
     agrees(
         "a range of days after the refusals",
         in_process.range_count(&request, &week),
@@ -317,7 +318,7 @@ fn native_worker_refuses_a_range_interval_polars_panics_on_and_keeps_answering()
 }
 
 /// A range of days whose bounds are both the literal `Datetime`, in nanoseconds.
-fn nanosecond_moment_range(parts: [LiteralValue; 7]) -> RangeRequest {
+fn nanosecond_datetime_range(parts: [LiteralValue; 7]) -> RangeRequest {
     let literal = |value: LiteralValue| {
         Box::new(TemporalConstant::Literal {
             value,
@@ -325,7 +326,7 @@ fn nanosecond_moment_range(parts: [LiteralValue; 7]) -> RangeRequest {
             allow_object: false,
         })
     };
-    let moment = || {
+    let datetime = || {
         RangeBound::Constant(Box::new(TemporalConstant::Datetime {
             date: DateParts {
                 year: literal(parts[0].clone()),
@@ -345,8 +346,8 @@ fn nanosecond_moment_range(parts: [LiteralValue; 7]) -> RangeRequest {
     };
     RangeRequest::Datetime {
         range: TemporalRange {
-            start: moment(),
-            end: moment(),
+            start: datetime(),
+            end: datetime(),
             interval: Some("1d".to_owned()),
             closed: None,
             eager: false,
@@ -360,7 +361,7 @@ fn nanosecond_moment_range(parts: [LiteralValue; 7]) -> RangeRequest {
 /// panic, in every build, which the worker refuses before it asks.
 #[test]
 fn native_worker_refuses_a_datetime_out_of_range_for_nanoseconds_and_keeps_answering() {
-    let spill = SpillRoot::new("panicking-moments");
+    let spill = SpillRoot::new("panicking-datetimes");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
     let ready = worker
@@ -394,7 +395,7 @@ fn native_worker_refuses_a_datetime_out_of_range_for_nanoseconds_and_keeps_answe
         ),
     ];
     for (probe, parts) in beyond {
-        let asked = nanosecond_moment_range(parts.map(LiteralValue::Integer));
+        let asked = nanosecond_datetime_range(parts.map(LiteralValue::Integer));
         let over_the_pipe = worker.range_count(&request, &asked);
         let again = worker
             .readiness(&request)
@@ -405,7 +406,7 @@ fn native_worker_refuses_a_datetime_out_of_range_for_nanoseconds_and_keeps_answe
             in_process.range_count(&request, &asked),
             over_the_pipe,
         );
-        let RangeError::NanosecondMoment(words) = error else {
+        let RangeError::NanosecondDatetime(words) = error else {
             panic!("{probe}: a refusal of the rule of nanosecond moments, not {error:?}");
         };
         assert!(
@@ -430,7 +431,7 @@ fn native_worker_refuses_a_datetime_out_of_range_for_nanoseconds_and_keeps_answe
             [1970, 1, 1, 0, 0, 59, 1_000_000],
         ),
     ] {
-        let held = nanosecond_moment_range(parts.map(LiteralValue::Integer));
+        let held = nanosecond_datetime_range(parts.map(LiteralValue::Integer));
         agrees(
             probe,
             in_process.range_count(&request, &held),
@@ -448,7 +449,7 @@ fn native_worker_refuses_a_datetime_out_of_range_for_nanoseconds_and_keeps_answe
 /// is a string, which it casts, panics in nanoseconds as an integer does.
 #[test]
 fn native_worker_refuses_a_nanosecond_datetime_of_a_float_or_a_string_and_keeps_answering() {
-    let spill = SpillRoot::new("panicking-fractions");
+    let spill = SpillRoot::new("panicking-floats");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
     let ready = worker
@@ -477,7 +478,7 @@ fn native_worker_refuses_a_nanosecond_datetime_of_a_float_or_a_string_and_keeps_
         ),
         ("the year \"1500\"", LiteralValue::String("1500".to_owned())),
     ] {
-        let asked = nanosecond_moment_range(parts(year));
+        let asked = nanosecond_datetime_range(parts(year));
         let over_the_pipe = worker.range_count(&request, &asked);
         let again = worker
             .readiness(&request)
@@ -489,7 +490,7 @@ fn native_worker_refuses_a_nanosecond_datetime_of_a_float_or_a_string_and_keeps_
             over_the_pipe,
         );
         assert!(
-            matches!(error, RangeError::NanosecondMoment(_)),
+            matches!(error, RangeError::NanosecondDatetime(_)),
             "{probe}: {error:?}"
         );
     }
@@ -518,7 +519,7 @@ fn native_worker_refuses_a_calendar_range_polars_panics_on_and_keeps_answering()
             allow_object: false,
         })
     };
-    let moment = |year: i64| {
+    let datetime = |year: i64| {
         RangeBound::Constant(Box::new(TemporalConstant::Datetime {
             date: DateParts {
                 year: literal(year),
@@ -553,8 +554,8 @@ fn native_worker_refuses_a_calendar_range_polars_panics_on_and_keeps_answering()
         (
             "five centuries by the month, in nanoseconds",
             counted_in(
-                moment(1700),
-                moment(2200),
+                datetime(1700),
+                datetime(2200),
                 "1mo",
                 Some(TimeUnit::Nanoseconds),
             ),
@@ -562,7 +563,7 @@ fn native_worker_refuses_a_calendar_range_polars_panics_on_and_keeps_answering()
         ),
         (
             "half a million years by the year, in microseconds",
-            counted_in(moment(-262_000), moment(262_000), "1y", None),
+            counted_in(datetime(-262_000), datetime(262_000), "1y", None),
             "wider than an i64",
         ),
         (
@@ -594,8 +595,8 @@ fn native_worker_refuses_a_calendar_range_polars_panics_on_and_keeps_answering()
     }
     // A range a century wide by the month is counted, in nanoseconds too.
     let century = counted_in(
-        moment(1700),
-        moment(1800),
+        datetime(1700),
+        datetime(1800),
         "1mo",
         Some(TimeUnit::Nanoseconds),
     );
@@ -627,7 +628,7 @@ fn zoned_range(
             allow_object: false,
         })
     };
-    let moment = |parts: [i64; 5]| {
+    let datetime = |parts: [i64; 5]| {
         RangeBound::Constant(Box::new(TemporalConstant::Datetime {
             date: DateParts {
                 year: literal(parts[0]),
@@ -646,8 +647,8 @@ fn zoned_range(
     };
     RangeRequest::Datetime {
         range: TemporalRange {
-            start: moment(bounds.0),
-            end: moment(bounds.1),
+            start: datetime(bounds.0),
+            end: datetime(bounds.1),
             interval: Some(interval.to_owned()),
             closed: None,
             eager: false,
@@ -2365,13 +2366,13 @@ fn streamed_literal(
     for (&marker, chunk) in markers.iter().zip(bytes.as_chunks_mut::<MIB>().0) {
         chunk.fill(marker);
     }
-    let text = String::from_utf8(bytes).expect("the stream fixture is ASCII");
+    let string = String::from_utf8(bytes).expect("the stream fixture is ASCII");
     // Both wire string values carry the full text in JSON. The ASCII contents alone exceed
     // the ordinary control-frame limit, even before adding the request or reply fields.
     let control_limit = FrameKind::Control.payload_limit();
-    assert!(text.len() > control_limit);
+    assert!(string.len() > control_limit);
 
-    let literal = LiteralValue::String(text);
+    let literal = LiteralValue::String(string);
     let target = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate)
         .expect("an authored string dtype");
     let expected = local
@@ -2459,7 +2460,7 @@ fn durations_and_ranges(
     worker: &dyn PolarsQuestions,
     request: &RequestContext,
 ) {
-    let utc = MomentDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".to_owned()));
+    let utc = TemporalDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".to_owned()));
     let interval = "2d12h";
     agrees(
         "cut UTC by days and hours",
@@ -2467,7 +2468,7 @@ fn durations_and_ranges(
         worker.check_duration(request, interval, DurationUse::Cut, &utc),
         (),
     );
-    let day = MomentDtype::Date;
+    let day = TemporalDtype::Date;
     let error = agrees_on_refusal(
         "cut a date by days and hours",
         local.check_duration(request, interval, DurationUse::Cut, &day),
@@ -2855,7 +2856,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                 Given::new("on", Value::Many(vec![col("key", Vec::new())])),
                 Given::new("how", Value::Choice("left".to_owned())),
                 Given::new("maintain_order", Value::Choice("left".to_owned())),
-                Given::new("coalesce", Value::Flag(Some(true))),
+                Given::new("coalesce", Value::Boolean(Some(true))),
             ],
         ),
     ];

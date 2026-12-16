@@ -3,11 +3,11 @@
 use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::datetimes::time_unit;
-use super::reading::{optional_dtype, refused, required_columns, whole};
+use super::reading::{integer, optional_dtype, refused, required_columns};
 use crate::polars_types::python_dtype_name;
 use dageist_catalog::KindName;
 use dageist_catalog::choices::{AMBIGUOUS, CLOSED, EPOCH_UNIT, TIME_UNIT};
-use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
+use dageist_catalog::datetime::{Part as DatetimePart, Parts as DatetimeParts, nanosecond_refusal};
 use polars::chunked_array::temporal::string::StringMethods;
 use polars::lazy::dsl::{date_range, time_range};
 use polars::prelude::{
@@ -43,14 +43,14 @@ pub(super) fn untyped_literal(
         Argument::Integer(value) => Ok(lit(*value)),
         Argument::Float(value) => Ok(lit(*value)),
         Argument::String(value) => Ok(lit(value.as_str())),
-        Argument::Flag(Some(value)) => Ok(lit(*value)),
-        Argument::Flag(None) => Ok(lit(NULL)),
+        Argument::Boolean(Some(value)) => Ok(lit(*value)),
+        Argument::Boolean(None) => Ok(lit(NULL)),
         other => Err(Arguments::wrong(parameter, KindName::Literal.name(), other)),
     }
 }
 
 pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
-    if arguments.flag("allow_object", false)? {
+    if arguments.boolean("allow_object", false)? {
         return Err(refused(
             "`allow_object=True` lets Python Polars make an `Object` literal of a Python object, which a step document cannot hold; set `allow_object=False`",
         ));
@@ -79,8 +79,8 @@ fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
         Argument::Integer(value) => Ok(AnyValue::Int64(*value)),
         Argument::Float(value) => Ok(AnyValue::Float64(*value)),
         Argument::String(value) => Ok(AnyValue::StringOwned(value.as_str().into())),
-        Argument::Flag(Some(value)) => Ok(AnyValue::Boolean(*value)),
-        Argument::Flag(None) => Ok(AnyValue::Null),
+        Argument::Boolean(Some(value)) => Ok(AnyValue::Boolean(*value)),
+        Argument::Boolean(None) => Ok(AnyValue::Null),
         other => Err(Arguments::wrong("value", KindName::Literal.name(), other)),
     }
 }
@@ -89,7 +89,7 @@ fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
 /// and whether one is null. An integer, a float and a Boolean are neither.
 #[derive(Debug, Clone, Copy, Default)]
 struct Kinds {
-    text: bool,
+    string: bool,
     null: bool,
 }
 
@@ -99,7 +99,7 @@ impl Kinds {
         for value in values {
             match value {
                 AnyValue::Int64(_) | AnyValue::Float64(_) | AnyValue::Boolean(_) => {}
-                AnyValue::StringOwned(_) => kinds.text = true,
+                AnyValue::StringOwned(_) => kinds.string = true,
                 _ => kinds.null = true,
             }
         }
@@ -201,8 +201,8 @@ pub(crate) fn typed_literal(value: &Argument, dtype: &DataType) -> Result<Scalar
         Argument::Integer(value) => Series::new(name, [*value]),
         Argument::Float(value) => Series::new(name, [*value]),
         Argument::String(value) => Series::new(name, [value.as_str()]),
-        Argument::Flag(Some(value)) => Series::new(name, [*value]),
-        Argument::Flag(None) => Series::new_null(name, 1),
+        Argument::Boolean(Some(value)) => Series::new(name, [*value]),
+        Argument::Boolean(None) => Series::new_null(name, 1),
         other => return Err(Arguments::wrong("value", KindName::Literal.name(), other)),
     }
     .strict_cast(dtype)
@@ -267,35 +267,35 @@ pub(super) fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError>
     // panics on it, in every build, at execution: it is refused here, and so is a component that
     // is not a literal.
     if parts.time_unit == TimeUnit::Nanoseconds
-        && let Some(refusal) = nanosecond_refusal(&moment_parts(&parts))
+        && let Some(refusal) = nanosecond_refusal(&datetime_parts(&parts))
     {
-        return Err(BuildError::NanosecondMoment(refusal));
+        return Err(BuildError::NanosecondDatetime(refusal));
     }
     Ok(datetime(parts))
 }
 
 /// The components of a `Datetime`, as they are written: a numeric literal, or an expression.
-fn moment_parts(args: &DatetimeArgs) -> MomentParts {
-    MomentParts {
-        year: moment_part(&args.year),
-        month: moment_part(&args.month),
-        day: moment_part(&args.day),
-        hour: moment_part(&args.hour),
-        minute: moment_part(&args.minute),
-        second: moment_part(&args.second),
-        microsecond: moment_part(&args.microsecond),
+fn datetime_parts(args: &DatetimeArgs) -> DatetimeParts {
+    DatetimeParts {
+        year: datetime_part(&args.year),
+        month: datetime_part(&args.month),
+        day: datetime_part(&args.day),
+        hour: datetime_part(&args.hour),
+        minute: datetime_part(&args.minute),
+        second: datetime_part(&args.second),
+        microsecond: datetime_part(&args.microsecond),
     }
 }
 
 /// A component of a `Datetime`: an integer or a float literal, or an expression whose values the
 /// rows decide.
-fn moment_part(expression: &Expr) -> MomentPart {
+fn datetime_part(expression: &Expr) -> DatetimePart {
     let Expr::Literal(value) = expression else {
-        return MomentPart::Rows;
+        return DatetimePart::Rows;
     };
     match value.to_any_value() {
-        Some(AnyValue::Float32(number)) => MomentPart::Fraction(f64::from(number)),
-        Some(AnyValue::Float64(number)) => MomentPart::Fraction(number),
+        Some(AnyValue::Float32(number)) => DatetimePart::Float(f64::from(number)),
+        Some(AnyValue::Float64(number)) => DatetimePart::Float(number),
         Some(
             number @ (AnyValue::Int8(_)
             | AnyValue::Int16(_)
@@ -307,8 +307,8 @@ fn moment_part(expression: &Expr) -> MomentPart {
             | AnyValue::UInt64(_)),
         ) => number
             .extract::<i64>()
-            .map_or(MomentPart::Fraction(f64::INFINITY), MomentPart::Whole),
-        _ => MomentPart::Rows,
+            .map_or(DatetimePart::Float(f64::INFINITY), DatetimePart::Integer),
+        _ => DatetimePart::Rows,
     }
 }
 
@@ -360,7 +360,7 @@ pub(super) fn polars_from_epoch(arguments: &Arguments) -> Result<Expr, BuildErro
 
 /// `eager` is Python's choice of a `Series` over an expression, which a step never makes.
 pub(in crate::catalog) fn lazily(arguments: &Arguments) -> Result<(), BuildError> {
-    if arguments.flag("eager", false)? {
+    if arguments.boolean("eager", false)? {
         return Err(refused(
             "`eager=True` makes a Python Polars `Series`, which a step cannot hold; set `eager=False`",
         ));
@@ -402,7 +402,7 @@ pub(super) fn polars_int_range(arguments: &Arguments) -> Result<Expr, BuildError
         None => (lit(0), start),
     };
     let dtype = optional_dtype(arguments, "dtype")?.unwrap_or(DataType::Int64);
-    Ok(int_range(start, end, whole(arguments, "step", 1)?, dtype))
+    Ok(int_range(start, end, integer(arguments, "step", 1)?, dtype))
 }
 
 /// `polars.date_range`: the dates from `start` to `end`, an interval apart.
@@ -522,23 +522,23 @@ fn list_elements(
                 .strict_cast(element)
         }
         DataType::Date | DataType::Datetime(..) | DataType::Time | DataType::Duration(_) => {
-            moment_elements(name, values, element, kinds)
+            temporal_elements(name, values, element, kinds)
         }
         DataType::Boolean | DataType::String => {
             Series::from_any_values_and_dtype(name, values, element, true)
         }
         _ => {
-            let whole: Vec<AnyValue<'static>> = values.iter().map(as_whole).collect();
-            Series::from_any_values_and_dtype(name, &whole, element, true)
+            let integer: Vec<AnyValue<'static>> = values.iter().map(as_integer).collect();
+            Series::from_any_values_and_dtype(name, &integer, element, true)
         }
     }
 }
 
 /// A Boolean as the integer it counts as, which Python's constructor reads it as where the
 /// inner dtype is numeric.
-fn as_whole(value: &AnyValue<'static>) -> AnyValue<'static> {
+fn as_integer(value: &AnyValue<'static>) -> AnyValue<'static> {
     match value {
-        AnyValue::Boolean(flag) => AnyValue::Int64(i64::from(*flag)),
+        AnyValue::Boolean(boolean) => AnyValue::Int64(i64::from(*boolean)),
         other => other.clone(),
     }
 }
@@ -546,7 +546,7 @@ fn as_whole(value: &AnyValue<'static>) -> AnyValue<'static> {
 /// An integer or a Boolean as the float it counts as, where the elements are read as floats.
 fn as_float(value: &AnyValue<'static>) -> AnyValue<'static> {
     match value {
-        AnyValue::Boolean(flag) => AnyValue::Float64(f64::from(u8::from(*flag))),
+        AnyValue::Boolean(boolean) => AnyValue::Float64(f64::from(u8::from(*boolean))),
         #[allow(clippy::cast_precision_loss)]
         AnyValue::Int64(number) => AnyValue::Float64(*number as f64),
         other => other.clone(),
@@ -556,14 +556,14 @@ fn as_float(value: &AnyValue<'static>) -> AnyValue<'static> {
 /// The elements of a list read as `Date`, `Datetime`, `Time` or `Duration` values: a string is the
 /// one it names, and an integer or a Boolean is the number of days, of the time unit or of
 /// nanoseconds it counts, which Polars casts an integer to.
-fn moment_elements(
+fn temporal_elements(
     name: PlSmallStr,
     values: &[AnyValue<'static>],
     element: &DataType,
     kinds: Kinds,
 ) -> PolarsResult<Series> {
-    if !kinds.text {
-        let numbers: Vec<AnyValue<'static>> = values.iter().map(as_whole).collect();
+    if !kinds.string {
+        let numbers: Vec<AnyValue<'static>> = values.iter().map(as_integer).collect();
         return Series::from_any_values_and_dtype(name, &numbers, &DataType::Int64, true)?
             .strict_cast(element);
     }

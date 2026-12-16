@@ -10,7 +10,7 @@ use polars::prelude::{
 
 use crate::catalog::{self, Argument, Build, time_of_day};
 use crate::polars_types::try_to_polars_dtype;
-use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
+use dageist_catalog::datetime::{Part as DatetimePart, Parts as DatetimeParts, nanosecond_refusal};
 use dageist_engine_contract::{Dtype, LiteralValue, TimeUnit};
 
 use super::literal::literal_argument;
@@ -30,7 +30,7 @@ pub fn range_count(request: &RangeRequest) -> Result<RangeCount, RangeError> {
             end,
             step,
             dtype,
-        } => whole_numbers(
+        } => integers(
             start,
             end,
             step.unwrap_or(1),
@@ -38,18 +38,18 @@ pub fn range_count(request: &RangeRequest) -> Result<RangeCount, RangeError> {
         ),
         RangeRequest::LinearSpace { samples } => times(samples, RangeError::NegativeSamples),
         RangeRequest::Repeat { count } => times(count, RangeError::NegativeRepeats),
-        RangeRequest::Date(range) => moments(TemporalKind::Date, range, None, None),
+        RangeRequest::Date(range) => temporal_range_count(TemporalKind::Date, range, None, None),
         RangeRequest::Datetime {
             range,
             time_unit,
             time_zone,
-        } => moments(
+        } => temporal_range_count(
             TemporalKind::Datetime,
             range,
             *time_unit,
             time_zone.as_deref(),
         ),
-        RangeRequest::Time(range) => moments(TemporalKind::Time, range, None, None),
+        RangeRequest::Time(range) => temporal_range_count(TemporalKind::Time, range, None, None),
     }
 }
 
@@ -88,7 +88,7 @@ fn limits_of(dtype: &Dtype) -> Option<(i128, i128)> {
     })
 }
 
-fn whole_numbers(
+fn integers(
     start: &RangeBound<i64>,
     end: &RangeBound<i64>,
     step: i64,
@@ -164,7 +164,7 @@ fn build_constant(constant: &TemporalConstant) -> Option<Expr> {
                 given.push(("dtype", Argument::Dtype(try_to_polars_dtype(dtype).ok()?)));
             }
             if *allow_object {
-                given.push(("allow_object", Argument::Flag(Some(true))));
+                given.push(("allow_object", Argument::Boolean(Some(true))));
             }
             "polars.lit"
         }
@@ -265,7 +265,7 @@ impl TemporalKind {
     }
 }
 
-fn moments(
+fn temporal_range_count(
     kind: TemporalKind,
     request: &TemporalRange,
     time_unit: Option<TimeUnit>,
@@ -284,9 +284,9 @@ fn moments(
     }
     for bound in [&request.start, &request.end] {
         if let RangeBound::Constant(constant) = bound
-            && let Some(refusal) = moment_beyond_nanoseconds(constant)
+            && let Some(refusal) = datetime_beyond_nanoseconds(constant)
         {
-            return Err(RangeError::NanosecondMoment(refusal));
+            return Err(RangeError::NanosecondDatetime(refusal));
         }
     }
     let interval = Duration::try_parse(text)
@@ -348,7 +348,7 @@ fn moments(
     }
     datetime_arguments(time_unit, time_zone, &mut given);
     if request.eager {
-        given.push(("eager", Argument::Flag(Some(true))));
+        given.push(("eager", Argument::Boolean(Some(true))));
     }
     let Some(range) = built(kind.id(), given) else {
         return Ok(RangeCount::Unknown);
@@ -410,7 +410,7 @@ fn moments(
 
 /// The words that refuse a literal `Datetime` in nanoseconds that is out of range for nanoseconds
 /// or has a component that is not a literal, which Polars panics on at execution.
-fn moment_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
+fn datetime_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
     let TemporalConstant::Datetime {
         date,
         time,
@@ -425,17 +425,18 @@ fn moment_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
             value: LiteralValue::Integer(number),
             dtype: None,
             ..
-        } => MomentPart::Whole(*number),
+        } => DatetimePart::Integer(*number),
         TemporalConstant::Literal {
             value: LiteralValue::Float(number),
             dtype: None,
             ..
-        } => MomentPart::Fraction(number.get()),
-        _ => MomentPart::Rows,
+        } => DatetimePart::Float(number.get()),
+        _ => DatetimePart::Rows,
     };
-    let clock =
-        |held: &Option<Box<TemporalConstant>>| held.as_deref().map_or(MomentPart::Whole(0), part);
-    nanosecond_refusal(&MomentParts {
+    let clock = |held: &Option<Box<TemporalConstant>>| {
+        held.as_deref().map_or(DatetimePart::Integer(0), part)
+    };
+    nanosecond_refusal(&DatetimeParts {
         year: part(&date.year),
         month: part(&date.month),
         day: part(&date.day),
@@ -472,7 +473,7 @@ fn calendar_refusal(
     use polars::prelude::{DataType, TimeZone};
     // Bounds that are cast to a time zone other than UTC are read through chrono, whatever the
     // interval is, and Polars `expect`s each of them to be a datetime chrono represents.
-    let (calendar_first, calendar_last) = dageist_catalog::moment::calendar_bounds(1_000_000_000);
+    let (calendar_first, calendar_last) = dageist_catalog::datetime::calendar_bounds(1_000_000_000);
     if range.time_zone.is_some_and(|zone| zone != "UTC")
         && [first, last]
             .iter()
@@ -554,7 +555,7 @@ fn calendar_refusal(
     let held = i128::from(i64::MIN)..=i128::from(i64::MAX);
     let (start, end) = (first.div_euclid(tick), last.div_euclid(tick));
     let (chrono_first, chrono_last) =
-        dageist_catalog::moment::calendar_bounds(1_000_000_000 / tick);
+        dageist_catalog::datetime::calendar_bounds(1_000_000_000 / tick);
     let from_dates = |at: usize| matches!(range.bounds[at], Some(DataType::Date));
     // A date is cast to microseconds without a check, which wraps; another `Datetime`, which a
     // cast that does not fit refuses itself, is Polars' to refuse.
@@ -623,11 +624,11 @@ enum Bound {
 
 fn bound_of(value: &AnyValue<'_>) -> Bound {
     const DAY: i128 = 86_400_000_000_000;
-    let whole = |count: i128| Bound::At(count);
+    let integer = |count: i128| Bound::At(count);
     match value {
         AnyValue::Null => Bound::Null,
-        AnyValue::Date(days) => whole(i128::from(*days) * DAY),
-        AnyValue::Datetime(count, unit, _) | AnyValue::DatetimeOwned(count, unit, _) => whole(
+        AnyValue::Date(days) => integer(i128::from(*days) * DAY),
+        AnyValue::Datetime(count, unit, _) | AnyValue::DatetimeOwned(count, unit, _) => integer(
             i128::from(*count)
                 * match unit {
                     NativeTimeUnit::Nanoseconds => 1,
@@ -635,21 +636,21 @@ fn bound_of(value: &AnyValue<'_>) -> Bound {
                     NativeTimeUnit::Milliseconds => 1_000_000,
                 },
         ),
-        AnyValue::Time(count) | AnyValue::Int64(count) => whole(i128::from(*count)),
-        AnyValue::Int8(count) => whole(i128::from(*count)),
-        AnyValue::Int16(count) => whole(i128::from(*count)),
-        AnyValue::Int32(count) => whole(i128::from(*count)),
-        AnyValue::Int128(count) => whole(*count),
-        AnyValue::UInt8(count) => whole(i128::from(*count)),
-        AnyValue::UInt16(count) => whole(i128::from(*count)),
-        AnyValue::UInt32(count) => whole(i128::from(*count)),
-        AnyValue::UInt64(count) => whole(i128::from(*count)),
-        AnyValue::UInt128(count) => i128::try_from(*count).map_or(Bound::Unread, whole),
+        AnyValue::Time(count) | AnyValue::Int64(count) => integer(i128::from(*count)),
+        AnyValue::Int8(count) => integer(i128::from(*count)),
+        AnyValue::Int16(count) => integer(i128::from(*count)),
+        AnyValue::Int32(count) => integer(i128::from(*count)),
+        AnyValue::Int128(count) => integer(*count),
+        AnyValue::UInt8(count) => integer(i128::from(*count)),
+        AnyValue::UInt16(count) => integer(i128::from(*count)),
+        AnyValue::UInt32(count) => integer(i128::from(*count)),
+        AnyValue::UInt64(count) => integer(i128::from(*count)),
+        AnyValue::UInt128(count) => i128::try_from(*count).map_or(Bound::Unread, integer),
         // A finite float is truncated to the nanoseconds it counts, as far as an `i128` holds.
         #[allow(clippy::cast_possible_truncation)]
-        AnyValue::Float64(number) if number.is_finite() => whole(*number as i128),
+        AnyValue::Float64(number) if number.is_finite() => integer(*number as i128),
         #[allow(clippy::cast_possible_truncation)]
-        AnyValue::Float32(number) if number.is_finite() => whole(*number as i128),
+        AnyValue::Float32(number) if number.is_finite() => integer(*number as i128),
         _ => Bound::Unread,
     }
 }

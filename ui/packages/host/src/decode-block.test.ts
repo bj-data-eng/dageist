@@ -37,7 +37,7 @@ function frameOf(header: unknown, arrow: Uint8Array): ArrayBuffer {
  * An Arrow stream of the string columns `columns`. A column is a list of cells, `null` for a
  * missing one.
  */
-function textStream(columns: Record<string, Array<string | null>>): Uint8Array {
+function stringStream(columns: Record<string, Array<string | null>>): Uint8Array {
   const types = Object.fromEntries(Object.keys(columns).map((name) => [name, utf8()]));
   return streamOf(tableFromArrays(columns, { types }));
 }
@@ -118,7 +118,7 @@ describe('a block of every column', () => {
   it('holds the columns as the stream has them, a missing cell as null', () => {
     const frame = frameOf(
       { numbers: ['1', '2'], report: 'a report' },
-      textStream({ b: ['x', null], a: ['y', 'z'] }),
+      stringStream({ b: ['x', null], a: ['y', 'z'] }),
     );
 
     expect(decodeBlock(frame, []).columns).toEqual([
@@ -134,7 +134,8 @@ describe('a block of every column', () => {
       '$.arrow.columns[0]',
     );
     expect(
-      refusal(frameOf({ numbers: ['1'], report: 'r' }, textStream({ a: ['x', 'y'] })), []).message,
+      refusal(frameOf({ numbers: ['1'], report: 'r' }, stringStream({ a: ['x', 'y'] })), [])
+        .message,
     ).toBe('$.arrow: has 2 rows, and the header numbers 1');
   });
 });
@@ -143,7 +144,7 @@ describe('a block with a missing cell', () => {
   it('holds null where a cell is missing, and the string of the others as it is', () => {
     const frame = frameOf(
       { numbers: ['1', '2', '3'], report: 'a report' },
-      textStream({ a: ['x', null, ''], b: [null, null, 'null'] }),
+      stringStream({ a: ['x', null, ''], b: [null, null, 'null'] }),
     );
 
     const block = decodeBlock(frame, ['a', 'b']);
@@ -155,7 +156,7 @@ describe('a block with a missing cell', () => {
   });
 
   it('is a block of no rows when the header has no numbers', () => {
-    const frame = frameOf({ numbers: [], report: '0 rows × 1 column' }, textStream({ a: [] }));
+    const frame = frameOf({ numbers: [], report: '0 rows × 1 column' }, stringStream({ a: [] }));
 
     expect(decodeBlock(frame, ['a'])).toEqual({
       numbers: [],
@@ -180,7 +181,7 @@ describe('a block of the wrong shape', () => {
   });
 
   it('is refused when its header is longer than the frame, as an Arrow stream alone is', () => {
-    const arrow = textStream({ a: ['x'] });
+    const arrow = stringStream({ a: ['x'] });
 
     expect(refusal(arrow.slice().buffer, ['a']).problem).toBe(
       'has a header of 4294967295 bytes, which is more than the ' +
@@ -189,7 +190,7 @@ describe('a block of the wrong shape', () => {
   });
 
   it('is refused when its header is not valid UTF-8 or not JSON', () => {
-    const arrow = textStream({ a: ['x'] });
+    const arrow = stringStream({ a: ['x'] });
 
     expect(refusal(frameOf(new Uint8Array([0xff, 0xfe]), arrow), ['a']).message).toMatch(
       /^\$\.header: is not valid UTF-8/u,
@@ -200,7 +201,7 @@ describe('a block of the wrong shape', () => {
   });
 
   it('is refused when its header lacks a field, has another, or holds the wrong kind', () => {
-    const arrow = textStream({ a: ['x'] });
+    const arrow = stringStream({ a: ['x'] });
 
     expect(refusal(frameOf({ numbers: ['1'] }, arrow), ['a']).message).toBe(
       '$.header: is missing the key "report"',
@@ -245,7 +246,7 @@ describe('a block of the wrong shape', () => {
   });
 
   it('is refused when it has other rows than the header has numbers', () => {
-    const arrow = textStream({ a: ['x', 'y'] });
+    const arrow = stringStream({ a: ['x', 'y'] });
 
     expect(refusal(frameOf(header, arrow), ['a']).message).toBe(
       '$.arrow: has 2 rows, and the header numbers 1',

@@ -212,7 +212,7 @@ pub enum RangeError {
     },
     /// A `Datetime` built with time unit `ns` that is out of range for it, or with a
     /// component that is not a literal: Polars unwraps its conversion and panics on it.
-    NanosecondMoment(String),
+    NanosecondDatetime(String),
     /// The diagnostic from the native dtype conversion or range probe.
     Polars(String),
 }
@@ -260,7 +260,7 @@ impl fmt::Display for RangeError {
                 "interval {interval} is too small for time unit {} and was rounded down to zero",
                 unit.to_ascii()
             ),
-            Self::NanosecondMoment(reason) | Self::Polars(reason) => formatter.write_str(reason),
+            Self::NanosecondDatetime(reason) | Self::Polars(reason) => formatter.write_str(reason),
         }
     }
 }

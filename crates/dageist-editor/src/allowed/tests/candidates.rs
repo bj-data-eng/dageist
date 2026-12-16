@@ -34,9 +34,9 @@ fn argument(id: &str, parameter: &'static str, receiver: Representative) -> Slot
 fn a_literal_fits_where_the_dtype_polars_gives_it_does() {
     // `dt.offset_by` takes a duration written as a string: a number is no duration.
     let by = argument("Expr.dt.offset_by", "by", Representative::Datetime);
-    let text = fit(&Candidate::Literal(Literal::String("1d".to_owned())), &by).expect("a class");
-    assert_eq!(text.dtype(), Representative::String);
-    assert!(text.verdict().is_allowed(), "{text:?}");
+    let string = fit(&Candidate::Literal(Literal::String("1d".to_owned())), &by).expect("a class");
+    assert_eq!(string.dtype(), Representative::String);
+    assert!(string.verdict().is_allowed(), "{string:?}");
     for number in [Literal::Integer(1), Literal::Float(1.5)] {
         let found = fit(&Candidate::Literal(number.clone()), &by).expect("a class");
         let refusal = found.verdict().refusal().expect("a number is no duration");
@@ -47,9 +47,9 @@ fn a_literal_fits_where_the_dtype_polars_gives_it_does() {
     }
     // `sub` takes a number after a float: 1.5 is a Float64, and a string is no number.
     let other = argument("Expr.sub", "other", Representative::Float64);
-    let fraction = fit(&Candidate::Literal(Literal::Float(1.5)), &other).expect("a class");
-    assert_eq!(fraction.dtype(), Representative::Float64);
-    assert!(fraction.verdict().is_allowed(), "{fraction:?}");
+    let float = fit(&Candidate::Literal(Literal::Float(1.5)), &other).expect("a class");
+    assert_eq!(float.dtype(), Representative::Float64);
+    assert!(float.verdict().is_allowed(), "{float:?}");
     assert!(
         !fit(&Candidate::Literal(Literal::String("x".to_owned())), &other)
             .expect("a class")
@@ -90,9 +90,10 @@ fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_stands_in()
         refusal.source(),
         RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
     );
-    let flag = fit(&Candidate::Field(Representative::Boolean), &filter).expect("a class");
+    let boolean = fit(&Candidate::Field(Representative::Boolean), &filter).expect("a class");
     assert!(
-        flag.verdict()
+        boolean
+            .verdict()
             .allowance()
             .expect("it may stand")
             .can_end()
@@ -168,8 +169,8 @@ fn the_options_of_an_entry_come_with_their_default_and_the_words_it_may_be_set_t
     let over = option_offers(entry("Expr.over"), &[]);
     let names: Vec<&str> = over.iter().map(|option| option.parameter()).collect();
     assert_eq!(names, ["descending", "nulls_last", "mapping_strategy"]);
-    let flag = &over[0];
-    assert_eq!(flag.default_word(), Some("false"));
+    let boolean = &over[0];
+    assert_eq!(boolean.default_word(), Some("false"));
     let words = |option: &crate::allowed::OptionOffer| -> Vec<String> {
         option
             .words()
@@ -177,7 +178,7 @@ fn the_options_of_an_entry_come_with_their_default_and_the_words_it_may_be_set_t
             .map(|word| word.word().to_owned())
             .collect()
     };
-    assert_eq!(words(flag), ["true", "false"]);
+    assert_eq!(words(boolean), ["true", "false"]);
     let strategy = &over[2];
     assert_eq!(strategy.default_word(), Some("group_to_rows"));
     assert_eq!(words(strategy), ["group_to_rows", "join", "explode"]);
@@ -198,7 +199,7 @@ fn a_boolean_without_effect_on_a_pattern_literal_is_in_the_signature_and_is_not_
         entry(id)
             .parameters()
             .iter()
-            .filter(|parameter| parameter.kind() == Kind::Flag)
+            .filter(|parameter| parameter.kind() == Kind::Boolean)
             .map(|parameter| parameter.name())
             .collect()
     };
@@ -399,9 +400,9 @@ fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() 
     // refusal to stand.
     let place = OfferPlace::new(select(), after(Representative::Float64));
     let as_argument = ArgumentSlot::new(entry("Expr.sub"), "other", place);
-    let text = Candidate::Literal(Literal::String("x".to_owned()));
+    let string = Candidate::Literal(Literal::String("x".to_owned()));
     let by_argument = Slot::new(Some(select()), Some(as_argument)).expect("a slot");
-    let found = fit(&text, &by_argument).expect("a class");
+    let found = fit(&string, &by_argument).expect("a class");
     assert!(found.verdict().refusal().is_some(), "{found:?}");
     // A function that refuses: `element` stands only in a pivot's aggregation, and Polars refuses a
     // column in it; an input there is refused by the function, whatever the argument says.
@@ -494,18 +495,18 @@ fn a_boolean_literal_has_the_class_boolean_and_a_list_has_the_class_python_types
     assert_eq!(found.dtype().name(), "List(Int64)");
     assert!(found.verdict().is_allowed(), "{found:?}");
     // A list is what `is_in` looks up, and the string it is not.
-    let text = fit(
+    let string = fit(
         &Candidate::Literal(Literal::String("[1, 2]".to_owned())),
         &other,
     )
     .expect("a class");
-    assert!(!text.verdict().is_allowed(), "{text:?}");
+    assert!(!string.verdict().is_allowed(), "{string:?}");
     // Python reads no one dtype in a list of integers and strings, so it has no class to judge.
     let mixed = Literal::List(vec![Literal::Integer(1), Literal::String("a".to_owned())]);
     assert!(fit(&Candidate::Literal(mixed), &other).is_none());
     // A Boolean literal is a `Boolean`, which `and_` takes after a Boolean.
     let and = argument("Expr.and_", "others", Representative::Boolean);
-    let flag = fit(&Candidate::Literal(Literal::Flag(true)), &and).expect("a class");
-    assert_eq!(flag.dtype(), Representative::Boolean);
-    assert!(flag.verdict().is_allowed(), "{flag:?}");
+    let boolean = fit(&Candidate::Literal(Literal::Boolean(true)), &and).expect("a class");
+    assert_eq!(boolean.dtype(), Representative::Boolean);
+    assert!(boolean.verdict().is_allowed(), "{boolean:?}");
 }

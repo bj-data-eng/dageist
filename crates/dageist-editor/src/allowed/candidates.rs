@@ -174,7 +174,7 @@ pub fn fit(
         let own_list = matches!(candidate, Candidate::Literal(Literal::List(items))
             if !items.is_empty() && items.iter().all(|item| matches!(item, Literal::Integer(_))))
             && argument.entry.parameters().iter().any(|known| {
-                known.name() == argument.parameter && known.takes_a_list_of_whole_numbers()
+                known.name() == argument.parameter && known.takes_a_list_of_integers()
             });
         let asked = if own_list {
             Representative::Int64
@@ -195,7 +195,8 @@ pub fn fit(
             }));
         };
         let counts = loose.is_some_and(|number| {
-            number.is_whole() && !is_refused_as_a_count(argument.entry, argument.parameter, number)
+            number.is_integer()
+                && !is_refused_as_a_count(argument.entry, argument.parameter, number)
         }) && is_count(argument.entry, argument.parameter);
         verdict = Some(Verdict::Allowed(
             if loose.is_none() || adapted.is_some() || counts {
@@ -329,7 +330,7 @@ pub fn default_argument(
     let literal = match parameter.default().value() {
         DefaultValue::Integer(value) => Literal::Integer(value),
         DefaultValue::Float(value) => Literal::Float(value),
-        DefaultValue::Text(value) => Literal::String(value),
+        DefaultValue::String(value) => Literal::String(value),
         _ => return Ok(None),
     };
     let Some(slot) = Slot::new(
@@ -449,7 +450,7 @@ pub fn option_offers(entry: &Entry, chosen: &[(&str, &str)]) -> Vec<OptionOffer>
         .filter(|parameter| parameter.offered())
         .filter_map(|parameter| {
             let words: Vec<String> = match parameter.kind() {
-                Kind::Flag => vec!["true".to_owned(), "false".to_owned()],
+                Kind::Boolean => vec!["true".to_owned(), "false".to_owned()],
                 Kind::Choice(choices) => choices.iter().map(|word| (*word).to_owned()).collect(),
                 _ => return None,
             };

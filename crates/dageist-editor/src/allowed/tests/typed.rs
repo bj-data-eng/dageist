@@ -24,7 +24,7 @@ fn readings(text: &str, typed: Typed) -> Vec<Result<(Literal, Option<&'static st
         .collect()
 }
 
-fn text(value: &str) -> Result<(Literal, Option<&'static str>), Unread> {
+fn string(value: &str) -> Result<(Literal, Option<&'static str>), Unread> {
     Ok((Literal::String(value.to_owned()), Some("String")))
 }
 
@@ -53,7 +53,7 @@ fn a_number_entered_for_an_expression_reads_as_the_document_writes_it_and_as_a_s
     ] {
         assert_eq!(
             readings(typed, Typed::Expression),
-            [number, text(typed)],
+            [number, string(typed)],
             "{typed}"
         );
     }
@@ -63,7 +63,7 @@ fn a_number_entered_for_an_expression_reads_as_the_document_writes_it_and_as_a_s
 fn white_space_around_a_number_is_not_part_of_it_and_the_string_is_kept_as_entered() {
     assert_eq!(
         readings(" 5\t", Typed::Expression),
-        [integer(5, "Int32"), text(" 5\t")]
+        [integer(5, "Int32"), string(" 5\t")]
     );
 }
 
@@ -77,7 +77,7 @@ fn what_json_does_not_write_as_a_number_is_only_a_string() {
     ] {
         assert_eq!(
             readings(typed, Typed::Expression),
-            [text(typed)],
+            [string(typed)],
             "{typed:?}"
         );
     }
@@ -124,23 +124,23 @@ fn an_empty_string_reads_as_no_value() {
 
 #[test]
 fn a_parameter_that_takes_an_integer_reads_one_and_says_why_it_is_not() {
-    let whole = Typed::Value(ValueType::Integer);
-    assert_eq!(readings("12", whole), [integer(12, "Int32")]);
+    let a_typed_integer = Typed::Value(ValueType::Integer);
+    assert_eq!(readings("12", a_typed_integer), [integer(12, "Int32")]);
     assert_eq!(
-        readings("-3000000000", whole),
+        readings("-3000000000", a_typed_integer),
         [integer(-3_000_000_000, "Int64")]
     );
     for (typed, why) in [
-        ("1.5", Unread::NotAWholeNumber),
-        ("1.0", Unread::NotAWholeNumber),
-        ("1e3", Unread::NotAWholeNumber),
-        ("9007199254740992", Unread::TooLargeForAWholeNumber),
-        ("99999999999999999999", Unread::TooLargeForAWholeNumber),
+        ("1.5", Unread::NotAnInteger),
+        ("1.0", Unread::NotAnInteger),
+        ("1e3", Unread::NotAnInteger),
+        ("9007199254740992", Unread::AboveMaxSafeInteger),
+        ("99999999999999999999", Unread::AboveMaxSafeInteger),
         ("01", Unread::LeadingZero),
         ("abc", Unread::NotANumber),
         ("1e999", Unread::OutOfRange),
     ] {
-        assert_eq!(readings(typed, whole), [Err(why)], "{typed}");
+        assert_eq!(readings(typed, a_typed_integer), [Err(why)], "{typed}");
     }
 }
 
@@ -158,20 +158,23 @@ fn a_parameter_that_takes_a_float_reads_an_integer_as_one() {
 fn a_parameter_that_takes_a_number_or_a_string_reads_a_number_and_then_a_string() {
     assert_eq!(
         readings("7", Typed::Value(ValueType::Any)),
-        [integer(7, "Int32"), text("7")]
+        [integer(7, "Int32"), string("7")]
     );
     assert_eq!(
         readings("seven", Typed::Value(ValueType::Any)),
-        [text("seven")]
+        [string("seven")]
     );
 }
 
 #[test]
 fn a_parameter_that_takes_a_string_reads_it_as_it_is_even_if_it_is_a_number() {
-    assert_eq!(readings("7", Typed::Value(ValueType::String)), [text("7")]);
+    assert_eq!(
+        readings("7", Typed::Value(ValueType::String)),
+        [string("7")]
+    );
     assert_eq!(
         readings("  two words ", Typed::Value(ValueType::String)),
-        [text("  two words ")]
+        [string("  two words ")]
     );
 }
 
@@ -212,9 +215,9 @@ fn the_words_that_say_why_a_string_is_not_read_are_those_a_person_reads() {
             Unread::OutOfRange,
             "the literal is out of range for `Float64`",
         ),
-        (Unread::NotAWholeNumber, "not an integer"),
+        (Unread::NotAnInteger, "not an integer"),
         (
-            Unread::TooLargeForAWholeNumber,
+            Unread::AboveMaxSafeInteger,
             "the integer is too large to be held exactly; write it as a float",
         ),
         (Unread::NotADate("x".to_owned()), "x"),
@@ -230,7 +233,7 @@ fn the_smallest_and_largest_integers_an_i64_holds_are_read_without_overflowing()
     // 2^53 - 1 is the largest integer read as one, on either side of zero; the numbers
     // beyond it, up to and including the ends of an i64, read as the float nearest to them,
     // and a parameter that takes an integer refuses them.
-    let whole = Typed::Value(ValueType::Integer);
+    let a_typed_integer = Typed::Value(ValueType::Integer);
     for (typed, nearest) in [
         ("9007199254740991", None),
         ("-9007199254740991", None),
@@ -247,7 +250,7 @@ fn the_smallest_and_largest_integers_an_i64_holds_are_read_without_overflowing()
                     readings(typed, Typed::Expression)[0],
                     integer(value, "Int64")
                 );
-                assert_eq!(readings(typed, whole), [integer(value, "Int64")]);
+                assert_eq!(readings(typed, a_typed_integer), [integer(value, "Int64")]);
             }
             Some(value) => {
                 assert_eq!(
@@ -256,8 +259,8 @@ fn the_smallest_and_largest_integers_an_i64_holds_are_read_without_overflowing()
                     "{typed}"
                 );
                 assert_eq!(
-                    readings(typed, whole),
-                    [Err(Unread::TooLargeForAWholeNumber)],
+                    readings(typed, a_typed_integer),
+                    [Err(Unread::AboveMaxSafeInteger)],
                     "{typed}"
                 );
                 assert_eq!(
@@ -274,8 +277,8 @@ fn the_smallest_and_largest_integers_an_i64_holds_are_read_without_overflowing()
     );
 }
 
-fn flag(value: bool) -> Result<(Literal, Option<&'static str>), Unread> {
-    Ok((Literal::Flag(value), Some("Boolean")))
+fn boolean(value: bool) -> Result<(Literal, Option<&'static str>), Unread> {
+    Ok((Literal::Boolean(value), Some("Boolean")))
 }
 
 fn list(
@@ -290,17 +293,17 @@ fn a_boolean_entered_as_python_writes_it_reads_as_a_boolean_and_as_a_string() {
     for (typed, value) in [("True", true), ("False", false), (" True\t", true)] {
         assert_eq!(
             readings(typed, Typed::Expression),
-            [flag(value), text(typed)],
+            [boolean(value), string(typed)],
             "{typed:?}"
         );
         assert_eq!(
             readings(typed, Typed::Value(ValueType::Any)),
-            [flag(value), text(typed)],
+            [boolean(value), string(typed)],
             "{typed:?}"
         );
         assert_eq!(
             readings(typed, Typed::Value(ValueType::AnyOrList)),
-            [flag(value), text(typed)],
+            [boolean(value), string(typed)],
             "{typed:?}"
         );
     }
@@ -320,7 +323,7 @@ fn a_word_that_python_does_not_write_as_a_boolean_is_only_a_string() {
     ] {
         assert_eq!(
             readings(typed, Typed::Expression),
-            [text(typed)],
+            [string(typed)],
             "{typed:?}"
         );
     }
@@ -334,7 +337,7 @@ fn a_parameter_that_takes_one_type_of_value_reads_no_boolean() {
     );
     assert_eq!(
         readings("True", Typed::Value(ValueType::String)),
-        [text("True")]
+        [string("True")]
     );
 }
 
@@ -359,7 +362,7 @@ fn a_list_of_numbers_strings_and_booleans_reads_as_the_list_python_makes_of_them
                 ],
                 "List(Int64)"
             ),
-            text("[1, 2, 3]")
+            string("[1, 2, 3]")
         ]
     );
     assert_eq!(
@@ -372,7 +375,7 @@ fn a_list_of_numbers_strings_and_booleans_reads_as_the_list_python_makes_of_them
     );
     assert_eq!(
         items("[True, False,]"),
-        [Literal::Flag(true), Literal::Flag(false)]
+        [Literal::Boolean(true), Literal::Boolean(false)]
     );
     assert_eq!(
         items("[2.5, 1, -3e2]"),
@@ -412,7 +415,7 @@ fn a_list_python_cannot_read_as_one_dtype_is_refused_with_its_words() {
             words.starts_with("unexpected value while building Series of type"),
             "{words}"
         );
-        assert_eq!(read, &text(typed), "{typed}");
+        assert_eq!(read, &string(typed), "{typed}");
     }
 }
 
@@ -439,7 +442,7 @@ fn what_is_in_square_brackets_but_no_list_of_numbers_strings_and_booleans_is_onl
         if typed == "[1] " {
             assert!(matches!(found[0], Ok((Literal::List(_), _))), "{typed}");
         } else {
-            assert_eq!(found, [text(typed)], "{typed:?}");
+            assert_eq!(found, [string(typed)], "{typed:?}");
         }
     }
 }
@@ -472,14 +475,14 @@ fn only_a_parameter_that_takes_a_list_reads_one() {
 
 #[test]
 fn a_boolean_and_a_list_are_shown_as_python_writes_them() {
-    assert_eq!(Literal::Flag(true).shown(), "True");
-    assert_eq!(Literal::Flag(false).shown(), "False");
+    assert_eq!(Literal::Boolean(true).shown(), "True");
+    assert_eq!(Literal::Boolean(false).shown(), "False");
     assert_eq!(
         Literal::List(vec![
             Literal::Integer(1),
             Literal::Float(2.0),
             Literal::String("a\"b".to_owned()),
-            Literal::Flag(true)
+            Literal::Boolean(true)
         ])
         .shown(),
         r#"[1, 2.0, "a\"b", True]"#
@@ -499,7 +502,10 @@ fn a_boolean_and_a_list_make_the_literal_a_document_holds_and_a_list_of_lists_is
         };
         call.argument("value").cloned()
     };
-    assert_eq!(held(&Literal::Flag(false)), Some(Value::Flag(Some(false))));
+    assert_eq!(
+        held(&Literal::Boolean(false)),
+        Some(Value::Boolean(Some(false)))
+    );
     assert_eq!(
         held(&Literal::List(vec![
             Literal::Integer(1),

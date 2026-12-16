@@ -187,7 +187,7 @@ export function chainBodyOf(expression: ExpressionView): ChainBody {
   const call = startCall(expression.start);
   if (call !== null && isElement(call)) return { body: 'element' };
   const typed = call === null ? null : typedOf(call);
-  if (typed !== null) return { body: 'typed', shown: typed.shown, text: typed.text };
+  if (typed !== null) return { body: 'typed', shown: typed.shown, isString: typed.isString };
   if (call !== null && fieldNameOf(call) === null) return { body: 'function' };
   return { body: 'start' };
 }

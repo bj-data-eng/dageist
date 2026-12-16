@@ -8,7 +8,9 @@ use dageist_engine_contract::TimeZonePolicy;
 use dageist_test_support::corpus::timing_steps;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, named, step, text, whole};
+use crate::support::{
+    call, chain, document, field, field_then, integer_literal, many, named, step, string_literal,
+};
 
 fn summary(step_json: Value) -> String {
     let document =
@@ -59,12 +61,22 @@ fn the_samples_steps_are_summarised_as_the_editor_summarises_them() {
 #[test]
 fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
     assert_eq!(
-        filter(vec![compare("Expr.eq", "owner", text("Company A"))]),
+        filter(vec![compare(
+            "Expr.eq",
+            "owner",
+            string_literal("Company A")
+        )]),
         "owner == \"Company A\""
     );
-    assert_eq!(filter(vec![compare("Expr.ne", "a", whole(3))]), "a ≠ 3");
+    assert_eq!(
+        filter(vec![compare("Expr.ne", "a", integer_literal(3))]),
+        "a ≠ 3"
+    );
     assert_eq!(filter(vec![compare("Expr.gt", "a", field("b"))]), "a > b");
-    assert_eq!(filter(vec![compare("Expr.ge", "a", whole(-1))]), "a ≥ -1");
+    assert_eq!(
+        filter(vec![compare("Expr.ge", "a", integer_literal(-1))]),
+        "a ≥ -1"
+    );
     assert_eq!(
         filter(vec![compare(
             "Expr.lt",
@@ -88,7 +100,7 @@ fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
 
 #[test]
 fn a_filter_by_more_says_how_many_must_hold_and_by_no_condition_says_one_is_to_be_picked() {
-    let one = || compare("Expr.eq", "a", whole(1));
+    let one = || compare("Expr.eq", "a", integer_literal(1));
     assert_eq!(filter(vec![one(), one(), one()]), "all of 3 conditions");
     assert_eq!(filter(vec![]), "condition");
     // A constraint is a column equal to a value; with a predicate it is a second condition.
@@ -97,14 +109,14 @@ fn a_filter_by_more_says_how_many_must_hold_and_by_no_condition_says_one_is_to_b
         "LazyFrame.filter",
         json!({
             "predicates": many(vec![one()]),
-            "constraints": named(vec![("b", text("x"))]),
+            "constraints": named(vec![("b", string_literal("x"))]),
         }),
     );
     assert_eq!(summary(constrained), "all of 2 conditions");
     let only = step(
         "s",
         "LazyFrame.filter",
-        json!({ "constraints": named(vec![("b", text("x"))]) }),
+        json!({ "constraints": named(vec![("b", string_literal("x"))]) }),
     );
     assert_eq!(summary(only), "b == \"x\"");
 }
@@ -220,7 +232,7 @@ fn a_column_that_is_added_is_named_and_several_are_listed() {
         summary(step(
             "s",
             "LazyFrame.with_columns",
-            json!({ "named_exprs": named(names.iter().map(|name| (*name, whole(1))).collect()) }),
+            json!({ "named_exprs": named(names.iter().map(|name| (*name, integer_literal(1))).collect()) }),
         ))
     };
     assert_eq!(added(&["new_column"]), "new_column");
@@ -246,9 +258,9 @@ fn a_typed_value_is_written_as_python_writes_it() {
     assert_eq!(summarised(json!({ "integer": -3 })), "-3");
     assert_eq!(summarised(json!({ "float": 1.0 })), "1.0");
     assert_eq!(summarised(json!({ "float": 1e20 })), "1e+20");
-    assert_eq!(summarised(json!({ "flag": true })), "True");
-    assert_eq!(summarised(json!({ "flag": false })), "False");
-    assert_eq!(summarised(json!({ "flag": null })), "None");
+    assert_eq!(summarised(json!({ "boolean": true })), "True");
+    assert_eq!(summarised(json!({ "boolean": false })), "False");
+    assert_eq!(summarised(json!({ "boolean": null })), "None");
 }
 
 #[test]
@@ -256,7 +268,11 @@ fn a_name_or_a_value_that_looks_like_a_placeholder_is_written_as_it_is() {
     // The summary of a comparison is filled in one pass: a column called {value} and a string
     // called {field} are not filled again.
     assert_eq!(
-        filter(vec![compare("Expr.eq", "{value}", text("{field}"))]),
+        filter(vec![compare(
+            "Expr.eq",
+            "{value}",
+            string_literal("{field}")
+        )]),
         "{value} == \"{field}\""
     );
     // The same of a join, whose table and columns are filled together.
@@ -350,7 +366,7 @@ fn any_other_step_is_said_by_the_first_thing_it_is_given_that_is_not_a_boolean()
     assert_eq!(
         said(
             "LazyFrame.drop",
-            json!({ "strict": { "flag": false }, "columns": columns(&["a"]) })
+            json!({ "strict": { "boolean": false }, "columns": columns(&["a"]) })
         ),
         "a"
     );

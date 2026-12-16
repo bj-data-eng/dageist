@@ -84,7 +84,7 @@ impl LiteralValue {
         match self {
             Self::Integer(value) => value.to_string(),
             Self::Float(value) => crate::format_float(value.get()),
-            Self::String(text) => text.clone(),
+            Self::String(string) => string.clone(),
             Self::Boolean(true) => "True".to_owned(),
             Self::Boolean(false) => "False".to_owned(),
             Self::Null => "None".to_owned(),
@@ -423,11 +423,11 @@ mod tests {
     fn lists_require_the_declared_inner_dtype_including_for_nulls() {
         let booleans = Dtype::List(Box::new(Dtype::Boolean));
         let missing_element = Scalar::new(Dtype::Boolean, ScalarValue::Null).unwrap();
-        let flag = Scalar::new(Dtype::Boolean, ScalarValue::Boolean(true)).unwrap();
+        let boolean = Scalar::new(Dtype::Boolean, ScalarValue::Boolean(true)).unwrap();
         let missing_list = Scalar::new(booleans.clone(), ScalarValue::Null).unwrap();
         let list = Scalar::new(
             booleans.clone(),
-            ScalarValue::List(vec![flag, missing_element]),
+            ScalarValue::List(vec![boolean, missing_element]),
         )
         .unwrap();
         let list_of_lists = Dtype::List(Box::new(booleans.clone()));

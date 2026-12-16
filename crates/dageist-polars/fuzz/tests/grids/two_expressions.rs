@@ -195,7 +195,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert("method".to_owned(), doc::choice(method));
     }
     if let Some(set) = settings.propagate_nans {
-        arguments.insert("propagate_nans".to_owned(), doc::flag(set));
+        arguments.insert("propagate_nans".to_owned(), doc::boolean(set));
     }
     if let Some(ddof) = settings.ddof {
         arguments.insert("ddof".to_owned(), doc::integer(ddof));
@@ -472,9 +472,9 @@ fn zones_grid() -> Verdicts<Outcome> {
                     (Some("Asia/Tokyo"), Some("Europe/Berlin")),
                 ),
             |point, (first, second)| {
-                let moment = World::get().column("Datetime(us, UTC)").clone();
-                point.give(0, Operand::Column(moment.clone(), Form::Column));
-                point.give(1, Operand::Column(moment, Form::Column));
+                let datetime = World::get().column("Datetime(us, UTC)").clone();
+                point.give(0, Operand::Column(datetime.clone(), Form::Column));
+                point.give(1, Operand::Column(datetime, Form::Column));
                 point.first_zone = *first;
                 point.second_zone = *second;
             },
@@ -577,7 +577,7 @@ pub(super) fn counts(name: &'static str) -> Choices<(Operand, Vec<Value>)> {
             "two values",
             (
                 column(Form::Column),
-                vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+                vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
             ),
         )
         .with(

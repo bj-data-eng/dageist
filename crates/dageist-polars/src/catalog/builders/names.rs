@@ -10,7 +10,7 @@ use super::super::{Arguments, BuildError, PatternMeans};
 use polars::prelude::{Expr, PlSmallStr, PlanCallback};
 
 /// The string given for the required `parameter`, which Python takes as a `str`.
-fn text(arguments: &Arguments, parameter: &'static str) -> Result<String, BuildError> {
+fn required_string(arguments: &Arguments, parameter: &'static str) -> Result<String, BuildError> {
     arguments
         .string(parameter)?
         .ok_or_else(|| BuildError::Missing {
@@ -19,7 +19,7 @@ fn text(arguments: &Arguments, parameter: &'static str) -> Result<String, BuildE
 }
 
 pub(super) fn alias(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.alias(text(arguments, "name")?.as_str()))
+    Ok(expr.alias(required_string(arguments, "name")?.as_str()))
 }
 
 pub(super) fn keep(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
@@ -27,17 +27,17 @@ pub(super) fn keep(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildErro
 }
 
 pub(super) fn prefix(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.name().prefix(&text(arguments, "prefix")?))
+    Ok(expr.name().prefix(&required_string(arguments, "prefix")?))
 }
 
 pub(super) fn suffix(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.name().suffix(&text(arguments, "suffix")?))
+    Ok(expr.name().suffix(&required_string(arguments, "suffix")?))
 }
 
 /// `name.map(lambda name: name.removeprefix(prefix))`: the prefix is taken off once, where the name
 /// starts with it.
 pub(super) fn strip_prefix(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    let prefix = text(arguments, "prefix")?;
+    let prefix = required_string(arguments, "prefix")?;
     Ok(expr.name().map(PlanCallback::new(move |name: PlSmallStr| {
         Ok(name
             .as_str()
@@ -49,7 +49,7 @@ pub(super) fn strip_prefix(expr: Expr, arguments: &Arguments) -> Result<Expr, Bu
 /// `name.map(lambda name: name.removesuffix(suffix))`: the suffix is taken off once, where the name
 /// ends with it.
 pub(super) fn strip_suffix(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    let suffix = text(arguments, "suffix")?;
+    let suffix = required_string(arguments, "suffix")?;
     Ok(expr.name().map(PlanCallback::new(move |name: PlSmallStr| {
         Ok(name
             .as_str()
@@ -69,21 +69,25 @@ pub(super) fn to_uppercase(expr: Expr, _arguments: &Arguments) -> Result<Expr, B
 /// `name.replace(pattern, value, literal)`: every match of the pattern, a regular expression
 /// unless `literal` is set, is replaced, with `$1` and `${name}` standing for a group.
 pub(super) fn replace(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    let literal = arguments.flag("literal", false)?;
+    let literal = arguments.boolean("literal", false)?;
     let means = if literal {
-        PatternMeans::PlainText
+        PatternMeans::Literal
     } else {
         PatternMeans::RegularExpression
     };
     let pattern = arguments.pattern("pattern", means)?;
-    let value = text(arguments, "value")?;
+    let value = required_string(arguments, "value")?;
     Ok(expr.name().replace(&pattern, &value, literal))
 }
 
 pub(super) fn prefix_fields(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.name().prefix_fields(&text(arguments, "prefix")?))
+    Ok(expr
+        .name()
+        .prefix_fields(&required_string(arguments, "prefix")?))
 }
 
 pub(super) fn suffix_fields(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.name().suffix_fields(&text(arguments, "suffix")?))
+    Ok(expr
+        .name()
+        .suffix_fields(&required_string(arguments, "suffix")?))
 }

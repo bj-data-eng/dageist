@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, named, step, text, whole,
-    working_rows,
+    RequestContext, call, document, engine_context, field, field_then, integer_literal, named,
+    step, string_literal, working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -49,7 +49,7 @@ fn an_expression_of_str_methods_runs_and_previews_what_is_left_of_each_owner() {
             call("Expr.str.to_uppercase", json!({})),
             call(
                 "Expr.str.strip_chars",
-                json!({ "characters": text("COMPANY ") }),
+                json!({ "characters": string_literal("COMPANY ") }),
             ),
             call("Expr.str.len_chars", json!({})),
         ],
@@ -157,9 +157,9 @@ fn a_str_method_after_integers_is_refused_at_its_method_as_polars_refuses_it() {
 #[test]
 fn a_split_by_a_pattern_runs_and_one_by_a_literal_string_is_not_a_pattern() {
     let split = |by: &str, literal: Option<bool>| {
-        let mut arguments = json!({ "by": text(by) });
+        let mut arguments = json!({ "by": string_literal(by) });
         if let Some(literal) = literal {
-            arguments["literal"] = json!({ "flag": literal });
+            arguments["literal"] = json!({ "boolean": literal });
         }
         field_then("owner", vec![call("Expr.str.split", arguments)])
     };
@@ -258,7 +258,7 @@ fn a_test_for_a_prefix_is_a_condition_a_filter_may_hold() {
         "owner",
         vec![call(
             "Expr.str.starts_with",
-            json!({ "prefix": text("Company A") }),
+            json!({ "prefix": string_literal("Company A") }),
         )],
     );
     let written = document(vec![step(
@@ -289,7 +289,10 @@ fn a_negative_length_given_as_an_integer_is_refused_by_polars_and_gives_the_walk
     // negative head is allowed, and gives a string.
     let padded = field_then(
         "owner",
-        vec![call("Expr.str.pad_start", json!({ "length": whole(-1) }))],
+        vec![call(
+            "Expr.str.pad_start",
+            json!({ "length": integer_literal(-1) }),
+        )],
     );
     let report = report_of(&selecting(padded));
     let step = &report.steps()[0];
@@ -314,7 +317,7 @@ fn a_negative_length_given_as_an_integer_is_refused_by_polars_and_gives_the_walk
     assert_eq!(last, None, "no dtype is claimed after the pad");
     let headed = field_then(
         "owner",
-        vec![call("Expr.str.head", json!({ "n": whole(-1) }))],
+        vec![call("Expr.str.head", json!({ "n": integer_literal(-1) }))],
     );
     let report = report_of(&selecting(headed));
     assert!(matches!(report.steps()[0].outcome(), Outcome::Valid { .. }));
@@ -329,9 +332,9 @@ fn a_trim_that_is_given_no_characters_is_complete_and_trims_whitespace() {
         vec![
             call(
                 "Expr.str.pad_start",
-                json!({ "length": whole(13), "fill_char": { "string": " " } }),
+                json!({ "length": integer_literal(13), "fill_char": { "string": " " } }),
             ),
-            call("Expr.str.pad_end", json!({ "length": whole(15) })),
+            call("Expr.str.pad_end", json!({ "length": integer_literal(15) })),
             call("Expr.str.strip_chars", json!({})),
         ],
     );

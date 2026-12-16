@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, document, engine_context, field_then, named, pattern, step, text,
-    working_rows,
+    RequestContext, call, document, engine_context, field_then, named, pattern, step,
+    string_literal, working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -67,7 +67,7 @@ fn a_replacement_by_a_pattern_runs_and_previews_what_is_left_of_each_owner() {
     // Each vowel of `Company A` and `Company B` is an underscore.
     let written = selecting(owner_then(
         "Expr.str.replace_all",
-        json!({ "pattern": pattern("[aeiou]"), "value": text("_") }),
+        json!({ "pattern": pattern("[aeiou]"), "value": string_literal("_") }),
     ));
     let report = report_of(&written);
     assert!(
@@ -126,7 +126,7 @@ fn a_literal_separator_by_default_or_by_literal_is_no_pattern_to_be_refused() {
     // `(` is no regular expression, and no owner holds it: nothing matches, and nothing is refused.
     let written = selecting(owner_then(
         "Expr.str.contains",
-        json!({ "pattern": pattern("("), "literal": { "flag": true } }),
+        json!({ "pattern": pattern("("), "literal": { "boolean": true } }),
     ));
     let report = report_of(&written);
     assert!(
@@ -204,7 +204,7 @@ fn a_replacement_of_a_string_literal_by_many_values_runs_and_polars_refuses_it_f
     // rows too where it does not process them in chunks: the tables, which count a combination
     // refused when the empty table refuses it, measured a column beside it and not a literal.
     let written = selecting(json!({ "expression": {
-        "start": crate::support::text_call("a_b"),
+        "start": crate::support::string_lit_call("a_b"),
         "then": [call(
             "Expr.str.replace",
             json!({ "pattern": pattern("_"), "value": crate::support::field("owner") }),
@@ -282,13 +282,13 @@ fn a_separator_given_as_a_pattern_is_refused_at_its_method_where_literal_is_fals
     let split = |by: Value, literal: Option<bool>| {
         let mut arguments = json!({ "by": by });
         if let Some(literal) = literal {
-            arguments["literal"] = json!({ "flag": literal });
+            arguments["literal"] = json!({ "boolean": literal });
         }
         selecting(owner_then("Expr.str.split", arguments))
     };
     // `(` is no regular expression: as a pattern the step is not built, and is refused where the
     // walk found the refusal, at the method of the separator, with Polars' words.
-    let report = report_of(&split(text("("), Some(false)));
+    let report = report_of(&split(string_literal("("), Some(false)));
     let step = &report.steps()[0];
     let Outcome::Refused(refusal) = step.outcome() else {
         panic!("{:?}", step.outcome());
@@ -313,7 +313,7 @@ fn a_separator_given_as_a_pattern_is_refused_at_its_method_where_literal_is_fals
     );
     // As a literal string, by the default or by `literal`, it is a separator like another.
     for literal in [None, Some(true)] {
-        let report = report_of(&split(text("("), literal));
+        let report = report_of(&split(string_literal("("), literal));
         assert!(
             matches!(report.steps()[0].outcome(), Outcome::Valid { .. }),
             "{literal:?}: {:?}",

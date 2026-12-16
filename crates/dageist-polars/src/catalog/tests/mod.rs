@@ -31,7 +31,7 @@ mod sample;
 mod sorted_and_shuffled;
 mod starts;
 mod statistics;
-mod text;
+mod strings;
 mod timezones;
 mod typed_lists;
 mod value_methods;

@@ -142,7 +142,7 @@ pub(crate) fn serve_cooperative_plan_fixture(
             };
             assert_eq!(
                 value.clone().into_model().unwrap(),
-                LiteralValue::String(COOPERATIVE_TYPED_TEXT.to_owned()),
+                LiteralValue::String(COOPERATIVE_CAST_LITERAL.to_owned()),
             );
             assert_eq!(
                 dtype.clone().into_model(TimeZonePolicy::Validate).unwrap(),
@@ -150,7 +150,7 @@ pub(crate) fn serve_cooperative_plan_fixture(
             );
             let value = Scalar::new(
                 Dtype::String,
-                ScalarValue::String(COOPERATIVE_TYPED_TEXT.to_owned()),
+                ScalarValue::String(COOPERATIVE_CAST_LITERAL.to_owned()),
             )
             .unwrap();
             WireReply::Ask(WireQueryAnswer::TypedLiteral(WireResult::Value(
@@ -509,7 +509,7 @@ pub(crate) fn serve_document_child_fixture(
     for number in 3..=9 {
         let request = exact_request(input, epoch, number);
         assert!(request.parent_document.is_none());
-        let WireOperation::Ask(WireQuery::ReadDate { text }) = request.operation else {
+        let WireOperation::Ask(WireQuery::ReadDate { date: text }) = request.operation else {
             panic!("each earlier public holder opens one ordinary question");
         };
         assert!(
@@ -696,7 +696,7 @@ pub(crate) fn serve_held_document_cancellation(
     if !first {
         let operation = read_request_opening(input, epoch, 1);
         assert!(
-            matches!(operation, WireOperation::Ask(WireQuery::ReadDate { text }) if text == "fresh after the gate")
+            matches!(operation, WireOperation::Ask(WireQuery::ReadDate { date: text }) if text == "fresh after the gate")
         );
         send_control(
             output,
@@ -853,7 +853,7 @@ pub(crate) fn serve_multipart_walk_fixture(
     expect_plan_settle(input, epoch, parent);
     let later = read_request_opening(input, epoch, 3);
     assert!(
-        matches!(later, WireOperation::Ask(WireQuery::ReadDate { text }) if text == "ordinary request after multipart Walk")
+        matches!(later, WireOperation::Ask(WireQuery::ReadDate { date: text }) if text == "ordinary request after multipart Walk")
     );
     send_control(
         output,

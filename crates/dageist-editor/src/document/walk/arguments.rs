@@ -11,7 +11,7 @@ use dageist_catalog::allowed::{
     Nested, Outer, Position as Slot, Representative, Shape, rule_refusal_because,
 };
 use dageist_catalog::call::{
-    fill_given_refused, key_flags_refused, reinterpret_given_refused, sample_given_refused,
+    fill_given_refused, per_key_booleans_refused, reinterpret_given_refused, sample_given_refused,
     unique_keys_refused,
 };
 use dageist_catalog::{Entry, Kind};
@@ -23,9 +23,9 @@ use std::borrow::Cow;
 /// The word of a Boolean or a choice, as the option table writes it.
 fn option_word(value: &Value) -> Option<String> {
     match value {
-        Value::Flag(Some(true)) => Some("true".to_owned()),
-        Value::Flag(Some(false)) => Some("false".to_owned()),
-        Value::Flag(None) => Some("unset".to_owned()),
+        Value::Boolean(Some(true)) => Some("true".to_owned()),
+        Value::Boolean(Some(false)) => Some("false".to_owned()),
+        Value::Boolean(None) => Some("unset".to_owned()),
         Value::Choice(word) => Some(word.clone()),
         _ => None,
     }
@@ -47,7 +47,7 @@ pub(super) fn option_words(call: &Call, entry: &Entry) -> (Vec<(String, String)>
             continue;
         };
         let word = match (parameter.kind(), given.value()) {
-            (Kind::Flag | Kind::Choice(_), value) => option_word(value),
+            (Kind::Boolean | Kind::Choice(_), value) => option_word(value),
             (Kind::Dtype, Value::Dtype(dtype)) => {
                 let class = Representative::of(dtype.as_dtype());
                 unknown |= class.is_none();
@@ -114,7 +114,7 @@ impl Walker<'_> {
         let mut found = Vec::new();
         // The Booleans given for each key are refused as Python refuses them, before Polars is
         // asked.
-        let flags_refused = key_flags_refused(call, admitted_entry(call))
+        let per_key_booleans_refused = per_key_booleans_refused(call, admitted_entry(call))
             .or_else(|| unique_keys_refused(call, admitted_entry(call)))
             .or_else(|| {
                 fill_given_refused(call, admitted_entry(call))
@@ -140,7 +140,7 @@ impl Walker<'_> {
         for given in call.arguments() {
             self.path
                 .push(Segment::Parameter(given.parameter().to_owned()));
-            if let Some((parameter, rule, said)) = &flags_refused
+            if let Some((parameter, rule, said)) = &per_key_booleans_refused
                 && *parameter == given.parameter()
             {
                 self.refuse(&rule_refusal_because(*rule, said), false);

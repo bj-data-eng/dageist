@@ -680,7 +680,7 @@ each, so a new operation needs data rather than a new look:
 | expression | A column, a literal or a connected input, then methods. A numeric or string literal alone is an expression. |
 | column | Names of input columns. |
 | value | A literal of a stated type that cannot be an expression. |
-| flag | A Boolean, and unset where Polars decides by default. |
+| boolean | A Boolean, and unset where Polars decides by default. |
 | choice | One word of a closed set. |
 | dtype | A Polars dtype. |
 | duration | A Polars duration such as `1mo`. |
@@ -1004,7 +1004,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
 
 The string methods are three families beside these, and four tests stand in Comparison. Each is Polars' own
 name with `str.` in front of it, as `dt.` is for dates and times, and the editor shows it so:
-`str.to_lowercase`, `str.strip_chars`, `str.zfill`, and the rest. Text holds the methods that give a
+`str.to_lowercase`, `str.strip_chars`, `str.zfill`, and the rest. Strings holds the methods that give a
 string: the case (`str.to_lowercase`, `str.to_uppercase`, `str.to_titlecase`), the trims (`str.strip_chars`,
 `str.strip_chars_start`, `str.strip_chars_end`, `str.strip_prefix`, `str.strip_suffix`), the padding
 (`str.pad_start`, `str.pad_end`, `str.zfill`), `str.reverse`, and, with the methods that take a pattern
@@ -1014,7 +1014,7 @@ which takes a list of literal strings. Pieces holds the methods that split a str
 `str.join`. The tests, `str.starts_with` and `str.ends_with`, give a `Boolean`, so they stand in Comparison
 with `is_between` and `is_close`, where a person who wants a filter looks first, as do `str.contains` and
 `str.contains_any`. One family of the methods that give, split or measure a string would be the longest list
-the popover shows, which is how a method is found by its name; Text of seventeen, Pieces of ten and
+the popover shows, which is how a method is found by its name; Strings of seventeen, Pieces of ten and
 Search of seven keep each short, with what changes a string apart from what measures or splits it and from
 what finds a pattern in it, and a method is swapped for another of its family that takes the same arguments,
 as the three cases take none and the three trims take `characters`. The hints name the result in standard terms:
@@ -1320,7 +1320,7 @@ it:
   microseconds or milliseconds holds the year 1, so that the rule leaves them to the other rules. It is the format and
   the unit that decide it, and not the rows.
 
-Ten methods that give a value of their own are in the families that fit them: `str.normalize` (Text),
+Ten methods that give a value of their own are in the families that fit them: `str.normalize` (Strings),
 `str.encode` and `str.from_code_point` (Conversion), `str.json_path_match` (Pieces), `log10` and `x_log_y`
 (Maths), `truncdiv` (Arithmetic), `peak_max` and `peak_min` (Checks) and `hash` (Conversion). Each has Python's
 parameters and defaults, and the grids of `value_methods.rs` hold them to Polars and to Python's own checks.
@@ -2605,7 +2605,7 @@ the size limit of the compile it does not make. A dependency on `regex` or `rege
   says, and the editor does not list it; that of `str.split` is offered, for a separator that is a column.
 - The Boolean `literal`, where Polars has one (`str.contains`, `str.count_matches`, `str.find`,
   `str.replace` and `str.replace_all`), makes the pattern a literal string. The catalogue names it
-  as the pattern parameter's `plain_text_flag`, the build parses the pattern as a regular
+  as the pattern parameter's `literal_parameter`, the build parses the pattern as a regular
   expression only where `literal` is not true, and the walk tells `offer` a pattern only where it
   is one. A pattern that no parameter makes a literal string, as that of `str.extract`, is always a
   regular expression.
@@ -2623,7 +2623,7 @@ where a person who wants a filter looks first. `str.find`, `str.find_many`, `str
 the pattern and gives what it found, an index, the indices, a count, a substring, the substrings or the groups, and
 a method is swapped for another of its family that takes the same arguments, so the pattern stays when what is
 wanted of it changes. `str.replace`, `str.replace_all`, `str.replace_many` and `str.escape_regex` give a string, so
-they are in Text, which has seventeen methods, two more than Trigonometry, and fewer than the longest list one
+they are in Strings, which has seventeen methods, two more than Trigonometry, and fewer than the longest list one
 family of all the string methods would be.
 
 What Polars does with each is what the tables say, and some of it is not what a name suggests:
@@ -2669,7 +2669,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
 `str.contains_any(patterns, *, ascii_case_insensitive)`, `str.extract_many(patterns, *, ascii_case_insensitive,
 overlapping, leftmost)`, `str.find_many(...)` with the same parameters and `str.replace_many(patterns, replace_with,
 *, ascii_case_insensitive, leftmost)` are built as Python Polars 2.2.0 builds them. `contains_any` is in Comparison
-with `str.contains`, `extract_many` and `find_many` in Search and `replace_many` in Text. The patterns are literal
+with `str.contains`, `extract_many` and `find_many` in Search and `replace_many` in Strings. The patterns are literal
 strings: no pattern is parsed as a regular expression, so none is held to the pattern kind. `ascii_case_insensitive`
 makes the letters of the ASCII range match either case, `leftmost` takes the match that starts first and not the one
 that ends first (`["ab", "a"]` finds `"a"` in `"abc"`, and `"ab"` where `leftmost` is set), and `overlapping` keeps
@@ -2679,7 +2679,7 @@ the matches that overlap. Python takes a mapping of patterns to what replaces th
 unstable in Python, which the catalogue does not model. `Expr.bin.find_many` waits for the binary dtype
 ([#237](https://github.com/bj-data-eng/dageist/issues/237)).
 
-What Polars does with each, as the grids of `text_many.rs` hold it:
+What Polars does with each, as the grids of `str_many.rs` hold it:
 
 - Only a `String` is a receiver. Polars refuses every other class at schema resolution, a categorical, an enum, a
   binary, a `List` of `String`, an array and a struct among them; the tables have no class for the first three, so
@@ -4093,7 +4093,7 @@ and referenced from the lines of the context table they govern:
 | `place-is-not-a-struct` | `list.get` and `arr.get` do not take a `Struct` as `index`. Polars casts what it is given, and panics at execution on a `Struct`, by an unwrap of the cast that failed. |
 | `element-only-in-pivot-aggregate` | `pl.element()` is allowed only in a `pivot` aggregate. Polars refuses it elsewhere, but as a panic when the table is sorted. |
 | `join-key-names-are-not-repeated` | A join must not pair the same two key names twice. Polars names a key by the column its expression begins with, whatever methods follow it, `literal` for a literal and by its first value for a condition, and refuses a join in which the key of one side and the key it is paired with repeat the names of an earlier pair: `left_on=[k, k.sum()]` with `right_on=[rk, rk.sum()]` is refused, and with `right_on=[rk, ra]` is not, for the pairs differ. A name repeated on one side only is allowed. `on` pairs each key with itself. An alias is refused in a join's key by `alias-is-no-join-key`. The rule is asked by the walk, which finds the names of the whole join and reports the refusal at the later left key that makes the pair again. Polars pairs the keys after expanding each side, so a key that may expand to several columns (a `col` of several names or a pattern), a key that begins with an input or is not picked yet (a hole), and an item that is no expression shift every pair after them. The rule judges only the pairs before the first such key on either side, and none after it. |
-| `key-flags-are-one-for-each-key` | `descending`, `nulls_last` and `reverse` must each be one Boolean, or a list of one Boolean per key with no null. They are `reverse` of `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k`, and `descending` and `nulls_last` of `arg_sort_by`, `sort_by` and the step `sort`. Python's `extend_bool` refuses a list of another length, "the length of `reverse` (1) does not match the length of `by` (2)", and its binding a Boolean of the list that is not set, "'None' is not an instance of 'bool'", before it asks Polars, whatever the rows. `key_flags_refused` in `call.rs` reads it from the call's own arguments, counting the keys of a starred parameter with the one before it. |
+| `key-flags-are-one-for-each-key` | `descending`, `nulls_last` and `reverse` must each be one Boolean, or a list of one Boolean per key with no null. They are `reverse` of `top_k_by`, `bottom_k_by` and the steps `top_k` and `bottom_k`, and `descending` and `nulls_last` of `arg_sort_by`, `sort_by` and the step `sort`. Python's `extend_bool` refuses a list of another length, "the length of `reverse` (1) does not match the length of `by` (2)", and its binding a Boolean of the list that is not set, "'None' is not an instance of 'bool'", before it asks Polars, whatever the rows. `per_key_booleans_refused` in `call.rs` reads it from the call's own arguments, counting the keys of a starred parameter with the one before it. |
 | `unique-keys-are-not-empty` | `subset` of `unique`, given as a list, must name at least one column. Polars refuses an empty list, `at least one key is required in a group_by operation`, at execution, whatever the rows, in the in-memory and the streaming engine, and its streaming engine panics on it where `keep` is `any`, its default, or `first`, in either order of the rows (a Polars bug candidate, [#292](https://github.com/bj-data-eng/dageist/issues/292)), where `last` and `none` give it the error the in-memory engine does; a step given no list compares the rows by every column. |
 | `unique-key-is-not-a-bare-value` | An integer, float or Boolean literal given as a key in `subset` of `unique` must have an explicit dtype. Python reads each key as a column name, a selector or an expression and refuses one that is none, `cannot turn 'int' into selector`, before it asks Polars, whatever the rows; a literal with an explicit dtype is an expression and is taken. |
 | `fill-null-takes-a-value-or-a-strategy` | `fill_null` takes exactly one of `value` and `strategy`. Python refuses both, `cannot specify both `value` and `strategy``, and neither, `must specify either a fill `value` or `strategy``, before it asks Polars, in the method of an expression and in the step alike; a `limit` given alone is neither. |
@@ -5310,7 +5310,7 @@ The answers to these questions depend on their inputs and the pinned backend. Th
 | `check_pattern` | `&str` | `()`, `PatternError` |
 | `check_json_path` | `&str` | `()`, `PatternError` |
 | `pattern_groups` | `&str` | Ordered `Vec<String>` group names, `PatternError` |
-| `check_duration` | `&str`, `DurationUse`, `&MomentDtype` | `()`, `DurationError` |
+| `check_duration` | `&str`, `DurationUse`, `&TemporalDtype` | `()`, `DurationError` |
 | `range_count` | `&RangeRequest` | `RangeCount`, `RangeError` |
 
 The backend methods return `Result<T, QueryError<E>>`. `QueryError::Rejected(E)` preserves the semantic reason and existing wording, including Polars' message where that is its only diagnostic. `QueryError::Engine(EngineError)` covers transport, deadline, cancellation and epoch failures. The caller propagates those failures separately from an unknown dtype or count and from a refused edit. The client caches bounded pure answers by exact typed question and verified engine build, including ordinary query rejections. [Current walk](../crates/dageist-editor/src/document/walk.rs), [pure answer cache](../crates/dageist-engine-client/src/pure_answers.rs)
@@ -6063,11 +6063,11 @@ Paths in the first table start at `crates/dageist-editor/tests/document/`. `main
 | `dtypes.rs` | `dageist-engine-contract` for accepted and rejected spellings, listed order, canonical time zones, representation and nesting bounds. The native dtype construction control `a_polars_dtype_of_lists_nests_up_to_the_same_limit` exercises the adapter's checked conversion as well. |
 | `edits/{arguments,chains,groups,refusals,round_trip,steps,values}.rs` | `dageist-editor` for edits, revision-safe failures, grouping/default argument changes, and round trips. The grouping round trip uses entry kind for the same census. In `steps.rs`, keep the executed missing-table and unfinished-step reports in `dageist-polars-fuzz` and the assertions of authored initial settings in the editor. |
 | `defaults.rs`, `holes.rs`, `groupings.rs` | `dageist-editor` for authored defaults, read/write and position rules, holes and walk facts. The harness keeps `a_step_report_carries_the_default_locations_whether_or_not_the_step_ran`, the two report/no-rows hole checks, and the five grouping tests from `a_group_by_that_ends_in_one_finishing_call_is_a_step_that_gives_a_table` through `a_step_that_groups_runs_before_the_steps_after_it_and_gives_them_its_table`. |
-| `counted.rs`, `join_keys.rs`, `moments_walked.rs`, `walk.rs` | `dageist-editor` for count/shape, names and paths, unknown and refused states, contexts and locations, using neutral schemas and bindings. The harness keeps `counted.rs`'s `is_in_given_a_taken_array_is_refused_by_a_window_and_given_an_array_is_not` oracle. In `walk.rs` it keeps the direct Polars controls for an integer literal without an explicit dtype as a predicate, condition dtype and connected list length, and the running-report tests `the_report_gives_each_expression_its_context_and_what_each_method_follows` and `an_expression_after_a_refused_one_is_walked_all_the_same`. The 30 join-key Polars plans already live in the harness's grid. |
+| `counted.rs`, `join_keys.rs`, `temporals_walked.rs`, `walk.rs` | `dageist-editor` for count/shape, names and paths, unknown and refused states, contexts and locations, using neutral schemas and bindings. The harness keeps `counted.rs`'s `is_in_given_a_taken_array_is_refused_by_a_window_and_given_an_array_is_not` oracle. In `walk.rs` it keeps the direct Polars controls for an integer literal without an explicit dtype as a predicate, condition dtype and connected list length, and the running-report tests `the_report_gives_each_expression_its_context_and_what_each_method_follows` and `an_expression_after_a_refused_one_is_walked_all_the_same`. The 30 join-key Polars plans already live in the harness's grid. |
 | `inputs.rs`, `omitted.rs`, `nulls.rs` | `dageist-editor` for input name/origin/shape, no inputs, omission refusal locations, and the nulls tests for unknown dtypes, counts, the exact replacement path and the cast location. The harness keeps `inputs.rs`'s table-schema error and rendered value/list descriptions, the valid executed report for the identical-branch condition in `nulls.rs`, and the actual Int32 cast result schema. `dageist-catalog` owns the declaration and ordering census in `omitted.rs`. Polars null one-offs already live in the grids. |
 | `lists.rs` | `dageist-catalog` for the 40-entry census. `dageist-editor` for walked classes and array widths. The harness keeps all direct Polars comparisons and no-panic sweeps, including the cases of two nested receiver or argument levels, the exact refusal location and wording in `a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_walk`, and the checks that execution never reaches a refused call. |
 | `counts.rs`, `documents.rs`, `preview.rs` | `dageist-polars-fuzz`. Keep document runs, previews, counted rows, results, failures and skipped steps through the engine interface. Their expected values read the timing corpus in `dageist-test-support`, whose hand-computed dates, checked-in Parquet data and step document are shared with the adapter's, the editor's and the host's tests. |
-| `dates.rs`, `frames.rs`, `membership.rs`, `moments.rs`, `order.rs`, `patterns.rs`, `pivot_groups.rs`, `statistics.rs`, `text.rs` | `dageist-polars-fuzz` for report and row tests of the document with the real adapter. Keep the standalone walk checks from `dates.rs` for time zone compatibility, from `frames.rs` for the refused `drop_nans` column, from `order.rs` for shape and count location, and from `statistics.rs` for aggregate/running shapes in `dageist-editor`. Keep membership warning controls, actual string and pivot rows, and standalone native value controls in the harness. |
+| `dates.rs`, `frames.rs`, `membership.rs`, `temporals.rs`, `order.rs`, `patterns.rs`, `pivot_groups.rs`, `statistics.rs`, `strings.rs` | `dageist-polars-fuzz` for report and row tests of the document with the real adapter. Keep the standalone walk checks from `dates.rs` for time zone compatibility, from `frames.rs` for the refused `drop_nans` column, from `order.rs` for shape and count location, and from `statistics.rs` for aggregate/running shapes in `dageist-editor`. Keep membership warning controls, actual string and pivot rows, and standalone native value controls in the harness. |
 | `not_run.rs`, `ranges.rs`, `refusals.rs`, `structs.rs`, `untyped.rs` | `dageist-polars-fuzz`. Keep paired walk, plan, row and refusal assertions together, including the raw Polars calls in the tests that have them. Preserve the empty/populated struct report fixtures, refusal positions and named rules, and the existing distinction between a known refusal, an unknown result and a skipped execution. The editor's own Polars-free `tests/document/ranges.rs` holds what the walk asks of the engine for a range or a repeat, with a fake that records each request. |
 
 The adapter owns `crates/dageist-polars/tests/{allocator,frames,sample_generation,sample_window,startup,stored_table}.rs` and the helpers they share with other packages' tests in `dageist-test-support`, along with `examples/measure.rs`. The block text and startup entry tests, which share native fixtures with the editor's previews and documents, are in the harness's `tests/adapter_clients/`. The allocator check covers every executable linked against Polars, including the host/core tests that choose the in-process adapter. [Current adapter tests](../crates/dageist-polars/tests/), [table timing example](../crates/dageist-polars/examples/measure.rs)

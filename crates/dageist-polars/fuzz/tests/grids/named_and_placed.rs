@@ -116,7 +116,8 @@ use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, columns, dtype, flag, integer, many, string, whole,
+    boolean, call, chain, column, column_call, columns, dtype, integer, integer_literal, many,
+    string,
 };
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -220,7 +221,7 @@ fn nth(places: &[i64], strict: Option<bool>) -> Value {
     let mut arguments =
         json!({ "indices": many(places.iter().map(|place| integer(*place)).collect()) });
     if let Some(strict) = strict {
-        arguments["strict"] = flag(strict);
+        arguments["strict"] = boolean(strict);
     }
     call("polars.nth", arguments)
 }
@@ -449,7 +450,7 @@ fn start_of(point: &Point) -> Result<Value, String> {
     let entry = point.entry.ok_or("no start")?;
     Ok(made_of(
         entry,
-        point.count.clone().unwrap_or_else(|| whole(2)),
+        point.count.clone().unwrap_or_else(|| integer_literal(2)),
         point.word.as_deref(),
     ))
 }
@@ -696,9 +697,9 @@ fn index_names() -> Choices<Option<String>> {
                 .to_string(),
         ),
     );
-    for (label, written) in literals::edge_texts().iter() {
-        if let Written::Text(text) = written {
-            axis = axis.with(format!("the text {label}"), Some(text.clone()));
+    for (label, written) in literals::edge_strings().iter() {
+        if let Written::String(string) = written {
+            axis = axis.with(format!("the text {label}"), Some(string.clone()));
         }
     }
     axis
@@ -847,7 +848,7 @@ fn counts() -> Choices<Value> {
         ("typed 3", 3),
         ("typed -1", -1),
     ] {
-        axis = axis.with(label, whole(number));
+        axis = axis.with(label, integer_literal(number));
     }
     axis.with("typed 2 as an unsigned byte", typed(2, "UInt8"))
         .with("typed 2 as a float", typed(2, "Float64"))
@@ -857,7 +858,7 @@ fn counts() -> Choices<Value> {
             chain(
                 call(
                     "polars.lit",
-                    json!({ "value": { "flag": null }, "dtype": dtype("Int64") }),
+                    json!({ "value": { "boolean": null }, "dtype": dtype("Int64") }),
                 ),
                 Vec::new(),
             ),
@@ -865,19 +866,19 @@ fn counts() -> Choices<Value> {
         .with(
             "a null typed in",
             chain(
-                call("polars.lit", json!({ "value": { "flag": null } })),
+                call("polars.lit", json!({ "value": { "boolean": null } })),
                 Vec::new(),
             ),
         )
         .with(
             "a number with a fraction",
-            dageist_polars_fuzz::doc::fraction(2.5),
+            dageist_polars_fuzz::doc::float_literal(2.5),
         )
-        .with("a text", dageist_polars_fuzz::doc::text("2"))
+        .with("a text", dageist_polars_fuzz::doc::string_literal("2"))
         .with(
             "a flag",
             chain(
-                call("polars.lit", json!({ "value": { "flag": true } })),
+                call("polars.lit", json!({ "value": { "boolean": true } })),
                 Vec::new(),
             ),
         )
@@ -1203,7 +1204,7 @@ fn places_given() -> Choices<Vec<At>> {
         Scale::of_run(),
         "sign and smallest class of whole numbers for the far places, each place counted from the width of its own",
         |label, places| match places.as_slice() {
-            [At::Far(place)] => format!("{:?}", literals::kind_of_whole_number(*place)),
+            [At::Far(place)] => format!("{:?}", literals::sign_and_dtype_of_integer(*place)),
             _ => label.to_owned(),
         },
     )
@@ -1274,7 +1275,7 @@ fn starts() -> Choices<Value> {
         [
             ("row_index()", row_index(None)),
             ("row_index('x')", row_index(Some("x"))),
-            ("ones(2)", made_of("polars.ones", whole(2), None)),
+            ("ones(2)", made_of("polars.ones", integer_literal(2), None)),
             (
                 "ones(len())",
                 made_of(
@@ -1283,19 +1284,22 @@ fn starts() -> Choices<Value> {
                     None,
                 ),
             ),
-            ("ones(3)", made_of("polars.ones", whole(3), None)),
+            ("ones(3)", made_of("polars.ones", integer_literal(3), None)),
             (
                 "ones(3, UInt8)",
-                made_of("polars.ones", whole(3), Some("UInt8")),
+                made_of("polars.ones", integer_literal(3), Some("UInt8")),
             ),
-            ("zeros(2)", made_of("polars.zeros", whole(2), None)),
+            (
+                "zeros(2)",
+                made_of("polars.zeros", integer_literal(2), None),
+            ),
             (
                 "zeros(2, String)",
-                made_of("polars.zeros", whole(2), Some("String")),
+                made_of("polars.zeros", integer_literal(2), Some("String")),
             ),
             (
                 "zeros(0, List(Int64))",
-                made_of("polars.zeros", whole(0), Some("List(Int64)")),
+                made_of("polars.zeros", integer_literal(0), Some("List(Int64)")),
             ),
             ("first()", of_the_table("polars.first", &[])),
             ("last()", of_the_table("polars.last", &[])),
@@ -1442,15 +1446,24 @@ fn beside() -> Choices<Vec<Value>> {
             ("an index", vec![chain(row_index(None), Vec::new())]),
             (
                 "ones that are not the rows",
-                vec![chain(made_of("polars.ones", whole(2), None), Vec::new())],
+                vec![chain(
+                    made_of("polars.ones", integer_literal(2), None),
+                    Vec::new(),
+                )],
             ),
             (
                 "ones",
-                vec![chain(made_of("polars.ones", whole(3), None), Vec::new())],
+                vec![chain(
+                    made_of("polars.ones", integer_literal(3), None),
+                    Vec::new(),
+                )],
             ),
             (
                 "zeros",
-                vec![chain(made_of("polars.zeros", whole(3), None), Vec::new())],
+                vec![chain(
+                    made_of("polars.zeros", integer_literal(3), None),
+                    Vec::new(),
+                )],
             ),
             (
                 "the first column",
@@ -1738,7 +1751,7 @@ enum StepOfNone {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Of {
     Number,
-    Flag,
+    Boolean,
     List,
 }
 
@@ -1783,7 +1796,7 @@ impl Holder {
             | Self::ExprFilter
             | Self::StepFilter(_)
             | Self::Having
-            | Self::Flattens("polars.all_horizontal" | "polars.any_horizontal") => Of::Flag,
+            | Self::Flattens("polars.all_horizontal" | "polars.any_horizontal") => Of::Boolean,
             Self::ListConcatReceiver | Self::ListConcatArgument => Of::List,
             _ => Of::Number,
         }
@@ -1950,7 +1963,7 @@ impl Given {
     fn inputs(self, of: Of) -> Vec<Value> {
         let column = || match of {
             Of::Number => column("n"),
-            Of::Flag => column("f"),
+            Of::Boolean => column("f"),
             Of::List => chain(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![call("Expr.implode", json!({}))],
@@ -1961,7 +1974,7 @@ impl Given {
         // tells which input it comes from.
         let other = || match of {
             Of::Number => dageist_polars_fuzz::doc::column("m"),
-            Of::Flag => chain(
+            Of::Boolean => chain(
                 dageist_polars_fuzz::doc::column_call("m"),
                 vec![call("Expr.is_null", json!({}))],
             ),
@@ -2070,7 +2083,10 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
         if !holder.takes_constraints() {
             return Err("the holder takes no constraint".to_owned());
         }
-        Some(dageist_polars_fuzz::doc::named(vec![("n", whole(1))]))
+        Some(dageist_polars_fuzz::doc::named(vec![(
+            "n",
+            integer_literal(1),
+        )]))
     } else {
         None
     };
@@ -2110,7 +2126,10 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
                     call("When.then", json!({ "statement": number() })),
                     call("Then.when", joined(inputs)),
                     call("ChainedWhen.then", json!({ "statement": other() })),
-                    call("ChainedThen.otherwise", json!({ "statement": whole(1) })),
+                    call(
+                        "ChainedThen.otherwise",
+                        json!({ "statement": integer_literal(1) }),
+                    ),
                 ],
             )),
             None,
@@ -2269,7 +2288,7 @@ fn standing(expression: Value, stands: Stands) -> Value {
                 call(
                     "Then.otherwise",
                     json!({ "statement": chain(
-                        call("polars.lit", json!({ "value": { "flag": null } })),
+                        call("polars.lit", json!({ "value": { "boolean": null } })),
                         Vec::new(),
                     ) }),
                 ),
@@ -2288,7 +2307,7 @@ fn standing(expression: Value, stands: Stands) -> Value {
                 call(
                     "Then.otherwise",
                     json!({ "statement": chain(
-                        call("polars.lit", json!({ "value": { "flag": null } })),
+                        call("polars.lit", json!({ "value": { "boolean": null } })),
                         Vec::new(),
                     ) }),
                 ),
@@ -2317,7 +2336,7 @@ fn standing(expression: Value, stands: Stands) -> Value {
                     call(
                         "Then.otherwise",
                         json!({ "statement": chain(
-                            call("polars.lit", json!({ "value": { "flag": null } })),
+                            call("polars.lit", json!({ "value": { "boolean": null } })),
                             Vec::new(),
                         ) }),
                     ),
@@ -2732,7 +2751,7 @@ fn a_count_as_the_key_of_a_sort_on_no_column(pattern: Pattern) -> Known<Kind> {
 
 /// A string column that is all null, or of zero rows, has no value to cast to a Boolean that is not
 /// a null.
-fn a_text_of_nulls_as_a_having(pattern: Pattern) -> Known<Kind> {
+fn a_string_of_nulls_as_a_having(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
@@ -2823,7 +2842,7 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
     known.push(a_part_no_row_evaluates(
         Pattern::new().is("table", "no rows"),
     ));
-    known.push(a_text_of_nulls_as_a_having(
+    known.push(a_string_of_nulls_as_a_having(
         Pattern::new()
             .is("start", "nth(1)")
             .is("table", "every column all null"),
@@ -3008,13 +3027,13 @@ fn the_dtype_of_a_kind_after_a_call(
 
 fn known_units_after_a_call() -> Vec<Known<Kind>> {
     let mut known = known();
-    let moment = |dtype: &DataType| matches!(dtype, DataType::Datetime(..));
+    let datetime = |dtype: &DataType| matches!(dtype, DataType::Datetime(..));
     let length = |dtype: &DataType| matches!(dtype, DataType::Duration(_));
     let decimal = |dtype: &DataType| matches!(dtype, DataType::Decimal(..));
     let list = |dtype: &DataType| matches!(dtype, DataType::List(_));
     let array = |dtype: &DataType| matches!(dtype, DataType::Array(..));
     known.push(the_dtype_of_a_kind_after_a_call(
-        labels_of_columns_of_another_dtype(moment),
+        labels_of_columns_of_another_dtype(datetime),
         "moments",
         "the walk gives a Datetime after `alias` or `first` as the example of the class, \
          `Datetime(us)` naive or time-zone-aware, where the column is of the time unit \

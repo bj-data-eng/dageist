@@ -45,27 +45,30 @@ fn reinterpret_is_refused_at_the_call_for_neither_and_at_the_dtype_for_both() {
     let at_the_call = Some((None, Rule::ReinterpretTakesSignedOrADtype));
     let at_the_dtype = Some((Some("dtype"), Rule::ReinterpretTakesSignedOrADtype));
     assert_eq!(refused(vec![]), at_the_call);
-    assert_eq!(refused(vec![signed(Value::Flag(None))]), at_the_call);
-    assert_eq!(refused(vec![signed(Value::Flag(Some(true)))]), None);
-    assert_eq!(refused(vec![signed(Value::Flag(Some(false)))]), None);
+    assert_eq!(refused(vec![signed(Value::Boolean(None))]), at_the_call);
+    assert_eq!(refused(vec![signed(Value::Boolean(Some(true)))]), None);
+    assert_eq!(refused(vec![signed(Value::Boolean(Some(false)))]), None);
     assert_eq!(refused(vec![dtype("UInt64")]), None);
     assert_eq!(
-        refused(vec![signed(Value::Flag(None)), dtype("UInt64")]),
+        refused(vec![signed(Value::Boolean(None)), dtype("UInt64")]),
         None
     );
     assert_eq!(
-        refused(vec![signed(Value::Flag(Some(true))), dtype("UInt64")]),
+        refused(vec![signed(Value::Boolean(Some(true))), dtype("UInt64")]),
         at_the_dtype
     );
     assert_eq!(
-        refused(vec![signed(Value::Flag(Some(false))), dtype("List(Int64)")]),
+        refused(vec![
+            signed(Value::Boolean(Some(false))),
+            dtype("List(Int64)")
+        ]),
         at_the_dtype
     );
     // A dtype the tables have no class of is given all the same.
     assert_eq!(refused(vec![dtype("List(List(Int64))")]), None);
     assert_eq!(
         refused(vec![
-            signed(Value::Flag(Some(true))),
+            signed(Value::Boolean(Some(true))),
             dtype("List(List(Int64))")
         ]),
         at_the_dtype

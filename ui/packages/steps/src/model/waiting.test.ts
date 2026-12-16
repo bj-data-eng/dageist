@@ -15,7 +15,7 @@ import {
 } from './waiting';
 
 const column = (name: string): ValueRequest => ({ kind: 'columns', names: [name] });
-const text = (value: string): ValueRequest => ({ kind: 'string', value });
+const stringRequest = (value: string): ValueRequest => ({ kind: 'string', value });
 const dtype = (name: string): ValueRequest => ({ kind: 'dtype', name });
 
 /** An entry numbered `id` that waits with the picks given, open unless `state` says otherwise. */
@@ -53,12 +53,12 @@ describe('an entry of pairs begun and not finished', () => {
   });
 
   it('keeps the picks of the others that wait, and their order, when one of them is picked on', () => {
-    const waiting = [entry(0, column('a')), entry(1), entry(2, null, text('z'))];
+    const waiting = [entry(0, column('a')), entry(1), entry(2, null, stringRequest('z'))];
 
     expect(pickSide(waiting, 1, 'key', column('b'))).toEqual([
       entry(0, column('a')),
       entry(1, column('b')),
-      entry(2, null, text('z')),
+      entry(2, null, stringRequest('z')),
     ]);
   });
 
@@ -74,13 +74,15 @@ describe('an entry of pairs begun and not finished', () => {
   it('keeps both sides when its key and its value are picked one after the other', () => {
     const keyed = pickSide([entry(0)], 0, 'key', column('a'));
 
-    expect(pickSide(keyed, 0, 'value', text('b'))).toEqual([entry(0, column('a'), text('b'))]);
+    expect(pickSide(keyed, 0, 'value', stringRequest('b'))).toEqual([
+      entry(0, column('a'), stringRequest('b')),
+    ]);
   });
 
   it('changes nothing where no entry waits with the number picked on', () => {
     const waiting = [entry(0, column('a'))];
 
-    expect(pickSide(waiting, 3, 'value', text('b'))).toEqual(waiting);
+    expect(pickSide(waiting, 3, 'value', stringRequest('b'))).toEqual(waiting);
   });
 
   it('is taken away alone, the others keeping their order', () => {
@@ -96,11 +98,15 @@ describe('an entry of pairs sent to the document', () => {
   it('is the first open one whose sides are both known', () => {
     const waiting = [
       entry(0, column('a')),
-      entry(1, column('b'), text('x')),
-      entry(2, column('c'), text('y')),
+      entry(1, column('b'), stringRequest('x')),
+      entry(2, column('c'), stringRequest('y')),
     ];
 
-    expect(nextToSend(waiting, null)).toEqual({ id: 1, key: column('b'), value: text('x') });
+    expect(nextToSend(waiting, null)).toEqual({
+      id: 1,
+      key: column('b'),
+      value: stringRequest('x'),
+    });
   });
 
   it('is sent with its key alone where the value can stand as an expression with nothing picked', () => {
@@ -110,54 +116,64 @@ describe('an entry of pairs sent to the document', () => {
       value: HOLE,
     });
     expect(nextToSend([entry(0, column('a'))], null)).toBeNull();
-    expect(nextToSend([entry(0, null, text('x'))], HOLE)).toBeNull();
+    expect(nextToSend([entry(0, null, stringRequest('x'))], HOLE)).toBeNull();
   });
 
   it('is one at a time: none is sent while one sent waits for its answer', () => {
-    const waiting = [entry(0, column('a'), text('x'), 'sending'), entry(1, column('b'), text('y'))];
+    const waiting = [
+      entry(0, column('a'), stringRequest('x'), 'sending'),
+      entry(1, column('b'), stringRequest('y')),
+    ];
 
     expect(nextToSend(waiting, null)).toBeNull();
   });
 
   it('waits with its picks while it is sent, and takes no pick and is not taken away until answered', () => {
-    const sent = markSending([entry(0, column('a'), text('x')), entry(1)], 0);
-    expect(sent).toEqual([entry(0, column('a'), text('x'), 'sending'), entry(1)]);
+    const sent = markSending([entry(0, column('a'), stringRequest('x')), entry(1)], 0);
+    expect(sent).toEqual([entry(0, column('a'), stringRequest('x'), 'sending'), entry(1)]);
 
     expect(pickSide(sent, 0, 'key', column('z'))).toEqual(sent);
     expect(dropEntry(sent, 0)).toEqual(sent);
   });
 
   it('waits no longer once the document has taken it, the others staying as they were', () => {
-    const waiting = [entry(0, column('a'), text('x'), 'sending'), entry(1, column('b'))];
+    const waiting = [entry(0, column('a'), stringRequest('x'), 'sending'), entry(1, column('b'))];
 
     expect(settleEntry(waiting, 0, true)).toEqual([entry(1, column('b'))]);
   });
 
   it('stays with its picks, refused and not sent again, when the engine refuses it', () => {
-    const waiting = [entry(0, column('a'), text('x'), 'sending')];
+    const waiting = [entry(0, column('a'), stringRequest('x'), 'sending')];
     const refused = settleEntry(waiting, 0, false);
 
-    expect(refused).toEqual([entry(0, column('a'), text('x'), 'refused')]);
+    expect(refused).toEqual([entry(0, column('a'), stringRequest('x'), 'refused')]);
     expect(nextToSend(refused, null)).toBeNull();
   });
 
   it('is open to be sent again once a side of a refused one is picked anew', () => {
-    const refused = [entry(0, column('a'), text('x'), 'refused')];
-    const picked = pickSide(refused, 0, 'value', text('y'));
+    const refused = [entry(0, column('a'), stringRequest('x'), 'refused')];
+    const picked = pickSide(refused, 0, 'value', stringRequest('y'));
 
-    expect(picked).toEqual([entry(0, column('a'), text('y'))]);
-    expect(nextToSend(picked, null)).toEqual({ id: 0, key: column('a'), value: text('y') });
+    expect(picked).toEqual([entry(0, column('a'), stringRequest('y'))]);
+    expect(nextToSend(picked, null)).toEqual({
+      id: 0,
+      key: column('a'),
+      value: stringRequest('y'),
+    });
   });
 
   it('can be taken away once refused', () => {
-    expect(dropEntry([entry(0, column('a'), text('x'), 'refused')], 0)).toEqual([]);
+    expect(dropEntry([entry(0, column('a'), stringRequest('x'), 'refused')], 0)).toEqual([]);
   });
 });
 
 describe('a side picked on an entry that waits, as its control draws it', () => {
   it('is the column, string or dtype that was picked', () => {
     expect(waitingArgument(column('a'))).toEqual({ kind: 'columns', names: ['a'] });
-    expect(waitingArgument(text('new name'))).toEqual({ kind: 'string', value: 'new name' });
+    expect(waitingArgument(stringRequest('new name'))).toEqual({
+      kind: 'string',
+      value: 'new name',
+    });
     expect(waitingArgument(dtype('Int64'))).toEqual({ kind: 'dtype', name: 'Int64' });
   });
 
@@ -166,7 +182,10 @@ describe('a side picked on an entry that waits, as its control draws it', () => 
       kind: 'choice',
       word: 'left',
     });
-    expect(waitingArgument({ kind: 'flag', value: false })).toEqual({ kind: 'flag', value: false });
+    expect(waitingArgument({ kind: 'boolean', value: false })).toEqual({
+      kind: 'boolean',
+      value: false,
+    });
     expect(waitingArgument({ kind: 'field', name: 'f' })).toEqual({ kind: 'field', name: 'f' });
     expect(waitingArgument({ kind: 'table', name: 't' })).toEqual({ kind: 'table', name: 't' });
   });

@@ -99,13 +99,13 @@ enum Which {
 /// A Boolean parameter of the batch: the parameters Python gives these methods, which are all
 /// keyword-only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Flag {
+enum BooleanParameter {
     AsciiCaseInsensitive,
     Overlapping,
     Leftmost,
 }
 
-impl Flag {
+impl BooleanParameter {
     const ALL: [Self; 3] = [
         Self::AsciiCaseInsensitive,
         Self::Overlapping,
@@ -139,13 +139,16 @@ impl Which {
     }
 
     /// Whether Python's signature of the method holds the parameter.
-    const fn takes(self, flag: Flag) -> bool {
-        match (self, flag) {
-            (_, Flag::AsciiCaseInsensitive) => true,
-            (Self::ExtractMany | Self::FindMany, Flag::Overlapping | Flag::Leftmost) => true,
-            (Self::ReplaceMany, Flag::Leftmost) => true,
-            (Self::ContainsAny | Self::ReplaceMany, Flag::Overlapping) => false,
-            (Self::ContainsAny, Flag::Leftmost) => false,
+    const fn takes(self, boolean: BooleanParameter) -> bool {
+        match (self, boolean) {
+            (_, BooleanParameter::AsciiCaseInsensitive) => true,
+            (
+                Self::ExtractMany | Self::FindMany,
+                BooleanParameter::Overlapping | BooleanParameter::Leftmost,
+            ) => true,
+            (Self::ReplaceMany, BooleanParameter::Leftmost) => true,
+            (Self::ContainsAny | Self::ReplaceMany, BooleanParameter::Overlapping) => false,
+            (Self::ContainsAny, BooleanParameter::Leftmost) => false,
         }
     }
 
@@ -166,36 +169,36 @@ fn every_method(name: &'static str) -> Choices<Which> {
 
 /// The Boolean parameters a cell sets: each one omitted, set false or set true.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Flags {
+struct BooleanParameters {
     ascii_case_insensitive: Option<bool>,
     overlapping: Option<bool>,
     leftmost: Option<bool>,
 }
 
-impl Flags {
-    const fn of(self, flag: Flag) -> Option<bool> {
-        match flag {
-            Flag::AsciiCaseInsensitive => self.ascii_case_insensitive,
-            Flag::Overlapping => self.overlapping,
-            Flag::Leftmost => self.leftmost,
+impl BooleanParameters {
+    const fn of(self, boolean: BooleanParameter) -> Option<bool> {
+        match boolean {
+            BooleanParameter::AsciiCaseInsensitive => self.ascii_case_insensitive,
+            BooleanParameter::Overlapping => self.overlapping,
+            BooleanParameter::Leftmost => self.leftmost,
         }
     }
 
-    fn set(&mut self, flag: Flag, to: Option<bool>) {
-        match flag {
-            Flag::AsciiCaseInsensitive => self.ascii_case_insensitive = to,
-            Flag::Overlapping => self.overlapping = to,
-            Flag::Leftmost => self.leftmost = to,
+    fn set(&mut self, boolean: BooleanParameter, to: Option<bool>) {
+        match boolean {
+            BooleanParameter::AsciiCaseInsensitive => self.ascii_case_insensitive = to,
+            BooleanParameter::Overlapping => self.overlapping = to,
+            BooleanParameter::Leftmost => self.leftmost = to,
         }
     }
 
     /// The Boolean parameters of `kept`, each set true.
-    fn true_of(kept: &[Flag]) -> Self {
-        let mut flags = Self::default();
-        for flag in kept {
-            flags.set(*flag, Some(true));
+    fn true_of(kept: &[BooleanParameter]) -> Self {
+        let mut boolean_parameters = Self::default();
+        for boolean in kept {
+            boolean_parameters.set(*boolean, Some(true));
         }
-        flags
+        boolean_parameters
     }
 }
 
@@ -212,24 +215,24 @@ fn states(name: &'static str) -> Choices<Option<bool>> {
 }
 
 /// How the Boolean parameters are set true, every subset of the three, as an axis named `name`.
-fn flag_subsets(name: &'static str) -> Choices<Flags> {
+fn boolean_parameter_subsets(name: &'static str) -> Choices<BooleanParameters> {
     let mut axis = Choices::new(name);
     for bits in 0_u8..8 {
-        let kept: Vec<Flag> = Flag::ALL
+        let kept: Vec<BooleanParameter> = BooleanParameter::ALL
             .into_iter()
             .enumerate()
             .filter(|(at, _)| bits & (1 << at) != 0)
-            .map(|(_, flag)| flag)
+            .map(|(_, boolean)| boolean)
             .collect();
         let label = if kept.is_empty() {
             "none".to_owned()
         } else {
             kept.iter()
-                .map(|flag| flag.parameter())
+                .map(|boolean| boolean.parameter())
                 .collect::<Vec<_>>()
                 .join(" and ")
         };
-        axis = axis.with(label, Flags::true_of(&kept));
+        axis = axis.with(label, BooleanParameters::true_of(&kept));
     }
     axis
 }
@@ -345,14 +348,17 @@ fn expression_of(held: &Held, stand: Stand, what: &str) -> Result<Value, String>
             let (start, links) = given(column, Form::Column, stand, what)?;
             Ok(then(
                 gathered(chain(start, links), Wrap::List),
-                [call("Expr.head", json!({ "n": doc::whole(*kept) }))],
+                [call(
+                    "Expr.head",
+                    json!({ "n": doc::integer_literal(*kept) }),
+                )],
             ))
         }
         Held::Emptied(column) => {
             let (start, mut links) = given(column, Form::Column, stand, what)?;
             links.push(call(
                 "Expr.filter",
-                json!({ "predicates": many(vec![Written::Flag(false).expression(None)]) }),
+                json!({ "predicates": many(vec![Written::Boolean(false).expression(None)]) }),
             ));
             links.push(call("Expr.implode", json!({})));
             Ok(chain(start, links))
@@ -389,7 +395,7 @@ struct Spec {
     receiver: Held,
     patterns: Held,
     replace_with: Held,
-    flags: Flags,
+    boolean_parameters: BooleanParameters,
     beside: Beside,
     nulls: Nulls,
     /// The strings the column of the receiver holds, where the cell sets them.
@@ -411,16 +417,16 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             expression_of(&spec.replace_with, spec.stand, "as the replacement")?,
         );
     }
-    for flag in Flag::ALL {
-        if let Some(set) = spec.flags.of(flag) {
-            if !spec.which.takes(flag) {
+    for boolean in BooleanParameter::ALL {
+        if let Some(set) = spec.boolean_parameters.of(boolean) {
+            if !spec.which.takes(boolean) {
                 return Err(format!(
                     "{} takes no `{}`, which Python's signature does not hold",
                     spec.which.id(),
-                    flag.parameter()
+                    boolean.parameter()
                 ));
             }
-            arguments.insert(flag.parameter().to_owned(), doc::flag(set));
+            arguments.insert(boolean.parameter().to_owned(), doc::boolean(set));
         }
     }
     Ok(then(
@@ -465,8 +471,8 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
             None => return Err("the patterns read no column of text".to_owned()),
         },
     }
-    if let (Some(text), Some(column)) = (&spec.sample, spec.receiver.reads()) {
-        let values: Vec<Option<&str>> = text.iter().map(Option::as_deref).collect();
+    if let (Some(strings), Some(column)) = (&spec.sample, spec.receiver.reads()) {
+        let values: Vec<Option<&str>> = strings.iter().map(Option::as_deref).collect();
         working
             .with_column(Series::new(column.name.as_str().into(), values).into())
             .map_err(|error| format!("the text cannot be set: {error}"))?;
@@ -531,7 +537,7 @@ struct Point {
     receiver: Held,
     patterns: Held,
     replace_with: Held,
-    flags: Flags,
+    boolean_parameters: BooleanParameters,
     beside: Beside,
     nulls: Nulls,
     sample: Option<Vec<Option<String>>>,
@@ -539,18 +545,18 @@ struct Point {
 }
 
 /// The string that a pattern list holds where a cell varies nothing: a string of the framework.
-fn a_text() -> Written {
-    Element::Text.written()
+fn a_string() -> Written {
+    Element::String.written()
 }
 
 /// The list of patterns a call is given where a cell varies nothing: one string.
 fn base_patterns() -> Held {
-    Held::Typed(Listed::of(vec![a_text()]), None)
+    Held::Typed(Listed::of(vec![a_string()]), None)
 }
 
 /// What replaces the patterns where a cell varies nothing: one string, which Polars broadcasts.
 fn base_replacement() -> Held {
-    Held::Typed(Listed::of(vec![a_text()]), None)
+    Held::Typed(Listed::of(vec![a_string()]), None)
 }
 
 impl Default for Point {
@@ -560,7 +566,7 @@ impl Default for Point {
             receiver: Held::column(World::get().column("String")),
             patterns: base_patterns(),
             replace_with: base_replacement(),
-            flags: Flags::default(),
+            boolean_parameters: BooleanParameters::default(),
             beside: Beside::Nothing,
             nulls: Nulls::No,
             sample: None,
@@ -576,7 +582,7 @@ impl Point {
             receiver: self.receiver.clone(),
             patterns: self.patterns.clone(),
             replace_with: self.replace_with.clone(),
-            flags: self.flags,
+            boolean_parameters: self.boolean_parameters,
             beside: self.beside,
             nulls: self.nulls,
             sample: self.sample.clone(),
@@ -639,9 +645,9 @@ fn receivers_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of every class of the receiver with every subset of the Boolean parameters set.
-fn receiver_flags_grid() -> Verdicts<Outcome> {
+fn receiver_boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("many-receiver-flags")
+    Grid::<Point>::new("many-receiver-boolean-parameters")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -651,7 +657,10 @@ fn receiver_flags_grid() -> Verdicts<Outcome> {
         .axis(receivers(), |point, column| {
             point.receiver = Held::column(column);
         })
-        .axis(flag_subsets("flags"), |point, flags| point.flags = *flags)
+        .axis(
+            boolean_parameter_subsets("flags"),
+            |point, boolean_parameters| point.boolean_parameters = *boolean_parameters,
+        )
         .judge(|point| judged(point, &question))
 }
 
@@ -693,7 +702,7 @@ fn typed_lists() -> Choices<Held> {
             Held::Typed(list.clone(), None),
         );
     }
-    for (label, written) in literals::of_run(literals::edge_texts(), 4).iter() {
+    for (label, written) in literals::of_run(literals::edge_strings(), 4).iter() {
         axis = axis.with(
             format!("typed text [{label}]"),
             Held::Typed(Listed::of(vec![written.clone()]), None),
@@ -729,7 +738,10 @@ fn typed_grid() -> Verdicts<Outcome> {
             point.which = Some(*which);
         })
         .axis(typed_lists(), |point, held| point.give(held.clone()))
-        .axis(flag_subsets("flags"), |point, flags| point.flags = *flags)
+        .axis(
+            boolean_parameter_subsets("flags"),
+            |point, boolean_parameters| point.boolean_parameters = *boolean_parameters,
+        )
         .judge(|point| judged(point, &question))
 }
 
@@ -860,7 +872,7 @@ fn built_grid() -> Verdicts<Outcome> {
 }
 
 /// The dtype that makes a list of nulls, which Python infers as `List(Null)`, a list of strings.
-const LIST_OF_TEXTS: &str = "List(String)";
+const LIST_OF_STRINGS: &str = "List(String)";
 
 /// Every list of strings and nulls of zero elements to three, which are the lists whose lengths and
 /// nulls `replace_many` meets, each list that holds no string given the dtype `List(String)` as
@@ -874,7 +886,7 @@ fn lengths(name: &'static str) -> Choices<Held> {
     for _ in 0..3 {
         let mut next = Vec::new();
         for kinds in &last {
-            for kind in [Element::Text, Element::Null] {
+            for kind in [Element::String, Element::Null] {
                 let mut longer = kinds.clone();
                 longer.push(kind);
                 next.push(longer);
@@ -889,16 +901,16 @@ fn lengths(name: &'static str) -> Choices<Held> {
             format!("typed {}", list.label()),
             Held::Typed(list.clone(), None),
         );
-        if !kinds.contains(&Element::Text) {
+        if !kinds.contains(&Element::String) {
             axis = axis.with(
-                format!("typed {}", list.label_as(Some(LIST_OF_TEXTS))),
-                Held::Typed(list, Some(LIST_OF_TEXTS.to_owned())),
+                format!("typed {}", list.label_as(Some(LIST_OF_STRINGS))),
+                Held::Typed(list, Some(LIST_OF_STRINGS.to_owned())),
             );
         }
     }
     axis.with(
-        format!("null as {LIST_OF_TEXTS}"),
-        Held::Literal(Written::Null, Some(LIST_OF_TEXTS.to_owned())),
+        format!("null as {LIST_OF_STRINGS}"),
+        Held::Literal(Written::Null, Some(LIST_OF_STRINGS.to_owned())),
     )
     .leave_out(
         "lists of more than three elements",
@@ -1039,18 +1051,18 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
             Choices::of(
                 "patterns",
                 [
-                    ("typed [a]", Held::Typed(Listed::of(vec![a_text()]), None)),
+                    ("typed [a]", Held::Typed(Listed::of(vec![a_string()]), None)),
                     (
                         "typed [a, a]",
-                        Held::Typed(Listed::of(vec![a_text(), a_text()]), None),
+                        Held::Typed(Listed::of(vec![a_string(), a_string()]), None),
                     ),
                     (
                         "typed [a, null]",
-                        Held::Typed(Listed::of(vec![a_text(), Element::Null.written()]), None),
+                        Held::Typed(Listed::of(vec![a_string(), Element::Null.written()]), None),
                     ),
                     (
                         "null as List(String)",
-                        Held::Literal(Written::Null, Some(LIST_OF_TEXTS.to_owned())),
+                        Held::Literal(Written::Null, Some(LIST_OF_STRINGS.to_owned())),
                     ),
                 ],
             )
@@ -1089,7 +1101,7 @@ fn replacement_lists_grid() -> Verdicts<Outcome> {
             Choices::of(
                 "patterns",
                 [
-                    ("typed [a]", Held::Typed(Listed::of(vec![a_text()]), None)),
+                    ("typed [a]", Held::Typed(Listed::of(vec![a_string()]), None)),
                     (
                         "a column of String imploded",
                         Held::Imploded(World::get().column("String").clone(), Form::Column, 1),
@@ -1144,13 +1156,19 @@ fn settings_grid() -> Verdicts<Outcome> {
             point.which = Some(*which);
         })
         .axis(states("ascii_case_insensitive"), |point, set| {
-            point.flags.set(Flag::AsciiCaseInsensitive, *set);
+            point
+                .boolean_parameters
+                .set(BooleanParameter::AsciiCaseInsensitive, *set);
         })
         .axis(states("overlapping"), |point, set| {
-            point.flags.set(Flag::Overlapping, *set);
+            point
+                .boolean_parameters
+                .set(BooleanParameter::Overlapping, *set);
         })
         .axis(states("leftmost"), |point, set| {
-            point.flags.set(Flag::Leftmost, *set);
+            point
+                .boolean_parameters
+                .set(BooleanParameter::Leftmost, *set);
         })
         .judge(|point| judged(point, &question))
 }
@@ -1158,10 +1176,10 @@ fn settings_grid() -> Verdicts<Outcome> {
 /// The strings the rows hold: a string of the characters that take more than a byte, one that is
 /// empty, one of capitals and a null.
 fn samples() -> Choices<Vec<Option<String>>> {
-    let rows = |texts: [Option<&str>; 3]| {
-        texts
+    let rows = |strings: [Option<&str>; 3]| {
+        strings
             .into_iter()
-            .map(|text| text.map(str::to_owned))
+            .map(|string| string.map(str::to_owned))
             .collect::<Vec<_>>()
     };
     Choices::of(
@@ -1198,7 +1216,7 @@ fn samples_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "patterns",
-                literals::of_run(literals::edge_texts(), 4)
+                literals::of_run(literals::edge_strings(), 4)
                     .iter()
                     .map(|(label, written)| {
                         (
@@ -1209,7 +1227,10 @@ fn samples_grid() -> Verdicts<Outcome> {
             ),
             |point, held| point.give(held.clone()),
         )
-        .axis(flag_subsets("flags"), |point, flags| point.flags = *flags)
+        .axis(
+            boolean_parameter_subsets("flags"),
+            |point, boolean_parameters| point.boolean_parameters = *boolean_parameters,
+        )
         .judge(|point| judged(point, &question))
 }
 
@@ -1222,7 +1243,7 @@ fn place_patterns() -> Choices<Held> {
         [
             (
                 "typed [a, a]".to_owned(),
-                Held::Typed(Listed::of(vec![a_text(), a_text()]), None),
+                Held::Typed(Listed::of(vec![a_string(), a_string()]), None),
             ),
             (
                 "a column of String imploded".to_owned(),
@@ -1295,13 +1316,13 @@ fn known() -> Vec<Known<Kind>> {
         .saying("takes no")
         .shared(),
     );
-    known.extend(known_texts());
+    known.extend(known_strings());
     known
 }
 
 /// What the walk and Polars say apart where the patterns are expressions of the table, and the
 /// contexts a string method stands in.
-fn known_texts() -> Vec<Known<Kind>> {
+fn known_strings() -> Vec<Known<Kind>> {
     [
         Known::new(
             Kind::Unbuildable,
@@ -1442,7 +1463,7 @@ fn every_receiver_of_the_methods_is_what_polars_says() {
 
 #[test]
 fn every_receiver_with_every_boolean_parameter_is_what_polars_says() {
-    receiver_flags_grid().assert_agree(&known(), 100);
+    receiver_boolean_parameters_grid().assert_agree(&known(), 100);
 }
 
 #[test]

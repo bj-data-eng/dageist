@@ -900,7 +900,7 @@ mod tests {
     #[test]
     fn a_panic_answers_a_question_in_the_role_of_the_question() {
         let failing = Operation::Ask(WireQuery::CheckPattern {
-            text: "a".to_owned(),
+            pattern: "a".to_owned(),
         })
         .failing();
         let Some(WireReply::Ask(WireQueryAnswer::CheckPattern(WireResult::Engine(error)))) =
@@ -1201,7 +1201,7 @@ pub(super) mod examples {
     /// A question that is cheap to answer.
     pub(in crate::engine_worker) fn question() -> WireOperation {
         WireOperation::Ask(WireQuery::ReadDate {
-            text: "2026-03-12".to_owned(),
+            date: "2026-03-12".to_owned(),
         })
     }
 

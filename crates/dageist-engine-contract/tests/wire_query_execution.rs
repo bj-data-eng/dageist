@@ -3,12 +3,12 @@
 use std::sync::Mutex;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeBound, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, RangeBound, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::wire::{
-    ModelError, WireDocumentDtype, WireDtype, WireLiteralValue, WireMomentDtype, WirePatternError,
-    WireQuery, WireQueryAnswer, WireRangeError, WireRangeRequest, WireResult,
+    ModelError, WireDocumentDtype, WireDtype, WireLiteralValue, WirePatternError, WireQuery,
+    WireQueryAnswer, WireRangeError, WireRangeRequest, WireResult, WireTemporalDtype,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, ScalarValue, TimeUnit,
@@ -127,14 +127,14 @@ impl LocalPolarsQuestions for Questions<'_> {
         context: &RequestContext,
         text: &str,
         using: DurationUse,
-        on: &MomentDtype,
+        on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         self.record(context, "check duration");
         assert_eq!(text, "3h");
         assert_eq!(using, DurationUse::Cut);
         assert_eq!(
             on,
-            &MomentDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".into()))
+            &TemporalDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".into()))
         );
         Err(QueryError::Engine(EngineError::cancelled("engine request")))
     }
@@ -170,17 +170,19 @@ fn queries() -> [WireQuery; 8] {
             .unwrap(),
         },
         WireQuery::ReadDate {
-            text: "13 Mar 2026".into(),
+            date: "13 Mar 2026".into(),
         },
-        WireQuery::CheckPattern { text: "[".into() },
-        WireQuery::CheckJsonPath { text: "$.".into() },
+        WireQuery::CheckPattern {
+            pattern: "[".into(),
+        },
+        WireQuery::CheckJsonPath { path: "$.".into() },
         WireQuery::PatternGroups {
-            text: "(?<later>a)(?<first>b)".into(),
+            pattern: "(?<later>a)(?<first>b)".into(),
         },
         WireQuery::CheckDuration {
-            text: "3h".into(),
+            duration: "3h".into(),
             using: DurationUse::Cut.into(),
-            on: WireMomentDtype::from(&MomentDtype::Datetime(
+            on: WireTemporalDtype::from(&TemporalDtype::Datetime(
                 TimeUnit::Milliseconds,
                 Some("UTC".into()),
             )),
@@ -283,7 +285,9 @@ fn deadline_answers_retain_the_original_query_role_and_engine_failure() {
     for query in queries() {
         query.deadline_answer().validate_for(&query).unwrap();
     }
-    let query = WireQuery::CheckPattern { text: "[".into() };
+    let query = WireQuery::CheckPattern {
+        pattern: "[".into(),
+    };
     let WireQueryAnswer::CheckPattern(result) = query.deadline_answer() else {
         panic!("a pattern answer");
     };

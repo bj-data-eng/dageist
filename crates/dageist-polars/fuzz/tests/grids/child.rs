@@ -426,7 +426,7 @@ fn plain_cell() -> (Cell, Context) {
     let made = Made {
         json: column("n"),
         native: Box::new(|prefix| col(format!("{prefix}n"))),
-        text: false,
+        is_string: false,
     };
     let (table, other) = tables(&[], &[], 3);
     (at(context, made, table, other).expect("a cell"), context)

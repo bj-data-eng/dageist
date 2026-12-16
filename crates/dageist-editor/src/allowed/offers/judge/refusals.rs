@@ -5,10 +5,10 @@ use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
     Representative, forbids, forbids_an_array_cut_of, forbids_argument_of_classes,
-    forbids_constants, forbids_conversion, forbids_decay, forbids_match_flags, forbids_numbers,
-    forbids_receiver, rule_refusal, rule_refusal_because,
+    forbids_constants, forbids_conversion, forbids_decay, forbids_numbers,
+    forbids_overlapping_with_leftmost, forbids_receiver, rule_refusal, rule_refusal_because,
 };
-use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
+use dageist_engine_contract::polars::{QueryError, QuestionContext, TemporalDtype};
 use dageist_engine_contract::{
     EngineError, Refusal, ResolvedTimeZone, Rule, TimeUnit, TimeZoneError,
 };
@@ -105,7 +105,7 @@ pub(super) fn by_rules(
         return Some(rule_refusal_because(*rule, said));
     }
     // Matches that overlap are not asked for with the match that starts first: Python refuses it.
-    if let Some((rule, said)) = forbids_match_flags(id, chosen.options) {
+    if let Some((rule, said)) = forbids_overlapping_with_leftmost(id, chosen.options) {
         return Some(rule_refusal_because(rule, &said));
     }
     // An `Array` sliced as an `Array` needs constants, which Polars refuses when it builds the
@@ -173,13 +173,13 @@ pub(super) fn by_rules(
 /// What the key a window follows is, by the class of the argument `by`, or `None` where no
 /// duration is asked of it: the tables refuse every key that is no `Int32` or `Int64`, no `Date`
 /// and no `Datetime`, whatever the duration. A key that is not known is read by any of them.
-fn key_of_a_window(chosen: &Chosen<'_>) -> Option<MomentDtype> {
+fn key_of_a_window(chosen: &Chosen<'_>) -> Option<TemporalDtype> {
     let key = chosen
         .arguments
         .iter()
         .find(|(name, _)| *name == "by")
         .map(|(_, class)| class.example_dtype());
-    MomentDtype::of_a_window_key(key.as_ref())
+    TemporalDtype::of_a_window_key(key.as_ref())
 }
 
 /// The refusal of a call that is given a pattern, a duration or a time zone that Polars does not
@@ -213,11 +213,11 @@ pub(super) fn in_polars_words(
     // A duration Polars does not read is refused in Polars' words, whatever follows it.
     if !chosen.durations.is_empty() || chosen.unread_rounds {
         let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
-        let moment = match place.after {
+        let temporal = match place.after {
             After::Value {
                 dtype: Representative::Date,
                 ..
-            } => MomentDtype::Date,
+            } => TemporalDtype::Date,
             After::Value {
                 dtype: Representative::DatetimeZoned,
                 ..
@@ -226,16 +226,16 @@ pub(super) fn in_polars_words(
                     .zone
                     .and_then(|name| resolve_zone(name).ok().flatten())
                     .map_or_else(|| "UTC".to_owned(), |zone| zone.to_string());
-                MomentDtype::Datetime(unit, Some(zone))
+                TemporalDtype::Datetime(unit, Some(zone))
             }
-            After::Value { .. } => MomentDtype::Datetime(unit, None),
-            _ => MomentDtype::Unknown,
+            After::Value { .. } => TemporalDtype::Datetime(unit, None),
+            _ => TemporalDtype::Unknown,
         };
         // A round of a naive `Datetime`, or one in UTC, divides by its `every` in the time unit
         // of the `Datetime` and panics where it is zero, which an `every` read from the data may
         // be.
-        let no_zone_or_utc = matches!(&moment, MomentDtype::Datetime(_, None))
-            || matches!(&moment, MomentDtype::Datetime(_, Some(zone)) if zone == "UTC");
+        let no_zone_or_utc = matches!(&temporal, TemporalDtype::Datetime(_, None))
+            || matches!(&temporal, TemporalDtype::Datetime(_, Some(zone)) if zone == "UTC");
         if chosen.unread_rounds && no_zone_or_utc {
             return Ok(Some(rule_refusal_because(
                 Rule::DurationIsValid,
@@ -250,7 +250,7 @@ pub(super) fn in_polars_words(
                     None => continue,
                 }
             } else {
-                moment.clone()
+                temporal.clone()
             };
             match questions
                 .engine

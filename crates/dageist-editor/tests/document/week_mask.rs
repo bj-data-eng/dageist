@@ -36,8 +36,8 @@ fn the_rule_of(walk: &Walk) -> String {
     }
 }
 
-fn flags(mask: &[Option<bool>]) -> Value {
-    json!({ "many": mask.iter().map(|flag| json!({ "flag": flag })).collect::<Vec<_>>() })
+fn booleans(mask: &[Option<bool>]) -> Value {
+    json!({ "many": mask.iter().map(|boolean| json!({ "boolean": boolean })).collect::<Vec<_>>() })
 }
 
 /// The walk of `select(d.dt.is_business_day(week_mask=mask))`.
@@ -47,7 +47,7 @@ fn counted_by(mask: &[Option<bool>]) -> Walk {
         "LazyFrame.select",
         json!({ "exprs": { "many": [field_then(
             "d",
-            vec![call("Expr.dt.is_business_day", json!({ "week_mask": flags(mask) }))],
+            vec![call("Expr.dt.is_business_day", json!({ "week_mask": booleans(mask) }))],
         )] } }),
     )]))
 }
@@ -61,7 +61,7 @@ fn counted_between(mask: &[Option<bool>]) -> Walk {
             call("polars.business_day_count", json!({
                 "start": field("d"),
                 "end": field("d"),
-                "week_mask": flags(mask),
+                "week_mask": booleans(mask),
             })),
             vec![],
         )] } }),

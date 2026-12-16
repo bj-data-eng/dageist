@@ -112,8 +112,8 @@ fn integer(value: i64) -> Expr {
     function_of("polars.lit", [("value", Argument::Integer(value))])
 }
 
-fn flag(value: bool) -> Expr {
-    function_of("polars.lit", [("value", Argument::Flag(Some(value)))])
+fn boolean(value: bool) -> Expr {
+    function_of("polars.lit", [("value", Argument::Boolean(Some(value)))])
 }
 
 fn expressions(exprs: Vec<Expr>) -> Argument {
@@ -141,7 +141,7 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
     let id = entry.id().as_str();
     match kind {
         Kind::Expression(dtypes) => expression(match (id, name) {
-            (_, "predicates") => flag(true),
+            (_, "predicates") => boolean(true),
             (_, "partition_by" | "by" | "order_by" | "more_by")
                 if !id.starts_with("Expr.str.") && !id.starts_with("Expr.dt.") =>
             {
@@ -166,7 +166,7 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
             }
             _ => match representative(dtypes) {
                 Representative::String => lit("a"),
-                Representative::Boolean => flag(true),
+                Representative::Boolean => boolean(true),
                 Representative::Int64 => integer(1),
                 dtype => integer(1).cast(polars_example_dtype(dtype)),
             },
@@ -187,7 +187,7 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
         Kind::Value(ValueType::Float) => Argument::Float(0.5),
         Kind::Value(ValueType::String) => Argument::String("z".to_owned()),
         Kind::Value(ValueType::Date) => panic!("{id}.{name} needs a built date specimen"),
-        Kind::Flag => Argument::Flag(Some(false)),
+        Kind::Boolean => Argument::Boolean(Some(false)),
         Kind::Choice(words) => Argument::Choice(words[0].to_owned()),
         // `strptime` parses a string as a `Date`, a `Datetime` or a `Time`, and refuses any other
         // dtype.
@@ -267,7 +267,7 @@ fn baseline(entry: &Entry, frames: &Frames) -> Given {
         // The one placeholder of the template is written of one expression.
         "polars.format" => given.push(("args", key("a"))),
         "polars.when" | "Then.when" | "ChainedThen.when" => {
-            given.push(("predicates", expressions(vec![flag(true)])));
+            given.push(("predicates", expressions(vec![boolean(true)])));
         }
         _ => {}
     }
@@ -309,7 +309,7 @@ fn with_option(
         }
         ("Expr.over", "order_by") => given.retain(|(key, _)| *key != "partition_by"),
         ("Expr.over", "descending" | "nulls_last") => given.push(("order_by", key("u"))),
-        ("Expr.str.split", "strict") => given.push(("literal", Argument::Flag(Some(false)))),
+        ("Expr.str.split", "strict") => given.push(("literal", Argument::Boolean(Some(false)))),
         // Polars cuts an array as an array only by a length it is told, not to the end.
         ("Expr.arr.slice", "as_array") => given.push(("length", expression(integer(1)))),
         ("polars.when" | "Then.when" | "ChainedThen.when", "constraints") => {
@@ -326,13 +326,13 @@ fn group(frames: &Frames) -> LazyGroupBy {
 }
 
 fn condition_before(id: &str) -> Conditional {
-    let start = when(flag(true));
+    let start = when(boolean(true));
     match id {
         "When.then" => Conditional::When(start),
         "Then.when" | "Then.otherwise" => Conditional::Then(start.then(integer(1))),
-        "ChainedWhen.then" => Conditional::ChainedWhen(start.then(integer(1)).when(flag(false))),
+        "ChainedWhen.then" => Conditional::ChainedWhen(start.then(integer(1)).when(boolean(false))),
         "ChainedThen.when" | "ChainedThen.otherwise" => {
-            Conditional::ChainedThen(start.then(integer(1)).when(flag(false)).then(integer(2)))
+            Conditional::ChainedThen(start.then(integer(1)).when(boolean(false)).then(integer(2)))
         }
         _ => panic!("choose the predecessor of {id}"),
     }
@@ -373,7 +373,7 @@ fn invoke(
 fn expect_option(entry: &Entry, name: &str, value: &Argument, result: Result<(), BuildError>) {
     match (entry.id().as_str(), name, value) {
         // These Python modes are declared and deliberately refused by the step builder.
-        (_, "eager" | "allow_object", Argument::Flag(Some(true)))
+        (_, "eager" | "allow_object", Argument::Boolean(Some(true)))
         | ("polars.struct", "schema", _) => assert!(
             matches!(result, Err(BuildError::Rejected(_))),
             "{:?}.{name}: {result:?}",
@@ -415,19 +415,22 @@ fn every_builder_reads_only_its_declared_arguments() {
                     .iter()
                     .map(|word| Argument::Choice((*word).to_owned()))
                     .collect(),
-                Kind::Flag => {
-                    let mut flags = vec![Argument::Flag(Some(false)), Argument::Flag(Some(true))];
+                Kind::Boolean => {
+                    let mut booleans = vec![
+                        Argument::Boolean(Some(false)),
+                        Argument::Boolean(Some(true)),
+                    ];
                     if parameter.default() == ParameterDefault::Python("None") {
-                        flags.push(Argument::Flag(None));
+                        booleans.push(Argument::Boolean(None));
                     }
                     // A week mask is a Boolean for each day of the week.
                     if parameter.shape() == Shape::Many {
-                        flags = flags
+                        booleans = booleans
                             .into_iter()
-                            .map(|flag| Argument::Many(vec![flag; 7]))
+                            .map(|boolean| Argument::Many(vec![boolean; 7]))
                             .collect();
                     }
-                    flags
+                    booleans
                 }
                 Kind::TimeZone if parameter.takes_no_time_zone() => vec![
                     sample_for(entry, parameter, &frames),

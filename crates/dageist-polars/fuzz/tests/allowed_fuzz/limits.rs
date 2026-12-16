@@ -432,7 +432,7 @@ pub enum Limit {
     /// the value's length does not match the string's, which has no location, in a case with a
     /// replacement in an expression that begins with a literal: the case run again with each such
     /// literal a string column is not refused for it.
-    ALiteralTextBesideManyReplacementValues,
+    ALiteralStringBesideManyReplacementValues,
     /// Polars' streaming engine refuses, for the order key of a window and for a key inside it, a
     /// replacement of a string of one value, a literal or an aggregate, given many values, which it
     /// meets with each of them in a select, and does so at every thread count. The tables measured
@@ -481,7 +481,7 @@ pub enum Limit {
     /// a conversion from a `Datetime` in one time unit to one in nanoseconds failed, which has no
     /// location, in a case with a `dt.cast_time_unit` given nanoseconds: the case run again with
     /// each time unit made milliseconds, which a `Datetime` cannot overflow, is not refused for it.
-    AMomentBeyondTheRangeOfAUnit,
+    ADatetimeBeyondTheRangeOfATimeUnit,
     /// Polars shifts a `Datetime` that is one value, which a function of literals alone or an
     /// aggregate of a column makes, with the number it is filled with, whatever the time zone of
     /// the fill: it takes the number as it is. Its schema names the time zone of the receiver and
@@ -492,7 +492,7 @@ pub enum Limit {
     /// `Datetime` values share a time zone refuses for every receiver. The rule is the tables' own,
     /// so the disagreement is of a rule that refuses what Polars allows, at a shift that is filled,
     /// whose receiver gives one value.
-    AMomentOfOneValueFilledInAnotherZone,
+    ADatetimeOfOneValueFilledInAnotherTimeZone,
     /// Polars folds a comparison or an arithmetic with the null literal into a null before it runs
     /// what the call followed or what an argument was made of, so a part inside it is never met:
     /// `h + null` and `null + h` are a null whatever `h` is, and what is made of it is made of a
@@ -628,13 +628,13 @@ impl Limit {
         Self::AReplacementOfMoreThanTheFirstMatch,
         Self::AShareOutsideZeroToOne,
         Self::AHavingPredicateOfNulls,
-        Self::ALiteralTextBesideManyReplacementValues,
+        Self::ALiteralStringBesideManyReplacementValues,
         Self::AReplacementOfAnAggregateInAWindowKey,
         Self::AFormatTheDtypeCannotWrite,
         Self::AFormatPolarsInfersInAJoinKey,
         Self::APartOfADateThatDependsOnTheRows,
-        Self::AMomentBeyondTheRangeOfAUnit,
-        Self::AMomentOfOneValueFilledInAnotherZone,
+        Self::ADatetimeBeyondTheRangeOfATimeUnit,
+        Self::ADatetimeOfOneValueFilledInAnotherTimeZone,
         Self::APartPolarsFoldsToANull,
         Self::AGatherBeyondTheRows,
         Self::ACountNoRowsChange,
@@ -693,8 +693,8 @@ impl Limit {
             }
             Self::AShareOutsideZeroToOne => "a-share-outside-zero-to-one",
             Self::AHavingPredicateOfNulls => "a-having-predicate-of-nulls",
-            Self::ALiteralTextBesideManyReplacementValues => {
-                "a-literal-text-beside-many-replacement-values"
+            Self::ALiteralStringBesideManyReplacementValues => {
+                "a-literal-string-beside-many-replacement-values"
             }
             Self::AReplacementOfAnAggregateInAWindowKey => {
                 "a-replacement-of-an-aggregate-in-a-window-key"
@@ -702,9 +702,11 @@ impl Limit {
             Self::AFormatTheDtypeCannotWrite => "a-format-the-dtype-cannot-write",
             Self::AFormatPolarsInfersInAJoinKey => "a-format-polars-infers-in-a-join-key",
             Self::APartOfADateThatDependsOnTheRows => "a-part-of-a-date-that-depends-on-the-rows",
-            Self::AMomentBeyondTheRangeOfAUnit => "a-moment-beyond-the-range-of-a-unit",
-            Self::AMomentOfOneValueFilledInAnotherZone => {
-                "a-moment-of-one-value-filled-in-another-zone"
+            Self::ADatetimeBeyondTheRangeOfATimeUnit => {
+                "a-datetime-beyond-the-range-of-a-time-unit"
+            }
+            Self::ADatetimeOfOneValueFilledInAnotherTimeZone => {
+                "a-datetime-of-one-value-filled-in-another-time-zone"
             }
             Self::APartPolarsFoldsToANull => "a-part-polars-folds-to-a-null",
             Self::AGatherBeyondTheRows => "a-gather-beyond-the-rows",
@@ -801,10 +803,10 @@ impl Limit {
             Self::AReplacementOfEveryMatchGivenANullValue => {
                 "a replacement of every match refuses a value that is null where Polars reads it as one value, a literal or a piece of one row, where the tables measured the value as a column of three rows in one piece"
             }
-            Self::AMomentBeyondTheRangeOfAUnit => {
+            Self::ADatetimeBeyondTheRangeOfATimeUnit => {
                 "a cast of a moment to nanoseconds refuses one outside the years nanoseconds hold, when the rows run, where the tables measured moments of 1970 and after"
             }
-            Self::AMomentOfOneValueFilledInAnotherZone => {
+            Self::ADatetimeOfOneValueFilledInAnotherTimeZone => {
                 "Polars shifts a moment that is one value, of literals alone or an aggregate, with a fill in another time zone, and names the zone of the receiver in its schema, where the streaming engine panics for a column of moments, which the tables measured"
             }
             Self::AJsonOfANumberInAPivot => {
@@ -852,7 +854,7 @@ impl Limit {
             Self::AReplacementOfAnAggregateInAWindowKey => {
                 "Polars' streaming engine does not meet a text of one value with each value of a replacement in the order key of a window, which it does in a select, where the tables measured it"
             }
-            Self::ALiteralTextBesideManyReplacementValues => {
+            Self::ALiteralStringBesideManyReplacementValues => {
                 "a literal text, or a struct of literals written as text, is one value that Polars does not broadcast over a table with no rows, nor over the rows at every thread count, where the tables measured the text as a column of the table's rows"
             }
             Self::AHavingPredicateOfNulls => {
@@ -972,7 +974,7 @@ fn any_call(expression: &Expression, found: &dyn Fn(&Call) -> bool) -> bool {
 
 fn is_a_single_value(call: &Call) -> bool {
     is_one_value(call)
-        || (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Flag(None))))
+        || (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Boolean(None))))
 }
 
 /// Whether `call` gives numbers whatever the values it follows hold: a count, or the indices or the
@@ -997,11 +999,11 @@ fn gives_a_number_of_its_own(call: &Call) -> bool {
 /// Whether the methods `links` give numbers of their own and then cast them to strings: a call that
 /// gives a count or indices, and after it a fill with a string literal, which makes the numbers the
 /// strings of themselves. The strings then parse as the numbers, which the sample's strings do not.
-fn makes_text_of_a_count(links: &[Call]) -> bool {
+fn makes_a_string_of_a_count(links: &[Call]) -> bool {
     links
         .iter()
         .position(gives_a_number_of_its_own)
-        .is_some_and(|counted| links[counted + 1..].iter().any(is_a_fill_with_text))
+        .is_some_and(|counted| links[counted + 1..].iter().any(is_a_fill_with_a_string))
 }
 
 /// Whether every call of `links` keeps each value as it is and takes none away.
@@ -1068,7 +1070,7 @@ fn is_a_date_written_as_digits(chain: &Expression, at: usize) -> bool {
 /// of numbers, the first call casts them to `String` or fills them with a string literal, and any
 /// that follow it keep each value as it is. The strings parse as the numbers, which the sample's do
 /// not.
-fn is_text_of_the_numbers_of_a_group(
+fn is_a_string_of_the_numbers_of_a_group(
     frames: &Frames,
     step: &Call,
     chain: &Expression,
@@ -1087,7 +1089,7 @@ fn is_text_of_the_numbers_of_a_group(
             (is(first, "Expr.cast")
                 && matches!(first.argument("dtype"), Some(Value::Dtype(dtype))
                     if dtype.to_string() == "String"))
-                || is_a_fill_with_text(first)
+                || is_a_fill_with_a_string(first)
         })
         && !values.is_empty()
         && values.iter().all(|name| {
@@ -1098,10 +1100,10 @@ fn is_text_of_the_numbers_of_a_group(
 }
 
 /// Whether `call` fills with a string literal, which gives the dtype `String` to what it fills.
-fn is_a_fill_with_text(call: &Call) -> bool {
+fn is_a_fill_with_a_string(call: &Call) -> bool {
     matches!(call.entry_id(), "Expr.fill_null" | "Expr.fill_nan")
         && matches!(call.argument("value"), Some(Value::Expression(value))
-        if is_a_literal_of_text(value))
+        if is_a_string_literal(value))
 }
 
 /// Whether the first `upto` methods of the aggregate expression `chain` of the pivot `step` follow
@@ -1156,7 +1158,7 @@ fn compares_with_a_null(call: &Call) -> bool {
 /// given the null literal that follows integers, as the tables say: the bitwise call of an integer
 /// with a null is a null in each row, where one of a `Boolean` is not (a null with a true is a
 /// true).
-fn gives_a_null_of_whole_numbers(
+fn gives_a_null_of_integers(
     prediction: &Prediction,
     chain: &Expression,
     place: &Place,
@@ -1176,7 +1178,7 @@ fn gives_a_null_of_whole_numbers(
 fn is_the_bare_null_literal(expression: &Expression) -> bool {
     expression.links().is_empty()
         && matches!(expression.start(), Start::Call(start)
-            if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Flag(None))))
+            if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
 }
 
 /// Whether `call` is `and`, `or` or `xor`.
@@ -1302,7 +1304,7 @@ fn gives_a_predicate_the_dtype_null(
 }
 
 /// Whether `call` is a literal that is a number below zero, as written or as it casts to its dtype.
-fn is_a_whole_number_below_zero(call: &Call) -> bool {
+fn is_a_negative_integer(call: &Call) -> bool {
     if !is(call, "polars.lit") {
         return false;
     }
@@ -1317,7 +1319,7 @@ fn is_a_whole_number_below_zero(call: &Call) -> bool {
 }
 
 /// The integer a literal holds, as written or as it casts to its dtype.
-fn whole_number_of(call: &Call) -> Option<i64> {
+fn integer_of(call: &Call) -> Option<i64> {
     if !is(call, "polars.lit") {
         return None;
     }
@@ -1372,7 +1374,7 @@ fn parameters_given_the_count(call: &Call, named: i64) -> Vec<&'static str> {
         .filter(|parameter| {
             matches!(call.argument(parameter), Some(Value::Expression(count))
             if count.links().is_empty()
-                && matches!(count.start(), Start::Call(literal) if whole_number_of(literal) == Some(named)))
+                && matches!(count.start(), Start::Call(literal) if integer_of(literal) == Some(named)))
         })
         .collect()
 }
@@ -1421,7 +1423,7 @@ fn refused_with_valid_index_counts(case: &Case, named: i64, refusal: &Refusal) -
 }
 
 /// Whether `call` is an integer literal past the largest of an unsigned integer of 32 bits.
-fn is_a_whole_number_past_32_bits(call: &Call) -> bool {
+fn is_an_integer_beyond_32_bits(call: &Call) -> bool {
     is(call, "polars.lit")
         && matches!(call.argument("value"), Some(Value::Integer(number)) if *number > i64::from(u32::MAX))
 }
@@ -1444,7 +1446,7 @@ fn refused_with_a_base_of_ten(case: &Case, refusal: &Refusal) -> Option<bool> {
         if !is_a_base_read_from_the_rows(call) {
             return None;
         }
-        let ten = a_whole_number(10)?;
+        let ten = an_integer(10)?;
         let given: Vec<(&str, Value)> = call
             .arguments()
             .iter()
@@ -1480,8 +1482,8 @@ fn is_a_power_that_may_be_given_a_value_below_zero(call: &Call) -> bool {
     is(call, "Expr.pow")
         && matches!(call.argument("exponent"), Some(Value::Expression(exponent))
         if any_call(exponent, &|inner| {
-            is_a_whole_number_below_zero(inner)
-                || is_a_whole_number_past_32_bits(inner)
+            is_a_negative_integer(inner)
+                || is_an_integer_beyond_32_bits(inner)
                 || matches!(
                     inner.entry_id(),
                     "Expr.sub" | "Expr.neg" | "Expr.not_" | "Expr.diff"
@@ -1824,7 +1826,7 @@ fn keys(case: &Case, joins: bool) -> Vec<(Place, &Expression)> {
 /// The integer columns, the integers each holds, and whether Polars meets one in 32 bit floats
 /// beside a literal of them, as it does the ones of 8 and 16 bits. `UInt128` holds up to what
 /// `Int128` does here, and what is above that is told apart.
-fn whole_columns() -> [(polars::prelude::DataType, i128, i128, bool); 10] {
+fn integer_columns() -> [(polars::prelude::DataType, i128, i128, bool); 10] {
     use polars::prelude::DataType as D;
     [
         (D::Int8, i128::from(i8::MIN), i128::from(i8::MAX), true),
@@ -1859,7 +1861,7 @@ fn is_decided_for_a_column(frames: &Frames, start: &Call) -> bool {
         return false;
     }
     let float_is_decided = |value: f64, narrow: bool| {
-        whole_columns()
+        integer_columns()
             .iter()
             .any(|(_, lowest, highest, meets_as_f32)| {
                 let exact_below = if narrow && *meets_as_f32 {
@@ -1876,9 +1878,12 @@ fn is_decided_for_a_column(frames: &Frames, start: &Call) -> bool {
     let Some(dtype) = start.argument("dtype") else {
         return match start.argument("value") {
             Some(Value::Integer(number)) => {
-                whole_columns().iter().any(|(column, lowest, highest, _)| {
-                    *column != D::UInt128 && !(*lowest..=*highest).contains(&i128::from(*number))
-                })
+                integer_columns()
+                    .iter()
+                    .any(|(column, lowest, highest, _)| {
+                        *column != D::UInt128
+                            && !(*lowest..=*highest).contains(&i128::from(*number))
+                    })
             }
             Some(Value::Float(number)) => float_is_decided(*number, false),
             _ => false,
@@ -1940,11 +1945,13 @@ fn is_decided_for_a_column(frames: &Frames, start: &Call) -> bool {
                 None => false,
                 // Above what `Int128` holds, which only a literal of `UInt128` is.
                 Some(Err(())) => true,
-                Some(Ok(number)) => whole_columns().iter().any(|(column, lowest, highest, _)| {
-                    *column != held
-                        && *column != D::UInt128
-                        && !(*lowest..=*highest).contains(&number)
-                }),
+                Some(Ok(number)) => integer_columns()
+                    .iter()
+                    .any(|(column, lowest, highest, _)| {
+                        *column != held
+                            && *column != D::UInt128
+                            && !(*lowest..=*highest).contains(&number)
+                    }),
             }
         }
     }
@@ -1959,7 +1966,7 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
     let is_null = |expression: &Expression| {
         expression.links().is_empty()
             && matches!(expression.start(), Start::Call(start)
-                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Flag(None))))
+                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
     };
     // An integer below zero bounds an interval of what is unsigned, as a count is, in a way that
     // Polars decides at once, and so folds the interval, which the document does not decide.
@@ -1979,7 +1986,7 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
     };
     let compares = |expression: &Expression| {
         let null_start = matches!(expression.start(), Start::Call(start)
-            if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Flag(None))));
+            if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))));
         let number_start =
             matches!(expression.start(), Start::Call(start) if is_decided_for_some_column(start));
         expression.links().iter().enumerate().any(|(at, link)| {
@@ -2162,7 +2169,7 @@ fn filled_with(link: &Call) -> Cell {
         None => Cell::Null,
         Some(Value::Expression(fill)) if fill.links().is_empty() => match fill.start() {
             Start::Call(start) if is(start, "polars.lit") => match start.argument("value") {
-                Some(Value::Flag(None)) => Cell::Null,
+                Some(Value::Boolean(None)) => Cell::Null,
                 Some(_) => Cell::Value,
                 None => Cell::Unknown,
             },
@@ -2240,7 +2247,10 @@ fn rows_after(
             .collect()
     };
     for link in &expression.links()[..upto.min(expression.links().len())] {
-        let skipping = matches!(link.argument("ignore_nulls"), Some(Value::Flag(Some(true))));
+        let skipping = matches!(
+            link.argument("ignore_nulls"),
+            Some(Value::Boolean(Some(true)))
+        );
         rows = match link.entry_id() {
             "Expr.shift" => shifted(&rows, link)?,
             "Expr.first" => vec![picked(&rows, skipping, false)],
@@ -2360,7 +2370,7 @@ fn starts_from_a_value_literal(expression: &Expression) -> bool {
     if is(start, "polars.lit")
         && matches!(
             start.argument("value"),
-            Some(Value::Integer(_) | Value::Float(_) | Value::String(_) | Value::Flag(Some(_)))
+            Some(Value::Integer(_) | Value::Float(_) | Value::String(_) | Value::Boolean(Some(_)))
         ))
 }
 
@@ -2369,7 +2379,7 @@ fn starts_from_a_value_literal(expression: &Expression) -> bool {
 /// the rows are nulls, which are the sample's only where a column of `Null` is the first call.
 fn starts_from_a_null_literal(expression: &Expression) -> bool {
     matches!(expression.start(), Start::Call(start)
-        if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Flag(None))))
+        if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
         && expression
             .links()
             .first()
@@ -2548,7 +2558,7 @@ fn gives_only_nulls(frames: &Frames, expression: &Expression, upto: usize) -> bo
     // A condition that no row takes gives a null that is no value of the rows: what is in its
     // branches is not met, which is a part that Polars skips and a probe settles.
     if any_call(expression, &|call| {
-        (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Flag(None))))
+        (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Boolean(None))))
             || entry_of(call).applies() == dageist_catalog::Applies::Condition
     }) {
         return false;
@@ -2679,7 +2689,7 @@ fn case_without_explodes(case: &Case) -> Option<Case> {
 fn a_null_literal() -> Option<Expression> {
     let literal = checked_call(
         dageist_catalog::entry("polars.lit")?,
-        vec![("value", Value::Flag(None))],
+        vec![("value", Value::Boolean(None))],
     )
     .ok()?;
     checked_expression(Start::Call(literal), Vec::new()).ok()
@@ -2812,9 +2822,9 @@ fn is_a_strict_cast(call: &Call) -> bool {
         || (is(call, "Expr.cast")
             && !matches!(
                 call.argument("wrap_numerical"),
-                Some(Value::Flag(Some(true)))
+                Some(Value::Boolean(Some(true)))
             )
-            && !matches!(call.argument("strict"), Some(Value::Flag(Some(false)))))
+            && !matches!(call.argument("strict"), Some(Value::Boolean(Some(false)))))
 }
 
 /// The `str` methods that take a count of characters, and the parameters that hold it: Polars casts
@@ -2847,7 +2857,7 @@ fn is_a_count_of_characters(call: &Call) -> bool {
 }
 
 /// The integer `number` as a literal.
-fn a_whole_number(number: i64) -> Option<Expression> {
+fn an_integer(number: i64) -> Option<Expression> {
     let literal = checked_call(
         dageist_catalog::entry("polars.lit")?,
         vec![("value", Value::Integer(number))],
@@ -2858,7 +2868,7 @@ fn a_whole_number(number: i64) -> Option<Expression> {
 
 /// The integer 1 as a literal, which every count casts without a failure.
 fn the_number_one() -> Option<Expression> {
-    a_whole_number(1)
+    an_integer(1)
 }
 
 /// The call with the count of every parameter that holds one made the integer 1, which casts
@@ -2910,7 +2920,7 @@ fn case_without_strict_casts(case: &Case, differences: bool) -> Option<Case> {
             .iter()
             .filter(|given| given.parameter() != if strict { "strict" } else { "return_dtype" })
             .map(|given| (given.parameter(), given.value().clone()))
-            .chain(strict.then_some(("strict", Value::Flag(Some(false)))))
+            .chain(strict.then_some(("strict", Value::Boolean(Some(false)))))
             .collect();
         checked_call(dageist_catalog::entry(call.entry_id())?, given).ok()
     })
@@ -3135,12 +3145,12 @@ fn refused_for_a_part_of_a_date_with_ones(case: &Case, reason: fn(&str) -> bool)
 
 /// Whether the reason is that a string could not be cast to the integer of a part, as the string of
 /// a column of durations is not.
-fn is_a_failed_conversion_of_text(reason: &str) -> bool {
+fn is_a_failed_cast_of_a_string(reason: &str) -> bool {
     is_a_failed_conversion(reason) && reason.starts_with("conversion from `str` to `")
 }
 
 /// Whether the expression is a string literal, as `"1"` is, and nothing more.
-fn is_a_literal_of_text(expression: &Expression) -> bool {
+fn is_a_string_literal(expression: &Expression) -> bool {
     expression.links().is_empty()
         && matches!(expression.start(), Start::Call(start)
             if is(start, "polars.lit")
@@ -3153,30 +3163,30 @@ fn is_a_literal_of_text(expression: &Expression) -> bool {
 /// where the tables, which measured a string column that is no number, refuse it. A part that is a
 /// column or an expression is not one: Polars casts it when it evaluates the part, which it may
 /// not.
-fn is_given_only_literals_one_of_text(call: &Call) -> bool {
+fn is_given_only_literals_one_a_string(call: &Call) -> bool {
     let literal = |expression: &Expression| {
-        is_a_literal_of_text(expression)
+        is_a_string_literal(expression)
             || (expression.links().is_empty()
                 && matches!(expression.start(), Start::Call(start) if is(start, "polars.lit")))
     };
-    let mut text = false;
+    let mut string_given = false;
     is_given_a_part_of_a_date(call)
         && PARTS_OF_A_DATE
             .iter()
             .all(|part| match call.argument(part) {
                 Some(Value::Expression(expression)) => {
-                    text |= is_a_literal_of_text(expression);
+                    string_given |= is_a_string_literal(expression);
                     literal(expression)
                 }
                 Some(_) => false,
                 None => true,
             })
-        && text
+        && string_given
 }
 
 /// The case with each part that a call is given that is a string literal made the literal `value`,
 /// and the other parts as they are.
-fn case_with_the_text_parts_as(case: &Case, value: Value) -> Option<Case> {
+fn case_with_the_string_components_as(case: &Case, value: Value) -> Option<Case> {
     let literal = checked_expression(
         Start::Call(
             checked_call(
@@ -3198,7 +3208,7 @@ fn case_with_the_text_parts_as(case: &Case, value: Value) -> Option<Case> {
             .map(|given| {
                 let value = match given.value() {
                     Value::Expression(part)
-                        if is_a_part_of(call, given.parameter()) && is_a_literal_of_text(part) =>
+                        if is_a_part_of(call, given.parameter()) && is_a_string_literal(part) =>
                     {
                         Value::Expression(literal.clone())
                     }
@@ -3214,9 +3224,9 @@ fn case_with_the_text_parts_as(case: &Case, value: Value) -> Option<Case> {
 /// Whether Polars refuses the case for what `reason` says with each string literal that a part is
 /// made the string `x`, which no part parses as a number: it then evaluates the part, and what it
 /// refuses is a cause. `None` where no call is given a part.
-fn refused_for_a_text_part_as_x(case: &Case, reason: fn(&str) -> bool) -> Option<bool> {
+fn refused_for_a_string_component_as_x(case: &Case, reason: fn(&str) -> bool) -> Option<bool> {
     changed(
-        case_with_the_text_parts_as(case, Value::String("x".to_owned())),
+        case_with_the_string_components_as(case, Value::String("x".to_owned())),
         case,
     )
     .map(|control| {
@@ -3376,8 +3386,8 @@ const A_VALUE_OF_ANOTHER_LENGTH: &str = "does not match string column length";
 /// literal, in it or in an expression it holds.
 fn holds_a_replacement_of_a_literal(expression: &Expression) -> bool {
     let replaces = |link: &Call| is(link, "Expr.str.replace") || is(link, "Expr.str.replace_all");
-    let starts_from_a_text = starts_from_a_text_of_literals(expression);
-    (starts_from_a_text && expression.links().iter().any(replaces))
+    let starts_from_a_string = starts_from_a_string_of_literals(expression);
+    (starts_from_a_string && expression.links().iter().any(replaces))
         || std::iter::once(expression.start())
             .filter_map(|start| match start {
                 Start::Call(call) => Some(call),
@@ -3393,7 +3403,7 @@ fn holds_a_replacement_of_a_literal(expression: &Expression) -> bool {
 
 /// `call` with the first call of each expression that is a literal and holds a replacement made the
 /// column `g`, which holds a string in every row.
-fn call_with_text_columns(call: &Call) -> Option<Call> {
+fn call_with_string_columns(call: &Call) -> Option<Call> {
     call_with_columns_for(call, &holds_a_replacement_of_a_literal_alone, "g")
 }
 
@@ -3409,7 +3419,7 @@ fn call_with_columns_for(
         &|_| column.to_owned(),
         &|_| None,
         &|_| false,
-        &text_made_of_literals,
+        &string_made_of_literals,
         false,
     )
 }
@@ -3426,7 +3436,7 @@ fn call_with_columns_cut_for(
     cast_to: &dyn Fn(&Expression) -> Option<Value>,
     cut_after: &dyn Fn(&Call) -> bool,
     skipped: &dyn Fn(&Expression) -> usize,
-    literal_text: bool,
+    literal_string: bool,
 ) -> Option<Call> {
     struct Replacing<'a> {
         is_it: &'a dyn Fn(&Expression) -> bool,
@@ -3434,7 +3444,7 @@ fn call_with_columns_cut_for(
         cast_to: &'a dyn Fn(&Expression) -> Option<Value>,
         cut_after: &'a dyn Fn(&Call) -> bool,
         skipped: &'a dyn Fn(&Expression) -> usize,
-        literal_text: bool,
+        literal_string: bool,
     }
     fn value(held: &Value, replacing: &Replacing) -> Option<Value> {
         Some(match held {
@@ -3458,7 +3468,7 @@ fn call_with_columns_cut_for(
     }
     fn expression_of_columns(expression: &Expression, replacing: &Replacing) -> Option<Expression> {
         let replaced = (replacing.is_it)(expression);
-        let start = if replaced && replacing.literal_text {
+        let start = if replaced && replacing.literal_string {
             Start::Call(
                 checked_call(
                     dageist_catalog::entry("polars.lit")?,
@@ -3520,7 +3530,7 @@ fn call_with_columns_cut_for(
             cast_to,
             cut_after,
             skipped,
-            literal_text,
+            literal_string,
         },
     )
 }
@@ -3528,7 +3538,7 @@ fn call_with_columns_cut_for(
 /// How many methods make the string of a struct of literals: the ones up to its `json_encode`,
 /// which give one value and write it as a string, so a string column stands in for the expression
 /// from there. Zero for any other expression.
-fn text_made_of_literals(expression: &Expression) -> usize {
+fn string_made_of_literals(expression: &Expression) -> usize {
     match expression.start() {
         Start::Call(start) if is(start, "polars.struct") => expression
             .links()
@@ -3542,15 +3552,15 @@ fn text_made_of_literals(expression: &Expression) -> usize {
 
 /// Whether the expression begins with a string literal, or with a struct of literals that it writes
 /// as a string.
-fn starts_from_a_text_of_literals(expression: &Expression) -> bool {
+fn starts_from_a_string_of_literals(expression: &Expression) -> bool {
     matches!(expression.start(), Start::Call(start) if is(start, "polars.lit"))
-        || text_made_of_literals(expression) > 0
+        || string_made_of_literals(expression) > 0
 }
 
 /// Whether the expression itself, and not an expression it holds, begins with a literal and
 /// replaces.
 fn holds_a_replacement_of_a_literal_alone(expression: &Expression) -> bool {
-    starts_from_a_text_of_literals(expression)
+    starts_from_a_string_of_literals(expression)
         && expression
             .links()
             .iter()
@@ -3562,7 +3572,7 @@ fn holds_a_replacement_of_a_literal_alone(expression: &Expression) -> bool {
 /// begins with a literal holds a replacement.
 fn refused_for_a_value_of_another_length_with_columns(case: &Case) -> Option<bool> {
     let step = &case.document.steps()[0];
-    let rebuilt = step_made(step, &call_with_text_columns)?;
+    let rebuilt = step_made(step, &call_with_string_columns)?;
     let control = Case {
         receiver: case.receiver,
         argument: case.argument,
@@ -3611,7 +3621,7 @@ fn refused_for_a_count_without_counts(case: &Case) -> Option<bool> {
 }
 
 /// A string literal, which is no null.
-fn a_text_literal() -> Option<Expression> {
+fn a_string_literal() -> Option<Expression> {
     let literal = checked_call(
         dageist_catalog::entry("polars.lit")?,
         vec![("value", Value::String("x".to_owned()))],
@@ -3621,20 +3631,24 @@ fn a_text_literal() -> Option<Expression> {
 }
 
 /// The case with the value of each replacement of every match made a string literal.
-fn case_with_text_values(case: &Case) -> Option<Case> {
-    case_with_text_values_of(case, &replaces_every_match)
+fn case_with_string_values(case: &Case) -> Option<Case> {
+    case_with_string_values_of(case, &replaces_every_match)
 }
 
 /// Whether the call replaces what a pattern matches, the first match or each.
-fn is_a_text_replacement(call: &Call) -> bool {
+fn is_a_string_replacement(call: &Call) -> bool {
     is(call, "Expr.str.replace") || is(call, "Expr.str.replace_all")
 }
 
 /// Whether Polars refuses the case for the length of a value still when the value of each
 /// replacement is a string literal: the many values are then no cause. `None` where no replacement
 /// has one to change.
-fn refused_for_another_length_with_text_values(case: &Case) -> Option<bool> {
-    changed(case_with_text_values_of(case, &is_a_text_replacement), case).map(|control| {
+fn refused_for_another_length_with_string_values(case: &Case) -> Option<bool> {
+    changed(
+        case_with_string_values_of(case, &is_a_string_replacement),
+        case,
+    )
+    .map(|control| {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
@@ -3656,7 +3670,7 @@ fn refused_for_another_length_without_windows(case: &Case) -> Option<bool> {
 }
 
 /// The case with the value of each call `which` accepts made a string literal.
-fn case_with_text_values_of(case: &Case, which: &dyn Fn(&Call) -> bool) -> Option<Case> {
+fn case_with_string_values_of(case: &Case, which: &dyn Fn(&Call) -> bool) -> Option<Case> {
     case_changed(case, &|call| {
         if !which(call) {
             return None;
@@ -3666,7 +3680,7 @@ fn case_with_text_values_of(case: &Case, which: &dyn Fn(&Call) -> bool) -> Optio
             .iter()
             .map(|given| {
                 let value = if given.parameter() == "value" {
-                    Value::Expression(a_text_literal()?)
+                    Value::Expression(a_string_literal()?)
                 } else {
                     given.value().clone()
                 };
@@ -3680,8 +3694,8 @@ fn case_with_text_values_of(case: &Case, which: &dyn Fn(&Call) -> bool) -> Optio
 /// Whether Polars refuses the case for a null value still when the value of each replacement of
 /// every match is a string: the value is then no cause. `None` where no replacement of every match
 /// has one to change.
-fn refused_for_a_null_value_with_text_values(case: &Case) -> Option<bool> {
-    changed(case_with_text_values(case), case).map(|control| {
+fn refused_for_a_null_value_with_string_values(case: &Case) -> Option<bool> {
+    changed(case_with_string_values(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
@@ -3906,9 +3920,9 @@ fn cast_of_a_literal(
     let series = match value {
         Value::Integer(number) => Series::new(name, [*number]),
         Value::Float(number) => Series::new(name, [*number]),
-        Value::String(text) => Series::new(name, [text.as_str()]),
-        Value::Flag(Some(flag)) => Series::new(name, [*flag]),
-        Value::Flag(None) => Series::new_null(name, 1),
+        Value::String(string) => Series::new(name, [string.as_str()]),
+        Value::Boolean(Some(boolean)) => Series::new(name, [*boolean]),
+        Value::Boolean(None) => Series::new_null(name, 1),
         _ => return None,
     };
     Some(try_to_polars_dtype(dtype.as_dtype()).and_then(|native| series.strict_cast(&native)))
@@ -4081,7 +4095,7 @@ fn is_a_fold_at(expression: &Expression, at: usize) -> bool {
         || (at == 0
             && carries_nulls(link.entry_id())
             && matches!(expression.start(), Start::Call(start)
-                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Flag(None)))))
+                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None)))))
 }
 
 /// The call with every method that Polars folds into a null left out, in the call and in the
@@ -4555,12 +4569,12 @@ fn applies(
                 && refusal.reason.contains(A_VALUE_OF_ANOTHER_LENGTH)
                 && held.iter().any(|(_, held)| {
                     any_call(held, &|call| is(call, "Expr.over"))
-                        && any_call(held, &is_a_text_replacement)
+                        && any_call(held, &is_a_string_replacement)
                 })
-                && refused_for_another_length_with_text_values(case) == Some(false)
+                && refused_for_another_length_with_string_values(case) == Some(false)
                 && refused_for_another_length_without_windows(case) == Some(false)
         }
-        (Limit::AMomentBeyondTheRangeOfAUnit, Disagreement::PolarsRefuses(refusal)) => {
+        (Limit::ADatetimeBeyondTheRangeOfATimeUnit, Disagreement::PolarsRefuses(refusal)) => {
             // The unit is the cause where Polars stops refusing the conversion once each cast is to
             // milliseconds.
             unplaced(refusal)
@@ -4605,16 +4619,16 @@ fn applies(
                         is_a_refusal_of_the_components_of_a_date,
                     ) && refused_for_a_part_with(
                         case,
-                        Value::Flag(Some(false)),
+                        Value::Boolean(Some(false)),
                         is_a_refusal_of_the_components_of_a_date,
                     ) == Some(true)
-                } else if is_a_failed_conversion_of_text(&refused.reason)
+                } else if is_a_failed_cast_of_a_string(&refused.reason)
                     && locate(case, &refused.place)
                         .call
-                        .is_some_and(is_given_only_literals_one_of_text)
+                        .is_some_and(is_given_only_literals_one_a_string)
                 {
-                    the_tables_stop_refusing_the_parts_as_ones(case, is_a_failed_conversion_of_text)
-                        && refused_for_a_text_part_as_x(case, is_a_failed_conversion_of_text)
+                    the_tables_stop_refusing_the_parts_as_ones(case, is_a_failed_cast_of_a_string)
+                        && refused_for_a_string_component_as_x(case, is_a_failed_cast_of_a_string)
                             == Some(true)
                 } else {
                     false
@@ -4643,7 +4657,10 @@ fn applies(
                     .any(|(_, held)| any_call(held, &is_a_writing_with_a_format))
                 && refused_for_a_format_with_iso(case) == Some(false)
         }
-        (Limit::ALiteralTextBesideManyReplacementValues, Disagreement::PolarsRefuses(refusal)) => {
+        (
+            Limit::ALiteralStringBesideManyReplacementValues,
+            Disagreement::PolarsRefuses(refusal),
+        ) => {
             // The literal is the cause where Polars stops refusing the empty table once the
             // string of each replacement is a column.
             unplaced(refusal)
@@ -4694,7 +4711,7 @@ fn applies(
                 && held
                     .iter()
                     .any(|(_, held)| any_call(held, &replaces_every_match))
-                && refused_for_a_null_value_with_text_values(case) == Some(false)
+                && refused_for_a_null_value_with_string_values(case) == Some(false)
         }
         (Limit::AStrictReplacementGivenNoDefault, Disagreement::PolarsRefuses(refusal)) => {
             unplaced(refusal)
@@ -4761,7 +4778,7 @@ fn applies(
                     at == 0
                         && matches!(chain.start(), Start::Call(start)
                         if is(start, "polars.lit")
-                            && matches!(start.argument("value"), Some(Value::Flag(None))))
+                            && matches!(start.argument("value"), Some(Value::Boolean(None))))
                 });
             let matching = if by_values {
                 Matching::Call
@@ -4782,7 +4799,7 @@ fn applies(
                     || refusal.reason.contains("` to `null` failed"));
             // A select reads the string a share is written as, and the kernel that takes the values
             // of a group refuses it as no number.
-            let a_text_share = unplaced(refusal)
+            let a_string_share = unplaced(refusal)
                 && refusal.stage == Stage::Rows
                 && refusal
                     .reason
@@ -4807,7 +4824,7 @@ fn applies(
                         .reason
                         .contains("the function should apply element-wise")
                     || refusal.reason.contains("expected scalar for expr"));
-            pivot && (of_nothing || a_text_share)
+            pivot && (of_nothing || a_string_share)
                 || grouped
                     && ((of_nothing || by_the_kernels) && refused_by_the_group_alone(case, refusal))
         }
@@ -4868,17 +4885,17 @@ fn applies(
                                     starts_from_a_literal(chain)
                                         || chain.links()[..at].iter().any(compares_with_a_null)
                                         || locus.places.last().is_some_and(|held| {
-                                            gives_a_null_of_whole_numbers(
+                                            gives_a_null_of_integers(
                                                 prediction, chain, held, at,
                                             )
                                         })
                                         || (starts_from_a_function_of_literals(chain)
                                             && converts_when_selected(&frames, chain, at + 1))
                                         // The string of a count or an index, which parses as it.
-                                        || (is_a_failed_conversion_of_text(&refused.reason)
-                                            && (makes_text_of_a_count(&chain.links()[..at])
+                                        || (is_a_failed_cast_of_a_string(&refused.reason)
+                                            && (makes_a_string_of_a_count(&chain.links()[..at])
                                                 || is_a_date_written_as_digits(chain, at)
-                                                || is_text_of_the_numbers_of_a_group(
+                                                || is_a_string_of_the_numbers_of_a_group(
                                                     &frames, step, chain, at,
                                                 )))
                                         // The values of a column of nulls, which stay null.
@@ -5102,7 +5119,7 @@ fn applies(
                 && held
                     .iter()
                     .any(|(_, held)| any_call(held, &|call| is(call, "Expr.struct.json_encode")))
-                && refused_for_a_conversion_of_text_without_the_json(case) == Some(true)
+                && refused_for_a_cast_of_a_string_without_the_json(case) == Some(true)
         }
         (Limit::AJoinKeyDtype, Disagreement::PolarsRefuses(refusal)) => {
             is(step, "LazyFrame.join")
@@ -5202,7 +5219,7 @@ fn applies(
                 && refusal.reason.contains("aggregation context")
                 && held.iter().any(|(_, held)| window_over_a_window(held))
         }
-        (Limit::AMomentOfOneValueFilledInAnotherZone, Disagreement::RuleRefuses(refused)) => {
+        (Limit::ADatetimeOfOneValueFilledInAnotherTimeZone, Disagreement::RuleRefuses(refused)) => {
             // The rule that `Datetime` values share a time zone refuses the fill of a shift, and
             // what the shift follows is one value, which Polars shifts as it does not a column.
             let locus = locate(case, &refused.place);
@@ -5307,7 +5324,7 @@ fn is_a_sample_that_may_not_replace(call: &Call) -> bool {
     matches!(call.entry_id(), "Expr.sample" | "Expr.list.sample")
         && !matches!(
             call.argument("with_replacement"),
-            Some(Value::Flag(Some(true)))
+            Some(Value::Boolean(Some(true)))
         )
 }
 
@@ -5325,7 +5342,7 @@ fn case_with_samples_that_replace(case: &Case) -> Option<Case> {
             .filter(|given| given.parameter() != "with_replacement")
             .map(|given| (given.parameter(), given.value().clone()))
             .collect();
-        given.push(("with_replacement", Value::Flag(Some(true))));
+        given.push(("with_replacement", Value::Boolean(Some(true))));
         checked_call(entry_of(call), given).ok()
     })?;
     (!super::target::sample_is_past_what_is_asked(&control)).then_some(control)
@@ -5365,7 +5382,7 @@ fn is_a_null_literal(expression: &Expression) -> bool {
     expression.links().is_empty()
         && matches!(expression.start(), Start::Call(start)
             if start.entry_id() == "polars.lit"
-                && matches!(start.argument("value"), Some(Value::Flag(None)))
+                && matches!(start.argument("value"), Some(Value::Boolean(None)))
                 && start.argument("dtype").is_none())
 }
 
@@ -5439,7 +5456,7 @@ fn case_with_true_predicates(case: &Case) -> Option<Case> {
             Start::Call(
                 checked_call(
                     dageist_catalog::entry("polars.lit")?,
-                    vec![("value", Value::Flag(Some(true)))],
+                    vec![("value", Value::Boolean(Some(true)))],
                 )
                 .ok()?,
             ),
@@ -5547,7 +5564,7 @@ fn links_that_write_a_json(expression: &Expression) -> usize {
 
 /// The case with the expression that writes a JSON made a string of one value that is no number,
 /// which the methods after the JSON read as they read it.
-fn case_with_text_for_the_json(case: &Case) -> Option<Case> {
+fn case_with_a_string_for_the_json(case: &Case) -> Option<Case> {
     let step = &case.document.steps()[0];
     let rebuilt = Step::new(
         step.id().clone(),
@@ -5573,8 +5590,8 @@ fn case_with_text_for_the_json(case: &Case) -> Option<Case> {
 /// Whether Polars refuses the case for reading a string as a number still when a string that is no
 /// number stands where the JSON is: the JSON is then why it allows the case, as its string is a
 /// number. `None` where no expression holds a JSON.
-fn refused_for_a_conversion_of_text_without_the_json(case: &Case) -> Option<bool> {
-    changed(case_with_text_for_the_json(case), case).map(|control| {
+fn refused_for_a_cast_of_a_string_without_the_json(case: &Case) -> Option<bool> {
+    changed(case_with_a_string_for_the_json(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
@@ -5603,7 +5620,10 @@ fn is_a_gather_that_may_refuse(call: &Call) -> bool {
     matches!(
         call.entry_id(),
         "Expr.gather" | "Expr.get" | "Expr.list.get" | "Expr.arr.get"
-    ) && !matches!(call.argument("null_on_oob"), Some(Value::Flag(Some(true))))
+    ) && !matches!(
+        call.argument("null_on_oob"),
+        Some(Value::Boolean(Some(true)))
+    )
 }
 
 /// The case with each gather, and each `get`, told to give a null for an index out of bounds, as
@@ -5619,7 +5639,7 @@ fn case_with_gathers_that_give_nulls(case: &Case) -> Option<Case> {
             .filter(|given| given.parameter() != "null_on_oob")
             .map(|given| (given.parameter(), given.value().clone()))
             .collect();
-        given.push(("null_on_oob", Value::Flag(Some(true))));
+        given.push(("null_on_oob", Value::Boolean(Some(true))));
         checked_call(entry_of(call), given).ok()
     })
 }
@@ -5715,7 +5735,7 @@ fn case_with_typed_null_elements(case: &Case) -> Option<Case> {
         let null = checked_call(
             dageist_catalog::entry("polars.lit")?,
             vec![
-                ("value", Value::Flag(None)),
+                ("value", Value::Boolean(None)),
                 ("dtype", Value::Dtype(dtype.clone())),
             ],
         )
@@ -5891,7 +5911,7 @@ fn is_null_in_every_group(case: &Case, place: &Place) -> bool {
                     column
                         .bool()
                         .ok()
-                        .map(|flags| flags.iter().all(|flag| flag == Some(false)))
+                        .map(|booleans| booleans.iter().all(|boolean| boolean == Some(false)))
                 })
                 .unwrap_or(false)
     })
@@ -6164,7 +6184,7 @@ mod tests {
     }
 
     fn null() -> Call {
-        call("polars.lit", vec![("value", Value::Flag(None))])
+        call("polars.lit", vec![("value", Value::Boolean(None))])
     }
 
     fn chain(start: Call, links: &[&str]) -> Expression {
@@ -6511,7 +6531,7 @@ mod tests {
         }
         // The first value of a date is no null, so a having is not given a date as a null.
         let dates = Case::decode(
-            br#"{"a":"Date","b":"Date","revision":1}
+            br#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{}},"then":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"then":[{"entry":"Expr.first","arguments":{}}]}}]}}},{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
@@ -6531,8 +6551,8 @@ mod tests {
         // A key that drops the nulls it reads, where the order of the groups is kept, is refused
         // by Polars for lengths that differ, which the same key alone in a select is not.
         let case = Case::decode(
-            br#"{"a":"Date","b":"Date","revision":1}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.drop_nulls","arguments":{}}]}}]},"maintain_order":{"flag":true}}},"then":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Date","b":"Date","revision":2}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.drop_nulls","arguments":{}}]}}]},"maintain_order":{"boolean":true}}},"then":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         assert_eq!(excused_by(&case), Vec::<Limit>::new());
@@ -6758,9 +6778,9 @@ mod tests {
             call(
                 "polars.date",
                 vec![
-                    ("year", Value::Expression(whole(1))),
-                    ("month", Value::Expression(whole(1))),
-                    ("day", Value::Expression(whole(1))),
+                    ("year", Value::Expression(integer_literal(1))),
+                    ("month", Value::Expression(integer_literal(1))),
+                    ("day", Value::Expression(integer_literal(1))),
                 ],
             ),
             vec![cast_to(Representative::UInt8, Vec::new())],
@@ -6807,22 +6827,22 @@ mod tests {
         }
         // The values of a group that a null string is added to are nulls, which cast: the same
         // reading as a cast's, so the expression the skew follows need not begin with a literal.
-        let text_dtype = DocumentDtype::new(
+        let string_dtype = DocumentDtype::new(
             Representative::String.example_dtype(),
             TimeZonePolicy::Validate,
         )
         .expect("a dtype");
-        let null_text = call(
+        let null_string = call(
             "polars.lit",
             vec![
-                ("value", Value::Flag(None)),
-                ("dtype", Value::Dtype(text_dtype)),
+                ("value", Value::Boolean(None)),
+                ("dtype", Value::Dtype(string_dtype)),
             ],
         );
         let summed = pivot(chain_of(
             call("polars.element", Vec::new()),
             vec![
-                compared_with("Expr.add", chain(null_text, &[])),
+                compared_with("Expr.add", chain(null_string, &[])),
                 call("Expr.skew", Vec::new()),
             ],
         ));
@@ -6851,10 +6871,10 @@ mod tests {
         }
     }
 
-    fn text_of(text: &str) -> Call {
+    fn string_literal_call(string: &str) -> Call {
         call(
             "polars.lit",
-            vec![("value", Value::String(text.to_owned()))],
+            vec![("value", Value::String(string.to_owned()))],
         )
     }
 
@@ -6881,7 +6901,7 @@ mod tests {
                     "Expr.fill_null",
                     vec![(
                         "value",
-                        Value::Expression(chain_of(text_of("1d"), Vec::new())),
+                        Value::Expression(chain_of(string_literal_call("1d"), Vec::new())),
                     )],
                 ),
                 call("Expr.skew", Vec::new()),
@@ -6937,7 +6957,10 @@ mod tests {
             ("a count and no fill", vec![call("Expr.count", Vec::new())]),
             (
                 "a fill with text before the count",
-                vec![fill_with(text_of("1d")), call("Expr.count", Vec::new())],
+                vec![
+                    fill_with(string_literal_call("1d")),
+                    call("Expr.count", Vec::new()),
+                ],
             ),
             (
                 "a fill with a number after the count",
@@ -6962,7 +6985,7 @@ mod tests {
         // count's.
         let (kept_on, place) = skewed(vec![
             call("Expr.count", Vec::new()),
-            fill_with(text_of("1d")),
+            fill_with(string_literal_call("1d")),
             call("Expr.reverse", Vec::new()),
         ]);
         assert_eq!(
@@ -7151,7 +7174,7 @@ mod tests {
                 chain_of(call("polars.element", Vec::new()), links),
             )
         };
-        let to_text = || cast_to(Representative::String, Vec::new());
+        let cast_to_string = || cast_to(Representative::String, Vec::new());
         let at_the_call = |link: usize| at(&[parameter("aggregate_function"), Segment::Link(link)]);
         for entry in ["Expr.skew", "Expr.kurtosis"] {
             for receiver in [
@@ -7159,7 +7182,7 @@ mod tests {
                 Representative::UInt64,
                 Representative::Float64,
             ] {
-                let case = chain_after(receiver, vec![to_text(), call(entry, Vec::new())]);
+                let case = chain_after(receiver, vec![cast_to_string(), call(entry, Vec::new())]);
                 assert_eq!(
                     refused_by_the_tables_at(&case, at_the_call(1), text),
                     vec![Limit::AGroupAggregate],
@@ -7172,7 +7195,7 @@ mod tests {
                 Representative::String,
                 Representative::Boolean,
             ] {
-                let case = chain_after(receiver, vec![to_text(), call(entry, Vec::new())]);
+                let case = chain_after(receiver, vec![cast_to_string(), call(entry, Vec::new())]);
                 assert_eq!(
                     refused_by_the_tables_at(&case, at_the_call(1), text),
                     vec![],
@@ -7202,7 +7225,7 @@ mod tests {
             let case = chain_after(
                 Representative::Int8,
                 vec![
-                    to_text(),
+                    cast_to_string(),
                     call(keeping, Vec::new()),
                     call("Expr.skew", Vec::new()),
                 ],
@@ -7220,18 +7243,18 @@ mod tests {
             ),
             vec![Limit::AGroupAggregate]
         );
-        let fill_text = || {
+        let fill_string = || {
             call(
                 "Expr.fill_nan",
                 vec![(
                     "value",
-                    Value::Expression(chain_of(text_of("1d"), Vec::new())),
+                    Value::Expression(chain_of(string_literal_call("1d"), Vec::new())),
                 )],
             )
         };
         let filled = chain_after(
             Representative::Int8,
-            vec![fill_text(), call("Expr.skew", Vec::new())],
+            vec![fill_string(), call("Expr.skew", Vec::new())],
         );
         assert_eq!(
             refused_by_the_tables_at(&filled, at_the_call(1), text),
@@ -7239,7 +7262,7 @@ mod tests {
         );
         let filled_dates = chain_after(
             Representative::Date,
-            vec![fill_text(), call("Expr.skew", Vec::new())],
+            vec![fill_string(), call("Expr.skew", Vec::new())],
         );
         assert_eq!(
             refused_by_the_tables_at(&filled_dates, at_the_call(1), text),
@@ -7253,7 +7276,7 @@ mod tests {
             numbers,
             vec![
                 call("Expr.reverse", Vec::new()),
-                to_text(),
+                cast_to_string(),
                 call("Expr.skew", Vec::new()),
             ],
         );
@@ -7264,7 +7287,7 @@ mod tests {
         let upper = chain_after(
             numbers,
             vec![
-                to_text(),
+                cast_to_string(),
                 call("Expr.str.to_uppercase", Vec::new()),
                 call("Expr.skew", Vec::new()),
             ],
@@ -7287,7 +7310,7 @@ mod tests {
         // A select has no group.
         let selected = select(vec![chain_of(
             column("a"),
-            vec![to_text(), call("Expr.skew", Vec::new())],
+            vec![cast_to_string(), call("Expr.skew", Vec::new())],
         )]);
         assert_eq!(
             refused_by_the_tables_at(
@@ -7310,7 +7333,7 @@ mod tests {
                 "Expr.fill_null",
                 vec![(
                     "value",
-                    Value::Expression(chain_of(text_of("1d"), Vec::new())),
+                    Value::Expression(chain_of(string_literal_call("1d"), Vec::new())),
                 )],
             )
         };
@@ -7418,7 +7441,12 @@ mod tests {
                 )),
             )],
         );
-        let shifted_by = |n: i64| call("Expr.shift", vec![("n", Value::Expression(whole(n)))]);
+        let shifted_by = |n: i64| {
+            call(
+                "Expr.shift",
+                vec![("n", Value::Expression(integer_literal(n)))],
+            )
+        };
         // A shift by zero leaves the value, and the call after it meets it, which another limit,
         // for the parts of a date, may excuse as it does the number 0.
         for (n, leaves_a_null) in [(1, true), (-1, true), (2, true), (0, false)] {
@@ -7467,7 +7495,7 @@ mod tests {
             )
         };
         for id in ["Expr.ne", "Expr.eq", "Expr.lt", "Expr.add", "Expr.sub"] {
-            let compared = || compared_with(id, chain_of(text_of("1d"), Vec::new()));
+            let compared = || compared_with(id, chain_of(string_literal_call("1d"), Vec::new()));
             assert_eq!(
                 refused_by_the_tables_at(
                     &cast_after(compared(), Representative::Null),
@@ -7509,7 +7537,7 @@ mod tests {
                 chain_of(
                     call("polars.element", Vec::new()),
                     vec![
-                        compared_with("Expr.ne", chain_of(text_of("1d"), Vec::new())),
+                        compared_with("Expr.ne", chain_of(string_literal_call("1d"), Vec::new())),
                         call(id, Vec::new()),
                         cast_to(Representative::Null, Vec::new()),
                     ],
@@ -7531,7 +7559,7 @@ mod tests {
             excused_by_kept("uncovered-a-group-aggregate--text-made-of-a-column-of-nulls.case"),
             vec![Limit::AGroupAggregate]
         );
-        let text_of_nulls = pivot_of(
+        let string_of_nulls = pivot_of(
             Representative::Null,
             chain_of(
                 call("polars.element", Vec::new()),
@@ -7543,7 +7571,7 @@ mod tests {
         );
         assert_eq!(
             refused_by_the_tables_at(
-                &text_of_nulls,
+                &string_of_nulls,
                 at(&[parameter("aggregate_function"), Segment::Link(1)]),
                 "conversion from `str` to `f64` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]"
             ),
@@ -7555,7 +7583,7 @@ mod tests {
             chain_of(
                 call("polars.element", Vec::new()),
                 vec![
-                    compared_with("Expr.ne", chain_of(text_of("1d"), Vec::new())),
+                    compared_with("Expr.ne", chain_of(string_literal_call("1d"), Vec::new())),
                     call("Expr.count", Vec::new()),
                     cast_to(Representative::Null, Vec::new()),
                 ],
@@ -7656,7 +7684,7 @@ mod tests {
     }
 
     /// `datetime(2000, 1, 1, time_zone=zone)`, a `Datetime` of one value.
-    fn a_moment_in(zone: &str) -> Call {
+    fn a_datetime_in(zone: &str) -> Call {
         let part = |number: i64| {
             Value::Expression(chain_of(
                 call("polars.lit", vec![("value", Value::Integer(number))]),
@@ -7710,11 +7738,11 @@ mod tests {
         // Polars shifts one `Datetime` value with the number it is filled with, whatever time zone
         // the fill is in, where it panics for a `Datetime` column, so the rule that the time zones
         // be one is stricter than it for a receiver of one value.
-        const SLUG: &str = "a-moment-of-one-value-filled-in-another-zone";
+        const SLUG: &str = "a-datetime-of-one-value-filled-in-another-time-zone";
         let reason = "Etc/GMT-1 and UTC";
         for kept in [
-            "uncovered-a-moment-of-one-value-filled-in-another-zone.case",
-            "uncovered-a-moment-of-one-value-filled-in-another-zone--in-a-select.case",
+            "uncovered-a-datetime-of-one-value-filled-in-another-time-zone.case",
+            "uncovered-a-datetime-of-one-value-filled-in-another-time-zone--in-a-select.case",
         ] {
             assert_eq!(slugs(excused_by_kept(kept)), vec![SLUG], "{kept}");
         }
@@ -7729,7 +7757,7 @@ mod tests {
         // A `Datetime` made of literals, and the one value that an aggregate of a column gives.
         assert_eq!(
             slugs(refused(
-                chain_of(a_moment_in("+01:00"), vec![shifted_with(a_fill_in_utc())]),
+                chain_of(a_datetime_in("+01:00"), vec![shifted_with(a_fill_in_utc())]),
                 0
             )),
             vec![SLUG]
@@ -7763,7 +7791,7 @@ mod tests {
         assert_eq!(
             slugs(refused(
                 chain_of(
-                    a_moment_in("+01:00"),
+                    a_datetime_in("+01:00"),
                     vec![
                         compared_with("Expr.add", chain(column("b"), &[])),
                         shifted_with(a_fill_in_utc()),
@@ -7777,7 +7805,7 @@ mod tests {
         assert_eq!(
             slugs(refused(
                 chain_of(
-                    a_moment_in("+01:00"),
+                    a_datetime_in("+01:00"),
                     vec![compared_with(
                         "Expr.eq",
                         match a_fill_in_utc() {
@@ -7794,7 +7822,7 @@ mod tests {
         assert_eq!(
             slugs(rule_refuses(
                 &select(vec![chain_of(
-                    a_moment_in("+01:00"),
+                    a_datetime_in("+01:00"),
                     vec![shifted_with(a_fill_in_utc())]
                 )]),
                 link_of("exprs", 0, 0),
@@ -7821,7 +7849,7 @@ mod tests {
         let text = "conversion from `str` to `i8` failed in column 'b' for 2 out of 3 values: [\"1d\", \"2d\"]";
         let at_the_replace = || at(&[parameter("aggregate_function"), Segment::Link(0)]);
         let replacing = |minute: Expression| {
-            let text_literal = call("polars.lit", vec![("value", Value::String("1".to_owned()))]);
+            let string_literal = call("polars.lit", vec![("value", Value::String("1".to_owned()))]);
             pivot(chain_of(
                 call("polars.element", Vec::new()),
                 vec![call(
@@ -7829,7 +7857,7 @@ mod tests {
                     vec![
                         (
                             "month",
-                            Value::Expression(chain_of(text_literal, Vec::new())),
+                            Value::Expression(chain_of(string_literal, Vec::new())),
                         ),
                         ("minute", Value::Expression(minute)),
                     ],
@@ -7837,7 +7865,7 @@ mod tests {
             ))
         };
         assert_eq!(
-            refused_by_the_tables_at(&replacing(whole(1)), at_the_replace(), text),
+            refused_by_the_tables_at(&replacing(integer_literal(1)), at_the_replace(), text),
             vec![Limit::APartOfADateThatDependsOnTheRows]
         );
         // A part that is a column is cast where Polars evaluates it, which the control for a string
@@ -8004,7 +8032,7 @@ mod tests {
 
     // ----- Rules that refuse what Polars allows
     #[test]
-    fn a_rule_refusing_a_whole_key_is_excused_by_no_limit_that_does_not_name_it() {
+    fn a_rule_refusing_an_integer_key_is_excused_by_no_limit_that_does_not_name_it() {
         // `true.first() <= (null != true) > b` and the same from a column: the rule that a join's
         // key is elementwise is refused for what the key holds, which no literal first call, null
         // comparison or aggregate in it explains.
@@ -8033,8 +8061,8 @@ mod tests {
     }
     /// A join key that is a null literal of `Null` with a running count: Polars allows the key because it is
     /// wholly one value, and a column of `Null` as the key is not elementwise.
-    const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":1}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"flag":null},"dtype":{"dtype":"Null"}}},"then":[{"entry":"Expr.cum_count","arguments":{"reverse":{"flag":true}}}]}}]},"nulls_equal":{"flag":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
+    const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":2}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Null"}}},"then":[{"entry":"Expr.cum_count","arguments":{"reverse":{"boolean":true}}}]}}]},"nulls_equal":{"boolean":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
 
     #[test]
     fn a_case_that_two_limits_explain_is_excused_by_both() {
@@ -8049,7 +8077,7 @@ mod tests {
     }
 
     /// The window that explodes, alone: its groups are fewer than the rows.
-    const AN_EXPLODE_ALONE: &str = r#"{"a":"Date","b":"Date","revision":1}
+    const AN_EXPLODE_ALONE: &str = r#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"then":[{"entry":"Expr.first","arguments":{}},{"entry":"Expr.over","arguments":{"partition_by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}]},"mapping_strategy":{"choice":"explode"}}}]}}]}}}}]}"#;
 
     #[test]
@@ -8231,7 +8259,7 @@ mod tests {
         "conversion from `i32` to `u32` failed in column 'literal' for 1 out of 1 values: [-1]";
 
     /// A literal that is the integer `number`, without an explicit dtype.
-    fn whole(number: i64) -> Expression {
+    fn integer_literal(number: i64) -> Expression {
         chain(
             call("polars.lit", vec![("value", Value::Integer(number))]),
             &[],
@@ -8244,7 +8272,10 @@ mod tests {
 
     #[test]
     fn a_failed_conversion_to_a_u32_is_excused_where_a_power_is_given_a_negative_number() {
-        let case = select(vec![chain_of(column("a"), vec![pow_of(whole(-1))])]);
+        let case = select(vec![chain_of(
+            column("a"),
+            vec![pow_of(integer_literal(-1))],
+        )]);
         assert_eq!(
             polars_refuses(&case, None, Stage::Rows, NEGATIVE_EXPONENT, Vec::new()),
             vec![Limit::ANegativeExponent]
@@ -8254,7 +8285,7 @@ mod tests {
             column("a"),
             vec![compared_with(
                 "Expr.eq",
-                chain_of(column("k"), vec![pow_of(whole(-1))]),
+                chain_of(column("k"), vec![pow_of(integer_literal(-1))]),
             )],
         )]);
         assert_eq!(
@@ -8269,7 +8300,10 @@ mod tests {
         let top_k = |count: i64, method: &str| {
             select(vec![chain_of(
                 column("a"),
-                vec![call(method, vec![("k", Value::Expression(whole(count)))])],
+                vec![call(
+                    method,
+                    vec![("k", Value::Expression(integer_literal(count)))],
+                )],
             )])
         };
         for method in ["Expr.top_k", "Expr.bottom_k"] {
@@ -8303,7 +8337,7 @@ mod tests {
             column("a"),
             vec![call(
                 "Expr.head",
-                vec![("n", Value::Expression(whole(4_294_967_296)))],
+                vec![("n", Value::Expression(integer_literal(4_294_967_296)))],
             )],
         )]);
         assert_eq!(
@@ -8337,7 +8371,10 @@ mod tests {
         let top_k = |count: i64, method: &str| {
             select(vec![chain_of(
                 column("a"),
-                vec![call(method, vec![("k", Value::Expression(whole(count)))])],
+                vec![call(
+                    method,
+                    vec![("k", Value::Expression(integer_literal(count)))],
+                )],
             )])
         };
         for method in ["Expr.top_k", "Expr.bottom_k"] {
@@ -8392,7 +8429,7 @@ mod tests {
         assert!(refusal.place.is_none());
         assert_eq!(count_named(&refusal.reason), Some(-1));
         assert_eq!(
-            observe(&with_cast(top_k(whole(1)))).refusal,
+            observe(&with_cast(top_k(integer_literal(1)))).refusal,
             Some(refusal.clone())
         );
         assert_eq!(
@@ -8410,7 +8447,7 @@ mod tests {
                 column("a"),
                 vec![call(
                     "Expr.top_k",
-                    vec![("k", Value::Expression(whole(count)))],
+                    vec![("k", Value::Expression(integer_literal(count)))],
                 )],
             )
         };
@@ -8426,7 +8463,7 @@ mod tests {
             column("b"),
             vec![
                 plain("Expr.min"),
-                compared_with("Expr.add", whole(BEYOND_INDEX - 1)),
+                compared_with("Expr.add", integer_literal(BEYOND_INDEX - 1)),
                 cast_to(Representative::UInt32, Vec::new()),
             ],
         );
@@ -8575,7 +8612,10 @@ mod tests {
             vec![Limit::ANegativeExponent]
         );
         let refused = |exponent: i64| {
-            let case = select(vec![chain_of(column("a"), vec![pow_of(whole(exponent))])]);
+            let case = select(vec![chain_of(
+                column("a"),
+                vec![pow_of(integer_literal(exponent))],
+            )]);
             polars_refuses(&case, None, Stage::Rows, NEGATIVE_EXPONENT, Vec::new())
         };
         // The largest number of 32 bits is no failed conversion, and the one after it is.
@@ -8611,7 +8651,7 @@ mod tests {
             polars_refuses(&read, None, Stage::Rows, INVALID_BASE, Vec::new()),
             vec![Limit::ABaseThatIsNoBase]
         );
-        let typed = to_integer(whole(1));
+        let typed = to_integer(integer_literal(1));
         assert_eq!(
             polars_refuses(&typed, None, Stage::Rows, INVALID_BASE, Vec::new()),
             Vec::<Limit>::new()
@@ -8645,13 +8685,13 @@ mod tests {
                 "Expr.str.to_integer",
                 vec![
                     ("base", Value::Expression(base)),
-                    ("strict", Value::Flag(Some(strict))),
+                    ("strict", Value::Boolean(Some(strict))),
                 ],
             )
         };
         let strict = select(vec![chain_of(
             column("g"),
-            vec![to_integer(whole(10), true)],
+            vec![to_integer(integer_literal(10), true)],
         )]);
         let refusal = observe(&strict)
             .refusal
@@ -8683,7 +8723,7 @@ mod tests {
         assert_eq!(excused_by(&read), vec![Limit::ABaseThatIsNoBase]);
         let lenient = select(vec![chain_of(
             column("g"),
-            vec![to_integer(whole(10), false)],
+            vec![to_integer(integer_literal(10), false)],
         )]);
         assert_eq!(observe(&lenient).refusal, None);
         // The same words from a cast the base has no part in are the cast's, and the control still
@@ -8767,8 +8807,14 @@ mod tests {
             chain(column("k"), &["Expr.neg"]),
             chain(column("k"), &["Expr.not_"]),
             chain(column("k"), &["Expr.diff"]),
-            chain_of(column("k"), vec![compared_with("Expr.add", whole(-3))]),
-            chain_of(column("k"), vec![compared_with("Expr.mul", whole(-1))]),
+            chain_of(
+                column("k"),
+                vec![compared_with("Expr.add", integer_literal(-3))],
+            ),
+            chain_of(
+                column("k"),
+                vec![compared_with("Expr.mul", integer_literal(-1))],
+            ),
         ] {
             let case = select(vec![chain_of(column("a"), vec![pow_of(exponent)])]);
             assert_eq!(
@@ -8791,7 +8837,10 @@ mod tests {
                 column("k"),
                 vec![compared_with("Expr.mul", chain(column("a"), &[]))],
             ),
-            chain_of(column("k"), vec![compared_with("Expr.add", whole(3))]),
+            chain_of(
+                column("k"),
+                vec![compared_with("Expr.add", integer_literal(3))],
+            ),
         ] {
             let case = select(vec![chain_of(column("a"), vec![pow_of(exponent)])]);
             assert_eq!(
@@ -8806,14 +8855,17 @@ mod tests {
         // A power of a positive number or of a column, and a negative number given to another
         // call, are not why a number fails to become a `u32`.
         for case in [
-            select(vec![chain_of(column("a"), vec![pow_of(whole(2))])]),
+            select(vec![chain_of(
+                column("a"),
+                vec![pow_of(integer_literal(2))],
+            )]),
             select(vec![chain_of(
                 column("a"),
                 vec![pow_of(chain(column("b"), &[]))],
             )]),
             select(vec![chain_of(
                 column("a"),
-                vec![compared_with("Expr.sub", whole(-1))],
+                vec![compared_with("Expr.sub", integer_literal(-1))],
             )]),
         ] {
             assert_eq!(
@@ -8825,7 +8877,10 @@ mod tests {
 
     #[test]
     fn only_a_failed_conversion_to_a_u32_of_the_rows_without_a_location_is_excused_for_a_power() {
-        let case = select(vec![chain_of(column("a"), vec![pow_of(whole(-1))])]);
+        let case = select(vec![chain_of(
+            column("a"),
+            vec![pow_of(integer_literal(-1))],
+        )]);
         for reason in [
             "conversion from `i32` to `u8` failed in column 'literal' for 1 out of 1 values: [-1]",
             "`pow` operation not supported for dtype `str` as base",
@@ -8895,8 +8950,11 @@ mod tests {
         // Polars stops refusing for a failed conversion once the clip has none.
         for clip in [
             clip_with(Some(chain(column("b"), &["Expr.sqrt"])), None),
-            clip_with(None, Some(whole(300))),
-            clip_with(Some(whole(-1)), Some(chain(column("k"), &["Expr.log1p"]))),
+            clip_with(None, Some(integer_literal(300))),
+            clip_with(
+                Some(integer_literal(-1)),
+                Some(chain(column("k"), &["Expr.log1p"])),
+            ),
         ] {
             let case = select(vec![chain_of(column("a"), vec![clip])]);
             assert_eq!(
@@ -8909,7 +8967,10 @@ mod tests {
             column("a"),
             vec![compared_with(
                 "Expr.eq",
-                chain_of(column("k"), vec![clip_with(Some(whole(-1)), None)]),
+                chain_of(
+                    column("k"),
+                    vec![clip_with(Some(integer_literal(-1)), None)],
+                ),
             )],
         )]);
         assert_eq!(
@@ -8952,7 +9013,10 @@ mod tests {
         // bound is no cause, and the power's limit excuses it alone.
         let case = select(vec![chain_of(
             column("a"),
-            vec![clip_with(Some(whole(1)), None), pow_of(whole(-1))],
+            vec![
+                clip_with(Some(integer_literal(1)), None),
+                pow_of(integer_literal(-1)),
+            ],
         )]);
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, NEGATIVE_EXPONENT),
@@ -9019,14 +9083,14 @@ mod tests {
 
     // ----- A bound with values of its own
 
-    const TEXT_CAST: &str = "conversion from `str` to `i8` failed in column 'b' for 2 out of 3 values: [\"1d\", \"2d\"]";
+    const STRING_CAST: &str = "conversion from `str` to `i8` failed in column 'b' for 2 out of 3 values: [\"1d\", \"2d\"]";
     const LIST_CAST: &str = "cannot cast List type (inner: 'Int64', to: 'Date')";
 
     #[test]
     fn a_failed_cast_at_a_clip_is_excused_where_a_bound_is_no_bare_column() {
         let at_the_clip = link_of("exprs", 0, 0);
         for bound in [
-            whole(1),
+            integer_literal(1),
             chain(null(), &[]),
             chain(column("k"), &["Expr.sqrt"]),
         ] {
@@ -9034,7 +9098,7 @@ mod tests {
                 column("a"),
                 vec![clip_with(Some(bound), None)],
             )]);
-            for reason in [TEXT_CAST, LIST_CAST] {
+            for reason in [STRING_CAST, LIST_CAST] {
                 assert_eq!(
                     tables_refuse(&case, at_the_clip.clone(), ROWS, reason),
                     vec![Limit::ABoundWithValuesOfItsOwn],
@@ -9045,14 +9109,17 @@ mod tests {
         // The other bound is the one with values of its own, and a pivot's aggregate is the same.
         let upper = chain_of(
             column("a"),
-            vec![clip_with(Some(chain(column("b"), &[])), Some(whole(1)))],
+            vec![clip_with(
+                Some(chain(column("b"), &[])),
+                Some(integer_literal(1)),
+            )],
         );
         assert_eq!(
             tables_refuse(
                 &select(vec![upper.clone()]),
                 at_the_clip.clone(),
                 ROWS,
-                TEXT_CAST
+                STRING_CAST
             ),
             vec![Limit::ABoundWithValuesOfItsOwn]
         );
@@ -9061,7 +9128,7 @@ mod tests {
                 &pivot(upper),
                 at(&[parameter("aggregate_function"), Segment::Link(0)]),
                 ROWS,
-                TEXT_CAST
+                STRING_CAST
             ),
             vec![Limit::ABoundWithValuesOfItsOwn]
         );
@@ -9077,16 +9144,19 @@ mod tests {
         let at_the_clip = link_of("exprs", 0, 0);
         let mixed = select(vec![chain_of(
             column("a"),
-            vec![clip_with(Some(chain(column("b"), &[])), Some(whole(1)))],
+            vec![clip_with(
+                Some(chain(column("b"), &[])),
+                Some(integer_literal(1)),
+            )],
         )]);
-        let mut text = mixed.clone();
-        text.argument = Representative::String;
+        let mut string_case = mixed.clone();
+        string_case.argument = Representative::String;
         assert_eq!(
-            tables_refuse(&text, at_the_clip.clone(), ROWS, TEXT_CAST),
+            tables_refuse(&string_case, at_the_clip.clone(), ROWS, STRING_CAST),
             vec![]
         );
         assert_eq!(
-            tables_refuse(&mixed, at_the_clip, ROWS, TEXT_CAST),
+            tables_refuse(&mixed, at_the_clip, ROWS, STRING_CAST),
             vec![Limit::ABoundWithValuesOfItsOwn]
         );
     }
@@ -9102,7 +9172,7 @@ mod tests {
         ] {
             let case = select(vec![chain_of(column("a"), vec![clip])]);
             assert_eq!(
-                tables_refuse(&case, at_the_clip.clone(), ROWS, TEXT_CAST),
+                tables_refuse(&case, at_the_clip.clone(), ROWS, STRING_CAST),
                 vec![]
             );
         }
@@ -9113,8 +9183,8 @@ mod tests {
         let case = select(vec![chain_of(
             column("a"),
             vec![
-                clip_with(Some(whole(1)), None),
-                compared_with("Expr.sub", whole(1)),
+                clip_with(Some(integer_literal(1)), None),
+                compared_with("Expr.sub", integer_literal(1)),
             ],
         )]);
         // Another reason, another stage, and another call of the expression.
@@ -9127,17 +9197,17 @@ mod tests {
                 &case,
                 link_of("exprs", 0, 0),
                 Some(TableStage::Schema),
-                TEXT_CAST
+                STRING_CAST
             ),
             vec![]
         );
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 1), ROWS, TEXT_CAST),
+            tables_refuse(&case, link_of("exprs", 0, 1), ROWS, STRING_CAST),
             vec![]
         );
     }
 
-    const TEXT_COUNT: &str = "conversion from `str` to `u64` failed in column 'b' for 2 out of 3 values: [\"1d\", \"2d\"]";
+    const STRING_COUNT: &str = "conversion from `str` to `u64` failed in column 'b' for 2 out of 3 values: [\"1d\", \"2d\"]";
 
     #[test]
     fn a_failed_cast_at_a_count_of_characters_is_excused_where_a_count_is_no_bare_column() {
@@ -9145,7 +9215,7 @@ mod tests {
         // tables measured the strings of the sample's rows, a duration no number parses.
         let at_the_call = link_of("exprs", 0, 0);
         for count in [
-            whole(1),
+            integer_literal(1),
             chain(null(), &[]),
             chain(column("k"), &["Expr.sqrt"]),
         ] {
@@ -9158,7 +9228,7 @@ mod tests {
                 let counted = call(id, vec![(parameter, Value::Expression(count.clone()))]);
                 let case = select(vec![chain_of(column("g"), vec![counted])]);
                 assert_eq!(
-                    tables_refuse(&case, at_the_call.clone(), ROWS, TEXT_COUNT),
+                    tables_refuse(&case, at_the_call.clone(), ROWS, STRING_COUNT),
                     vec![Limit::ABoundWithValuesOfItsOwn],
                     "{id}"
                 );
@@ -9177,28 +9247,31 @@ mod tests {
         );
         let case = select(vec![chain_of(column("g"), vec![bare])]);
         assert_eq!(
-            tables_refuse(&case, at_the_call.clone(), ROWS, TEXT_COUNT),
+            tables_refuse(&case, at_the_call.clone(), ROWS, STRING_COUNT),
             vec![]
         );
         // A `str` method given no count converts nothing, and a refusal of another call is not the
         // count's.
         let counted = call(
             "Expr.str.pad_end",
-            vec![("length", Value::Expression(whole(1)))],
+            vec![("length", Value::Expression(integer_literal(1)))],
         );
         let case = select(vec![chain_of(
             column("g"),
             vec![counted, call("Expr.str.to_uppercase", Vec::new())],
         )]);
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 1), ROWS, TEXT_COUNT),
+            tables_refuse(&case, link_of("exprs", 0, 1), ROWS, STRING_COUNT),
             vec![]
         );
         let plain = select(vec![chain_of(
             column("g"),
             vec![call("Expr.str.to_uppercase", Vec::new())],
         )]);
-        assert_eq!(tables_refuse(&plain, at_the_call, ROWS, TEXT_COUNT), vec![]);
+        assert_eq!(
+            tables_refuse(&plain, at_the_call, ROWS, STRING_COUNT),
+            vec![]
+        );
     }
 
     // ----- A negated bitwise call
@@ -9218,12 +9291,15 @@ mod tests {
         .expect("a dtype");
         call(
             "polars.lit",
-            vec![("value", Value::Flag(None)), ("dtype", Value::Dtype(dtype))],
+            vec![
+                ("value", Value::Boolean(None)),
+                ("dtype", Value::Dtype(dtype)),
+            ],
         )
     }
 
     fn truth() -> Call {
-        call("polars.lit", vec![("value", Value::Flag(Some(true)))])
+        call("polars.lit", vec![("value", Value::Boolean(Some(true)))])
     }
 
     fn or_of(operand: Expression) -> Call {
@@ -10129,7 +10205,7 @@ mod tests {
                         "Expr.is_between",
                         vec![
                             ("lower_bound", Value::Expression(chain(column("rk"), &[]))),
-                            ("upper_bound", Value::Expression(whole(-1))),
+                            ("upper_bound", Value::Expression(integer_literal(-1))),
                         ],
                     ),
                 ],
@@ -10155,7 +10231,7 @@ mod tests {
                     column("rb"),
                     vec![
                         call("Expr.max", Vec::new()),
-                        compared_with(entry, whole(number)),
+                        compared_with(entry, integer_literal(number)),
                         call(
                             "Expr.sub",
                             vec![("other", Value::Expression(chain(column("rk"), &[])))],
@@ -10237,7 +10313,7 @@ mod tests {
                 assert_eq!(
                     refused_for(chain_of(
                         column("rb"),
-                        vec![compared_with(entry, whole(value))]
+                        vec![compared_with(entry, integer_literal(value))]
                     )),
                     vec![],
                     "{entry} of a column and {value}"
@@ -10257,7 +10333,7 @@ mod tests {
                         column("rb"),
                         vec![
                             call("Expr.max", Vec::new()),
-                            compared_with(entry, whole(value)),
+                            compared_with(entry, integer_literal(value)),
                             call(
                                 "Expr.sub",
                                 vec![("other", Value::Expression(chain(column("rk"), &[])))]
@@ -10286,8 +10362,7 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_comparison_of_one_value_with_a_number_that_has_a_fraction_is_excused_and_a_column_is_not()
-     {
+    fn a_missing_comparison_of_one_value_with_a_float_is_excused_and_a_column_is_not() {
         let reason = "all join key expressions must be elementwise.";
         let refused_for = |key: Expression| {
             polars_refuses(
@@ -10298,7 +10373,7 @@ mod tests {
                 Vec::new(),
             )
         };
-        let fraction = || chain(call("polars.lit", vec![("value", Value::Float(1.5))]), &[]);
+        let float_literal = || chain(call("polars.lit", vec![("value", Value::Float(1.5))]), &[]);
         let minus_a_column = || {
             call(
                 "Expr.sub",
@@ -10313,7 +10388,7 @@ mod tests {
                     column("rb"),
                     vec![
                         call("Expr.max", Vec::new()),
-                        compared_with(entry, fraction()),
+                        compared_with(entry, float_literal()),
                         minus_a_column(),
                     ]
                 )),
@@ -10324,7 +10399,7 @@ mod tests {
             assert_eq!(
                 refused_for(chain_of(
                     column("rb"),
-                    vec![compared_with(entry, fraction()), minus_a_column()]
+                    vec![compared_with(entry, float_literal()), minus_a_column()]
                 )),
                 vec![],
                 "{entry} of a column"
@@ -10625,7 +10700,7 @@ mod tests {
         };
         // An integer for the offset keeps the string, which is what the tables refused.
         assert_eq!(
-            tables_refuse(&sliced(whole(1)), at_the_start(), ROWS, said),
+            tables_refuse(&sliced(integer_literal(1)), at_the_start(), ROWS, said),
             vec![]
         );
         assert_eq!(
@@ -10732,7 +10807,7 @@ mod tests {
                 call("Expr.shift", Vec::new()),
                 call(
                     "Expr.first",
-                    vec![("ignore_nulls", Value::Flag(Some(true)))],
+                    vec![("ignore_nulls", Value::Boolean(Some(true)))],
                 ),
             ],
         ));
@@ -10774,7 +10849,7 @@ mod tests {
         let skipping = || {
             call(
                 "Expr.first",
-                vec![("ignore_nulls", Value::Flag(Some(true)))],
+                vec![("ignore_nulls", Value::Boolean(Some(true)))],
             )
         };
         let excused = |links: Vec<Call>| {
@@ -11326,7 +11401,10 @@ mod tests {
         let reason = "the schema says Null and the rows give Float64";
         let sorted =
             |key: Expression| case_of(call("LazyFrame.sort", vec![("by", many(vec![key]))]));
-        let divided = chain_of(column("a"), vec![compared_with("Expr.truediv", whole(1))]);
+        let divided = chain_of(
+            column("a"),
+            vec![compared_with("Expr.truediv", integer_literal(1))],
+        );
         assert_eq!(
             tables_refuse(&sorted(divided.clone()), link_of("by", 0, 0), ROWS, reason),
             vec![Limit::AHiddenSchema]
@@ -11338,7 +11416,10 @@ mod tests {
             vec![]
         );
         // Another reason.
-        let divided = chain_of(column("a"), vec![compared_with("Expr.truediv", whole(1))]);
+        let divided = chain_of(
+            column("a"),
+            vec![compared_with("Expr.truediv", integer_literal(1))],
+        );
         assert_eq!(
             tables_refuse(&sorted(divided), link_of("by", 0, 0), ROWS, "no"),
             vec![]
@@ -11349,7 +11430,10 @@ mod tests {
     fn a_hidden_schema_is_excused_at_the_end_of_a_filters_predicate_which_is_no_output_of_the_step()
     {
         let reason = "the schema says Null and the rows give Float64";
-        let divided = chain_of(column("a"), vec![compared_with("Expr.truediv", whole(1))]);
+        let divided = chain_of(
+            column("a"),
+            vec![compared_with("Expr.truediv", integer_literal(1))],
+        );
         let filtered = case_of(call(
             "LazyFrame.filter",
             vec![("predicates", many(vec![divided]))],
@@ -11363,7 +11447,10 @@ mod tests {
     #[test]
     fn a_hidden_schema_is_excused_at_the_end_of_a_join_key_which_is_no_output_of_the_step() {
         let reason = "the schema says Null and the rows give Float64";
-        let divided = chain_of(column("a"), vec![compared_with("Expr.truediv", whole(1))]);
+        let divided = chain_of(
+            column("a"),
+            vec![compared_with("Expr.truediv", integer_literal(1))],
+        );
         let joined = join(chain(column("key"), &[]), divided.clone());
         assert_eq!(
             tables_refuse(&joined, link_of("right_on", 0, 0), ROWS, reason),
@@ -11381,7 +11468,10 @@ mod tests {
         // The pivot's limit is for what a group runs with kernels of its own, not for any
         // conversion that fails: a struct that cannot become a struct, or a schema that cannot
         // be cast to the dtype Null, is no kernel of a group.
-        let aggregate = chain_of(column("a"), vec![compared_with("Expr.sub", whole(1))]);
+        let aggregate = chain_of(
+            column("a"),
+            vec![compared_with("Expr.sub", integer_literal(1))],
+        );
         let at_the_call = at(&[parameter("aggregate_function"), Segment::Link(0)]);
         for (stage, reason) in [
             (
@@ -11538,9 +11628,9 @@ mod tests {
             call(
                 "polars.date",
                 vec![
-                    ("year", Value::Expression(whole(1))),
-                    ("month", Value::Expression(whole(1))),
-                    ("day", Value::Expression(whole(1))),
+                    ("year", Value::Expression(integer_literal(1))),
+                    ("month", Value::Expression(integer_literal(1))),
+                    ("day", Value::Expression(integer_literal(1))),
                 ],
             )
         };
@@ -11590,7 +11680,7 @@ mod tests {
             cast_to(Representative::UInt8, Vec::new()),
             cast_to(
                 Representative::UInt8,
-                vec![("strict", Value::Flag(Some(true)))],
+                vec![("strict", Value::Boolean(Some(true)))],
             ),
         ] {
             let case = select(vec![chain_of(column("a"), vec![cast])]);
@@ -11624,14 +11714,14 @@ mod tests {
                 column("a"),
                 vec![cast_to(
                     Representative::UInt8,
-                    vec![("strict", Value::Flag(Some(false)))],
+                    vec![("strict", Value::Boolean(Some(false)))],
                 )],
             )]),
             select(vec![chain_of(
                 column("a"),
                 vec![cast_to(
                     Representative::UInt8,
-                    vec![("wrap_numerical", Value::Flag(Some(true)))],
+                    vec![("wrap_numerical", Value::Boolean(Some(true)))],
                 )],
             )]),
             // A case with no cast at all.
@@ -11653,7 +11743,7 @@ mod tests {
             column("a"),
             vec![
                 cast_to(Representative::UInt8, Vec::new()),
-                pow_of(whole(-1)),
+                pow_of(integer_literal(-1)),
             ],
         )]);
         assert_eq!(
@@ -11794,7 +11884,7 @@ mod tests {
         let slice = call(
             "Expr.str.slice",
             vec![
-                ("offset", Value::Expression(whole(1))),
+                ("offset", Value::Expression(integer_literal(1))),
                 ("length", Value::Expression(a_negative_count())),
             ],
         );
@@ -11841,9 +11931,9 @@ mod tests {
             ("Expr.str.zfill", "length"),
             ("Expr.str.slice", "length"),
         ] {
-            let mut given = vec![(parameter, Value::Expression(whole(-1)))];
+            let mut given = vec![(parameter, Value::Expression(integer_literal(-1)))];
             if parameter == "length" && id == "Expr.str.slice" {
-                given.push(("offset", Value::Expression(whole(1))));
+                given.push(("offset", Value::Expression(integer_literal(1))));
             }
             let case = select(vec![chain_of(column("g"), vec![call(id, given)])]);
             assert_eq!(
@@ -11858,7 +11948,7 @@ mod tests {
     fn a_failed_conversion_at_the_schema_is_excused_only_for_the_scalar_of_a_case_with_a_count() {
         let counted = call(
             "Expr.str.zfill",
-            vec![("length", Value::Expression(whole(-1)))],
+            vec![("length", Value::Expression(integer_literal(-1)))],
         );
         let case = select(vec![chain_of(column("g"), vec![counted])]);
         // A column that a conversion fails for is the rows', and Polars names it when it runs them.
@@ -11951,7 +12041,7 @@ mod tests {
         let literals = select(vec![chain_of(
             column("a"),
             vec![
-                replace_by(whole(1), whole(2)),
+                replace_by(integer_literal(1), integer_literal(2)),
                 call(
                     "Expr.over",
                     vec![("partition_by", many(vec![chain(column("k"), &[])]))],
@@ -11969,11 +12059,11 @@ mod tests {
         let reason = "incomplete mapping specified for `replace_strict`";
         let strict = |default: bool| {
             let mut given = vec![
-                ("old", Value::Expression(whole(5))),
-                ("new", Value::Expression(whole(1))),
+                ("old", Value::Expression(integer_literal(5))),
+                ("new", Value::Expression(integer_literal(1))),
             ];
             if default {
-                given.push(("default", Value::Expression(whole(2))));
+                given.push(("default", Value::Expression(integer_literal(2))));
             }
             select(vec![chain_of(
                 column("a"),
@@ -12030,10 +12120,10 @@ mod tests {
     fn a_null_value_is_not_excused_for_a_value_that_is_a_string_nor_for_another_replacement() {
         // The value is a string already: the control is the case itself, which shows nothing, so
         // the limit does not apply.
-        let text = call("polars.lit", vec![("value", Value::String("x".to_owned()))]);
+        let string = call("polars.lit", vec![("value", Value::String("x".to_owned()))]);
         assert_eq!(
             refused_for_a_bound(
-                &replacing_every_match_by(text),
+                &replacing_every_match_by(string),
                 None,
                 Stage::Rows,
                 NULL_VALUE
@@ -12123,7 +12213,7 @@ mod tests {
             )),
             vec![SLUG]
         );
-        let text = |value: &str| {
+        let string_of = |value: &str| {
             chain_of(
                 call(
                     "polars.lit",
@@ -12137,16 +12227,21 @@ mod tests {
                 call(
                     "polars.datetime",
                     vec![
-                        ("year", Value::Expression(text("1d"))),
+                        ("year", Value::Expression(string_of("1d"))),
                         ("month", Value::Expression(month)),
                         ("day", Value::Expression(chain(null(), &[]))),
-                        ("minute", Value::Expression(whole(1))),
+                        ("minute", Value::Expression(integer_literal(1))),
                     ],
                 ),
                 Vec::new(),
             )
         };
-        let split = || call("Expr.str.split", vec![("by", Value::Expression(text("a")))]);
+        let split = || {
+            call(
+                "Expr.str.split",
+                vec![("by", Value::Expression(string_of("a")))],
+            )
+        };
         let sum_with_null = || compared_with("Expr.add", chain(null(), &[]));
         let at_the_start =
             |item: usize| at(&[parameter("exprs"), Segment::Item(item), Segment::Start]);
@@ -12316,10 +12411,10 @@ mod tests {
     #[test]
     fn a_value_of_another_length_is_not_excused_for_a_string_value_nor_without_a_window() {
         // The value is a string: the control is the case itself, which shows nothing.
-        let text = call("polars.lit", vec![("value", Value::String("x".to_owned()))]);
+        let string = call("polars.lit", vec![("value", Value::String("x".to_owned()))]);
         assert_eq!(
             refused_for_a_bound(
-                &windowed_replacement("b", text, false),
+                &windowed_replacement("b", string, false),
                 None,
                 Stage::Rows,
                 ANOTHER_LENGTH_OF_AN_AGGREGATE
@@ -12536,7 +12631,7 @@ mod tests {
         );
         // A part that is the number 1 already: the control is the case itself.
         assert_eq!(
-            refused_for_a_bound(&lasting(whole(1)), None, Stage::Rows, not_held),
+            refused_for_a_bound(&lasting(integer_literal(1)), None, Stage::Rows, not_held),
             vec![]
         );
         // A `Duration` given no part has none to convert.
@@ -12558,7 +12653,7 @@ mod tests {
     fn a_part_is_not_excused_where_the_number_1_is_refused_too_nor_at_a_location_nor_for_another_reason()
      {
         // Each part is already the number 1: the control is the case itself, which shows nothing.
-        let case = replacing("minute", whole(1));
+        let case = replacing("minute", integer_literal(1));
         assert_eq!(
             refused_for_a_bound(&case, None, Stage::Rows, INVALID_TIME),
             vec![]
@@ -12609,7 +12704,7 @@ mod tests {
         ));
         // Where each part is the number 1 already, the control is the case itself, which shows
         // nothing, and where no call is given a part there is no control.
-        let ones = replacing("day", whole(1));
+        let ones = replacing("day", integer_literal(1));
         assert!(!the_tables_stop_refusing_the_parts_as_ones(
             &ones,
             is_a_refusal_of_the_components_of_a_date
@@ -12637,8 +12732,8 @@ mod tests {
         let date = call(
             "polars.date",
             vec![
-                ("year", Value::Expression(whole(1))),
-                ("month", Value::Expression(whole(1))),
+                ("year", Value::Expression(integer_literal(1))),
+                ("month", Value::Expression(integer_literal(1))),
                 ("day", Value::Expression(day)),
             ],
         );
@@ -12684,7 +12779,7 @@ mod tests {
     #[test]
     fn a_part_a_function_makes_a_date_of_is_not_excused_where_the_number_1_is_refused_too() {
         // Each part is already the number 1: the control is the case itself, which shows nothing.
-        let ones = making_a_date(whole(1));
+        let ones = making_a_date(integer_literal(1));
         assert_eq!(
             refused_for_a_bound(&ones, None, Stage::Rows, INVALID_DATE),
             vec![]
@@ -12722,7 +12817,7 @@ mod tests {
             vec![(
                 "day",
                 Value::Expression(chain(
-                    call("polars.lit", vec![("value", Value::Flag(Some(false)))]),
+                    call("polars.lit", vec![("value", Value::Boolean(Some(false)))]),
                     &[],
                 )),
             )],
@@ -12782,7 +12877,7 @@ mod tests {
 
     /// `sort(by=[when(a.is_null()).then(a.dt.replace(day = b)), len()])` over dates and strings: a
     /// sort key of one value, whose string part, a column, Polars never evaluates.
-    fn a_text_part_that_a_sort_key_of_one_value_skips() -> Case {
+    fn a_string_component_that_a_sort_key_of_one_value_skips() -> Case {
         let replace = call(
             "Expr.dt.replace",
             vec![("day", Value::Expression(chain(column("b"), &[])))],
@@ -12832,11 +12927,11 @@ mod tests {
         // part is no literal that writes a number, which is what the limit blames, so it does not
         // excuse it, though the case executed with the part a string that is no number is refused,
         // as a literal is cast at schema resolution.
-        let case = a_text_part_that_a_sort_key_of_one_value_skips();
+        let case = a_string_component_that_a_sort_key_of_one_value_skips();
         let prediction = predict(&case);
         assert!(
             matches!(&prediction.verdict, Verdict::Refuses(refused)
-                if is_a_failed_conversion_of_text(&refused.reason)),
+                if is_a_failed_cast_of_a_string(&refused.reason)),
             "{:?}",
             prediction.verdict
         );
@@ -12848,7 +12943,7 @@ mod tests {
             // On few threads Polars does not drop the key of one value, and refuses the part as
             // the tables do, so the tables and Polars agree and nothing is excused.
             assert!(
-                seen.is_some_and(|seen| is_a_failed_conversion_of_text(&seen.reason)),
+                seen.is_some_and(|seen| is_a_failed_cast_of_a_string(&seen.reason)),
                 "Polars evaluates the key"
             );
         }
@@ -12862,32 +12957,32 @@ mod tests {
     fn a_string_conversion_is_a_part_the_tables_blame_only_where_number_1_ends_the_refusal() {
         // Where each part is the number 1 already, or none is given, the control is the case itself,
         // which shows nothing.
-        let ones = replacing("day", whole(1));
+        let ones = replacing("day", integer_literal(1));
         assert!(!the_tables_stop_refusing_the_parts_as_ones(
             &ones,
-            is_a_failed_conversion_of_text
+            is_a_failed_cast_of_a_string
         ));
         // A column is no string literal, whatever it holds; a string literal is one, whatever it
         // writes, for Polars reads it at schema resolution.
         let column_part = replacing("day", chain(column("b"), &[]));
         assert!(!any_call_in_step(
             column_part.document.steps()[0].call(),
-            &is_given_only_literals_one_of_text
+            &is_given_only_literals_one_a_string
         ));
-        for text in ["1", "x"] {
+        for string in ["1", "x"] {
             let literal = replacing(
                 "day",
                 chain(
                     call(
                         "polars.lit",
-                        vec![("value", Value::String(text.to_owned()))],
+                        vec![("value", Value::String(string.to_owned()))],
                     ),
                     &[],
                 ),
             );
             assert!(any_call_in_step(
                 literal.document.steps()[0].call(),
-                &is_given_only_literals_one_of_text
+                &is_given_only_literals_one_a_string
             ));
         }
         let none = select(vec![chain(column("a"), &["Expr.cum_sum"])]);
@@ -12895,7 +12990,7 @@ mod tests {
             refused_for_a_part_with(
                 &none,
                 Value::String("x".to_owned()),
-                is_a_failed_conversion_of_text
+                is_a_failed_cast_of_a_string
             ),
             None
         );
@@ -12916,13 +13011,13 @@ mod tests {
     #[test]
     fn a_datetime_beyond_nanoseconds_is_excused_at_the_rows_and_the_empty_table() {
         assert_eq!(
-            excused_by_kept("uncovered-a-moment-beyond-the-range-of-a-unit.case"),
-            vec![Limit::AMomentBeyondTheRangeOfAUnit]
+            excused_by_kept("uncovered-a-datetime-beyond-the-range-of-a-time-unit.case"),
+            vec![Limit::ADatetimeBeyondTheRangeOfATimeUnit]
         );
         for stage in [Stage::Rows, Stage::Empty] {
             assert_eq!(
                 refused_for_a_bound(&cast_the_unit_to("ns"), None, stage, BEYOND_NANOSECONDS),
-                vec![Limit::AMomentBeyondTheRangeOfAUnit]
+                vec![Limit::ADatetimeBeyondTheRangeOfATimeUnit]
             );
         }
     }
@@ -13021,7 +13116,7 @@ mod tests {
     const ANOTHER_LENGTH: &str =
         "replacement value length (0) does not match string column length (1)";
 
-    fn replacing_in(text_start: Call, value: Call) -> Case {
+    fn replacing_in(string_start: Call, value: Call) -> Case {
         let replace = call(
             "Expr.str.replace",
             vec![
@@ -13029,27 +13124,27 @@ mod tests {
                 ("value", Value::Expression(chain(value, &[]))),
             ],
         );
-        select(vec![chain_of(text_start, vec![replace])])
+        select(vec![chain_of(string_start, vec![replace])])
     }
 
     #[test]
     fn a_value_of_another_length_is_excused_at_the_empty_table_for_a_replacement_of_a_literal() {
-        let text = call(
+        let string = call(
             "polars.lit",
             vec![("value", Value::String("1d".to_owned()))],
         );
         assert_eq!(
-            excused_by_kept("uncovered-a-literal-text-beside-many-replacement-values.case"),
-            vec![Limit::ALiteralTextBesideManyReplacementValues]
+            excused_by_kept("uncovered-a-literal-string-beside-many-replacement-values.case"),
+            vec![Limit::ALiteralStringBesideManyReplacementValues]
         );
         assert_eq!(
             refused_for_a_bound(
-                &replacing_in(text, column("g")),
+                &replacing_in(string, column("g")),
                 None,
                 Stage::Empty,
                 ANOTHER_LENGTH
             ),
-            vec![Limit::ALiteralTextBesideManyReplacementValues]
+            vec![Limit::ALiteralStringBesideManyReplacementValues]
         );
     }
 
@@ -13057,7 +13152,7 @@ mod tests {
     fn a_value_of_another_length_is_excused_at_the_rows_where_polars_executes_them_in_one_chunk() {
         // At one thread and at two Polars does not broadcast a literal over the rows either, and
         // refuses the replacement for the lengths of the rows: three, or the two of a chunk.
-        let text = call(
+        let string = call(
             "polars.lit",
             vec![("value", Value::String("1d".to_owned()))],
         );
@@ -13067,12 +13162,12 @@ mod tests {
         ] {
             assert_eq!(
                 refused_for_a_bound(
-                    &replacing_in(text.clone(), column("g")),
+                    &replacing_in(string.clone(), column("g")),
                     None,
                     Stage::Rows,
                     reason
                 ),
-                vec![Limit::ALiteralTextBesideManyReplacementValues],
+                vec![Limit::ALiteralStringBesideManyReplacementValues],
                 "{reason}"
             );
         }
@@ -13080,7 +13175,7 @@ mod tests {
 
     #[test]
     fn a_value_of_another_length_is_not_excused_for_a_column_nor_at_the_schema_nor_at_a_location() {
-        let text = || {
+        let string = || {
             call(
                 "polars.lit",
                 vec![("value", Value::String("1d".to_owned()))],
@@ -13099,7 +13194,7 @@ mod tests {
         // Only the rows and the empty table hold the literal against a value: a schema holds none.
         assert_eq!(
             refused_for_a_bound(
-                &replacing_in(text(), column("g")),
+                &replacing_in(string(), column("g")),
                 None,
                 Stage::Schema,
                 ANOTHER_LENGTH
@@ -13108,7 +13203,7 @@ mod tests {
         );
         assert_eq!(
             refused_for_a_bound(
-                &replacing_in(text(), column("g")),
+                &replacing_in(string(), column("g")),
                 Some(link_of("exprs", 0, 0)),
                 Stage::Empty,
                 ANOTHER_LENGTH
@@ -13118,7 +13213,7 @@ mod tests {
         // Another refusal of the empty table is not this one.
         assert_eq!(
             refused_for_a_bound(
-                &replacing_in(text(), column("g")),
+                &replacing_in(string(), column("g")),
                 None,
                 Stage::Empty,
                 "invalid series dtype"
@@ -13189,7 +13284,7 @@ mod tests {
 
     // ----- A drop of NaNs in a window
 
-    const NAN_OF_TEXT: &str = "`is_not_nan` operation not supported for dtype `str`";
+    const NAN_OF_STRING: &str = "`is_not_nan` operation not supported for dtype `str`";
 
     #[test]
     fn a_drop_of_nans_beside_a_window_that_does_not_follow_it_is_not_excused() {
@@ -13208,7 +13303,7 @@ mod tests {
             ),
         ]);
         assert_eq!(
-            refused_for_a_bound(&case, None, Stage::Rows, NAN_OF_TEXT),
+            refused_for_a_bound(&case, None, Stage::Rows, NAN_OF_STRING),
             vec![]
         );
     }
@@ -13219,7 +13314,7 @@ mod tests {
         // No window: Polars leaves the drop out, so a refusal is no drop's.
         let plain = select(vec![chain(column("g"), &["Expr.drop_nans", "Expr.len"])]);
         assert_eq!(
-            refused_for_a_bound(&plain, None, Stage::Rows, NAN_OF_TEXT),
+            refused_for_a_bound(&plain, None, Stage::Rows, NAN_OF_STRING),
             vec![]
         );
         // A test for NaN that is asked of a string without a drop is refused with or without it.
@@ -13234,7 +13329,7 @@ mod tests {
             ],
         )]);
         assert_eq!(
-            refused_for_a_bound(&asked, None, Stage::Rows, NAN_OF_TEXT),
+            refused_for_a_bound(&asked, None, Stage::Rows, NAN_OF_STRING),
             vec![]
         );
         // The same test asked of a string beside a drop in a window is refused without the drop,
@@ -13254,7 +13349,7 @@ mod tests {
             chain(column("h"), &["Expr.is_not_nan"]),
         ]);
         assert_eq!(
-            refused_for_a_bound(&beside, None, Stage::Rows, NAN_OF_TEXT),
+            refused_for_a_bound(&beside, None, Stage::Rows, NAN_OF_STRING),
             vec![]
         );
     }
@@ -13301,7 +13396,7 @@ mod tests {
     fn a_failed_conversion_is_excused_where_a_fill_by_a_value_is_why() {
         let fill = call(
             "Expr.fill_null",
-            vec![("value", Value::Expression(whole(1)))],
+            vec![("value", Value::Expression(integer_literal(1)))],
         );
         let case = select(vec![chain_of(column("a"), vec![fill])]);
         assert_eq!(
@@ -13313,7 +13408,7 @@ mod tests {
             column("a"),
             vec![call(
                 "Expr.fill_nan",
-                vec![("value", Value::Expression(whole(1)))],
+                vec![("value", Value::Expression(integer_literal(1)))],
             )],
         )]);
         assert_eq!(
@@ -13398,7 +13493,7 @@ mod tests {
             (
                 select(vec![chain_of(
                     column("a"),
-                    vec![is_between(whole(1), chain(column("k"), &[]))],
+                    vec![is_between(integer_literal(1), chain(column("k"), &[]))],
                 )]),
                 at_the_interval.clone(),
             ),
@@ -13454,8 +13549,8 @@ mod tests {
         // is refused, and Polars stops refusing once they are null.
         for id in ["Expr.replace", "Expr.replace_strict"] {
             for replacement in [
-                replace_with(id, whole(300), whole(1)),
-                replace_with(id, whole(1), whole(-1)),
+                replace_with(id, integer_literal(300), integer_literal(1)),
+                replace_with(id, integer_literal(1), integer_literal(-1)),
             ] {
                 let case = select(vec![chain_of(column("a"), vec![replacement])]);
                 assert_eq!(
@@ -13473,8 +13568,8 @@ mod tests {
         let case = select(vec![chain_of(
             column("a"),
             vec![
-                replace_with("Expr.replace", whole(1), whole(2)),
-                pow_of(whole(-1)),
+                replace_with("Expr.replace", integer_literal(1), integer_literal(2)),
+                pow_of(integer_literal(-1)),
             ],
         )]);
         assert_eq!(
@@ -13574,7 +13669,7 @@ mod tests {
         );
         // Without a drop the lengths are the rows' own, and the shared words are no limit's.
         assert_eq!(
-            refused_for_a_bound(&replace(whole(1)), None, Stage::Rows, reason),
+            refused_for_a_bound(&replace(integer_literal(1)), None, Stage::Rows, reason),
             vec![]
         );
     }
@@ -13628,8 +13723,8 @@ mod tests {
             .map(|entry| format!(r#"{{"entry":"{entry}","arguments":{{}}}}"#))
             .collect();
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":1}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"flag":null}}}}}},"then":[{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":2}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"boolean":null}}}}}},"then":[{}]}}}}]}}}}}}}}]}}"#,
             then.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -13716,7 +13811,7 @@ mod tests {
                 "Expr.gather",
                 vec![
                     ("indices", Value::Expression(chain(column("b"), &[]))),
-                    ("null_on_oob", Value::Flag(Some(true))),
+                    ("null_on_oob", Value::Boolean(Some(true))),
                 ],
             )],
         )]);
@@ -13741,7 +13836,7 @@ mod tests {
                     entry,
                     vec![
                         ("index", Value::Expression(chain(column("b"), &[]))),
-                        ("null_on_oob", Value::Flag(Some(true))),
+                        ("null_on_oob", Value::Boolean(Some(true))),
                     ],
                 )],
             )]);
@@ -13889,7 +13984,7 @@ mod tests {
             "Expr.sample",
             vec![
                 ("n", a_count(4)),
-                ("with_replacement", Value::Flag(Some(true))),
+                ("with_replacement", Value::Boolean(Some(true))),
             ],
         );
         assert_eq!(
@@ -13927,7 +14022,7 @@ mod tests {
             control
                 .document
                 .write()
-                .contains("\"with_replacement\":{\"flag\":true}")
+                .contains("\"with_replacement\":{\"boolean\":true}")
         );
         assert_eq!(
             changed(case_with_samples_that_replace(&control), &control),
@@ -14068,12 +14163,12 @@ mod tests {
     #[test]
     fn a_struct_of_literals_written_as_a_string_is_one_value_no_replacement_broadcasts() {
         for name in [
-            "uncovered-a-literal-text-beside-many-replacement-values--a-struct-of-literals-written-as-text.case",
-            "uncovered-a-literal-text-beside-many-replacement-values--a-struct-of-literals-written-as-the-prefix.case",
+            "uncovered-a-literal-string-beside-many-replacement-values--a-struct-of-literals-written-as-text.case",
+            "uncovered-a-literal-string-beside-many-replacement-values--a-struct-of-literals-written-as-the-prefix.case",
         ] {
             assert_eq!(
                 excused_by_kept(name),
-                vec![Limit::ALiteralTextBesideManyReplacementValues],
+                vec![Limit::ALiteralStringBesideManyReplacementValues],
                 "{name}"
             );
         }

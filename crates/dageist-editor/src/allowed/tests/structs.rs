@@ -305,7 +305,7 @@ fn cannot_tell(verdict: &Verdict) -> String {
 fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
     let fields = xy();
     let none = Fields::of_dtype(&Dtype::Struct(Vec::new())).expect("a struct");
-    let flags = a_struct_of(&[("p", Dtype::Boolean), ("q", Dtype::Boolean)]);
+    let booleans = a_struct_of(&[("p", Dtype::Boolean), ("q", Dtype::Boolean)]);
     let select = after_a_struct();
     let key = OfferPlace::new(
         Context::step(Outer::JoinLeft),
@@ -380,7 +380,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
                 },
             ),
             &Chosen::default()
-                .following_fields(Some(&flags))
+                .following_fields(Some(&booleans))
                 .among_others(1),
         )),
         "`struct.unnest` among the predicates of `filter` gives a predicate for each field, or no predicate"
@@ -393,7 +393,7 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
             &Chosen::default()
                 .following_fields(Some(&fields))
                 .with_arguments(&[("other", Representative::Struct)])
-                .with_argument_fields(&[("other", &flags)]),
+                .with_argument_fields(&[("other", &booleans)]),
         )),
         "`Struct`s with different fields are cast field by field to a supertype, which depends on the dtype of each field"
     );
@@ -464,14 +464,14 @@ fn the_value_of_a_run_is_of_the_dtype_in_full_only_where_the_expression_knows_it
     use dageist_engine_contract::TimeUnit;
     // A `Datetime`'s time unit is told by the expression, or its dtype is not claimed, as the time
     // unit may be any.
-    let moment = after(Representative::Datetime);
+    let datetime = after(Representative::Datetime);
     assert_eq!(
-        rle_fields(&moment, &Chosen::default()),
+        rle_fields(&datetime, &Chosen::default()),
         pairs(&[("len", "UInt32"), ("value", "?")])
     );
     assert_eq!(
         rle_fields(
-            &moment,
+            &datetime,
             &Chosen::default().following(Some(TimeUnit::Nanoseconds))
         ),
         pairs(&[("len", "UInt32"), ("value", "Datetime(ns)")])

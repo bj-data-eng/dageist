@@ -13,7 +13,7 @@ use super::{
     Compared, Difference, Failure, LIMIT, Leniency, compare_first_values, compare_previews, order,
     second_judge, settle, settle_crashed,
 };
-use crate::doc::{call, column, column_then, flag, integer, many, named, then, whole};
+use crate::doc::{boolean, call, column, column_then, integer, integer_literal, many, named, then};
 use crate::judge::{Case, Connections, Depth};
 
 fn case_of(entry: &str, arguments: Value) -> Case {
@@ -33,7 +33,7 @@ fn select_a(links: Vec<Value>) -> Case {
 fn group_by_k(maintain_order: Option<bool>) -> Case {
     let mut arguments = json!({ "by": many(vec![column("k")]) });
     if let Some(keep) = maintain_order {
-        arguments["maintain_order"] = flag(keep);
+        arguments["maintain_order"] = boolean(keep);
     }
     Case::of_grouping(
         arguments,
@@ -48,15 +48,18 @@ fn group_by_k(maintain_order: Option<bool>) -> Case {
 /// with the argument that asks for it.
 fn unordered_calls() -> [(&'static str, Value); 3] {
     [
-        ("Expr.mode", json!({ "maintain_order": flag(true) })),
-        ("Expr.unique", json!({ "maintain_order": flag(true) })),
-        ("Expr.value_counts", json!({ "sort": flag(true) })),
+        ("Expr.mode", json!({ "maintain_order": boolean(true) })),
+        ("Expr.unique", json!({ "maintain_order": boolean(true) })),
+        ("Expr.value_counts", json!({ "sort": boolean(true) })),
     ]
 }
 
 fn values(shown: &[&str], more: usize) -> FirstValues {
     FirstValues::new(
-        shown.iter().map(|text| Some((*text).to_owned())).collect(),
+        shown
+            .iter()
+            .map(|string| Some((*string).to_owned()))
+            .collect(),
         more,
     )
 }
@@ -65,7 +68,11 @@ fn preview(rows: &[&[&str]]) -> Preview {
     Preview::new(
         vec![ColumnDescription::new("a".to_owned(), "str".to_owned())],
         rows.iter()
-            .map(|row| row.iter().map(|text| Some((*text).to_owned())).collect())
+            .map(|row| {
+                row.iter()
+                    .map(|string| Some((*string).to_owned()))
+                    .collect()
+            })
             .collect(),
     )
 }
@@ -103,10 +110,10 @@ fn values_in_an_order_the_document_pins_are_held_to_it() {
 #[test]
 fn values_a_call_gives_in_no_fixed_order_may_come_in_another_order() {
     for entry in ["Expr.mode", "Expr.unique", "Expr.value_counts"] {
-        for arguments in [json!({}), json!({ "maintain_order": flag(false) })] {
+        for arguments in [json!({}), json!({ "maintain_order": boolean(false) })] {
             // `maintain_order` is no parameter of `value_counts`, which has `sort`.
             let arguments = if entry == "Expr.value_counts" {
-                json!({ "sort": flag(false) })
+                json!({ "sort": boolean(false) })
             } else {
                 arguments
             };
@@ -271,7 +278,12 @@ fn only_the_column_a_free_call_feeds_is_free() {
         let own = |columns: &[&[&str]]| -> Vec<Vec<Option<String>>> {
             columns
                 .iter()
-                .map(|column| column.iter().map(|text| Some((*text).to_owned())).collect())
+                .map(|column| {
+                    column
+                        .iter()
+                        .map(|string| Some((*string).to_owned()))
+                        .collect()
+                })
                 .collect()
         };
         let (expected, found) = (own(expected), own(found));
@@ -312,7 +324,10 @@ fn a_column_that_a_name_says_is_the_one_a_free_call_feeds() {
     );
     assert_eq!(freedom_of(&named).values, columns(&[("out", false)]));
     // An expression that begins with no column makes a column that has no name to be known by.
-    let literal = select_all(vec![then(whole(1), [call("Expr.mode", json!({}))])]);
+    let literal = select_all(vec![then(
+        integer_literal(1),
+        [call("Expr.mode", json!({}))],
+    )]);
     assert_eq!(freedom_of(&literal).values, Columns::All);
 }
 
@@ -329,7 +344,10 @@ fn a_free_call_in_a_context_that_names_no_column_frees_every_column() {
 fn a_call_asked_for_its_order_frees_no_column() {
     let case = select_all(vec![column_then(
         "a",
-        vec![call("Expr.unique", json!({ "maintain_order": flag(true) }))],
+        vec![call(
+            "Expr.unique",
+            json!({ "maintain_order": boolean(true) }),
+        )],
     )]);
     assert_eq!(freedom_of(&case).values, columns(&[]));
 }
@@ -358,7 +376,12 @@ fn a_group_by_has_its_rows_whole_so_a_value_does_not_move_to_another_group() {
     let rows = |columns: &[&[&str]]| -> Vec<Vec<Option<String>>> {
         columns
             .iter()
-            .map(|column| column.iter().map(|text| Some((*text).to_owned())).collect())
+            .map(|column| {
+                column
+                    .iter()
+                    .map(|string| Some((*string).to_owned()))
+                    .collect()
+            })
             .collect()
     };
     let compare = |expected: &[&[&str]], found: &[&[&str]]| {
@@ -416,7 +439,7 @@ fn the_rows_of_a_join_are_free_unless_a_choice_keeps_an_order() {
 #[test]
 fn the_values_of_top_k_and_bottom_k_are_in_no_order_polars_keeps() {
     for entry in ["Expr.top_k", "Expr.bottom_k"] {
-        let case = select_a(vec![call(entry, json!({ "k": whole(2) }))]);
+        let case = select_a(vec![call(entry, json!({ "k": integer_literal(2) }))]);
         assert_eq!(
             freedom_of(&case).values,
             columns(&[("a", false)]),
@@ -466,7 +489,10 @@ fn the_values_of_a_sample_given_no_seed_are_left_unchecked_where_they_differ() {
     let freedom = freedom_of_a_sample("Expr.reverse", json!({}));
     assert_eq!(freedom.values, columns(&[("a", true)]));
     let own = |values: &[&str]| -> Vec<Option<String>> {
-        values.iter().map(|text| Some((*text).to_owned())).collect()
+        values
+            .iter()
+            .map(|string| Some((*string).to_owned()))
+            .collect()
     };
     let (expected, found) = (own(&["x", "y"]), own(&["x", "z"]));
     assert_eq!(
@@ -486,7 +512,10 @@ fn the_values_of_a_sample_given_a_seed_are_held_to_their_order() {
     let freedom = freedom_of_a_sample("Expr.rank", json!({ "seed": integer(1) }));
     assert_eq!(freedom.values, columns(&[]));
     let own = |values: &[&str]| -> Vec<Option<String>> {
-        values.iter().map(|text| Some((*text).to_owned())).collect()
+        values
+            .iter()
+            .map(|string| Some((*string).to_owned()))
+            .collect()
     };
     let (expected, found) = (own(&["x", "y"]), own(&["x", "z"]));
     assert_eq!(
@@ -813,7 +842,7 @@ fn a_cell_that_panicked_in_process_and_met_the_worker_is_counted_or_an_end_or_a_
 fn sort_on(by: Value, maintain_order: Option<bool>) -> Case {
     let mut arguments = json!({ "by": many(vec![by]) });
     if let Some(keep) = maintain_order {
-        arguments["maintain_order"] = flag(keep);
+        arguments["maintain_order"] = boolean(keep);
     }
     case_of("LazyFrame.sort", arguments)
 }
@@ -826,7 +855,12 @@ fn the_rows_of_a_sort_keep_the_order_of_its_keys_and_only_the_rows_that_tie_come
     let own = |columns: &[&[&str]]| -> Vec<Vec<Option<String>>> {
         columns
             .iter()
-            .map(|column| column.iter().map(|text| Some((*text).to_owned())).collect())
+            .map(|column| {
+                column
+                    .iter()
+                    .map(|string| Some((*string).to_owned()))
+                    .collect()
+            })
             .collect()
     };
     let compare = |expected: &[&[&str]], found: &[&[&str]], complete: bool| {
@@ -884,8 +918,11 @@ fn a_sort_that_keeps_the_order_it_found_is_held_to_it_and_a_sort_on_an_expressio
 fn rows_a_sort_on_an_expression_gives_in_another_order_are_not_counted_as_a_group_bys() {
     let expression = then(column("k"), [call("Expr.abs", json!({}))]);
     let sorted = freedom_of(&sort_on(expression, None));
-    let own = |texts: &[&str]| -> Vec<Option<String>> {
-        texts.iter().map(|text| Some((*text).to_owned())).collect()
+    let own = |strings: &[&str]| -> Vec<Option<String>> {
+        strings
+            .iter()
+            .map(|string| Some((*string).to_owned()))
+            .collect()
     };
     let (expected, found) = (own(&["1", "2", "3"]), own(&["3", "1", "2"]));
     assert_eq!(
@@ -912,8 +949,11 @@ fn the_worker_is_not_asked_of_a_sample_with_replacement_past_what_is_asked() {
     let working =
         DataFrame::new(3, vec![Series::new("a".into(), [1_i64, 2, 3]).into()]).expect("a table");
     for entry in ["Expr.sample", "Expr.list.sample"] {
-        for size in [("n", whole(1_001)), ("fraction", crate::doc::fraction(3.5))] {
-            let arguments = json!({ size.0: size.1, "with_replacement": flag(true) });
+        for size in [
+            ("n", integer_literal(1_001)),
+            ("fraction", crate::doc::float_literal(3.5)),
+        ] {
+            let arguments = json!({ size.0: size.1, "with_replacement": boolean(true) });
             let text = crate::doc::document(vec![crate::doc::step(
                 "s",
                 "LazyFrame.select",

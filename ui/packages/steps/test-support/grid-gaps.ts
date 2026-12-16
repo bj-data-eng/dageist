@@ -22,10 +22,10 @@ import gridFixture from '../../host/fixtures/offers-grid.json';
 import nodeInputsFixture from '../../host/fixtures/node-inputs.json';
 import typedDateFixture from '../../host/fixtures/typed-date.json';
 import typedExpressionFixture from '../../host/fixtures/typed-expression.json';
-import typedFlagFixture from '../../host/fixtures/typed-flag.json';
+import typedBooleanFixture from '../../host/fixtures/typed-boolean.json';
 import typedListFixture from '../../host/fixtures/typed-list.json';
 import typedSampleValuesFixture from '../../host/fixtures/typed-sample-values.json';
-import typedWholeFixture from '../../host/fixtures/typed-whole.json';
+import typedIntegerFixture from '../../host/fixtures/typed-integer.json';
 import { decodeCensus } from '../../host/test-support/census';
 import { allowedAt, decodeGrid } from '../../host/test-support/grid';
 import type { Grid } from '../../host/test-support/grid';
@@ -90,10 +90,10 @@ function typedReadings(): ReadonlyMap<
 > {
   const made = new Map<StartKind, { literal: LiteralView; dtypes: Set<string> }>();
   const fixtures: unknown[] = [
-    typedWholeFixture,
+    typedIntegerFixture,
     typedExpressionFixture,
     typedDateFixture,
-    typedFlagFixture,
+    typedBooleanFixture,
     typedListFixture,
     ...Object.values(typedSampleValuesFixture),
   ];
@@ -116,10 +116,10 @@ function typedStartOf(literal: LiteralView): StartKind {
       return 'typedInteger';
     case 'float':
       return 'typedFloat';
-    case 'text':
-      return 'typedText';
-    case 'flag':
-      return 'typedFlag';
+    case 'string':
+      return 'typedString';
+    case 'boolean':
+      return 'typedBoolean';
     case 'list':
       return 'typedList';
     default:
@@ -133,10 +133,10 @@ function argumentOf(literal: LiteralView): ArgumentView {
     case 'integer':
     case 'float':
       return { kind: literal.kind, shown: literal.shown };
-    case 'text':
+    case 'string':
       return { kind: 'string', value: literal.value };
-    case 'flag':
-      return { kind: 'flag', value: literal.value };
+    case 'boolean':
+      return { kind: 'boolean', value: literal.value };
     case 'list':
       return { kind: 'many', items: literal.items.map(argumentOf) };
     default:
@@ -206,8 +206,8 @@ export const STARTS: readonly Start[] = [
   },
   typedStart('typedInteger'),
   typedStart('typedFloat'),
-  typedStart('typedText'),
-  typedStart('typedFlag'),
+  typedStart('typedString'),
+  typedStart('typedBoolean'),
   typedStart('typedList'),
   // What a function gives is the engine's to say, so a function leads to every value position.
   ...FUNCTIONS.map((entry): Start => ({

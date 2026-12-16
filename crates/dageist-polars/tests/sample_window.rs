@@ -57,7 +57,7 @@ fn read_ipc(block: Block) -> DataFrame {
 
 /// `frame` as the blocks carry it: every cell written by Polars as a
 /// string, a null as a missing cell.
-fn as_text(frame: &DataFrame) -> DataFrame {
+fn as_string(frame: &DataFrame) -> DataFrame {
     let columns = frame
         .columns()
         .iter()
@@ -103,7 +103,7 @@ fn read_sample(sample: &SampleDirectory) -> DataFrame {
     .expect("the sample is read whole")
 }
 
-fn text_values(frame: &DataFrame, column: &str) -> Vec<String> {
+fn string_values(frame: &DataFrame, column: &str) -> Vec<String> {
     let values = frame.column(column).expect("the column exists");
     (0..frame.height())
         .map(|row| values.get(row).expect("a value").to_string())
@@ -125,7 +125,7 @@ fn window_holds_every_row_of_the_first_keys_and_nothing_else() {
     // The sample is written in key order, so the first keys are the first
     // distinct values, and their rows are a prefix of the whole table.
     let whole = read_sample(&sample);
-    let keys = text_values(&whole, "document_id");
+    let keys = string_values(&whole, "document_id");
     let mut first_keys: Vec<&str> = Vec::new();
     for key in &keys {
         if !first_keys.contains(&key.as_str()) {
@@ -142,14 +142,14 @@ fn window_holds_every_row_of_the_first_keys_and_nothing_else() {
 
     assert_eq!(first_keys.len(), wanted_keys as usize);
     assert_eq!(window.height(), expected_rows);
-    assert!(window.equals_missing(&as_text(&whole.slice((0_usize, expected_rows)))));
+    assert!(window.equals_missing(&as_string(&whole.slice((0_usize, expected_rows)))));
 }
 
 #[test]
 fn timestamps_rise_within_each_key() {
     let sample = SampleDirectory::generate("rising");
     let whole = read_sample(&sample);
-    let document_ids = text_values(&whole, "document_id");
+    let document_ids = string_values(&whole, "document_id");
     let stamp_column = whole
         .column("timestamp")
         .expect("timestamp")

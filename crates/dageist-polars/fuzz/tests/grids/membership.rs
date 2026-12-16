@@ -20,7 +20,7 @@ use dageist_catalog::{Entry, Kind as ParameterKind};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes::{self, Effect};
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, flag, many, then};
+use dageist_polars_fuzz::doc::{boolean, call, chain, column, column_then, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists;
 use dageist_polars_fuzz::literals;
@@ -150,7 +150,7 @@ fn forms() -> Choices<Form> {
     }
     // A literal that a method is called on, and then gathered: Polars folds some of these into a
     // literal, which a join's key may hold, and not others.
-    let whole = literals::one_of(Representative::Int64).expect("a whole number typed in");
+    let integer = literals::one_of(Representative::Int64).expect("a whole number typed in");
     let int64 = world.column("Int64");
     let calls = axes::calls_that("call", Effect::Keeps, &[Representative::Int64]);
     for (label, entry) in calls.iter() {
@@ -174,7 +174,7 @@ fn forms() -> Choices<Form> {
                 ),
                 Form {
                     literal_call: Some(entry),
-                    ..Form::of(chain(whole.call(), vec![called, implode()]))
+                    ..Form::of(chain(integer.call(), vec![called, implode()]))
                 },
             );
         }
@@ -206,7 +206,7 @@ fn forms() -> Choices<Form> {
         .with(
             labelled(&DataType::Null, "a null"),
             Form::of(chain(
-                call("polars.lit", json!({ "value": { "flag": null } })),
+                call("polars.lit", json!({ "value": { "boolean": null } })),
                 Vec::new(),
             )),
         )
@@ -221,21 +221,21 @@ fn forms() -> Choices<Form> {
 /// The original operand expressions and the column of empty lists, exercised with the original
 /// right key.
 fn original_forms() -> Choices<Form> {
-    let whole = literals::one_of(Representative::Int64).expect("a whole number typed in");
+    let integer = literals::one_of(Representative::Int64).expect("a whole number typed in");
     let cast = || call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }));
     let empty = World::get().column("empty lists");
     let forms = [
         ("empty lists", column(&empty.name)),
         (
             "a literal cast twice, imploded",
-            chain(whole.call(), vec![cast(), cast(), implode()]),
+            chain(integer.call(), vec![cast(), cast(), implode()]),
         ),
         (
             "a literal added to a literal, imploded",
             chain(
-                whole.call(),
+                integer.call(),
                 vec![
-                    call("Expr.add", json!({ "other": whole.expression() })),
+                    call("Expr.add", json!({ "other": integer.expression() })),
                     implode(),
                 ],
             ),
@@ -279,7 +279,7 @@ fn value_or_key() -> Choices<Context> {
 }
 
 /// The values of a Boolean parameter: true and false.
-fn flags(name: &'static str) -> Choices<bool> {
+fn booleans(name: &'static str) -> Choices<bool> {
     Choices::of(name, [("false", false), ("true", true)])
 }
 
@@ -298,7 +298,7 @@ fn is_in_case(point: &Point, right: &DataFrame) -> Result<Case, String> {
         &receiver.name,
         vec![call(
             "Expr.is_in",
-            json!({ "other": form.other, "nulls_equal": flag(point.nulls_equal) }),
+            json!({ "other": form.other, "nulls_equal": boolean(point.nulls_equal) }),
         )],
     );
     let world = World::get();
@@ -429,7 +429,7 @@ fn is_in_grid(name: &'static str, forms: Choices<Form>) -> Grid<Point> {
             point.receiver = Some(receiver.clone());
         })
         .axis(forms, |point, form| point.form = Some(form.clone()))
-        .axis(flags("nulls_equal"), |point, equal| {
+        .axis(booleans("nulls_equal"), |point, equal| {
             point.nulls_equal = *equal
         })
         .axis(value_or_key(), |point, place| point.place = Some(*place))
@@ -464,13 +464,13 @@ struct Imploded {
 /// The settings of `implode`'s Boolean parameter `maintain_order`: its default, and each way.
 fn maintain_order() -> Choices<Option<bool>> {
     let implode = dageist_catalog::entry("Expr.implode").expect("implode");
-    let flag = implode
+    let boolean = implode
         .parameters()
         .iter()
-        .find(|parameter| parameter.kind() == ParameterKind::Flag)
+        .find(|parameter| parameter.kind() == ParameterKind::Boolean)
         .expect("a flag of implode");
     Choices::of(
-        flag.name(),
+        boolean.name(),
         [
             ("default", None),
             ("true", Some(true)),
@@ -496,7 +496,7 @@ fn implode_is_refused_where_polars_refuses_it_and_gives_the_dtype_polars_gives()
             let receiver = point.receiver.as_ref().ok_or("no receiver")?;
             let link = match point.order {
                 None => implode(),
-                Some(keep) => call("Expr.implode", json!({ "maintain_order": flag(keep) })),
+                Some(keep) => call("Expr.implode", json!({ "maintain_order": boolean(keep) })),
             };
             let expression = then(column(&receiver.name), vec![link; point.times]);
             Case::of_step(

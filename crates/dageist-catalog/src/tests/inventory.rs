@@ -226,20 +226,22 @@ fn a_choice_default_is_one_of_its_words_and_a_boolean_default_is_a_python_bool()
                     );
                 }
                 // A week mask is seven Booleans, which Python writes as a tuple of them.
-                (Kind::Flag, ParameterDefault::Python(text))
+                (Kind::Boolean, ParameterDefault::Python(text))
                     if parameter.shape() == Shape::Many =>
                 {
-                    let flags: Vec<&str> = text
+                    let booleans: Vec<&str> = text
                         .strip_prefix('(')
                         .and_then(|text| text.strip_suffix(')'))
                         .map_or_else(Vec::new, |text| text.split(", ").collect());
                     assert!(
-                        flags.len() == 7
-                            && flags.iter().all(|flag| ["True", "False"].contains(flag)),
+                        booleans.len() == 7
+                            && booleans
+                                .iter()
+                                .all(|boolean| ["True", "False"].contains(boolean)),
                         "{context}: {text}"
                     );
                 }
-                (Kind::Flag, ParameterDefault::Python(text)) => {
+                (Kind::Boolean, ParameterDefault::Python(text)) => {
                     assert!(
                         ["True", "False", "None"].contains(&text),
                         "{context}: {text}"

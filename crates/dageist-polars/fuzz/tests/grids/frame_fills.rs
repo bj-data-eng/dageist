@@ -79,7 +79,7 @@ use dageist_catalog::choices::FILL_STRATEGY;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::axes;
-use dageist_polars_fuzz::doc::{call, chain, choice, column, column_then, flag, integer, many};
+use dageist_polars_fuzz::doc::{boolean, call, chain, choice, column, column_then, integer, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::lists;
 use dageist_polars_fuzz::literals::{self, Written};
@@ -138,49 +138,49 @@ fn shaped(frame: &DataFrame, table: Table) -> DataFrame {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Filler {
     /// An integer literal without an explicit dtype, Python's `int`.
-    Whole,
+    IntegerWithoutDtype,
     /// A float literal without an explicit dtype, Python's `float`.
-    Fraction,
+    FloatWithoutDtype,
     /// A Boolean literal without an explicit dtype, Python's `bool`.
-    Flag,
+    BooleanWithoutDtype,
     /// An integer given the dtype `Int64`.
-    TypedWhole,
+    Int64,
     /// A float given the dtype `Float64`.
-    TypedFraction,
+    Float64,
     /// A Boolean given the dtype `Boolean`.
-    TypedFlag,
+    Boolean,
 }
 
 impl Filler {
     const ALL: [Self; 6] = [
-        Self::Whole,
-        Self::Fraction,
-        Self::Flag,
-        Self::TypedWhole,
-        Self::TypedFraction,
-        Self::TypedFlag,
+        Self::IntegerWithoutDtype,
+        Self::FloatWithoutDtype,
+        Self::BooleanWithoutDtype,
+        Self::Int64,
+        Self::Float64,
+        Self::Boolean,
     ];
 
     fn label(self) -> &'static str {
         match self {
-            Self::Whole => "a whole number",
-            Self::Fraction => "a number with a fraction",
-            Self::Flag => "a flag",
-            Self::TypedWhole => "a whole number as Int64",
-            Self::TypedFraction => "a number with a fraction as Float64",
-            Self::TypedFlag => "a flag as Boolean",
+            Self::IntegerWithoutDtype => "a whole number",
+            Self::FloatWithoutDtype => "a number with a fraction",
+            Self::BooleanWithoutDtype => "a flag",
+            Self::Int64 => "a whole number as Int64",
+            Self::Float64 => "a number with a fraction as Float64",
+            Self::Boolean => "a flag as Boolean",
         }
     }
 
     /// The value as the document writes it.
     fn written(self) -> (Written, Option<&'static str>) {
         match self {
-            Self::Whole => (Written::Integer(1), None),
-            Self::Fraction => (Written::Float(1.5), None),
-            Self::Flag => (Written::Flag(true), None),
-            Self::TypedWhole => (Written::Integer(1), Some("Int64")),
-            Self::TypedFraction => (Written::Float(1.5), Some("Float64")),
-            Self::TypedFlag => (Written::Flag(true), Some("Boolean")),
+            Self::IntegerWithoutDtype => (Written::Integer(1), None),
+            Self::FloatWithoutDtype => (Written::Float(1.5), None),
+            Self::BooleanWithoutDtype => (Written::Boolean(true), None),
+            Self::Int64 => (Written::Integer(1), Some("Int64")),
+            Self::Float64 => (Written::Float(1.5), Some("Float64")),
+            Self::Boolean => (Written::Boolean(true), Some("Boolean")),
         }
     }
 
@@ -192,19 +192,22 @@ impl Filler {
     /// Whether Python reads the value as the number or the Boolean of its type, which picks the
     /// columns.
     const fn is_python_scalar(self) -> bool {
-        matches!(self, Self::Whole | Self::Fraction | Self::Flag)
+        matches!(
+            self,
+            Self::IntegerWithoutDtype | Self::FloatWithoutDtype | Self::BooleanWithoutDtype
+        )
     }
 
     /// The value as Polars' own method is given it: a numeric literal without an explicit dtype is
     /// open, as Python's is.
     fn native(self) -> polars::prelude::Expr {
         match self {
-            Self::Whole => lit(1_i64),
-            Self::Fraction => lit(1.5_f64),
-            Self::Flag => lit(true),
-            Self::TypedWhole => lit(Scalar::new(DataType::Int64, AnyValue::Int64(1))),
-            Self::TypedFraction => lit(Scalar::new(DataType::Float64, AnyValue::Float64(1.5))),
-            Self::TypedFlag => lit(Scalar::new(DataType::Boolean, AnyValue::Boolean(true))),
+            Self::IntegerWithoutDtype => lit(1_i64),
+            Self::FloatWithoutDtype => lit(1.5_f64),
+            Self::BooleanWithoutDtype => lit(true),
+            Self::Int64 => lit(Scalar::new(DataType::Int64, AnyValue::Int64(1))),
+            Self::Float64 => lit(Scalar::new(DataType::Float64, AnyValue::Float64(1.5))),
+            Self::Boolean => lit(Scalar::new(DataType::Boolean, AnyValue::Boolean(true))),
         }
     }
 
@@ -231,9 +234,9 @@ impl Filler {
                 | DataType::Decimal(..)
         );
         match self {
-            Self::Flag => matches!(dtype, DataType::Boolean),
+            Self::BooleanWithoutDtype => matches!(dtype, DataType::Boolean),
             _ if supertype => number,
-            Self::Whole => matches!(dtype, DataType::Int64),
+            Self::IntegerWithoutDtype => matches!(dtype, DataType::Int64),
             _ => matches!(dtype, DataType::Float64),
         }
     }
@@ -255,7 +258,7 @@ enum Keys {
 enum Key {
     Held(Form),
     /// A Boolean literal without an explicit dtype, which a column of no class has no form for.
-    BareFlag,
+    BooleanWithoutDtype,
     Helper,
 }
 
@@ -346,7 +349,7 @@ fn arguments_of(point: &Point) -> Result<Value, String> {
                         let (start, links) = given(held_column, *form, select(), "as a key")?;
                         chain(start, links)
                     }
-                    Key::BareFlag => Written::Flag(true).expression(None),
+                    Key::BooleanWithoutDtype => Written::Boolean(true).expression(None),
                     Key::Helper => column("n"),
                 });
             }
@@ -418,12 +421,12 @@ fn kind_of_operand(operand: &Operand) -> String {
         Operand::Literal(written, word) => {
             let kind = match (written, word) {
                 (Written::Integer(number), None) => {
-                    format!("whole {:?}", literals::kind_of_whole_number(*number))
+                    format!("whole {:?}", literals::sign_and_dtype_of_integer(*number))
                 }
                 (Written::Integer(_), Some(_)) => "whole".to_owned(),
                 (Written::Float(_), _) => "a number with a fraction".to_owned(),
-                (Written::Text(_), _) => "a text".to_owned(),
-                (Written::Flag(_), _) => "a flag".to_owned(),
+                (Written::String(_), _) => "a text".to_owned(),
+                (Written::Boolean(_), _) => "a flag".to_owned(),
                 (Written::Null, _) => "a null".to_owned(),
             };
             format!("{kind} as {}", kind_of_word(word.as_deref()))
@@ -440,8 +443,8 @@ type Given = (Value, Option<String>);
 fn expressions(name: &'static str) -> Choices<Given> {
     let mut axis = operands(name);
     for (label, written) in [
-        ("a text typed in", Written::Text("x".to_owned())),
-        ("a flag typed in", Written::Flag(true)),
+        ("a text typed in", Written::String("x".to_owned())),
+        ("a flag typed in", Written::Boolean(true)),
     ] {
         axis = axis.with(label, Operand::Literal(written, None));
     }
@@ -484,7 +487,7 @@ fn expressions(name: &'static str) -> Choices<Given> {
             (list.expression(None), None),
         );
     }
-    for (label, list) in lists::moment_texts().iter().take(1) {
+    for (label, list) in lists::temporal_strings().iter().take(1) {
         made = made.with(
             format!("a list typed in {label} as List(Date)"),
             (list.expression(Some("List(Date)")), None),
@@ -594,7 +597,7 @@ fn fill_values_verdicts() -> Verdicts<Outcome> {
         )
         .axis(supertypes(), |point, supertype| {
             if let Some(supertype) = supertype {
-                point.set("matches_supertype", flag(*supertype));
+                point.set("matches_supertype", boolean(*supertype));
             }
         })
         .axis(classes(), |point, column| {
@@ -621,7 +624,7 @@ fn limits() -> Choices<Option<Written>> {
         "the sign of the limit and the smallest class of whole numbers that holds it",
         |label, written| match written {
             Some(Written::Integer(number)) => {
-                format!("{:?}", literals::kind_of_whole_number(*number))
+                format!("{:?}", literals::sign_and_dtype_of_integer(*number))
             }
             _ => label.to_owned(),
         },
@@ -781,7 +784,10 @@ fn keys() -> Vec<(&'static str, Keys)> {
     ] {
         all.push((label, Keys::Of(vec![Key::Held(form)])));
     }
-    all.push(("a flag with no dtype", Keys::Of(vec![Key::BareFlag])));
+    all.push((
+        "a flag with no dtype",
+        Keys::Of(vec![Key::BooleanWithoutDtype]),
+    ));
     all.push((
         "the column and a column of whole numbers",
         Keys::Of(vec![Key::Held(Form::Column), Key::Helper]),
@@ -804,7 +810,7 @@ fn columns_and_keys() -> Choices<(Column, Keys)> {
             let unmade = match &keys {
                 Keys::Of(held) => held.iter().find_map(|key| match key {
                     Key::Held(form) => given(column, *form, select(), "as a key").err(),
-                    Key::BareFlag | Key::Helper => None,
+                    Key::BooleanWithoutDtype | Key::Helper => None,
                 }),
                 Keys::Absent | Keys::Empty => None,
             };
@@ -867,7 +873,7 @@ fn unique_verdicts() -> Verdicts<Outcome> {
         })
         .axis(orders(), |point, order| {
             if let Some(order) = order {
-                point.set("maintain_order", flag(*order));
+                point.set("maintain_order", boolean(*order));
             }
         })
         .axis(tables(), |point, table| point.table = Some(*table))
@@ -894,7 +900,7 @@ fn plain() -> Choices<(&'static str, Value)> {
             "fill_null 0 without supertype",
             (
                 FILL_NULL,
-                json!({ "value": number(0), "matches_supertype": flag(false) }),
+                json!({ "value": number(0), "matches_supertype": boolean(false) }),
             ),
         );
     for word in FILL_STRATEGY {
@@ -912,7 +918,7 @@ fn plain() -> Choices<(&'static str, Value)> {
             format!("unique {word}"),
             (
                 UNIQUE,
-                json!({ "keep": choice(word), "maintain_order": flag(true) }),
+                json!({ "keep": choice(word), "maintain_order": boolean(true) }),
             ),
         );
     }
@@ -984,7 +990,7 @@ fn native(point: &Point, frame: &DataFrame) -> Result<DataFrame, String> {
             let supertype = point
                 .arguments
                 .get("matches_supertype")
-                .and_then(|word| word.get("flag"))
+                .and_then(|word| word.get("boolean"))
                 .and_then(Value::as_bool)
                 .unwrap_or(true);
             let columns: Vec<_> = frame
@@ -1156,7 +1162,7 @@ fn dtype_steps(crossed: bool) -> Choices<Step> {
             }
             let mut arguments = json!({ "value": filler.expression() });
             if let Some(supertype) = supertype {
-                arguments["matches_supertype"] = flag(supertype);
+                arguments["matches_supertype"] = boolean(supertype);
             }
             axis = axis.with(label, (FILL_NULL, arguments, Some(filler)));
         }
@@ -1600,15 +1606,15 @@ fn known_by_design() -> Vec<Known<Kind>> {
             "tables of Polars at Rows: casting from ",
         ]),
     ];
-    let moment = "Polars' streaming engine, which is the one it picks, panics where a shift keeps \
+    let temporal = "Polars' streaming engine, which is the one it picks, panics where a shift keeps \
          some of the rows of a date, a datetime, a duration or a time and fills the others with a \
          numeric literal without an explicit dtype, and gives a column where it keeps no row or \
          fills all, which the count and the rows decide and the walk does not read: it refuses \
          every such shift, stricter by design where the count keeps no row, or all of them";
-    let moments = Pattern::new().contains_one_of("column", ["Date", "Duration(", "Time"]);
+    let temporals = Pattern::new().contains_one_of("column", ["Date", "Duration(", "Time"]);
     known.push(streaming_line(
-        &moments,
-        moment,
+        &temporals,
+        temporal,
         "moment-is-not-shifted-in-an-open-number",
     ));
     // The step stands for every column of the world at once, in the grid of the whole table.
@@ -1616,7 +1622,7 @@ fn known_by_design() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("step", "shift filled"),
-            moment,
+            temporal,
         )
         .saying("moment-is-not-shifted-in-an-open-number"),
     );

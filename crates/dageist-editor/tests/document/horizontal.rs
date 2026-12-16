@@ -4,12 +4,13 @@
 //! the engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, many, schema, step, whole,
+    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, many, schema,
+    step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Ending, OfferPlace};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
-use dageist_engine_contract::polars::{DurationError, DurationUse, MomentDtype, RangeCount};
+use dageist_engine_contract::polars::{DurationError, DurationUse, RangeCount, TemporalDtype};
 use dageist_engine_contract::{
     Dtype, Field, Inputs, RefusalSource, Rule, Schema, Segment, TimeUnit, TimeZonePolicy,
 };
@@ -150,14 +151,14 @@ fn select_after(dtype: Representative, shape: Shape) -> Option<OfferPlace> {
 }
 
 /// A `Datetime` literal, in the zone `zone`.
-fn moment_in(zone: &str) -> Value {
+fn datetime_in(zone: &str) -> Value {
     chain(
         call(
             "polars.datetime",
             json!({
-                "year": whole(2026),
-                "month": whole(3),
-                "day": whole(5),
+                "year": integer_literal(2026),
+                "month": integer_literal(3),
+                "day": integer_literal(5),
                 "time_zone": { "time_zone": zone },
             }),
         ),
@@ -259,7 +260,10 @@ fn three_expressions_of_one_class_have_it_as_their_supertype_and_of_more_classes
 #[test]
 fn a_numeric_literal_without_an_explicit_dtype_leaves_the_supertype_unsaid() {
     // The tables hold no class for it beside another expression, so the walk does not guess.
-    let open = selecting("polars.sum_horizontal", vec![whole(1), field("a")]);
+    let open = selecting(
+        "polars.sum_horizontal",
+        vec![integer_literal(1), field("a")],
+    );
     assert_eq!(open.refusal(), None);
     assert!(open.not_known().is_some());
     assert_eq!(gives(&open), None);
@@ -274,13 +278,16 @@ fn datetimes_in_two_zones_are_refused_where_the_call_needs_a_supertype_not_where
         "polars.sum_horizontal",
         "polars.mean_horizontal",
     ] {
-        let walk = selecting(function, vec![moment_in("UTC"), moment_in("Europe/Berlin")]);
+        let walk = selecting(
+            function,
+            vec![datetime_in("UTC"), datetime_in("Europe/Berlin")],
+        );
         assert_eq!(
             refused_by(&walk),
             Some("moments-share-a-zone"),
             "{function}"
         );
-        let alike = selecting(function, vec![moment_in("UTC"), moment_in("UTC")]);
+        let alike = selecting(function, vec![datetime_in("UTC"), datetime_in("UTC")]);
         assert_ne!(
             refused_by(&alike),
             Some("moments-share-a-zone"),
@@ -290,7 +297,7 @@ fn datetimes_in_two_zones_are_refused_where_the_call_needs_a_supertype_not_where
     // A string is what each `Datetime` is cast to, whatever the zone is.
     let text = selecting(
         "polars.concat_str",
-        vec![moment_in("UTC"), moment_in("Europe/Berlin")],
+        vec![datetime_in("UTC"), datetime_in("Europe/Berlin")],
     );
     assert_eq!(text.refusal(), None);
     // `Datetime` literals are one value, and so is the string they are made into.
@@ -317,25 +324,25 @@ fn a_predicate_that_is_the_call_is_a_boolean_where_the_call_gives_one() {
 }
 
 /// A `Datetime` literal with no time zone.
-fn moment_without_a_zone() -> Value {
+fn naive_datetime() -> Value {
     chain(
         call(
             "polars.datetime",
-            json!({ "year": whole(2026), "month": whole(3), "day": whole(5) }),
+            json!({ "year": integer_literal(2026), "month": integer_literal(3), "day": integer_literal(5) }),
         ),
         vec![],
     )
 }
 
 /// What the receiver of a duration is, as the walk tells the engine of it: the refusal says it.
-fn receiver_is_told(_: &str, _: DurationUse, on: &MomentDtype) -> Result<(), DurationError> {
+fn receiver_is_told(_: &str, _: DurationUse, on: &TemporalDtype) -> Result<(), DurationError> {
     Err(DurationError::new(format!("{on:?}")))
 }
 
 fn truncating() -> Value {
     call(
         "Expr.dt.truncate",
-        json!({ "every": crate::support::text("1d") }),
+        json!({ "every": crate::support::string_literal("1d") }),
     )
 }
 
@@ -364,7 +371,7 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
     let berlin = selecting_then(
         &engine,
         "polars.coalesce",
-        vec![moment_in("Europe/Berlin"), moment_in("Europe/Berlin")],
+        vec![datetime_in("Europe/Berlin"), datetime_in("Europe/Berlin")],
         truncating(),
     );
     let said = berlin.refusal().expect("the engine's reply is the refusal");
@@ -377,7 +384,7 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
     );
     // Integers are the width of arrays that are as wide as each other, and an index beyond it
     // is refused.
-    let place = call("Expr.arr.get", json!({ "index": whole(3) }));
+    let place = call("Expr.arr.get", json!({ "index": integer_literal(3) }));
     let beyond = selecting_then(
         &engine,
         "polars.coalesce",
@@ -442,11 +449,11 @@ fn a_naive_supertype_and_a_datetime_in_utc_are_refused_as_the_ends_of_a_range() 
                         "start": chain(
                             call(
                                 "polars.min_horizontal",
-                                json!({ "exprs": many(vec![moment_without_a_zone(), moment_without_a_zone()]) }),
+                                json!({ "exprs": many(vec![naive_datetime(), naive_datetime()]) }),
                             ),
                             vec![],
                         ),
-                        "end": moment_in("UTC"),
+                        "end": datetime_in("UTC"),
                         "interval": { "duration": "1h" },
                     }),
                 ),
@@ -506,7 +513,7 @@ fn dtype_given(walk: &Walk) -> Option<Dtype> {
 fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
     // Python Polars 2.2.0: the least, the greatest, the first that is not null and a sum give the
     // coarser of two units as the supertype, whichever is written first.
-    let moment = |unit, zone: Option<&str>| Dtype::Datetime(unit, zone.map(str::to_owned));
+    let datetime = |unit, zone: Option<&str>| Dtype::Datetime(unit, zone.map(str::to_owned));
     for function in [
         "polars.min_horizontal",
         "polars.max_horizontal",
@@ -515,23 +522,23 @@ fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
         for (expressions, said) in [
             (
                 vec![field("t_us"), field("t_ms")],
-                moment(TimeUnit::Milliseconds, None),
+                datetime(TimeUnit::Milliseconds, None),
             ),
             (
                 vec![field("t_ms"), field("t_ns")],
-                moment(TimeUnit::Milliseconds, None),
+                datetime(TimeUnit::Milliseconds, None),
             ),
             (
                 vec![field("t_ns"), field("t_us")],
-                moment(TimeUnit::Microseconds, None),
+                datetime(TimeUnit::Microseconds, None),
             ),
             (
                 vec![field("z_us"), field("z_ms")],
-                moment(TimeUnit::Milliseconds, Some("UTC")),
+                datetime(TimeUnit::Milliseconds, Some("UTC")),
             ),
             (
                 vec![field("z_ms"), field("z_us")],
-                moment(TimeUnit::Milliseconds, Some("UTC")),
+                datetime(TimeUnit::Milliseconds, Some("UTC")),
             ),
             (
                 vec![field("u_ns"), field("u_us")],
@@ -554,7 +561,10 @@ fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
     );
     // The supertype of one expression is in its own unit.
     let one = selecting("polars.min_horizontal", vec![field("t_ns")]);
-    assert_eq!(dtype_given(&one), Some(moment(TimeUnit::Nanoseconds, None)));
+    assert_eq!(
+        dtype_given(&one),
+        Some(datetime(TimeUnit::Nanoseconds, None))
+    );
 }
 
 #[test]
@@ -672,7 +682,11 @@ fn a_call_gives_no_dtype_in_full_where_the_supertype_is_not_known() {
         truncating(),
     );
     assert_eq!(followed.refusal(), None);
-    for (column, number) in [("t_us", whole(1)), ("m1", whole(1)), ("u_us", whole(1))] {
+    for (column, number) in [
+        ("t_us", integer_literal(1)),
+        ("m1", integer_literal(1)),
+        ("u_us", integer_literal(1)),
+    ] {
         let open = selecting("polars.min_horizontal", vec![field(column), number.clone()]);
         assert!(open.not_known().is_some(), "{column}");
         assert_eq!(dtype_given(&open), None, "{column}");
@@ -789,7 +803,7 @@ fn the_running_sum_is_a_struct_with_a_field_named_for_each_expression() {
     assert_eq!(two.refusal(), None);
     for expressions in [
         vec![field("a"), field("a")],
-        vec![whole(1), whole(2)],
+        vec![integer_literal(1), integer_literal(2)],
         vec![field_of("s1", "x"), field_of("s1", "x")],
     ] {
         let walk = selecting("polars.cum_sum_horizontal", expressions);
@@ -798,7 +812,7 @@ fn the_running_sum_is_a_struct_with_a_field_named_for_each_expression() {
     // A name a field reads is the field's: `x` of a struct is not `a`, and a literal is `literal`.
     let by_a_field = selecting(
         "polars.cum_sum_horizontal",
-        vec![field("a"), field_of("s1", "x"), whole(1)],
+        vec![field("a"), field_of("s1", "x"), integer_literal(1)],
     );
     assert_eq!(by_a_field.refusal(), None);
     // A field of the running sum is read by its name.
@@ -832,7 +846,7 @@ fn a_sum_that_does_not_ignore_nulls_takes_a_list_an_array_and_a_struct() {
                         "polars.sum_horizontal",
                         json!({
                             "exprs": many(vec![field(column), field(column)]),
-                            "ignore_nulls": { "flag": ignores },
+                            "ignore_nulls": { "boolean": ignores },
                         }),
                     ),
                     vec![],
@@ -858,7 +872,7 @@ fn a_sum_that_does_not_ignore_nulls_adds_lists_as_they_are_whatever_they_are_bes
                     "polars.sum_horizontal",
                     json!({
                         "exprs": many(vec![field(first), field(second)]),
-                        "ignore_nulls": { "flag": ignores },
+                        "ignore_nulls": { "boolean": ignores },
                     }),
                 ),
                 vec![],

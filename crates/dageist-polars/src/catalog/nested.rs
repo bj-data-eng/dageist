@@ -13,8 +13,8 @@ type Built = Result<Expr, BuildError>;
 
 fn sorted(arguments: &Arguments) -> Result<SortOptions, BuildError> {
     Ok(SortOptions {
-        descending: arguments.flag("descending", false)?,
-        nulls_last: arguments.flag("nulls_last", false)?,
+        descending: arguments.boolean("descending", false)?,
+        nulls_last: arguments.boolean("nulls_last", false)?,
         multithreaded: true,
         maintain_order: false,
         limit: None,
@@ -23,7 +23,7 @@ fn sorted(arguments: &Arguments) -> Result<SortOptions, BuildError> {
 
 /// The elements of one list, each different one once, as `unique` is built.
 fn each_once(arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(if arguments.flag("maintain_order", false)? {
+    Ok(if arguments.boolean("maintain_order", false)? {
         element().unique_stable()
     } else {
         element().unique()
@@ -89,13 +89,13 @@ pub(super) fn list_n_unique(expr: Expr, _arguments: &Arguments) -> Built {
 pub(super) fn list_any(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr
         .list()
-        .agg(element().any(arguments.flag("ignore_nulls", true)?)))
+        .agg(element().any(arguments.boolean("ignore_nulls", true)?)))
 }
 
 pub(super) fn list_all(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr
         .list()
-        .agg(element().all(arguments.flag("ignore_nulls", true)?)))
+        .agg(element().all(arguments.boolean("ignore_nulls", true)?)))
 }
 
 pub(super) fn list_reverse(expr: Expr, _arguments: &Arguments) -> Built {
@@ -121,8 +121,8 @@ pub(super) fn arr_reverse(expr: Expr, _arguments: &Arguments) -> Built {
 /// to.
 fn explode_options(arguments: &Arguments) -> Result<ExplodeOptions, BuildError> {
     Ok(ExplodeOptions {
-        empty_as_null: arguments.flag("empty_as_null", false)?,
-        keep_nulls: arguments.flag("keep_nulls", true)?,
+        empty_as_null: arguments.boolean("empty_as_null", false)?,
+        keep_nulls: arguments.boolean("keep_nulls", true)?,
     })
 }
 
@@ -197,13 +197,13 @@ pub(super) fn arr_n_unique(expr: Expr, _arguments: &Arguments) -> Built {
 pub(super) fn arr_any(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr
         .arr()
-        .agg(element().any(arguments.flag("ignore_nulls", true)?)))
+        .agg(element().any(arguments.boolean("ignore_nulls", true)?)))
 }
 
 pub(super) fn arr_all(expr: Expr, arguments: &Arguments) -> Built {
     Ok(expr
         .arr()
-        .agg(element().all(arguments.flag("ignore_nulls", true)?)))
+        .agg(element().all(arguments.boolean("ignore_nulls", true)?)))
 }
 
 pub(super) fn arr_unique(expr: Expr, arguments: &Arguments) -> Built {

@@ -209,7 +209,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             }
             arguments.insert("other".to_owned(), converted(other, spec.other_zone));
             if let Some(set) = spec.upcast {
-                arguments.insert("upcast".to_owned(), doc::flag(set));
+                arguments.insert("upcast".to_owned(), doc::boolean(set));
             }
         }
         Which::ExtendConstant => {
@@ -535,9 +535,9 @@ fn zones_grid() -> Verdicts<Outcome> {
                     (Some("Asia/Tokyo"), Some("Europe/Berlin")),
                 ),
             |point, (first, second)| {
-                let moment = World::get().column("Datetime(us, UTC)").clone();
-                point.receive(&moment);
-                point.other = Some(Operand::Column(moment, Form::Column));
+                let datetime = World::get().column("Datetime(us, UTC)").clone();
+                point.receive(&datetime);
+                point.other = Some(Operand::Column(datetime, Form::Column));
                 point.receiver_zone = *first;
                 point.other_zone = *second;
             },
@@ -645,10 +645,10 @@ fn is_asked(written: &Written) -> bool {
     match written {
         Written::Integer(number) => (*number as f64).abs() <= MOST_COUNT,
         Written::Float(number) => number.abs() <= MOST_COUNT,
-        Written::Text(text) => text.trim().parse::<f64>().map_or(true, |number| {
+        Written::String(string) => string.trim().parse::<f64>().map_or(true, |number| {
             !number.is_finite() || number.abs() <= MOST_COUNT
         }),
-        Written::Flag(_) | Written::Null => true,
+        Written::Boolean(_) | Written::Null => true,
     }
 }
 
@@ -660,11 +660,11 @@ const NOT_ASKED: &str = "Polars builds a column of the count at once and refuses
 /// given each dtype or no explicit dtype, and a column of every class in every form.
 fn count_operands() -> Choices<Operand> {
     let mut axis = Choices::new("count");
-    for (label, written) in super::value_methods::whole_numbers()
+    for (label, written) in super::value_methods::integers()
         .iter()
         .chain(literals::of_run(literals::edge_floats(), 8).iter())
-        .chain(literals::of_run(literals::edge_texts(), 4).iter())
-        .chain(literals::flags_and_null().iter())
+        .chain(literals::of_run(literals::edge_strings(), 4).iter())
+        .chain(literals::booleans_and_null().iter())
     {
         if !is_asked(written) {
             axis = axis.leave_out(label.to_owned(), NOT_ASKED);
@@ -731,7 +731,7 @@ impl Named {
     fn case(&self) -> Result<Case, String> {
         let which = self.which.ok_or("no method")?;
         let structs = World::get().column("Struct(x: Int64, y: String)");
-        let flags = World::get().column("Boolean");
+        let booleans = World::get().column("Boolean");
         let field = |name: &str| {
             then(
                 column(&structs.name),
@@ -744,7 +744,7 @@ impl Named {
         let receiver = if self.field {
             field("x")
         } else if which == Which::ArgTrue {
-            column(&flags.name)
+            column(&booleans.name)
         } else {
             column(&World::get().column("Int64").name)
         };
@@ -764,7 +764,7 @@ impl Named {
         Case::of_step(
             "LazyFrame.select",
             json!({ "exprs": many(selected) }),
-            World::get().of(&[structs.label.as_str(), flags.label.as_str(), "Int64"]),
+            World::get().of(&[structs.label.as_str(), booleans.label.as_str(), "Int64"]),
             Connections::new(),
         )
     }

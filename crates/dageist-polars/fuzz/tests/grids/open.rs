@@ -36,7 +36,7 @@ use dageist_catalog::{Entry, Family};
 use dageist_editor::allowed::Unknown;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Does, Param};
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, many, then, whole};
+use dageist_polars_fuzz::doc::{call, chain, column, column_then, integer_literal, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Literal, Written};
 use dageist_polars_fuzz::with_questions;
@@ -46,7 +46,7 @@ use serde_json::{Value, json};
 /// The literals a grid writes at the edges of every class, restricted to integers for the methods
 /// that only integers take. A quick run keeps one of each group present: an integer `Int32` holds,
 /// one out of its range, a float `Float32` holds and one out of its range.
-fn numbers(whole: bool) -> Choices<Written> {
+fn numbers(integers_only: bool) -> Choices<Written> {
     let mut numbers = literals::edge_integers()
         .and(literals::edge_floats())
         .named("number");
@@ -66,7 +66,7 @@ fn numbers(whole: bool) -> Choices<Written> {
     }
     numbers
         .keep_unless(|_, written| {
-            (whole && !matches!(written, Written::Integer(_)))
+            (integers_only && !matches!(written, Written::Integer(_)))
                 .then(|| "a method only integers take is crossed with integers".to_owned())
         })
         .one_of_each(
@@ -353,8 +353,8 @@ fn struct_calls() -> Vec<(String, Vec<Value>, Option<Family>)> {
 /// The methods only integers take: those the tables allow after every integer class a literal falls
 /// back to and refuse after a float, alone and with the first of each family of those that keep or
 /// aggregate what they follow, on either side.
-fn whole_calls() -> Vec<(String, Vec<Value>)> {
-    let whole = [Representative::Int32, Representative::Int64];
+fn integer_calls() -> Vec<(String, Vec<Value>)> {
+    let integer = [Representative::Int32, Representative::Int64];
     let only: Vec<&Entry> = axes::entries("call", dageist_catalog::Applies::Expression)
         .iter()
         .map(|(_, entry)| *entry)
@@ -363,7 +363,7 @@ fn whole_calls() -> Vec<(String, Vec<Value>)> {
                 .parameters()
                 .iter()
                 .all(|parameter| !parameter.is_needed())
-                && axes::does(entry, &whole).is_ok()
+                && axes::does(entry, &integer).is_ok()
                 && axes::does(entry, &[Representative::Float64]).is_err()
         })
         .collect();
@@ -382,7 +382,7 @@ fn whole_calls() -> Vec<(String, Vec<Value>)> {
 /// The expressions a grid puts in its contexts, each by its form and its methods. A repeated
 /// literal stands in a key only: Polars takes its length for the rows of the other table, which the
 /// walk cannot.
-fn chains(repeated: bool, whole: bool) -> Choices<Chain> {
+fn chains(repeated: bool, integers_only: bool) -> Choices<Chain> {
     let mut axis = Choices::new("chain");
     let mut add = |form: Form, label: &str, calls: Vec<Value>, family: Option<Family>| {
         axis = std::mem::replace(&mut axis, Choices::new("chain")).with(
@@ -390,11 +390,11 @@ fn chains(repeated: bool, whole: bool) -> Choices<Chain> {
             (Chain { form, calls }, family),
         );
     };
-    if whole {
+    if integers_only {
         // What only integers take, which a float literal makes both refuse, so it is crossed with
         // integers alone.
         for form in [Form::Alone, Form::BothValues, Form::OneValue] {
-            for (label, calls) in whole_calls() {
+            for (label, calls) in integer_calls() {
                 add(form, &label, calls, None);
             }
         }
@@ -501,12 +501,15 @@ fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
     let own = || chain(literal(number, typed), vec![]);
     let start = match chosen.form {
         Form::Alone => literal(number, typed),
-        Form::Repeated => call("polars.repeat", json!({ "value": own(), "n": whole(3) })),
+        Form::Repeated => call(
+            "polars.repeat",
+            json!({ "value": own(), "n": integer_literal(3) }),
+        ),
         Form::InAStruct => call("polars.struct", json!({ "exprs": many(vec![own()]) })),
         Form::InAStructOfRepeat => call(
             "polars.struct",
             json!({ "exprs": many(vec![chain(
-                call("polars.repeat", json!({ "value": own(), "n": whole(3) })),
+                call("polars.repeat", json!({ "value": own(), "n": integer_literal(3) })),
                 vec![],
             )]) }),
         ),
@@ -536,7 +539,7 @@ fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
             let condition = chain(
                 call(
                     "polars.when",
-                    json!({ "predicates": many(vec![Written::Flag(true).expression(None)]) }),
+                    json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) }),
                 ),
                 vec![
                     call("When.then", json!({ "statement": value(typed) })),
@@ -596,12 +599,17 @@ fn case_of(point: &Point) -> Result<Case, String> {
     )
 }
 
-fn grid(name: &'static str, repeated: bool, whole: bool, places: Choices<Place>) -> Grid<Point> {
+fn grid(
+    name: &'static str,
+    repeated: bool,
+    integers_only: bool,
+    places: Choices<Place>,
+) -> Grid<Point> {
     Grid::<Point>::new(name)
-        .axis(numbers(whole), |point, written| {
+        .axis(numbers(integers_only), |point, written| {
             point.number = Some(written.clone());
         })
-        .axis(chains(repeated, whole), |point, chain| {
+        .axis(chains(repeated, integers_only), |point, chain| {
             point.chain = Some(chain.clone());
         })
         .axis(places, |point, place| point.place = Some(*place))
@@ -622,9 +630,9 @@ fn elsewhere_verdicts() -> Verdicts<Outcome> {
     grid("open-elsewhere", false, false, elsewhere()).judge(|point| question.judge(case_of(point)))
 }
 
-fn whole_number_verdicts() -> Verdicts<Outcome> {
+fn integer_verdicts() -> Verdicts<Outcome> {
     let question = question().with_dtypes();
-    grid("open-whole-numbers", false, true, keys().and(elsewhere()))
+    grid("open-integers", false, true, keys().and(elsewhere()))
         .judge(|point| question.judge(case_of(point)))
 }
 
@@ -865,7 +873,7 @@ fn an_integer_literal_stays_unresolved_through_the_methods_only_integers_take() 
         )
         .saying("cannot determine lower bound"),
     );
-    whole_number_verdicts().assert_agree(&known, 1_000);
+    integer_verdicts().assert_agree(&known, 1_000);
 }
 
 // ---------------------------------------------------------------------------
@@ -888,7 +896,7 @@ fn missing_comparisons() -> Choices<Param> {
 }
 
 fn missing_verdicts() -> Verdicts<Outcome> {
-    let whole = World::get().classes("column").keep_unless(|_, column| {
+    let integer = World::get().classes("column").keep_unless(|_, column| {
         let kind = axes::kind_of_class(column.class.expect("a class"));
         (!kind.ends_with("whole number")).then(|| "no integer class".to_owned())
     });
@@ -897,7 +905,7 @@ fn missing_verdicts() -> Verdicts<Outcome> {
         .named("number")
         .thin(Scale::of_run(), 2);
     let grid = Grid::<Missing>::new("missing-start")
-        .axis(whole, |point, column| point.column = Some(column.clone()))
+        .axis(integer, |point, column| point.column = Some(column.clone()))
         .axis(numbers, |point, number| {
             point.literal.value = Some(number.clone());
         })

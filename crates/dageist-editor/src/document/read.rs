@@ -25,7 +25,7 @@ impl Document {
     /// follow it, the last of which finishes the grouping. A call is
     /// `{ "entry": "<catalogue identifier>", "arguments": { "<parameter>": <argument> } }`.
     /// An argument is an object of one key, which says what it is: `expression`,
-    /// `columns`, `integer`, `float`, `string`, `flag`, `choice`, `dtype`,
+    /// `columns`, `integer`, `float`, `string`, `boolean`, `choice`, `dtype`,
     /// `duration`, `table`, `path`, `pairs` or `many`. An expression is
     /// `{ "start": <call or { "input": "<name>" }>, "then": [<call>, …] }`.
     ///
@@ -91,7 +91,7 @@ fn field<'a>(
 
 fn string<'a>(what: &'static str, json: &'a Json) -> Result<&'a str, DocumentRefusal> {
     match json {
-        Json::String(text) => Ok(text),
+        Json::String(string) => Ok(string),
         other => Err(shape(what, KindName::String.name(), other)),
     }
 }
@@ -206,10 +206,10 @@ fn read_value(json: &Json, policy: TimeZonePolicy) -> Result<Value, DocumentRefu
             other => return Err(shape("float", KindName::Float.name(), other)),
         },
         "string" => Value::String(string("string", inner)?.to_owned()),
-        "flag" => match inner {
-            Json::Bool(flag) => Value::Flag(Some(*flag)),
-            Json::Null => Value::Flag(None),
-            other => return Err(shape("flag", "true, false or null", other)),
+        "boolean" => match inner {
+            Json::Bool(boolean) => Value::Boolean(Some(*boolean)),
+            Json::Null => Value::Boolean(None),
+            other => return Err(shape("boolean", "true, false or null", other)),
         },
         "choice" => Value::Choice(string("choice", inner)?.to_owned()),
         "dtype" => Value::Dtype(

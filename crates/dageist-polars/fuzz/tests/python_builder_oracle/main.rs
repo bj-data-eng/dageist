@@ -81,7 +81,7 @@ fn make_fixtures(source: &DataFrame) -> Vec<Fixture> {
             "n",
             vec![doc::call(
                 shift,
-                json!({ (count.name()): doc::whole(amount) }),
+                json!({ (count.name()): doc::integer_literal(amount) }),
             )],
         );
         cases.push(fixture(
@@ -100,7 +100,7 @@ fn make_fixtures(source: &DataFrame) -> Vec<Fixture> {
             name,
             vec![doc::call(
                 cast,
-                json!({ "dtype": doc::dtype(dtype), "strict": doc::flag(true) }),
+                json!({ "dtype": doc::dtype(dtype), "strict": doc::boolean(true) }),
             )],
         );
         cases.push(fixture(

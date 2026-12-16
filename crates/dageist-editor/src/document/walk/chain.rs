@@ -9,13 +9,14 @@ use super::counts::{
     replaces_by_another_count, taken_after, takes_expressions, wholly_single,
 };
 use super::gathered::has_a_part;
+use super::integers::{Fold, fold_of_a_missing_comparison};
 use super::literals::{
     ForLookup, keeps_the_class, loose_number, meets_the_receiver, open_after, takes_an_operand,
     typed_list_of, widens,
 };
 use super::nulls::{
-    Comparisons, is_a_null, is_not_elementwise, keeps_a_null,
-    starts_from_a_moment_with_a_null_part, starts_from_a_null, with_null_columns_as_literals,
+    Comparisons, is_a_null, is_not_elementwise, keeps_a_null, root_is_a_temporal_with_a_null_part,
+    starts_from_a_null, with_null_columns_as_literals,
 };
 use super::output_names::{
     Root, flattens_its_inputs, name_after, named_by_col, names_after, picks_by_a_pattern,
@@ -23,7 +24,6 @@ use super::output_names::{
 };
 use super::structs::{StructInput, width_after};
 use super::time::{Met, incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
-use super::whole_numbers::{Fold, fold_of_a_missing_comparison};
 use super::{
     Around, Cur, FieldsAt, NameAt, Operand, Standing, Taken, Valued, WalkedExpression, Walker, Zone,
 };
@@ -40,13 +40,13 @@ use dageist_catalog::allowed::{
     is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
     key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
     rule_forbids_a_column_place_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
-    rule_forbids_a_dtype_with_no_one_or_zero, rule_forbids_a_folded_function_in_a_join_key,
-    rule_forbids_a_key_known_not_elementwise, rule_forbids_a_moment_nanoseconds_do_not_hold,
+    rule_forbids_a_datetime_nanoseconds_do_not_hold, rule_forbids_a_dtype_with_no_one_or_zero,
+    rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
     rule_forbids_a_parameter_given_more_than_one_value, rule_forbids_a_range_that_cannot_be_made,
     rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::call::{
-    constants, durations, floats, json_paths, moment_parts, names, numbers, patterns, read_as,
+    constants, datetime_parts, durations, floats, json_paths, names, numbers, patterns, read_as,
     replacement_lists_refused, time_zones, unread_rounds, week_mask_refused, zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
@@ -260,16 +260,16 @@ impl Walker<'_> {
                 start_given = inputs_made.first().and_then(|input| input.name.clone());
                 let names = names(start, entry);
                 let numbers = numbers(start, entry);
-                let moment = moment_parts(start, entry);
+                let datetime = datetime_parts(start, entry);
                 let week_mask = week_mask_refused(start, entry);
                 let chosen = Chosen::default()
-                    .with_moment(moment)
+                    .with_datetime(datetime)
                     .with_week_mask(week_mask.as_ref())
                     .following_fields(start_fields.as_ref())
                     .among_others(self.siblings_of_the_item())
                     .of_a_null_literal(
                         start.entry_id() == "polars.lit"
-                            && matches!(start.argument("value"), Some(Value::Flag(None))),
+                            && matches!(start.argument("value"), Some(Value::Boolean(None))),
                     )
                     .with_names(&names)
                     .with_numbers(&numbers)
@@ -459,8 +459,8 @@ impl Walker<'_> {
                                 .err()
                         })
                         .or_else(|| {
-                            if let Some(Made::NanosecondMomentNotHeld(said)) = &made {
-                                return rule_forbids_a_moment_nanoseconds_do_not_hold(said).err();
+                            if let Some(Made::NanosecondDatetimeNotHeld(said)) = &made {
+                                return rule_forbids_a_datetime_nanoseconds_do_not_hold(said).err();
                             }
                             let said = match &made {
                                 Some(Made::Refused(said)) => Some(said.clone()),
@@ -776,7 +776,7 @@ impl Walker<'_> {
         // with a null part, and a condition whose values are all nulls are, and what keeps a null
         // keeps it.
         let mut null_so_far = starts_from_a_null(expression)
-            || starts_from_a_moment_with_a_null_part(expression)
+            || root_is_a_temporal_with_a_null_part(expression)
             || (matches!(expression.start(), Start::Call(start)
                 if start.entry_id() == "polars.when")
                 && !statements.is_empty()
@@ -1627,7 +1627,7 @@ impl Walker<'_> {
             .iter()
             .map(|(name, operand)| {
                 let counts = operand.loose.is_some_and(|number| {
-                    number.is_whole() && !is_refused_as_a_count(entry, name, number)
+                    number.is_integer() && !is_refused_as_a_count(entry, name, number)
                 });
                 let hidden = entry.applies() == Applies::Expression
                     && operand.loose.is_some()
@@ -1682,7 +1682,7 @@ impl Walker<'_> {
         let json_paths = json_paths(link, entry);
         let durations = durations(link, entry);
         let unread_rounds = unread_rounds(link, entry);
-        let moment = moment_parts(link, entry);
+        let datetime = datetime_parts(link, entry);
         let zfill_too_wide = zfill_too_wide(link, entry);
         let week_mask = week_mask_refused(link, entry);
         let replacement_lists = replacement_lists_refused(link, entry);
@@ -1799,7 +1799,7 @@ impl Walker<'_> {
                     .with_json_paths(&json_paths)
                     .with_durations(&durations)
                     .with_unread_rounds(unread_rounds)
-                    .with_moment(moment)
+                    .with_datetime(datetime)
                     .with_zfill_too_wide(zfill_too_wide)
                     .with_week_mask(week_mask.as_ref())
                     .with_replacement_lists(replacement_lists.as_ref())
@@ -1985,7 +1985,7 @@ impl Walker<'_> {
             .with_json_paths(&json_paths)
             .with_durations(&durations)
             .with_unread_rounds(unread_rounds)
-            .with_moment(moment)
+            .with_datetime(datetime)
             .with_zfill_too_wide(zfill_too_wide)
             .with_week_mask(week_mask.as_ref())
             .with_replacement_lists(replacement_lists.as_ref())
@@ -2110,7 +2110,7 @@ impl Walker<'_> {
         // and the precision the walk follows say apart, and a numeric literal without an explicit
         // dtype is none of them. Arrays of two widths are refused above, by the rule of widths.
         if entry.id().as_str() == "Expr.append"
-            && matches!(link.argument("upcast"), Some(Value::Flag(Some(false))))
+            && matches!(link.argument("upcast"), Some(Value::Boolean(Some(false))))
             && let Cur::Value { dtype, .. } = &cur
             && let Some(words) = arguments.iter().find_map(|(name, other)| {
                 if name != "other" {

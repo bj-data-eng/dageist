@@ -142,7 +142,7 @@ fn plain(parameter: &Parameter, receiver_dtype: &DataType) -> Option<Value> {
             Value::String("{}".to_owned())
         }
         Kind::Value(dageist_catalog::ValueType::String) => Value::String("iso".to_owned()),
-        Kind::Flag => Value::Flag(Some(false)),
+        Kind::Boolean => Value::Boolean(Some(false)),
         Kind::Choice(words) => Value::Choice((*words.first()?).to_owned()),
         Kind::Dtype => Value::Dtype(
             DocumentDtype::new(from_polars_dtype(receiver_dtype), TimeZonePolicy::Validate).ok()?,
@@ -577,7 +577,7 @@ fn left_out_as_nested(param: &Param) -> Option<String> {
 /// is a list of strings, which no value of the sample is, whether it is the one list for the whole
 /// column that `contains_any` and `replace_many` take or also, as `extract_many` and `find_many`
 /// take it, a list for each row, and Polars refuses a single string.
-fn left_out_as_a_list_of_texts(param: &Param) -> Option<String> {
+fn left_out_as_a_list_of_strings(param: &Param) -> Option<String> {
     matches!(
         (param.method(), param.parameter.name()),
         (
@@ -600,7 +600,7 @@ fn left_out_as_a_list_of_texts(param: &Param) -> Option<String> {
 fn parameters() -> Choices<Param> {
     let methods = axes::expression_parameters("parameter")
         .keep_unless(|_, param| left_out_as_nested(param))
-        .keep_unless(|_, param| left_out_as_a_list_of_texts(param));
+        .keep_unless(|_, param| left_out_as_a_list_of_strings(param));
     let functions = axes::entries("function", Applies::Function);
     let starts = functions.iter().flat_map(|(_, &entry)| {
         entry
@@ -682,7 +682,7 @@ fn window_known() -> Vec<Known<VerdictKind>> {
     }));
     known.push(known_no_key_to_follow());
     known.push(known_no_filler_for_the_holidays());
-    known.push(known_no_text_to_read());
+    known.push(known_no_string_to_read());
     known.push(
         Known::new(
             VerdictKind::Disagrees,
@@ -771,7 +771,7 @@ fn known_no_key_to_follow() -> Known<VerdictKind> {
 }
 
 /// The base of `str.to_integer`, whose receiver the control cannot give.
-fn known_no_text_to_read() -> Known<VerdictKind> {
+fn known_no_string_to_read() -> Known<VerdictKind> {
     Known::new(
         VerdictKind::Unavailable,
         Pattern::new().is("parameter", "Expr.str.to_integer(base)"),
@@ -922,7 +922,7 @@ fn fill_known() -> Vec<Known<VerdictKind>> {
     );
     known.push(known_no_key_to_follow());
     known.push(known_no_filler_for_the_holidays());
-    known.push(known_no_text_to_read());
+    known.push(known_no_string_to_read());
     known.push(
         Known::new(
             VerdictKind::Unavailable,
@@ -1140,7 +1140,7 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
         if let Some(reason) = left_out_as_nested(param) {
             return Some(reason);
         }
-        if let Some(reason) = left_out_as_a_list_of_texts(param) {
+        if let Some(reason) = left_out_as_a_list_of_strings(param) {
             return Some(reason);
         }
         param

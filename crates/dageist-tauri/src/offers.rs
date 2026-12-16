@@ -282,11 +282,11 @@ enum LiteralView {
         value: f64,
         shown: String,
     },
-    Text {
+    String {
         value: String,
         shown: String,
     },
-    Flag {
+    Boolean {
         value: bool,
         shown: String,
     },
@@ -307,11 +307,11 @@ fn literal_view(literal: &Literal) -> LiteralView {
             value: *value,
             shown,
         },
-        Literal::String(value) => LiteralView::Text {
+        Literal::String(value) => LiteralView::String {
             value: value.clone(),
             shown,
         },
-        Literal::Flag(value) => LiteralView::Flag {
+        Literal::Boolean(value) => LiteralView::Boolean {
             value: *value,
             shown,
         },

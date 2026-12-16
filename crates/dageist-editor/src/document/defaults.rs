@@ -73,15 +73,15 @@ pub(super) fn key_offset(call: &Call, entry: &Entry, of: &str, name: &str) -> Op
 /// `role`.
 fn equals(value: &Value, default: &DefaultValue, role: Role) -> bool {
     match (value, default) {
-        (Value::Flag(Some(value)), DefaultValue::Flag(default)) => value == default,
-        (Value::Flag(None), DefaultValue::Unset) => true,
+        (Value::Boolean(Some(value)), DefaultValue::Boolean(default)) => value == default,
+        (Value::Boolean(None), DefaultValue::Unset) => true,
         (Value::Integer(value), DefaultValue::Integer(default)) => value == default,
         (Value::Integer(value), DefaultValue::Float(default)) => {
-            i32::try_from(*value).is_ok_and(|whole| f64::from(whole) == *default)
+            i32::try_from(*value).is_ok_and(|integer| f64::from(integer) == *default)
         }
         (Value::Float(value), DefaultValue::Float(default)) => value == default,
         (Value::Float(value), DefaultValue::Integer(default)) => {
-            i32::try_from(*default).is_ok_and(|whole| f64::from(whole) == *value)
+            i32::try_from(*default).is_ok_and(|integer| f64::from(integer) == *value)
         }
         (
             Value::String(value)
@@ -89,7 +89,7 @@ fn equals(value: &Value, default: &DefaultValue, role: Role) -> bool {
             | Value::Duration(value)
             | Value::Pattern(value)
             | Value::Path(value),
-            DefaultValue::Text(default),
+            DefaultValue::String(default),
         ) => value == default,
         (Value::Expression(expression), DefaultValue::Integer(default)) => {
             role.is_a_count()

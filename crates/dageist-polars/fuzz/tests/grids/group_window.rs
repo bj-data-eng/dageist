@@ -26,7 +26,7 @@ use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern, Scale};
 use dageist_polars_fuzz::axes::{self, Does};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, document, grouping, many, named, then, whole,
+    call, chain, column, column_then, document, grouping, integer_literal, many, named, then,
 };
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::parity;
@@ -64,7 +64,7 @@ fn range(end: i64) -> Value {
     chain(
         call(
             "polars.int_range",
-            json!({ "start": whole(0), "end": whole(end) }),
+            json!({ "start": integer_literal(0), "end": integer_literal(end) }),
         ),
         vec![],
     )
@@ -76,7 +76,7 @@ fn over(expression: Value, arguments: Value) -> Value {
 
 /// The arguments of `over` that partition by a number.
 fn by_a_number() -> Value {
-    json!({ "partition_by": many(vec![whole(2)]) })
+    json!({ "partition_by": many(vec![integer_literal(2)]) })
 }
 
 /// The keys of the group by: the calls of the catalogue that make a count of values, each made
@@ -123,12 +123,12 @@ fn keys() -> Choices<Keys> {
             named: vec![],
         },
     )
-    .with("a number typed in", alone(whole(2)))
+    .with("a number typed in", alone(integer_literal(2)))
     .with(
         "the head of a number typed in",
         alone(then(
-            whole(1),
-            [call("Expr.head", json!({ "n": whole(1) }))],
+            integer_literal(1),
+            [call("Expr.head", json!({ "n": integer_literal(1) }))],
         )),
     )
     .with("polars.int_range of one value", alone(range(1)))
@@ -167,7 +167,7 @@ fn functions() -> Choices<&'static Entry> {
 /// The windows: each function over a number, the sum of a number over a number with each option of
 /// `over` the catalogue gives, and the windows that read a column or make several values.
 fn windows() -> Choices<Value> {
-    let number_over = |function: Value| over(then(whole(1), [function]), by_a_number());
+    let number_over = |function: Value| over(then(integer_literal(1), [function]), by_a_number());
     let mut axis = Choices::new("window");
     let functions = functions();
     for (label, entry) in functions.iter() {
@@ -182,11 +182,17 @@ fn windows() -> Choices<Value> {
     for left in functions.left_out() {
         axis = axis.leave_out(left.label.clone(), left.reason.clone());
     }
-    axis = axis.with("a number over a number", over(whole(1), by_a_number()));
+    axis = axis.with(
+        "a number over a number",
+        over(integer_literal(1), by_a_number()),
+    );
     for (label, arguments) in over_options() {
         axis = axis.with(
             format!("the sum of a number over a number, with {label}"),
-            over(then(whole(1), [call("Expr.sum", json!({}))]), arguments),
+            over(
+                then(integer_literal(1), [call("Expr.sum", json!({}))]),
+                arguments,
+            ),
         );
     }
     axis.with(
@@ -195,7 +201,10 @@ fn windows() -> Choices<Value> {
     )
     .with(
         "a number over a column",
-        over(whole(1), json!({ "partition_by": many(vec![column("n")]) })),
+        over(
+            integer_literal(1),
+            json!({ "partition_by": many(vec![column("n")]) }),
+        ),
     )
     .with("a column over a number", over(column("m"), by_a_number()))
     .with(
@@ -219,9 +228,9 @@ pub(super) fn over_options() -> Vec<(String, Value)> {
         .into_iter()
         .map(|setting| {
             let mut arguments = setting.arguments;
-            arguments["partition_by"] = many(vec![whole(2)]);
+            arguments["partition_by"] = many(vec![integer_literal(2)]);
             if setting.label.starts_with("descending") || setting.label.starts_with("nulls_last") {
-                arguments["order_by"] = many(vec![whole(3)]);
+                arguments["order_by"] = many(vec![integer_literal(3)]);
             }
             (setting.label, arguments)
         })
@@ -251,11 +260,11 @@ pub(super) fn finishes() -> Choices<Vec<Value>> {
         )
         .with(
             "LazyGroupBy.agg, a number by position",
-            aggregate(json!({ "aggs": many(vec![whole(1)]) })),
+            aggregate(json!({ "aggs": many(vec![integer_literal(1)]) })),
         )
         .with(
             "LazyGroupBy.agg, a number by name",
-            aggregate(json!({ "named_aggs": named(vec![("out", whole(1))]) })),
+            aggregate(json!({ "named_aggs": named(vec![("out", integer_literal(1))]) })),
         )
 }
 
@@ -471,7 +480,7 @@ fn cell_of(id: &str) -> Result<(Cell, Context), String> {
         let (_, finish) = &FINISHES[standing];
         let condition = then(
             window.clone(),
-            [call("Expr.gt", json!({ "other": whole(0) }))],
+            [call("Expr.gt", json!({ "other": integer_literal(0) }))],
         );
         let mut steps = vec![call(
             "LazyGroupBy.having",

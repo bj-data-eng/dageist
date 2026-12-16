@@ -99,7 +99,7 @@ enum Signed {
     /// The parameter is written as `None`, which Python reads as not given.
     Null,
     /// The parameter is a Boolean.
-    Flag(bool),
+    Boolean(bool),
 }
 
 /// What a call of `reinterpret` is given: `signed` and the dtype, each or neither.
@@ -113,7 +113,7 @@ struct Given {
 impl Given {
     /// Whether `signed` is given: a Boolean is, and `None` is not.
     const fn gives_signed(&self) -> bool {
-        matches!(self.signed, Signed::Flag(_))
+        matches!(self.signed, Signed::Boolean(_))
     }
 
     /// Whether Python refuses the call before it asks Polars: it gives neither or both.
@@ -127,10 +127,10 @@ impl Given {
         match self.signed {
             Signed::Absent => {}
             Signed::Null => {
-                arguments.insert("signed".to_owned(), json!({ "flag": null }));
+                arguments.insert("signed".to_owned(), json!({ "boolean": null }));
             }
-            Signed::Flag(set) => {
-                arguments.insert("signed".to_owned(), doc::flag(set));
+            Signed::Boolean(set) => {
+                arguments.insert("signed".to_owned(), doc::boolean(set));
             }
         }
         if let Some(word) = &self.dtype {
@@ -225,14 +225,14 @@ fn forms(name: &'static str) -> Choices<Given> {
         .with(
             "signed=true",
             Given {
-                signed: Signed::Flag(true),
+                signed: Signed::Boolean(true),
                 dtype: None,
             },
         )
         .with(
             "signed=false",
             Given {
-                signed: Signed::Flag(false),
+                signed: Signed::Boolean(false),
                 dtype: None,
             },
         );
@@ -240,8 +240,8 @@ fn forms(name: &'static str) -> Choices<Given> {
         for (prefix, signed) in [
             ("", Signed::Absent),
             ("signed=None, ", Signed::Null),
-            ("signed=true, ", Signed::Flag(true)),
-            ("signed=false, ", Signed::Flag(false)),
+            ("signed=true, ", Signed::Boolean(true)),
+            ("signed=false, ", Signed::Boolean(false)),
         ] {
             axis = axis.with(
                 format!("{prefix}dtype={label}"),
@@ -556,7 +556,7 @@ fn refused_forms(axis: Choices<Given>) -> Choices<Given> {
     .with(
         "signed=true, dtype=Int64",
         Given {
-            signed: Signed::Flag(true),
+            signed: Signed::Boolean(true),
             dtype: Some("Int64".to_owned()),
         },
     )
@@ -571,7 +571,7 @@ fn place_forms() -> Choices<Given> {
         axis = axis.with(
             label,
             Given {
-                signed: Signed::Flag(signed),
+                signed: Signed::Boolean(signed),
                 dtype: None,
             },
         );
@@ -770,7 +770,7 @@ fn number_forms() -> Choices<Given> {
         axis = axis.with(
             label,
             Given {
-                signed: Signed::Flag(signed),
+                signed: Signed::Boolean(signed),
                 dtype: None,
             },
         );

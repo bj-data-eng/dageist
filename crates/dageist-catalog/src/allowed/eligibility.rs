@@ -257,9 +257,9 @@ pub fn read_as_of(id: &str, class: Option<Representative>) -> Option<Option<Repr
 /// a Boolean or a choice that has one.
 pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
     match parameter.default().value() {
-        DefaultValue::Flag(flag) => Some(flag.to_string()),
+        DefaultValue::Boolean(boolean) => Some(boolean.to_string()),
         DefaultValue::Unset => Some("unset".to_owned()),
-        DefaultValue::Text(word) => Some(word),
+        DefaultValue::String(word) => Some(word),
         _ => None,
     }
 }
@@ -502,7 +502,7 @@ pub fn rule_forbids_a_column_read_in_a_pivot() -> Result<(), Refusal> {
 /// # Errors
 ///
 /// The rule, as a refusal that says it in its words and what the `Datetime` is refused for.
-pub fn rule_forbids_a_moment_nanoseconds_do_not_hold(said: &str) -> Result<(), Refusal> {
+pub fn rule_forbids_a_datetime_nanoseconds_do_not_hold(said: &str) -> Result<(), Refusal> {
     Err(rule_refusal_because(Rule::NanosecondMomentIsHeld, &said))
 }
 
@@ -1178,10 +1178,10 @@ fn meet(
 /// value is cast to a struct of one field alone, which the class does not tell, so a struct
 /// beside one is refused.
 fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative) -> bool {
-    let a_cast_to_text_fails = |held: Representative| {
+    let a_cast_to_string_fails = |held: Representative| {
         held.is_nested() || matches!(held, Representative::Struct | Representative::Duration)
     };
-    let a_moment = |held: Representative| {
+    let a_date_or_datetime = |held: Representative| {
         matches!(
             held,
             Representative::Date | Representative::Datetime | Representative::DatetimeZoned
@@ -1190,8 +1190,8 @@ fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative
     [(met, class), (class, met)]
         .into_iter()
         .any(|(held, beside)| {
-            (held == Representative::String && a_cast_to_text_fails(beside))
-                || (held == Representative::Duration && a_moment(beside))
+            (held == Representative::String && a_cast_to_string_fails(beside))
+                || (held == Representative::Duration && a_date_or_datetime(beside))
                 || (held == Representative::Struct
                     && !matches!(beside, Representative::Struct | Representative::Null))
         })

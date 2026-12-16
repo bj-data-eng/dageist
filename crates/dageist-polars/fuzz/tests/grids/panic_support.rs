@@ -13,7 +13,7 @@ use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepRows};
 use dageist_fuzz::grid::{Grid, Judged, Kind as GridKind, Outcome};
 use dageist_polars_fuzz::ask::{Connected, collect, collect_on};
-use dageist_polars_fuzz::doc::{call, chain, whole};
+use dageist_polars_fuzz::doc::{call, chain, integer_literal};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth};
 use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::parity::{self, Difference};
@@ -47,15 +47,19 @@ pub(super) struct Made {
     pub(super) native: Box<dyn Fn(&str) -> Expr + Send + Sync>,
     /// Whether what it gives is a string, for the test that makes it a predicate where one is
     /// needed.
-    pub(super) text: bool,
+    pub(super) is_string: bool,
 }
 
 impl Made {
     /// The same, made a predicate: Boolean, as a filter, a having and a condition's predicate read
     /// one.
     fn predicate(self) -> Self {
-        let Self { json, native, text } = self;
-        let json = if text {
+        let Self {
+            json,
+            native,
+            is_string,
+        } = self;
+        let json = if is_string {
             with_link(json, call("Expr.str.len_chars", json!({})))
         } else {
             json
@@ -64,13 +68,13 @@ impl Made {
             json: predicate_of(json),
             native: Box::new(move |prefix| {
                 let made = native(prefix);
-                if text {
+                if is_string {
                     made.str().len_chars().gt(lit(0))
                 } else {
                     made.gt(lit(0))
                 }
             }),
-            text: false,
+            is_string: false,
         }
     }
 }
@@ -88,7 +92,10 @@ fn with_link(expression: Value, link: Value) -> Value {
 /// The expression `expression` made a predicate, by comparing it with 0: Boolean, as a filter, a
 /// having and a condition's predicate read one.
 fn predicate_of(expression: Value) -> Value {
-    with_link(expression, call("Expr.gt", json!({ "other": whole(0) })))
+    with_link(
+        expression,
+        call("Expr.gt", json!({ "other": integer_literal(0) })),
+    )
 }
 
 /// The table of a cell and the table a join takes, with the columns `extras` added to both, the
@@ -228,7 +235,7 @@ fn native_at(
     let outer = context.outer();
     let host = |prefix: &str| -> Result<Expr, String> {
         let expression = (made.native)(prefix);
-        let flag = |name: &str| col(format!("{prefix}{name}"));
+        let boolean = |name: &str| col(format!("{prefix}{name}"));
         Ok(match context.nested() {
             None => expression,
             Some(Nested::PartitionBy) => hosted(outer, prefix)
@@ -250,10 +257,10 @@ fn native_at(
             Some(Nested::ConditionPredicate) => when(expression)
                 .then(hosted(outer, prefix))
                 .otherwise(match outer {
-                    Outer::Filter | Outer::Having => flag("f").not(),
-                    _ => flag("m"),
+                    Outer::Filter | Outer::Having => boolean("f").not(),
+                    _ => boolean("m"),
                 }),
-            Some(Nested::ConditionValue) => when(flag("f"))
+            Some(Nested::ConditionValue) => when(boolean("f"))
                 .then(expression)
                 .otherwise(lit(polars::prelude::NULL)),
         })

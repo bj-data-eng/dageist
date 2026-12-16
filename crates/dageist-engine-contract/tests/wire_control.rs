@@ -77,7 +77,7 @@ fn nested_requests_keep_parent_and_own_ids_separate() {
             remaining_ms: 1,
             parent_document,
             operation: WireOperation::Ask(WireQuery::ReadDate {
-                text: String::new(),
+                date: String::new(),
             }),
         })
     };
@@ -177,7 +177,7 @@ fn date_request(text: String, remaining_ms: u64) -> WireControl {
                 request: RequestId::new(4).unwrap(),
                 ordinal: 0,
             }),
-            operation: WireOperation::Ask(WireQuery::ReadDate { text }),
+            operation: WireOperation::Ask(WireQuery::ReadDate { date: text }),
         }),
     )
     .unwrap()

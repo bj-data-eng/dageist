@@ -124,7 +124,7 @@ mod tests {
     use super::*;
 
     fn key(text: String) -> Option<QuestionKey> {
-        QuestionKey::of(&WireOperation::Ask(WireQuery::ReadDate { text }))
+        QuestionKey::of(&WireOperation::Ask(WireQuery::ReadDate { date: text }))
     }
 
     fn record(cache: &mut PureAnswers, index: usize, result: String) -> bool {
@@ -149,7 +149,7 @@ mod tests {
         let text = "2024-03-29".to_owned();
         let date = key(text.clone()).unwrap();
         let pattern = QuestionKey::of(&WireOperation::Ask(WireQuery::CheckPattern {
-            text: text.clone(),
+            pattern: text.clone(),
         }))
         .unwrap();
         assert!(date == key(text).unwrap());

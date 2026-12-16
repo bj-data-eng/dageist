@@ -131,7 +131,7 @@ fn a_parameter_that_holds_one_value_for_each_item_of_another_is_a_boolean_or_a_c
                 assert!(
                     matches!(
                         parameter.kind(),
-                        catalog::Kind::Flag | catalog::Kind::Choice(_)
+                        catalog::Kind::Boolean | catalog::Kind::Choice(_)
                     ),
                     "{} {}: {:?}",
                     entry.id().as_str(),

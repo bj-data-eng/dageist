@@ -197,7 +197,7 @@ export type Shape =
   /** A column alone. */
   | { readonly kind: 'column'; readonly name: string }
   /** A numeric, string, Boolean or list literal, alone, with the words the engine shows it as. */
-  | { readonly kind: 'literal'; readonly shown: string; readonly text: boolean }
+  | { readonly kind: 'literal'; readonly shown: string; readonly isString: boolean }
   /** A connected input alone. */
   | { readonly kind: 'input'; readonly name: string }
   /** Anything else, which is drawn as the expression written out. */
@@ -235,7 +235,7 @@ export function typedOf(call: CallView): Typed | null {
     case 'integer':
     case 'float':
     case 'string':
-    case 'flag':
+    case 'boolean':
     case 'many':
       return { kind: 'literal', ...shown };
     default:

@@ -50,7 +50,7 @@ enum Node {
     String {
         value: String,
     },
-    Flag {
+    Boolean {
         #[serde(deserialize_with = "super::model::required_option")]
         value: Option<bool>,
     },
@@ -168,7 +168,7 @@ fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<Node>) -> Result<()
         Value::String(value) => Node::String {
             value: value.clone(),
         },
-        Value::Flag(value) => Node::Flag { value: *value },
+        Value::Boolean(value) => Node::Boolean { value: *value },
         Value::Choice(value) => Node::Choice {
             value: value.clone(),
         },
@@ -303,7 +303,7 @@ impl Node {
                 Value::Float(f64::from_bits(u64::from_be_bytes(bytes)))
             }
             Self::String { value } => Value::String(value),
-            Self::Flag { value } => Value::Flag(value),
+            Self::Boolean { value } => Value::Boolean(value),
             Self::Choice { value } => Value::Choice(value),
             Self::Dtype { value } => Value::Dtype(value.into_model(policy)?),
             Self::Duration { value } => Value::Duration(value),

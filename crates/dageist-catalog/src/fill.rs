@@ -13,11 +13,11 @@ use crate::allowed::Representative;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scalar {
     /// An integer, Python's `int`.
-    Whole,
+    Integer,
     /// A float, Python's `float`.
-    Fraction,
+    Float,
     /// `True` or `False`, Python's `bool`, which Python tells from an `int` first.
-    Flag,
+    Boolean,
 }
 
 /// The Python scalar the `value` of a `fill_null` call is, where it is a bare numeric or Boolean
@@ -46,9 +46,9 @@ pub fn bare_scalar(expression: &Expression) -> Option<Scalar> {
         return None;
     }
     match literal.argument("value")? {
-        Value::Integer(_) => Some(Scalar::Whole),
-        Value::Float(_) => Some(Scalar::Fraction),
-        Value::Flag(Some(_)) => Some(Scalar::Flag),
+        Value::Integer(_) => Some(Scalar::Integer),
+        Value::Float(_) => Some(Scalar::Float),
+        Value::Boolean(Some(_)) => Some(Scalar::Boolean),
         _ => None,
     }
 }
@@ -66,7 +66,7 @@ pub const fn fills(class: Representative, scalar: Option<Scalar>, supertype: boo
         return true;
     }
     match scalar {
-        Scalar::Flag => matches!(class, R::Boolean),
+        Scalar::Boolean => matches!(class, R::Boolean),
         _ if supertype => matches!(
             class,
             R::Int8
@@ -82,8 +82,8 @@ pub const fn fills(class: Representative, scalar: Option<Scalar>, supertype: boo
                 | R::Float64
                 | R::Decimal
         ),
-        Scalar::Whole => matches!(class, R::Int64),
-        Scalar::Fraction => matches!(class, R::Float64),
+        Scalar::Integer => matches!(class, R::Int64),
+        Scalar::Float => matches!(class, R::Float64),
     }
 }
 
@@ -101,9 +101,9 @@ impl Scalar {
     #[must_use]
     pub const fn python_type(self) -> &'static str {
         match self {
-            Self::Whole => "int",
-            Self::Fraction => "float",
-            Self::Flag => "bool",
+            Self::Integer => "int",
+            Self::Float => "float",
+            Self::Boolean => "bool",
         }
     }
 }

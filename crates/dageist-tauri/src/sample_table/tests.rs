@@ -444,7 +444,7 @@ fn columns_say_which_of_them_hold_numbers() {
     assert!(
         numeric
             .iter()
-            .all(|(dtype, flag)| *flag == (*dtype == "i32" || *dtype == "f64")),
+            .all(|(dtype, boolean)| *boolean == (*dtype == "i32" || *dtype == "f64")),
         "{numeric:?}"
     );
 }

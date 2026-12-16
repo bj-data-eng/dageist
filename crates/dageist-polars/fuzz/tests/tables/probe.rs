@@ -131,7 +131,7 @@ fn built(plan: Plan<'_>, frames: &Frames, empty: bool, stage: Stage) -> Result<L
         // A `Datetime` in nanoseconds of parts the rows decide is refused by the catalogue before
         // Polars is asked, because Polars panics on the rows it cannot hold. The table keeps the
         // refusal the engine gives, at schema resolution, where it is given.
-        Err(BuildError::NanosecondMoment(reason)) => Err(Reason {
+        Err(BuildError::NanosecondDatetime(reason)) => Err(Reason {
             stage,
             text: normalised(&reason),
         }),

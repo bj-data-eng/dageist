@@ -52,12 +52,12 @@ pub(super) fn polars_max_horizontal(arguments: &Arguments) -> Result<Expr, Build
 }
 
 pub(super) fn polars_sum_horizontal(arguments: &Arguments) -> Result<Expr, BuildError> {
-    let ignore_nulls = arguments.flag("ignore_nulls", true)?;
+    let ignore_nulls = arguments.boolean("ignore_nulls", true)?;
     combined(arguments, |exprs| sum_horizontal(exprs, ignore_nulls))
 }
 
 pub(super) fn polars_mean_horizontal(arguments: &Arguments) -> Result<Expr, BuildError> {
-    let ignore_nulls = arguments.flag("ignore_nulls", true)?;
+    let ignore_nulls = arguments.boolean("ignore_nulls", true)?;
     combined(arguments, |exprs| mean_horizontal(exprs, ignore_nulls))
 }
 
@@ -74,7 +74,7 @@ pub(super) fn polars_coalesce(arguments: &Arguments) -> Result<Expr, BuildError>
 
 pub(super) fn polars_concat_str(arguments: &Arguments) -> Result<Expr, BuildError> {
     let separator = arguments.string("separator")?.unwrap_or_default();
-    let ignore_nulls = arguments.flag("ignore_nulls", false)?;
+    let ignore_nulls = arguments.boolean("ignore_nulls", false)?;
     Ok(concat_str(
         first_and_more(arguments)?,
         &separator,

@@ -37,7 +37,7 @@ const MARKER: &str = "str.zfill width";
 /// A [`BuildError::OverLimit`] that names `length`, for a width given as a literal that Polars
 /// cannot write.
 pub(super) fn zfill_width(length: Expr) -> Result<Expr, BuildError> {
-    if let Some(number) = typed_whole(&length) {
+    if let Some(number) = integer_literal(&length) {
         // A negative width is Polars' to refuse.
         if let Ok(width) = u64::try_from(number) {
             Limit::ZfillCharacters
@@ -387,7 +387,7 @@ fn is_one_value(key: &Expr, schema: &Schema) -> bool {
 }
 
 /// The number a literal is, where the expression is one integer literal.
-fn typed_whole(expression: &Expr) -> Option<i128> {
+fn integer_literal(expression: &Expr) -> Option<i128> {
     let Expr::Literal(value) = expression else {
         return None;
     };
@@ -889,7 +889,7 @@ mod tests {
     }
 
     #[test]
-    fn a_duration_of_1_a_float32_fraction_and_a_null_literal_are_built() {
+    fn a_duration_of_1_a_float32_and_a_null_literal_are_built() {
         use polars::prelude::{LiteralValue, Null};
         let one = Expr::Literal(LiteralValue::Scalar(polars::prelude::Scalar::new(
             polars::prelude::DataType::Duration(polars::prelude::TimeUnit::Microseconds),
