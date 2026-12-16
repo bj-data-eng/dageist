@@ -42,6 +42,10 @@ const RULES: &[(&str, &[u8])] = &[
         "allowed/eligibility.rs",
         include_bytes!("allowed/eligibility.rs"),
     ),
+    (
+        "allowed/measuring_frame.rs",
+        include_bytes!("allowed/measuring_frame.rs"),
+    ),
     ("allowed/rules.rs", include_bytes!("allowed/rules.rs")),
     (
         "allowed/typed_list.rs",

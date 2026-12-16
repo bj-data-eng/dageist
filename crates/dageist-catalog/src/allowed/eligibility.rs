@@ -8,6 +8,7 @@ use crate::{self as catalog, DefaultValue, Entry, Kind};
 
 use super::context::Context;
 use super::dtype::{Representative, ResultDtype};
+use super::measuring_frame::without_the_measuring_frame;
 use super::rules;
 use super::table::{
     Looked, NOT_MEASURED, OptionValue, Outcome, Produces, Reason, SENSITIVE, Shape,
@@ -26,7 +27,9 @@ fn count_statement(context: impl fmt::Display) -> String {
     format!("{COUNT_WORDS} `{context}`")
 }
 
-/// Reads a recorded refusal, recovering the rule identity where a rule wrote it.
+/// Reads a recorded refusal, recovering the rule identity where a rule wrote it. Polars' error
+/// loses what names the frame the tables were measured on: the names of its columns and series,
+/// the counts of its values and its sample values.
 #[must_use]
 pub fn recorded_refusal(reason: &Reason) -> Refusal {
     // A line of the tables that a rule wrote, because the tables never run what it refuses,
@@ -40,7 +43,10 @@ pub fn recorded_refusal(reason: &Reason) -> Refusal {
     {
         return rule_refusal_because(rule, &said);
     }
-    Refusal::backend(reason.stage, reason.text.clone())
+    Refusal::backend(
+        reason.stage,
+        without_the_measuring_frame(&reason.text).into_owned(),
+    )
 }
 
 /// Creates a refusal carrying the statement of a rule.
@@ -230,7 +236,11 @@ pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
     };
     Some(Refusal::backend(
         reason.stage,
-        format!("{}{AFTER_WORDS}{}", count_statement(context), reason.text),
+        format!(
+            "{}{AFTER_WORDS}{}",
+            count_statement(context),
+            without_the_measuring_frame(&reason.text)
+        ),
     ))
 }
 
