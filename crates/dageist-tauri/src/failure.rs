@@ -86,8 +86,8 @@ impl ErrorView {
         }
     }
 
-    pub(crate) fn with_context(mut self, operation: &str) -> Self {
-        self.message = format!("{operation}: {}", self.message);
+    pub(crate) fn with_context(mut self, context: &str) -> Self {
+        self.message = format!("{context}: {}", self.message);
         self
     }
 }
