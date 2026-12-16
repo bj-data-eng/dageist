@@ -817,7 +817,7 @@ under one line that names the dtypes, and the fields of a column that is a struc
 `"a_struct":[["k","Int64"],["n",[["p","Date"]]]]`, so a case is plain text:
 
 ```text
-{"a":"UInt32","b":"String","revision":1}
+{"a":"UInt32","b":"String","revision":2}
 {"version":1,"steps":[{"id":"s","call":{ … }}]}
 ```
 
