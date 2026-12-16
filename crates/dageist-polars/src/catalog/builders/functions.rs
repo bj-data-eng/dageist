@@ -85,14 +85,11 @@ fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
     }
 }
 
-/// What the elements of a list literal are made of, as Python's constructor of a `Series`
-/// reads them: the types of value among those that are not null, and whether one is null.
+/// What the elements of a list literal are made of that the builders ask: whether one is a string
+/// and whether one is null. An integer, a float and a Boolean are neither.
 #[derive(Debug, Clone, Copy, Default)]
 struct Kinds {
-    whole: bool,
-    float: bool,
     text: bool,
-    flag: bool,
     null: bool,
 }
 
@@ -101,30 +98,38 @@ impl Kinds {
         let mut kinds = Self::default();
         for value in values {
             match value {
-                AnyValue::Int64(_) => kinds.whole = true,
-                AnyValue::Float64(_) => kinds.float = true,
+                AnyValue::Int64(_) | AnyValue::Float64(_) | AnyValue::Boolean(_) => {}
                 AnyValue::StringOwned(_) => kinds.text = true,
-                AnyValue::Boolean(_) => kinds.flag = true,
                 _ => kinds.null = true,
             }
         }
         kinds
     }
+}
 
-    /// How many types of value that are not null the elements hold.
-    fn count(self) -> usize {
-        [self.whole, self.float, self.text, self.flag]
-            .into_iter()
-            .filter(|held| *held)
-            .count()
-    }
+/// The first of `String`, `Float64` and `Int64` that one of the elements has, and the first element
+/// that is not null of another dtype, which Python names where it refuses a null beside elements of
+/// more than one dtype. None where the elements that are not null are of one dtype.
+fn first_that_differs<'a>(
+    values: &'a [AnyValue<'static>],
+) -> Option<(DataType, &'a AnyValue<'static>)> {
+    [DataType::String, DataType::Float64, DataType::Int64]
+        .into_iter()
+        .find(|dtype| values.iter().any(|value| value.dtype() == *dtype))
+        .and_then(|dtype| {
+            values
+                .iter()
+                .find(|value| !value.is_null() && value.dtype() != dtype)
+                .map(|value| (dtype, value))
+        })
 }
 
 /// The inner dtype of a list given no dtype: the first element that is not null sets it, a later
 /// integer or Boolean is read as the float or the integer it follows, and a null among the
 /// elements leaves each one to be of the type of the first. What no value of that dtype is made
 /// of is refused by the strict constructor of a `Series` as the list is built, as Python's is;
-/// the one thing it does not refuse is a null beside elements of more than one type.
+/// the one thing it does not refuse is a null beside elements of more than one dtype, which is
+/// refused here with the words and the variant of the error Polars raises of an unexpected value.
 fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataType, PolarsError> {
     let Some(first) = values.iter().find_map(|value| match value {
         AnyValue::Int64(_) => Some(DataType::Int64),
@@ -135,28 +140,15 @@ fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataT
     }) else {
         return Ok(DataType::Null);
     };
-    if kinds.null && kinds.count() > 1 {
-        // Python gives such a list the first of `String`, `Float64` and `Int64` that one of its
-        // values has, and names the first value of another dtype.
-        let dtype = if kinds.text {
-            DataType::String
-        } else if kinds.float {
-            DataType::Float64
-        } else {
-            DataType::Int64
-        };
-        let other = values
-            .iter()
-            .find(|value| !value.is_null() && value.dtype() != dtype);
-        return Err(PolarsError::InvalidOperation(
-            match other {
-                Some(value) => format!(
-                    "unexpected value while building Series of type {dtype:?}; found value of \
-                     type {:?}: {value}",
-                    value.dtype()
-                ),
-                None => format!("unexpected value while building Series of type {dtype:?}"),
-            }
+    if kinds.null
+        && let Some((dtype, value)) = first_that_differs(values)
+    {
+        return Err(PolarsError::SchemaMismatch(
+            format!(
+                "unexpected value while building Series of type {dtype:?}; found value of type \
+                 {:?}: {value}",
+                value.dtype()
+            )
             .into(),
         ));
     }
