@@ -5064,7 +5064,7 @@ engine. The decisions below are the ones the core is expected to carry.
   are listed down its right side, each said by its head, such as "Sort table
   by document_id" or "Add column step_index". Choosing a step there shows the rows
   after it, so the table can be followed step by step, and a step is dragged
-  to another place in the list. The steps themselves are edited in a window
+  to another position in the list. The steps themselves are edited in a window
   of their own, opened by a button or a double click on a step, which shows
   every step written out beside the same list. The step chosen in either
   window is the one whose rows the table shows, and a change in one window
@@ -5075,18 +5075,18 @@ engine. The decisions below are the ones the core is expected to carry.
   plainer word would only rename them. A type is always shown by its exact
   dtype name, such as `Int64`, because dtypes decide which tables and values
   can meet.
-- **A step that groups.** Group table is written as `by` and its keys, which are fields or expressions as
-  the fields of Sort are, with a key that is named written as an Add column writes a new column: a name,
+- **A step that groups.** Group table is written as `by` and its keys, which are columns or expressions as
+  the columns of Sort are, with a key that is named written as an Add column writes a new column: a name,
   `=` and what it holds. Beneath it stand an optional `having`, which holds predicates as a filter does and
   is taken away from its own word, a faint `+ having` where there is none, and the one call that finishes
   the grouping: its word lists the calls the catalogue says finish a grouping and changes it, its aggregates
   are drawn as the keys are, and its other parameters, such as `len`'s name, the `ignore_nulls` of `first`
   and `last`, the share and interpolation of `quantile` and the `n` of `head` and `tail`, are options of its
   word. The view decides none of it: the engine makes the three edits that put a call after `group_by`,
-  swap it and take it away, and offers and refuses what stands in each place.
+  swap it and take it away, and offers and refuses what stands in each location.
 - **Text, not boxes.** A step is written as a line of code in a monospaced
   face. A word that can be changed is drawn as nothing but its letters, in
-  the colour of what it names: a field, a method, a value, a comparison, a
+  the colour of what it names: a column, a method, a value, a comparison, a
   connected input. There are no fills, brackets, rails or animations. An
   earlier version drew every word as a filled block in brackets that parted
   when pointed at; all of it together was tiring to look at, and something
@@ -5095,33 +5095,33 @@ engine. The decisions below are the ones the core is expected to carry.
 - **One click, one list.** A click marks a word and opens a searched list of
   what it can be changed to, in groups from the shortest to the longest, and
   a choice that does not fit says why. The top of the list says what is known
-  about the word: a field's dtype and the step it comes from, what a method
+  about the word: a column's dtype and the step it comes from, what a method
   does and the dtypes it turns into each other, a step's Polars text. The
   foot of the list holds what can be done to the thing the word names: adding
   after it and taking it away. A step's name names the step, a method's name
-  the method, a comparison's sign its line, and the word a chain starts from
-  the chain. A faint `step` waits after the last step and adds one there.
-- **Chains.** A chain is what it starts from, then methods, each behind a
-  caret. It can stand wherever a value can: as what a new column holds, after
-  `then` and `otherwise`, and as a line of a condition. A field becomes the
-  start of a chain when a method is added after it. A chain too long for its
-  row carries on set in, breaking before a caret. A method is moved by
+  the method, a comparison's sign its line, and the word an expression begins
+  with the expression. A faint `step` waits after the last step and adds one there.
+- **Expressions.** An expression is what it begins with, then methods, each
+  behind a caret. It can stand wherever a value can: as what a new column
+  holds, after `then` and `otherwise`, and as a line of a condition. A column
+  begins an expression when a method is added after it. An expression too long
+  for its row carries on set in, breaking before a caret. A method is moved by
   dragging its name. A function such as `when` is not called on a value, so
-  it can only stand where a chain starts.
+  it can only stand where an expression begins.
 - **Lines under a step.** Whatever a step takes that is more than one thing
   is set out on lines beneath it, each set in under what it belongs to, as
   code is. A `when` is its condition, then `then` and `otherwise` with the
-  values they give, then the rest of the chain. A `when` holds one condition;
-  a further case is a `when` after `otherwise`. Several fields in one step,
+  values they give, then the rest of the expression. A `when` holds one condition;
+  a further case is a `when` after `otherwise`. Several columns in one step,
   as in Sort table or Select, stay on the row and fold to the room there is,
-  with a count of the rest. A field of such a list, an item of a list of
+  with a count of the rest. A column of such a list, an item of a list of
   expressions and an entry of pairs, as in Rename, is dragged by the first
-  word it is written with to another place among those in view, and a ticked
-  row of a list of fields is dragged among the ticked rows, which the list
+  word it is written with to another position among those in view, and a ticked
+  row of a list of columns is dragged among the ticked rows, which the list
   works out when it opens, first in the order the document holds them, and
   ticking or unticking leaves every row where it is. Each drop is one edit of
   the engine, `moveItem` or `moveEntry`, and what a sort keeps for each key,
-  such as its descending flags, moves with it.
+  such as its `descending` value, moves with it.
 - **Signs as they are typed.** The code face is set without ligatures, so
   two signs side by side are never drawn as one: `==` is two equals signs.
   In a step and in the list of steps, a comparison that has a sign of its
@@ -5129,21 +5129,21 @@ engine. The decisions below are the ones the core is expected to carry.
   Polars text of a step writes the method, such as `.ne(`, `.ge(` and `.le(`,
   and no operator. The signs are the engine's, from the language file, so the
   editor and the list of steps write them the same.
-- **Conditions.** A comparison is a field, a comparison and a value. A
+- **Conditions.** A comparison is a column, a comparison and a value. A
   condition is always a list of lines under `all of` or `any of`, even when
   it has one line, and a group is a list set in again. Nothing depends on
   whether `and` or `or` binds tighter, because the two are never mixed in one
-  list. A line can also be a chain of its own that ends in a comparison
+  list. A line can also be an expression of its own that ends in a comparison
   method, such as `gt`. A condition can be taken away whole, which leaves an
-  empty place that offers how to start one again.
+  empty location that offers how to begin one again.
 - **Missing things are marked at once.** What is still to be picked is
   written in the colour of a mistake as soon as it exists, and the step says
   what it lacks.
 - **Values.** A value is typed into the search box of its list, where it is
-  offered as a number or as text, or picked from the connected inputs and the
-  fields. Text is shown between quotation marks that are drawn, not typed, and
-  a number as the engine writes it.
-  The list never offers the values a field holds, since a column can hold
+  offered as a number or as a string, or picked from the connected inputs and
+  the columns. A string is shown between quotation marks that are drawn, not
+  typed, and a number as the engine writes it.
+  The list never offers the values a column holds, since a column can hold
   millions of them.
 - **Inputs, not variables.** A node declares no variables. What its steps can
   use arrives from the nodes connected to it: tables, single values and
@@ -5167,7 +5167,7 @@ the boxes, and are routed again once a box is dropped or a resize ends.
 
 Every change on the canvas is an edit of the graph. You can:
 
-- drag a wire between two pins, or drop one on a transform's "+ input" pin to
+- drag a wire between two pins, or drop one on a transform's "+ Input" pin to
   add an input;
 - delete a wire;
 - read a list from a column;
