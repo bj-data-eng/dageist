@@ -19,7 +19,7 @@ use polars::prelude::{DataType, Expr, IntoLazy, col};
 
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::{DtypeLine, Outcome, lines};
-use dageist_catalog::allowed::{Context, Outer, Shape};
+use dageist_catalog::allowed::{Context, Outer, Shape, forbids_receiver, rule_statement};
 use dageist_editor::allowed::{After, Chosen, OfferPlace, Verdict};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Rule;
@@ -136,7 +136,7 @@ fn verdict(entry: &str, class: Representative) -> Verdict {
 }
 
 #[test]
-fn a_named_rule_refuses_each_combination_polars_panics_on_and_says_what_the_element_lacks() {
+fn a_rule_refuses_each_panic_with_its_statement_and_its_clause_names_the_inner_dtype() {
     for (entry, class) in panicking() {
         let verdict = verdict(entry, class);
         let refusal = verdict
@@ -149,11 +149,19 @@ fn a_named_rule_refuses_each_combination_polars_panics_on_and_says_what_the_elem
             ),
             "{entry} on {class} is refused by a rule: {refusal}"
         );
+        // The statement is fixed for the rule; the refusal's case shows the inner dtype at fault.
+        assert_eq!(
+            refusal.reason(),
+            rule_statement(Rule::ElementDtypeIsImplemented),
+            "{entry} on {class} is refused with the statement of its rule"
+        );
         let element = class.element().expect("a list or an array").class().name();
+        let (rule, clause) = forbids_receiver(entry, &class.example_dtype())
+            .unwrap_or_else(|| panic!("{entry} on {class} has a clause"));
+        assert_eq!(rule, Rule::ElementDtypeIsImplemented);
         assert!(
-            refusal.reason().contains(element),
-            "{entry} on {class} says which element it lacks: {}",
-            refusal.reason()
+            clause.contains(element),
+            "{entry} on {class} names which inner dtype it lacks: {clause}"
         );
     }
 }
