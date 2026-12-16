@@ -21,7 +21,7 @@ fn one_field(arguments: &Arguments, parameter: &'static str) -> Result<String, B
         }),
         (Some(_), false) => Err(BuildError::OutOfRange {
             parameter: parameter.into(),
-            expected: format!("{}, not a list of them", KindName::FieldName).into(),
+            expected: format!("{}, not {} of them", KindName::FieldName, KindName::List).into(),
         }),
     }
 }

@@ -21,7 +21,7 @@ fn alpha(arguments: &Arguments) -> Result<f64, BuildError> {
             Some(other) => {
                 return Err(Arguments::wrong(
                     way.parameter(),
-                    KindName::Float.name(),
+                    KindName::IntegerOrFloat.name(),
                     other,
                 ));
             }

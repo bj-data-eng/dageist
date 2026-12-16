@@ -115,11 +115,12 @@ pub(super) fn per_item_flags(
         Some(Argument::Many(_)) => Err(BuildError::WrongKind {
             parameter: parameter.into(),
             expected: format!(
-                "{}, or a list of one Boolean for each sort key",
-                KindName::Boolean
+                "{}, or {}, one for each sort key",
+                KindName::Boolean,
+                KindName::ListOfBooleans
             )
             .into(),
-            found: "a list of another length".into(),
+            found: format!("{} of another length", KindName::List).into(),
         }),
         Some(single) => Ok(vec![one(single)?; count]),
     }
@@ -168,7 +169,11 @@ pub(super) fn float(
         Some(Argument::Float(value)) => Ok(*value),
         #[allow(clippy::cast_precision_loss)]
         Some(Argument::Integer(value)) => Ok(*value as f64),
-        Some(other) => Err(Arguments::wrong(parameter, KindName::Float.name(), other)),
+        Some(other) => Err(Arguments::wrong(
+            parameter,
+            KindName::IntegerOrFloat.name(),
+            other,
+        )),
     }
 }
 
@@ -277,7 +282,7 @@ pub(in crate::catalog) fn name_of(
         Argument::Columns(names) if names.len() == 1 => Ok(names[0].clone()),
         Argument::Columns(_) => Err(BuildError::WrongKind {
             parameter: parameter.into(),
-            expected: "one column name".into(),
+            expected: KindName::ColumnName.name().into(),
             found: KindName::ColumnNames.name().into(),
         }),
         other => Err(Arguments::wrong(

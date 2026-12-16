@@ -14,7 +14,11 @@ fn week_mask(arguments: &Arguments) -> Result<[bool; 7], BuildError> {
         return Ok([true, true, true, true, true, false, false]);
     };
     let Argument::Many(items) = given else {
-        return Err(Arguments::wrong("week_mask", KindName::List.name(), given));
+        return Err(Arguments::wrong(
+            "week_mask",
+            KindName::ListOfBooleans.name(),
+            given,
+        ));
     };
     if items.len() != 7 {
         return Err(backend_error(PolarsError::InvalidOperation(

@@ -337,7 +337,11 @@ impl Arguments {
                 })
                 .collect::<Result<Vec<_>, _>>()
                 .map(Some),
-            Some(other) => Err(Self::wrong(parameter, KindName::List.name(), other)),
+            Some(other) => Err(Self::wrong(
+                parameter,
+                KindName::ListOfStrings.name(),
+                other,
+            )),
         }
     }
 
