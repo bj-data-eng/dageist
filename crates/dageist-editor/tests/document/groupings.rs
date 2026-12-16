@@ -188,27 +188,29 @@ fn a_numeric_literal_stands_alone_in_a_having_and_must_be_a_boolean_beside_anoth
 }
 
 #[test]
-fn the_refusal_of_a_number_in_a_having_says_how_many_predicates_stand_beside_it() {
+fn the_refusal_of_an_integer_literal_in_a_having_says_how_many_predicates_stand_beside_it() {
     let having = |predicates: Vec<Value>| {
         finish(
             "LazyGroupBy.having",
             json!({ "predicates": many(predicates) }),
         )
     };
-    let number = || crate::support::whole(1);
+    let integer = || crate::support::whole(1);
     let clause = |predicates: Vec<Value>| {
         let walk = walk_of(vec![having(predicates), len()]);
-        let refusal = walk.refusal().expect("a number beside other predicates");
+        let refusal = walk
+            .refusal()
+            .expect("an integer literal beside other predicates");
         dageist_catalog::allowed::reason_parts(refusal.refusal())
             .detail()
             .map(str::to_owned)
     };
     assert_eq!(
-        clause(vec![number(), number()]).as_deref(),
+        clause(vec![integer(), integer()]).as_deref(),
         Some("beside 1 other predicate")
     );
     assert_eq!(
-        clause(vec![number(), number(), number()]).as_deref(),
+        clause(vec![integer(), integer(), integer()]).as_deref(),
         Some("beside 2 other predicates")
     );
 }

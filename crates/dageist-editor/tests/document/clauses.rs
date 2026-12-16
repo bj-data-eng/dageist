@@ -7,13 +7,14 @@ use dageist_catalog::allowed::reason_parts;
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::polars::RangeCount;
 use dageist_engine_contract::{
-    Dtype, Field, Inputs, Refusal, RefusalSource, Rule, Schema, TimeUnit, TimeZonePolicy,
+    Dtype, Field, Inputs, ListOrigin, Refusal, RefusalSource, Rule, Schema, TimeUnit,
+    TimeZonePolicy,
 };
 use serde_json::{Value, json};
 
 use crate::support::{
     FixtureEngine, RequestContext, call, chain, document, field, field_then, fixture_engine, many,
-    schema, step, whole,
+    schema, step, text, whole,
 };
 
 fn unclassified(name: &str) -> Dtype {
@@ -53,6 +54,10 @@ fn columns() -> Schema {
         ("m_small", Dtype::Decimal(10, 2)),
         ("m_wide", Dtype::Decimal(38, 10)),
         ("st", Dtype::Struct(vec![Field::new("a", Dtype::Int64)])),
+        (
+            "st_text",
+            Dtype::Struct(vec![Field::new("t", Dtype::String)]),
+        ),
         ("r2", array(Dtype::Int64, 2)),
         ("r3", array(Dtype::Int64, 3)),
         (
@@ -77,6 +82,11 @@ fn selecting(item: Value) -> Walk {
 
 /// The walk of `select(item)` over the columns, asked of `engine`.
 fn selecting_by(engine: &FixtureEngine, item: Value) -> Walk {
+    selecting_with(engine, &Inputs::new(), item)
+}
+
+/// The walk of `select(item)` over the columns, asked of `engine`, with the connected `inputs`.
+fn selecting_with(engine: &FixtureEngine, inputs: &Inputs, item: Value) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine.context(&request);
     let written = document(vec![step(
@@ -90,7 +100,7 @@ fn selecting_by(engine: &FixtureEngine, item: Value) -> Walk {
         .walk(
             0,
             &columns(),
-            &Inputs::new().facts(context.engine, context.request),
+            &inputs.facts(context.engine, context.request),
             context.questions(),
         )
         .expect("the fixture answers")
@@ -99,6 +109,11 @@ fn selecting_by(engine: &FixtureEngine, item: Value) -> Walk {
 /// The refusal of the one item of a select, which `rule` made.
 fn refused_by(rule: Rule, item: Value) -> Refusal {
     refusal_in(rule, &selecting(item))
+}
+
+/// The refusal of the one item of a select over the connected `inputs`, which `rule` made.
+fn refused_by_with(rule: Rule, inputs: &Inputs, item: Value) -> Refusal {
+    refusal_in(rule, &selecting_with(fixture_engine(), inputs, item))
 }
 
 fn refusal_in(rule: Rule, walk: &Walk) -> Refusal {
@@ -429,7 +444,7 @@ fn a_window_given_another_mapping_strategy_names_it() {
 }
 
 #[test]
-fn a_date_shifted_with_a_number_names_the_literal_given() {
+fn a_date_shifted_with_a_literal_names_the_literal_given() {
     let item = |fill: Value| method("d", "Expr.shift", json!({ "fill_value": fill }));
     assert_eq!(
         clause_of(Rule::MomentIsNotShiftedInAnOpenNumber, item(whole(5))).as_deref(),
@@ -512,30 +527,6 @@ fn holidays_of_a_class_the_walk_follows_no_further_name_the_class() {
 }
 
 #[test]
-fn the_bounds_of_a_linear_space_of_no_dtype_in_common_name_their_classes() {
-    let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3)));
-    let walk = selecting_by(
-        &engine,
-        chain(
-            call(
-                "polars.linear_space",
-                json!({
-                    "start": field_then("t_us", vec![call("Expr.first", json!({}))]),
-                    "end": field_then("u_ns", vec![call("Expr.first", json!({}))]),
-                    "num_samples": whole(5),
-                }),
-            ),
-            vec![],
-        ),
-    );
-    let refusal = refusal_in(Rule::RangeIsValid, &walk);
-    assert_eq!(
-        reason_parts(&refusal).detail(),
-        Some("'start' and 'end' have incompatible dtypes, got Datetime and Duration")
-    );
-}
-
-#[test]
 fn a_statement_and_its_clause_read_as_one_reason_with_no_punctuation_doubled() {
     let refusal = refused_by(
         Rule::StructIsNoBoundOfALiteral,
@@ -548,4 +539,341 @@ fn a_statement_and_its_clause_read_as_one_reason_with_no_punctuation_doubled() {
         refusal.reason(),
         "`clip` of a literal does not take a `Struct` as `lower_bound` or `upper_bound`. Clip a field with `struct.field`, or clip a column. `lower_bound`"
     );
+}
+
+/// The statement of `struct-arithmetic-needs-numbers`, as `rules.rs` says it.
+const STRUCT_ARITHMETIC: &str = "`abs`, `neg`, `sign`, `clip` and `pow` take no `Struct`, and `+`, `-`, `*`, `/`, `//`, `%` and `truncdiv` take no `List` after a `Struct`, nor a numeric or `Boolean` operand beside a `Struct` with a `String`, `Date`, `Datetime` or `Time` field. Apply the operation to a field with `struct.field`.";
+
+/// The statement of `field-names-fit-the-struct`.
+const FIELD_NAMES: &str = "`struct.rename_fields` and `arr.to_struct` take one name per field, and the fields of a `Struct` must have distinct names. Give one distinct name per field.";
+
+/// The statement of `field-is-of-the-struct`.
+const FIELD_OF_THE_STRUCT: &str = "`struct.field` and `struct.drop` must name a field of the `Struct`. Name one of its fields, or set `strict=False` on `struct.drop`.";
+
+#[test]
+fn a_method_that_takes_no_struct_is_refused_by_its_rule_alone_where_the_struct_is_the_expression() {
+    // The method and the dtype of the expression are the case, which the case line shows.
+    for (entry, arguments) in [
+        ("Expr.abs", json!({})),
+        ("Expr.neg", json!({})),
+        ("Expr.sign", json!({})),
+        ("Expr.clip", json!({ "lower_bound": field("a") })),
+        ("Expr.pow", json!({ "exponent": field("a") })),
+    ] {
+        let refusal = refused_by(
+            Rule::StructArithmeticNeedsNumbers,
+            method("st", entry, arguments),
+        );
+        assert_eq!(refusal.reason(), STRUCT_ARITHMETIC, "{entry}");
+        assert_eq!(reason_parts(&refusal).detail(), None, "{entry}");
+    }
+}
+
+#[test]
+fn a_power_of_a_struct_names_the_exponent_that_is_one() {
+    let refusal = refused_by(
+        Rule::StructArithmeticNeedsNumbers,
+        method("a", "Expr.pow", json!({ "exponent": field("st") })),
+    );
+    assert_eq!(
+        reason_parts(&refusal).detail(),
+        Some("`exponent` `Struct(a: Int64)`")
+    );
+}
+
+#[test]
+fn an_operator_of_a_struct_and_a_list_names_the_list_given_and_not_the_operator() {
+    for entry in [
+        "Expr.add",
+        "Expr.sub",
+        "Expr.mul",
+        "Expr.truediv",
+        "Expr.floordiv",
+        "Expr.mod",
+    ] {
+        let refusal = refused_by(
+            Rule::StructArithmeticNeedsNumbers,
+            method("st", entry, json!({ "other": field("l_int") })),
+        );
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`other` `List(Int64)`"),
+            "{entry}"
+        );
+    }
+}
+
+#[test]
+fn a_struct_with_a_field_that_is_not_numeric_is_refused_with_the_field_and_its_dtype() {
+    // The clause is Polars' own error, with the name and the dtype of the field, which the rule draws
+    // as dageist's words.
+    let refusal = refused_by(
+        Rule::StructArithmeticNeedsNumbers,
+        method("st_text", "Expr.add", json!({ "other": whole(1) })),
+    );
+    assert_eq!(
+        reason_parts(&refusal).detail(),
+        Some("cannot + a struct with non-numeric field: (field: t, dtype: String)")
+    );
+}
+
+#[test]
+fn names_that_are_not_as_many_as_the_fields_name_how_many_were_given() {
+    let names = |names: &[&str]| many(names.iter().map(|name| json!({ "string": name })).collect());
+    let renamed = refused_by(
+        Rule::FieldNamesFitTheStruct,
+        method(
+            "st",
+            "Expr.struct.rename_fields",
+            json!({ "names": names(&["x", "y", "z"]) }),
+        ),
+    );
+    assert_eq!(
+        renamed.reason(),
+        format!("{FIELD_NAMES} `names` is given 3 names")
+    );
+    assert_eq!(
+        reason_parts(&renamed).detail(),
+        Some("`names` is given 3 names")
+    );
+    let array = |given: &[&str]| {
+        refused_by(
+            Rule::FieldNamesFitTheStruct,
+            method(
+                "r3",
+                "Expr.arr.to_struct",
+                json!({ "fields": names(given) }),
+            ),
+        )
+    };
+    assert_eq!(
+        reason_parts(&array(&["x"])).detail(),
+        Some("`fields` is given 1 name")
+    );
+    assert_eq!(
+        reason_parts(&array(&["x", "y"])).detail(),
+        Some("`fields` is given 2 names")
+    );
+}
+
+#[test]
+fn a_field_that_the_struct_lacks_is_named_and_the_fields_it_has_are_not_listed() {
+    let refusal = refused_by(
+        Rule::FieldIsOfTheStruct,
+        method(
+            "st",
+            "Expr.struct.field",
+            json!({ "name": { "field": "zz" } }),
+        ),
+    );
+    assert_eq!(
+        refusal.reason(),
+        format!("{FIELD_OF_THE_STRUCT} field \"zz\"")
+    );
+    assert_eq!(reason_parts(&refusal).detail(), Some("field \"zz\""));
+}
+
+#[test]
+fn a_shift_fill_of_a_struct_that_the_walk_knows_no_field_of_names_the_class_alone() {
+    // `to_struct` with no names gives a struct whose fields Polars reads from the rows.
+    let fill = chain(
+        call("polars.col", json!({ "name": { "columns": ["l_int"] } })),
+        vec![call("Expr.list.to_struct", json!({}))],
+    );
+    assert_eq!(
+        clause_of(
+            Rule::ShiftFillMeetsTheShiftedDtype,
+            method("bin", "Expr.shift", json!({ "fill_value": fill })),
+        )
+        .as_deref(),
+        Some("`fill_value` is `Struct`")
+    );
+}
+
+#[test]
+fn the_bounds_of_a_linear_space_of_no_dtype_in_common_name_the_dtypes_given() {
+    let space = |start: Value, end: Value| {
+        let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3)));
+        let walk = selecting_by(
+            &engine,
+            chain(
+                call(
+                    "polars.linear_space",
+                    json!({ "start": start, "end": end, "num_samples": whole(5) }),
+                ),
+                vec![],
+            ),
+        );
+        let refusal = refusal_in(Rule::RangeIsValid, &walk);
+        reason_parts(&refusal).detail().map(str::to_owned)
+    };
+    let first = |column: &str| field_then(column, vec![call("Expr.first", json!({}))]);
+    assert_eq!(
+        space(first("t_us"), first("u_ns")).as_deref(),
+        Some("'start' and 'end' have incompatible dtypes, got Datetime(us) and Duration(ns)")
+    );
+    assert_eq!(
+        space(first("z_tokyo"), first("a")).as_deref(),
+        Some("'start' and 'end' have incompatible dtypes, got Datetime(ns, Asia/Tokyo) and Int64")
+    );
+    // A literal without an explicit dtype is no dtype that was given.
+    assert_eq!(
+        space(first("t_us"), whole(1)).as_deref(),
+        Some(
+            "'start' and 'end' have incompatible dtypes, got Datetime(us) and a literal without an explicit dtype"
+        )
+    );
+    assert_eq!(
+        space(whole(1), first("u_ns")).as_deref(),
+        Some(
+            "'start' and 'end' have incompatible dtypes, got a literal without an explicit dtype and Duration(ns)"
+        )
+    );
+}
+
+#[test]
+fn an_append_of_arrays_of_two_widths_is_refused_by_the_rule_of_widths_and_names_the_width() {
+    // The rule of widths refuses it before the append is asked of one dtype, so no word of the
+    // append's own rule says the width.
+    for (receiver, other) in [("r2", "r3"), ("rt2", "rt3")] {
+        let refusal = refused_by(
+            Rule::ArraysMeetAtOneWidth,
+            method(
+                receiver,
+                "Expr.append",
+                json!({ "other": field(other), "upcast": { "flag": false } }),
+            ),
+        );
+        assert_eq!(
+            reason_parts(&refusal).detail(),
+            Some("`other` has width 3"),
+            "{receiver} {other}"
+        );
+    }
+}
+
+#[test]
+fn the_values_of_a_condition_with_two_branches_that_are_arrays_of_two_widths_name_the_widths() {
+    let condition = chain(
+        call(
+            "polars.when",
+            json!({ "predicates": many(vec![field("f")]) }),
+        ),
+        vec![
+            call("When.then", json!({ "statement": field("r2") })),
+            call("Then.when", json!({ "predicates": many(vec![field("f")]) })),
+            call("ChainedWhen.then", json!({ "statement": field("r3") })),
+            call("ChainedThen.otherwise", json!({ "statement": field("r2") })),
+        ],
+    );
+    assert_eq!(
+        clause_of(Rule::ArraysMeetAtOneWidth, condition).as_deref(),
+        Some("widths 2, 3 and 2")
+    );
+}
+
+#[test]
+fn a_power_of_a_struct_of_no_known_field_names_the_class_alone() {
+    // `to_struct` with no names gives a struct whose fields Polars reads from the rows: it is no
+    // struct of no field, and `Struct()` was never given.
+    let exponent = chain(
+        call("polars.col", json!({ "name": { "columns": ["l_int"] } })),
+        vec![call("Expr.list.to_struct", json!({}))],
+    );
+    let refusal = refused_by(
+        Rule::StructArithmeticNeedsNumbers,
+        method("a", "Expr.pow", json!({ "exponent": exponent })),
+    );
+    assert_eq!(reason_parts(&refusal).detail(), Some("`exponent` `Struct`"));
+}
+
+/// The connected inputs `arrs`, a list of arrays of width 3, and `flags`, a list of Booleans.
+fn inputs_of_arrays() -> Inputs {
+    let mut inputs = Inputs::new();
+    inputs
+        .add_list(
+            "arrs",
+            ListOrigin::Parameter,
+            fixture_engine().column(array(Dtype::Int64, 3)),
+        )
+        .expect("a list");
+    inputs
+        .add_list(
+            "flags",
+            ListOrigin::Parameter,
+            fixture_engine().column(Dtype::Boolean),
+        )
+        .expect("a list");
+    inputs
+}
+
+#[test]
+fn an_array_of_a_connected_list_has_no_known_width_and_the_refusal_says_so() {
+    // The width of the arrays of a connected list is not carried by the walk.
+    let refusal = refused_by_with(
+        Rule::ArraysMeetAtOneWidth,
+        &inputs_of_arrays(),
+        method(
+            "r2",
+            "Expr.arr.dot",
+            json!({ "other": chain(json!({ "input": "arrs" }), vec![]) }),
+        ),
+    );
+    assert_eq!(
+        reason_parts(&refusal).detail(),
+        Some("the width of `other` is not known")
+    );
+}
+
+#[test]
+fn the_values_of_a_condition_where_a_width_is_not_known_say_which() {
+    let inputs = inputs_of_arrays();
+    let input = |name: &str| chain(json!({ "input": name }), vec![]);
+    let head = |column: &str| field_then(column, vec![call("Expr.head", json!({ "n": whole(2) }))]);
+    let condition = |then: Value, otherwise: Value| {
+        chain(
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![input("flags")]) }),
+            ),
+            vec![
+                call("When.then", json!({ "statement": then })),
+                call("Then.otherwise", json!({ "statement": otherwise })),
+            ],
+        )
+    };
+    for (then, otherwise, clause) in [
+        (head("r2"), input("arrs"), "widths 2 and not known"),
+        (input("arrs"), head("r2"), "widths not known and 2"),
+        (
+            input("arrs"),
+            input("arrs"),
+            "widths not known and not known",
+        ),
+    ] {
+        let refusal = refused_by_with(
+            Rule::ArraysMeetAtOneWidth,
+            &inputs,
+            condition(then, otherwise),
+        );
+        assert_eq!(reason_parts(&refusal).detail(), Some(clause), "{clause}");
+    }
+}
+
+#[test]
+fn a_power_of_a_struct_whose_fields_the_walk_does_not_carry_names_the_class_alone() {
+    // A `splitn` into more fields than a struct the walk carries gives a struct of fields that are
+    // not known at all.
+    let exponent = chain(
+        call("polars.col", json!({ "name": { "columns": ["s"] } })),
+        vec![call(
+            "Expr.str.splitn",
+            json!({ "by": text("-"), "n": { "integer": 5000 } }),
+        )],
+    );
+    let refusal = refused_by(
+        Rule::StructArithmeticNeedsNumbers,
+        method("a", "Expr.pow", json!({ "exponent": exponent })),
+    );
+    assert_eq!(reason_parts(&refusal).detail(), Some("`exponent` `Struct`"));
 }

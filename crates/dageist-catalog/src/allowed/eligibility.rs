@@ -1661,7 +1661,8 @@ mod tests {
     }
 
     #[test]
-    fn a_class_that_a_function_meets_and_the_tables_do_not_judge_is_named_by_the_class() {
+    fn a_class_given_to_a_function_of_several_expressions_that_the_tables_do_not_judge_is_named_by_the_class()
+     {
         let refusal = on_receiver(
             entry("polars.coalesce"),
             None,
