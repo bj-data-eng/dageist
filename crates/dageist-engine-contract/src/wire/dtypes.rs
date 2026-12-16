@@ -80,7 +80,7 @@ impl WireDtype {
     }
 }
 
-/// A schema in field order. The receiver rebuilds its name index.
+/// A schema in column order. The receiver rebuilds its name index.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WireSchema {
@@ -95,10 +95,10 @@ struct WireField {
 }
 
 impl WireSchema {
-    /// Encodes a schema in the order of its fields.
+    /// Encodes a schema in the order of its columns.
     ///
     /// # Errors
-    /// Returns an error if a field dtype exceeds its wire limits.
+    /// Returns an error if a column's dtype exceeds its wire limits.
     pub fn from_model(schema: &Schema) -> Result<Self, ModelError> {
         let fields = schema
             .fields()
@@ -113,10 +113,10 @@ impl WireSchema {
         Ok(Self { fields })
     }
 
-    /// Reconstructs the ordered fields and checks that each name occurs once.
+    /// Reconstructs the ordered columns and checks that each name occurs once.
     ///
     /// # Errors
-    /// Returns an error if a dtype is invalid or a field name is repeated.
+    /// Returns an error if a dtype is invalid or a column name is repeated.
     pub fn into_model(self) -> Result<Schema, ModelError> {
         let fields = self
             .fields

@@ -79,8 +79,8 @@ fn ranked() -> DataFrame {
 }
 
 /// The value of `x` where `by` is the lowest, 1, is 20, and where it is the highest, 5, is 40: what
-/// `pl.col("x").min_by("by")` and `max_by("by")` give of the table in Python Polars 2.2.0, and the same
-/// of a column of text, which is the value and not the key.
+/// `pl.col("x").min_by("by")` and `max_by("by")` give of the table in Python Polars 2.2.0, and the
+/// same of a column of strings, which is the value and not the key.
 #[test]
 fn min_by_and_max_by_give_the_value_where_the_key_is_lowest_and_highest() {
     let frame = ranked();
@@ -180,14 +180,14 @@ fn top_k_by_and_bottom_k_by_give_five_rows_where_no_count_is_given() {
     );
 }
 
-/// Python takes a list of keys and a flag for each: the keys `b1` and `b2` of six rows rank them by
-/// `b1` first, and `b2` breaks the ties. The values are what Python Polars 2.2.0 gives of
-/// `top_k_by(["b1", "b2"], k, reverse=...)` and `bottom_k_by`, for each flag that is one flag or a
-/// list of two, so that each key's flag changes what is given: with one row asked for, `[false,
-/// false]` gives 50 and `[true, false]` 10, `[false, true]` 60 and `[true, true]` 20, and the lowest
-/// are 20, 60, 10 and 50. One flag is the flag of every key.
+/// Python takes a list of keys and a Boolean for each: the keys `b1` and `b2` of six rows rank them
+/// by `b1` first, and `b2` breaks the ties. The values are what Python Polars 2.2.0 gives of
+/// `top_k_by(["b1", "b2"], k, reverse=...)` and `bottom_k_by`, for each Boolean that is one Boolean
+/// or a list of two, so that each key's Boolean changes what is given: with one row asked for,
+/// `[false, false]` gives 50 and `[true, false]` 10, `[false, true]` 60 and `[true, true]` 20, and
+/// the lowest are 20, 60, 10 and 50. One Boolean is the Boolean of every key.
 #[test]
-fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_flag() {
+fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_boolean() {
     let frame = df!(
         "x" => [10_i64, 20, 30, 40, 50, 60],
         "b1" => [1_i64, 1, 2, 2, 3, 3],
@@ -230,7 +230,7 @@ fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_flag() {
         rows("Expr.bottom_k_by", 2, pair(false, true)),
         [Some(10), Some(20)]
     );
-    // One key in a list is the key, and a list of one flag is its flag.
+    // One key in a list is the key, and a list of one Boolean is its Boolean.
     let alone = Arguments::new()
         .with("by", many(vec![expression_arg(col("b2"))]))
         .with("k", expression_arg(lit(1)))
@@ -239,11 +239,11 @@ fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_flag() {
     assert_eq!(lowest, [Some(60)]);
 }
 
-/// A call given no `by` is no call, and neither is a list of flags of another length or with a flag
-/// that is not set: Python refuses them, so the builder does too. A list of no key is a call, which
-/// Python passes on to Polars as it is.
+/// A call given no `by` is no call, and neither is a list of Booleans of another length or with a
+/// Boolean that is not set: Python refuses them, so the builder does too. A list of no key is a
+/// call, which Python passes on to Polars as it is.
 #[test]
-fn top_k_by_and_bottom_k_by_refuse_keys_and_flags_that_do_not_pair() {
+fn top_k_by_and_bottom_k_by_refuse_keys_and_booleans_that_do_not_pair() {
     let one = Arguments::new()
         .with("by", expression_arg(col("by")))
         .with("k", expression_arg(lit(1)));
@@ -279,11 +279,12 @@ fn top_k_by_and_bottom_k_by_refuse_keys_and_flags_that_do_not_pair() {
     }
 }
 
-/// The steps `top_k` and `bottom_k` keep the rows of the highest and the lowest keys and every column,
-/// as Python Polars 2.2.0 gives of `top_k(3, by=["b1", "b2"], reverse=...)` and `bottom_k` on six rows:
-/// `[false, false]` keeps 30, 50 and 60 and `[true, false]` 10, 20 and 30, `[false, true]` 40, 50 and
-/// 60 and `[true, true]` 10, 20 and 40, and the lowest are 10, 20 and 40 for `[false, false]`. One flag
-/// is the flag of every key, the schema of the table is kept, and a count of none keeps no row.
+/// The steps `top_k` and `bottom_k` keep the rows of the highest and the lowest keys and every
+/// column, as Python Polars 2.2.0 gives of `top_k(3, by=["b1", "b2"], reverse=...)` and `bottom_k`
+/// on six rows: `[false, false]` keeps 30, 50 and 60 and `[true, false]` 10, 20 and 30, `[false,
+/// true]` 40, 50 and 60 and `[true, true]` 10, 20 and 40, and the lowest are 10, 20 and 40 for
+/// `[false, false]`. One Boolean is the Boolean of every key, the schema of the table is kept, and
+/// a count of zero keeps no row.
 #[test]
 fn top_k_and_bottom_k_keep_the_rows_of_the_highest_and_lowest_keys() {
     let frame = df!(
@@ -383,8 +384,8 @@ fn a_list_of_no_key_is_built_as_python_passes_it_on() {
     }
 }
 
-/// A step that is given no count or no key is no step, nor is one whose flags do not pair with its
-/// keys, or whose count is not a count: Python refuses each, so the builder does too.
+/// A step that is given no count or no key is no step, nor is one whose Booleans do not pair with
+/// its keys, or whose count is not a count: Python refuses each, so the builder does too.
 #[test]
 fn top_k_and_bottom_k_refuse_what_python_refuses() {
     let frame = || df!("x" => [1_i64, 2], "b" => [2_i64, 1]).unwrap().lazy();
@@ -437,10 +438,10 @@ fn top_k_and_bottom_k_refuse_what_python_refuses() {
     }
 }
 
-/// The dot product of 1, 2, 3 and 4, 5, 6 is 4 + 10 + 18, which is 32 and is what Python Polars 2.2.0
-/// gives of `dot`. The products are of the dtype of the values and the sum is of 64 bits: 100 times 100
-/// in 8 bits wraps to 16, so two of them add up to 32 and not to 20000, which Python Polars 2.2.0 gives
-/// too. A whole number and a float give a float, 11.0 for 1, 2, 3 and 0.5, 1.5, 2.5.
+/// The dot product of 1, 2, 3 and 4, 5, 6 is 4 + 10 + 18, which is 32 and is what Python Polars
+/// 2.2.0 gives of `dot`. The products are of the dtype of the values and the sum is of 64 bits: 100
+/// times 100 in 8 bits wraps to 16, so two of them add up to 32 and not to 20000, which Python
+/// Polars 2.2.0 gives too. An integer and a float give a float, 11.0 for 1, 2, 3 and 0.5, 1.5, 2.5.
 #[test]
 fn dot_adds_up_the_products_of_the_values() {
     let frame = df!(
@@ -476,11 +477,11 @@ fn dot_adds_up_the_products_of_the_values() {
     ));
 }
 
-/// The place of the first row that holds the value: 20 is at 1 in 10, 20, 30, 20, a value that is
-/// not there has none, and a null is looked for as a value, so the first null of 1, null, 3, null is
-/// at 1. What Python Polars 2.2.0 gives of `index_of` is a number of the dtype of an index.
+/// The index of the first row that holds the value: 20 is at 1 in 10, 20, 30, 20, a value that is
+/// not there has none, and a null is looked for as a value, so the first null of 1, null, 3, null
+/// is at 1.
 #[test]
-fn index_of_gives_the_place_of_the_first_row_that_holds_the_value() {
+fn index_of_gives_the_index_of_the_first_row_that_holds_the_value() {
     let frame = df!(
         "x" => [10_i64, 20, 30, 20],
         "n" => [Some(1_i64), None, Some(3), None],
@@ -506,9 +507,9 @@ fn index_of_gives_the_place_of_the_first_row_that_holds_the_value() {
     ));
 }
 
-/// A column is empty where the table has no rows, which is a table of none, and a column of nulls is
-/// not empty unless the nulls are told not to count: as Python Polars 2.2.0 gives, a column of two
-/// nulls is not empty and is where `ignore_nulls` is set, and a column of whole numbers is empty in
+/// A column is empty where the table has no rows, which is an empty table, and a column of nulls
+/// is not empty unless the nulls are told not to count: as Python Polars 2.2.0 gives, a column of
+/// two nulls is not empty and is where `ignore_nulls` is set, and a column of integers is empty in
 /// neither case.
 #[test]
 fn is_empty_says_whether_a_column_has_no_rows_and_no_values_where_asked() {
@@ -534,9 +535,9 @@ fn is_empty_says_whether_a_column_has_no_rows_and_no_values_where_asked() {
 }
 
 /// The least and the greatest value a dtype holds, as Python Polars 2.2.0 gives them: -128 and 127
-/// of a whole number of 8 bits, 0 and 65535 of one of 16 bits with no sign, the infinities of a float,
-/// and for a date the least and the greatest of the whole numbers of 32 bits it counts days as, which
-/// it gives as those and not as a date.
+/// of an integer of 8 bits, 0 and 65535 of one of 16 bits with no sign, the infinities of a float,
+/// and for a date the least and the greatest of the integers of 32 bits it counts days as, which it
+/// gives as those and not as a date.
 #[test]
 fn lower_bound_and_upper_bound_give_the_least_and_the_greatest_value_a_dtype_holds() {
     let frame = df!("x" => [1_i64]).unwrap();

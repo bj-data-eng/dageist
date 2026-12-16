@@ -114,7 +114,7 @@ fn io_diagnostics_keep_the_originating_category_code_and_native_message() {
 }
 
 #[test]
-fn a_panic_of_polars_keeps_its_message_and_place_and_is_one_a_worker_may_send() {
+fn a_panic_of_polars_keeps_its_message_and_location_and_is_one_a_worker_may_send() {
     let original = EngineError::panicked(PolarsPanic::new(
         "called `Option::unwrap()` on a `None` value",
         Some("vendor/polars/crates/polars-core/src/series/mod.rs:10:5"),
@@ -147,7 +147,7 @@ fn a_panic_of_polars_keeps_its_message_and_place_and_is_one_a_worker_may_send() 
     assert_eq!(WireEngineError::from_model(&restored), wire);
     assert_eq!(WireEngineError::from_model(&restored.duplicate()), wire);
 
-    // A panic whose place is not known says so by the absence of one, and is kept long as is.
+    // A panic whose location is not known says so by the absence of one, and is kept long as is.
     let placeless = EngineError::panicked(PolarsPanic::new("overflow", None));
     assert_eq!(placeless.to_string(), "Polars panicked: overflow");
     let wire = WireEngineError::from_model(&placeless);

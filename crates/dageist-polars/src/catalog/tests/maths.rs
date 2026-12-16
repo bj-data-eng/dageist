@@ -69,8 +69,8 @@ fn a_logarithm_is_to_the_base_e_unless_another_base_is_given() {
 
 #[test]
 fn the_default_base_of_a_logarithm_is_a_float64_wherever_it_stands() {
-    // Polars leaves the logarithm of a whole number to a base typed without a dtype an unresolved
-    // float; the default base is typed, so the logarithm of a whole number is a `Float64`.
+    // Polars leaves the logarithm of an integer to a base without an explicit dtype a dynamic
+    // float; the default base has a dtype, so the logarithm of an integer is a `Float64`.
     let log = method("Expr.log", col("i"), &none()).expect("the method builds");
     assert_eq!(dtype_of(&log), DataType::Float64);
     let single = method("Expr.log", col("f"), &none()).expect("the method builds");
@@ -141,7 +141,7 @@ fn the_sign_is_minus_one_zero_or_one_in_the_dtype_it_is_given() {
 }
 
 #[test]
-fn ceil_and_floor_round_to_the_whole_number_above_and_below_and_leave_whole_numbers() {
+fn ceil_and_floor_round_to_the_integer_above_and_below_and_leave_integers() {
     let frame = df!("x" => [1.2_f64, -1.2, 3.0]).unwrap();
     assert_close(
         &floats_of(&frame, "Expr.ceil", &none()),
@@ -266,7 +266,7 @@ fn clip_takes_a_bound_from_a_column_and_keeps_the_dtype_of_what_it_clips() {
 }
 
 #[test]
-fn a_number_of_places_python_cannot_take_as_an_unsigned_32_bit_number_is_out_of_range() {
+fn a_number_of_decimal_places_python_cannot_take_as_a_u32_is_out_of_range() {
     let refused = |decimals: i64, id: &str| {
         let given = Arguments::new().with("decimals", whole(decimals));
         method(id, col("f"), &given).unwrap_err()
@@ -313,8 +313,8 @@ fn significant_figures_must_be_given_and_fit_a_signed_32_bit_number() {
             "{digits}"
         );
     }
-    // Polars refuses fewer than one figure when it runs the rows, not when it builds: a negative
-    // number of figures is a number the binding takes.
+    // Polars refuses fewer than one figure at execution, not when it builds: a negative number
+    // of figures is a number the binding takes.
     let given = Arguments::new().with("digits", whole(-3));
     let built: Expr = method("Expr.round_sig_figs", col("f"), &given).unwrap();
     assert_eq!(dtype_of(&built), DataType::Float64);

@@ -114,7 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn a_text_at_the_left_margin_inside_the_module_keeps_the_file_whole() {
+    fn a_string_at_the_left_margin_inside_the_module_keeps_the_file_whole() {
         let text = "fn run() {}\n#[cfg(test)]\nmod tests {\n    const A: &str = \"\nleft\";\n}\n";
         assert_eq!(without_trailing_tests(text), text);
     }

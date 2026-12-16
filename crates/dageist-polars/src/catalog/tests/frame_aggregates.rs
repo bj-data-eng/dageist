@@ -49,8 +49,8 @@ fn duration() -> DataType {
     DataType::Duration(TimeUnit::Microseconds)
 }
 
-/// The column's one value as a number: a moment, a length of time and a date by their count, a flag
-/// as 0 or 1. `None` for a null.
+/// The column's one value as a number: a `Datetime`, a `Duration` and a date by their count, a
+/// Boolean as 0 or 1. `None` for a null.
 fn number(frame: &DataFrame, name: &str) -> Option<f64> {
     let series: Series = frame
         .column(name)
@@ -84,7 +84,7 @@ fn assert_column(frame: &DataFrame, name: &str, dtype: &DataType, expected: Opti
     }
 }
 
-/// The text the step gives the column `s`, or none.
+/// The string the step gives the column `s`, or `None`.
 fn text(frame: &DataFrame) -> Option<String> {
     frame
         .column("s")
@@ -147,10 +147,10 @@ fn max_and_min_are_the_largest_and_smallest_of_every_column_in_its_dtype() {
     );
 }
 
-/// The mean of a whole number, a flag and a date is a number with a fraction, a flag's share of true
-/// and a date's moment, and the mean of a text is a null of text.
+/// The mean of an integer, a Boolean and a date is a float, a Boolean's share of true and a date's
+/// `Datetime`, and the mean of a string is a null `String`.
 #[test]
-fn mean_and_median_are_floats_and_moments_and_a_null_of_text() {
+fn mean_and_median_are_floats_and_datetimes_and_a_null_string() {
     assert_answers(
         "LazyFrame.mean",
         &none(),
@@ -177,10 +177,10 @@ fn mean_and_median_are_floats_and_moments_and_a_null_of_text() {
     );
 }
 
-/// The sum of a flag counts the true ones into a `UInt32`, that of a date is a null of the date, and
-/// that of a length of time is a length of time.
+/// The sum of a Boolean counts the true ones into a `UInt32`, that of a date is a null of the date,
+/// and that of a `Duration` is a `Duration`.
 #[test]
-fn sum_counts_the_true_flags_and_leaves_a_date_and_a_text_null() {
+fn sum_counts_the_true_booleans_and_leaves_a_date_and_a_string_null() {
     assert_answers(
         "LazyFrame.sum",
         &none(),
@@ -214,9 +214,9 @@ fn ddof(number: i64) -> Arguments {
 }
 
 /// `ddof` is the count the divisor is less than: the variance of `i` is 7 where it is 1, 5.25 where
-/// it is 0 and 21 where it is 3, and `std` is its square root. A date and a length of time have none.
+/// it is 0 and 21 where it is 3, and `std` is its square root. A date and a `Duration` have none.
 #[test]
-fn std_and_var_divide_by_the_count_less_ddof_and_leave_a_date_and_a_text_null() {
+fn std_and_var_divide_by_the_count_less_ddof_and_leave_a_date_and_a_string_null() {
     let answers = |i: f64, f: f64, b: f64| {
         [
             (DataType::Float64, Some(i)),
@@ -297,12 +297,12 @@ fn quantile(share: Argument, method: Option<&str>) -> Arguments {
 
 /// The quantile of three shares between two values by each of the six interpolations, as Python
 /// 2.2.0 gives them for the table's `i` (1, 2, 4 and 7), `f` (0.5, 1.5, 2.5 and 4.0), `d` (the days
-/// 18262, 18264, 18266 and 18270) and `dur` (1, 2, 4 and 8 seconds): a boolean is a null of a boolean,
-/// a date a moment and a text a null of text. The shares tell the interpolations apart in pairs:
-/// at 0.3 `lower`, `midpoint` and `linear` differ from the three that agree, at 0.5 `equiprobable`
-/// and `lower` give the second value where `nearest` and `higher` give the third, and at 0.75
-/// `higher` gives the fourth value where `nearest`, `lower` and `equiprobable` give the third. The
-/// word that is not given is `nearest`.
+/// 18262, 18264, 18266 and 18270) and `dur` (1, 2, 4 and 8 seconds): a `Boolean` gives a null
+/// `Boolean`, a date a `Datetime` and a string a null `String`. The shares tell the interpolations
+/// apart in pairs: at 0.3 `lower`, `midpoint` and `linear` differ from the three that agree, at 0.5
+/// `equiprobable` and `lower` give the second value where `nearest` and `higher` give the third,
+/// and at 0.75 `higher` gives the fourth value where `nearest`, `lower` and `equiprobable` give the
+/// third. The word that is not given is `nearest`.
 #[test]
 fn quantile_finds_the_share_between_two_values_as_the_interpolation_says() {
     const DAY: f64 = 86_400_000_000.0;
@@ -395,8 +395,8 @@ fn quantile_needs_a_share_and_one_of_the_words_python_takes() {
     assert!(step("LazyFrame.quantile", table(), &word).is_err());
 }
 
-/// A table of no rows gives one row: the sum of nothing is zero, a count of nothing is zero, and the
-/// rest are null, in the dtype of the column.
+/// An empty table gives one row: the sum of no values is zero, a count of no values is zero, and
+/// the rest are null, in the dtype of the column.
 #[test]
 fn every_step_over_no_rows_gives_one_row_with_the_sum_and_the_counts_zero() {
     let empty = || table().limit(0);
@@ -487,11 +487,11 @@ fn every_step_over_a_table_of_no_column_gives_the_one_row_python_gives() {
     assert_eq!(shapes, expected);
 }
 
-/// The sum of a whole number is an `Int64` for the widths below 32 bits, signed or not, and the dtype
+/// The sum of an integer is an `Int64` for the widths below 32 bits, signed or not, and the dtype
 /// itself from 32 bits up, as Python 2.2.0 gives for a column of `1, 0, 1` of each width: `Int8`,
 /// `Int16`, `UInt8` and `UInt16` give `Int64`, and `Int32`, `Int64`, `UInt32` and `UInt64` stay.
 #[test]
-fn sum_widens_the_whole_numbers_below_32_bits_and_keeps_the_wider_ones() {
+fn sum_widens_the_integers_below_32_bits_and_keeps_the_wider_ones() {
     let widths = [
         ("i8", DataType::Int8, DataType::Int64),
         ("i16", DataType::Int16, DataType::Int64),

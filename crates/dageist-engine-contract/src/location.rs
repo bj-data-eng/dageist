@@ -34,7 +34,7 @@ impl StepId {
         }
     }
 
-    /// The identifier as text.
+    /// The identifier as a string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
@@ -58,20 +58,20 @@ pub enum Segment {
     Key(usize),
     /// The value of an entry of pairs.
     Value(usize),
-    /// The start of an expression.
+    /// What an expression begins with.
     Start,
-    /// A link of an expression, counted from the first after its start, or a link of a step that
-    /// groups, counted from the first after the call that starts the step. A way that starts with
-    /// it, in a place of a step, goes into that link, and one that starts with anything else goes
-    /// into the step's own call.
+    /// A method of an expression, counted from the first after what it begins with, or a method
+    /// of a step that groups, counted from the first after the call that begins the step. A way
+    /// that begins with it, in a location of a step, goes into that method, and one that begins
+    /// with anything else goes into the step's own call.
     Link(usize),
 }
 
-/// A place in a document: a step, then the way down through its arguments.
+/// A location in a document: a step, then the way down through its arguments.
 ///
 /// The way is as long as it needs to be: `named_exprs`, the value of its
-/// first pair, the third link of that expression, the argument `other` of that
-/// link, and so on into the expressions arguments hold.
+/// first pair, the third method of that expression, the argument `other` of that
+/// method, and so on into the expressions arguments hold.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Place {
     index: Option<usize>,
@@ -80,7 +80,7 @@ pub struct Place {
 }
 
 impl Place {
-    /// The place of a step, given where it is in the document and, if it has
+    /// The location of a step, given where it is in the document and, if it has
     /// been read, its identifier.
     #[must_use]
     pub const fn of_step(index: usize, step: Option<StepId>) -> Self {
@@ -92,7 +92,7 @@ impl Place {
     }
 
     /// Where the step is in the document, counted from zero. `None` for a
-    /// place in the document outside its steps.
+    /// location in the document outside its steps.
     #[must_use]
     pub const fn step_index(&self) -> Option<usize> {
         self.index
@@ -110,14 +110,14 @@ impl Place {
         &self.path
     }
 
-    /// This place, one segment further in.
+    /// This location, one segment further in.
     #[must_use]
     pub fn then(mut self, segment: Segment) -> Self {
         self.path.push(segment);
         self
     }
 
-    /// This place inside a step.
+    /// This location inside a step.
     #[must_use]
     pub fn in_step(mut self, index: usize, step: Option<StepId>) -> Self {
         self.index = Some(index);
@@ -125,14 +125,14 @@ impl Place {
         self
     }
 
-    /// This place under `segment`: `segment` is where the way now begins.
+    /// This location under `segment`: `segment` is where the way now begins.
     #[must_use]
     pub fn under(mut self, segment: Segment) -> Self {
         self.path.insert(0, segment);
         self
     }
 
-    /// This place under the way `path`.
+    /// This location under the way `path`.
     #[must_use]
     pub fn under_all(mut self, mut path: Vec<Segment>) -> Self {
         path.append(&mut self.path);

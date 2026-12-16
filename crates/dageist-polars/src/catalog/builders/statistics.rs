@@ -1,5 +1,5 @@
 //! Builders of the functions that read two expressions together, as a statistic or an angle, and
-//! of the methods that follow a column with more values or give the places of its true ones.
+//! of the methods that extend a column with more values or give the indices of its true ones.
 
 use super::super::refusals::extension_count;
 use super::super::{Arguments, BuildError};
@@ -13,8 +13,8 @@ use polars::lazy::dsl::{
 };
 use polars::prelude::{Expr, IdxSize};
 
-/// A count that Python's binding takes as an unsigned 32-bit number: a number it cannot hold is
-/// refused, as Python's binding refuses it.
+/// A count that Python's binding takes as a `UInt32`: a value it cannot hold is refused, as
+/// Python's binding refuses it.
 fn index_size(parameter: &'static str, value: usize) -> Result<IdxSize, BuildError> {
     IdxSize::try_from(value).map_err(|_| BuildError::OutOfRange {
         parameter: parameter.into(),

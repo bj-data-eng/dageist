@@ -207,8 +207,8 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
         assert_eq!(again.epoch, ready.epoch, "{probe}: the worker was replaced");
     }
 
-    // What Polars runs is still run: a cut by a nanosecond leaves a moment as it is, and a round by
-    // a length the unit holds works.
+    // What Polars executes is still executed: a truncation by a nanosecond leaves a `Datetime` as
+    // it is, and a round by a duration the time unit holds works.
     let microseconds = moment(TimeUnit::Microseconds, None);
     agrees(
         "cut microseconds by a nanosecond",
@@ -232,7 +232,8 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
     fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
 }
 
-/// A range of moments typed in whose interval is the one given, from 1 January to 5 January 2024.
+/// A `datetime_range` of literal bounds whose interval is the one given, from 1 January to 5
+/// January 2024.
 fn january_moments(interval: &str) -> RangeRequest {
     let literal = |value: i64| {
         Box::new(TemporalConstant::Literal {
@@ -315,7 +316,7 @@ fn native_worker_refuses_a_range_interval_polars_panics_on_and_keeps_answering()
     fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
 }
 
-/// A range of days whose bounds are both the moment typed in, counted in nanoseconds.
+/// A range of days whose bounds are both the literal `Datetime`, in nanoseconds.
 fn nanosecond_moment_range(parts: [LiteralValue; 7]) -> RangeRequest {
     let literal = |value: LiteralValue| {
         Box::new(TemporalConstant::Literal {
@@ -355,10 +356,10 @@ fn nanosecond_moment_range(parts: [LiteralValue; 7]) -> RangeRequest {
     }
 }
 
-/// A moment that nanoseconds cannot hold makes Polars unwrap a failed conversion and panic, in
-/// every build, which the worker refuses before it asks.
+/// A `Datetime` out of range for nanoseconds makes Polars unwrap a failed conversion and
+/// panic, in every build, which the worker refuses before it asks.
 #[test]
-fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() {
+fn native_worker_refuses_a_datetime_out_of_range_for_nanoseconds_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-moments");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
@@ -413,7 +414,7 @@ fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() 
         );
     }
 
-    // The moments nanoseconds hold, at both edges, are counted as Polars counts them.
+    // The `Datetime` values nanoseconds hold, at both bounds, are counted as Polars counts them.
     for (probe, parts) in [
         (
             "1677-09-21 00:12:43.145225",
@@ -443,10 +444,10 @@ fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() 
     fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
 }
 
-/// A moment whose year is a number with a fraction, which Polars cuts to a whole number, or a part
-/// that is text, which it casts, panics in nanoseconds as a whole number does.
+/// A `Datetime` whose year is a float, which Polars truncates to an integer, or a component that
+/// is a string, which it casts, panics in nanoseconds as an integer does.
 #[test]
-fn native_worker_refuses_a_nanosecond_moment_of_a_fraction_or_a_text_and_keeps_answering() {
+fn native_worker_refuses_a_nanosecond_datetime_of_a_float_or_a_string_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-fractions");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
@@ -610,8 +611,9 @@ fn native_worker_refuses_a_calendar_range_polars_panics_on_and_keeps_answering()
     fs::remove_dir_all(&spill.0).expect("remove the disposable spill directory after shutdown");
 }
 
-/// A range of moments typed in, made of the parts of each bound, whose bounds are made in a time
-/// zone, or in none, and which is cast to the zone of the range.
+/// A `datetime_range` of literal bounds, built from the components of each bound, whose bounds
+/// are built in a time zone, or in no time zone, and which is cast to the time zone of the
+/// range.
 fn zoned_range(
     bounds: ([i64; 5], [i64; 5]),
     bounds_zone: Option<&str>,
@@ -656,8 +658,8 @@ fn zoned_range(
 }
 
 /// A range of intervals that need the calendar in a zone other than UTC, near the first or the last
-/// moment the calendar reads: Polars steps it in the zone's local time, through the offset, and
-/// computes the step after its last value, which `expect`s a moment the calendar reads.
+/// datetime the calendar represents: Polars steps it in the zone's local time, through the offset,
+/// and computes the step after its last value, which `expect`s a datetime the calendar represents.
 #[test]
 fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_keeps_answering() {
     let spill = SpillRoot::new("panicking-zoned-ranges");
@@ -721,8 +723,8 @@ fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_
         };
         assert!(said.contains("calendar"), "{probe}: {said}");
     }
-    // Ten days from the last moment, a few days from the first, and a range that has no value at the
-    // last day, are counted as Polars counts them.
+    // Ten days from the last datetime, a few days from the first, and a range that has no value at
+    // the last day, are counted as Polars counts them.
     for (probe, asked, count) in [
         (
             "a week before the last day",
@@ -1690,7 +1692,7 @@ fn non_utf8_table_path(
 ) {
     use dageist_engine_contract::wire::{NativePath, WireOperation};
 
-    // Polars validates the path text before filesystem lookup. The local filesystem need not
+    // Polars validates the path string before filesystem lookup. The local filesystem need not
     // permit the native units, but on Windows try the path with actual Parquet data too.
     #[cfg(unix)]
     let (directory, native_path) = {

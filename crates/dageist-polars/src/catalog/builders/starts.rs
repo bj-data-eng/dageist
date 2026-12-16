@@ -1,14 +1,15 @@
-//! Builders of the starts that name the column they give or read one by its place, as Python Polars
-//! 2.2.0 builds them (`functions/lazy.py`, `functions/repeat.py` and `selectors.py` of the release).
+//! Builders of the functions that name the column they give or select one by its index, as Python
+//! Polars 2.2.0 builds them (`functions/lazy.py`, `functions/repeat.py` and `selectors.py` of the
+//! release).
 //!
 //! - `row_index(name)` is `int_range(len(), dtype=<the index dtype>)` under the name it is given;
 //! - `ones(n, dtype)` and `zeros(n, dtype)` are `repeat` of the one or the zero that Python makes
 //!   for the dtype, under the name `ones` or `zeros`; Python has no such value for a dtype that is
-//!   not a whole number, a float, `Boolean`, text, a decimal, or a list or an array of them, and
+//!   not an integer, a float, `Boolean`, `String`, a decimal, or a list or an array of them, and
 //!   refuses it with a `TypeError` before it asks Polars;
 //! - `first()` and `last()` are the selectors of the first and the last column, and given names
 //!   they are `col(*names).first()` and `col(*names).last()`;
-//! - `nth(*indices, strict)` is the selector of the columns at those places, in the order written.
+//! - `nth(*indices, strict)` is the selector of the columns at those indices, in the order written.
 
 use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
@@ -25,9 +26,9 @@ use polars::prelude::{
 /// 32-bit lengths, as the engine's own count of rows is.
 const INDEX: DataType = DataType::UInt32;
 
-/// `polars.row_index`: the place of each row from 0, as the index dtype, under the name given,
-/// `index` where there is none. Python makes `int_range(len(), dtype=<the index dtype>)` of it, which
-/// counts from 0 to the length of the table.
+/// `polars.row_index`: the index of each row from 0, as the index dtype, under the name given,
+/// `index` where there is none. Python makes `int_range(len(), dtype=<the index dtype>)` of it,
+/// which counts from 0 to the length of the table.
 pub(super) fn polars_row_index(arguments: &Arguments) -> Result<Expr, BuildError> {
     let name = arguments
         .string("name")?
@@ -38,9 +39,9 @@ pub(super) fn polars_row_index(arguments: &Arguments) -> Result<Expr, BuildError
 /// What Python's `_one_or_zero_by_dtype` makes of `value` for `dtype`, as the one row that
 /// `Series("literal", [value], dtype)` holds, or `None` where it has no value for the dtype.
 ///
-/// A whole number, a decimal or a float is the number, `Boolean` is whether it is not nothing, text
-/// is its digit, and a list or an array holds the value of its elements, once or as many times as
-/// the array is wide, which is a null where the elements have no value of their own.
+/// An integer, a `Decimal` or a float is the number, `Boolean` is whether it is not zero, `String`
+/// is its digit, and a `List` or an `Array` holds the value of its inner dtype, once or as many
+/// times as the array is wide, which is a null where the inner dtype has no value of its own.
 fn one_or_zero(value: i64, dtype: &DataType) -> PolarsResult<Option<Series>> {
     let name = "literal".into();
     let series = match dtype {
@@ -156,9 +157,9 @@ pub(super) fn polars_last(arguments: &Arguments) -> Result<Expr, BuildError> {
     of_the_table(arguments, -1, Expr::last)
 }
 
-/// `polars.nth`: the columns at the places written, in that order, counted from the end where a
-/// place is below nothing. A place the table does not hold is refused where `strict` is set, and
-/// left out where it is not.
+/// `polars.nth`: the columns at the indices written, in that order, counted from the end where
+/// an index is negative. An index out of bounds is refused where `strict` is set, and left out
+/// where it is not.
 pub(super) fn polars_nth(arguments: &Arguments) -> Result<Expr, BuildError> {
     let indices = match arguments.get("indices") {
         None => Vec::new(),

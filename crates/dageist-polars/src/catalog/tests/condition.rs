@@ -1,5 +1,5 @@
-//! `when`, `then` and `otherwise` built through the catalogue's links, against
-//! Polars' documented `when-then-otherwise` semantics (the examples of
+//! `when`, `then` and `otherwise` built through the catalogue's methods,
+//! against Polars' documented `when-then-otherwise` semantics (the examples of
 //! `polars.when`): the value of the first `then` whose `when` holds, the
 //! `otherwise` value where none does, null where there is no `otherwise`, and
 //! the output name of the first `then`.
@@ -37,7 +37,7 @@ fn conditions(predicates: Vec<Expr>) -> Vec<(&'static str, Argument)> {
     )]
 }
 
-/// Starts a condition with entry `polars.when`.
+/// Begins a condition with entry `polars.when`.
 fn start(given: Vec<(&str, Argument)>) -> Result<Conditional, BuildError> {
     let entry = entry("polars.when").expect("an entry");
     let arguments = Arguments::for_entry(entry, given)?;
@@ -47,7 +47,7 @@ fn start(given: Vec<(&str, Argument)>) -> Result<Conditional, BuildError> {
     }
 }
 
-/// Continues `condition` with the link `id`.
+/// Continues `condition` with the method `id`.
 fn link(
     id: &str,
     condition: Conditional,
@@ -61,7 +61,7 @@ fn link(
     }
 }
 
-/// Ends `condition` with the link `id`.
+/// Ends `condition` with the method `id`.
 fn finish(
     id: &str,
     condition: Conditional,
@@ -82,7 +82,7 @@ fn documented_otherwise() -> Expr {
     finish("Then.otherwise", then, statement(lit(1) + col("bar"))).unwrap()
 }
 
-/// `when(foo > 2).then(1).when(bar > 2).then(4)`: a chain with no `otherwise`.
+/// `when(foo > 2).then(1).when(bar > 2).then(4)`: an expression with no `otherwise`.
 fn documented_chain() -> Conditional {
     let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let then = link("When.then", when, statement(lit(1))).unwrap();
@@ -98,7 +98,7 @@ fn then_chained(id: &str, after: Conditional, given: Vec<(&str, Argument)>) -> C
     link(id, after, given).unwrap()
 }
 
-/// The rows of `expr` on `frame`, as Int64: a literal such as `1` is a loose whole number
+/// The rows of `expr` on `frame`, as Int64: a literal such as `1` is a dynamic integer
 /// that Polars gives the narrowest dtype it fits, as the documentation's `i32` shows.
 fn select(frame: LazyFrame, expr: Expr) -> DataFrame {
     run(frame.select([expr.cast(DataType::Int64).alias("out")]))
@@ -140,7 +140,7 @@ fn the_first_condition_that_holds_picks_its_value() {
 }
 
 #[test]
-fn a_chain_ends_in_otherwise_with_the_documented_values() {
+fn an_expression_ends_in_otherwise_with_the_documented_values() {
     // `when(foo > 2).then(1).when(bar > 2).then(4).otherwise(-1)`: [4, 1, 1].
     let expr = finish(
         "ChainedThen.otherwise",
@@ -169,7 +169,7 @@ fn a_then_without_otherwise_is_an_expression_that_is_null_where_no_condition_hol
         [None, Some(3), Some(4)]
     );
 
-    // Likewise a chain: foo = [1, 3, 4] with 10 above 3, bar = [3, 4, 0] with 20 above 3.
+    // Likewise an expression: foo = [1, 3, 4] with 10 above 3, bar = [3, 4, 0] with 20 above 3.
     let when = start(conditions(vec![col("foo").gt(lit(3))])).unwrap();
     let first = link("When.then", when, statement(lit(10_i64))).unwrap();
     let chained = then_when(first, vec![col("bar").gt(lit(3))]);
@@ -307,13 +307,13 @@ fn a_then_without_a_value_names_the_parameter() {
 }
 
 #[test]
-fn a_link_after_a_state_it_cannot_follow_is_refused_with_the_state_it_needs() {
+fn a_method_after_a_state_it_cannot_follow_is_refused_with_the_state_it_needs() {
     let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let first = link("When.then", when.clone(), statement(lit(1))).unwrap();
     let chained = then_when(first.clone(), vec![col("bar").gt(lit(2))]);
     let second = then_chained("ChainedWhen.then", chained.clone(), statement(lit(4)));
 
-    // Each link, given the other states: what it needs, and what it found.
+    // Each method, given the other states: what it needs, and what it found.
     let needs = [
         ("When.then", "`when`"),
         ("Then.when", "`then`"),
@@ -368,9 +368,9 @@ fn a_link_after_a_state_it_cannot_follow_is_refused_with_the_state_it_needs() {
 }
 
 #[test]
-fn text_for_a_value_is_refused_before_it_is_built() {
-    // A statement is an expression: Python parses text as a column name, which a step writes
-    // as `col`, so text is not an argument of it.
+fn a_string_for_a_value_is_refused_before_it_is_built() {
+    // A statement is an expression: Python parses a string as a column name, which a step
+    // writes as `col`, so a string is not an argument of it.
     let entry = entry("When.then").expect("an entry");
     let error = Arguments::for_entry(entry, [("statement", text("foo"))])
         .err()

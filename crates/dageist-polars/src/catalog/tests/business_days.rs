@@ -50,7 +50,7 @@ fn week(days: [bool; 7]) -> Argument {
     many(days.into_iter().map(flag).collect())
 }
 
-/// The days of the column `out` as whole numbers since 1970, a null being `None`.
+/// The days of the column `out` as integers since the Unix epoch, a null being `None`.
 fn days_of(frame: &DataFrame) -> Vec<Option<i32>> {
     frame
         .column("out")
@@ -133,7 +133,7 @@ fn the_week_mask_names_the_days_that_count_monday_first() {
 }
 
 #[test]
-fn a_start_that_is_no_business_day_rolls_to_the_next_or_the_previous_one_before_it_is_moved() {
+fn a_start_date_that_is_no_business_day_rolls_to_the_next_or_the_previous_one_before_it_is_moved() {
     // Friday 1 -> Monday 4; Saturday 2 rolls to Monday 4, and moves to Tuesday 5, or rolls back
     // to Friday 1 and moves to Monday 4; Monday 4 -> Tuesday 5; Friday 8 -> Monday 11.
     let forward = one().with("roll", choice("forward"));
@@ -224,7 +224,7 @@ fn the_holidays_and_the_week_mask_are_passed_over_when_days_are_moved() {
 }
 
 #[test]
-fn a_start_that_is_no_business_day_is_refused_where_the_rows_run_when_it_is_not_rolled() {
+fn a_start_date_that_is_no_business_day_is_refused_at_execution_when_it_is_not_rolled() {
     let built = method("Expr.dt.add_business_days", col("d"), &one()).expect("the call builds");
     crate::startup::ensure();
     let refused = table()
@@ -244,7 +244,7 @@ fn the_business_days_between_two_dates_count_from_the_start_up_to_the_end() {
         .with("start", expression_arg(col("d")))
         .with("end", expression_arg(col("e")));
     // Friday 1 to Friday 8 is five days; Saturday 2 to Friday 8 four; Monday 4 to Friday 1 is the
-    // days back, one; Friday 8 to Monday 11 one; a null start is null.
+    // days back, one; Friday 8 to Monday 11 one; a null start date is null.
     assert_eq!(counted(&both), [Some(5), Some(4), Some(-1), Some(1), None]);
     let holiday = both.clone().with("holidays", holidays(&[TUESDAY_5]));
     assert_eq!(
@@ -278,7 +278,7 @@ fn the_business_day_calls_give_the_dtypes_polars_plans() {
 }
 
 #[test]
-fn a_week_mask_that_is_not_seven_flags_is_refused_in_python_s_words() {
+fn a_week_mask_that_is_not_seven_booleans_is_refused_in_python_s_words() {
     for length in [0, 1, 6, 8] {
         let mask = many(vec![flag(true); length]);
         let given = Arguments::new().with("week_mask", mask);

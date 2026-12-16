@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::{BuildError, Dtype, EngineError, FirstValues, Place, Refusal, StepId};
 
-/// What an expression has, up to one of its links.
+/// What an expression has, up to one of its methods.
 #[derive(Debug, Clone)]
 pub enum Resolution {
     /// A single column of this dtype.
@@ -15,14 +15,14 @@ pub enum Resolution {
     Several(Vec<Dtype>),
     /// A condition that still lacks its `then`, which has no dtype yet.
     Unfinished,
-    /// An expression that starts from `element`, whose dtype is that of what
+    /// An expression that begins with `element`, whose dtype is that of what
     /// the context that evaluates it supplies.
     NoContext,
     /// Polars refuses the expression up to here, with this reason.
     Refused(Arc<EngineError>),
 }
 
-/// The dtype of an expression at the start and after each of its links.
+/// The dtype of what an expression begins with, and of the expression after each of its methods.
 #[derive(Debug, Clone)]
 pub struct ExpressionDtypes {
     place: Place,
@@ -31,7 +31,8 @@ pub struct ExpressionDtypes {
 }
 
 impl ExpressionDtypes {
-    /// Records a resolved start and the resolutions of its links at one place.
+    /// Records what the expression begins with, resolved, and the resolutions of its methods at one
+    /// location.
     #[must_use]
     pub const fn new(place: Place, start: Resolution, links: Vec<Resolution>) -> Self {
         Self {
@@ -48,13 +49,13 @@ impl ExpressionDtypes {
         &self.place
     }
 
-    /// What the start alone has.
+    /// What the call the expression begins with has, alone.
     #[must_use]
     pub const fn start(&self) -> &Resolution {
         &self.start
     }
 
-    /// What the expression has after each link, in order.
+    /// What the expression has after each method, in order.
     #[must_use]
     pub fn links(&self) -> &[Resolution] {
         &self.links
@@ -66,7 +67,7 @@ impl ExpressionDtypes {
 pub enum RunCause {
     /// The step names a table that is not connected.
     UnknownTable(String),
-    /// An expression starts from an input that is not a connected value or
+    /// An expression begins with an input that is not a connected value or
     /// list.
     UnknownInput(String),
     /// The catalogue could not build the call: an argument is missing, or
@@ -77,7 +78,7 @@ pub enum RunCause {
     /// record Polars refusing. Polars was not asked: a step the walk refuses is not run. Polars
     /// decides what the tables cannot judge, as it builds.
     NotAllowed(Refusal),
-    /// The engine rejected the step when it planned the step's schema.
+    /// The engine rejected the step when it resolved the step's schema.
     Planning(Arc<EngineError>),
 }
 
@@ -114,7 +115,7 @@ pub struct StepRefusal {
 }
 
 impl StepRefusal {
-    /// Records a refusal at the place where it was observed.
+    /// Records a refusal at the location where it was observed.
     #[must_use]
     pub fn new(place: Place, cause: RunCause) -> Self {
         Self {
@@ -124,7 +125,7 @@ impl StepRefusal {
     }
 
     /// Where the refusal is: the step, then the way to the argument or the
-    /// link of an expression.
+    /// method of an expression.
     #[must_use]
     pub const fn place(&self) -> &Place {
         &self.place
@@ -212,14 +213,14 @@ impl ColumnValues {
         &self.name
     }
 
-    /// Its first values, as text.
+    /// Its first values, as strings.
     #[must_use]
     pub const fn values(&self) -> &FirstValues {
         &self.values
     }
 }
 
-/// The rows a step received and kept when it ran on the working window.
+/// The rows a step received and kept when it was executed on the working window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Counted {
     received: usize,
@@ -258,19 +259,19 @@ impl Counted {
     }
 }
 
-/// What running a step on the rows of the working window came to.
+/// What executing a step on the rows of the working window came to.
 #[derive(Debug, Clone)]
 pub enum StepRows {
-    /// The step was not run on rows: the run read no data, or a step before it
+    /// The step was not executed on rows: the execution read no data, or a step before it
     /// was refused or incomplete, or the step was itself refused or incomplete.
     NotCounted,
-    /// Polars accepts the step, and it was not run on the rows because the step `failed` before
+    /// Polars accepts the step, which was not executed on the rows because the step `failed` before
     /// it, which Polars accepted and could not collect on them, as [`StepRows::Failed`] says.
     NotReached {
         /// The first step that failed on the rows.
         failed: StepId,
     },
-    /// The step ran on the rows.
+    /// The step was executed on the rows.
     Counted(Counted),
     /// Polars accepted the step, and could not collect its rows.
     Failed(Arc<EngineError>),

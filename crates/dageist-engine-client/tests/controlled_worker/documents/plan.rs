@@ -1,4 +1,4 @@
-//! Plans through borrowed gates, their terminals, held gates and cooperative stops.
+//! Documents in `Plan` mode: borrowed gates, terminals, held gates and cooperative stops.
 
 use std::cell::Cell;
 use std::rc::Rc;

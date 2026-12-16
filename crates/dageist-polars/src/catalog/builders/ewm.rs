@@ -31,8 +31,9 @@ fn alpha(arguments: &Arguments) -> Result<f64, BuildError> {
     alpha_of(&given).map_err(|said| backend_error(PolarsError::InvalidOperation(said.into())))
 }
 
-/// The options Python's binding is given: the smoothing factor and the flags and the least number
-/// of values it reads, where a method that does not take `adjust` or `bias` has the options' own.
+/// The options Python's binding is given: the smoothing factor, the Booleans and the minimum
+/// number of values it reads, where a method that does not take `adjust` or `bias` has the
+/// options' own.
 fn options(
     arguments: &Arguments,
     takes_adjust: bool,
@@ -61,9 +62,9 @@ fn options(
     })
 }
 
-/// The half-life of a method of a key, which Python reads where it is built, and Polars adds the
-/// amounts of up unchecked, so a text whose amounts it cannot hold is refused here, in the words the
-/// editor refuses it in.
+/// The half-life of a method of a key, which Python parses where it is built, and Polars adds the
+/// amounts of up unchecked, so a string whose amounts it cannot hold is refused here, in the words
+/// the editor refuses it in.
 fn half_life(arguments: &Arguments) -> Result<Duration, BuildError> {
     let text = arguments.duration("half_life")?;
     if !fits_polars(&text) {

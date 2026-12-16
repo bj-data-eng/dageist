@@ -1,10 +1,10 @@
-//! A condition under construction: `when`, `then` and the links that follow.
+//! A condition under construction: `when`, `then` and the methods that follow.
 //!
 //! Python writes `when(...).then(...).when(...).then(...).otherwise(...)`, and
 //! each call gives an object that only the next valid call can follow:
 //! `When`, `Then`, `ChainedWhen` and `ChainedThen`. A saved step holds one
-//! link at a time, so the links are held as one value whose state the next
-//! link checks, instead of a type for each state.
+//! method at a time, so the methods are held as one value whose state the
+//! next method checks, instead of a type for each state.
 
 use dageist_catalog::call::ConditionStage;
 use polars::prelude::{ChainedThen, ChainedWhen, Expr, NULL, Then, When, lit};
@@ -48,7 +48,7 @@ impl Conditional {
         }
     }
 
-    /// The error for a link that needs the state `expected` before it.
+    /// The error for a method that needs the state `expected` before it.
     pub(super) const fn out_of_order(&self, expected: &'static str) -> BuildError {
         BuildError::OutOfOrder {
             expected: std::borrow::Cow::Borrowed(expected),

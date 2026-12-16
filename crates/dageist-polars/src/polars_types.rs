@@ -257,7 +257,7 @@ mod tests {
     }
 
     #[test]
-    fn primitive_dtypes_keep_their_width_and_kind() {
+    fn primitive_dtypes_map_to_the_neutral_dtype_of_their_width() {
         for (native, neutral) in [
             (DataType::Int8, Dtype::Int8),
             (DataType::Int16, Dtype::Int16),

@@ -1,15 +1,16 @@
-//! Whether a text is a duration string, which Polars says.
+//! Whether a string is a duration string, which Polars says.
 //!
-//! A duration string is whole amounts of units one after another, such as `1mo` or `2d12h`, which
-//! the methods that move, cut and round a moment read. The catalogue does not parse one itself: it
-//! asks Polars, by running the method the duration is given to on one moment, which refuses a text
-//! that is no duration, one it reads and the method cannot use, as a negative one to cut by, and
-//! says why. A text whose amounts cannot be held is refused before Polars is asked, for Polars adds
-//! them up unchecked and a build with overflow checks panics where one without wraps around. So is
-//! a round by a length of nothing in the unit of the moment, which Polars divides by and panics on
-//! in every build. Both are values the text decides and no chain: the worker answers a panic of
-//! Polars as the failure "Polars panicked" and is replaced, with every handle it held gone stale,
-//! and the refusal is kept so that it names the length and no worker is replaced for it.
+//! A duration string is integer amounts of units one after another, such as `1mo` or `2d12h`, which
+//! the methods that offset, truncate and round a `Datetime` parse. The catalogue does not parse one
+//! itself: it asks Polars, by executing the method the duration is given to on one `Datetime`,
+//! which refuses a string that is not a duration string, one it parses and the method cannot use,
+//! as a negative one to truncate by, and says why. A string whose amounts cannot be held is refused
+//! before Polars is asked, for Polars adds them up unchecked and a build with overflow checks
+//! panics where one without wraps around. So is a round by a duration of zero in the time unit of
+//! the `Datetime`, which Polars divides by and panics on in every build. Both are values the string
+//! decides and not the expression: the worker answers a panic of Polars as the failure "Polars
+//! panicked" and is replaced, with every handle it held gone stale, and the refusal is kept so that
+//! it names the duration and no worker is replaced for it.
 
 use dageist_engine_contract::polars::{DurationError, DurationUse};
 use polars::prelude::{
@@ -17,31 +18,32 @@ use polars::prelude::{
     col, df, lit,
 };
 
-/// The dtype of a key that a window counts rows of, which Polars reads a window written in `i` of:
-/// the whole numbers of 32 and 64 bits, all of which it reads as a number of 64 bits.
+/// The dtype of a key that a window counts rows of, which Polars parses a window written in `i`
+/// of: the integers of 32 and 64 bits, all of which it reads as an `i64`.
 #[must_use]
 pub const fn counted_key() -> DataType {
     DataType::Int64
 }
 
-/// The moment a duration is asked of when it is not known what it is given to: a `Datetime` held in
-/// the finest unit, which refuses of a duration no more than one held in a coarser unit does, for a
-/// length of nanoseconds is none to a moment held in microseconds.
+/// The `Datetime` a duration is asked of when it is not known what it is given to: a `Datetime` in
+/// the finest time unit, which refuses of a duration no more than one in a coarser time unit does,
+/// for a duration of nanoseconds is zero to a `Datetime` in microseconds.
 #[must_use]
 pub const fn any_moment() -> DataType {
     DataType::Datetime(TimeUnit::Nanoseconds, None)
 }
 
-/// Whether Polars reads `text` as a duration for the method `using` on a moment of the dtype
-/// `on`, in a length it can hold: what it refuses depends on the dtype, as a `Date` cannot be cut
-/// by a length of days and hours together.
+/// Whether Polars parses `text` as a duration for the method `using` on a temporal value of the
+/// dtype `on`, in a duration it can hold: what it refuses depends on the dtype, as a `Date`
+/// cannot be truncated by a duration of days and hours together.
 ///
 /// # Errors
 ///
-/// Polars' own reason, where the method refuses the text, or that it is too large to hold.
+/// Polars' own reason, where the method refuses the string, or that it is too large to hold.
 pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(), DurationError> {
-    // A window follows a key that is a whole number or a date or a moment, and no other dtype: the
-    // tables refuse every other key, and what is asked of one of them is no matter of its length.
+    // A window follows a key that is an integer, a `Date` or a `Datetime`, and no other dtype: the
+    // tables refuse every other key, and what is asked of one of them has no bearing on its
+    // length.
     if using.follows_a_key()
         && !matches!(
             on,
@@ -65,10 +67,11 @@ pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(
 pub(crate) const TOO_LARGE: &str =
     "Polars holds a `Duration` of at most `2^63 - 1` nanoseconds; write a shorter duration string";
 
-/// The unit of the moment, where Polars' round of it by `text` divides by the length in that unit
-/// and the length is none. A moment with no time zone, or in UTC, is rounded by integer arithmetic
-/// where the length has no months and no weeks, and a length of less than one of its units, or of
-/// nothing, is zero to it, whatever the amounts: `round` is the only method that divides by it.
+/// The time unit of the `Datetime`, where Polars' round of it by `text` divides by the duration in
+/// that time unit and the duration is zero. A `Datetime` with no time zone, or in UTC, is rounded
+/// by integer arithmetic where the duration has no months and no weeks, and a duration of less
+/// than one of its units, or of zero, is zero to it, whatever the amounts: `round` is the only
+/// method that divides by it.
 fn rounding_by_nothing(text: &str, using: DurationUse, on: &DataType) -> Option<&'static str> {
     let DataType::Datetime(unit, zone) = on else {
         return None;
@@ -76,7 +79,7 @@ fn rounding_by_nothing(text: &str, using: DurationUse, on: &DataType) -> Option<
     if using != DurationUse::Round || zone.as_ref().is_some_and(|zone| *zone != TimeZone::UTC) {
         return None;
     }
-    // What Polars cannot read, or refuses of a negative length, it says itself.
+    // What Polars cannot parse, or refuses of a negative duration, it says itself.
     let length = Duration::try_parse(text).ok()?;
     let by_integers = !length.negative() && length.months() == 0 && length.weeks() == 0;
     let word = match unit {
@@ -88,8 +91,8 @@ fn rounding_by_nothing(text: &str, using: DurationUse, on: &DataType) -> Option<
         .then_some(word)
 }
 
-/// What Polars says when `using` is run on one moment with the duration `text`, up to its first
-/// blank line, which is where it starts to say which expression it was.
+/// What Polars says when `using` is executed on one `Datetime` with the duration `text`, up to
+/// its first blank line, which is where it starts to say which expression it was.
 fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), String> {
     crate::startup::ensure();
     let moment = col("t");
@@ -97,7 +100,7 @@ fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), Strin
         DurationUse::Offset => moment.dt().offset_by(lit(text)),
         DurationUse::Cut => moment.dt().truncate(lit(text)),
         DurationUse::Round => moment.dt().round(lit(text)),
-        // The key is the moment, and the value the window follows is one number beside it.
+        // The key is the `Datetime`, and the value the window follows is one integer beside it.
         DurationUse::Window => {
             let options = RollingOptionsDynamicWindow {
                 window_size: Duration::try_parse(text).map_err(|error| error.to_string())?,
@@ -107,7 +110,7 @@ fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), Strin
             };
             col("v").rolling_sum_by(moment, options)
         }
-        // The key is the moment, and the value is one number beside it.
+        // The key is the `Datetime`, and the value is one integer beside it.
         DurationUse::HalfLife => col("v").ewm_mean_by(
             moment,
             Duration::try_parse(text).map_err(|error| error.to_string())?,
@@ -126,7 +129,7 @@ fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), Strin
         })
 }
 
-/// The lengths of time Polars converts the parts of a duration with, in nanoseconds.
+/// The durations Polars converts the components of a duration with, in nanoseconds.
 mod span {
     pub(super) const MICROSECOND: i64 = 1_000;
     pub(super) const MILLISECOND: i64 = 1_000 * MICROSECOND;
@@ -144,8 +147,8 @@ mod span {
     pub(super) const WEEK_AT_MOST: i64 = 6 * DAY + DAY_AT_MOST;
 }
 
-/// What each unit of a duration string counts, which is one of the parts Polars holds a
-/// duration as: months, weeks, days and nanoseconds.
+/// What each unit of a duration string counts, which is one of the components Polars
+/// holds a duration as: months, weeks, days and nanoseconds.
 enum Count {
     Nanoseconds(i64),
     Days,
@@ -172,7 +175,7 @@ fn count_of(unit: &[u8]) -> Option<Count> {
     })
 }
 
-/// The parts of a duration, each an `i64` that holds what the string adds up to.
+/// The components of a duration, each an `i64` that holds what the string adds up to.
 #[derive(Default)]
 struct Parts {
     months: i64,
@@ -182,7 +185,7 @@ struct Parts {
 }
 
 impl Parts {
-    /// Adds `amount` of `count`, or `None` where a part overflows.
+    /// Adds `amount` of `count`, or `None` where a component overflows.
     fn add(&mut self, amount: i64, count: &Count) -> Option<()> {
         match count {
             Count::Nanoseconds(per) => {
@@ -197,8 +200,8 @@ impl Parts {
         Some(())
     }
 
-    /// The nanoseconds the parts come to where a month, a week and a day are as long as given,
-    /// or `None` where they do not fit an `i64`.
+    /// The nanoseconds the components come to where a month, a week and a day are as long as
+    /// given, or `None` where they do not fit an `i64`.
     fn nanoseconds_with(&self, month: i64, week: i64, day: i64) -> Option<i64> {
         self.months
             .checked_mul(month)?
@@ -207,9 +210,10 @@ impl Parts {
             .checked_add(self.nanoseconds)
     }
 
-    /// Whether the duration is one Polars holds: its length, where it adds the parts up with a
-    /// month of 28 days, and the longest it may be, where a month is 31 days and an hour, a week
-    /// 6 days and a day, and a day 25 hours and a nanosecond, each fit an `i64` of nanoseconds.
+    /// Whether the duration is one Polars holds: its length, where it adds the components up
+    /// with a month of 28 days, and the longest it may be, where a month is 31 days and an hour,
+    /// a week 6 days and a day, and a day 25 hours and a nanosecond, each fit an `i64` of
+    /// nanoseconds.
     fn fit(&self) -> bool {
         self.nanoseconds_with(span::MONTH, span::WEEK, span::DAY)
             .is_some()
@@ -225,7 +229,7 @@ impl Parts {
 /// duration is used, in its length (`duration_ns`) and in the longest it may be
 /// (`nte_duration_ns`), as a window, a half-life, a literal and a join's tolerance do. This is
 /// checked here, the same in every build, and only to find an amount that is too large: what is
-/// no duration for another reason is Polars' to refuse.
+/// not a duration string for another reason is Polars' to refuse.
 pub(crate) fn fits_polars(text: &str) -> bool {
     let bytes = text.as_bytes();
     let mut at = usize::from(matches!(bytes.first(), Some(b'-' | b'+')));

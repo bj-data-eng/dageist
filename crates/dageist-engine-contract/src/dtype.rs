@@ -12,12 +12,12 @@ use crate::timezone::{ResolvedTimeZone, TimeZonePolicy, resolve_time_zone};
 use std::fmt;
 
 /// How many `List` a dtype may nest, as in `List(List(Int64))`, which is two.
-/// A text with more is no dtype of the document.
+/// A string with more is no dtype of the document.
 const MAX_LIST_NESTING: usize = 32;
 
 /// A Polars dtype the document can hold.
 ///
-/// Every value reads back, from its text, as itself: the dtype is one of those
+/// Every value reads back, from its spelling, as itself: the dtype is one of those
 /// above, and a time zone is written as Polars spells it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DocumentDtype {
@@ -28,7 +28,7 @@ pub struct DocumentDtype {
 /// Why a dtype was refused.
 #[derive(Debug)]
 pub enum DtypeError {
-    /// The text names no dtype of the document.
+    /// The string names no dtype of the document.
     Unknown(String),
     /// Polars does not know the time zone.
     TimeZone {
@@ -128,7 +128,7 @@ impl DocumentDtype {
     ///
     /// # Errors
     ///
-    /// When the text is no dtype of the document, or names a time zone that is
+    /// When the string is no dtype of the document, or names a time zone that is
     /// refused under `policy` or is not spelled as Polars spells it.
     pub fn parse(written: &str, policy: TimeZonePolicy) -> Result<Self, DtypeError> {
         parse(written, 0, policy)
@@ -150,7 +150,7 @@ impl DocumentDtype {
 
 impl fmt::Display for DocumentDtype {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // `new` and `parse` only make dtypes that have text.
+        // `new` and `parse` only make dtypes that have a spelling.
         formatter.write_str(&text(&self.dtype, 0).unwrap_or_default())
     }
 }
@@ -194,7 +194,7 @@ fn simple_name(dtype: &Dtype) -> Option<&'static str> {
         .map(|(name, _)| *name)
 }
 
-/// The text of `dtype`, if the document can hold it. `lists` is how many
+/// The spelling of `dtype`, if the document can hold it. `lists` is how many
 /// `List` are open around it.
 fn text(dtype: &Dtype, lists: usize) -> Option<String> {
     if let Some(name) = simple_name(dtype) {

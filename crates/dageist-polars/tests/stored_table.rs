@@ -75,8 +75,8 @@ fn read_ipc(block: Block) -> DataFrame {
         .expect("the bytes are an Arrow IPC stream")
 }
 
-/// `frame` as the blocks carry it: every cell written by Polars as text, a
-/// null as no text.
+/// `frame` as the blocks carry it: every cell written by Polars as a
+/// string, a null as a missing cell.
 fn as_text(frame: &DataFrame) -> DataFrame {
     let columns = frame
         .columns()
@@ -142,7 +142,7 @@ fn block_with_no_columns_named_holds_every_column() {
 }
 
 #[test]
-fn block_past_the_end_holds_only_the_rows_that_exist() {
+fn block_out_of_bounds_holds_only_the_rows_that_exist() {
     let sample = StoredSample::generate("end");
     let table = ParquetTable::open(&sample.path).expect("the table opens");
     let columns = ["document_id".to_owned()];

@@ -95,7 +95,7 @@ pub enum TemporalConstant {
         /// The authored choice for ambiguous times, when supplied.
         ambiguous: Option<RangeAmbiguity>,
     },
-    /// A time-of-day constructor.
+    /// A time constructor.
     Time(TimeParts),
 }
 
@@ -117,7 +117,7 @@ pub struct TemporalRange {
 /// The authored information needed to count a range or a repeat.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RangeRequest {
-    /// A range of whole numbers.
+    /// A range of integers.
     Integer {
         /// The authored start or the only bound.
         start: RangeBound<i64>,
@@ -138,7 +138,7 @@ pub enum RangeRequest {
         /// The number of repeats.
         count: RangeBound<i64>,
     },
-    /// A range of calendar dates.
+    /// A range of dates.
     Date(TemporalRange),
     /// A range of datetimes.
     Datetime {
@@ -149,7 +149,7 @@ pub enum RangeRequest {
         /// The authored zone spelling, when supplied.
         time_zone: Option<String>,
     },
-    /// A range of times of day.
+    /// A range of times.
     Time(TemporalRange),
 }
 
@@ -176,7 +176,7 @@ pub enum RangeEndpoint {
 pub enum RangeError {
     /// An integer range has a zero step.
     ZeroStep,
-    /// The chosen dtype does not hold whole numbers.
+    /// The chosen dtype is not an integer dtype.
     IntegerDtype(Dtype),
     /// A constant bound does not fit the range's dtype.
     BoundOutsideDtype {
@@ -201,7 +201,7 @@ pub enum RangeError {
     NonPositiveInterval,
     /// A date interval contains less than a full day.
     DateInterval(String),
-    /// A clock range uses a calendar unit.
+    /// A time range uses a calendar unit.
     TimeIntervalUnit(&'static str),
     /// The interval would round down to zero at the requested precision.
     IntervalBelowUnit {
@@ -210,8 +210,8 @@ pub enum RangeError {
         /// The unit the interval is counted in.
         unit: TimeUnit,
     },
-    /// A moment made in nanoseconds that nanoseconds do not hold, or of a part that the rows
-    /// decide, which Polars unwraps the conversion of and panics on.
+    /// A `Datetime` built with time unit `ns` that is out of range for it, or with a
+    /// component that is not a literal: Polars unwraps its conversion and panics on it.
     NanosecondMoment(String),
     /// The diagnostic from the native dtype conversion or range probe.
     Polars(String),

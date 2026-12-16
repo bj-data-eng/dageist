@@ -55,8 +55,8 @@ fn read_ipc(block: Block) -> DataFrame {
         .expect("the bytes are an Arrow IPC stream")
 }
 
-/// `frame` as the blocks carry it: every cell written by Polars as text, a
-/// null as no text.
+/// `frame` as the blocks carry it: every cell written by Polars as a
+/// string, a null as a missing cell.
 fn as_text(frame: &DataFrame) -> DataFrame {
     let columns = frame
         .columns()
@@ -201,7 +201,7 @@ fn block_matches_the_same_rows_of_the_whole() {
 }
 
 #[test]
-fn block_past_the_end_is_empty() {
+fn block_out_of_bounds_is_empty() {
     let sample = SampleDirectory::generate("end");
     let table = Table::load_keys(&sample.path, "document_id", 5).expect("the table loads");
 

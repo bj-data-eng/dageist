@@ -8,8 +8,8 @@ use polars::lazy::dsl::{
 };
 use polars::prelude::{Expr, PolarsResult};
 
-/// The expressions of a call that takes them as Python's `*exprs`: none is refused as Polars
-/// refuses it, whatever the values.
+/// The expressions of a call that takes them as Python's `*exprs`: a call given none is
+/// refused as Polars refuses it, whatever the values.
 fn starred(arguments: &Arguments) -> Result<Vec<Expr>, BuildError> {
     let exprs = arguments.expressions("exprs")?;
     if exprs.is_empty() {
@@ -61,8 +61,8 @@ pub(super) fn polars_mean_horizontal(arguments: &Arguments) -> Result<Expr, Buil
     combined(arguments, |exprs| mean_horizontal(exprs, ignore_nulls))
 }
 
-/// The cumulative sum of the values of each row, as a struct with a field for each expression,
-/// named as the expression is, which Python names `cum_sum`.
+/// The cumulative sum of the values of each row, as a `Struct` with a field for each
+/// expression, named as the expression is, which Python names `cum_sum`.
 pub(super) fn polars_cum_sum_horizontal(arguments: &Arguments) -> Result<Expr, BuildError> {
     combined(arguments, cum_sum_horizontal).map(|expr| expr.alias("cum_sum"))
 }

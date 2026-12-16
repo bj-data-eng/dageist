@@ -129,7 +129,7 @@ pub trait InputReads {
         column: &str,
     ) -> Result<ConnectedColumn, QueryError<InputError>>;
 
-    /// Reads the text of a parameter as a value of the specified dtype.
+    /// Reads a parameter's string as a value of the specified dtype.
     fn read_parameter(
         &self,
         request: &RequestContext,
@@ -181,7 +181,7 @@ pub trait StoredTables {
         table: TableRef<'_>,
     ) -> OperationResult<TableMetadata>;
 
-    /// Reads a row range and the selected columns as an Arrow IPC block of text.
+    /// Reads a row range and the selected columns as an Arrow IPC block of strings.
     fn block(
         &self,
         request: &RequestContext,

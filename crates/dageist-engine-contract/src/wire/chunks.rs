@@ -11,7 +11,7 @@ const PREFIX_LEN: usize = 28;
 /// The most bytes of Arrow data one block may carry.
 ///
 /// A block is what is near the screen, so its rows are limited too, but the bytes of a row
-/// depend on the table's width and on its text. A worker refuses a block of more bytes, and a
+/// depend on the table's width and on its strings. A worker refuses a block of more bytes, and a
 /// client refuses an announcement of more, before it reads the body.
 pub const MAX_BLOCK_BYTES: u64 = 256 * 1024 * 1024;
 

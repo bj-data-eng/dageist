@@ -70,7 +70,7 @@ pub(super) fn cum_prod(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
     Ok(expr.cum_prod(arguments.flag("reverse", false)?))
 }
 
-/// The delta degrees of freedom, which Python's binding takes as an unsigned 8-bit number.
+/// The delta degrees of freedom, which Python's binding takes as a `UInt8`.
 pub(in crate::catalog) fn ddof(arguments: &Arguments) -> Result<u8, BuildError> {
     match arguments.get("ddof") {
         None => Ok(1),

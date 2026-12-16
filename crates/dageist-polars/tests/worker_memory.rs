@@ -50,7 +50,7 @@ impl Drop for Folder {
     }
 }
 
-/// A source of `columns` columns of `rows` whole numbers, written to `path`.
+/// A source of `columns` columns of `rows` integers, written to `path`.
 fn write_source(path: &Path, rows: usize, columns: usize) {
     let values: Vec<i64> = (0..rows as i64).collect();
     let series = (0..columns).map(|index| {

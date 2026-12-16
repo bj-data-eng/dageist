@@ -14,13 +14,13 @@ use dageist_catalog::Parameter;
 
 use super::timezone::check_time_zone;
 
-/// What the text of a pattern stands for: a regular expression, or, where a flag such as `literal`
-/// says so, plain text that matches itself.
+/// What the string of a pattern stands for: a regular expression, or, where a Boolean such as
+/// `literal` says so, a literal string that matches itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PatternMeans {
     /// A regular expression, which must be one Polars can compile.
     RegularExpression,
-    /// Plain text, which is never refused.
+    /// A literal string, which is never refused.
     PlainText,
 }
 
@@ -34,13 +34,13 @@ pub enum Argument {
     Columns(Vec<String>),
     /// The name of a field of a struct.
     Field(String),
-    /// A whole number typed in.
+    /// An integer literal.
     Integer(i64),
-    /// A floating-point number typed in.
+    /// A float literal.
     Float(f64),
-    /// Text typed in.
+    /// A string literal.
     String(String),
-    /// True, false, or unset, which leaves the choice to Polars.
+    /// `true`, `false`, or unset, which leaves the choice to Polars.
     Flag(Option<bool>),
     /// One word of a closed set.
     Choice(String),
@@ -48,9 +48,9 @@ pub enum Argument {
     Dtype(DataType),
     /// A Polars duration string.
     Duration(String),
-    /// A regular expression, as typed: whether it is one is asked when the entry is built.
+    /// A regular expression, as written: whether it is one is asked when the entry is built.
     Pattern(String),
-    /// A time zone as typed, or none: whether it is one is asked when the entry is built.
+    /// A time zone as written, or `None`: whether it is one is asked when the entry is built.
     TimeZone(Option<String>),
     /// A frame from the graph.
     Table(LazyFrame),
@@ -90,9 +90,9 @@ impl ArgumentValue for Argument {
 #[derive(Clone, Default)]
 pub struct Arguments {
     given: BTreeMap<&'static str, Argument>,
-    /// The Python scalar each expression of a parameter is, where the document wrote it as a number or
-    /// a flag with no dtype: Python reads it as that scalar, where a literal given a dtype is an
-    /// expression, which a built expression cannot tell.
+    /// The Python scalar each expression of a parameter is, where the document wrote it as a
+    /// numeric or a Boolean literal without an explicit dtype: Python reads it as that scalar,
+    /// where a literal given a dtype is an expression, which a built expression cannot tell.
     bare: BTreeMap<String, Vec<Option<dageist_catalog::fill::Scalar>>>,
     #[cfg(test)]
     declared: Option<(super::EntryId, &'static [Parameter])>,
@@ -145,8 +145,9 @@ impl Arguments {
         self
     }
 
-    /// These arguments, told that each expression of `parameter`, in order, was written as the Python
-    /// scalar given for it, where it was a number or a flag with no dtype.
+    /// These arguments, told that each expression of `parameter`, in order, was written as the
+    /// Python scalar given for it, where it was a numeric or a Boolean literal without an explicit
+    /// dtype.
     #[must_use]
     pub fn with_bare(
         mut self,
@@ -159,7 +160,8 @@ impl Arguments {
     }
 
     /// These arguments, told what Python reads each expression of `call` as, where the document
-    /// wrote it as a number or a flag with no dtype, which a built expression cannot say.
+    /// wrote it as a numeric or a Boolean literal without an explicit dtype, which a built
+    /// expression cannot say.
     #[must_use]
     pub fn reading_bare_of(mut self, call: &dageist_engine_contract::Call) -> Self {
         use dageist_engine_contract::Value;
@@ -187,7 +189,7 @@ impl Arguments {
     }
 
     /// The Python scalar that the one expression of `parameter` was written as, where it was a
-    /// number or a flag with no dtype.
+    /// numeric or a Boolean literal without an explicit dtype.
     #[must_use]
     pub fn bare(&self, parameter: &str) -> Option<dageist_catalog::fill::Scalar> {
         self.bare_items(parameter).first().copied().flatten()
@@ -242,7 +244,7 @@ impl Arguments {
     ///
     /// # Errors
     ///
-    /// When none was given, or another kind of argument was.
+    /// When no argument was given, or another kind of argument was.
     pub fn required_expression(&self, parameter: &'static str) -> Result<Expr, BuildError> {
         self.expression(parameter)?.ok_or(BuildError::Missing {
             parameter: parameter.into(),
@@ -319,7 +321,7 @@ impl Arguments {
         }
     }
 
-    /// The texts given for `parameter`, a list of them in order, or none where it was not given.
+    /// The strings given for `parameter`, a list of them in order, or `None` if it was not given.
     ///
     /// # Errors
     ///
@@ -339,7 +341,7 @@ impl Arguments {
         }
     }
 
-    /// The flag given for `parameter`, or `default` when it was not given.
+    /// The Boolean given for `parameter`, or `default` when it was not given.
     ///
     /// # Errors
     ///
@@ -352,7 +354,7 @@ impl Arguments {
         }
     }
 
-    /// The text given for `parameter`, if any.
+    /// The string given for `parameter`, if any.
     ///
     /// # Errors
     ///
@@ -369,7 +371,7 @@ impl Arguments {
     ///
     /// # Errors
     ///
-    /// When none was given, or another kind of argument was.
+    /// When no argument was given, or another kind of argument was.
     pub fn duration(&self, parameter: &'static str) -> Result<String, BuildError> {
         match self.get(parameter) {
             None => Err(BuildError::Missing {
@@ -384,14 +386,14 @@ impl Arguments {
         }
     }
 
-    /// The pattern given for the required `parameter`, as it was typed. Where it `means` plain text
-    /// the text is no regular expression and is given as it is; otherwise Polars is asked whether
-    /// it is one, which is the reason it is refused with where it is not.
+    /// The pattern given for the required `parameter`, as it was written. Where it `means` a
+    /// literal string the string is no regular expression and is given as it is; otherwise Polars
+    /// is asked whether it is one, which is the reason it is refused with where it is not.
     ///
     /// # Errors
     ///
-    /// When none was given, another kind of argument was, or the text is a pattern that Polars
-    /// cannot compile.
+    /// When no argument was given, another kind of argument was, or the string is a pattern
+    /// that Polars cannot compile.
     pub fn pattern(
         &self,
         parameter: &'static str,
@@ -418,13 +420,13 @@ impl Arguments {
         }
     }
 
-    /// The time zone given for the required `parameter`, as Polars reads it: the zone, or none for a
-    /// parameter that takes none and was given none.
+    /// The time zone given for the required `parameter`, as Polars parses it: the zone, or `None`
+    /// for a parameter that takes `None` and was given `None`.
     ///
     /// # Errors
     ///
-    /// When none was given, another kind of argument was, the text is no time zone, or none was
-    /// given to a parameter that needs a zone.
+    /// When no argument was given, another kind of argument was, the string is no time zone, or
+    /// `None` was given to a parameter that needs a zone.
     pub fn time_zone(
         &self,
         parameter: &'static str,
@@ -478,7 +480,7 @@ impl Arguments {
     ///
     /// # Errors
     ///
-    /// When none was given, or another kind of argument was.
+    /// When no argument was given, or another kind of argument was.
     pub fn table(&self, parameter: &'static str) -> Result<LazyFrame, BuildError> {
         match self.get(parameter) {
             None => Err(BuildError::Missing {

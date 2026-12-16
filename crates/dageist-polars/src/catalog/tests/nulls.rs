@@ -38,7 +38,7 @@ fn test_of(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<boo
     booleans(&run_on(frame, id, arguments))
 }
 
-/// A column of whole numbers with a null before, between and after the values.
+/// A column of integers with a null before, between and after the values.
 fn gaps() -> DataFrame {
     df!("x" => [None, Some(1_i64), None, None, Some(5), None]).unwrap()
 }
@@ -239,7 +239,7 @@ fn the_tests_of_repetition_look_at_the_whole_column_and_count_a_null_as_a_value(
 }
 
 #[test]
-fn the_nulls_of_a_column_are_counted_and_told_apart_from_none() {
+fn the_nulls_of_a_column_are_counted_and_a_column_without_nulls_counts_zero() {
     let with = df!("x" => [Some(1_i64), None, Some(3), None]).unwrap();
     let without = df!("x" => [1_i64, 2]).unwrap();
     let count = run_on(&with, "Expr.null_count", &none());
@@ -447,14 +447,14 @@ fn a_strict_replacement_gives_the_default_for_the_values_it_does_not_list() {
         .with("default", number(0));
     let out = run_on(&frame, "Expr.replace_strict", &given);
     // The dtype is the one of what replaces, not of what is replaced, unless it is asked for:
-    // a number typed without a dtype is a 32-bit number.
+    // an integer literal without an explicit dtype is an `Int32`.
     assert_eq!(out.column("out").unwrap().dtype(), &DataType::Int32);
     let values: Vec<_> = out.column("out").unwrap().i32().unwrap().iter().collect();
     assert_eq!(values, [Some(10), Some(0), Some(0)]);
     let typed = given.with("return_dtype", Argument::Dtype(DataType::Int64));
     let out = run_on(&frame, "Expr.replace_strict", &typed);
     assert_eq!(out.column("out").unwrap().dtype(), &DataType::Int64);
-    // A value that is not listed is refused when the rows run, where there is no default.
+    // A value that is not listed is refused at execution, where there is no default.
     let no_default = Arguments::new()
         .with("old", number(1))
         .with("new", number(10));

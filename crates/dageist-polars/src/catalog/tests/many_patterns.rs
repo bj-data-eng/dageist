@@ -1,7 +1,8 @@
-//! The methods of text that match many patterns at once, built through the catalogue and run on a
-//! table of text. The expected values are what Python Polars 2.2.0 gives of the same calls, written
-//! here by hand, on rows where each option makes a difference: the match that ends first against the
-//! one that starts first, the case of ASCII letters, and matches that overlap.
+//! The `str` methods that match many patterns at once, built through the catalogue and
+//! executed on a table of strings. The expected values are what Python Polars 2.2.0 gives of the
+//! same calls, written here by hand, on rows where each option makes a difference: the match that
+//! ends first against the one that starts first, the case of ASCII letters, and matches that
+//! overlap.
 
 use polars::prelude::{DataFrame, DataType, IntoLazy, col, df};
 
@@ -14,7 +15,7 @@ fn table() -> DataFrame {
     df!("t" => [Some("abc"), Some("xAbcx"), Some("ABc a"), None, Some("cab")]).expect("a table")
 }
 
-/// A list of texts typed in, as `pl.lit` of it, with a null where `None` is given.
+/// A list literal of strings, as `pl.lit` of it, with a null where `None` is given.
 fn texts(items: &[Option<&str>]) -> Argument {
     let items = items
         .iter()
@@ -112,7 +113,7 @@ fn replacing(patterns: &[&str], with: &Argument, options: &[(&'static str, bool)
 // pl.col("t").str.contains_any(["ab", "zz"]) gives [True, False, False, None, True], and with
 // ascii_case_insensitive=True [True, True, True, None, True]
 #[test]
-fn contains_any_tests_for_any_of_the_texts_and_reads_the_case_as_asked() {
+fn contains_any_tests_for_any_of_the_strings_and_reads_the_case_as_asked() {
     let patterns = words(&["ab", "zz"]);
     assert_eq!(
         flags("Expr.str.contains_any", &given(&patterns, &[])),
@@ -131,7 +132,7 @@ fn contains_any_tests_for_any_of_the_texts_and_reads_the_case_as_asked() {
 // ascii_case_insensitive=True, [[0], [1], [0, 4], None, [1]]; with overlapping=True,
 // [[0, 0], [], [4], None, [1, 1]]; with both, [[0, 0], [1, 1], [0, 0, 4], None, [1, 1]]
 #[test]
-fn find_many_gives_the_places_of_the_matches_as_asked() {
+fn find_many_gives_the_offsets_of_the_matches_as_asked() {
     let patterns = words(&["ab", "a"]);
     let id = "Expr.str.find_many";
     assert_eq!(
@@ -175,7 +176,7 @@ fn find_many_gives_the_places_of_the_matches_as_asked() {
 // ascii_case_insensitive=True, [[1], [2], [1], None, [2]]; with both, [[0], [1], [0], None, [2]];
 // with overlapping=True, [[1, 0], [2], [], None, [2]]
 #[test]
-fn find_many_gives_the_place_of_the_match_that_starts_first_where_leftmost_is_set() {
+fn find_many_gives_the_offset_of_the_match_that_starts_first_where_leftmost_is_set() {
     let patterns = words(&["b", "abc"]);
     let id = "Expr.str.find_many";
     assert_eq!(
@@ -212,7 +213,7 @@ fn find_many_gives_the_place_of_the_match_that_starts_first_where_leftmost_is_se
 // [["a", "ab"], [], ["a"], None, ["a", "ab"]]; with ascii_case_insensitive=True and leftmost=True,
 // [["ab"], ["Ab"], ["AB", "a"], None, ["ab"]]
 #[test]
-fn extract_many_gives_the_texts_found_as_asked() {
+fn extract_many_gives_the_strings_found_as_asked() {
     let patterns = words(&["ab", "a"]);
     let id = "Expr.str.extract_many";
     assert_eq!(
@@ -273,7 +274,7 @@ fn some(values: &[Option<&str>]) -> Vec<Option<String>> {
 // with ascii_case_insensitive=True, ["2bc", "x2bcx", "2Bc 2", None, "c2b"]; with both,
 // ["1c", "x1cx", "1c 2", None, "c1"]
 #[test]
-fn replace_many_replaces_the_texts_found_as_asked() {
+fn replace_many_replaces_the_strings_found_as_asked() {
     let with = words(&["1", "2"]);
     assert_eq!(
         replaced(&replacing(&["ab", "a"], &with, &[])),
@@ -302,9 +303,9 @@ fn replace_many_replaces_the_texts_found_as_asked() {
 }
 
 // pl.col("t").str.replace_many(["ab", "a"], ["-"]) gives ["-bc", "xAbcx", "ABc -", None, "c-b"]:
-// the one text of the list replaces each text found
+// the one string of the list replaces each string found
 #[test]
-fn replace_many_replaces_every_text_by_the_one_text_of_a_list_of_one() {
+fn replace_many_replaces_every_string_by_the_one_string_of_a_list_of_one() {
     assert_eq!(
         replaced(&replacing(&["ab", "a"], &words(&["-"]), &[])),
         some(&[Some("-bc"), Some("xAbcx"), Some("ABc -"), None, Some("c-b")])

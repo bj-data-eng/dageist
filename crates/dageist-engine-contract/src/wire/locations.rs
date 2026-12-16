@@ -6,7 +6,7 @@ use crate::{Place, Segment, StepId};
 
 use super::model::ModelError;
 
-/// An authored step identifier as exact text.
+/// An authored step identifier as an exact string.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct WireStepId(String);

@@ -15,7 +15,7 @@ pub(crate) struct Reply<T> {
     waiter: Thread,
 }
 
-/// Makes a channel of one place whose receiver is the current thread.
+/// Makes a channel of capacity one whose receiver is the current thread.
 pub(crate) fn reply_channel<T>() -> (Reply<T>, Receiver<T>) {
     let (sender, receiver) = mpsc::sync_channel(1);
     (

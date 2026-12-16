@@ -1,5 +1,6 @@
-//! The chain `group_by` starts, built through the catalogue's own functions and run on a table
-//! small enough to write the answer by hand, as Python's documentation of each call gives it.
+//! The calls on a group by that `group_by` begins, built through the catalogue's own functions
+//! and executed on a table small enough to write the answer by hand, as Python's documentation
+//! of each call gives it.
 
 use polars::prelude::{
     DataFrame, DataType, IntoLazy, LazyFrame, SortMultipleOptions, col, df, lit,
@@ -11,8 +12,8 @@ use dageist_engine_contract::BuildError;
 
 use super::build::{builder_for, choice, expression_arg, flag, many, none, pairs, run, schema};
 
-/// Three rows, a key with a repeat, and a whole number, a float and a text to aggregate. The
-/// whole numbers hold a null, which the first and the last of a group may skip.
+/// Three rows, a key with a repeat, and an integer, a float and a string to aggregate. The
+/// integers hold a null, which the first and the last of a group may skip.
 fn table() -> LazyFrame {
     df!(
         "k" => ["a", "b", "a", "b"],
@@ -29,7 +30,7 @@ fn arguments(id: &str, given: Vec<(&str, Argument)>) -> Arguments {
 }
 
 /// The table `grouping` makes of `table()`, grouped by `k` in the order the keys first appear,
-/// continued by the calls of `links` and finished by `finish`.
+/// continued by the calls of `methods` and finished by `finish`.
 fn grouped(
     links: &[(&str, Arguments)],
     finish: &str,
@@ -84,7 +85,7 @@ fn whole(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
 }
 
 #[test]
-fn agg_gives_the_keys_then_each_aggregate_named_as_its_chain_or_its_key() {
+fn agg_gives_the_keys_then_each_aggregate_named_as_its_expression_or_its_key() {
     let given = arguments(
         "LazyGroupBy.agg",
         vec![

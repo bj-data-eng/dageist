@@ -188,7 +188,7 @@ fn cum_sum_gives_the_documented_dtypes() {
         ("i", DataType::Int64),
         ("f", DataType::Float64),
         ("dur", DataType::Duration(micros())),
-        // Booleans are counted as whole numbers.
+        // Booleans are counted as integers.
         ("b", DataType::UInt32),
     ];
     for (column, expected) in cases {
@@ -235,7 +235,7 @@ fn sub_gives_the_documented_dtypes() {
     let cases = [
         ("i", "i", DataType::Int64),
         ("f", "i", DataType::Float64),
-        // The difference of two points in time is a length of time.
+        // The difference of two points in time is a `Duration`.
         ("ts", "ts", DataType::Duration(micros())),
         ("ts", "dur", datetime()),
     ];
@@ -308,7 +308,7 @@ fn over_orders_and_partitions_with_every_expression_given() {
         .with("order_by", expression_arg(col("i")))
         .with("descending", flag(true));
     // Within each (s, b) group the rows are taken from the largest i down: the group of
-    // i = 1 and 3 totals 3 then 4, and each row gets the total at its own place.
+    // i = 1 and 3 totals 3 then 4, and each row gets the total at its own index.
     let running = method("Expr.cum_sum", col("i"), &none()).unwrap();
     let windowed = method("Expr.over", running, &given).unwrap();
     assert_eq!(dtype_of(&windowed), DataType::Int64);
@@ -528,7 +528,7 @@ fn sort_orders_by_each_key_with_its_own_direction() {
     let rows = run(step("LazyFrame.sort", sample(), &by_s_then_i).unwrap());
     assert_eq!(integers(&rows, "i"), [Some(3), Some(1), Some(2)]);
 
-    // One flag applies to every key, and ties keep their order when asked to.
+    // One Boolean applies to every key, and ties keep their order when asked to.
     let backwards = Arguments::new()
         .with("by", many(vec![expression_arg(col("s"))]))
         .with("descending", flag(true))

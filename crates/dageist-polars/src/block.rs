@@ -1,7 +1,7 @@
 //! What every kind of table shares when it serves a block: column
 //! descriptions, row ranges and the Arrow IPC encoding.
 //!
-//! A block carries every cell as text, written as the step editor's previews
+//! A block carries every cell as a string, written as the step editor's previews
 //! write it, so that a host passes the block on and the view draws it without
 //! formatting a value.
 
@@ -51,15 +51,17 @@ pub(crate) fn slice_bounds(offset: usize, length: usize) -> Result<(i64, usize),
     Ok((offset, length))
 }
 
-/// A column of `frame` written as text: a string column as it is, an integer or
-/// Boolean column by Polars' cast, which writes the same text as for a preview,
-/// and any other cell by Polars' own text for the value. A null stays null.
+/// A column of `frame` written as strings: a `String` column as it is, an
+/// integer or `Boolean` column by Polars' cast, which writes the same string as
+/// for a preview, and any other cell by Polars' own string for the value. A
+/// null stays null.
 ///
-/// The cast is used only for the dtypes whose cast and text are the same by
-/// construction, decimal digits and the words `true` and `false`. A float is
-/// written differently by the two for a number with an exponent, and a datetime,
-/// a time and a duration by their fraction and zone, so those are written cell by
-/// cell, and so is anything the cast cannot write.
+/// The cast is used only for the dtypes whose cast and display string are the
+/// same by construction, decimal digits and the words `true` and `false`. A float
+/// is written differently by the two for a value with an exponent, and a
+/// `Datetime`, a `Time` and a `Duration` by their fractional seconds and time
+/// zone, so those are written cell by cell, and so is anything the cast cannot
+/// write.
 fn text_column(column: &Column) -> PolarsResult<Column> {
     let dtype = column.dtype();
     if dtype == &DataType::String {
@@ -76,7 +78,7 @@ fn text_column(column: &Column) -> PolarsResult<Column> {
     Ok(Column::new(column.name().clone(), cells))
 }
 
-/// Encodes `frame` as a block: an Arrow IPC stream of text columns.
+/// Encodes `frame` as a block: an Arrow IPC stream of `String` columns.
 pub(crate) fn write_block(frame: &DataFrame) -> Result<Block, EngineError> {
     let writing = |source| EngineError::with_backend("writing the block", source);
     let mut text = DataFrame::new(

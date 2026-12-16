@@ -14,7 +14,7 @@ const BYTE_LIMIT: usize = 64 * 1024;
 pub(crate) struct QuestionKey(Box<[u8]>);
 
 impl QuestionKey {
-    /// The key of the question an operation asks, or none when it asks another operation or the
+    /// The key of the question an operation asks, or `None` when it asks another operation or the
     /// question is too large to keep an answer to.
     pub(crate) fn of(operation: &WireOperation) -> Option<Self> {
         let WireOperation::Ask(question) = operation else {

@@ -8,13 +8,14 @@ use crate::catalog::{self, Argument, Arguments, Build};
 use crate::polars_types::{from_polars_dtype, from_polars_scalar, try_to_polars_dtype};
 use dageist_engine_contract::{DocumentDtype, Dtype, LiteralValue, Scalar};
 
-/// Resolves the dtype of the untyped literal by asking for its schema on an empty frame.
+/// Resolves the dtype of the literal without an explicit dtype by asking for its schema on an empty
+/// frame.
 ///
 /// The reported dtype does not determine whether an authored number can adapt to an operand.
 ///
 /// # Errors
 ///
-/// When the literal cannot be planned.
+/// When Polars cannot resolve the literal's schema.
 pub fn literal_dtype(value: &LiteralValue) -> Result<Option<Dtype>, LiteralError> {
     literal_argument_dtype(literal_argument(value))
 }
@@ -37,7 +38,7 @@ fn literal_argument_dtype(value: Argument) -> Result<Option<Dtype>, LiteralError
     Ok(schema.iter_values().next().map(from_polars_dtype))
 }
 
-/// Casts the value as Polars casts a typed literal, strictly on a one-row series.
+/// Casts the value as Polars casts a literal with an explicit dtype, strictly on a one-row series.
 ///
 /// # Errors
 ///
@@ -61,11 +62,11 @@ pub(super) fn literal_argument(value: &LiteralValue) -> Argument {
     }
 }
 
-/// Reads a date with Polars' format-less parser and writes it as canonical date text.
+/// Reads a date with Polars' format-less parser and writes it as its canonical date string.
 ///
 /// # Errors
 ///
-/// When Polars cannot read the text as a date.
+/// When Polars cannot parse the string as a date.
 pub fn read_date(text: &str) -> Result<String, DateReadError> {
     crate::startup::ensure();
     let series = Series::new("".into(), [text]);
@@ -87,7 +88,7 @@ mod tests {
     use dageist_engine_contract::{ScalarValue, TimeZonePolicy};
 
     #[test]
-    fn an_untyped_literal_reports_the_dtype_of_its_own_schema() {
+    fn a_literal_without_an_explicit_dtype_reports_the_dtype_of_its_own_schema() {
         for (literal, dtype) in [
             (LiteralValue::Integer(i64::from(i32::MAX)), Dtype::Int32),
             (LiteralValue::Integer(i64::from(i32::MAX) + 1), Dtype::Int64),

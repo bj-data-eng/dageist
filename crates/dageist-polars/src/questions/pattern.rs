@@ -2,8 +2,9 @@
 //!
 //! A pattern is a regular expression in the syntax of Rust's `regex` crate, and Polars compiles it
 //! with its own settings. The probe uses `str.extract_groups`, which compiles a pattern when it is
-//! built and needs its groups to name the fields of the struct it gives. Most text methods refuse
-//! the same invalid patterns when they run. `contains` can skip compilation for a chain of literals.
+//! built and needs its groups to name the fields of the struct it gives. Most `str` methods refuse
+//! the same invalid patterns at execution. `contains` can skip compilation for a pattern of literal
+//! characters.
 
 use dageist_engine_contract::polars::PatternError;
 use polars::prelude::{DataFrame, DataType, Field, IntoLazy, PlSmallStr, Schema, col, lit};
@@ -12,7 +13,7 @@ use polars::prelude::{DataFrame, DataType, Field, IntoLazy, PlSmallStr, Schema, 
 ///
 /// # Errors
 ///
-/// Polars' own reason, where the text is none.
+/// Polars' own reason, where the string is not one.
 pub fn check_pattern(text: &str) -> Result<(), PatternError> {
     lit("")
         .str()
@@ -25,7 +26,7 @@ pub fn check_pattern(text: &str) -> Result<(), PatternError> {
 ///
 /// # Errors
 ///
-/// Polars' own reason, where the text is no pattern, or where it cannot work out the schema.
+/// Polars' own reason, where the string is no pattern, or where it cannot work out the schema.
 pub fn pattern_groups(text: &str) -> Result<Vec<String>, PatternError> {
     crate::startup::ensure();
     let name = PlSmallStr::from_static("t");

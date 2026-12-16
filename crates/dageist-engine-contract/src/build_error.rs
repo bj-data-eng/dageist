@@ -23,11 +23,11 @@ pub enum BuildError {
         /// What it was given.
         found: Cow<'static, str>,
     },
-    /// A choice that is not one of the parameter's words.
+    /// A string that is not one of the parameter's options.
     UnknownChoice {
         /// The parameter's name.
         parameter: Cow<'static, str>,
-        /// The word given.
+        /// The string given.
         word: String,
     },
     /// An argument for a name the entry has no parameter of.
@@ -40,17 +40,17 @@ pub enum BuildError {
         /// The parameter's name.
         parameter: Cow<'static, str>,
     },
-    /// A whole number outside the range its parameter takes, as Python's binding refuses it.
+    /// An integer outside the range its parameter takes, as Python's binding refuses it.
     OutOfRange {
         /// The parameter's name.
         parameter: Cow<'static, str>,
         /// What the parameter takes.
         expected: Cow<'static, str>,
     },
-    /// A link of a condition that cannot follow the state of the condition it
-    /// was given, such as a `then` after a `then`.
+    /// A method of a `when`/`then`/`otherwise` expression that cannot follow the state of the
+    /// expression it was given, such as a `then` after a `then`.
     OutOfOrder {
-        /// The state the link needs, such as `then`.
+        /// The state the method needs, such as `then`.
         expected: Cow<'static, str>,
         /// The state it was given.
         found: Cow<'static, str>,
@@ -76,14 +76,15 @@ pub enum BuildError {
         /// What Polars said of it.
         error: DurationError,
     },
-    /// A moment made in nanoseconds that nanoseconds do not hold, or of a part that the rows
-    /// decide, which Polars unwraps the conversion of and panics on.
+    /// A `Datetime` built with time unit `ns` that is out of range for it, or with a component that
+    /// is not a literal: Polars unwraps its conversion and panics on it.
     NanosecondMoment(String),
-    /// A count or a length typed in that passes a limit of one call, which Polars panics on.
+    /// A count or a length given as a literal that exceeds a limit of one call, which Polars
+    /// panics on.
     OverLimit {
         /// The parameter that holds the count or the length.
         parameter: Cow<'static, str>,
-        /// What the call asks for, and the limit it passes.
+        /// What the call asks for, and the limit it exceeds.
         exceeded: LimitExceeded,
     },
     /// The engine rejected the arguments when it built the call.

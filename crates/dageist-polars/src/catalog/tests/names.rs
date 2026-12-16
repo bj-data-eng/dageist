@@ -83,7 +83,7 @@ fn a_prefix_and_a_suffix_are_taken_off_once_and_only_where_the_name_has_them() {
 
 #[test]
 fn a_prefix_and_a_suffix_that_a_name_repeats_are_taken_off_once() {
-    // The name is the column `Ab` aliased to a name that holds the text twice: the text goes once.
+    // The name is the column `Ab` aliased to a name that holds the affix twice: it goes once.
     let stripped = |id: &str, parameter: &'static str, text_given: &str, alias: &str| {
         let frame = df!("Ab" => [1_i64]).unwrap();
         let aliased = method("Expr.alias", col("Ab"), &given("name", text(alias))).unwrap();
@@ -144,7 +144,7 @@ fn keep_gives_the_name_of_the_first_column_the_expression_reads() {
 }
 
 #[test]
-fn replace_replaces_every_match_of_a_pattern_or_of_a_text() {
+fn replace_replaces_every_match_of_a_pattern_or_of_a_string() {
     let replace = |pattern: &str, value: &str, literal: Option<bool>| {
         let mut arguments = Arguments::new()
             .with("pattern", Argument::Pattern(pattern.to_owned()))
@@ -159,13 +159,14 @@ fn replace_replaces_every_match_of_a_pattern_or_of_a_text() {
     assert_eq!(replace("b|A", "-", None), "--");
     assert_eq!(replace("", "-", None), "-A-b-");
     assert_eq!(replace("", "-", Some(true)), "-A-b-");
-    // A dollar sign names a group where the pattern is one, and is a dollar sign where it is text.
+    // A dollar sign names a group where the pattern is one, and is a dollar sign where it is a
+    // literal string.
     assert_eq!(replace("A", "$1x", None), "b");
     assert_eq!(replace("A", "$$x", None), "$xb");
     assert_eq!(replace("A", "$1x", Some(true)), "$1xb");
     assert_eq!(replace("A", "", Some(true)), "b");
     assert_eq!(replace("Ab", "", Some(true)), "");
-    // A text that is no pattern is no problem as text.
+    // A string that is no pattern is no problem as a literal string.
     assert_eq!(replace("(", "x", Some(true)), "Ab");
     assert_eq!(replace("z", "x", None), "Ab");
 }
@@ -183,7 +184,7 @@ fn a_pattern_that_is_no_regular_expression_is_refused_where_the_call_is_built() 
 }
 
 #[test]
-fn a_call_that_is_not_given_its_text_does_not_build() {
+fn a_call_that_is_not_given_its_string_does_not_build() {
     for (id, parameter) in [
         ("Expr.alias", "name"),
         ("Expr.name.prefix", "prefix"),

@@ -81,10 +81,10 @@ pub(super) fn not_(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildErro
     Ok(expr.not())
 }
 
-/// The base defaults to `math.e`, which Python makes a number of no dtype, as it does a base
-/// given. Polars leaves the logarithm of a whole number to such a base an unresolved float, which
-/// a join's key or a sort key does not resolve, so the default is a `Float64`, which gives the
-/// logarithm of a whole number the `Float64` every other place does.
+/// The base defaults to `math.e`, which Python makes a float literal without an explicit dtype,
+/// as it does a base given. Polars leaves the logarithm of an integer to such a base a dynamic
+/// float, which a join's key or a sort key does not resolve, so the default is a `Float64`, which
+/// gives the logarithm of an integer the `Float64` it has in every other context.
 pub(super) fn log(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let base = arguments.expression("base")?.unwrap_or_else(|| {
         lit(Scalar::new(
@@ -95,14 +95,15 @@ pub(super) fn log(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError>
     Ok(expr.log(base))
 }
 
-/// Python's `log10` is `log(10.0)`, a base of no dtype that Python makes a number of, and the
-/// builder gives it the `Float64` that [`log`] gives its default, for the same reason.
+/// Python's `log10` is `log(10.0)`, a base that Python makes a float literal without an
+/// explicit dtype, and the builder gives it the `Float64` that [`log`] gives its default, for
+/// the same reason.
 pub(super) fn log10(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.log(lit(Scalar::new(DataType::Float64, AnyValue::Float64(10.0)))))
 }
 
-/// `x * log(y, base)`, which is 0 where `x` is 0 unless `y` is `NaN`. The base is the number Python
-/// passes as a float, whole or not, and defaults to `math.e`.
+/// `x * log(y, base)`, which is 0 where `x` is 0 unless `y` is `NaN`. The base is the value Python
+/// passes as a float, integral or not, and defaults to `math.e`.
 pub(super) fn x_log_y(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let y = arguments.required_expression("y")?;
     let base = float(arguments, "base", std::f64::consts::E)?;

@@ -79,29 +79,29 @@ impl Given {
 /// The authored data of an argument.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
-    /// A chain with a start and its links.
+    /// An expression: the call it begins with and its methods.
     Expression(Expression),
     /// Names of input columns.
     Columns(Vec<String>),
     /// The name of a field of a struct.
     Field(String),
-    /// A whole number.
+    /// An integer.
     Integer(i64),
-    /// A floating-point number, whose finiteness is checked at admission.
+    /// A float, whose finiteness is checked at admission.
     Float(f64),
-    /// Text.
+    /// A string.
     String(String),
-    /// True, false, or unset, which leaves the choice to the backend.
+    /// A Boolean, or unset, which leaves the choice to the backend.
     Flag(Option<bool>),
-    /// One word of a closed set.
+    /// One string of a closed set of options.
     Choice(String),
     /// A dtype the document can write.
     Dtype(DocumentDtype),
     /// An authored duration string, such as `1mo`.
     Duration(String),
-    /// A regular expression, as typed.
+    /// A regular expression, as written.
     Pattern(String),
-    /// A time zone, as typed, or none.
+    /// A time zone, as written, or unset.
     TimeZone(Option<String>),
     /// The name of a connected table.
     Table(String),
@@ -128,18 +128,18 @@ impl Value {
     }
 }
 
-/// The start of an expression or condition.
+/// What an expression or condition begins with.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Start {
-    /// An entry that makes the starting value or condition.
+    /// An entry that begins the expression or condition.
     Call(Call),
     /// A connected single value or list, by name.
     Input(String),
-    /// The editor has yet to choose a start.
+    /// The editor has yet to choose what the expression begins with.
     Hole,
 }
 
-/// An expression's start and its ordered links.
+/// What an expression begins with, and its methods in order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Expression {
     start: Start,
@@ -147,31 +147,31 @@ pub struct Expression {
 }
 
 impl Expression {
-    /// Holds a start and its links for the caller's stage validation.
+    /// Holds what the expression begins with and its methods, for the caller's stage validation.
     #[must_use]
     pub const fn from_parts(start: Start, links: Vec<Call>) -> Self {
         Self { start, links }
     }
 
-    /// An expression with a hole at its start and no links.
+    /// An expression that begins with a hole and has no methods.
     #[must_use]
     pub const fn hole() -> Self {
         Self::from_parts(Start::Hole, Vec::new())
     }
 
-    /// An expression starting from one named input, with no links.
+    /// An expression starting from one named input, with no methods.
     #[must_use]
     pub fn input(name: impl Into<String>) -> Self {
         Self::from_parts(Start::Input(name.into()), Vec::new())
     }
 
-    /// Where the expression starts.
+    /// What the expression begins with.
     #[must_use]
     pub const fn start(&self) -> &Start {
         &self.start
     }
 
-    /// What follows the start, in order.
+    /// The methods that follow it, in order.
     #[must_use]
     pub fn links(&self) -> &[Call] {
         &self.links
@@ -203,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn nested_arguments_keep_holes_inputs_and_link_order() {
+    fn nested_arguments_keep_holes_inputs_and_method_order() {
         let links = vec![
             Call::from_parts("When.then", Vec::new()),
             Call::from_parts("Then.otherwise", Vec::new()),

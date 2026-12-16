@@ -10,7 +10,7 @@ mod dtypes {
         DocumentDtype::parse(spelling, TimeZonePolicy::Validate)
     }
 
-    /// Each spelling with the dtype it names. The spellings are the text Python
+    /// Each spelling with the dtype it names. The spellings are the strings Python
     /// Polars prints for the dtype, such as `Datetime(time_unit='us', time_zone=None)`.
     fn spellings() -> Vec<(&'static str, Dtype)> {
         vec![
@@ -156,7 +156,7 @@ mod dtypes {
             assert!(made.has_unchecked_time_zone(), "{spelling}");
             assert_eq!(made, authored);
 
-            // Validation, the other policy, refuses the same text and the same dtype.
+            // Validation, the other policy, refuses the same string and the same dtype.
             assert!(
                 matches!(read(&spelling), Err(DtypeError::TimeZone { .. })),
                 "{spelling}"
@@ -215,7 +215,7 @@ mod dtypes {
     }
 
     #[test]
-    fn a_hostile_dtype_text_is_refused_without_exhausting_the_stack() {
+    fn a_hostile_dtype_string_is_refused_without_exhausting_the_stack() {
         let hostile = nested_lists(200_000, "Int64");
         assert!(matches!(read(&hostile), Err(DtypeError::Unknown(_))));
     }

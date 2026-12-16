@@ -1,4 +1,4 @@
-//! Native planning, expression tracing and counted execution for admitted documents.
+//! Native schema resolution, expression tracing and counted execution for admitted documents.
 
 use std::sync::Arc;
 
@@ -304,7 +304,7 @@ fn count_steps(
         )?
         .result
         else {
-            // A native build could stop despite having planned the step on the schema.
+            // A native build could stop despite having resolved the step's schema.
             break;
         };
         let counted = next.collect().and_then(|collected| {
@@ -463,7 +463,7 @@ enum Stop {
 }
 
 /// An expression partway built: an expression, or a condition that waits for
-/// its next link.
+/// its next method.
 enum Built {
     Expr(Expr),
     Condition(Conditional),
@@ -479,7 +479,7 @@ struct Builder<'a> {
     /// Whether the tables could not follow the dtype of the step's expressions to their ends, so
     /// that what the dtypes Polars gives say of a call that Polars panics on, the tables did not.
     blind: bool,
-    /// The dtypes of the values a pivot aggregates, which an expression that starts from `element`
+    /// The dtypes of the values a pivot aggregates, which an expression that begins with `element`
     /// is evaluated against.
     elements: Vec<DataType>,
     /// The dtypes of the expressions the call built last was given, by the names of its parameters.
@@ -508,10 +508,10 @@ const GROUPED_METHOD: &str = "a `LazyGroupBy` method, such as `having` or `agg`"
 const GROUPED_END: &str = "a `LazyGroupBy` method such as `agg` to end the step";
 /// What a step is, where another call stands.
 const FRAME_METHOD: &str = "a `LazyFrame` method";
-/// What an expression starts with, where another call stands.
+/// What an expression begins with, where another call stands.
 const EXPRESSION_START: &str =
     "a function that starts an expression, such as `polars.col` or `polars.when`";
-/// What follows the function an expression starts with, where another call stands.
+/// What follows the function an expression begins with, where another call stands.
 const EXPRESSION_METHOD: &str =
     "an `Expr` method, or `then`, `when` or `otherwise` after `polars.when(...)`";
 
@@ -534,7 +534,7 @@ impl Builder<'_> {
         })
     }
 
-    /// The catalogue's result, with its error placed at the parameter it names.
+    /// The catalogue's result, with its error located at the parameter it names.
     fn built<T>(&self, result: Result<T, BuildError>) -> Result<T, Stop> {
         result.map_err(|error| {
             let mut path = self.path.clone();
@@ -573,15 +573,16 @@ impl Builder<'_> {
         }
     }
 
-    /// Whether the function that starts an expression may stand in the named
+    /// Whether the function that begins an expression may stand in the named
     /// positions that hold the expression, as the named rules beside the
     /// tables of allowed combinations say: `element` stands only in a pivot's
     /// aggregate. Nothing else is asked of the tables here. A row of the
-    /// context table was measured with the chain ending at one entry, with one
-    /// argument, such as a bare `element()` or an untyped `lit(1)`, so it
-    /// cannot judge a start that other arguments or more links follow. Where
-    /// no named position holds the expression, there is nothing to ask. Polars
-    /// decides the rest when the step is built.
+    /// context table was measured with the expression ending at one entry,
+    /// with one argument, such as a bare `element()` or a `lit(1)` without an
+    /// explicit dtype, so it cannot judge a first call that other arguments or
+    /// more methods follow. Where no named position holds the expression,
+    /// there is nothing to ask. Polars decides the rest when the step is
+    /// built.
     fn stands_here(&self, entry: &Entry) -> Result<(), Stop> {
         let Some(context) = Context::from_positions(&self.positions) else {
             return Ok(());
@@ -709,7 +710,8 @@ impl Builder<'_> {
             return Ok(());
         };
         let refusal = allowed::rule_refusal(Rule::GroupWindowReadsTheTable);
-        // The path ends at the link that finishes the group by, which is not where the window stands.
+        // The path ends at the method that finishes the group by, which is not where the window
+        // stands.
         let mut path = self.path.clone();
         path.pop();
         let in_keys = |at: usize| {
@@ -762,7 +764,8 @@ impl Builder<'_> {
         };
         let refusal = allowed::rule_refusal(Rule::GroupKeysDependOnTheTable);
         let mut path = self.path.clone();
-        // The path ends at the link that finishes the group by, which is not where the key stands.
+        // The path ends at the method that finishes the group by, which is not where the key
+        // stands.
         path.pop();
         path.extend(if at < positional {
             [Segment::Parameter("by".to_owned()), Segment::Item(at)]
@@ -842,8 +845,8 @@ impl Builder<'_> {
                 }
                 other => other,
             };
-            // What Polars panics on is not run: a value of a dtype the tables do not judge, given to
-            // a method that depends on the element dtype, as a list of lists is.
+            // What Polars panics on is not executed: a value of a dtype the tables do not judge,
+            // given to a method that depends on the inner dtype, as a `List` of lists is.
             if !from_another_table {
                 let dtypes: Vec<_> = self
                     .argument_dtypes(&built)
@@ -865,10 +868,11 @@ impl Builder<'_> {
             }
             self.path.pop();
         }
-        // A separator typed in is a pattern where the call takes it so, and is refused at its
-        // place as one: Polars would refuse it only when the rows run. In a traced run the walk
-        // refuses a pattern that is none first, and a step it refuses is not built; this asks
-        // Polars of what the walk let through, and of a run that is not traced.
+        // A separator given as a literal is a pattern where the call takes it so, and is
+        // refused at its location as one: Polars would refuse it only at execution. In a traced
+        // execution the walk refuses an invalid pattern first, and a step it refuses is not
+        // built; this asks Polars of what the walk let through, and of an execution that is not
+        // traced.
         for (parameter, text) in patterns(call, entry) {
             let typed_expression = entry.parameters().iter().any(|known| {
                 known.name() == parameter && matches!(known.kind(), Kind::Expression(_))
@@ -944,7 +948,7 @@ impl Builder<'_> {
         })
     }
 
-    /// Builds `expression` link by link, and, when the dtypes are wanted,
+    /// Builds `expression` method by method, and, when the dtypes are wanted,
     /// works out the dtype of each prefix of it.
     fn expression(&mut self, expression: &Expression) -> Result<Expr, Stop> {
         let place = self
@@ -988,13 +992,13 @@ impl Builder<'_> {
         let mut links = Vec::with_capacity(expression.links().len());
         for (at, link) in expression.links().iter().enumerate() {
             self.path.push(Segment::Link(at));
-            // A duration typed in is a duration string where the call takes it so, and is refused
-            // at its place when Polars reads it as none for the moment it is given to, whose dtype,
-            // unit and zone included, is the one the value before the call has where it is
-            // worked out, and the finest `Datetime` otherwise: Polars would refuse it only when
-            // the rows run, or panic. In a traced run the walk refuses a duration that is none
-            // first, and a step it refuses is not built; this asks Polars of what the walk let
-            // through, and of a run that is not traced.
+            // A duration literal is a duration string where the call takes it so, and is refused at
+            // its location when Polars does not parse it as one for the `Datetime` it is applied
+            // to, whose dtype, time unit and time zone included, is the one the value before the
+            // call has where it is resolved, and the finest `Datetime` otherwise: Polars would
+            // refuse it only at execution, or panic. In a traced execution the walk refuses an
+            // invalid duration first, and a step it refuses is not built; this asks Polars of what
+            // the walk let through, and of an execution that is not traced.
             let (link_entry, build) = self.operation(link)?;
             let durations = durations(link, link_entry);
             if durations.iter().any(|(.., using)| !using.follows_a_key()) {
@@ -1053,7 +1057,7 @@ impl Builder<'_> {
             }
             let arguments = self.arguments(link, link_entry)?;
             // The length of a window follows the key it is given, which the arguments are built to
-            // tell: a key that is none is no matter of its length.
+            // tell: a key that is not given has no bearing on its length.
             for &(parameter, text, using) in &durations {
                 if !using.follows_a_key() {
                     continue;
@@ -1127,7 +1131,7 @@ impl Builder<'_> {
     }
 
     /// The dtypes of the value `state` is, which a call that follows it is given: the one dtype it
-    /// has, or one for each of the values a pivot aggregates where it starts from `element`.
+    /// has, or one for each of the values a pivot aggregates where it begins with `element`.
     fn receivers(&self, state: &Built, from_element: bool) -> Vec<DataType> {
         if !from_element {
             return match self.resolve(state, false) {
@@ -1221,8 +1225,8 @@ impl Builder<'_> {
 
     /// The dtype `state` has where the report says it, when the dtypes are wanted: what it gives
     /// where it stands. In an aggregate or a predicate of a group by that is what it gives for
-    /// each group, which is a value for a chain that aggregates and a list of the values of the
-    /// group for one that does not; anywhere else it is [`resolve`](Self::resolve)'s.
+    /// each group, which is a value for an expression that aggregates and a list of the values
+    /// of the group for one that does not; anywhere else it is [`resolve`](Self::resolve)'s.
     fn traced(&self, state: &Built, from_element: bool) -> Option<NativeResolution> {
         let in_a_group = matches!(
             Context::from_positions(&self.positions).map(|context| context.outer()),
@@ -1297,9 +1301,9 @@ impl Builder<'_> {
         })
     }
 
-    /// The refusal for a step Polars refused: at the first link of an
+    /// The refusal for a step Polars refused: at the first method of an
     /// expression Polars refused on its own if there is one, and Polars' reason
-    /// for that link; at the step otherwise, with Polars' reason for it.
+    /// for that method; at the step otherwise, with Polars' reason for it.
     fn polars_refusal(&self, error: PolarsError) -> StepRefusal {
         for trace in &self.traces {
             let refused = std::iter::once((Segment::Start, trace.start()))

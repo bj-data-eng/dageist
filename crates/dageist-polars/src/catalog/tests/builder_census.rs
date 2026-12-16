@@ -189,7 +189,8 @@ fn specimen(entry: &Entry, name: &str, kind: Kind, frames: &Frames) -> Argument 
         Kind::Value(ValueType::Date) => panic!("{id}.{name} needs a built date specimen"),
         Kind::Flag => Argument::Flag(Some(false)),
         Kind::Choice(words) => Argument::Choice(words[0].to_owned()),
-        // `strptime` reads the text as a date, a moment or a time of day, and refuses any other dtype.
+        // `strptime` parses a string as a `Date`, a `Datetime` or a `Time`, and refuses any other
+        // dtype.
         Kind::Dtype if id == "Expr.str.strptime" => Argument::Dtype(DataType::Date),
         Kind::Dtype => Argument::Dtype(DataType::Int64),
         Kind::Duration => Argument::Duration(
@@ -231,7 +232,7 @@ fn sample_for(entry: &Entry, parameter: &Parameter, frames: &Frames) -> Argument
         (Kind::Value(ValueType::Float), _) if parameter.decay() == Some(Decay::Span) => {
             Argument::Float(2.0)
         }
-        // A template has a place for each of the expressions it is given, which is one.
+        // A template has a placeholder for each of the expressions it is given, which is one.
         (Kind::Value(ValueType::String), _)
             if entry.id().as_str() == "polars.format" && parameter.name() == "f_string" =>
         {
@@ -263,7 +264,7 @@ fn baseline(entry: &Entry, frames: &Frames) -> Given {
         "LazyFrame.join" => given.push(("on", key("u"))),
         "LazyFrame.pivot" => given.push(("index", Argument::Columns(vec!["k".to_owned()]))),
         "Expr.over" => given.push(("partition_by", key("k"))),
-        // The one place of the template is written of one expression.
+        // The one placeholder of the template is written of one expression.
         "polars.format" => given.push(("args", key("a"))),
         "polars.when" | "Then.when" | "ChainedThen.when" => {
             given.push(("predicates", expressions(vec![flag(true)])));
@@ -419,7 +420,7 @@ fn every_builder_reads_only_its_declared_arguments() {
                     if parameter.default() == ParameterDefault::Python("None") {
                         flags.push(Argument::Flag(None));
                     }
-                    // A week mask is a flag for each day of the week.
+                    // A week mask is a Boolean for each day of the week.
                     if parameter.shape() == Shape::Many {
                         flags = flags
                             .into_iter()

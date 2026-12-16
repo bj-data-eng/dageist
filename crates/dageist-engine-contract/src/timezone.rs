@@ -55,7 +55,7 @@ enum Zone {
 pub struct ResolvedTimeZone(Zone);
 
 impl ResolvedTimeZone {
-    /// The database name, selector spelling, or original unchecked text.
+    /// The database name, selector spelling, or original unchecked string.
     #[must_use]
     pub fn as_str(&self) -> &str {
         match &self.0 {
@@ -64,7 +64,7 @@ impl ResolvedTimeZone {
         }
     }
 
-    /// The database name, selector spelling, or original unchecked text, by value.
+    /// The database name, selector spelling, or original unchecked string, by value.
     #[must_use]
     pub fn into_name(self) -> String {
         match self.0 {
@@ -86,7 +86,7 @@ impl fmt::Display for ResolvedTimeZone {
     }
 }
 
-/// Why a text is no time zone, in the words of the pinned Polars release.
+/// Why a string is no time zone, in the words of the pinned Polars release.
 #[derive(Debug, Clone, Eq)]
 pub struct TimeZoneError {
     diagnostic: String,
@@ -130,7 +130,7 @@ impl fmt::Display for TimeZoneError {
 impl std::error::Error for TimeZoneError {}
 
 /// Resolve a time zone with the pinned database and an explicit parse policy.
-/// Empty text resolves to no zone.
+/// An empty string resolves to no time zone.
 ///
 /// # Errors
 ///

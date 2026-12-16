@@ -3,11 +3,11 @@
 use dageist_engine_contract::TimeZoneError;
 use polars::prelude::{PlSmallStr, TimeZone};
 
-/// The native time zone read at the Polars builder boundary. Empty text gives no zone.
+/// The native time zone read at the Polars builder boundary. An empty string gives no zone.
 ///
 /// # Errors
 ///
-/// The pinned Polars diagnostic when the text is no time zone.
+/// The pinned Polars diagnostic when the string is not a time zone.
 pub fn check_time_zone(text: &str) -> Result<Option<TimeZone>, TimeZoneError> {
     TimeZone::opt_try_new(Some(PlSmallStr::from(text)))
         .map_err(|error| TimeZoneError::from_diagnostic(error.to_string()))

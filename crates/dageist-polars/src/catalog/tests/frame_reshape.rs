@@ -188,7 +188,7 @@ fn cast_gives_each_pair_its_column_the_dtype_and_leaves_the_other_columns() {
         strings(&frame, "s"),
         [Some("1".into()), Some("x".into()), None]
     );
-    // 0.5 and 2.5 cast to a whole number by truncating, as Python's does.
+    // 0.5 and 2.5 cast to an integer by truncating, as Python's does.
     assert_eq!(small(&frame, "f"), [Some(0), None, Some(2)]);
 }
 
@@ -213,7 +213,7 @@ fn cast_of_one_dtype_gives_every_column_that_dtype() {
     );
 }
 
-/// Python's `cast({}, strict=...)` and its kin: no pair casts nothing.
+/// Python's `cast({}, strict=...)` and its kin: no pair casts no column.
 #[test]
 fn cast_of_no_pair_leaves_every_column_as_it_was() {
     let frame = run(cast(scalars(), pairs(Vec::new())));
@@ -227,7 +227,7 @@ fn cast_of_no_pair_leaves_every_column_as_it_was() {
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3)]);
 }
 
-/// Python's `cast({"s": pl.Int64})` and the same with `strict=False`: a text that is no number
+/// Python's `cast({"s": pl.Int64})` and the same with `strict=False`: a string that is no number
 /// refuses the cast where it is strict, which it is where `strict` is not given, and gives a null
 /// where it is not.
 #[test]
@@ -246,8 +246,8 @@ fn cast_is_strict_unless_told_otherwise() {
 }
 
 /// Python's `cast(pl.Int64)` and the same with `strict=True` and `strict=False`, of a column of the
-/// texts "1" and "x" and a null: the cast of every column is as strict as the pairs' is, so a text
-/// that is no number refuses it unless `strict` is false, which gives it a null.
+/// strings "1" and "x" and a null: the cast of every column is as strict as the pairs' is, so a
+/// string that is no number refuses it unless `strict` is false, which gives it a null.
 #[test]
 fn cast_of_one_dtype_is_strict_unless_told_otherwise() {
     let given = |strict: Option<bool>| {
@@ -290,7 +290,7 @@ fn cast_of_a_number_past_the_edges_of_the_dtype_is_refused_where_strict_and_null
     assert_eq!(small(&run(lenient), "f"), [Some(0), None, None]);
 }
 
-/// The values of a column as the whole numbers a moment or a length of time counts.
+/// The values of a column as the integers a `Datetime` or a `Duration` counts.
 fn counted(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
     frame
         .column(name)
@@ -304,11 +304,11 @@ fn counted(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
 }
 
 /// Python's `cast({"d": pl.Datetime("ms")})` and its kin of a date that is the first, none and the
-/// third day, and of whole numbers 5, none and 7: a moment or a length of time is cast to the unit it
-/// is given, and a date counts its days in it, at 86400000 of a millisecond, a thousand million times
+/// third day, and of integers 5, none and 7: a `Datetime` or a `Duration` is cast to the unit it is
+/// given, and a date counts its days in it, at 86400000 of a millisecond, a thousand million times
 /// as many nanoseconds and a time zone it is given as well.
 #[test]
-fn cast_gives_a_moment_and_a_length_of_time_the_unit_and_the_zone_it_is_given() {
+fn cast_gives_a_datetime_and_a_duration_the_unit_and_the_zone_it_is_given() {
     use polars::prelude::{TimeUnit, TimeZone};
     let table = || {
         DataFrame::new(
@@ -363,12 +363,12 @@ fn cast_gives_a_moment_and_a_length_of_time_the_unit_and_the_zone_it_is_given() 
     }
 }
 
-/// Python's `cast({"l": pl.List(pl.String)})` of the lists of whole numbers `[1, 2]`, none, `[]` and
-/// `[3]` gives the lists of text `["1", "2"]`, none, `[]` and `["3"]`, and `cast({"m": pl.List(pl.Int64)})`
-/// of the lists of text `["a", "b"]`, none, `[]` and `["c"]` is refused where it is strict and gives
-/// lists of as many nulls where it is not.
+/// Python's `cast({"l": pl.List(pl.String)})` of the lists of integers `[1, 2]`, none, `[]` and
+/// `[3]` gives the lists of strings `["1", "2"]`, none, `[]` and `["3"]`, and `cast({"m":
+/// pl.List(pl.Int64)})` of the lists of strings `["a", "b"]`, none, `[]` and `["c"]` is refused
+/// where it is strict and gives lists of as many nulls where it is not.
 #[test]
-fn cast_gives_a_list_the_element_dtype_it_is_given_and_refuses_the_text_that_is_no_number() {
+fn cast_gives_a_list_the_inner_dtype_it_is_given_and_refuses_the_string_that_is_no_number() {
     let list_of = |element: DataType| DataType::List(Box::new(element));
     let text_of = |values: &[&str]| Series::new("".into(), values.to_vec());
     let frame = run(cast(
@@ -520,7 +520,7 @@ fn explode_gives_a_null_list_no_row_where_keep_nulls_is_false() {
 /// Python's `explode("l", empty_as_null=True, keep_nulls=False)`: the empty list keeps its row as a
 /// null, and the null list has none.
 #[test]
-fn explode_reads_the_two_flags_together() {
+fn explode_reads_the_two_booleans_together() {
     let frame = run(exploded(
         &Arguments::new()
             .with("columns", columns(&["l"]))
@@ -611,10 +611,10 @@ fn explode_takes_an_array_as_a_list_of_its_width() {
     assert_eq!(integers(&frame, "a"), [Some(1), Some(2), Some(3), Some(4)]);
 }
 
-/// Python's `explode("k")` of whole numbers: Polars refuses a column that is no list or array where
-/// a row runs it, and takes it where the table has none.
+/// Python's `explode("k")` of integers: Polars refuses a column that is no list or array at
+/// execution, and takes it where the table is empty.
 #[test]
-fn explode_refuses_a_column_that_is_no_list_where_a_row_runs_it_and_takes_it_where_none_does() {
+fn explode_refuses_a_column_that_is_no_list_at_execution_and_takes_it_where_the_table_is_empty() {
     let given = Arguments::new().with("columns", columns(&["k"]));
     let refused = refusal(exploded(&given));
     assert!(refused.contains("`explode` operation not supported for dtype `i64`"));
@@ -693,7 +693,7 @@ fn unnest_of_no_column_of_a_table_with_no_struct_changes_nothing() {
     assert_eq!(names_of(&frame), ["k", "a", "b", "c"]);
 }
 
-/// Python's `unnest("k")`: Polars refuses a column that is no struct when it plans the step.
+/// Python's `unnest("k")`: Polars refuses a column that is no struct at schema resolution.
 #[test]
 fn unnest_refuses_a_column_that_is_no_struct() {
     let frame = unnested(&Arguments::new().with("columns", columns(&["k"])));
@@ -760,10 +760,10 @@ fn unpivot_keeps_the_index_and_names_the_two_columns_it_adds_as_given() {
     assert_eq!(strings(&frame, "which"), some(&["a", "b", "a", "b"]));
 }
 
-/// Python's `unpivot(index="k")`: every column that is not an index is on, and a text among them
-/// makes the values text.
+/// Python's `unpivot(index="k")`: every column that is not an index is on, and a string among
+/// them makes the values strings.
 #[test]
-fn unpivot_with_no_on_takes_every_column_that_is_no_index_and_a_text_makes_the_values_text() {
+fn unpivot_with_no_on_takes_every_column_that_is_no_index_and_a_string_makes_the_values_strings() {
     let frame = unpivoted(wide(), &Arguments::new().with("index", columns(&["k"])));
     assert_eq!(
         dtypes(&frame),

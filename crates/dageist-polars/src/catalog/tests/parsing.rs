@@ -1,6 +1,6 @@
-//! The methods that read text as a date, a moment, a time of day, a decimal and a whole number,
-//! built through the catalogue and run on small tables, against the values and the dtypes Python
-//! Polars 2.2.0 gives them, which are written here by hand.
+//! The methods that parse a string as a `Date`, a `Datetime`, a `Time`, a `Decimal` and an
+//! integer, built through the catalogue and executed on small tables, against the values and the
+//! dtypes Python Polars 2.2.0 gives them, which are written here by hand.
 
 use polars::prelude::{DataFrame, DataType, IntoLazy, TimeUnit, TimeZone, col, df, lit};
 
@@ -13,7 +13,7 @@ fn dtype(value: DataType) -> Argument {
     Argument::Dtype(value)
 }
 
-/// Text that holds a date, a time, a moment and a fraction of a second, with a null among it.
+/// Strings that hold a date, a time, a `Datetime` and fractional seconds, with a null among them.
 fn texts() -> DataFrame {
     df!("t" => [Some("2020-01-31"), None, Some("1999-12-01")]).expect("a table")
 }
@@ -52,7 +52,7 @@ fn strptime_of_each_dtype_it_makes_is_the_method_that_dtype_names() {
         dates_of(&run(texts().lazy().select([by_dtype.alias("out")]))),
         dates_of(&run(texts().lazy().select([by_method.alias("out")])))
     );
-    // A moment, in the unit and the zone of the dtype.
+    // A `Datetime`, in the time unit and the time zone of the dtype.
     let moment = DataType::Datetime(
         TimeUnit::Milliseconds,
         TimeZone::opt_try_new(Some("UTC")).unwrap(),
@@ -73,7 +73,7 @@ fn strptime_of_each_dtype_it_makes_is_the_method_that_dtype_names() {
     )
     .unwrap();
     assert_eq!(dtype_of(&by_method), moment);
-    // A time of day.
+    // A `Time`.
     let by_dtype = method(
         "Expr.str.strptime",
         col("s"),
@@ -101,7 +101,7 @@ fn strptime_of_a_dtype_that_is_none_of_the_three_is_refused_in_python_words() {
 }
 
 #[test]
-fn a_moment_is_in_the_unit_its_fraction_sets_and_in_utc_where_its_format_holds_an_offset() {
+fn a_datetime_is_in_the_unit_its_fraction_sets_and_in_utc_where_its_format_holds_an_offset() {
     let of = |format: &str| {
         let expr = method(
             "Expr.str.to_datetime",
@@ -131,7 +131,7 @@ fn a_moment_is_in_the_unit_its_fraction_sets_and_in_utc_where_its_format_holds_a
 }
 
 #[test]
-fn a_decimal_has_38_digits_and_the_scale_given_and_a_scale_below_nothing_is_refused() {
+fn a_decimal_has_38_digits_and_the_scale_given_and_a_negative_scale_is_refused() {
     let scaled = |scale: i64| {
         method(
             "Expr.str.to_decimal",
@@ -152,7 +152,7 @@ fn a_decimal_has_38_digits_and_the_scale_given_and_a_scale_below_nothing_is_refu
 }
 
 #[test]
-fn a_whole_number_is_read_in_the_base_given_as_the_dtype_given() {
+fn an_integer_is_read_in_the_base_given_as_the_dtype_given() {
     let numbers = df!("t" => ["ff", "10", "z"]).expect("a table");
     let read = |arguments: Arguments| {
         let expr = method("Expr.str.to_integer", col("t"), &arguments).unwrap();

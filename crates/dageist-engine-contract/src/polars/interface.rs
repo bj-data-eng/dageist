@@ -76,7 +76,7 @@ pub trait LocalPolarsQuestions {
     /// which names are time zones; nothing reads it from the process environment.
     fn time_zone_policy(&self) -> TimeZonePolicy;
 
-    /// Asks for the dtype of an untyped literal in its own schema.
+    /// Asks for the dtype of a literal without an explicit dtype in its own schema.
     fn literal_dtype(
         &self,
         context: &RequestContext,
@@ -91,7 +91,7 @@ pub trait LocalPolarsQuestions {
         dtype: &DocumentDtype,
     ) -> Result<Scalar, QueryError<LiteralError>>;
 
-    /// Reads a date as canonical date text.
+    /// Parses a date as its canonical string.
     fn read_date(
         &self,
         context: &RequestContext,
@@ -105,7 +105,7 @@ pub trait LocalPolarsQuestions {
         text: &str,
     ) -> Result<(), QueryError<PatternError>>;
 
-    /// Checks the JSONPath text in the engine, as `json_path_match` reads it.
+    /// Checks the JSONPath string in the engine, as `json_path_match` reads it.
     fn check_json_path(
         &self,
         context: &RequestContext,

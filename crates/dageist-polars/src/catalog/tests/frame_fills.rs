@@ -82,7 +82,7 @@ fn every_dtype() -> Vec<DataType> {
 }
 
 #[test]
-fn shift_moves_every_column_one_row_down_and_leaves_the_places_it_left_null() {
+fn shift_moves_every_column_one_row_down_and_leaves_the_rows_it_left_null() {
     let frame = stepped("LazyFrame.shift", &none());
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(integers(&frame, "i"), [None, Some(1), None, Some(3)]);
@@ -96,7 +96,7 @@ fn shift_moves_every_column_one_row_down_and_leaves_the_places_it_left_null() {
 }
 
 #[test]
-fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_nothing() {
+fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_only_nulls() {
     let up = stepped("LazyFrame.shift", &Arguments::new().with("n", number(-1)));
     assert_eq!(integers(&up, "i"), [None, Some(3), None, None]);
     assert_eq!(floats(&up, "f"), [None, None, Some(2.5), None]);
@@ -107,10 +107,10 @@ fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_nothing()
     assert_eq!(strings(&past, "s"), [None, None, None, None]);
 }
 
-/// Python's `shift(2, fill_value=0)` of the numbers: the places are filled with a zero of the
-/// column's own dtype.
+/// Python's `shift(2, fill_value=0)` of the numbers: the vacated rows are filled with a zero
+/// of the column's own dtype.
 #[test]
-fn shift_fills_the_places_with_the_value_in_the_dtype_of_each_column() {
+fn shift_fills_the_vacated_rows_with_the_value_in_the_dtype_of_each_column() {
     let numbers = table().select([col("i"), col("f"), col("u")]);
     let given = Arguments::new()
         .with("n", number(2))
@@ -133,8 +133,8 @@ fn a_shift_of_a_table_of_no_columns_keeps_its_rows() {
     assert_eq!(frame.height(), 3);
 }
 
-/// Python's `fill_null(0)`: a whole number fills the columns of every dtype of numbers and keeps each
-/// column's own dtype, and leaves the text and the flags as they are.
+/// Python's `fill_null(0)`: an integer fills the columns of every numeric dtype and keeps each
+/// column's own dtype, and leaves the strings and the Booleans as they are.
 #[test]
 fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
     let frame = stepped(
@@ -157,8 +157,8 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
     assert_eq!(flags(&frame, "b"), [Some(true), None, Some(false), None]);
 }
 
-/// With `matches_supertype` unset Python fills only the columns of the dtype of the value it was given,
-/// a whole number the `Int64` ones.
+/// With `matches_supertype` unset Python fills only the columns of the dtype of the value it was
+/// given, an integer the `Int64` ones.
 #[test]
 fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset() {
     let given = Arguments::new()
@@ -183,10 +183,9 @@ fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset
     );
 }
 
-/// A number with a fraction fills a column of whole numbers by making it a column of numbers with a
-/// fraction, as Python's does.
+/// A float fills a column of integers by making it a column of floats, as Python's does.
 #[test]
-fn a_number_with_a_fraction_makes_a_column_of_whole_numbers_one_of_floats() {
+fn a_float_makes_a_column_of_integers_one_of_floats() {
     let given = Arguments::new()
         .with("value", expression_arg(lit(0.5_f64)))
         .with_bare("value", [Some(Scalar::Fraction)]);
@@ -212,7 +211,7 @@ fn a_number_with_a_fraction_makes_a_column_of_whole_numbers_one_of_floats() {
 }
 
 #[test]
-fn a_flag_fills_only_the_columns_of_flags() {
+fn a_boolean_fills_only_the_columns_of_booleans() {
     let given = Arguments::new()
         .with("value", expression_arg(lit(true)))
         .with_bare("value", [Some(Scalar::Flag)]);
@@ -226,8 +225,9 @@ fn a_flag_fills_only_the_columns_of_flags() {
     assert_eq!(strings(&frame, "s")[1], None);
 }
 
-/// A value that is not a number or a flag written alone, as the literal with a dtype, is an expression
-/// to Python, which fills every column with it, and Polars gives each column the supertype of the two.
+/// A value that is not a number or a Boolean written alone, as the literal with a dtype, is an
+/// expression to Python, which fills every column with it, and Polars gives each column the
+/// supertype of the two.
 #[test]
 fn an_expression_fills_every_column_and_gives_each_the_supertype_of_the_two() {
     let typed = function(
@@ -373,10 +373,10 @@ fn clear_refuses_a_count_below_zero_before_it_builds_a_table() {
 }
 
 /// Python reads `pl.lit(True, dtype=pl.Boolean)` as an expression, not as the `True` it is written
-/// bare, so it fills every column, each in the supertype of its dtype and a flag, where the bare `True`
-/// fills the columns of flags alone.
+/// bare, so it fills every column, each in the supertype of its dtype and a Boolean, where the bare
+/// `True` fills the columns of Booleans alone.
 #[test]
-fn a_flag_given_a_dtype_fills_every_column_as_an_expression_does() {
+fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
     let typed = function(
         "polars.lit",
         &Arguments::new()
@@ -411,7 +411,8 @@ fn a_flag_given_a_dtype_fills_every_column_as_an_expression_does() {
 }
 
 /// A number given a dtype fills every column too, where the number written bare fills those of
-/// numbers: Python's `pl.lit(0.5, dtype=pl.Float64)` makes the numbers floats and the text a text.
+/// numbers: Python's `pl.lit(0.5, dtype=pl.Float64)` makes the numbers floats and the string
+/// column a string.
 #[test]
 fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {
     let typed = function(
@@ -438,7 +439,7 @@ fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {
     );
 }
 
-/// Python's `fill_null(strategy=...)` of the numbers of the table, each strategy at the places it
+/// Python's `fill_null(strategy=...)` of the numbers of the table, each strategy at the rows it
 /// fills: the least, the greatest and the mean of the column, a zero, a one, and the value before or
 /// after.
 #[test]
@@ -602,10 +603,10 @@ fn unique_gives_its_table_the_schema_it_was_given() {
 }
 
 /// Python reads each key of `unique` as a column name, a selector or an expression, and refuses a
-/// number or a flag written bare with `cannot turn 'int' into selector`, where a literal given a dtype
-/// is an expression it takes.
+/// number or a Boolean written bare with `cannot turn 'int' into selector`, where a literal given a
+/// dtype is an expression it takes.
 #[test]
-fn unique_refuses_a_key_that_is_a_number_or_a_flag_written_bare() {
+fn unique_refuses_a_key_that_is_a_number_or_a_boolean_written_bare() {
     for (key, scalar, python) in [
         (lit(1), Scalar::Whole, "int"),
         (lit(1.5_f64), Scalar::Fraction, "float"),

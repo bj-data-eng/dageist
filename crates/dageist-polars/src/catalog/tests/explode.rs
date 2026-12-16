@@ -25,7 +25,7 @@ fn selected(frame: &DataFrame, expression: Expr) -> Series {
         .clone()
 }
 
-/// The flags of the two methods, each given as a document gives it.
+/// The Booleans of the two methods, each given as a document gives it.
 fn flags(empty_as_null: Option<bool>, keep_nulls: Option<bool>) -> Arguments {
     let mut arguments = Arguments::new();
     if let Some(set) = empty_as_null {
@@ -37,8 +37,8 @@ fn flags(empty_as_null: Option<bool>, keep_nulls: Option<bool>) -> Arguments {
     arguments
 }
 
-/// The four settings of the flags that differ, as `(empty_as_null, keep_nulls)`: the defaults, an
-/// empty list given a null, a null list given none, and both.
+/// The four settings of the Booleans that differ, as `(empty_as_null, keep_nulls)`: the defaults,
+/// an empty list given a null, a null list given no value, and both.
 const SETTINGS: [(Option<bool>, Option<bool>); 4] = [
     (None, None),
     (Some(true), None),
@@ -46,7 +46,7 @@ const SETTINGS: [(Option<bool>, Option<bool>); 4] = [
     (Some(true), Some(false)),
 ];
 
-/// A column `a` of lists of whole numbers: each row is its elements, or a null list.
+/// A column `a` of lists of integers: each row is its elements, or a null list.
 fn lists(rows: &[Option<&[i64]>]) -> DataFrame {
     let lists = ListChunked::from_iter(
         rows.iter()
@@ -62,8 +62,8 @@ fn whole_numbers(series: &Series) -> Vec<Option<i64>> {
 }
 
 /// The rows of lists whose four settings give four different numbers of values, so that a builder
-/// that reads a flag as the other, or not at all, gives another column: `[1, 2]`, two empty lists,
-/// a null list and `[3]`.
+/// that reads a Boolean as the other, or not at all, gives another column: `[1, 2]`, two empty
+/// lists, a null list and `[3]`.
 fn lists_of_each_kind() -> DataFrame {
     lists(&[Some(&[1, 2]), Some(&[]), Some(&[]), None, Some(&[3])])
 }
@@ -100,8 +100,8 @@ fn list_explode_gives_each_element_and_reads_each_flag(id: &str) {
     }
 }
 
-/// The two flags written as their defaults, `empty_as_null` false and `keep_nulls` true, are the
-/// defaults, and the one written as the other is not.
+/// The two Booleans written as their defaults, `empty_as_null` false and `keep_nulls` true, are
+/// the defaults, and the one written as the other is not.
 fn a_flag_written_as_its_default_is_the_default(id: &str) {
     let frame = lists_of_each_kind();
     let by_default = selected(
@@ -121,14 +121,14 @@ fn a_flag_written_as_its_default_is_the_default(id: &str) {
 }
 
 #[test]
-fn explode_and_list_explode_give_each_element_and_read_each_flag() {
+fn explode_and_list_explode_give_each_element_and_read_each_boolean() {
     for id in COLUMN_EXPLODES {
         list_explode_gives_each_element_and_reads_each_flag(id);
     }
 }
 
 #[test]
-fn explode_and_list_explode_read_a_flag_written_as_its_default_as_the_default() {
+fn explode_and_list_explode_read_a_boolean_written_as_its_default_as_the_default() {
     for id in COLUMN_EXPLODES {
         a_flag_written_as_its_default_is_the_default(id);
     }
@@ -155,10 +155,10 @@ fn explode_and_list_explode_give_a_flat_column_as_it_is_and_an_array_as_its_elem
     }
 }
 
-/// The defaults the catalogue declares for the two flags are Python's, `False` and `True`, and the
-/// builders read them as the catalogue declares them: the flags written as the entry declares them
-/// give what leaving them out gives, of each method, on rows whose four settings give four numbers
-/// of values.
+/// The defaults the catalogue declares for the two Booleans are Python's, `False` and `True`, and
+/// the builders read them as the catalogue declares them: the Booleans written as the entry
+/// declares them give what leaving them out gives, of each method, on rows whose four settings
+/// give four numbers of values.
 #[test]
 fn the_defaults_the_catalogue_declares_are_the_defaults_the_builders_read() {
     let lists = lists_of_each_kind();
@@ -207,9 +207,9 @@ fn the_defaults_the_catalogue_declares_are_the_defaults_the_builders_read() {
     }
 }
 
-/// A list of lists gives its lists, one level and no more, and a list of text gives text: Python
-/// Polars 2.2.0 gives `List(Int64)` of `[[[1], [2, 3]], [], null]`, as `[1]`, `[2, 3]` and a null,
-/// and `String` of `[["x", "y"], null, ["z"]]`, as `x`, `y`, a null and `z`.
+/// A list of lists gives its lists, one level and no more, and a list of strings gives strings:
+/// Python Polars 2.2.0 gives `List(Int64)` of `[[[1], [2, 3]], [], null]`, as `[1]`, `[2, 3]` and
+/// a null, and `String` of `[["x", "y"], null, ["z"]]`, as `x`, `y`, a null and `z`.
 fn list_explode_gives_the_dtype_of_the_elements_one_level_down(id: &str) {
     let inner = |values: &[i64]| Series::new("".into(), values);
     let lists_of_lists = ListChunked::from_iter([
@@ -308,7 +308,7 @@ fn list_explode_gives_a_flat_column_as_it_is_and_an_array_as_its_elements(id: &s
     );
 }
 
-/// A column `a` of arrays of whole numbers of `width`.
+/// A column `a` of arrays of integers of `width`.
 fn arrays_of_width(width: usize, rows: &[Option<&[i64]>]) -> DataFrame {
     let arrays = ListChunked::from_iter(
         rows.iter()
@@ -341,7 +341,7 @@ fn arrays_of_width(width: usize, rows: &[Option<&[i64]>]) -> DataFrame {
 /// | absent | false | none |
 /// | true | false | `null, null` |
 #[test]
-fn arr_explode_gives_each_element_and_reads_each_flag() {
+fn arr_explode_gives_each_element_and_reads_each_boolean() {
     let wide = arrays_of_width(2, &[Some(&[1, 2]), None, Some(&[3, 4])]);
     let wide_expected: [Vec<Option<i64>>; 4] = [
         vec![Some(1), Some(2), None, Some(3), Some(4)],
@@ -403,7 +403,7 @@ fn arr_explode_gives_the_arrays_an_array_holds_and_no_more() {
 }
 
 /// Python's `arr.explode` is a function of the array namespace, which Polars refuses of a list and
-/// of a column that is neither when it plans the step: "expected Array datatype for array
+/// of a column that is neither at schema resolution: "expected Array datatype for array
 /// operation", where `list.explode`, the native explode of the expression, takes both.
 #[test]
 fn arr_explode_is_refused_of_a_list_and_of_a_flat_column_where_list_explode_takes_them() {
@@ -431,9 +431,9 @@ fn arr_explode_is_refused_of_a_list_and_of_a_flat_column_where_list_explode_take
     }
 }
 
-/// An argument that is no flag is refused by the builder, as every flag is.
+/// An argument that is not a Boolean is refused by the builder, as for every Boolean.
 #[test]
-fn a_flag_that_is_no_flag_is_refused() {
+fn an_argument_that_is_no_boolean_is_refused() {
     for id in ["Expr.explode", "Expr.list.explode", "Expr.arr.explode"] {
         let refused = method(
             id,

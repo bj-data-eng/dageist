@@ -178,8 +178,8 @@ fn a_constraint_removes_the_rows_its_column_equals_and_all_of_them_together() {
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), Some(4)]);
 }
 
-/// Python's `remove()`: given nothing to remove by it removes every row, and keeps the columns and
-/// their dtypes.
+/// Python's `remove()`: given no predicate to remove by it removes every row, and keeps the
+/// columns and their dtypes.
 #[test]
 fn a_remove_of_no_predicate_and_no_constraint_removes_every_row() {
     let frame = stepped("LazyFrame.remove", &none());
@@ -199,8 +199,8 @@ fn a_remove_of_predicates_no_row_is_true_of_together_removes_none() {
     assert_eq!(frame.height(), 4);
 }
 
-/// Polars' `remove` is the filter turned over, so it takes a predicate that is no flag: the rows `u`
-/// is above two of go.
+/// Polars' `remove` is the filter turned over, so it takes a predicate that is no Boolean: the rows
+/// `u` is above two of go.
 #[test]
 fn a_remove_takes_a_comparison_of_a_number_as_a_predicate() {
     let given = predicates(vec![expression_arg(col("u").gt(lit(2)))]);
@@ -211,10 +211,10 @@ fn a_remove_takes_a_comparison_of_a_number_as_a_predicate() {
 
 // ---- gather ----------------------------------------------------------------
 
-/// Python's `gather([0, 2])`: the rows at the places, in the order given, each column keeping its
+/// Python's `gather([0, 2])`: the rows at the indices, in the order given, each column keeping its
 /// dtype.
 #[test]
-fn gather_takes_the_rows_at_the_places_of_a_list_in_its_order() {
+fn gather_takes_the_rows_at_the_indices_of_a_list_in_its_order() {
     let frame = stepped(
         "LazyFrame.gather",
         &Arguments::new().with("indices", places(&[0, 2])),
@@ -225,7 +225,7 @@ fn gather_takes_the_rows_at_the_places_of_a_list_in_its_order() {
     assert_eq!(flags(&frame, "b"), [Some(true), None]);
     assert_eq!(small(&frame, "u"), [Some(1), Some(3)]);
 
-    // `gather([3, 0, 0])`: a place may come twice, and the order is the list's.
+    // `gather([3, 0, 0])`: an index may come twice, and the order is the list's.
     let frame = stepped(
         "LazyFrame.gather",
         &Arguments::new().with("indices", places(&[3, 0, 0])),
@@ -234,9 +234,9 @@ fn gather_takes_the_rows_at_the_places_of_a_list_in_its_order() {
     assert_eq!(small(&frame, "u"), [Some(4), Some(1), Some(1)]);
 }
 
-/// Python's `gather([-1])` and `gather([-4])`: a negative place counts from the last row.
+/// Python's `gather([-1])` and `gather([-4])`: a negative index counts from the last row.
 #[test]
-fn gather_counts_a_negative_place_from_the_last_row() {
+fn gather_counts_a_negative_index_from_the_last_row() {
     let last = stepped(
         "LazyFrame.gather",
         &Arguments::new().with("indices", places(&[-1])),
@@ -249,9 +249,9 @@ fn gather_counts_a_negative_place_from_the_last_row() {
     assert_eq!(integers(&first, "i"), [Some(1)]);
 }
 
-/// Python's `gather([])`: no place gives no row, and the table's columns and dtypes stay.
+/// Python's `gather([])`: no index gives no row, and the table's columns and dtypes stay.
 #[test]
-fn gather_of_no_place_gives_no_row_and_the_columns() {
+fn gather_of_no_index_gives_no_row_and_the_columns() {
     let frame = stepped(
         "LazyFrame.gather",
         &Arguments::new().with("indices", places(&[])),
@@ -261,11 +261,11 @@ fn gather_of_no_place_gives_no_row_and_the_columns() {
     assert_eq!(frame.height(), 0);
 }
 
-/// Python's `gather([1, 7], null_on_oob=True)`: a place past the rows gives a row of nulls, where
-/// without the option it is an error, `gather indices are out of bounds`. A negative place past the
-/// first row, `-9`, is past the rows too.
+/// Python's `gather([1, 7], null_on_oob=True)`: an index out of bounds gives a row of nulls, where
+/// without the option it is an error, `gather indices are out of bounds`. A negative index before
+/// the first row, `-9`, is out of bounds too.
 #[test]
-fn gather_gives_a_row_of_nulls_for_a_place_past_the_rows_only_where_asked() {
+fn gather_gives_a_row_of_nulls_for_an_index_out_of_bounds_only_where_asked() {
     let asked = Arguments::new()
         .with("indices", places(&[1, 7]))
         .with("null_on_oob", flag(true));
@@ -303,11 +303,11 @@ fn gather_gives_a_row_of_nulls_for_a_place_past_the_rows_only_where_asked() {
     }
 }
 
-/// Python's `gather(pl.col("u") - 1)`, `gather(2)` and `gather(pl.lit(2))`: an expression is selected
-/// from the table, and its values are the places, whatever whole-number dtype it has: the `UInt8`
-/// column less one is `[0, 1, 2, 3]`, every row; a whole number is the row at it.
+/// Python's `gather(pl.col("u") - 1)`, `gather(2)` and `gather(pl.lit(2))`: an expression is
+/// selected from the table, and its values are the indices, whatever integer dtype it has: the
+/// `UInt8` column less one is `[0, 1, 2, 3]`, every row; an integer is the row at it.
 #[test]
-fn gather_takes_the_places_an_expression_gives_of_any_whole_number_dtype() {
+fn gather_takes_the_places_an_expression_gives_of_any_integer_dtype() {
     let by_column = Arguments::new().with("indices", expression_arg(col("u") - lit(1_u8)));
     let frame = stepped("LazyFrame.gather", &by_column);
     assert_eq!(dtypes(&frame), own_dtypes());
@@ -318,7 +318,7 @@ fn gather_takes_the_places_an_expression_gives_of_any_whole_number_dtype() {
     assert_eq!(integers(&frame, "i"), [Some(3)]);
     assert_eq!(flags(&frame, "b"), [None]);
 
-    // `-1 * u`, as `Int64` places: `[-1, -2, -3, -4]`, the rows from the last.
+    // `-1 * u`, as `Int64` indices: `[-1, -2, -3, -4]`, the rows from the last.
     let negative = Arguments::new().with(
         "indices",
         expression_arg(col("u").cast(DataType::Int64) * lit(-1_i64)),
@@ -331,10 +331,10 @@ fn gather_takes_the_places_an_expression_gives_of_any_whole_number_dtype() {
     );
 }
 
-/// Python's `gather(pl.col("i") - 1)`, where `i - 1` is `[0, null, 2, 3]`: a null place gives a row
+/// Python's `gather(pl.col("i") - 1)`, where `i - 1` is `[0, null, 2, 3]`: a null index gives a row
 /// of nulls, whether or not `null_on_oob` is asked.
 #[test]
-fn gather_gives_a_row_of_nulls_for_a_null_place() {
+fn gather_gives_a_row_of_nulls_for_a_null_index() {
     let by_column = Arguments::new().with("indices", expression_arg(col("i") - lit(1)));
     let frame = stepped("LazyFrame.gather", &by_column);
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), Some(4)]);
@@ -342,10 +342,10 @@ fn gather_gives_a_row_of_nulls_for_a_null_place() {
     assert_eq!(small(&frame, "u"), [Some(1), None, Some(3), Some(4)]);
 }
 
-/// Places given as a list are 64-bit whole numbers, and a list that holds anything else is no list of
-/// places.
+/// Indices given as a list are 64-bit integers, and a list that holds anything else is no list of
+/// indices.
 #[test]
-fn gather_refuses_a_list_that_holds_a_value_that_is_no_whole_number() {
+fn gather_refuses_a_list_that_holds_a_value_that_is_no_integer() {
     let given = Arguments::new().with("indices", many(vec![text("a")]));
     assert!(step("LazyFrame.gather", table(), &given).is_err());
 }
@@ -391,7 +391,7 @@ fn select_seq_repeats_the_one_value_beside_a_column() {
 
 /// Python's `select_seq()`: no expression gives a table of no columns.
 #[test]
-fn select_seq_of_nothing_is_a_table_of_no_columns() {
+fn select_seq_of_no_expressions_is_a_table_of_no_columns() {
     let frame = stepped("LazyFrame.select_seq", &none());
     assert_eq!(frame.width(), 0);
 }
@@ -428,7 +428,7 @@ fn with_columns_seq_replaces_a_column_of_the_same_name_and_adds_the_others_after
 /// Python's `with_columns_seq(t=pl.col("i").sum())`: the one value fills the rows of the new column;
 /// and `with_columns_seq()` keeps the table as it is.
 #[test]
-fn with_columns_seq_repeats_the_one_value_and_of_nothing_keeps_the_table() {
+fn with_columns_seq_repeats_the_one_value_and_of_no_expressions_keeps_the_table() {
     let given = Arguments::new().with(
         "named_exprs",
         pairs(vec![(columns(&["t"]), expression_arg(col("i").sum()))]),
