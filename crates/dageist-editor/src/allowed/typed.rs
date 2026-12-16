@@ -149,7 +149,7 @@ impl fmt::Display for Unread {
                 KindName::Float
             ),
             Self::LeadingZero => {
-                formatter.write_str("a number literal is written without a leading zero")
+                formatter.write_str("an integer or float literal is written without a leading zero")
             }
             Self::OutOfRange => formatter.write_str("the literal is out of range for `Float64`"),
             Self::NotAWholeNumber => write!(formatter, "not {}", KindName::Integer),
