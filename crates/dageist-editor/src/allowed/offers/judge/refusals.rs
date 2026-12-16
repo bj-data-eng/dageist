@@ -42,7 +42,7 @@ pub(super) fn by_structure(entry: &'static Entry, place: &OfferPlace) -> Option<
             let next = match state {
                 ConditionState::When | ConditionState::ChainedWhen => "write `then` first",
                 ConditionState::Then | ConditionState::ChainedThen => {
-                    "continue with `when`, or finish the condition with `otherwise`, first"
+                    "continue with `when`, or finish the condition with `otherwise`"
                 }
             };
             return Some(Refusal::structure(format!(
