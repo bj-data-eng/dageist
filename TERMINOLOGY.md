@@ -76,6 +76,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 | rule | A named constraint dageist enforces on a step document. |
 | refusal | dageist's answer that a step, expression or argument is not valid, with its reason. |
 | engine | dageist's process that runs Polars. Polars' own engines are always named in full. |
+| measuring frame | The small frame the tables of allowed combinations are measured on. |
 | host; view | The Tauri application; the React interface it serves. |
 
 ## Messages

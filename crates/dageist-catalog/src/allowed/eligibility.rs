@@ -1267,6 +1267,7 @@ pub fn refuse_a_call_the_tables_refuse_after_lists(
 mod tests {
     use dageist_engine_contract::Stage;
 
+    use super::super::measuring_frame_tests::assert_read_without_the_frame;
     use super::*;
 
     fn refused(text: &str) -> Outcome {
@@ -1423,7 +1424,13 @@ mod tests {
                 }
                 _ => {
                     seen.2 += 1;
-                    (None, None, Some(reason.text.clone()))
+                    // Polars' error alone, as it was recorded where it names nothing of the frame
+                    // the tables were measured on, and without what names it where it does.
+                    let (statement, detail, polars) = parts_of(&refusal);
+                    assert_eq!((&statement, &detail), (&None, &None), "{}", reason.text);
+                    let polars = polars.expect("Polars' error");
+                    assert_read_without_the_frame(&reason.text, &polars);
+                    (None, None, Some(polars))
                 }
             };
             assert_eq!(parts_of(&refusal), expected, "{}", reason.text);
@@ -1447,10 +1454,10 @@ mod tests {
                 "An expression whose length the data or the arguments decide, neither 1 nor the \
                  height of the table, cannot end in `{context}`"
             );
-            assert_eq!(
-                parts_of(&refusal),
-                (Some(statement.clone()), None, Some(reason.text.clone())),
-            );
+            let (said, detail, polars) = parts_of(&refusal);
+            assert_eq!((&said, &detail), (&Some(statement.clone()), &None));
+            let polars = polars.expect("Polars' error");
+            assert_read_without_the_frame(&reason.text, &polars);
             // Of a connected list, the words of the list come apart from the count's.
             assert_eq!(
                 parts_of(&refusal_of_a_connected_list(&refusal)),
@@ -1461,7 +1468,7 @@ mod tests {
                          not the height of the step's table"
                             .to_owned()
                     ),
-                    Some(reason.text.clone()),
+                    Some(polars),
                 ),
             );
         }

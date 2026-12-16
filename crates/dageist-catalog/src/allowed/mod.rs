@@ -52,4 +52,6 @@ pub use table::{Outcome, Produces, Reason, Shape, dtype_name, unknown_dtype};
 pub use typed_list::{ListElement, typed_list_dtype};
 
 #[cfg(test)]
+mod measuring_frame_tests;
+#[cfg(test)]
 mod ownership_nested_tests;

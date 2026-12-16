@@ -114,6 +114,10 @@ mod tests {
             "Tests of the rules; they define nothing the engine and the editor agree on.",
         ),
         (
+            "allowed/measuring_frame_tests.rs",
+            "Tests of the rules; they define nothing the engine and the editor agree on.",
+        ),
+        (
             "tests/",
             "Tests of the catalogue; they define nothing the engine and the editor agree on.",
         ),
