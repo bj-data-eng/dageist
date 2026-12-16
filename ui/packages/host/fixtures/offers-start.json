@@ -17,7 +17,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained then",
+          "reason": "`ChainedThen.otherwise` can only follow a chained `then`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -35,7 +35,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained then",
+          "reason": "`ChainedThen.when` can only follow a chained `then`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -53,7 +53,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained when",
+          "reason": "`ChainedWhen.then` can only follow a chained `when`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -71,7 +71,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.abs` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -89,7 +89,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.add` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -107,7 +107,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.alias` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -125,7 +125,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.all` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -143,7 +143,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.and_` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -161,7 +161,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.any` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -179,7 +179,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.append` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -197,7 +197,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.approx_n_unique` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -215,7 +215,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.approx_quantile` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -233,7 +233,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arccos` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -251,7 +251,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arccosh` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -269,7 +269,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arcsin` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -287,7 +287,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arcsinh` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -305,7 +305,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arctan` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -323,7 +323,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arctanh` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -341,7 +341,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arg_max` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -359,7 +359,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arg_min` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -377,7 +377,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arg_sort` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -395,7 +395,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arg_true` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -413,7 +413,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arg_unique` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -431,7 +431,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.all` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -449,7 +449,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.any` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -467,7 +467,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.arg_max` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -485,7 +485,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.arg_min` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -503,7 +503,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.contains` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -521,7 +521,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.count_matches` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -539,7 +539,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.dot` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -557,7 +557,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.explode` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -575,7 +575,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.first` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -593,7 +593,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.get` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -611,7 +611,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.head` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -629,7 +629,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.join` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -647,7 +647,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.last` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -665,7 +665,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.len` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -683,7 +683,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.max` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -701,7 +701,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.mean` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -719,7 +719,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.median` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -737,7 +737,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.min` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -755,7 +755,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.n_unique` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -773,7 +773,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.reverse` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -791,7 +791,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.shift` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -809,7 +809,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.slice` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -827,7 +827,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.sort` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -845,7 +845,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.std` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -863,7 +863,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.sum` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -881,7 +881,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.tail` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -899,7 +899,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.to_list` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -917,7 +917,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.to_struct` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -935,7 +935,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.unique` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -953,7 +953,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.arr.var` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -971,7 +971,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.backward_fill` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -989,7 +989,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bitwise_and` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1007,7 +1007,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bitwise_count_ones` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1025,7 +1025,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bitwise_count_zeros` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1043,7 +1043,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bitwise_leading_ones` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1061,7 +1061,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bitwise_leading_zeros` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1079,7 +1079,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bitwise_or` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1097,7 +1097,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bitwise_trailing_ones` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1115,7 +1115,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bitwise_trailing_zeros` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1133,7 +1133,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bitwise_xor` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1151,7 +1151,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bottom_k` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1169,7 +1169,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.bottom_k_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1187,7 +1187,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.cast` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1205,7 +1205,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.cbrt` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1223,7 +1223,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.ceil` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1241,7 +1241,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.clip` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1259,7 +1259,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.cos` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1277,7 +1277,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.cosh` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1295,7 +1295,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.cot` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1313,7 +1313,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.count` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1331,7 +1331,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.cum_count` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1349,7 +1349,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.cum_max` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1367,7 +1367,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.cum_min` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1385,7 +1385,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.cum_prod` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1403,7 +1403,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.cum_sum` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1421,7 +1421,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.degrees` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1439,7 +1439,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.diff` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1457,7 +1457,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dot` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1475,7 +1475,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.drop_nans` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1493,7 +1493,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.drop_nulls` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1511,7 +1511,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.add_business_days` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1529,7 +1529,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.base_utc_offset` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1547,7 +1547,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.cast_time_unit` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1565,7 +1565,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.century` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1583,7 +1583,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.combine` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1601,7 +1601,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.convert_time_zone` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1619,7 +1619,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.date` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1637,7 +1637,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.day` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1655,7 +1655,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.days_in_month` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1673,7 +1673,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.dst_offset` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1691,7 +1691,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.epoch` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1709,7 +1709,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.hour` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1727,7 +1727,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.is_business_day` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1745,7 +1745,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.is_leap_year` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1763,7 +1763,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.iso_year` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1781,7 +1781,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.microsecond` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1799,7 +1799,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.millennium` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1817,7 +1817,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.millisecond` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1835,7 +1835,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.minute` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1853,7 +1853,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.month` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1871,7 +1871,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.month_end` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1889,7 +1889,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.month_start` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1907,7 +1907,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.nanosecond` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1925,7 +1925,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.offset_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1943,7 +1943,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.ordinal_day` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1961,7 +1961,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.quarter` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1979,7 +1979,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.replace` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1997,7 +1997,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.replace_time_zone` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2015,7 +2015,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.round` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2033,7 +2033,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.second` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2051,7 +2051,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.strftime` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2069,7 +2069,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.time` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2087,7 +2087,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.timestamp` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2105,7 +2105,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.to_string` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2123,7 +2123,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.total_days` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2141,7 +2141,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.total_hours` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2159,7 +2159,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.total_microseconds` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2177,7 +2177,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.total_milliseconds` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2195,7 +2195,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.total_minutes` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2213,7 +2213,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.total_nanoseconds` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2231,7 +2231,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.total_seconds` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2249,7 +2249,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.truncate` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2267,7 +2267,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.week` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2285,7 +2285,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.weekday` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2303,7 +2303,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.dt.year` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2321,7 +2321,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.entropy` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2339,7 +2339,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.eq` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2357,7 +2357,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.eq_missing` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2375,7 +2375,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.erf` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2393,7 +2393,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.erfc` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2411,7 +2411,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.ewm_mean` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2429,7 +2429,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.ewm_mean_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2447,7 +2447,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.ewm_std` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2465,7 +2465,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.ewm_sum` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2483,7 +2483,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.ewm_sum_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2501,7 +2501,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.ewm_var` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2519,7 +2519,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.exp` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2537,7 +2537,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.explode` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2555,7 +2555,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.extend_constant` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2573,7 +2573,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.fill_nan` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2591,7 +2591,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.fill_null` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2609,7 +2609,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.filter` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2627,7 +2627,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.first` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2645,7 +2645,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.floor` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2663,7 +2663,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.floordiv` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2681,7 +2681,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.forward_fill` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2699,7 +2699,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.gather` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2717,7 +2717,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.gather_every` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2735,7 +2735,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.ge` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2753,7 +2753,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.get` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2771,7 +2771,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.gt` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2789,7 +2789,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.has_nulls` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2807,7 +2807,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.hash` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2825,7 +2825,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.head` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2843,7 +2843,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.implode` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2861,7 +2861,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.index_of` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2879,7 +2879,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_between` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2897,7 +2897,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_close` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2915,7 +2915,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_duplicated` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2933,7 +2933,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_empty` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2951,7 +2951,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_finite` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2969,7 +2969,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_first_distinct` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2987,7 +2987,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_in` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3005,7 +3005,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_infinite` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3023,7 +3023,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_last_distinct` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3041,7 +3041,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_nan` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3059,7 +3059,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_not_nan` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3077,7 +3077,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_not_null` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3095,7 +3095,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_null` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3113,7 +3113,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_sorted` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3131,7 +3131,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.is_unique` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3149,7 +3149,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.kurtosis` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3167,7 +3167,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.last` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3185,7 +3185,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.le` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3203,7 +3203,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.len` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3221,7 +3221,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.limit` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3239,7 +3239,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.all` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3257,7 +3257,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.any` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3275,7 +3275,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.arg_max` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3293,7 +3293,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.arg_min` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3311,7 +3311,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.concat` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3329,7 +3329,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.contains` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3347,7 +3347,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.count_matches` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3365,7 +3365,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.diff` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3383,7 +3383,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.drop_nulls` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3401,7 +3401,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.explode` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3419,7 +3419,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.first` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3437,7 +3437,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.gather` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3455,7 +3455,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.gather_every` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3473,7 +3473,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.get` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3491,7 +3491,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.head` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3509,7 +3509,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.join` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3527,7 +3527,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.last` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3545,7 +3545,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.len` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3563,7 +3563,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.max` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3581,7 +3581,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.mean` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3599,7 +3599,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.median` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3617,7 +3617,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.min` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3635,7 +3635,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.n_unique` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3653,7 +3653,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.reverse` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3671,7 +3671,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.sample` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3689,7 +3689,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.set_difference` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3707,7 +3707,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.set_intersection` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3725,7 +3725,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.set_symmetric_difference` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3743,7 +3743,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.set_union` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3761,7 +3761,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.shift` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3779,7 +3779,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.slice` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3797,7 +3797,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.sort` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3815,7 +3815,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.std` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3833,7 +3833,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.sum` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3851,7 +3851,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.tail` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3869,7 +3869,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.to_array` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3887,7 +3887,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.to_struct` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3905,7 +3905,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.unique` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3923,7 +3923,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.list.var` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3941,7 +3941,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.log` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3959,7 +3959,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.log10` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3977,7 +3977,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.log1p` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3995,7 +3995,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.lower_bound` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4013,7 +4013,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.lt` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4031,7 +4031,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.max` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4049,7 +4049,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.max_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4067,7 +4067,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.mean` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4085,7 +4085,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.median` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4103,7 +4103,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.min` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4121,7 +4121,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.min_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4139,7 +4139,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.mod` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4157,7 +4157,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.mode` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4175,7 +4175,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.mul` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4193,7 +4193,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.n_unique` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4211,7 +4211,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.name.keep` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4229,7 +4229,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.name.prefix` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4247,7 +4247,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.name.prefix_fields` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4265,7 +4265,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.name.replace` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4283,7 +4283,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.name.strip_prefix` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4301,7 +4301,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.name.strip_suffix` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4319,7 +4319,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.name.suffix` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4337,7 +4337,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.name.suffix_fields` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4355,7 +4355,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.name.to_lowercase` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4373,7 +4373,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.name.to_uppercase` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4391,7 +4391,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.nan_max` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4409,7 +4409,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.nan_min` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4427,7 +4427,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.ne` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4445,7 +4445,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.ne_missing` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4463,7 +4463,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.neg` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4481,7 +4481,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.not_` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4499,7 +4499,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.null_count` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4517,7 +4517,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.or_` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4535,7 +4535,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.over` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4553,7 +4553,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.pct_change` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4571,7 +4571,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.peak_max` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4589,7 +4589,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.peak_min` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4607,7 +4607,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.pow` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4625,7 +4625,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.product` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4643,7 +4643,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.quantile` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4661,7 +4661,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.radians` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4679,7 +4679,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rank` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4697,7 +4697,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.reinterpret` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4715,7 +4715,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.replace` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4733,7 +4733,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.replace_strict` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4751,7 +4751,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.reverse` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4769,7 +4769,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rle` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4787,7 +4787,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rle_id` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4805,7 +4805,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_kurtosis` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4823,7 +4823,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_max` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4841,7 +4841,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_max_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4859,7 +4859,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_mean` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4877,7 +4877,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_mean_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4895,7 +4895,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_median` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4913,7 +4913,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_median_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4931,7 +4931,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_min` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4949,7 +4949,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_min_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4967,7 +4967,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_quantile` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4985,7 +4985,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_quantile_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5003,7 +5003,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_rank` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5021,7 +5021,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_rank_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5039,7 +5039,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_skew` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5057,7 +5057,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_std` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5075,7 +5075,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_std_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5093,7 +5093,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_sum` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5111,7 +5111,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_sum_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5129,7 +5129,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_var` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5147,7 +5147,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.rolling_var_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5165,7 +5165,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.round` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5183,7 +5183,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.round_sig_figs` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5201,7 +5201,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.sample` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5219,7 +5219,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.search_sorted` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5237,7 +5237,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.set_sorted` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5255,7 +5255,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.shift` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5273,7 +5273,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.shuffle` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5291,7 +5291,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.sign` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5309,7 +5309,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.sin` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5327,7 +5327,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.sinh` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5345,7 +5345,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.skew` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5363,7 +5363,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.slice` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5381,7 +5381,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.sort` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5399,7 +5399,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.sort_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5417,7 +5417,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.sqrt` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5435,7 +5435,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.std` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5453,7 +5453,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.contains` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5471,7 +5471,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.contains_any` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5489,7 +5489,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.count_matches` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5507,7 +5507,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.encode` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5525,7 +5525,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.ends_with` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5543,7 +5543,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.escape_regex` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5561,7 +5561,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.extract` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5579,7 +5579,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.extract_all` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5597,7 +5597,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.extract_groups` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5615,7 +5615,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.extract_many` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5633,7 +5633,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.find` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5651,7 +5651,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.find_many` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5669,7 +5669,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.from_code_point` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5687,7 +5687,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.head` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5705,7 +5705,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.join` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5723,7 +5723,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.json_path_match` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5741,7 +5741,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.len_bytes` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5759,7 +5759,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.len_chars` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5777,7 +5777,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.normalize` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5795,7 +5795,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.pad_end` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5813,7 +5813,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.pad_start` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5831,7 +5831,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.replace` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5849,7 +5849,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.replace_all` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5867,7 +5867,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.replace_many` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5885,7 +5885,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.reverse` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5903,7 +5903,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.slice` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5921,7 +5921,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.split` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5939,7 +5939,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.split_exact` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5957,7 +5957,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.splitn` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5975,7 +5975,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.starts_with` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5993,7 +5993,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.strip_chars` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6011,7 +6011,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.strip_chars_end` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6029,7 +6029,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.strip_chars_start` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6047,7 +6047,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.strip_prefix` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6065,7 +6065,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.strip_suffix` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6083,7 +6083,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.strptime` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6101,7 +6101,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.tail` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6119,7 +6119,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.to_date` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6137,7 +6137,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.to_datetime` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6155,7 +6155,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.to_decimal` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6173,7 +6173,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.to_integer` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6191,7 +6191,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.to_lowercase` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6209,7 +6209,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.to_time` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6227,7 +6227,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.to_titlecase` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6245,7 +6245,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.to_uppercase` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6263,7 +6263,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.str.zfill` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6281,7 +6281,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.struct.drop` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6299,7 +6299,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.struct.field` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6317,7 +6317,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.struct.json_encode` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6335,7 +6335,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.struct.rename_fields` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6353,7 +6353,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.struct.unnest` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6371,7 +6371,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.sub` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6389,7 +6389,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.sum` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6407,7 +6407,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.tail` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6425,7 +6425,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.tan` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6443,7 +6443,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.tanh` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6461,7 +6461,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.to_physical` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6479,7 +6479,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.top_k` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6497,7 +6497,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.top_k_by` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6515,7 +6515,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.truediv` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6533,7 +6533,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.truncate` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6551,7 +6551,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.truncdiv` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6569,7 +6569,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.unique` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6587,7 +6587,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.unique_counts` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6605,7 +6605,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.upper_bound` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6623,7 +6623,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.value_counts` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6641,7 +6641,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.var` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6659,7 +6659,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.x_log_y` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6677,7 +6677,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method needs the value it applies to before it",
+          "reason": "`Expr.xor` is a method: write an expression before it",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6695,7 +6695,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its then",
+          "reason": "`Then.otherwise` can only follow `then`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6713,7 +6713,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its then",
+          "reason": "`Then.when` can only follow `then`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6731,7 +6731,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its when",
+          "reason": "`When.then` can only follow `when`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7016,8 +7016,8 @@
             "by": "rule",
             "rule": "element-only-in-pivot-aggregate"
           },
-          "reason": "`polars.element` stands only in a pivot's aggregate",
-          "statement": "`polars.element` stands only in a pivot's aggregate",
+          "reason": "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.",
+          "statement": "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.",
           "detail": null,
           "polars": null
         }

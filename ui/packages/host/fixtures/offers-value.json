@@ -19,7 +19,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained then",
+          "reason": "`ChainedThen.otherwise` can only follow a chained `then`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -37,7 +37,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained then",
+          "reason": "`ChainedThen.when` can only follow a chained `then`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -55,7 +55,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained when",
+          "reason": "`ChainedWhen.then` can only follow a chained `when`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6326,7 +6326,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its then",
+          "reason": "`Then.otherwise` can only follow `then`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6344,7 +6344,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its then",
+          "reason": "`Then.when` can only follow `then`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6362,7 +6362,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its when",
+          "reason": "`When.then` can only follow `when`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6380,7 +6380,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.all_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6398,7 +6398,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.any_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6416,7 +6416,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.arctan2` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6434,7 +6434,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.arg_sort_by` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6452,7 +6452,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.arg_where` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6470,7 +6470,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.business_day_count` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6488,7 +6488,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.coalesce` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6506,7 +6506,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.col` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6524,7 +6524,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.concat_arr` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6542,7 +6542,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.concat_list` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6560,7 +6560,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.concat_str` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6578,7 +6578,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.corr` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6596,7 +6596,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.cov` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6614,7 +6614,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.cum_sum_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6632,7 +6632,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.date` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6650,7 +6650,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.date_range` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6668,7 +6668,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.datetime` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6686,7 +6686,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.datetime_range` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6704,7 +6704,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.duration` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6722,7 +6722,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.element` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6740,7 +6740,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.first` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6758,7 +6758,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.format` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6776,7 +6776,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.from_epoch` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6794,7 +6794,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.int_range` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6812,7 +6812,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.last` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6830,7 +6830,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.len` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6848,7 +6848,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.linear_space` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6866,7 +6866,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.lit` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6884,7 +6884,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.max_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6902,7 +6902,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.mean_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6920,7 +6920,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.min_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6938,7 +6938,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.nth` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6956,7 +6956,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.ones` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6974,7 +6974,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.repeat` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6992,7 +6992,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.rolling_corr` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7010,7 +7010,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.rolling_cov` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7028,7 +7028,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.row_index` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7046,7 +7046,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.struct` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7064,7 +7064,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.sum_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7082,7 +7082,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.time` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7100,7 +7100,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.time_range` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7118,7 +7118,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "`polars.when` starts an expression and follows nothing",
+          "reason": "`polars.when` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7136,7 +7136,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.zeros` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null

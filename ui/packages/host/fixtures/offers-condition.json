@@ -18,7 +18,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained then",
+          "reason": "`ChainedThen.otherwise` can only follow a chained `then`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -36,7 +36,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained then",
+          "reason": "`ChainedThen.when` can only follow a chained `then`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -54,7 +54,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its chained when",
+          "reason": "`ChainedWhen.then` can only follow a chained `when`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -72,7 +72,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.abs` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -90,7 +90,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.add` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -108,7 +108,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.alias` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -126,7 +126,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.all` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -144,7 +144,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.and_` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -162,7 +162,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.any` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -180,7 +180,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.append` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -198,7 +198,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.approx_n_unique` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -216,7 +216,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.approx_quantile` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -234,7 +234,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arccos` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -252,7 +252,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arccosh` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -270,7 +270,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arcsin` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -288,7 +288,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arcsinh` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -306,7 +306,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arctan` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -324,7 +324,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arctanh` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -342,7 +342,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arg_max` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -360,7 +360,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arg_min` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -378,7 +378,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arg_sort` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -396,7 +396,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arg_true` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -414,7 +414,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arg_unique` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -432,7 +432,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.all` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -450,7 +450,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.any` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -468,7 +468,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.arg_max` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -486,7 +486,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.arg_min` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -504,7 +504,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.contains` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -522,7 +522,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.count_matches` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -540,7 +540,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.dot` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -558,7 +558,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.explode` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -576,7 +576,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.first` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -594,7 +594,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.get` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -612,7 +612,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.head` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -630,7 +630,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.join` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -648,7 +648,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.last` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -666,7 +666,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.len` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -684,7 +684,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.max` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -702,7 +702,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.mean` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -720,7 +720,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.median` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -738,7 +738,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.min` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -756,7 +756,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.n_unique` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -774,7 +774,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.reverse` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -792,7 +792,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.shift` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -810,7 +810,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.slice` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -828,7 +828,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.sort` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -846,7 +846,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.std` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -864,7 +864,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.sum` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -882,7 +882,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.tail` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -900,7 +900,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.to_list` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -918,7 +918,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.to_struct` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -936,7 +936,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.unique` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -954,7 +954,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.arr.var` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -972,7 +972,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.backward_fill` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -990,7 +990,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bitwise_and` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1008,7 +1008,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bitwise_count_ones` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1026,7 +1026,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bitwise_count_zeros` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1044,7 +1044,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bitwise_leading_ones` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1062,7 +1062,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bitwise_leading_zeros` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1080,7 +1080,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bitwise_or` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1098,7 +1098,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bitwise_trailing_ones` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1116,7 +1116,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bitwise_trailing_zeros` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1134,7 +1134,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bitwise_xor` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1152,7 +1152,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bottom_k` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1170,7 +1170,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.bottom_k_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1188,7 +1188,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.cast` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1206,7 +1206,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.cbrt` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1224,7 +1224,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.ceil` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1242,7 +1242,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.clip` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1260,7 +1260,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.cos` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1278,7 +1278,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.cosh` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1296,7 +1296,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.cot` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1314,7 +1314,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.count` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1332,7 +1332,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.cum_count` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1350,7 +1350,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.cum_max` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1368,7 +1368,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.cum_min` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1386,7 +1386,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.cum_prod` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1404,7 +1404,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.cum_sum` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1422,7 +1422,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.degrees` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1440,7 +1440,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.diff` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1458,7 +1458,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dot` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1476,7 +1476,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.drop_nans` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1494,7 +1494,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.drop_nulls` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1512,7 +1512,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.add_business_days` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1530,7 +1530,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.base_utc_offset` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1548,7 +1548,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.cast_time_unit` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1566,7 +1566,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.century` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1584,7 +1584,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.combine` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1602,7 +1602,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.convert_time_zone` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1620,7 +1620,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.date` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1638,7 +1638,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.day` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1656,7 +1656,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.days_in_month` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1674,7 +1674,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.dst_offset` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1692,7 +1692,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.epoch` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1710,7 +1710,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.hour` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1728,7 +1728,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.is_business_day` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1746,7 +1746,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.is_leap_year` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1764,7 +1764,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.iso_year` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1782,7 +1782,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.microsecond` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1800,7 +1800,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.millennium` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1818,7 +1818,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.millisecond` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1836,7 +1836,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.minute` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1854,7 +1854,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.month` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1872,7 +1872,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.month_end` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1890,7 +1890,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.month_start` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1908,7 +1908,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.nanosecond` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1926,7 +1926,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.offset_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1944,7 +1944,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.ordinal_day` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1962,7 +1962,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.quarter` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1980,7 +1980,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.replace` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -1998,7 +1998,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.replace_time_zone` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2016,7 +2016,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.round` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2034,7 +2034,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.second` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2052,7 +2052,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.strftime` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2070,7 +2070,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.time` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2088,7 +2088,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.timestamp` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2106,7 +2106,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.to_string` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2124,7 +2124,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.total_days` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2142,7 +2142,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.total_hours` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2160,7 +2160,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.total_microseconds` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2178,7 +2178,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.total_milliseconds` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2196,7 +2196,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.total_minutes` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2214,7 +2214,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.total_nanoseconds` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2232,7 +2232,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.total_seconds` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2250,7 +2250,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.truncate` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2268,7 +2268,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.week` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2286,7 +2286,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.weekday` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2304,7 +2304,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.dt.year` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2322,7 +2322,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.entropy` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2340,7 +2340,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.eq` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2358,7 +2358,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.eq_missing` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2376,7 +2376,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.erf` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2394,7 +2394,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.erfc` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2412,7 +2412,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.ewm_mean` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2430,7 +2430,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.ewm_mean_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2448,7 +2448,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.ewm_std` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2466,7 +2466,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.ewm_sum` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2484,7 +2484,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.ewm_sum_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2502,7 +2502,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.ewm_var` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2520,7 +2520,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.exp` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2538,7 +2538,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.explode` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2556,7 +2556,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.extend_constant` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2574,7 +2574,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.fill_nan` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2592,7 +2592,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.fill_null` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2610,7 +2610,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.filter` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2628,7 +2628,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.first` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2646,7 +2646,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.floor` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2664,7 +2664,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.floordiv` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2682,7 +2682,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.forward_fill` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2700,7 +2700,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.gather` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2718,7 +2718,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.gather_every` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2736,7 +2736,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.ge` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2754,7 +2754,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.get` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2772,7 +2772,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.gt` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2790,7 +2790,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.has_nulls` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2808,7 +2808,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.hash` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2826,7 +2826,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.head` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2844,7 +2844,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.implode` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2862,7 +2862,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.index_of` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2880,7 +2880,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_between` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2898,7 +2898,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_close` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2916,7 +2916,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_duplicated` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2934,7 +2934,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_empty` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2952,7 +2952,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_finite` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2970,7 +2970,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_first_distinct` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -2988,7 +2988,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_in` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3006,7 +3006,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_infinite` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3024,7 +3024,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_last_distinct` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3042,7 +3042,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_nan` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3060,7 +3060,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_not_nan` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3078,7 +3078,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_not_null` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3096,7 +3096,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_null` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3114,7 +3114,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_sorted` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3132,7 +3132,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.is_unique` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3150,7 +3150,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.kurtosis` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3168,7 +3168,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.last` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3186,7 +3186,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.le` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3204,7 +3204,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.len` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3222,7 +3222,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.limit` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3240,7 +3240,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.all` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3258,7 +3258,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.any` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3276,7 +3276,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.arg_max` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3294,7 +3294,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.arg_min` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3312,7 +3312,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.concat` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3330,7 +3330,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.contains` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3348,7 +3348,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.count_matches` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3366,7 +3366,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.diff` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3384,7 +3384,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.drop_nulls` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3402,7 +3402,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.explode` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3420,7 +3420,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.first` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3438,7 +3438,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.gather` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3456,7 +3456,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.gather_every` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3474,7 +3474,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.get` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3492,7 +3492,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.head` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3510,7 +3510,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.join` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3528,7 +3528,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.last` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3546,7 +3546,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.len` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3564,7 +3564,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.max` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3582,7 +3582,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.mean` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3600,7 +3600,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.median` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3618,7 +3618,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.min` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3636,7 +3636,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.n_unique` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3654,7 +3654,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.reverse` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3672,7 +3672,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.sample` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3690,7 +3690,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.set_difference` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3708,7 +3708,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.set_intersection` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3726,7 +3726,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.set_symmetric_difference` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3744,7 +3744,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.set_union` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3762,7 +3762,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.shift` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3780,7 +3780,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.slice` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3798,7 +3798,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.sort` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3816,7 +3816,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.std` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3834,7 +3834,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.sum` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3852,7 +3852,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.tail` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3870,7 +3870,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.to_array` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3888,7 +3888,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.to_struct` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3906,7 +3906,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.unique` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3924,7 +3924,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.list.var` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3942,7 +3942,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.log` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3960,7 +3960,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.log10` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3978,7 +3978,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.log1p` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -3996,7 +3996,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.lower_bound` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4014,7 +4014,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.lt` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4032,7 +4032,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.max` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4050,7 +4050,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.max_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4068,7 +4068,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.mean` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4086,7 +4086,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.median` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4104,7 +4104,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.min` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4122,7 +4122,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.min_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4140,7 +4140,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.mod` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4158,7 +4158,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.mode` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4176,7 +4176,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.mul` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4194,7 +4194,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.n_unique` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4212,7 +4212,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.name.keep` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4230,7 +4230,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.name.prefix` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4248,7 +4248,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.name.prefix_fields` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4266,7 +4266,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.name.replace` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4284,7 +4284,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.name.strip_prefix` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4302,7 +4302,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.name.strip_suffix` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4320,7 +4320,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.name.suffix` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4338,7 +4338,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.name.suffix_fields` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4356,7 +4356,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.name.to_lowercase` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4374,7 +4374,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.name.to_uppercase` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4392,7 +4392,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.nan_max` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4410,7 +4410,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.nan_min` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4428,7 +4428,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.ne` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4446,7 +4446,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.ne_missing` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4464,7 +4464,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.neg` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4482,7 +4482,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.not_` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4500,7 +4500,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.null_count` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4518,7 +4518,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.or_` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4536,7 +4536,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.over` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4554,7 +4554,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.pct_change` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4572,7 +4572,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.peak_max` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4590,7 +4590,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.peak_min` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4608,7 +4608,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.pow` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4626,7 +4626,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.product` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4644,7 +4644,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.quantile` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4662,7 +4662,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.radians` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4680,7 +4680,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rank` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4698,7 +4698,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.reinterpret` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4716,7 +4716,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.replace` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4734,7 +4734,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.replace_strict` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4752,7 +4752,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.reverse` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4770,7 +4770,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rle` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4788,7 +4788,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rle_id` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4806,7 +4806,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_kurtosis` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4824,7 +4824,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_max` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4842,7 +4842,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_max_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4860,7 +4860,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_mean` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4878,7 +4878,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_mean_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4896,7 +4896,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_median` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4914,7 +4914,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_median_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4932,7 +4932,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_min` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4950,7 +4950,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_min_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4968,7 +4968,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_quantile` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -4986,7 +4986,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_quantile_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5004,7 +5004,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_rank` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5022,7 +5022,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_rank_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5040,7 +5040,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_skew` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5058,7 +5058,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_std` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5076,7 +5076,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_std_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5094,7 +5094,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_sum` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5112,7 +5112,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_sum_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5130,7 +5130,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_var` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5148,7 +5148,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.rolling_var_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5166,7 +5166,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.round` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5184,7 +5184,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.round_sig_figs` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5202,7 +5202,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.sample` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5220,7 +5220,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.search_sorted` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5238,7 +5238,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.set_sorted` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5256,7 +5256,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.shift` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5274,7 +5274,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.shuffle` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5292,7 +5292,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.sign` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5310,7 +5310,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.sin` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5328,7 +5328,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.sinh` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5346,7 +5346,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.skew` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5364,7 +5364,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.slice` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5382,7 +5382,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.sort` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5400,7 +5400,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.sort_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5418,7 +5418,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.sqrt` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5436,7 +5436,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.std` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5454,7 +5454,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.contains` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5472,7 +5472,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.contains_any` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5490,7 +5490,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.count_matches` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5508,7 +5508,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.encode` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5526,7 +5526,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.ends_with` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5544,7 +5544,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.escape_regex` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5562,7 +5562,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.extract` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5580,7 +5580,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.extract_all` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5598,7 +5598,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.extract_groups` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5616,7 +5616,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.extract_many` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5634,7 +5634,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.find` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5652,7 +5652,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.find_many` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5670,7 +5670,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.from_code_point` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5688,7 +5688,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.head` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5706,7 +5706,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.join` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5724,7 +5724,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.json_path_match` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5742,7 +5742,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.len_bytes` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5760,7 +5760,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.len_chars` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5778,7 +5778,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.normalize` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5796,7 +5796,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.pad_end` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5814,7 +5814,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.pad_start` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5832,7 +5832,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.replace` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5850,7 +5850,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.replace_all` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5868,7 +5868,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.replace_many` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5886,7 +5886,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.reverse` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5904,7 +5904,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.slice` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5922,7 +5922,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.split` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5940,7 +5940,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.split_exact` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5958,7 +5958,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.splitn` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5976,7 +5976,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.starts_with` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -5994,7 +5994,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.strip_chars` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6012,7 +6012,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.strip_chars_end` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6030,7 +6030,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.strip_chars_start` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6048,7 +6048,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.strip_prefix` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6066,7 +6066,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.strip_suffix` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6084,7 +6084,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.strptime` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6102,7 +6102,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.tail` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6120,7 +6120,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.to_date` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6138,7 +6138,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.to_datetime` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6156,7 +6156,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.to_decimal` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6174,7 +6174,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.to_integer` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6192,7 +6192,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.to_lowercase` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6210,7 +6210,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.to_time` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6228,7 +6228,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.to_titlecase` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6246,7 +6246,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.to_uppercase` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6264,7 +6264,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.str.zfill` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6282,7 +6282,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.struct.drop` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6300,7 +6300,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.struct.field` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6318,7 +6318,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.struct.json_encode` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6336,7 +6336,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.struct.rename_fields` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6354,7 +6354,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.struct.unnest` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6372,7 +6372,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.sub` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6390,7 +6390,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.sum` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6408,7 +6408,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.tail` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6426,7 +6426,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.tan` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6444,7 +6444,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.tanh` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6462,7 +6462,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.to_physical` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6480,7 +6480,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.top_k` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6498,7 +6498,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.top_k_by` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6516,7 +6516,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.truediv` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6534,7 +6534,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.truncate` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6552,7 +6552,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.truncdiv` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6570,7 +6570,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.unique` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6588,7 +6588,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.unique_counts` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6606,7 +6606,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.upper_bound` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6624,7 +6624,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.value_counts` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6642,7 +6642,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.var` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6660,7 +6660,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.x_log_y` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6678,7 +6678,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "a method cannot follow a condition that is at its then; continue or end the condition first",
+          "reason": "`Expr.xor` cannot follow `then`: continue with `when`, or finish the condition with `otherwise`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6724,7 +6724,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "this continues a condition that is at its when",
+          "reason": "`When.then` can only follow `when`",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6742,7 +6742,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.all_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6760,7 +6760,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.any_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6778,7 +6778,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.arctan2` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6796,7 +6796,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.arg_sort_by` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6814,7 +6814,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.arg_where` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6832,7 +6832,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.business_day_count` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6850,7 +6850,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.coalesce` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6868,7 +6868,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.col` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6886,7 +6886,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.concat_arr` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6904,7 +6904,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.concat_list` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6922,7 +6922,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.concat_str` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6940,7 +6940,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.corr` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6958,7 +6958,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.cov` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6976,7 +6976,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.cum_sum_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -6994,7 +6994,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.date` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7012,7 +7012,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.date_range` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7030,7 +7030,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.datetime` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7048,7 +7048,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.datetime_range` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7066,7 +7066,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.duration` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7084,7 +7084,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.element` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7102,7 +7102,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.first` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7120,7 +7120,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.format` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7138,7 +7138,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.from_epoch` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7156,7 +7156,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.int_range` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7174,7 +7174,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.last` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7192,7 +7192,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.len` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7210,7 +7210,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.linear_space` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7228,7 +7228,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.lit` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7246,7 +7246,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.max_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7264,7 +7264,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.mean_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7282,7 +7282,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.min_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7300,7 +7300,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.nth` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7318,7 +7318,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.ones` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7336,7 +7336,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.repeat` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7354,7 +7354,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.rolling_corr` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7372,7 +7372,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.rolling_cov` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7390,7 +7390,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.row_index` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7408,7 +7408,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.struct` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7426,7 +7426,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.sum_horizontal` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7444,7 +7444,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.time` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7462,7 +7462,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.time_range` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7480,7 +7480,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "`polars.when` starts an expression and follows nothing",
+          "reason": "`polars.when` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
@@ -7498,7 +7498,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "an expression starts here only once: a start cannot follow a value",
+          "reason": "`polars.zeros` starts an expression and cannot follow one",
           "statement": null,
           "detail": null,
           "polars": null
