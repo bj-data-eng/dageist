@@ -4737,18 +4737,18 @@ with. Where what Polars does depends on more than that, the walk says it cannot 
 its own that the host passes to the view as `because` and the census lists. Nothing is predicted of the call or of
 what it holds:
 
-| Why the walk cannot tell | When |
+| Reason | When |
 | --- | --- |
-| The dtype of the function the expression begins with is not given | A first call whose dtype its arguments decide was not told. |
-| The dtype the arguments decide is not known | The argument that decides what a method gives is not chosen. |
-| The fields of the struct are not known | A field read, a drop or a rename follows a struct whose fields the expression lost, as a condition of structs or the values of a pivot's group are, so whether the names are fields cannot be said. |
-| An unnest as a join's key | It writes a column for each field, and how many keys the other table expands to is not known. An unnest anywhere in a join's key, inside the value of a condition too, leaves the key not told. |
-| An unnest of no field | It expands to no expression. A function that flattens its inputs leaves it out and is judged by the rest, and gives no expression where every input gives none; a call that joins more than one predicate or constraint leaves it out; any other call given one gives no expression and is not judged. |
-| An open number in a key | A numeric literal without an explicit dtype whose dynamic dtype, such as `dyn float`, a join's key keeps, which Polars does not match with the dtype the other table's key resolves to: the literal after a call that gives back the dtype it follows, `repeat` of one, the values of a condition that are all literals without an explicit dtype, and a struct made of one, or the counts of one, which hold it as the field of their values, or a field read from either. |
-| Several columns of a field read | A field read by several names gives several columns, which are no value of one dtype outside a select or a sort. |
-| An unnest among predicates | An unnest that is one of several predicates of a filter expands to a predicate for each field, or to none, which Polars takes as they come. |
-| Arithmetic on a struct | It is done field by field, by the dtype of each field and of what meets it, and Polars does it irregularly: a sum with a string, a `Duration` times a number and a struct against a struct are the rest after the rule below. |
-| Structs of other fields meet | A call on a struct is given one whose fields differ, or the values of a condition are, which Polars casts field by field and refuses or not by what the fields are. |
+| `the-starts-dtype` | A first call whose dtype its arguments decide was not told. |
+| `the-results-dtype` | The argument that decides what a method gives is not chosen. |
+| `the-fields-of-a-struct` | A field read, a drop or a rename follows a struct whose fields the expression lost, as a condition of structs or the values of a pivot's group are, so whether the names are fields cannot be said. |
+| `an-unnest-as-a-key` | It writes a column for each field, and how many keys the other table expands to is not known. An unnest anywhere in a join's key, inside the value of a condition too, leaves the key not told. |
+| `an-unnest-of-no-field` | It expands to no expression. A function that flattens its inputs leaves it out and is judged by the rest, and gives no expression where every input gives none; a call that joins more than one predicate or constraint leaves it out; any other call given one gives no expression and is not judged. |
+| `an-open-number-in-a-key` | A numeric literal without an explicit dtype whose dynamic dtype, such as `dyn float`, a join's key keeps, which Polars does not match with the dtype the other table's key resolves to: the literal after a call that gives back the dtype it follows, `repeat` of one, the values of a condition that are all literals without an explicit dtype, and a struct made of one, or the counts of one, which hold it as the field of their values, or a field read from either. |
+| `several-columns-of-a-field-read` | A field read by several names gives several columns, which are no value of one dtype outside a select or a sort. |
+| `an-unnest-among-predicates` | An unnest that is one of several predicates of a filter expands to a predicate for each field, or to none, which Polars takes as they come. |
+| `arithmetic-on-a-struct` | It is done field by field, by the dtype of each field and of what meets it, and Polars does it irregularly: a sum with a string, a `Duration` times a number and a struct against a struct are the rest after the rule below. |
+| `structs-of-other-fields-meet` | A call on a struct is given one whose fields differ, or the values of a condition are, which Polars casts field by field and refuses or not by what the fields are. |
 
 An unnest of a struct of no field gives no expression, so a filter of it alone is refused by `one-column-is-needed`, as
 Polars refuses it, and a field that is made of a numeric literal without an explicit dtype says no dtype once it is read, for it
