@@ -3471,7 +3471,7 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
             "the walk does not tell arithmetic on a struct, which Polars does field by field: a limit the \
              walk has by design, which the explanation names among what the walk cannot tell",
         )
-        .saying("arithmetic on a struct"),
+        .saying("arithmetic on a `Struct`"),
     );
     known.push(
         Known::new(

@@ -703,7 +703,7 @@ fn known_keys() -> Vec<Known<Kind>> {
              tell the key, though Polars matches the two keys that hold the same unresolved \
              literal, as `dyn float` is `dyn float` on both sides",
         )
-        .saying("stays open"),
+        .saying("keeps a dynamic dtype"),
         refused_for_the_number(
             Pattern::new()
                 .starts("chain", "a condition with both values open")
