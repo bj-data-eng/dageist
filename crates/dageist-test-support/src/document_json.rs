@@ -28,13 +28,13 @@ pub fn field_then(name: &str, then: Vec<Value>) -> Value {
 }
 
 /// The call `polars.lit("text")`, as an expression's `start`.
-pub fn text_call(text: &str) -> Value {
-    call("polars.lit", json!({ "value": { "string": text } }))
+pub fn string_lit_call(string: &str) -> Value {
+    call("polars.lit", json!({ "value": { "string": string } }))
 }
 
 /// The expression argument `polars.lit("text")`.
-pub fn text(text: &str) -> Value {
-    chain(text_call(text), vec![])
+pub fn string_literal(string: &str) -> Value {
+    chain(string_lit_call(string), vec![])
 }
 
 /// The expression argument `polars.lit(number)`.

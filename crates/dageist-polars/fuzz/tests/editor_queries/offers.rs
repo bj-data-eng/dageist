@@ -65,12 +65,16 @@ fn dt_date_is_offered_after_a_datetime_and_refused_after_a_string_with_polars_re
     );
 
     // Polars, by hand: the schema of `dt.date` on a string is a `Date`, and execution fails.
-    let text = Frames::new(
+    let string_frames = Frames::new(
         Representative::String,
         Representative::String,
         &DataType::Int64,
     );
-    let mut frame = text.rows.clone().lazy().select([col("a").dt().date()]);
+    let mut frame = string_frames
+        .rows
+        .clone()
+        .lazy()
+        .select([col("a").dt().date()]);
     assert_eq!(
         frame.collect_schema().expect("a schema").get("a"),
         Some(&DataType::Date)
@@ -625,8 +629,8 @@ fn an_argument_decides_what_a_subtraction_gives() {
         Some("Date"),
         "{duration:?}"
     );
-    let text = verdict("Expr.sub", &place, &[("other", Representative::String)]);
-    assert!(text.refusal().is_some(), "{text:?}");
+    let string = verdict("Expr.sub", &place, &[("other", Representative::String)]);
+    assert!(string.refusal().is_some(), "{string:?}");
     // Without an argument the method is offered where some dtype fits.
     let undecided = verdict("Expr.sub", &place, &[]);
     assert!(undecided.is_allowed());

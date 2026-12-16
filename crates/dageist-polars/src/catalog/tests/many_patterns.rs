@@ -9,17 +9,17 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, col, df};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, dtype_of, expression_arg, function, many, method, run, text};
+use super::build::{boolean, dtype_of, expression_arg, function, many, method, run, string};
 
 fn table() -> DataFrame {
     df!("t" => [Some("abc"), Some("xAbcx"), Some("ABc a"), None, Some("cab")]).expect("a table")
 }
 
 /// A list literal of strings, as `pl.lit` of it, with a null where `None` is given.
-fn texts(items: &[Option<&str>]) -> Argument {
+fn strings(items: &[Option<&str>]) -> Argument {
     let items = items
         .iter()
-        .map(|item| item.map_or(Argument::Boolean(None), text))
+        .map(|item| item.map_or(Argument::Boolean(None), string))
         .collect();
     let list = function("polars.lit", &Arguments::new().with("value", many(items)))
         .expect("the list builds");
@@ -27,7 +27,7 @@ fn texts(items: &[Option<&str>]) -> Argument {
 }
 
 fn words(items: &[&str]) -> Argument {
-    texts(&items.iter().map(|item| Some(*item)).collect::<Vec<_>>())
+    strings(&items.iter().map(|item| Some(*item)).collect::<Vec<_>>())
 }
 
 fn given(patterns: &Argument, options: &[(&'static str, bool)]) -> Arguments {

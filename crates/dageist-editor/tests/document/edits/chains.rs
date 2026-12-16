@@ -2,7 +2,8 @@
 //! them away, moving them and swapping them.
 
 use crate::support::{
-    call, chain, col_call, field, field_then, fixture_engine, integer_literal, many, step, text,
+    call, chain, col_call, field, field_then, fixture_engine, integer_literal, many, step,
+    string_literal,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, OfferPlace};
@@ -290,7 +291,7 @@ fn swapping_a_method_keeps_the_options_the_new_method_has_too() {
     let replacing = |entry: &str, extra: Json| {
         let mut arguments = json!({
             "pattern": { "pattern": "x" },
-            "value": text("y"),
+            "value": string_literal("y"),
             "literal": { "boolean": true },
         });
         for (name, value) in extra.as_object().expect("an object") {

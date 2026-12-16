@@ -14,10 +14,10 @@ use dageist_engine_contract::{Call, DocumentDtype, Dtype, EngineError, Scalar, V
 
 /// Whether the literal is a string of a number given no dtype, which Polars reads as the number it
 /// is where a part of a `Datetime` is given one.
-pub(super) fn is_a_text_of_a_number(call: &Call) -> bool {
+pub(super) fn is_a_numeric_string(call: &Call) -> bool {
     call.argument("dtype").is_none()
-        && matches!(call.argument("value"), Some(Value::String(text))
-            if text.trim().parse::<f64>().is_ok_and(f64::is_finite))
+        && matches!(call.argument("value"), Some(Value::String(string))
+            if string.trim().parse::<f64>().is_ok_and(f64::is_finite))
 }
 
 /// Whether the literal is a number given a dtype of numbers, as the step engine makes it: the value
@@ -111,7 +111,7 @@ pub(super) fn typed_list_of(
         .map(|item| match item {
             Value::Integer(_) => Some(ListElement::Integer),
             Value::Float(_) => Some(ListElement::Float),
-            Value::String(_) => Some(ListElement::Text),
+            Value::String(_) => Some(ListElement::String),
             Value::Boolean(Some(_)) => Some(ListElement::Boolean),
             Value::Boolean(None) => Some(ListElement::Null),
             _ => None,

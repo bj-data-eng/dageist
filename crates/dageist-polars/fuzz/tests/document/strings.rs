@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use crate::documents::{documents, inputs};
 use crate::support::{
     RequestContext, call, document, engine_context, field, field_then, integer_literal, named,
-    step, text, working_rows,
+    step, string_literal, working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -49,7 +49,7 @@ fn an_expression_of_str_methods_runs_and_previews_what_is_left_of_each_owner() {
             call("Expr.str.to_uppercase", json!({})),
             call(
                 "Expr.str.strip_chars",
-                json!({ "characters": text("COMPANY ") }),
+                json!({ "characters": string_literal("COMPANY ") }),
             ),
             call("Expr.str.len_chars", json!({})),
         ],
@@ -157,7 +157,7 @@ fn a_str_method_after_integers_is_refused_at_its_method_as_polars_refuses_it() {
 #[test]
 fn a_split_by_a_pattern_runs_and_one_by_a_literal_string_is_not_a_pattern() {
     let split = |by: &str, literal: Option<bool>| {
-        let mut arguments = json!({ "by": text(by) });
+        let mut arguments = json!({ "by": string_literal(by) });
         if let Some(literal) = literal {
             arguments["literal"] = json!({ "boolean": literal });
         }
@@ -258,7 +258,7 @@ fn a_test_for_a_prefix_is_a_condition_a_filter_may_hold() {
         "owner",
         vec![call(
             "Expr.str.starts_with",
-            json!({ "prefix": text("Company A") }),
+            json!({ "prefix": string_literal("Company A") }),
         )],
     );
     let written = document(vec![step(

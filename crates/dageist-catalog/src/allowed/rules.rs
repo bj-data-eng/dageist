@@ -1327,7 +1327,7 @@ pub fn forbids_overlapping_with_leftmost(
 /// A list of strings that `replace_many` is given, as the rules read it where it is a list literal
 /// written with `polars.lit`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TypedTexts {
+pub enum StringListLiteral {
     /// `lit(None, dtype=List(String))`, one null where a list is meant, which Polars answers with
     /// nulls before it reads anything else of the two lists.
     NullList,
@@ -1353,15 +1353,15 @@ pub enum TypedTexts {
 /// pair of which one is an expression and leaves it to Polars.
 #[must_use]
 pub fn forbids_replacement_lists(
-    patterns: TypedTexts,
-    replacements: TypedTexts,
+    patterns: StringListLiteral,
+    replacements: StringListLiteral,
 ) -> Option<(Rule, String)> {
     let (
-        TypedTexts::List {
+        StringListLiteral::List {
             len: patterns_len,
             null: patterns_null,
         },
-        TypedTexts::List {
+        StringListLiteral::List {
             len: replacements_len,
             null: replacements_null,
         },

@@ -32,7 +32,7 @@ export type StartKind =
   /** A float literal. */
   | 'typedFloat'
   /** A string literal. */
-  | 'typedText'
+  | 'typedString'
   /** A Boolean literal, which a document may hold. */
   | 'typedBoolean'
   /** A list literal of integers, floats, strings and Booleans, which a document may hold. */

@@ -386,10 +386,10 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_both() {
         "no list of `Duration` among the dtypes"
     );
     for items in [
-        vec![Element::Text],
-        vec![Element::Text, Element::Text],
-        vec![Element::Text, Element::Null],
-        vec![Element::Null, Element::Text],
+        vec![Element::String],
+        vec![Element::String, Element::String],
+        vec![Element::String, Element::Null],
+        vec![Element::Null, Element::String],
     ] {
         let list = Listed::of(items.iter().map(|item| item.written()).collect());
         for word in &durations {
@@ -423,7 +423,7 @@ fn a_list_of_one_value_at_the_edges_is_what_polars_says_with_every_dtype() {
 #[test]
 fn a_list_of_strings_a_temporal_value_is_parsed_from_is_what_polars_says_with_every_dtype() {
     let question = question();
-    typed_grid("typed-list-moments", lists::moment_texts())
+    typed_grid("typed-list-moments", lists::temporal_strings())
         .judge(|point| question.judge(typed_case(point)))
         .assert_agree(&known_values(), 200);
 }
@@ -436,7 +436,7 @@ fn lists_of_each_kind() -> Choices<(Listed, Option<&'static str>)> {
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(label.to_owned(), (list.clone(), None));
     }
-    for (label, list) in lists::moment_texts().iter().take(1) {
+    for (label, list) in lists::temporal_strings().iter().take(1) {
         axis = axis.with(
             format!("{label} as List(Date)"),
             (list.clone(), Some("List(Date)")),

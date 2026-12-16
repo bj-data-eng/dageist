@@ -8,7 +8,7 @@
 
 use crate::support::{
     RequestContext, call, chain, col_call, document, engine_context, field, field_then,
-    fixture_engine, integer_literal, many, step, text, text_call, working_rows,
+    fixture_engine, integer_literal, many, step, string_lit_call, string_literal, working_rows,
 };
 use dageist_catalog::allowed::{Representative, dtype_name, rule_statement};
 use dageist_editor::allowed::Unknown;
@@ -54,12 +54,12 @@ const FIELD_SETS: &[(&str, &[&str])] = &[
 
 fn frame() -> DataFrame {
     let integers = |name: &str| Series::new(name.into(), [1_i64, 2, 3]);
-    let text = |name: &str| Series::new(name.into(), ["a", "b", "c"]);
+    let strings = |name: &str| Series::new(name.into(), ["a", "b", "c"]);
     let inner = StructChunked::from_series("inner".into(), 3, [integers("p")].iter())
         .expect("a struct of one field")
         .into_series();
     let columns: Vec<Column> = vec![
-        struct_column("s_xy", vec![integers("x"), text("y")]),
+        struct_column("s_xy", vec![integers("x"), strings("y")]),
         struct_column(
             "s_abc",
             vec![
@@ -692,7 +692,10 @@ fn a_struct_made_of_two_inputs_named_alike_is_refused_by_a_rule() {
 
 #[test]
 fn a_struct_made_of_a_literal_has_a_field_named_literal() {
-    let found = a_struct_of(vec![field("n"), text("x")], vec![the_field("literal")]);
+    let found = a_struct_of(
+        vec![field("n"), string_literal("x")],
+        vec![the_field("literal")],
+    );
     assert_accepted_as_polars_has_it(&found, "the literal of a struct of n and text");
 }
 
@@ -702,14 +705,14 @@ fn a_struct_made_of_a_literal_has_a_field_named_literal() {
 fn split_exact(parts: i64) -> Value {
     call(
         "Expr.str.split_exact",
-        json!({ "by": chain(text_call("-"), vec![]), "n": { "integer": parts } }),
+        json!({ "by": chain(string_lit_call("-"), vec![]), "n": { "integer": parts } }),
     )
 }
 
 fn splitn(parts: i64) -> Value {
     call(
         "Expr.str.splitn",
-        json!({ "by": chain(text_call("-"), vec![]), "n": { "integer": parts } }),
+        json!({ "by": chain(string_lit_call("-"), vec![]), "n": { "integer": parts } }),
     )
 }
 
@@ -1349,12 +1352,12 @@ fn arithmetic_on_a_struct_with_a_field_that_is_no_number_is_refused_in_polars_wo
         "a number less a struct of text",
     );
     // A sum with a string is one Polars does, and the walk cannot tell what it gives.
-    let text = ask(
+    let found = ask(
         "s_xy",
-        vec![call("Expr.add", json!({ "other": text("a") }))],
+        vec![call("Expr.add", json!({ "other": string_literal("a") }))],
     );
-    assert_eq!(text.polars, Said::Accepts, "{:?}", text.polars);
-    assert_the_walk_cannot_tell(&text, "a sum of a struct and a text");
+    assert_eq!(found.polars, Said::Accepts, "{:?}", found.polars);
+    assert_the_walk_cannot_tell(&found, "a sum of a struct and a text");
 }
 
 #[test]

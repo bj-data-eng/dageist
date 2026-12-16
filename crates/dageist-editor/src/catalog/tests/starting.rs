@@ -47,7 +47,7 @@ fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
         (
             "LazyFrame.join",
             "suffix",
-            Some(Setting::Text("_right".to_owned())),
+            Some(Setting::String("_right".to_owned())),
         ),
         ("Expr.shift", "n", Some(Setting::Integer(1))),
         // Polars decides where the default is `None`; the others are not given a value or are
@@ -65,7 +65,7 @@ fn a_parameter_holds_when_it_is_not_given_what_polars_gives_it() {
         (
             "LazyFrame.with_row_index",
             "name",
-            Some(Setting::Text("index".to_owned())),
+            Some(Setting::String("index".to_owned())),
         ),
         (
             "LazyFrame.with_row_index",
@@ -139,8 +139,8 @@ fn a_parameter_that_is_added_is_set_to_a_value_that_differs_from_its_default() {
     }
 }
 
-fn names(texts: &[&str]) -> Vec<String> {
-    texts.iter().map(|text| (*text).to_owned()).collect()
+fn names(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
 }
 
 /// What the step `id` is added with on `columns`, with `tables` connected, by parameter.
@@ -210,7 +210,7 @@ fn a_new_step_is_added_with_what_it_cannot_be_built_without_still_to_be_given() 
         [(
             "named_exprs",
             Setting::Pairs(vec![(
-                Setting::Text("new_column".to_owned()),
+                Setting::String("new_column".to_owned()),
                 Setting::ToGive
             )])
         )]
@@ -413,7 +413,7 @@ fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_cal
         [(
             "named_aggs",
             Setting::Pairs(vec![(
-                Setting::Text("new_column".to_owned()),
+                Setting::String("new_column".to_owned()),
                 Setting::ToGive
             )])
         )]

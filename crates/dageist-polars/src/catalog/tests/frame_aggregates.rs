@@ -85,7 +85,7 @@ fn assert_column(frame: &DataFrame, name: &str, dtype: &DataType, expected: Opti
 }
 
 /// The string the step gives the column `s`, or `None`.
-fn text(frame: &DataFrame) -> Option<String> {
+fn string_value(frame: &DataFrame) -> Option<String> {
     frame
         .column("s")
         .unwrap()
@@ -115,7 +115,7 @@ fn assert_answers(
     }
     assert_eq!(frame.column("s").unwrap().dtype(), &s.0, "{id}: s");
     if s.0 == DataType::String {
-        assert_eq!(text(&frame).as_deref(), s.1, "{id}: s");
+        assert_eq!(string_value(&frame).as_deref(), s.1, "{id}: s");
     }
 }
 
@@ -406,7 +406,7 @@ fn every_step_over_no_rows_gives_one_row_with_the_sum_and_the_counts_zero() {
     assert_column(&frame, "f", &DataType::Float64, Some(0.0));
     assert_column(&frame, "b", &DataType::UInt32, Some(0.0));
     assert_column(&frame, "dur", &duration(), Some(0.0));
-    assert_eq!(text(&frame), None);
+    assert_eq!(string_value(&frame), None);
     for id in ["LazyFrame.count", "LazyFrame.null_count"] {
         let frame = run(step(id, empty(), &none()).unwrap());
         assert_eq!(frame.height(), 1, "{id}");

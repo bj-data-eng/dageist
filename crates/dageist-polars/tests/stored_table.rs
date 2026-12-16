@@ -77,7 +77,7 @@ fn read_ipc(block: Block) -> DataFrame {
 
 /// `frame` as the blocks carry it: every cell written by Polars as a
 /// string, a null as a missing cell.
-fn as_text(frame: &DataFrame) -> DataFrame {
+fn as_string(frame: &DataFrame) -> DataFrame {
     let columns = frame
         .columns()
         .iter()
@@ -128,7 +128,7 @@ fn block_across_a_file_boundary_matches_the_rows_read_whole() {
         .expect("the columns exist")
         .slice((offset as i64, 15));
     assert_eq!(block.height(), 15);
-    assert!(block.equals_missing(&as_text(&expected)));
+    assert!(block.equals_missing(&as_string(&expected)));
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn block_with_no_columns_named_holds_every_column() {
 
     let block = read_ipc(table.block(40, 25, &[]).expect("the block is read"));
 
-    assert!(block.equals_missing(&as_text(&sample.whole.slice((40_usize, 25)))));
+    assert!(block.equals_missing(&as_string(&sample.whole.slice((40_usize, 25)))));
 }
 
 #[test]

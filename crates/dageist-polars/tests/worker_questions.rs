@@ -2365,13 +2365,13 @@ fn streamed_literal(
     for (&marker, chunk) in markers.iter().zip(bytes.as_chunks_mut::<MIB>().0) {
         chunk.fill(marker);
     }
-    let text = String::from_utf8(bytes).expect("the stream fixture is ASCII");
+    let string = String::from_utf8(bytes).expect("the stream fixture is ASCII");
     // Both wire string values carry the full text in JSON. The ASCII contents alone exceed
     // the ordinary control-frame limit, even before adding the request or reply fields.
     let control_limit = FrameKind::Control.payload_limit();
-    assert!(text.len() > control_limit);
+    assert!(string.len() > control_limit);
 
-    let literal = LiteralValue::String(text);
+    let literal = LiteralValue::String(string);
     let target = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate)
         .expect("an authored string dtype");
     let expected = local

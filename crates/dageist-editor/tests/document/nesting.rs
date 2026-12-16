@@ -19,9 +19,9 @@ enum Level {
 
 const LEAF: &str = r#"{"expression":{"start":{"input":"x"},"then":[]}}"#;
 
-fn literal(text: &str) -> String {
+fn literal(string: &str) -> String {
     format!(
-        r#"{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"string":"{text}"}}}}}},"then":[]}}}}"#
+        r#"{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"string":"{string}"}}}}}},"then":[]}}}}"#
     )
 }
 
@@ -55,10 +55,10 @@ fn call(id: &str, arguments: Vec<(&str, Value)>) -> Call {
     checked_call(entry(id).expect("an entry"), arguments).expect("a call")
 }
 
-fn text_expression(text: &str) -> Value {
+fn string_expression(string: &str) -> Value {
     let start = call(
         "polars.lit",
-        vec![("value", Value::String(text.to_owned()))],
+        vec![("value", Value::String(string.to_owned()))],
     );
     Value::Expression(checked_expression(Start::Call(start), vec![]).expect("an expression"))
 }
@@ -80,8 +80,11 @@ fn expression(levels: &[Level]) -> Expression {
                 vec![("predicates", Value::Many(vec![inner]))],
             )),
             vec![
-                call("When.then", vec![("statement", text_expression("y"))]),
-                call("Then.otherwise", vec![("statement", text_expression("n"))]),
+                call("When.then", vec![("statement", string_expression("y"))]),
+                call(
+                    "Then.otherwise",
+                    vec![("statement", string_expression("n"))],
+                ),
             ],
         ),
     }

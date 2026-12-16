@@ -93,7 +93,7 @@ use super::rolling::{NO_CLASS, known_unbuildable};
 
 /// A string a call is given, as it stands to the name of the column it meets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Text {
+enum StringArgument {
     Empty,
     /// The first two characters of the name, which are its prefix.
     StartOfName,
@@ -117,7 +117,7 @@ enum Text {
     DottedI,
 }
 
-impl Text {
+impl StringArgument {
     fn of(self, name: &str) -> String {
         match self {
             Self::Empty => String::new(),
@@ -155,7 +155,7 @@ impl Text {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Patterned {
     /// A string as it is, where it is a pattern and where it is a literal string.
-    Text(Text),
+    String(StringArgument),
     /// A pattern that Polars cannot parse.
     Unclosed,
     /// A group around every character, which a value reads back.
@@ -167,7 +167,7 @@ enum Patterned {
 impl Patterned {
     fn of(self, name: &str) -> String {
         match self {
-            Self::Text(text) => text.of(name),
+            Self::String(string) => string.of(name),
             Self::Unclosed => "(".to_owned(),
             Self::Group => "(.)(.)".to_owned(),
             Self::Anything => ".".to_owned(),
@@ -176,7 +176,7 @@ impl Patterned {
 
     fn label(self) -> String {
         match self {
-            Self::Text(text) => text.label().to_owned(),
+            Self::String(string) => string.label().to_owned(),
             Self::Unclosed => "a group that is not closed".to_owned(),
             Self::Group => "two groups of one character".to_owned(),
             Self::Anything => "any one character".to_owned(),
@@ -187,7 +187,7 @@ impl Patterned {
 /// How the value `replace` writes in place of a match is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Written {
-    Text(Text),
+    String(StringArgument),
     /// The second group and the first, `$2$1`.
     Groups,
 }
@@ -195,14 +195,14 @@ enum Written {
 impl Written {
     fn of(self, name: &str) -> String {
         match self {
-            Self::Text(text) => text.of(name),
+            Self::String(string) => string.of(name),
             Self::Groups => "$2$1".to_owned(),
         }
     }
 
     fn label(self) -> String {
         match self {
-            Self::Text(text) => text.label().to_owned(),
+            Self::String(string) => string.label().to_owned(),
             Self::Groups => "the second group, then the first".to_owned(),
         }
     }
@@ -211,12 +211,12 @@ impl Written {
 /// A call of `alias` or of a method of `name`, with its arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Naming {
-    Alias(Text),
+    Alias(StringArgument),
     Keep,
-    Prefix(Text),
-    Suffix(Text),
-    StripPrefix(Text),
-    StripSuffix(Text),
+    Prefix(StringArgument),
+    Suffix(StringArgument),
+    StripPrefix(StringArgument),
+    StripSuffix(StringArgument),
     ToLowercase,
     ToUppercase,
     Replace {
@@ -224,8 +224,8 @@ enum Naming {
         value: Written,
         literal: Option<bool>,
     },
-    PrefixFields(Text),
-    SuffixFields(Text),
+    PrefixFields(StringArgument),
+    SuffixFields(StringArgument),
 }
 
 impl Naming {
@@ -248,13 +248,17 @@ impl Naming {
     /// The call, with the strings that read `name`.
     fn call(&self, name: &str) -> Value {
         let arguments = match self {
-            Self::Alias(text) => json!({ "name": string(&text.of(name)) }),
+            Self::Alias(string_argument) => json!({ "name": string(&string_argument.of(name)) }),
             Self::Keep | Self::ToLowercase | Self::ToUppercase => json!({}),
-            Self::Prefix(text) | Self::StripPrefix(text) | Self::PrefixFields(text) => {
-                json!({ "prefix": string(&text.of(name)) })
+            Self::Prefix(string_argument)
+            | Self::StripPrefix(string_argument)
+            | Self::PrefixFields(string_argument) => {
+                json!({ "prefix": string(&string_argument.of(name)) })
             }
-            Self::Suffix(text) | Self::StripSuffix(text) | Self::SuffixFields(text) => {
-                json!({ "suffix": string(&text.of(name)) })
+            Self::Suffix(string_argument)
+            | Self::StripSuffix(string_argument)
+            | Self::SuffixFields(string_argument) => {
+                json!({ "suffix": string(&string_argument.of(name)) })
             }
             Self::Replace {
                 pattern: typed,
@@ -277,13 +281,15 @@ impl Naming {
     fn label(&self) -> String {
         let method = self.entry().trim_start_matches("Expr.");
         match self {
-            Self::Alias(text)
-            | Self::Prefix(text)
-            | Self::Suffix(text)
-            | Self::StripPrefix(text)
-            | Self::StripSuffix(text)
-            | Self::PrefixFields(text)
-            | Self::SuffixFields(text) => format!("{method} of {}", text.label()),
+            Self::Alias(string_argument)
+            | Self::Prefix(string_argument)
+            | Self::Suffix(string_argument)
+            | Self::StripPrefix(string_argument)
+            | Self::StripSuffix(string_argument)
+            | Self::PrefixFields(string_argument)
+            | Self::SuffixFields(string_argument) => {
+                format!("{method} of {}", string_argument.label())
+            }
             Self::Keep | Self::ToLowercase | Self::ToUppercase => method.to_owned(),
             Self::Replace {
                 pattern,
@@ -309,22 +315,22 @@ impl Naming {
 }
 
 /// The methods of `name`, each with the strings `texts`, and `alias` with them.
-fn namings(texts: &[Text], with_replace: bool) -> Vec<Naming> {
+fn namings(strings: &[StringArgument], with_replace: bool) -> Vec<Naming> {
     let mut calls = vec![Naming::Keep, Naming::ToLowercase, Naming::ToUppercase];
-    for text in texts {
+    for string_argument in strings {
         calls.extend([
-            Naming::Alias(*text),
-            Naming::Prefix(*text),
-            Naming::Suffix(*text),
-            Naming::StripPrefix(*text),
-            Naming::StripSuffix(*text),
-            Naming::PrefixFields(*text),
-            Naming::SuffixFields(*text),
+            Naming::Alias(*string_argument),
+            Naming::Prefix(*string_argument),
+            Naming::Suffix(*string_argument),
+            Naming::StripPrefix(*string_argument),
+            Naming::StripSuffix(*string_argument),
+            Naming::PrefixFields(*string_argument),
+            Naming::SuffixFields(*string_argument),
         ]);
         if with_replace {
             calls.push(Naming::Replace {
-                pattern: Patterned::Text(*text),
-                value: Written::Text(Text::NotInName),
+                pattern: Patterned::String(*string_argument),
+                value: Written::String(StringArgument::NotInName),
                 literal: None,
             });
         }
@@ -399,7 +405,7 @@ enum Start {
     /// A numeric literal.
     Literal,
     /// A string literal.
-    LiteralText,
+    LiteralString,
     /// The count of the rows.
     Len,
     /// The integers from 0 to 3.
@@ -566,7 +572,7 @@ impl Start {
         ),
         ("a pattern that picks no column", Self::PatternOfNone),
         ("a number typed in", Self::Literal),
-        ("a text typed in", Self::LiteralText),
+        ("a text typed in", Self::LiteralString),
         ("the count of the rows", Self::Len),
         ("a range", Self::Range),
         ("a struct of two columns", Self::Struct),
@@ -686,7 +692,7 @@ impl Start {
                 call("polars.lit", json!({ "value": { "integer": 1 } })),
                 Vec::new(),
             ),
-            Self::LiteralText => (
+            Self::LiteralString => (
                 call("polars.lit", json!({ "value": { "string": "a" } })),
                 Vec::new(),
             ),
@@ -1060,19 +1066,26 @@ fn set_column(point: &mut Point, held: &Column) {
 // every method on every class
 
 fn class_verdicts() -> Verdicts<Outcome> {
-    let calls = namings(&[Text::Empty, Text::StartOfName, Text::NotInName], false)
-        .into_iter()
-        .chain(std::iter::once(Naming::Replace {
-            pattern: Patterned::Text(Text::StartOfName),
-            value: Written::Text(Text::NotInName),
-            literal: Some(true),
-        }))
-        .chain(std::iter::once(Naming::Replace {
-            pattern: Patterned::Group,
-            value: Written::Groups,
-            literal: Some(false),
-        }))
-        .collect();
+    let calls = namings(
+        &[
+            StringArgument::Empty,
+            StringArgument::StartOfName,
+            StringArgument::NotInName,
+        ],
+        false,
+    )
+    .into_iter()
+    .chain(std::iter::once(Naming::Replace {
+        pattern: Patterned::String(StringArgument::StartOfName),
+        value: Written::String(StringArgument::NotInName),
+        literal: Some(true),
+    }))
+    .chain(std::iter::once(Naming::Replace {
+        pattern: Patterned::Group,
+        value: Written::Groups,
+        literal: Some(false),
+    }))
+    .collect();
     Grid::<Point>::new("output-names-classes")
         .axis(classes(), set_column)
         .axis(calls_axis("call", calls), |point, naming| {
@@ -1113,28 +1126,28 @@ fn two_columns() -> Choices<Column> {
     })
 }
 
-fn text_verdicts() -> Verdicts<Outcome> {
-    let texts = [
-        Text::Empty,
-        Text::StartOfName,
-        Text::EndOfName,
-        Text::WholeName,
-        Text::NotInName,
-        Text::NonAscii,
-        Text::Dollar,
-        Text::Dot,
+fn string_verdicts() -> Verdicts<Outcome> {
+    let strings = [
+        StringArgument::Empty,
+        StringArgument::StartOfName,
+        StringArgument::EndOfName,
+        StringArgument::WholeName,
+        StringArgument::NotInName,
+        StringArgument::NonAscii,
+        StringArgument::Dollar,
+        StringArgument::Dot,
     ];
-    let mut calls = namings(&texts, false);
-    for text in texts {
+    let mut calls = namings(&strings, false);
+    for string_argument in strings {
         for literal in [None, Some(true), Some(false)] {
             calls.push(Naming::Replace {
-                pattern: Patterned::Text(text),
-                value: Written::Text(Text::NotInName),
+                pattern: Patterned::String(string_argument),
+                value: Written::String(StringArgument::NotInName),
                 literal,
             });
         }
     }
-    Grid::<Point>::new("output-names-texts")
+    Grid::<Point>::new("output-names-strings")
         .axis(two_columns(), set_column)
         .axis(calls_axis("call", calls), |point, naming| {
             point.calls = vec![naming.clone()];
@@ -1145,7 +1158,7 @@ fn text_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn every_string_of_every_method_of_a_name_is_what_polars_says() {
-    text_verdicts().assert_agree(&known_regular_expressions_of_texts(), 240);
+    string_verdicts().assert_agree(&known_regular_expressions_of_strings(), 240);
 }
 
 // ---------------------------------------------------------------------------
@@ -1154,19 +1167,19 @@ fn every_string_of_every_method_of_a_name_is_what_polars_says() {
 fn replace_verdicts() -> Verdicts<Outcome> {
     let mut calls = Vec::new();
     for pattern in [
-        Patterned::Text(Text::Empty),
-        Patterned::Text(Text::StartOfName),
-        Patterned::Text(Text::WholeName),
-        Patterned::Text(Text::NotInName),
-        Patterned::Text(Text::Dollar),
+        Patterned::String(StringArgument::Empty),
+        Patterned::String(StringArgument::StartOfName),
+        Patterned::String(StringArgument::WholeName),
+        Patterned::String(StringArgument::NotInName),
+        Patterned::String(StringArgument::Dollar),
         Patterned::Unclosed,
         Patterned::Group,
         Patterned::Anything,
     ] {
         for value in [
-            Written::Text(Text::Empty),
-            Written::Text(Text::NotInName),
-            Written::Text(Text::Dollar),
+            Written::String(StringArgument::Empty),
+            Written::String(StringArgument::NotInName),
+            Written::String(StringArgument::Dollar),
             Written::Groups,
         ] {
             for literal in [None, Some(true), Some(false)] {
@@ -1203,14 +1216,17 @@ fn replace_of_a_pattern_and_a_value_is_what_polars_says() {
 // the base expressions
 
 fn start_verdicts() -> Verdicts<Outcome> {
-    let calls = namings(&[Text::StartOfName, Text::NotInName], false)
-        .into_iter()
-        .chain(std::iter::once(Naming::Replace {
-            pattern: Patterned::Text(Text::StartOfName),
-            value: Written::Text(Text::NotInName),
-            literal: None,
-        }))
-        .collect();
+    let calls = namings(
+        &[StringArgument::StartOfName, StringArgument::NotInName],
+        false,
+    )
+    .into_iter()
+    .chain(std::iter::once(Naming::Replace {
+        pattern: Patterned::String(StringArgument::StartOfName),
+        value: Written::String(StringArgument::NotInName),
+        literal: None,
+    }))
+    .collect();
     Grid::<Point>::new("output-names-starts")
         .axis(
             World::get()
@@ -1233,7 +1249,7 @@ fn start_verdicts() -> Verdicts<Outcome> {
 
 /// The calls after a list concatenation: the name it keeps and what is made of it.
 fn concat_calls() -> Vec<Naming> {
-    namings(&[Text::StartOfName], false)
+    namings(&[StringArgument::StartOfName], false)
 }
 
 /// A concatenation of lists, where the columns of the receiver or of the argument are several:
@@ -1334,22 +1350,22 @@ fn every_base_expression_is_named_as_polars_names_it() {
 
 /// What follows a call of a name: another call, or no call.
 fn followers() -> Choices<Vec<Naming>> {
-    let some = [Text::StartOfName, Text::NotInName];
+    let some = [StringArgument::StartOfName, StringArgument::NotInName];
     let mut axis: Vec<(String, Vec<Naming>)> = vec![("nothing".to_owned(), Vec::new())];
-    for text in some {
+    for string_argument in some {
         axis.push((
-            format!("alias of {}", text.label()),
-            vec![Naming::Alias(text)],
+            format!("alias of {}", string_argument.label()),
+            vec![Naming::Alias(string_argument)],
         ));
         axis.push((
-            format!("prefix of {}", text.label()),
-            vec![Naming::Prefix(text)],
+            format!("prefix of {}", string_argument.label()),
+            vec![Naming::Prefix(string_argument)],
         ));
         axis.push((
-            format!("replace of {}", text.label()),
+            format!("replace of {}", string_argument.label()),
             vec![Naming::Replace {
-                pattern: Patterned::Text(text),
-                value: Written::Text(Text::NotInName),
+                pattern: Patterned::String(string_argument),
+                value: Written::String(StringArgument::NotInName),
                 literal: None,
             }],
         ));
@@ -1360,20 +1376,24 @@ fn followers() -> Choices<Vec<Naming>> {
     // changes it by the characters, not by the bytes, in the name an alias wrote.
     axis.push((
         "strip_prefix of the start of the name".to_owned(),
-        vec![Naming::StripPrefix(Text::StartOfName)],
+        vec![Naming::StripPrefix(StringArgument::StartOfName)],
     ));
     axis.push((
         "strip_suffix of the end of the name".to_owned(),
-        vec![Naming::StripSuffix(Text::EndOfName)],
+        vec![Naming::StripSuffix(StringArgument::EndOfName)],
     ));
-    for text in [Text::SharpS, Text::FinalSigma, Text::DottedI] {
+    for string_argument in [
+        StringArgument::SharpS,
+        StringArgument::FinalSigma,
+        StringArgument::DottedI,
+    ] {
         for (word, change) in [
             ("to_lowercase", Naming::ToLowercase),
             ("to_uppercase", Naming::ToUppercase),
         ] {
             axis.push((
-                format!("alias of {}, then {word}", text.label()),
-                vec![Naming::Alias(text), change],
+                format!("alias of {}, then {word}", string_argument.label()),
+                vec![Naming::Alias(string_argument), change],
             ));
         }
     }
@@ -1398,7 +1418,10 @@ fn goes_on() -> Choices<Vec<Value>> {
 }
 
 fn chain_verdicts() -> Verdicts<Outcome> {
-    let calls = namings(&[Text::StartOfName, Text::NotInName], false);
+    let calls = namings(
+        &[StringArgument::StartOfName, StringArgument::NotInName],
+        false,
+    );
     Grid::<Point>::new("output-names-chains")
         .axis(
             numbers_and_a_struct(
@@ -1424,7 +1447,7 @@ fn a_call_after_a_name_method_is_named_as_polars_names_it() {
 // the context an expression stands in
 
 fn place_verdicts() -> Verdicts<Outcome> {
-    let calls = namings(&[Text::StartOfName], false);
+    let calls = namings(&[StringArgument::StartOfName], false);
     Grid::<Point>::new("output-names-places")
         .axis(
             numbers_and_a_struct(
@@ -1488,8 +1511,8 @@ fn struct_of(held: &Column, shape: Shape) -> Result<DataFrame, String> {
     let built = match shape {
         Shape::OneField => one,
         Shape::TwoFields => {
-            let text = Series::new("y".into(), [Some("a"), None, Some("c")]);
-            StructChunked::from_series("s".into(), 3, [field, text].iter())
+            let strings = Series::new("y".into(), [Some("a"), None, Some("c")]);
+            StructChunked::from_series("s".into(), 3, [field, strings].iter())
                 .map_err(|error| error.to_string())?
                 .into_series()
         }
@@ -1542,14 +1565,23 @@ fn field_followers() -> Choices<Vec<Value>> {
 }
 
 fn field_verdicts() -> Verdicts<Outcome> {
-    let calls: Vec<Naming> = namings(&[Text::StartOfName, Text::NotInName, Text::Empty], false)
-        .into_iter()
-        .filter(Naming::of_fields)
-        .map(|naming| match naming {
-            Naming::PrefixFields(Text::StartOfName) => Naming::PrefixFields(Text::NonAscii),
-            other => other,
-        })
-        .collect();
+    let calls: Vec<Naming> = namings(
+        &[
+            StringArgument::StartOfName,
+            StringArgument::NotInName,
+            StringArgument::Empty,
+        ],
+        false,
+    )
+    .into_iter()
+    .filter(Naming::of_fields)
+    .map(|naming| match naming {
+        Naming::PrefixFields(StringArgument::StartOfName) => {
+            Naming::PrefixFields(StringArgument::NonAscii)
+        }
+        other => other,
+    })
+    .collect();
     Grid::<Point>::new("output-names-fields")
         .axis(World::get().columns_of_run("field"), |point, held| {
             point.column = Some(held.clone());
@@ -1624,8 +1656,8 @@ struct Pair {
 
 fn duplicate_verdicts() -> Verdicts<Outcome> {
     let calls = [
-        Naming::Alias(Text::NotInName),
-        Naming::Prefix(Text::Empty),
+        Naming::Alias(StringArgument::NotInName),
+        Naming::Prefix(StringArgument::Empty),
         Naming::Keep,
         Naming::ToLowercase,
     ];
@@ -1652,7 +1684,9 @@ fn duplicate_verdicts() -> Verdicts<Outcome> {
             let first = item(&held.name, None);
             let second = match pair.second.expect("a second item") {
                 Second::Same => item(&held.name, None),
-                Second::ThenAnAlias => item(&held.name, Some(Naming::Alias(Text::StartOfName))),
+                Second::ThenAnAlias => {
+                    item(&held.name, Some(Naming::Alias(StringArgument::StartOfName)))
+                }
                 Second::AnotherColumn => item("k", None),
             };
             let built = Case::of_step(
@@ -1732,52 +1766,64 @@ fn key_shapes() -> Choices<KeyShape> {
     let named = Link::Name;
     let plain = |entry: &str| Link::Plain(call(entry, json!({})));
     let shapes: [(&str, Vec<Link>); 11] = [
-        ("alias", vec![named(Naming::Alias(Text::NotInName))]),
+        (
+            "alias",
+            vec![named(Naming::Alias(StringArgument::NotInName))],
+        ),
         (
             "name.prefix, then alias",
             vec![
-                named(Naming::Prefix(Text::StartOfName)),
-                named(Naming::Alias(Text::NotInName)),
+                named(Naming::Prefix(StringArgument::StartOfName)),
+                named(Naming::Alias(StringArgument::NotInName)),
             ],
         ),
         (
             "alias, then name.prefix",
             vec![
-                named(Naming::Alias(Text::NotInName)),
-                named(Naming::Prefix(Text::StartOfName)),
+                named(Naming::Alias(StringArgument::NotInName)),
+                named(Naming::Prefix(StringArgument::StartOfName)),
             ],
         ),
         (
             "alias, then name.keep",
-            vec![named(Naming::Alias(Text::NotInName)), named(Naming::Keep)],
+            vec![
+                named(Naming::Alias(StringArgument::NotInName)),
+                named(Naming::Keep),
+            ],
         ),
         (
             "alias, then is_null",
-            vec![named(Naming::Alias(Text::NotInName)), plain("Expr.is_null")],
+            vec![
+                named(Naming::Alias(StringArgument::NotInName)),
+                plain("Expr.is_null"),
+            ],
         ),
         (
             "is_null, then alias",
-            vec![plain("Expr.is_null"), named(Naming::Alias(Text::NotInName))],
+            vec![
+                plain("Expr.is_null"),
+                named(Naming::Alias(StringArgument::NotInName)),
+            ],
         ),
         (
             "is_null, then alias, then not_",
             vec![
                 plain("Expr.is_null"),
-                named(Naming::Alias(Text::NotInName)),
+                named(Naming::Alias(StringArgument::NotInName)),
                 plain("Expr.not_"),
             ],
         ),
         ("nothing", Vec::new()),
         (
             "name.prefix",
-            vec![named(Naming::Prefix(Text::StartOfName))],
+            vec![named(Naming::Prefix(StringArgument::StartOfName))],
         ),
         ("name.keep", vec![named(Naming::Keep)]),
         (
             "name.to_uppercase, then name.suffix",
             vec![
                 named(Naming::ToUppercase),
-                named(Naming::Suffix(Text::NotInName)),
+                named(Naming::Suffix(StringArgument::NotInName)),
             ],
         ),
     ];
@@ -1941,7 +1987,7 @@ fn join_pair_verdicts() -> Verdicts<Outcome> {
                     ("name.keep", vec![Link::Name(Naming::Keep)]),
                     (
                         "name.prefix of no text",
-                        vec![Link::Name(Naming::Prefix(Text::Empty))],
+                        vec![Link::Name(Naming::Prefix(StringArgument::Empty))],
                     ),
                 ],
             ),
@@ -2023,7 +2069,7 @@ fn known_regular_expressions() -> Vec<Known<Kind>> {
 
 /// The calls of `replace` of the strings, where the column that stands in is a struct, whose name
 /// holds a character the walk does not take as a literal string.
-fn known_regular_expressions_of_texts() -> Vec<Known<Kind>> {
+fn known_regular_expressions_of_strings() -> Vec<Known<Kind>> {
     let mut known = known_regular_expressions();
     known.push(
         Known::new(

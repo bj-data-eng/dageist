@@ -425,7 +425,7 @@ fn kind_of_operand(operand: &Operand) -> String {
                 }
                 (Written::Integer(_), Some(_)) => "whole".to_owned(),
                 (Written::Float(_), _) => "a number with a fraction".to_owned(),
-                (Written::Text(_), _) => "a text".to_owned(),
+                (Written::String(_), _) => "a text".to_owned(),
                 (Written::Boolean(_), _) => "a flag".to_owned(),
                 (Written::Null, _) => "a null".to_owned(),
             };
@@ -443,7 +443,7 @@ type Given = (Value, Option<String>);
 fn expressions(name: &'static str) -> Choices<Given> {
     let mut axis = operands(name);
     for (label, written) in [
-        ("a text typed in", Written::Text("x".to_owned())),
+        ("a text typed in", Written::String("x".to_owned())),
         ("a flag typed in", Written::Boolean(true)),
     ] {
         axis = axis.with(label, Operand::Literal(written, None));
@@ -487,7 +487,7 @@ fn expressions(name: &'static str) -> Choices<Given> {
             (list.expression(None), None),
         );
     }
-    for (label, list) in lists::moment_texts().iter().take(1) {
+    for (label, list) in lists::temporal_strings().iter().take(1) {
         made = made.with(
             format!("a list typed in {label} as List(Date)"),
             (list.expression(Some("List(Date)")), None),

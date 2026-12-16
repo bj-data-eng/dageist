@@ -95,35 +95,35 @@ pub trait LocalPolarsQuestions {
     fn read_date(
         &self,
         context: &RequestContext,
-        text: &str,
+        date: &str,
     ) -> Result<String, QueryError<DateReadError>>;
 
     /// Checks the regular expression in the engine.
     fn check_pattern(
         &self,
         context: &RequestContext,
-        text: &str,
+        pattern: &str,
     ) -> Result<(), QueryError<PatternError>>;
 
     /// Checks the JSONPath string in the engine, as `json_path_match` reads it.
     fn check_json_path(
         &self,
         context: &RequestContext,
-        text: &str,
+        path: &str,
     ) -> Result<(), QueryError<PatternError>>;
 
     /// Reads capture group names in schema order.
     fn pattern_groups(
         &self,
         context: &RequestContext,
-        text: &str,
+        pattern: &str,
     ) -> Result<Vec<String>, QueryError<PatternError>>;
 
     /// Checks a duration in the requested operation and against the given receiver.
     fn check_duration(
         &self,
         context: &RequestContext,
-        text: &str,
+        duration: &str,
         using: DurationUse,
         on: &MomentDtype,
     ) -> Result<(), QueryError<DurationError>>;

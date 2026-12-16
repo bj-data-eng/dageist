@@ -31,7 +31,7 @@ pub enum DefaultValue {
     /// A float.
     Float(f64),
     /// A string, with the escapes Python wrote in it resolved.
-    Text(String),
+    String(String),
     /// An empty `*` or `**` parameter: `()` or `{}`.
     Empty,
     /// Anything else Python can write: a name such as `DEFAULT_QUERY_OPT_FLAGS`,
@@ -70,7 +70,7 @@ impl DefaultValue {
             "()" | "{}" => Self::Empty,
             "math.e" => Self::Float(std::f64::consts::E),
             _ => number(text)
-                .or_else(|| string(text).map(Self::Text))
+                .or_else(|| string(text).map(Self::String))
                 .unwrap_or(Self::Other),
         }
     }

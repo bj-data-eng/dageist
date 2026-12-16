@@ -11,7 +11,7 @@ use polars::prelude::DataType;
 use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
-use crate::order::{after, boolean, cells, dtype_of, method, selecting, texts, with_gaps, word};
+use crate::order::{after, boolean, cells, dtype_of, method, selecting, strings, with_gaps, word};
 use crate::support::{
     RequestContext, call, chain, engine_context, field, field_then, integer_literal, working_rows,
 };
@@ -119,7 +119,7 @@ fn a_mean_and_a_median_are_a_float_and_a_boolean_has_a_mean_of_its_trues() {
     close(number(&mean), 9.0 / 7.0, "the mean of the days");
     let median = selecting(method("row_days", "Expr.median", json!({})));
     assert_eq!(dtype_of(&median), DataType::Float64);
-    assert_eq!(cells(&median), texts(&["2.0"]));
+    assert_eq!(cells(&median), strings(&["2.0"]));
     // Four of the seven days are 2.
     let of_trues = selecting(after(&is_two(), vec![call("Expr.mean", json!({}))]));
     assert_eq!(dtype_of(&of_trues), DataType::Float64);
@@ -287,11 +287,11 @@ fn a_product_multiplies_the_values_and_gives_an_integer_of_sixty_four_bits() {
         vec![call("Expr.product", json!({}))],
     ));
     assert_eq!(dtype_of(&product), DataType::Int64);
-    assert_eq!(cells(&product), texts(&["162"]));
+    assert_eq!(cells(&product), strings(&["162"]));
     // A false is a zero.
     let of_booleans = selecting(after(&is_two(), vec![call("Expr.product", json!({}))]));
     assert_eq!(dtype_of(&of_booleans), DataType::Int64);
-    assert_eq!(cells(&of_booleans), texts(&["0"]));
+    assert_eq!(cells(&of_booleans), strings(&["0"]));
     assert!(!is_valid(&selecting(method(
         "step_to",
         "Expr.product",
@@ -428,10 +428,10 @@ fn an_arg_max_and_an_arg_min_give_a_row_that_holds_the_largest_and_smallest() {
     // The rows with no value are not the largest or the smallest: `0, null, null, 0, null, null,
     // 1`, where the one largest is at row 6.
     let with_a_gap = |entry: &str| selecting(after(&with_gaps(), vec![call(entry, json!({}))]));
-    assert_eq!(cells(&with_a_gap("Expr.arg_max")), texts(&["6"]));
+    assert_eq!(cells(&with_a_gap("Expr.arg_max")), strings(&["6"]));
     let smallest_with_a_gap = cells(&with_a_gap("Expr.arg_min"));
     assert!(
-        smallest_with_a_gap == texts(&["0"]) || smallest_with_a_gap == texts(&["3"]),
+        smallest_with_a_gap == strings(&["0"]) || smallest_with_a_gap == strings(&["3"]),
         "{smallest_with_a_gap:?}"
     );
 }
@@ -446,15 +446,15 @@ fn a_nan_max_and_a_nan_min_give_a_nan_where_the_values_hold_one() {
     for entry in ["Expr.nan_max", "Expr.nan_min"] {
         let written = selecting(after(&quotients, vec![call(entry, json!({}))]));
         assert_eq!(dtype_of(&written), DataType::Float64, "{entry}");
-        assert_eq!(cells(&written), texts(&["NaN"]), "{entry}");
+        assert_eq!(cells(&written), strings(&["NaN"]), "{entry}");
     }
     // Where none is a NaN they are the maximum and the minimum, of any dtype that has them.
     let largest = selecting(method("row_days", "Expr.nan_max", json!({})));
     assert_eq!(dtype_of(&largest), DataType::Int64);
-    assert_eq!(cells(&largest), texts(&["2"]));
+    assert_eq!(cells(&largest), strings(&["2"]));
     let smallest = selecting(method("step_to", "Expr.nan_min", json!({})));
     assert_eq!(dtype_of(&smallest), DataType::String);
-    assert_eq!(cells(&smallest), texts(&["Complete"]));
+    assert_eq!(cells(&smallest), strings(&["Complete"]));
 }
 
 #[test]
@@ -465,16 +465,16 @@ fn an_any_and_an_all_say_whether_some_or_every_value_is_true() {
         cells(&written)
     };
     // Some days are 2, and not all.
-    assert_eq!(truth(&is_two(), "Expr.any", json!({})), texts(&["true"]));
-    assert_eq!(truth(&is_two(), "Expr.all", json!({})), texts(&["false"]));
+    assert_eq!(truth(&is_two(), "Expr.any", json!({})), strings(&["true"]));
+    assert_eq!(truth(&is_two(), "Expr.all", json!({})), strings(&["false"]));
     // An integer is true where it is not zero: some days are, and not all.
     assert_eq!(
         truth(&field("row_days"), "Expr.any", json!({})),
-        texts(&["true"])
+        strings(&["true"])
     );
     assert_eq!(
         truth(&field("row_days"), "Expr.all", json!({})),
-        texts(&["false"])
+        strings(&["false"])
     );
     // Over `0, null, null, 0, null, null, 1`: greater than minus one is `true, null, null, true,
     // null, null, true`, less than zero is `false, null, null, false, null, null, false`.
@@ -487,12 +487,15 @@ fn an_any_and_an_all_say_whether_some_or_every_value_is_true() {
         vec![call("Expr.lt", json!({ "other": integer_literal(0) }))],
     );
     let leaving = json!({ "ignore_nulls": boolean(false) });
-    assert_eq!(truth(&above, "Expr.all", json!({})), texts(&["true"]));
+    assert_eq!(truth(&above, "Expr.all", json!({})), strings(&["true"]));
     assert_eq!(truth(&above, "Expr.all", leaving.clone()), vec![None]);
-    assert_eq!(truth(&above, "Expr.any", leaving.clone()), texts(&["true"]));
-    assert_eq!(truth(&below, "Expr.any", json!({})), texts(&["false"]));
+    assert_eq!(
+        truth(&above, "Expr.any", leaving.clone()),
+        strings(&["true"])
+    );
+    assert_eq!(truth(&below, "Expr.any", json!({})), strings(&["false"]));
     assert_eq!(truth(&below, "Expr.any", leaving.clone()), vec![None]);
-    assert_eq!(truth(&below, "Expr.all", leaving), texts(&["false"]));
+    assert_eq!(truth(&below, "Expr.all", leaving), strings(&["false"]));
     assert!(!is_valid(&selecting(method(
         "step_to",
         "Expr.any",
@@ -509,15 +512,15 @@ fn an_any_and_an_all_say_whether_some_or_every_value_is_true() {
 fn an_approximate_count_of_distinct_values_counts_a_null_and_gives_a_count() {
     let counted = selecting(method("row_days", "Expr.approx_n_unique", json!({})));
     assert_eq!(dtype_of(&counted), DataType::UInt32);
-    assert_eq!(cells(&counted), texts(&["3"]));
+    assert_eq!(cells(&counted), strings(&["3"]));
     // `0, null, 1` are three.
     let with_a_gap = selecting(after(
         &with_gaps(),
         vec![call("Expr.approx_n_unique", json!({}))],
     ));
-    assert_eq!(cells(&with_a_gap), texts(&["3"]));
-    let of_text = selecting(method("step_to", "Expr.approx_n_unique", json!({})));
-    assert_eq!(cells(&of_text), texts(&["4"]));
+    assert_eq!(cells(&with_a_gap), strings(&["3"]));
+    let of_string = selecting(method("step_to", "Expr.approx_n_unique", json!({})));
+    assert_eq!(cells(&of_string), strings(&["4"]));
 }
 
 #[test]
@@ -531,7 +534,7 @@ fn an_approximate_quantile_is_a_value_of_the_column_at_about_the_quantile_asked(
             json!({ "quantile": float(quantile) }),
         ));
         assert_eq!(dtype_of(&written), DataType::Int64, "{quantile}");
-        assert_eq!(cells(&written), texts(&["2"]), "{quantile}");
+        assert_eq!(cells(&written), strings(&["2"]), "{quantile}");
     }
     for method_word in ["auto", "kll", "req_lo", "req_hi", "req_both"] {
         let written = selecting(method(
@@ -539,14 +542,14 @@ fn an_approximate_quantile_is_a_value_of_the_column_at_about_the_quantile_asked(
             "Expr.approx_quantile",
             json!({ "quantile": float(0.5), "method": word(method_word), "error_tightness": word("formal") }),
         ));
-        assert_eq!(cells(&written), texts(&["2"]), "{method_word}");
+        assert_eq!(cells(&written), strings(&["2"]), "{method_word}");
     }
     let tight = selecting(method(
         "row_days",
         "Expr.approx_quantile",
         json!({ "quantile": float(0.5), "error": { "float": 0.01 } }),
     ));
-    assert_eq!(cells(&tight), texts(&["2"]));
+    assert_eq!(cells(&tight), strings(&["2"]));
     // An error of 1 or more, or of 0, is no rank error Polars accepts.
     for error in [0.0, 1.0, 2.0] {
         let written = selecting(method(
@@ -562,7 +565,10 @@ fn an_approximate_quantile_is_a_value_of_the_column_at_about_the_quantile_asked(
 fn a_running_minimum_keeps_the_smallest_so_far_and_reverse_runs_from_the_last_row() {
     let running = selecting(method("row_days", "Expr.cum_min", json!({})));
     assert_eq!(dtype_of(&running), DataType::Int64);
-    assert_eq!(cells(&running), texts(&["0", "0", "0", "0", "0", "0", "0"]));
+    assert_eq!(
+        cells(&running),
+        strings(&["0", "0", "0", "0", "0", "0", "0"])
+    );
     let backwards = selecting(method(
         "row_days",
         "Expr.cum_min",
@@ -570,14 +576,14 @@ fn a_running_minimum_keeps_the_smallest_so_far_and_reverse_runs_from_the_last_ro
     ));
     assert_eq!(
         cells(&backwards),
-        texts(&["0", "0", "0", "0", "1", "1", "1"])
+        strings(&["0", "0", "0", "0", "1", "1", "1"])
     );
     // Strings are ordered: `Intake, Pending, Complete, Intake, Review, Complete, Review`.
-    let of_text = selecting(method("step_to", "Expr.cum_min", json!({})));
-    assert_eq!(dtype_of(&of_text), DataType::String);
+    let of_string = selecting(method("step_to", "Expr.cum_min", json!({})));
+    assert_eq!(dtype_of(&of_string), DataType::String);
     assert_eq!(
-        cells(&of_text),
-        texts(&[
+        cells(&of_string),
+        strings(&[
             "Intake", "Intake", "Complete", "Complete", "Complete", "Complete", "Complete",
         ])
     );
@@ -592,7 +598,7 @@ fn a_running_product_multiplies_the_values_so_far_and_gives_sixty_four_bits_to_a
     assert_eq!(dtype_of(&running), DataType::Int64);
     assert_eq!(
         cells(&running),
-        texts(&["1", "3", "9", "9", "27", "81", "162"])
+        strings(&["1", "3", "9", "9", "27", "81", "162"])
     );
     let backwards = selecting(after(
         &days_plus_one(),
@@ -600,7 +606,7 @@ fn a_running_product_multiplies_the_values_so_far_and_gives_sixty_four_bits_to_a
     ));
     assert_eq!(
         cells(&backwards),
-        texts(&["162", "162", "54", "18", "18", "6", "2"])
+        strings(&["162", "162", "54", "18", "18", "6", "2"])
     );
     assert!(!is_valid(&selecting(method(
         "step_to",
@@ -620,7 +626,7 @@ fn the_bitwise_aggregates_fold_the_values_into_one() {
     ] {
         let written = selecting(after(&days_plus_one(), vec![call(entry, json!({}))]));
         assert_eq!(dtype_of(&written), DataType::Int64, "{entry}");
-        assert_eq!(cells(&written), texts(&[expected]), "{entry}");
+        assert_eq!(cells(&written), strings(&[expected]), "{entry}");
     }
     // Of truths they are the truth of every, of some and of an odd number of them.
     for (entry, expected) in [
@@ -630,7 +636,7 @@ fn the_bitwise_aggregates_fold_the_values_into_one() {
     ] {
         let written = selecting(after(&is_two(), vec![call(entry, json!({}))]));
         assert_eq!(dtype_of(&written), DataType::Boolean, "{entry}");
-        assert_eq!(cells(&written), texts(&[expected]), "{entry}");
+        assert_eq!(cells(&written), strings(&[expected]), "{entry}");
     }
     assert!(!is_valid(&selecting(method(
         "step_to",
@@ -654,7 +660,7 @@ fn the_bit_counts_give_a_count_of_bits_for_each_value() {
     let counted = |entry: &str, expected: [&str; 7]| {
         let written = selecting(method("row_days", entry, json!({})));
         assert_eq!(dtype_of(&written), DataType::UInt32, "{entry}");
-        assert_eq!(cells(&written), texts(&expected), "{entry}");
+        assert_eq!(cells(&written), strings(&expected), "{entry}");
     };
     counted(
         "Expr.bitwise_count_ones",
@@ -689,7 +695,10 @@ fn the_bit_counts_give_a_count_of_bits_for_each_value() {
         &less_one,
         vec![call("Expr.bitwise_count_ones", json!({}))],
     ));
-    assert_eq!(cells(&ones), texts(&["64", "1", "1", "64", "1", "1", "0"]));
+    assert_eq!(
+        cells(&ones),
+        strings(&["64", "1", "1", "64", "1", "1", "0"])
+    );
     assert!(!is_valid(&selecting(method(
         "step_to",
         "Expr.bitwise_count_ones",

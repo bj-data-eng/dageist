@@ -226,7 +226,7 @@ pub(crate) fn forbids_base(base: i64) -> Option<String> {
 /// Whether `entry` parses a string as a temporal value, by the dtype it makes or by its own: the
 /// four methods whose result is a `Date`, a `Datetime` or a `Time` that [`Reading`] holds.
 #[must_use]
-pub fn reads_text_as_a_time(entry: &str) -> bool {
+pub fn parses_strings_to_temporal(entry: &str) -> bool {
     matches!(
         entry,
         "Expr.str.strptime" | "Expr.str.to_date" | "Expr.str.to_datetime" | "Expr.str.to_time"

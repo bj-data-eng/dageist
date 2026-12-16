@@ -289,7 +289,7 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
                         remaining_ms: metadata.remaining_ms.unwrap(),
                         parent_document: None,
                         operation: WireOperation::Ask(WireQuery::ReadDate {
-                            text: String::new(),
+                            date: String::new(),
                         }),
                     })),
                     "stream-early-wrong-answer" => Some(ControlBody::Reply(WireReply::Ask(
@@ -330,7 +330,7 @@ pub(crate) fn worker(scenario: &str, root: &Path) {
         };
         assert_eq!(request.parent_document, None);
         assert!((1..=CALL_BUDGET.as_millis() as u64).contains(&request.remaining_ms));
-        let WireOperation::Ask(WireQuery::ReadDate { text }) = &request.operation else {
+        let WireOperation::Ask(WireQuery::ReadDate { date: text }) = &request.operation else {
             panic!("expected questions operation");
         };
         if scenario == "stream-ceiling" {

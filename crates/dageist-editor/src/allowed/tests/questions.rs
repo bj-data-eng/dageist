@@ -18,7 +18,7 @@ use dageist_engine_contract::{RefusalSource, Rule};
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum FailAt {
     LiteralInteger,
-    LiteralText,
+    LiteralString,
     LiteralFloat,
     Date,
     Duration,
@@ -51,7 +51,7 @@ impl LocalPolarsQuestions for FailingQuestion {
     ) -> Result<Option<Dtype>, QueryError<LiteralError>> {
         match value {
             LiteralValue::Integer(_) => self.check(FailAt::LiteralInteger)?,
-            LiteralValue::String(_) => self.check(FailAt::LiteralText)?,
+            LiteralValue::String(_) => self.check(FailAt::LiteralString)?,
             LiteralValue::Float(_) => self.check(FailAt::LiteralFloat)?,
             _ => {}
         }
@@ -131,7 +131,7 @@ fn assert_failed<T>(answer: Result<T, EngineError>) {
 fn an_unanswered_literal_question_fails_a_fit_and_the_whole_ordered_read() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let normal = QuestionContext::new(fixture_engine(), &request);
-    let failing = FailingQuestion(FailAt::LiteralText);
+    let failing = FailingQuestion(FailAt::LiteralString);
     let failure = QuestionContext::new(&failing, &request);
     let candidate = Candidate::Literal(Literal::String("12".to_owned()));
     let slot = Slot::new(Some(Context::step(Outer::Select)), None).unwrap();
@@ -245,10 +245,10 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
         )
     };
     let pattern = dageist_catalog::entry("Expr.str.extract_groups").unwrap();
-    let text = after(Representative::String);
+    let string = after(Representative::String);
     let groups = [("pattern", "(?<named>a)(b)")];
     let chosen_groups = Chosen::default().with_patterns(&groups);
-    let allowed = allowed::offer(pattern, &text, &chosen_groups, normal).unwrap();
+    let allowed = allowed::offer(pattern, &string, &chosen_groups, normal).unwrap();
     let fields = allowed
         .allowance()
         .and_then(crate::allowed::Allowance::fields)
@@ -257,21 +257,21 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
     let failing = FailingQuestion(FailAt::Groups);
     assert_failed(allowed::offer(
         pattern,
-        &text,
+        &string,
         &chosen_groups,
         QuestionContext::new(&failing, &request),
     ));
 
     let invalid = [("pattern", "(")];
     let chosen_invalid = Chosen::default().with_patterns(&invalid);
-    let refused = allowed::offer(pattern, &text, &chosen_invalid, normal).unwrap();
+    let refused = allowed::offer(pattern, &string, &chosen_invalid, normal).unwrap();
     let refused = refused.refusal().unwrap();
     assert_eq!(refused.source(), RefusalSource::Rule(Rule::PatternIsValid));
     assert!(refused.reason().contains("unclosed group"));
     let failing = FailingQuestion(FailAt::Pattern);
     assert_failed(allowed::offer(
         pattern,
-        &text,
+        &string,
         &chosen_invalid,
         QuestionContext::new(&failing, &request),
     ));
@@ -280,13 +280,13 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
     for path in ["$", "$.a", "$.a.b", "$..a", "$.a[0]", "$['a']"] {
         let paths = [("json_path", path)];
         let chosen = Chosen::default().with_json_paths(&paths);
-        let read = allowed::offer(json, &text, &chosen, normal).unwrap();
+        let read = allowed::offer(json, &string, &chosen, normal).unwrap();
         assert!(read.refusal().is_none(), "{path}");
     }
     for path in ["", "a", "$.", "$.a[", "$$"] {
         let paths = [("json_path", path)];
         let chosen = Chosen::default().with_json_paths(&paths);
-        let refused = allowed::offer(json, &text, &chosen, normal).unwrap();
+        let refused = allowed::offer(json, &string, &chosen, normal).unwrap();
         let refused = refused.refusal().expect(path);
         assert_eq!(refused.source(), RefusalSource::Rule(Rule::JsonPathIsValid));
         assert!(refused.reason().contains("the path is not read"), "{path}");
@@ -298,7 +298,7 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
         let chosen = Chosen::default().with_json_paths(&paths);
         assert_failed(allowed::offer(
             json,
-            &text,
+            &string,
             &chosen,
             QuestionContext::new(&failing, &request),
         ));

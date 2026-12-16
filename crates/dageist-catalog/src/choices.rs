@@ -71,4 +71,4 @@ pub const NULL_BEHAVIOR: &[&str] = &["ignore", "drop"];
 /// four forms of the Unicode normalization.
 pub const UNICODE_FORM: &[&str] = &["NFC", "NFKC", "NFD", "NFKD"];
 /// The words Python's `encode` takes for `encoding`, which Python checks before it asks Polars.
-pub const TEXT_ENCODING: &[&str] = &["hex", "base64"];
+pub const STRING_ENCODING: &[&str] = &["hex", "base64"];

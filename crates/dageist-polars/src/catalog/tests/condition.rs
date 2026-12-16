@@ -12,7 +12,7 @@ use dageist_catalog::{EntryKind, entry};
 use dageist_engine_contract::BuildError;
 
 use super::build::{
-    builder_for, columns, expression_arg, integers, many, names, pairs, run, schema, text,
+    builder_for, columns, expression_arg, integers, many, names, pairs, run, schema, string,
 };
 
 /// The documented example table: `foo` is 1, 3, 4 and `bar` is 3, 4, 0.
@@ -372,7 +372,7 @@ fn a_string_for_a_value_is_refused_before_it_is_built() {
     // A statement is an expression: Python parses a string as a column name, which a step
     // writes as `col`, so a string is not an argument of it.
     let entry = entry("When.then").expect("an entry");
-    let error = Arguments::for_entry(entry, [("statement", text("foo"))])
+    let error = Arguments::for_entry(entry, [("statement", string("foo"))])
         .err()
         .expect("text is not an expression");
     assert!(

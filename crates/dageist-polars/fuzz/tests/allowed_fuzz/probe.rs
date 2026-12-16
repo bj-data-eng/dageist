@@ -4015,7 +4015,7 @@ mod tests {
 
     /// A predicate that is no `Boolean` on its own: the string `a` compared with a number, which
     /// Polars refuses when it evaluates the comparison.
-    fn a_comparison_of_text_with_a_number() -> String {
+    fn a_comparison_of_a_string_with_a_number() -> String {
         r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.ne","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"then":[]}}}}]}}"#
             .to_owned()
     }
@@ -4134,7 +4134,7 @@ mod tests {
         // Both values are the column `b`, which Polars takes for one expression and drops the
         // predicate of, so the last value is a fill forward of it in the probe.
         let case = sorted_by_a_condition(
-            &a_comparison_of_text_with_a_number(),
+            &a_comparison_of_a_string_with_a_number(),
             &col_json("b"),
             Some(&col_json("b")),
             &["Expr.has_nulls"],
@@ -4160,10 +4160,10 @@ mod tests {
     fn a_condition_that_is_refused_for_what_is_not_its_predicate_settles_nothing() {
         // The value is refused whatever the predicate is: the same condition with the predicate
         // made `false` is refused too, so the refusal is no evidence about the predicate.
-        let dt_date_of_text = r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.cum_sum","arguments":{}}]}}"#;
+        let dt_date_of_string = r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.cum_sum","arguments":{}}]}}"#;
         let case = sorted_by_a_condition(
-            &a_comparison_of_text_with_a_number(),
-            dt_date_of_text,
+            &a_comparison_of_a_string_with_a_number(),
+            dt_date_of_string,
             None,
             &["Expr.has_nulls"],
         );
@@ -4172,8 +4172,8 @@ mod tests {
             "Polars drops the sort key, so allows the case"
         );
         let evaluated = sorted_by_a_condition(
-            &a_comparison_of_text_with_a_number(),
-            dt_date_of_text,
+            &a_comparison_of_a_string_with_a_number(),
+            dt_date_of_string,
             None,
             &[],
         );
@@ -4222,7 +4222,7 @@ mod tests {
         let text = format!(
             r#"{{"a":"String","b":"List(Int64)","revision":2}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"many":[{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"then":[]}}}}]}}}}}}}}]}}"#,
-            a_comparison_of_text_with_a_number()
+            a_comparison_of_a_string_with_a_number()
         );
         if let Ok(case) = Case::decode(text.as_bytes()) {
             assert_eq!(

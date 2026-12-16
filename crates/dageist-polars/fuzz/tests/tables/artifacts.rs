@@ -180,7 +180,7 @@ pub(super) fn files(generated: &Generated, release: &Release) -> [(&'static str,
             "what replaces it, a column `a` of the receiver's dtype for the one that is not tested,",
             "and a strict one a default, `a` where `old` is tested and `b` otherwise, so that a value",
             "it does not list is not refused; an interval is given `a` for the bound that is not",
-            "tested. The columns hold three rows: a value, a null and a value. Text is a duration in",
+            "tested. The columns hold three rows: a value, a null and a value. String is a duration in",
             "days, such as `1d`.",
         ]),
     );

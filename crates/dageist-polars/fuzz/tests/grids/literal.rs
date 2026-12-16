@@ -222,7 +222,7 @@ fn default_argument_values() -> Choices<Written> {
 }
 
 /// The earlier slice and temporal join grids crossed only numbers and strings.
-fn numeric_and_text_values() -> Choices<Written> {
+fn numeric_and_string_values() -> Choices<Written> {
     default_argument_values().keep_unless(|_, value| {
         matches!(value, Written::Boolean(_) | Written::Null)
             .then(|| "the original grid crossed numbers and text".to_owned())
@@ -270,7 +270,7 @@ fn slice_with_default_length_or_offset_one() -> Verdicts<dageist_polars_fuzz::ju
         columns,
         parameters,
         column_first(),
-        numeric_and_text_values(),
+        numeric_and_string_values(),
         default_argument_words(),
     );
     let question = Question::any_refusal().at(Depth::Rows);
@@ -631,7 +631,7 @@ fn temporal_function_against_column_grid() -> Verdicts<dageist_polars_fuzz::judg
     });
     let grid = Grid::<Made>::new("literal-temporal-function-against-column")
         .axis(parts, |point, param| point.param = Some(*param))
-        .axis(numeric_and_text_values(), |point, value| {
+        .axis(numeric_and_string_values(), |point, value| {
             point.literal.value = Some(value.clone());
         })
         .axis(default_argument_words(), |point, word| {
@@ -1404,7 +1404,7 @@ fn known_panics_the_walk_does_not_refuse_yet() -> Vec<Known<Kind>> {
     ]
 }
 
-fn known_texts_measured_as_1d() -> Known<Kind> {
+fn known_strings_measured_as_1d() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new(),
@@ -1459,7 +1459,7 @@ fn known_shift_filled_with_another_dtype() -> Known<Kind> {
 /// string `1d`, which is no number.
 fn known_literals_are_one_value() -> Vec<Known<Kind>> {
     vec![
-        known_texts_measured_as_1d(),
+        known_strings_measured_as_1d(),
         known_literal_cast_as_one_value(),
         known_nulls_beside_a_boolean(),
         known_shift_filled_with_another_dtype(),
@@ -1575,7 +1575,7 @@ fn known_bitwise_booleans() -> Known<Kind> {
     .saying("is not supported Hint: cast the Boolean")
 }
 
-fn known_text_arithmetic() -> Known<Kind> {
+fn known_string_arithmetic() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("column", "String"),
@@ -1589,7 +1589,7 @@ fn known_text_arithmetic() -> Known<Kind> {
     ])
 }
 
-fn known_text_division() -> Known<Kind> {
+fn known_string_division() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("parameter", "Expr.truediv(other)"),
@@ -1721,7 +1721,7 @@ fn known_interval_with_duration() -> [Known<Kind>; 2] {
     })
 }
 
-fn known_text_bounded_by_a_date() -> Known<Kind> {
+fn known_string_bounded_by_a_date() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("column", "String").is("dtype", "Date"),
@@ -1731,22 +1731,22 @@ fn known_text_bounded_by_a_date() -> Known<Kind> {
     .saying("cannot compare 'date/datetime/time' to a string value")
 }
 
-fn known_text_bounded_by_other_temporal_literals() -> [Known<Kind>; 2] {
-    let text = Pattern::new()
+fn known_string_bounded_by_other_temporal_literals() -> [Known<Kind>; 2] {
+    let known_pattern = Pattern::new()
         .is("column", "String")
         .is("order", "the column first")
         .one_of("parameter", BETWEEN_BOUNDS);
     [
         Known::new(
             Kind::PolarsRefusesOnly,
-            text.clone().one_of("dtype", DATETIME_DTYPES),
+            known_pattern.clone().one_of("dtype", DATETIME_DTYPES),
             "is_between of a string with a datetime literal as either bound is refused during \
              comparison type coercion, which does not compare a string to a datetime (#280)",
         )
         .saying("cannot compare 'date/datetime/time' to a string value"),
         Known::new(
             Kind::PolarsRefusesOnly,
-            text.is("dtype", "Duration(us)"),
+            known_pattern.is("dtype", "Duration(us)"),
             "is_between of a string with a duration literal as either bound tries to cast the \
              duration to String in the plan, which Polars does not support (#280)",
         )
@@ -1823,7 +1823,7 @@ fn known_unsigned_literal_in_signed_fill_nan() -> [Known<Kind>; 2] {
     })
 }
 
-fn known_datetime_out_of_range_in_text_fill() -> Known<Kind> {
+fn known_datetime_out_of_range_in_string_fill() -> Known<Kind> {
     Known::new(
         Kind::PolarsPanicked,
         Pattern::new()
@@ -1969,13 +1969,13 @@ fn known_numbers_beside_what_is_no_number() -> Vec<Known<Kind>> {
         known_ambiguous_dtypes(),
         known_x_log_y_beside_a_number(),
         known_bitwise_booleans(),
-        known_text_arithmetic(),
-        known_text_division(),
+        known_string_arithmetic(),
+        known_string_division(),
         known_padding_lengths(),
         known_struct_arithmetic_after_a_number(),
         known_struct_met_by_a_date(),
         known_interval_of_structs(),
-        known_text_bounded_by_a_date(),
+        known_string_bounded_by_a_date(),
         known_booleans_replaced_by_a_date(),
         known_strict_default_of_the_column(),
     ]
@@ -2607,7 +2607,7 @@ fn at_the_rows_of_every_cell_the_walk_takes_clip_with_one_bound_as_polars_does()
 
 fn known_one_bound_clip() -> Vec<Known<Kind>> {
     let mut known = known_casts();
-    known.push(known_texts_measured_as_1d());
+    known.push(known_strings_measured_as_1d());
     known.extend(known_polars_panics_on_a_value());
     known.extend(known_literal_clipped_by_a_struct());
     known
@@ -2741,10 +2741,10 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.extend(known_length_methods().into_iter().map(Known::shared));
     known.extend(known_panics_the_walk_does_not_refuse_yet());
     known.extend(known_interval_with_duration());
-    known.extend(known_text_bounded_by_other_temporal_literals());
+    known.extend(known_string_bounded_by_other_temporal_literals());
     known.push(known_decimal_with_a_wide_integer());
     known.extend(known_unsigned_literal_in_signed_fill_nan());
-    known.push(known_datetime_out_of_range_in_text_fill());
+    known.push(known_datetime_out_of_range_in_string_fill());
     known.extend(known_or_false_skips_bitwise());
     known.extend(known_struct_met_by_other_temporal_literals());
     known.push(known_booleans_replaced_by_other_temporal_literals());
@@ -2796,13 +2796,13 @@ fn known_comparison_grid() -> Vec<Known<Kind>> {
         known_literal_cast_as_one_value(),
         known_ambiguous_dtypes(),
         known_interval_of_structs(),
-        known_text_bounded_by_a_date(),
+        known_string_bounded_by_a_date(),
         // The grid asked the rows of every cell may judge these otherwise, so they are shared.
         known_date_past_its_range().shared(),
         known_typed_null_folded().shared(),
     ]);
     known.extend(known_interval_with_duration());
-    known.extend(known_text_bounded_by_other_temporal_literals());
+    known.extend(known_string_bounded_by_other_temporal_literals());
     known.push(known_decimal_with_a_wide_integer());
     known
 }

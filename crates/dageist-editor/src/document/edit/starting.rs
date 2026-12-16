@@ -47,12 +47,14 @@ fn value_of(
             Value::Expression(literal_expression(&allowed::Literal::Float(*value))?)
         }
         Setting::Float(value) => value_from_literal(&allowed::Literal::Float(*value), kind),
-        Setting::Text(text) if expression => {
-            Value::Expression(literal_expression(&allowed::Literal::String(text.clone()))?)
+        Setting::String(string) if expression => Value::Expression(literal_expression(
+            &allowed::Literal::String(string.clone()),
+        )?),
+        Setting::String(string) if kind == Kind::Column => Value::Columns(vec![string.clone()]),
+        Setting::String(string) if kind == Kind::Field => Value::Field(string.clone()),
+        Setting::String(string) => {
+            value_from_literal(&allowed::Literal::String(string.clone()), kind)
         }
-        Setting::Text(text) if kind == Kind::Column => Value::Columns(vec![text.clone()]),
-        Setting::Text(text) if kind == Kind::Field => Value::Field(text.clone()),
-        Setting::Text(text) => value_from_literal(&allowed::Literal::String(text.clone()), kind),
         Setting::Word(word) => match kind {
             Kind::Column => Value::Columns(vec![word.clone()]),
             Kind::Field => Value::Field(word.clone()),
@@ -475,7 +477,7 @@ pub(super) fn default_value(parameter: &Parameter) -> Option<Value> {
     Some(match (parameter.kind(), parameter.default().value()) {
         (Kind::Boolean, DefaultValue::Boolean(boolean)) => Value::Boolean(Some(boolean)),
         (Kind::Boolean, DefaultValue::Unset) => Value::Boolean(None),
-        (Kind::Choice(_), DefaultValue::Text(word)) => Value::Choice(word),
+        (Kind::Choice(_), DefaultValue::String(word)) => Value::Choice(word),
         (Kind::Value(_), DefaultValue::Integer(value)) => Value::Integer(value),
         (Kind::Value(_), DefaultValue::Float(value)) => Value::Float(value),
         _ => return None,

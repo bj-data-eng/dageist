@@ -38,7 +38,7 @@ pub use eligibility::{
 };
 pub use measuring_frame::without_the_measuring_frame;
 pub use rules::{
-    FillGiven, Opaque, ReinterpretGiven, SampleGiven, ShiftFill, Shifted, TypedTexts,
+    FillGiven, Opaque, ReinterpretGiven, SampleGiven, ShiftFill, Shifted, StringListLiteral,
     boolean_needed, clause_quotes_polars, forbids, forbids_a_folded_function_in_a_key,
     forbids_an_array_cut_of, forbids_argument, forbids_argument_of_classes, forbids_constants,
     forbids_conversion, forbids_decay, forbids_end, forbids_explode_of, forbids_explode_of_none,

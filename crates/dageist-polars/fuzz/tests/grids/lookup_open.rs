@@ -13,7 +13,8 @@ use dageist_catalog::allowed::{Context, Inner, Representative};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern, Scale};
 use dageist_polars_fuzz::axes::{self, Does, Effect};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, dtype, float_literal, integer_literal, many, text, then,
+    call, chain, column, column_then, dtype, float_literal, integer_literal, many, string_literal,
+    then,
 };
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::places::places;
@@ -159,7 +160,7 @@ fn values() -> Choices<Value> {
                     [add(integer_literal(1)), add(integer_literal(1))],
                 ),
             ),
-            ("a text typed in", text("a")),
+            ("a text typed in", string_literal("a")),
             ("a column of whole numbers", column("n")),
             (
                 "a column of whole numbers, cast to Int32",
@@ -284,7 +285,7 @@ fn lists() -> Choices<Value> {
             ),
             (
                 "a text repeated, gathered",
-                gathered(repeat(text("a"), None)),
+                gathered(repeat(string_literal("a"), None)),
             ),
             (
                 "the first of a column repeated, gathered",

@@ -275,10 +275,10 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         labels.push(operand.label.as_str());
     }
     let mut working = World::get().of(&labels);
-    if let (Some(text), Some(dageist_catalog::allowed::Representative::String)) =
+    if let (Some(strings), Some(dageist_catalog::allowed::Representative::String)) =
         (&spec.sample, spec.receiver.class)
     {
-        let values: Vec<Option<&str>> = text.iter().map(Option::as_deref).collect();
+        let values: Vec<Option<&str>> = strings.iter().map(Option::as_deref).collect();
         working
             .with_column(Series::new(spec.receiver.name.as_str().into(), values).into())
             .map_err(|error| format!("the text cannot be set: {error}"))?;
@@ -592,11 +592,11 @@ fn paths() -> Choices<String> {
     for path in PATHS {
         axis = axis.with(format!("{path:?}"), path.to_owned());
     }
-    for (label, written) in literals::of_run(literals::edge_texts(), 4).iter() {
-        if let Written::Text(text) = written
-            && !PATHS.contains(&text.as_str())
+    for (label, written) in literals::of_run(literals::edge_strings(), 4).iter() {
+        if let Written::String(string) = written
+            && !PATHS.contains(&string.as_str())
         {
-            axis = axis.with(label.to_owned(), text.clone());
+            axis = axis.with(label.to_owned(), string.clone());
         }
     }
     axis

@@ -119,13 +119,13 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
     // The column itself is the rows, where one value is wanted.
     assert!(walked(&quantile(field("a"))).refusal().is_some());
     // Where no column is one Polars computes a quantile of, the share is read for none.
-    let texts = schema([("s", Dtype::String), ("b", Dtype::Boolean)]);
+    let strings = schema([("s", Dtype::String), ("b", Dtype::Boolean)]);
     for text in [
         quantile(share(json!({ "string": "x" }))),
         quantile(share(json!({ "float": 7.5 }))),
         quantile(field("s")),
     ] {
-        assert!(walked_over(&text, &texts).refusal().is_none(), "{text}");
+        assert!(walked_over(&text, &strings).refusal().is_none(), "{text}");
     }
     // The interpolation is one of the six words, and the step takes no other option.
     let linear = one(

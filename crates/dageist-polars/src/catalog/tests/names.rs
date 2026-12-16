@@ -9,7 +9,7 @@ use polars::series::IntoSeries;
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, method, none, run, schema, text};
+use super::build::{boolean, method, none, run, schema, string};
 
 fn given(name: &'static str, argument: Argument) -> Arguments {
     Arguments::new().with(name, argument)
@@ -31,7 +31,7 @@ fn named(id: &str, arguments: &Arguments) -> String {
 #[test]
 fn alias_names_the_column_it_is_given_and_keeps_its_values() {
     let frame = df!("Ab" => [1_i64, 2]).unwrap();
-    let expr = method("Expr.alias", col("Ab"), &given("name", text("q"))).unwrap();
+    let expr = method("Expr.alias", col("Ab"), &given("name", string("q"))).unwrap();
     let out = run(frame.lazy().select([expr]));
     let names: Vec<&str> = out
         .get_column_names()
@@ -48,28 +48,31 @@ fn alias_names_the_column_it_is_given_and_keeps_its_values() {
             .collect::<Vec<_>>(),
         [Some(1), Some(2)]
     );
-    assert_eq!(named("Expr.alias", &given("name", text(""))), "");
+    assert_eq!(named("Expr.alias", &given("name", string(""))), "");
 }
 
 #[test]
 fn a_prefix_and_a_suffix_are_added_to_the_name() {
     assert_eq!(
-        named("Expr.name.prefix", &given("prefix", text("p_"))),
+        named("Expr.name.prefix", &given("prefix", string("p_"))),
         "p_Ab"
     );
     assert_eq!(
-        named("Expr.name.suffix", &given("suffix", text("_s"))),
+        named("Expr.name.suffix", &given("suffix", string("_s"))),
         "Ab_s"
     );
-    assert_eq!(named("Expr.name.prefix", &given("prefix", text(""))), "Ab");
+    assert_eq!(
+        named("Expr.name.prefix", &given("prefix", string(""))),
+        "Ab"
+    );
 }
 
 #[test]
 fn a_prefix_and_a_suffix_are_taken_off_once_and_only_where_the_name_has_them() {
     let strip_prefix =
-        |prefix: &str| named("Expr.name.strip_prefix", &given("prefix", text(prefix)));
+        |prefix: &str| named("Expr.name.strip_prefix", &given("prefix", string(prefix)));
     let strip_suffix =
-        |suffix: &str| named("Expr.name.strip_suffix", &given("suffix", text(suffix)));
+        |suffix: &str| named("Expr.name.strip_suffix", &given("suffix", string(suffix)));
     assert_eq!(strip_prefix("A"), "b");
     assert_eq!(strip_prefix(""), "Ab");
     assert_eq!(strip_prefix("Ab"), "");
@@ -84,10 +87,10 @@ fn a_prefix_and_a_suffix_are_taken_off_once_and_only_where_the_name_has_them() {
 #[test]
 fn a_prefix_and_a_suffix_that_a_name_repeats_are_taken_off_once() {
     // The name is the column `Ab` aliased to a name that holds the affix twice: it goes once.
-    let stripped = |id: &str, parameter: &'static str, text_given: &str, alias: &str| {
+    let stripped = |id: &str, parameter: &'static str, string_given: &str, alias: &str| {
         let frame = df!("Ab" => [1_i64]).unwrap();
-        let aliased = method("Expr.alias", col("Ab"), &given("name", text(alias))).unwrap();
-        let expr = method(id, aliased, &given(parameter, text(text_given))).unwrap();
+        let aliased = method("Expr.alias", col("Ab"), &given("name", string(alias))).unwrap();
+        let expr = method(id, aliased, &given(parameter, string(string_given))).unwrap();
         let names = super::build::names(frame.lazy().select([expr]));
         assert_eq!(names.len(), 1, "{id} writes one column");
         names.into_iter().next().unwrap()
@@ -133,12 +136,17 @@ fn keep_gives_the_name_of_the_first_column_the_expression_reads() {
     assert_eq!(names(keep((lit(1) + col("k")).alias("z"))), ["k"]);
     assert_eq!(names(keep(col("Ab") + col("k"))), ["Ab"]);
     // Whatever stands before, what is kept is the column's, and a later name is the later one.
-    let prefixed = method("Expr.name.prefix", col("Ab"), &given("prefix", text("p_"))).unwrap();
+    let prefixed = method(
+        "Expr.name.prefix",
+        col("Ab"),
+        &given("prefix", string("p_")),
+    )
+    .unwrap();
     assert_eq!(names(keep(prefixed)), ["Ab"]);
     let kept = method(
         "Expr.name.prefix",
         keep(col("Ab").alias("z")),
-        &given("prefix", text("p_")),
+        &given("prefix", string("p_")),
     );
     assert_eq!(names(kept.unwrap()), ["p_Ab"]);
 }
@@ -148,7 +156,7 @@ fn replace_replaces_every_match_of_a_pattern_or_of_a_string() {
     let replace = |pattern: &str, value: &str, literal: Option<bool>| {
         let mut arguments = Arguments::new()
             .with("pattern", Argument::Pattern(pattern.to_owned()))
-            .with("value", text(value));
+            .with("value", string(value));
         if let Some(literal) = literal {
             arguments = arguments.with("literal", boolean(literal));
         }
@@ -175,7 +183,7 @@ fn replace_replaces_every_match_of_a_pattern_or_of_a_string() {
 fn a_pattern_that_is_no_regular_expression_is_refused_where_the_call_is_built() {
     let arguments = Arguments::new()
         .with("pattern", Argument::Pattern("(".to_owned()))
-        .with("value", text("x"));
+        .with("value", string("x"));
     let refused = method("Expr.name.replace", col("Ab"), &arguments);
     assert!(
         matches!(refused, Err(BuildError::NotAPattern { .. })),
@@ -216,7 +224,7 @@ fn structs() -> DataFrame {
 #[test]
 fn the_fields_of_a_struct_are_given_a_prefix_or_a_suffix_and_the_column_keeps_its_name() {
     let fields = |id: &str, parameter: &'static str, word: &str| {
-        let expr = method(id, col("s"), &given(parameter, text(word))).unwrap();
+        let expr = method(id, col("s"), &given(parameter, string(word))).unwrap();
         let schema = schema(structs().lazy().select([expr]));
         assert_eq!(
             schema
@@ -260,7 +268,7 @@ fn the_fields_of_a_struct_that_holds_a_struct_are_named_at_the_top_only() {
     let expr = method(
         "Expr.name.prefix_fields",
         col("s"),
-        &given("prefix", text("p_")),
+        &given("prefix", string("p_")),
     )
     .unwrap();
     assert_eq!(
@@ -282,14 +290,18 @@ fn the_method_that_comes_last_decides_the_name() {
     };
     let frame = df!("Ab" => [1_i64]).unwrap();
     let names = |expr| super::build::names(frame.clone().lazy().select([expr]));
-    let aliased = step(col("Ab"), "Expr.alias", &given("name", text("w")));
+    let aliased = step(col("Ab"), "Expr.alias", &given("name", string("w")));
     let both = step(
         aliased.clone(),
         "Expr.name.prefix",
-        &given("prefix", text("p_")),
+        &given("prefix", string("p_")),
     );
     assert_eq!(names(both), ["p_w"]);
-    let prefixed = step(col("Ab"), "Expr.name.prefix", &given("prefix", text("p_")));
-    let renamed = step(prefixed, "Expr.alias", &given("name", text("w")));
+    let prefixed = step(
+        col("Ab"),
+        "Expr.name.prefix",
+        &given("prefix", string("p_")),
+    );
+    let renamed = step(prefixed, "Expr.alias", &given("name", string("w")));
     assert_eq!(names(renamed), ["w"]);
 }

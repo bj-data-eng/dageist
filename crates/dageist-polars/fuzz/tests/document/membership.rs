@@ -94,7 +94,7 @@ fn cells(expression: Value) -> Vec<Option<String>> {
         .collect()
 }
 
-fn cell_texts(cells: &[&str]) -> Vec<Option<String>> {
+fn cell_strings(cells: &[&str]) -> Vec<Option<String>> {
     cells.iter().map(|cell| Some((*cell).to_owned())).collect()
 }
 
@@ -135,7 +135,7 @@ fn implode_gives_the_values_gathered_into_one_list() {
         dtype_of(gathered.clone()),
         DataType::List(Box::new(DataType::Int64))
     );
-    assert_eq!(cells(gathered.clone()), cell_texts(&["[2, 3, 4]"]));
+    assert_eq!(cells(gathered.clone()), cell_strings(&["[2, 3, 4]"]));
     assert_eq!(walk_of(gathered).refusal(), None);
 }
 
@@ -160,7 +160,7 @@ fn is_in_given_a_collection_imploded_tells_for_each_value_whether_it_is_among_th
     let among = field_then("a", vec![is_in(field_then("b", vec![implode()]))]);
     assert_eq!(walk_of(among.clone()).refusal(), None);
     assert_eq!(dtype_of(among.clone()), DataType::Boolean);
-    assert_eq!(cells(among), cell_texts(&["false", "true", "true"]));
+    assert_eq!(cells(among), cell_strings(&["false", "true", "true"]));
 }
 
 #[test]
@@ -168,7 +168,7 @@ fn is_in_given_a_list_column_tests_each_value_against_the_list_of_its_row() {
     // 1 in [1, 2], 2 in [3], 3 in [4, 5].
     let among = field_then("a", vec![is_in(field("l"))]);
     assert_eq!(walk_of(among.clone()).refusal(), None);
-    assert_eq!(cells(among), cell_texts(&["true", "false", "false"]));
+    assert_eq!(cells(among), cell_strings(&["true", "false", "false"]));
 }
 
 #[test]
@@ -178,7 +178,7 @@ fn is_in_tests_a_literal_against_a_collection_imploded() {
         vec![is_in(field_then("b", vec![implode()]))],
     );
     assert_eq!(walk_of(among.clone()).refusal(), None);
-    assert_eq!(cells(among), cell_texts(&["true"]));
+    assert_eq!(cells(among), cell_strings(&["true"]));
 }
 
 /// The rule that refuses `is_in` given what is nested as the value it follows is, which is a form
@@ -280,7 +280,7 @@ fn a_connected_list_given_to_is_in_is_its_values_looked_up_and_is_allowed() {
     let among = field_then("a", vec![is_in(from_input("wanted", vec![]))]);
     assert_eq!(walk_of(among.clone()).refusal(), None);
     assert_eq!(dtype_of(among.clone()), DataType::Boolean);
-    assert_eq!(cells(among), cell_texts(&["false", "true", "true"]));
+    assert_eq!(cells(among), cell_strings(&["false", "true", "true"]));
 }
 
 #[test]
@@ -290,7 +290,7 @@ fn an_expression_of_a_connected_list_given_to_is_in_is_refused_until_it_is_implo
     assert_eq!(refused_by_a_rule(chained(vec![unique()])).0, RULE);
     let imploded = chained(vec![unique(), implode()]);
     assert_eq!(walk_of(imploded.clone()).refusal(), None);
-    assert_eq!(cells(imploded), cell_texts(&["false", "true", "true"]));
+    assert_eq!(cells(imploded), cell_strings(&["false", "true", "true"]));
 }
 
 /// The name of the test below that runs in a process of its own.
@@ -306,7 +306,7 @@ fn a_connected_list_given_to_is_in_makes_no_warning_of_polars() {
     // built imploded. The document is run in a process of its own to read what it prints.
     if std::env::var(CHILD).is_ok() {
         let among = field_then("a", vec![is_in(from_input("wanted", vec![]))]);
-        assert_eq!(cells(among), cell_texts(&["false", "true", "true"]));
+        assert_eq!(cells(among), cell_strings(&["false", "true", "true"]));
         return;
     }
     let output = std::process::Command::new(std::env::current_exe().expect("the test program"))
@@ -342,7 +342,7 @@ fn a_list_column_looked_up_in_a_collection_of_lists_is_left_to_polars_and_not_re
     // to the step's run: it is not refused, and the method is offered after the list.
     let looked_up = field_then("l", vec![is_in(field_then("l", vec![implode()]))]);
     assert_eq!(walk_of(looked_up.clone()).refusal(), None);
-    assert_eq!(cells(looked_up), cell_texts(&["true", "true", "true"]));
+    assert_eq!(cells(looked_up), cell_strings(&["true", "true", "true"]));
 }
 
 #[test]

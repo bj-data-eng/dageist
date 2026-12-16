@@ -502,7 +502,7 @@ mod tests {
                 json!({ "fraction": doc::float_literal(3.5) }),
                 json!({ "fraction": doc::float_literal(1e300) }),
                 json!({ "n": integer_literal(1_001), "with_replacement": doc::boolean(false) }),
-                json!({ "n": doc::text("abc") }),
+                json!({ "n": doc::string_literal("abc") }),
                 json!({ "n": then_cast(integer_literal(1_000)) }),
             ] {
                 assert!(!held(&sampled(entry, arguments), &three()), "{entry}");
@@ -569,8 +569,8 @@ mod tests {
     fn a_string_a_dtype_that_is_no_number_and_a_number_a_dtype_changes_are_unread() {
         for entry in SAMPLES {
             let held = |n: Value| asked_with_replacement(entry, json!({ "n": n }));
-            for text in ["3", "abc", " 1", "NaN", "1e300", ""] {
-                assert!(held(doc::text(text)), "{entry} {text:?}");
+            for string in ["3", "abc", " 1", "NaN", "1e300", ""] {
+                assert!(held(doc::string_literal(string)), "{entry} {string:?}");
             }
             let three = json!({ "integer": 3 });
             for dtype in ["String", "Null", "List(Int64)"] {

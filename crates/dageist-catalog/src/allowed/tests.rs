@@ -407,15 +407,20 @@ fn the_mistakes_schema_resolution_does_not_show_are_refused_at_execution() {
         Some(Outcome::Refused(reason)) => Some(reason.stage),
         other => panic!("{entry} on {receiver:?}: {other:?}"),
     };
-    let text = Representative::String;
-    assert_eq!(stage("Expr.dt.date", None, text, None), Some(Stage::Rows));
-    assert_eq!(stage("Expr.cum_sum", None, text, None), Some(Stage::Rows));
+    let string = Representative::String;
+    assert_eq!(stage("Expr.dt.date", None, string, None), Some(Stage::Rows));
+    assert_eq!(stage("Expr.cum_sum", None, string, None), Some(Stage::Rows));
     assert_eq!(
         stage("Expr.dt.total_days", None, Representative::Int64, None),
         Some(Stage::Rows)
     );
     assert_eq!(
-        stage("Expr.eq", Some("other"), text, Some(Representative::Int64)),
+        stage(
+            "Expr.eq",
+            Some("other"),
+            string,
+            Some(Representative::Int64)
+        ),
         Some(Stage::Rows)
     );
     // And there are a great many more: every line that is refused only at execution.
@@ -941,7 +946,7 @@ fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_an
     // Polars probed, 2.2.0, a table with rows: the pairs of inner dtypes it panics on, in the
     // in-memory and the streaming engine, and on a table with no rows it takes them.
     let one = records(&[("x", Dtype::Int64)]);
-    let one_of_text = records(&[("x", Dtype::String)]);
+    let one_of_string = records(&[("x", Dtype::String)]);
     let two = records(&[("x", Dtype::Int64), ("y", Dtype::String)]);
     let other_name = records(&[("z", Dtype::Int64)]);
     let panics = |first: Dtype, second: Dtype| {
@@ -971,7 +976,7 @@ fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_an
     // A numeric value beside a struct of one field, whatever the field, and either way round.
     assert!(panics(Dtype::Int64, one.clone()));
     assert!(panics(Dtype::Float32, one.clone()));
-    assert!(panics(Dtype::UInt8, one_of_text.clone()));
+    assert!(panics(Dtype::UInt8, one_of_string.clone()));
     assert!(panics(one.clone(), Dtype::Int64));
     // A null beside any struct.
     assert!(panics(Dtype::Null, one.clone()));
@@ -981,7 +986,7 @@ fn a_set_of_lists_is_refused_the_structs_polars_makes_the_elements_of_both_of_an
     // merges them by their names (probed: {x, y} beside {y, x} panics as {x, y} beside itself).
     let reordered = records(&[("y", Dtype::String), ("x", Dtype::Int64)]);
     let other_dtypes = records(&[("x", Dtype::Float32), ("y", Dtype::Int64)]);
-    assert!(panics(one.clone(), one_of_text));
+    assert!(panics(one.clone(), one_of_string));
     assert!(panics(two.clone(), two.clone()));
     assert!(panics(two.clone(), reordered.clone()));
     assert!(panics(reordered, two.clone()));

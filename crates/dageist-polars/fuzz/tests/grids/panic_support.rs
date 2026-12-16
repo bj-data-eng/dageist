@@ -47,15 +47,19 @@ pub(super) struct Made {
     pub(super) native: Box<dyn Fn(&str) -> Expr + Send + Sync>,
     /// Whether what it gives is a string, for the test that makes it a predicate where one is
     /// needed.
-    pub(super) text: bool,
+    pub(super) is_string: bool,
 }
 
 impl Made {
     /// The same, made a predicate: Boolean, as a filter, a having and a condition's predicate read
     /// one.
     fn predicate(self) -> Self {
-        let Self { json, native, text } = self;
-        let json = if text {
+        let Self {
+            json,
+            native,
+            is_string,
+        } = self;
+        let json = if is_string {
             with_link(json, call("Expr.str.len_chars", json!({})))
         } else {
             json
@@ -64,13 +68,13 @@ impl Made {
             json: predicate_of(json),
             native: Box::new(move |prefix| {
                 let made = native(prefix);
-                if text {
+                if is_string {
                     made.str().len_chars().gt(lit(0))
                 } else {
                     made.gt(lit(0))
                 }
             }),
-            text: false,
+            is_string: false,
         }
     }
 }

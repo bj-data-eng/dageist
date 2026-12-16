@@ -103,7 +103,7 @@ fn literal_values() -> Choices<Value> {
             ("an Int64 typed in", typed(Representative::Int64)),
             ("a Float64 typed in", typed(Representative::Float64)),
             ("a UInt8 typed in", typed(Representative::UInt8)),
-            ("a text", Written::Text("a".to_owned()).expression(None)),
+            ("a text", Written::String("a".to_owned()).expression(None)),
             ("a flag", Written::Boolean(true).expression(None)),
             ("a null", Written::Null.expression(None)),
         ],

@@ -171,7 +171,7 @@ pub(super) fn positives(source: &DataFrame) -> Vec<Fixture> {
             source,
             id,
             "k",
-            doc::call(id, json!({ (parameter): doc::text("a") })),
+            doc::call(id, json!({ (parameter): doc::string_literal("a") })),
             ["polars.lit"],
         ));
     }

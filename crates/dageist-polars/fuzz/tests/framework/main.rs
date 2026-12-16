@@ -94,7 +94,7 @@ fn the_table_a_join_takes_holds_every_column_under_its_other_name() {
 #[test]
 fn the_edges_of_every_integer_class_are_written_as_integers_or_as_strings() {
     let integers = literals::edge_integers();
-    let texts = literals::edge_texts();
+    let strings = literals::edge_strings();
     for class in literals::integer_classes() {
         let (lowest, highest) = literals::integer_bounds(class).expect("bounds");
         let edges = literals::integer_edges_of(class);
@@ -103,11 +103,11 @@ fn the_edges_of_every_integer_class_are_written_as_integers_or_as_strings() {
         for edge in edges {
             let written = edge
                 .parse::<i64>()
-                .map_or_else(|_| Written::Text(edge.clone()), Written::Integer);
+                .map_or_else(|_| Written::String(edge.clone()), Written::Integer);
             let axis = if matches!(written, Written::Integer(_)) {
                 &integers
             } else {
-                &texts
+                &strings
             };
             assert!(
                 axis.get(&written.label()).is_some(),
@@ -125,7 +125,7 @@ fn the_edges_of_every_integer_class_are_written_as_integers_or_as_strings() {
     );
     // One beyond the highest `UInt128` holds is beyond any string of an integer the walk reads.
     assert!(
-        texts
+        strings
             .get("\"170141183460469231731687303715884105728\"")
             .is_some()
     );

@@ -106,13 +106,13 @@ describe('the words that stand at a position', () => {
     // A step whose first parameter is not the expressions it takes, as select's would be after a
     // Boolean parameter, holds its position with an option, and so does the one that shares the
     // position.
-    const flag = entryOf('LazyFrame.sort').parameters.find(
+    const booleanParameter = entryOf('LazyFrame.sort').parameters.find(
       (parameter) => parameter.kind.kind === 'boolean',
     );
-    if (flag === undefined) throw new Error('sort has no flag');
+    if (booleanParameter === undefined) throw new Error('sort has no booleanParameter');
     const reorder = (id: string): [string, EntryView] => {
       const entry = entryOf(id);
-      return [id, { ...entry, parameters: [flag, ...entry.parameters] }];
+      return [id, { ...entry, parameters: [booleanParameter, ...entry.parameters] }];
     };
     const reordered = {
       ...catalogue,

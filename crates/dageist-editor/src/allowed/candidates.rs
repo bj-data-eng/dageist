@@ -330,7 +330,7 @@ pub fn default_argument(
     let literal = match parameter.default().value() {
         DefaultValue::Integer(value) => Literal::Integer(value),
         DefaultValue::Float(value) => Literal::Float(value),
-        DefaultValue::Text(value) => Literal::String(value),
+        DefaultValue::String(value) => Literal::String(value),
         _ => return Ok(None),
     };
     let Some(slot) = Slot::new(

@@ -36,27 +36,27 @@ pub enum WireQuery {
     /// Parses a date into its canonical display string.
     ReadDate {
         /// The authored date.
-        text: String,
+        date: String,
     },
     /// Checks whether a regular expression is accepted.
     CheckPattern {
         /// The authored pattern.
-        text: String,
+        pattern: String,
     },
     /// Checks whether a JSONPath string is parsed by the engine.
     CheckJsonPath {
         /// The authored path.
-        text: String,
+        path: String,
     },
     /// Reads capture group names in schema order.
     PatternGroups {
         /// The authored pattern.
-        text: String,
+        pattern: String,
     },
     /// Checks the duration as used by an operation and receiver.
     CheckDuration {
         /// The authored duration.
-        text: String,
+        duration: String,
         /// The use of the duration.
         using: WireDurationUse,
         /// The receiver at the call site.
@@ -127,33 +127,35 @@ impl WireQuery {
                     |error| Ok(WireLiteralError::from_model(&error)),
                 )?)
             }
-            Self::ReadDate { text } => WireQueryAnswer::ReadDate(WireResult::from_query(
-                questions.read_date(context, &text),
+            Self::ReadDate { date } => WireQueryAnswer::ReadDate(WireResult::from_query(
+                questions.read_date(context, &date),
                 Ok,
                 |error| Ok(WireDateReadError::from_model(&error)),
             )?),
-            Self::CheckPattern { text } => WireQueryAnswer::CheckPattern(WireResult::from_query(
-                questions.check_pattern(context, &text),
+            Self::CheckPattern { pattern } => WireQueryAnswer::CheckPattern(
+                WireResult::from_query(questions.check_pattern(context, &pattern), Ok, |error| {
+                    Ok(WirePatternError::from_model(&error))
+                })?,
+            ),
+            Self::CheckJsonPath { path } => WireQueryAnswer::CheckJsonPath(WireResult::from_query(
+                questions.check_json_path(context, &path),
                 Ok,
                 |error| Ok(WirePatternError::from_model(&error)),
             )?),
-            Self::CheckJsonPath { text } => WireQueryAnswer::CheckJsonPath(WireResult::from_query(
-                questions.check_json_path(context, &text),
+            Self::PatternGroups { pattern } => WireQueryAnswer::PatternGroups(
+                WireResult::from_query(questions.pattern_groups(context, &pattern), Ok, |error| {
+                    Ok(WirePatternError::from_model(&error))
+                })?,
+            ),
+            Self::CheckDuration {
+                duration,
+                using,
+                on,
+            } => WireQueryAnswer::CheckDuration(WireResult::from_query(
+                questions.check_duration(context, &duration, using.into(), &on.into()),
                 Ok,
-                |error| Ok(WirePatternError::from_model(&error)),
+                |error| Ok(WireDurationError::from_model(&error)),
             )?),
-            Self::PatternGroups { text } => WireQueryAnswer::PatternGroups(WireResult::from_query(
-                questions.pattern_groups(context, &text),
-                Ok,
-                |error| Ok(WirePatternError::from_model(&error)),
-            )?),
-            Self::CheckDuration { text, using, on } => {
-                WireQueryAnswer::CheckDuration(WireResult::from_query(
-                    questions.check_duration(context, &text, using.into(), &on.into()),
-                    Ok,
-                    |error| Ok(WireDurationError::from_model(&error)),
-                )?)
-            }
             Self::RangeCount(request) => WireQueryAnswer::RangeCount(WireResult::from_query(
                 questions.range_count(context, &request.into_model()?),
                 |count| Ok(count.into()),

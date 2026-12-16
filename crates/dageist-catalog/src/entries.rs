@@ -8,7 +8,7 @@ use crate::choices::{
     AMBIGUOUS, APPROX_QUANTILE_METHOD, BUILD_SIDE, BUSINESS_ROLL, CLOSED, COLUMN_NAMING,
     CORRELATION_METHOD, EPOCH_UNIT, ERROR_TIGHTNESS, FILL_STRATEGY, HOW, MAINTAIN_ORDER,
     MAPPING_STRATEGY, NON_EXISTENT, NULL_BEHAVIOR, QUANTILE_METHOD, RANK_METHOD,
-    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, TEXT_ENCODING, TIME_UNIT, UNICODE_FORM,
+    ROLLING_RANK_METHOD, ROUND_MODE, SEARCH_SIDE, STRING_ENCODING, TIME_UNIT, UNICODE_FORM,
     UNIQUE_KEEP, VALIDATE,
 };
 
@@ -519,7 +519,7 @@ const FILL_CHAR: Parameter = optional(
 const PATTERN: Parameter = required("pattern", Kind::Pattern, Shape::One);
 
 /// A `pattern` that is a literal string where `literal` is true, and so no regular expression.
-const PATTERN_OR_TEXT: Parameter = PATTERN.with_literal_parameter("literal");
+const PATTERN_OR_LITERAL: Parameter = PATTERN.with_literal_parameter("literal");
 
 /// `literal`: whether the pattern is a literal string. Python's default for the methods that search
 /// and replace is a regular expression.
@@ -2546,7 +2546,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Names,
         accepts: ANY,
         parameters: &[
-            PATTERN_OR_TEXT,
+            PATTERN_OR_LITERAL,
             required("value", Kind::Value(ValueType::String), Shape::One),
             LITERAL,
         ],
@@ -3298,7 +3298,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.str.contains"),
         family: Family::Compare,
         accepts: STRING,
-        parameters: &[PATTERN_OR_TEXT, LITERAL, TYPED_STRICT],
+        parameters: &[PATTERN_OR_LITERAL, LITERAL, TYPED_STRICT],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3314,7 +3314,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.str.count_matches"),
         family: Family::Search,
         accepts: STRING,
-        parameters: &[PATTERN_OR_TEXT, LITERAL],
+        parameters: &[PATTERN_OR_LITERAL, LITERAL],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3324,7 +3324,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         accepts: STRING,
         parameters: &[required(
             "encoding",
-            Kind::Choice(TEXT_ENCODING),
+            Kind::Choice(STRING_ENCODING),
             Shape::One,
         )],
         laziness: Laziness::Lazy,
@@ -3340,7 +3340,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.escape_regex"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3390,7 +3390,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.str.find"),
         family: Family::Search,
         accepts: STRING,
-        parameters: &[PATTERN_OR_TEXT, LITERAL, TYPED_STRICT],
+        parameters: &[PATTERN_OR_LITERAL, LITERAL, TYPED_STRICT],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3462,7 +3462,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.normalize"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[optional(
             "form",
@@ -3475,7 +3475,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.pad_end"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[a_length("length"), FILL_CHAR],
         laziness: Laziness::Lazy,
@@ -3483,7 +3483,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.pad_start"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[a_length("length"), FILL_CHAR],
         laziness: Laziness::Lazy,
@@ -3491,10 +3491,10 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.replace"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[
-            PATTERN_OR_TEXT,
+            PATTERN_OR_LITERAL,
             REPLACEMENT,
             LITERAL,
             optional("n", Kind::Value(ValueType::Integer), Shape::One, "1").keyword_only(),
@@ -3504,15 +3504,15 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.replace_all"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
-        parameters: &[PATTERN_OR_TEXT, REPLACEMENT, LITERAL],
+        parameters: &[PATTERN_OR_LITERAL, REPLACEMENT, LITERAL],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
     Entry {
         id: EntryId("Expr.str.replace_many"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[
             PATTERNS_FOR_THE_COLUMN,
@@ -3525,7 +3525,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.reverse"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3592,7 +3592,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.strip_chars"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[CHARACTERS],
         laziness: Laziness::Lazy,
@@ -3600,7 +3600,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.strip_chars_end"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[CHARACTERS],
         laziness: Laziness::Lazy,
@@ -3608,7 +3608,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.strip_chars_start"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[CHARACTERS],
         laziness: Laziness::Lazy,
@@ -3616,7 +3616,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.strip_prefix"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[required("prefix", EXPRESSION, Shape::One)],
         laziness: Laziness::Lazy,
@@ -3624,7 +3624,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.strip_suffix"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[required("suffix", EXPRESSION, Shape::One)],
         laziness: Laziness::Lazy,
@@ -3708,7 +3708,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.to_lowercase"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3728,7 +3728,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.to_titlecase"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3736,7 +3736,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.to_uppercase"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -3744,7 +3744,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("Expr.str.zfill"),
-        family: Family::Text,
+        family: Family::Strings,
         accepts: STRING,
         parameters: &[a_length("length")],
         laziness: Laziness::Lazy,

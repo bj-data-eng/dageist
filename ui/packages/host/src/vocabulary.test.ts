@@ -241,10 +241,10 @@ function settingOfKind(kind: string): unknown {
   const none = { kind: 'unset' };
   const held: Readonly<Record<string, unknown>> = {
     unset: none,
-    flag: { kind: 'boolean', value: true },
+    boolean: { kind: 'boolean', value: true },
     integer: { kind: 'integer', value: 1, shown: '1' },
     float: { kind: 'float', value: 1.5, shown: '1.5' },
-    text: { kind: 'text', value: 'text', shown: 'text' },
+    string: { kind: 'string', value: 'text', shown: 'text' },
     word: { kind: 'word', value: 'word' },
     field: { kind: 'field', column: 'column' },
     element: { kind: 'element', method: 'first' },

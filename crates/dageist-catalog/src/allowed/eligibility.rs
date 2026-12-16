@@ -259,7 +259,7 @@ pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
     match parameter.default().value() {
         DefaultValue::Boolean(boolean) => Some(boolean.to_string()),
         DefaultValue::Unset => Some("unset".to_owned()),
-        DefaultValue::Text(word) => Some(word),
+        DefaultValue::String(word) => Some(word),
         _ => None,
     }
 }
@@ -1178,7 +1178,7 @@ fn meet(
 /// value is cast to a struct of one field alone, which the class does not tell, so a struct
 /// beside one is refused.
 fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative) -> bool {
-    let a_cast_to_text_fails = |held: Representative| {
+    let a_cast_to_string_fails = |held: Representative| {
         held.is_nested() || matches!(held, Representative::Struct | Representative::Duration)
     };
     let a_moment = |held: Representative| {
@@ -1190,7 +1190,7 @@ fn the_ranks_are_of_a_cast_that_fails(met: Representative, class: Representative
     [(met, class), (class, met)]
         .into_iter()
         .any(|(held, beside)| {
-            (held == Representative::String && a_cast_to_text_fails(beside))
+            (held == Representative::String && a_cast_to_string_fails(beside))
                 || (held == Representative::Duration && a_moment(beside))
                 || (held == Representative::Struct
                     && !matches!(beside, Representative::Struct | Representative::Null))

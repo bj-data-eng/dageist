@@ -496,7 +496,7 @@ pub(super) fn extension_count_unreadable(
     Ok(match (literal.argument("dtype"), value) {
         (None, Value::Integer(number)) => (*number < 0).then(|| below_nothing(i128::from(*number))),
         (None, Value::Float(number)) => float_unreadable(*number),
-        (None, Value::String(text)) => text_unreadable(text),
+        (None, Value::String(string)) => string_unreadable(string),
         (None, Value::Boolean(None)) => Some(NULL_COUNT.to_owned()),
         (Some(Value::Dtype(dtype)), value) => match cast_literal(value, dtype, questions)? {
             Some(scalar) => scalar_unreadable(scalar.value()),
@@ -524,10 +524,10 @@ fn float_unreadable(number: f64) -> Option<String> {
     })
 }
 
-fn text_unreadable(text: &str) -> Option<String> {
-    text.parse::<u64>().err().map(|_| {
+fn string_unreadable(string: &str) -> Option<String> {
+    string.parse::<u64>().err().map(|_| {
         format!(
-            "n \"{text}\" is no number of values: Polars reads the text extend_constant adds by as an unsigned whole number"
+            "n \"{string}\" is no number of values: Polars reads the text extend_constant adds by as an unsigned whole number"
         )
     })
 }
@@ -539,7 +539,7 @@ fn scalar_unreadable(value: &ScalarValue) -> Option<String> {
         ScalarValue::Float32(bits) => float_unreadable(f64::from(f32::from_bits(*bits))),
         ScalarValue::Float64(bits) => float_unreadable(f64::from_bits(*bits)),
         ScalarValue::Float16(bits) => float_unreadable(half_value(*bits)),
-        ScalarValue::String(text) => text_unreadable(text),
+        ScalarValue::String(string) => string_unreadable(string),
         ScalarValue::Date(number) => (*number < 0).then(|| below_nothing(i128::from(*number))),
         ScalarValue::Datetime(number) | ScalarValue::Duration(number) => {
             (*number < 0).then(|| below_nothing(i128::from(*number)))

@@ -163,7 +163,7 @@ export type DefaultView =
   | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'integer'; readonly value: number }
   | { readonly kind: 'float'; readonly value: number }
-  | { readonly kind: 'text'; readonly value: string }
+  | { readonly kind: 'string'; readonly value: string }
   | { readonly kind: 'empty' }
   | { readonly kind: 'other' };
 
@@ -173,7 +173,7 @@ export const SETTING_KINDS = [
   'boolean',
   'integer',
   'float',
-  'text',
+  'string',
   'word',
   'field',
   'element',
@@ -196,7 +196,7 @@ export type SettingView =
   /** A float, which stays a float though its value is an integer. */
   | { readonly kind: 'float'; readonly value: number; readonly shown: string }
   /** A string that is typed: a string literal, a duration or a path. */
-  | { readonly kind: 'text'; readonly value: string; readonly shown: string }
+  | { readonly kind: 'string'; readonly value: string; readonly shown: string }
   /** A name picked from a list: a choice's word, a dtype, a column or a table. */
   | { readonly kind: 'word'; readonly value: string }
   /** An expression that reads this column. */
@@ -1234,7 +1234,7 @@ export type EditAnswerView =
 export type LiteralRequest =
   | { readonly kind: 'integer'; readonly value: number }
   | { readonly kind: 'float'; readonly value: number }
-  | { readonly kind: 'text'; readonly value: string }
+  | { readonly kind: 'string'; readonly value: string }
   | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'list'; readonly items: readonly LiteralRequest[] };
 
@@ -1406,7 +1406,7 @@ export interface PlaceRequest {
 export type LiteralView =
   | { readonly kind: 'integer'; readonly value: number; readonly shown: string }
   | { readonly kind: 'float'; readonly value: number; readonly shown: string }
-  | { readonly kind: 'text'; readonly value: string; readonly shown: string }
+  | { readonly kind: 'string'; readonly value: string; readonly shown: string }
   | { readonly kind: 'boolean'; readonly value: boolean; readonly shown: string }
   | { readonly kind: 'list'; readonly items: readonly LiteralView[]; readonly shown: string };
 

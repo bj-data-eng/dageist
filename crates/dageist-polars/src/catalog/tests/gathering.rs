@@ -8,7 +8,7 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, expression_arg, function, many, run, schema, text};
+use super::build::{boolean, expression_arg, function, many, run, schema, string};
 
 /// Four rows, with a null in the rows each column lacks a value:
 ///
@@ -53,7 +53,7 @@ fn positions(id: &str, arguments: &Arguments) -> Vec<Option<u32>> {
         .collect()
 }
 
-fn texts(arguments: &Arguments) -> Vec<Option<String>> {
+fn strings(arguments: &Arguments) -> Vec<Option<String>> {
     selected("polars.format", arguments)
         .column("out")
         .unwrap()
@@ -177,12 +177,12 @@ fn concat_arr_refuses_elements_of_two_dtypes() {
 /// makes a null string, not a gap in it.
 #[test]
 fn format_fills_each_placeholder_with_its_expression_and_a_null_makes_a_null() {
-    let arguments = Arguments::new().with("f_string", text("{}-{}")).with(
+    let arguments = Arguments::new().with("f_string", string("{}-{}")).with(
         "args",
         many(vec![expression_arg(col("s")), expression_arg(col("t"))]),
     );
     assert_eq!(
-        texts(&arguments),
+        strings(&arguments),
         [Some("x-1".to_owned()), None, None, Some("z-4".to_owned())]
     );
 }
@@ -192,10 +192,10 @@ fn format_fills_each_placeholder_with_its_expression_and_a_null_makes_a_null() {
 #[test]
 fn format_writes_numbers_as_digits_and_a_doubled_brace_as_one() {
     let number = Arguments::new()
-        .with("f_string", text("[{}]"))
+        .with("f_string", string("[{}]"))
         .with("args", many(vec![expression_arg(col("a"))]));
     assert_eq!(
-        texts(&number),
+        strings(&number),
         [
             Some("[1]".to_owned()),
             None,
@@ -204,10 +204,10 @@ fn format_writes_numbers_as_digits_and_a_doubled_brace_as_one() {
         ]
     );
     let braces = Arguments::new()
-        .with("f_string", text("{{}}={}"))
+        .with("f_string", string("{{}}={}"))
         .with("args", many(vec![expression_arg(col("s"))]));
     assert_eq!(
-        texts(&braces),
+        strings(&braces),
         [
             Some("{}=x".to_owned()),
             Some("{}=y".to_owned()),
@@ -222,13 +222,13 @@ fn format_writes_numbers_as_digits_and_a_doubled_brace_as_one() {
 #[test]
 fn format_refuses_a_count_of_placeholders_that_is_not_the_count_of_expressions() {
     let too_few = Arguments::new()
-        .with("f_string", text("{}{}"))
+        .with("f_string", string("{}{}"))
         .with("args", many(vec![expression_arg(col("s"))]));
     assert!(matches!(
         function("polars.format", &too_few),
         Err(BuildError::Rejected(_))
     ));
-    let too_many = Arguments::new().with("f_string", text("{}")).with(
+    let too_many = Arguments::new().with("f_string", string("{}")).with(
         "args",
         many(vec![expression_arg(col("s")), expression_arg(col("t"))]),
     );

@@ -55,7 +55,7 @@ const readKind: Decode<KindView> = readTagged<KindView>('kind', {
       type: readField(fields, path, 'type', readWord(VALUE_TYPES)),
     }),
   },
-  flag: { fields: [], read: () => ({ kind: 'boolean' }) },
+  boolean: { fields: [], read: () => ({ kind: 'boolean' }) },
   choice: {
     fields: ['words'],
     read: (fields, path) => ({
@@ -113,7 +113,7 @@ const readShape: Decode<ShapeView> = readTagged<ShapeView>('shape', {
 const readDefault: Decode<DefaultView> = readTagged<DefaultView>('kind', {
   required: { fields: [], read: () => ({ kind: 'required' }) },
   none: { fields: [], read: () => ({ kind: 'none' }) },
-  flag: {
+  boolean: {
     fields: ['value'],
     read: (fields, path) => ({
       kind: 'boolean',
@@ -134,10 +134,10 @@ const readDefault: Decode<DefaultView> = readTagged<DefaultView>('kind', {
       value: readField(fields, path, 'value', readNumber),
     }),
   },
-  text: {
+  string: {
     fields: ['value'],
     read: (fields, path) => ({
-      kind: 'text',
+      kind: 'string',
       value: readField(fields, path, 'value', readString),
     }),
   },
@@ -147,7 +147,7 @@ const readDefault: Decode<DefaultView> = readTagged<DefaultView>('kind', {
 
 const readSetting: Decode<SettingView> = readTagged<SettingView>('kind', {
   unset: { fields: [], read: () => ({ kind: 'unset' }) },
-  flag: {
+  boolean: {
     fields: ['value'],
     read: (fields, path) => ({
       kind: 'boolean',
@@ -170,10 +170,10 @@ const readSetting: Decode<SettingView> = readTagged<SettingView>('kind', {
       shown: readField(fields, path, 'shown', readString),
     }),
   },
-  text: {
+  string: {
     fields: ['value', 'shown'],
     read: (fields, path) => ({
-      kind: 'text',
+      kind: 'string',
       value: readField(fields, path, 'value', readString),
       shown: readField(fields, path, 'shown', readString),
     }),

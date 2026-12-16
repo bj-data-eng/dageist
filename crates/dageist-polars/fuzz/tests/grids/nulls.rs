@@ -239,7 +239,7 @@ fn original_literals() -> Choices<Literal> {
         1e18,
         2e38,
     ];
-    let texts = [
+    let strings = [
         "300",
         "-1",
         "1.5",
@@ -261,14 +261,18 @@ fn original_literals() -> Choices<Literal> {
         .into_iter()
         .map(Written::Integer)
         .chain(floats.into_iter().map(Written::Float))
-        .chain(texts.into_iter().map(|text| Written::Text(text.to_owned())));
+        .chain(
+            strings
+                .into_iter()
+                .map(|string| Written::String(string.to_owned())),
+        );
     let mut literals = Choices::new("literal");
     for excluded in dtypes.left_out() {
         literals = literals.leave_out(format!("dtype {}", excluded.label), excluded.reason.clone());
     }
     for value in values {
         for (_, word) in dtypes.iter() {
-            if word.is_none() && matches!(value, Written::Text(_)) {
+            if word.is_none() && matches!(value, Written::String(_)) {
                 literals = literals.leave_out(
                     value.label(),
                     "the original grid uses a string as the spelling of a number or a Boolean with an explicit dtype",

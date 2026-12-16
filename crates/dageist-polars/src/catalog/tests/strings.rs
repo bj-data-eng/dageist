@@ -9,10 +9,10 @@ use crate::catalog::{Argument, Arguments};
 use crate::questions::{check_pattern, pattern_groups};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, dtype_of, expression_arg, method, none, run, text};
+use super::build::{boolean, dtype_of, expression_arg, method, none, run, string};
 
 /// The string `id` gives each row of `frame`'s column `t`, a null as `None`.
-fn texts(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<String>> {
+fn strings(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<String>> {
     let expr = method(id, col("t"), arguments).expect("the method builds");
     let out = run(frame.clone().lazy().select([expr.alias("out")]));
     out.column("out")
@@ -49,7 +49,7 @@ fn the_case_of_a_string_changes_as_the_documentation_shows() {
     ])
     .unwrap();
     assert_eq!(
-        texts(&quotes, "Expr.str.to_titlecase", &none()),
+        strings(&quotes, "Expr.str.to_titlecase", &none()),
         some(&[
             Some("'E.T. Phone Home'"),
             Some("You Talkin' To Me?"),
@@ -59,11 +59,11 @@ fn the_case_of_a_string_changes_as_the_documentation_shows() {
     );
     let mixed = df!("t" => [Some("Café Ünï"), None]).unwrap();
     assert_eq!(
-        texts(&mixed, "Expr.str.to_uppercase", &none()),
+        strings(&mixed, "Expr.str.to_uppercase", &none()),
         some(&[Some("CAFÉ ÜNÏ"), None])
     );
     assert_eq!(
-        texts(&mixed, "Expr.str.to_lowercase", &none()),
+        strings(&mixed, "Expr.str.to_lowercase", &none()),
         some(&[Some("café ünï"), None])
     );
 }
@@ -72,7 +72,7 @@ fn the_case_of_a_string_changes_as_the_documentation_shows() {
 fn a_string_is_reversed_by_characters_and_not_by_bytes() {
     let words = df!("t" => [Some("héllo"), Some(""), None]).unwrap();
     assert_eq!(
-        texts(&words, "Expr.str.reverse", &none()),
+        strings(&words, "Expr.str.reverse", &none()),
         some(&[Some("olléh"), Some(""), None])
     );
 }
@@ -105,29 +105,29 @@ fn lengths_count_characters_and_bytes_and_are_unsigned_counts() {
 fn trimming_takes_whitespace_when_no_characters_are_given_and_those_given_otherwise() {
     let words = df!("t" => [" hello", "\nworld"]).unwrap();
     assert_eq!(
-        texts(&words, "Expr.str.strip_chars", &none()),
+        strings(&words, "Expr.str.strip_chars", &none()),
         some(&[Some("hello"), Some("world")])
     );
     // A string given strips the characters in it from both ends, and whitespace only if it
     // is among them.
     let characters = || given("characters", expression_arg(lit("ow\n")));
     assert_eq!(
-        texts(&words, "Expr.str.strip_chars", &characters()),
+        strings(&words, "Expr.str.strip_chars", &characters()),
         some(&[Some(" hell"), Some("rld")])
     );
     // One side only.
     let ends = df!("t" => ["xxhixx"]).unwrap();
     let x = || given("characters", expression_arg(lit("x")));
     assert_eq!(
-        texts(&ends, "Expr.str.strip_chars_start", &x()),
+        strings(&ends, "Expr.str.strip_chars_start", &x()),
         some(&[Some("hixx")])
     );
     assert_eq!(
-        texts(&ends, "Expr.str.strip_chars_end", &x()),
+        strings(&ends, "Expr.str.strip_chars_end", &x()),
         some(&[Some("xxhi")])
     );
     assert_eq!(
-        texts(&ends, "Expr.str.strip_chars", &x()),
+        strings(&ends, "Expr.str.strip_chars", &x()),
         some(&[Some("hi")])
     );
 }
@@ -136,7 +136,7 @@ fn trimming_takes_whitespace_when_no_characters_are_given_and_those_given_otherw
 fn a_prefix_or_a_suffix_is_taken_off_once_and_only_where_it_is_there() {
     let prefixed = df!("t" => ["foobar", "foofoobar", "foo", "bar"]).unwrap();
     assert_eq!(
-        texts(
+        strings(
             &prefixed,
             "Expr.str.strip_prefix",
             &given("prefix", expression_arg(lit("foo")))
@@ -145,7 +145,7 @@ fn a_prefix_or_a_suffix_is_taken_off_once_and_only_where_it_is_there() {
     );
     let suffixed = df!("t" => ["foobar", "foobarbar", "foo", "bar"]).unwrap();
     assert_eq!(
-        texts(
+        strings(
             &suffixed,
             "Expr.str.strip_suffix",
             &given("suffix", expression_arg(lit("bar")))
@@ -198,7 +198,7 @@ fn a_substring_is_taken_from_an_offset_the_head_or_the_tail_as_the_documentation
     let fruit = df!("t" => [Some("pear"), None, Some("papaya"), Some("dragonfruit")]).unwrap();
     // A negative offset counts from the end.
     assert_eq!(
-        texts(
+        strings(
             &fruit,
             "Expr.str.slice",
             &given("offset", integer_literal(-3))
@@ -207,11 +207,11 @@ fn a_substring_is_taken_from_an_offset_the_head_or_the_tail_as_the_documentation
     );
     // Up to five characters from the start, and from the end.
     assert_eq!(
-        texts(&fruit, "Expr.str.head", &given("n", integer_literal(5))),
+        strings(&fruit, "Expr.str.head", &given("n", integer_literal(5))),
         some(&[Some("pear"), None, Some("papay"), Some("drago")])
     );
     assert_eq!(
-        texts(&fruit, "Expr.str.tail", &given("n", integer_literal(5))),
+        strings(&fruit, "Expr.str.tail", &given("n", integer_literal(5))),
         some(&[Some("pear"), None, Some("apaya"), Some("fruit")])
     );
     // A length ends the slice, from the offset.
@@ -219,12 +219,12 @@ fn a_substring_is_taken_from_an_offset_the_head_or_the_tail_as_the_documentation
         .with("offset", integer_literal(1))
         .with("length", integer_literal(3));
     assert_eq!(
-        texts(&fruit, "Expr.str.slice", &slice),
+        strings(&fruit, "Expr.str.slice", &slice),
         some(&[Some("ear"), None, Some("apa"), Some("rag")])
     );
     // A negative count leaves out that many from the other end.
     assert_eq!(
-        texts(&fruit, "Expr.str.head", &given("n", integer_literal(-2))),
+        strings(&fruit, "Expr.str.head", &given("n", integer_literal(-2))),
         some(&[Some("pe"), None, Some("papa"), Some("dragonfru")])
     );
 }
@@ -233,7 +233,7 @@ fn a_substring_is_taken_from_an_offset_the_head_or_the_tail_as_the_documentation
 fn a_slice_counts_characters_and_a_count_may_be_a_column() {
     let words = df!("t" => ["héllo"], "n" => [2_i64]).unwrap();
     assert_eq!(
-        texts(
+        strings(
             &words,
             "Expr.str.slice",
             &given("offset", integer_literal(1))
@@ -241,7 +241,7 @@ fn a_slice_counts_characters_and_a_count_may_be_a_column() {
         some(&[Some("éllo")])
     );
     assert_eq!(
-        texts(
+        strings(
             &words,
             "Expr.str.head",
             &given("n", expression_arg(col("n")))
@@ -256,12 +256,12 @@ fn padding_adds_the_character_given_up_to_the_length_and_never_cuts() {
     let to_eight = |character: Option<&str>| {
         let mut arguments = given("length", integer_literal(8));
         if let Some(character) = character {
-            arguments = arguments.with("fill_char", text(character));
+            arguments = arguments.with("fill_char", string(character));
         }
         arguments
     };
     assert_eq!(
-        texts(&animals, "Expr.str.pad_start", &to_eight(Some("*"))),
+        strings(&animals, "Expr.str.pad_start", &to_eight(Some("*"))),
         some(&[
             Some("*****cow"),
             Some("**monkey"),
@@ -270,7 +270,7 @@ fn padding_adds_the_character_given_up_to_the_length_and_never_cuts() {
         ])
     );
     assert_eq!(
-        texts(&animals, "Expr.str.pad_end", &to_eight(Some("*"))),
+        strings(&animals, "Expr.str.pad_end", &to_eight(Some("*"))),
         some(&[
             Some("cow*****"),
             Some("monkey**"),
@@ -280,7 +280,7 @@ fn padding_adds_the_character_given_up_to_the_length_and_never_cuts() {
     );
     // A space is what is added where no character is given.
     assert_eq!(
-        texts(&animals, "Expr.str.pad_start", &to_eight(None))[0],
+        strings(&animals, "Expr.str.pad_start", &to_eight(None))[0],
         Some("     cow".to_owned())
     );
 }
@@ -289,7 +289,7 @@ fn padding_adds_the_character_given_up_to_the_length_and_never_cuts() {
 fn zeros_are_added_after_a_sign_to_the_length() {
     let numbers = df!("t" => [Some("-1"), Some("123"), Some("999999"), None]).unwrap();
     assert_eq!(
-        texts(
+        strings(
             &numbers,
             "Expr.str.zfill",
             &given("length", integer_literal(4))
@@ -307,7 +307,7 @@ fn a_fill_character_is_one_character_as_python_takes_it() {
                 col("t"),
                 &Arguments::new()
                     .with("length", integer_literal(4))
-                    .with("fill_char", text(wrong)),
+                    .with("fill_char", string(wrong)),
             );
             assert!(
                 matches!(
@@ -324,12 +324,12 @@ fn a_fill_character_is_one_character_as_python_takes_it() {
     // One character of more than one byte is one character.
     let fruit = df!("t" => ["pear"]).unwrap();
     assert_eq!(
-        texts(
+        strings(
             &fruit,
             "Expr.str.pad_end",
             &Arguments::new()
                 .with("length", integer_literal(6))
-                .with("fill_char", text("é"))
+                .with("fill_char", string("é"))
         ),
         some(&[Some("pearéé")])
     );
@@ -476,7 +476,10 @@ fn a_join_gives_one_string_and_skips_nulls_unless_it_is_asked_to_keep_them() {
             .map(|value| value.map(str::to_owned))
             .collect()
     };
-    assert_eq!(joined(&given("delimiter", text("-"))), some(&[Some("1-3")]));
+    assert_eq!(
+        joined(&given("delimiter", string("-"))),
+        some(&[Some("1-3")])
+    );
     assert_eq!(joined(&none()), some(&[Some("13")]));
     assert_eq!(
         joined(&given("ignore_nulls", boolean(false))),
@@ -735,7 +738,7 @@ fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_gro
         given("pattern", pattern(text)).with("value", expression_arg(lit(with)))
     };
     assert_eq!(
-        texts(&rows, "Expr.str.replace", &replacing("a", "_")),
+        strings(&rows, "Expr.str.replace", &replacing("a", "_")),
         some(&[
             Some("Cr_b"),
             Some("c_t and dog"),
@@ -745,7 +748,7 @@ fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_gro
         ])
     );
     assert_eq!(
-        texts(&rows, "Expr.str.replace_all", &replacing("a", "_")),
+        strings(&rows, "Expr.str.replace_all", &replacing("a", "_")),
         some(&[
             Some("Cr_b"),
             Some("c_t _nd dog"),
@@ -756,7 +759,7 @@ fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_gro
     );
     // `$1` and `${name}` are the substring of a group of the match, and `$$` is a dollar sign.
     assert_eq!(
-        texts(
+        strings(
             &rows,
             "Expr.str.replace",
             &replacing(r"(\d{4})-(\d{2})-(\d{2})", "${3}/$2/$1")
@@ -770,7 +773,7 @@ fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_gro
         ])
     );
     assert_eq!(
-        texts(
+        strings(
             &rows,
             "Expr.str.replace_all",
             &replacing(r"(?<y>\d{4})-(\d{2})-(\d{2})", "${y}")
@@ -784,7 +787,7 @@ fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_gro
         ])
     );
     assert_eq!(
-        texts(&rows, "Expr.str.replace", &replacing("b", "$$"))
+        strings(&rows, "Expr.str.replace", &replacing("b", "$$"))
             .into_iter()
             .take(3)
             .collect::<Vec<_>>(),
@@ -792,7 +795,7 @@ fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_gro
     );
     // As a literal string, the pattern and what replaces it mean what they say, `$1` included.
     assert_eq!(
-        texts(
+        strings(
             &rows,
             "Expr.str.replace",
             &replacing("b", "$1").with("literal", boolean(true))
@@ -809,7 +812,7 @@ fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_gro
             .with("literal", boolean(true))
             .with("n", Argument::Integer(n));
         assert_eq!(
-            texts(&counted, "Expr.str.replace", &arguments),
+            strings(&counted, "Expr.str.replace", &arguments),
             some(&[Some(expected)]),
             "n = {n}"
         );
@@ -822,13 +825,13 @@ fn a_group_is_extracted_by_its_number_and_every_match_by_the_pattern() {
     let dates = || given("pattern", pattern(r"(\d{4})-(\d{2})"));
     // Group 1 is the default, 0 is the whole match, and a group the pattern lacks is a null.
     assert_eq!(
-        texts(&rows, "Expr.str.extract", &dates()),
+        strings(&rows, "Expr.str.extract", &dates()),
         some(&[None, None, None, None, Some("2024")])
     );
     for (index, expected) in [(0, "2024-03"), (2, "03")] {
         let arguments = dates().with("group_index", Argument::Integer(index));
         assert_eq!(
-            texts(&rows, "Expr.str.extract", &arguments)
+            strings(&rows, "Expr.str.extract", &arguments)
                 .into_iter()
                 .last()
                 .flatten(),
@@ -838,7 +841,7 @@ fn a_group_is_extracted_by_its_number_and_every_match_by_the_pattern() {
     }
     let lacking = dates().with("group_index", Argument::Integer(5));
     assert_eq!(
-        texts(&rows, "Expr.str.extract", &lacking)
+        strings(&rows, "Expr.str.extract", &lacking)
             .into_iter()
             .last()
             .flatten(),
@@ -939,7 +942,7 @@ fn the_groups_of_a_pattern_are_the_fields_of_a_struct_of_what_each_matched() {
 fn the_characters_of_a_pattern_are_escaped_to_mean_themselves() {
     let rows = dated();
     assert_eq!(
-        texts(&rows, "Expr.str.escape_regex", &none()),
+        strings(&rows, "Expr.str.escape_regex", &none()),
         some(&[
             Some("Crab"),
             Some("cat and dog"),

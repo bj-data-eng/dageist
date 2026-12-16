@@ -904,7 +904,7 @@ impl Builder<'_> {
             Value::Field(name) => Argument::Field(name.clone()),
             Value::Integer(number) => Argument::Integer(*number),
             Value::Float(number) => Argument::Float(*number),
-            Value::String(text) => Argument::String(text.clone()),
+            Value::String(string) => Argument::String(string.clone()),
             Value::Boolean(boolean) => Argument::Boolean(*boolean),
             Value::Choice(word) => Argument::Choice(word.clone()),
             Value::Dtype(dtype) => {
@@ -1594,11 +1594,11 @@ mod tests {
     #[test]
     fn counted_builder_queries_distinguish_rejections_from_cancellation() {
         let expression = |start, links| Value::Expression(Expression::from_parts(start, links));
-        let literal = |text: &str| {
+        let literal = |string: &str| {
             expression(
                 Start::Call(Call::from_parts(
                     "polars.lit",
-                    vec![Given::new("value", Value::String(text.to_owned()))],
+                    vec![Given::new("value", Value::String(string.to_owned()))],
                 )),
                 Vec::new(),
             )

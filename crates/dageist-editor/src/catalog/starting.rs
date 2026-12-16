@@ -22,7 +22,7 @@ pub enum Setting {
     /// A float, which stays a float though its value is integral.
     Float(f64),
     /// A string entered as written: a string value, a duration or a path.
-    Text(String),
+    String(String),
     /// A name picked from a list: the word of a choice, a column or a table.
     Word(String),
     /// An expression that reads the column of this name.
@@ -57,10 +57,10 @@ pub fn default_setting(parameter: &Parameter) -> Option<Setting> {
         DefaultValue::Boolean(value) => Some(Setting::Boolean(value)),
         DefaultValue::Integer(value) => Some(Setting::Integer(value)),
         DefaultValue::Float(value) => Some(Setting::Float(value)),
-        DefaultValue::Text(value) => Some(if matches!(parameter.kind(), Kind::Choice(_)) {
+        DefaultValue::String(value) => Some(if matches!(parameter.kind(), Kind::Choice(_)) {
             Setting::Word(value)
         } else {
-            Setting::Text(value)
+            Setting::String(value)
         }),
         DefaultValue::Required
         | DefaultValue::Unset
@@ -105,7 +105,7 @@ pub(crate) fn start_setting(parameter: &Parameter) -> Setting {
         )),
         Kind::Choice(words) => {
             let default = match parameter.default().value() {
-                DefaultValue::Text(word) => Some(word),
+                DefaultValue::String(word) => Some(word),
                 _ => None,
             };
             words
@@ -245,7 +245,7 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
         "LazyFrame.with_columns" | "LazyFrame.with_columns_seq" => vec![(
             "named_exprs",
             Setting::Pairs(vec![(
-                Setting::Text("new_column".to_owned()),
+                Setting::String("new_column".to_owned()),
                 Setting::ToGive,
             )]),
         )],
@@ -346,7 +346,7 @@ pub fn start_link(entry: &Entry) -> Option<LinkStart> {
         "LazyGroupBy.agg" => vec![(
             "named_aggs",
             Setting::Pairs(vec![(
-                Setting::Text("new_column".to_owned()),
+                Setting::String("new_column".to_owned()),
                 Setting::ToGive,
             )]),
         )],

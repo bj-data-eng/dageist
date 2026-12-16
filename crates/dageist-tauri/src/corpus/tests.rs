@@ -46,7 +46,7 @@ fn numbers_written(value: &Value) -> Vec<f64> {
     match value {
         Value::Integer(number) => vec![*number as f64],
         Value::Float(number) => vec![*number],
-        Value::String(text) => text.trim().parse::<f64>().into_iter().collect(),
+        Value::String(string) => string.trim().parse::<f64>().into_iter().collect(),
         Value::Expression(expression) => {
             let start = match expression.start() {
                 Start::Call(call) => Some(call),
@@ -413,8 +413,8 @@ fn starts_of(document: &Document, found: &mut HashSet<String>) {
                         "polars.lit" => match call.argument("value") {
                             Some(Value::Integer(_)) => "typed integer".to_owned(),
                             Some(Value::Float(_)) => "typed float".to_owned(),
-                            Some(Value::String(_)) => "typed text".to_owned(),
-                            Some(Value::Boolean(_)) => "typed flag".to_owned(),
+                            Some(Value::String(_)) => "typed string".to_owned(),
+                            Some(Value::Boolean(_)) => "typed boolean".to_owned(),
                             Some(Value::Many(_)) => "typed list".to_owned(),
                             _ => "typed other".to_owned(),
                         },

@@ -93,15 +93,15 @@ fn seeds() -> Choices<Seed> {
     for (label, written) in floats.iter() {
         axis = axis.with(label.to_owned(), Seed::Given(written.clone()));
     }
-    let texts = literals::edge_texts().one_of_each(
+    let strings = literals::edge_strings().one_of_each(
         Scale::of_run(),
         "text that is a number and text that is none",
         |_, written| match written {
-            Written::Text(text) => text.trim().parse::<f64>().is_ok(),
+            Written::String(string) => string.trim().parse::<f64>().is_ok(),
             _ => false,
         },
     );
-    for (label, written) in texts.iter() {
+    for (label, written) in strings.iter() {
         axis = axis.with(label.to_owned(), Seed::Given(written.clone()));
     }
     axis.leave_out(
@@ -128,7 +128,7 @@ fn seeds_that_are_no_integer() -> Vec<String> {
             matches!(
                 seed,
                 Seed::Given(
-                    Written::Float(_) | Written::Text(_) | Written::Boolean(_) | Written::Null
+                    Written::Float(_) | Written::String(_) | Written::Boolean(_) | Written::Null
                 )
             )
         })

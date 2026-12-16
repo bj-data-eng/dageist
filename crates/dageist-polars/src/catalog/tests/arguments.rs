@@ -10,7 +10,7 @@ use dageist_catalog::{entries, entry};
 use dageist_engine_contract::BuildError;
 use dageist_engine_contract::EngineError;
 
-use super::build::{boolean, choice, expression_arg, many, sample, step, table_arg, text};
+use super::build::{boolean, choice, expression_arg, many, sample, step, string, table_arg};
 
 fn given(id: &str, arguments: Vec<(&str, Argument)>) -> Result<Arguments, BuildError> {
     Arguments::for_entry(entry(id).expect("an entry"), arguments)
@@ -41,7 +41,7 @@ fn arguments_that_fit_every_parameter_are_kept_for_building() {
             ("other", table_arg()),
             ("on", on_i()),
             ("how", choice("left")),
-            ("suffix", text("_other")),
+            ("suffix", string("_other")),
             ("coalesce", Argument::Boolean(None)),
             ("allow_parallel", boolean(false)),
         ],

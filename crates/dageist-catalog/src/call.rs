@@ -6,7 +6,7 @@ use dageist_engine_contract::{
     Call, Dtype, Expression, Given, Rule, Segment, Start, TimeUnit, Value,
 };
 
-use crate::allowed::TypedTexts;
+use crate::allowed::StringListLiteral;
 use crate::arguments::validate_argument_sequence;
 use crate::moment::{Part, Parts};
 use crate::parsing::Reading;
@@ -292,7 +292,7 @@ pub fn patterns<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str
         .filter_map(|parameter| {
             let text = match (call.argument(parameter.name())?, parameter.kind()) {
                 (Value::Pattern(text), Kind::Pattern) => text,
-                (Value::Expression(expression), Kind::Expression(_)) => typed_text(expression)?,
+                (Value::Expression(expression), Kind::Expression(_)) => string_literal(expression)?,
                 _ => return None,
             };
             let plain = parameter
@@ -325,9 +325,11 @@ pub fn durations<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a st
         .filter_map(|parameter| {
             let using = parameter.duration_string()?;
             match call.argument(parameter.name())? {
-                Value::Expression(expression) => {
-                    Some((parameter.name(), typed_text(expression)?.as_str(), using))
-                }
+                Value::Expression(expression) => Some((
+                    parameter.name(),
+                    string_literal(expression)?.as_str(),
+                    using,
+                )),
                 Value::Duration(text) => Some((parameter.name(), text.as_str(), using)),
                 _ => None,
             }
@@ -343,7 +345,7 @@ pub fn unread_rounds(call: &Call, entry: &Entry) -> bool {
         parameter.duration_string() == Some(DurationUse::Round)
             && matches!(
                 call.argument(parameter.name()),
-                Some(Value::Expression(expression)) if typed_text(expression).is_none()
+                Some(Value::Expression(expression)) if string_literal(expression).is_none()
             )
     })
 }
@@ -592,7 +594,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
     if entry.id().as_str() != "Expr.str.replace_many" {
         return None;
     }
-    let listed = |name: &str| -> Option<TypedTexts> {
+    let listed = |name: &str| -> Option<StringListLiteral> {
         let Value::Expression(expression) = call.argument(name)? else {
             return None;
         };
@@ -603,7 +605,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
             return None;
         };
         let items = match lit.argument("value")? {
-            Value::Boolean(None) => return Some(TypedTexts::NullList),
+            Value::Boolean(None) => return Some(StringListLiteral::NullList),
             Value::Many(items) => items,
             _ => return None,
         };
@@ -615,7 +617,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
                 _ => return None,
             }
         }
-        Some(TypedTexts::List {
+        Some(StringListLiteral::List {
             len: items.len(),
             null,
         })
@@ -954,7 +956,7 @@ pub fn floats(call: &Call, entry: &Entry) -> Vec<(&'static str, f64)> {
 
 /// The string `expression` is when it is a string literal and nothing more: a literal without an
 /// explicit dtype and no methods after it.
-fn typed_text(expression: &Expression) -> Option<&String> {
+fn string_literal(expression: &Expression) -> Option<&String> {
     if !expression.links().is_empty() {
         return None;
     }
@@ -965,7 +967,7 @@ fn typed_text(expression: &Expression) -> Option<&String> {
         return None;
     }
     match call.argument("value")? {
-        Value::String(text) => Some(text),
+        Value::String(string) => Some(string),
         _ => None,
     }
 }

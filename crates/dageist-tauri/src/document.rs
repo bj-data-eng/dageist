@@ -238,7 +238,7 @@ pub struct DocumentStateView {
 pub(crate) enum LiteralRequest {
     Integer { value: i64 },
     Float { value: f64 },
-    Text { value: String },
+    String { value: String },
     Boolean { value: bool },
     List { items: Vec<LiteralRequest> },
 }
@@ -248,7 +248,7 @@ impl LiteralRequest {
         match self {
             Self::Integer { value } => Literal::Integer(*value),
             Self::Float { value } => Literal::Float(*value),
-            Self::Text { value } => Literal::String(value.clone()),
+            Self::String { value } => Literal::String(value.clone()),
             Self::Boolean { value } => Literal::Boolean(*value),
             Self::List { items } => Literal::List(items.iter().map(Self::literal).collect()),
         }

@@ -8,7 +8,7 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, TimeUnit, col, df, lit};
 use crate::catalog::Arguments;
 use dageist_catalog::entry;
 
-use super::build::{boolean, choice, expression_arg, method, none, run, text};
+use super::build::{boolean, choice, expression_arg, method, none, run, string};
 
 /// 2024-02-29 13:45:30.123456 (a Thursday, in a leap year) and 2023-02-10, which are
 /// 1,709,214,330,123,456 microseconds and 19,398 days after the Unix epoch, each beside a null.
@@ -394,7 +394,7 @@ fn a_date_or_a_datetime_is_given_the_time_it_is_combined_with() {
 fn a_datetime_is_written_by_a_format_and_by_iso_where_none_is_given() {
     let written = |id: &str, column: &str, format: Option<&str>| {
         let given = match format {
-            Some(format) => Arguments::new().with("format", text(format)),
+            Some(format) => Arguments::new().with("format", string(format)),
             None => none(),
         };
         let expr = method(id, col(column), &given).expect("the method builds");

@@ -697,9 +697,9 @@ fn index_names() -> Choices<Option<String>> {
                 .to_string(),
         ),
     );
-    for (label, written) in literals::edge_texts().iter() {
-        if let Written::Text(text) = written {
-            axis = axis.with(format!("the text {label}"), Some(text.clone()));
+    for (label, written) in literals::edge_strings().iter() {
+        if let Written::String(string) = written {
+            axis = axis.with(format!("the text {label}"), Some(string.clone()));
         }
     }
     axis
@@ -874,7 +874,7 @@ fn counts() -> Choices<Value> {
             "a number with a fraction",
             dageist_polars_fuzz::doc::float_literal(2.5),
         )
-        .with("a text", dageist_polars_fuzz::doc::text("2"))
+        .with("a text", dageist_polars_fuzz::doc::string_literal("2"))
         .with(
             "a flag",
             chain(
@@ -2751,7 +2751,7 @@ fn a_count_as_the_key_of_a_sort_on_no_column(pattern: Pattern) -> Known<Kind> {
 
 /// A string column that is all null, or of zero rows, has no value to cast to a Boolean that is not
 /// a null.
-fn a_text_of_nulls_as_a_having(pattern: Pattern) -> Known<Kind> {
+fn a_string_of_nulls_as_a_having(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
@@ -2842,7 +2842,7 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
     known.push(a_part_no_row_evaluates(
         Pattern::new().is("table", "no rows"),
     ));
-    known.push(a_text_of_nulls_as_a_having(
+    known.push(a_string_of_nulls_as_a_having(
         Pattern::new()
             .is("start", "nth(1)")
             .is("table", "every column all null"),

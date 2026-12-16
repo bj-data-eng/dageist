@@ -7,7 +7,7 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, expression_arg, function, many, names, run, text};
+use super::build::{boolean, expression_arg, function, many, names, run, string};
 
 /// Four rows, with a null in the rows each column lacks a value:
 ///
@@ -66,7 +66,7 @@ fn booleans(arguments: &Arguments, id: &str) -> Vec<Option<bool>> {
         .collect()
 }
 
-fn texts(arguments: &Arguments, id: &str) -> Vec<Option<String>> {
+fn strings(arguments: &Arguments, id: &str) -> Vec<Option<String>> {
     selected(arguments, id)
         .column("out")
         .unwrap()
@@ -258,12 +258,12 @@ fn coalesce_meets_its_values_in_one_dtype_and_ends_on_a_literal() {
 fn concat_str_joins_the_strings_and_gives_null_where_one_is() {
     let arguments = first_and_more(col("s"), vec![col("t")]);
     assert_eq!(
-        texts(&arguments, "polars.concat_str"),
+        strings(&arguments, "polars.concat_str"),
         [Some("x1".to_owned()), None, None, Some("z4".to_owned())]
     );
-    let separated = first_and_more(col("s"), vec![col("t")]).with("separator", text(", "));
+    let separated = first_and_more(col("s"), vec![col("t")]).with("separator", string(", "));
     assert_eq!(
-        texts(&separated, "polars.concat_str"),
+        strings(&separated, "polars.concat_str"),
         [Some("x, 1".to_owned()), None, None, Some("z, 4".to_owned())]
     );
 }
@@ -273,10 +273,10 @@ fn concat_str_joins_the_strings_and_gives_null_where_one_is() {
 #[test]
 fn concat_str_can_leave_a_null_out() {
     let arguments = first_and_more(col("s"), vec![col("t")])
-        .with("separator", text("-"))
+        .with("separator", string("-"))
         .with("ignore_nulls", boolean(true));
     assert_eq!(
-        texts(&arguments, "polars.concat_str"),
+        strings(&arguments, "polars.concat_str"),
         [
             Some("x-1".to_owned()),
             Some("y".to_owned()),
@@ -291,7 +291,7 @@ fn concat_str_can_leave_a_null_out() {
 fn concat_str_casts_a_number_to_a_string() {
     let arguments = first_and_more(col("a"), vec![col("s")]);
     assert_eq!(
-        texts(&arguments, "polars.concat_str"),
+        strings(&arguments, "polars.concat_str"),
         [Some("1x".to_owned()), None, None, Some("4z".to_owned())]
     );
 }
@@ -399,7 +399,7 @@ fn coalesce_and_concat_str_require_their_first_expression() {
     let argument: Argument = expression_arg(col("s"));
     let alone = Arguments::new().with("exprs", argument);
     assert_eq!(
-        texts(&alone, "polars.concat_str"),
+        strings(&alone, "polars.concat_str"),
         [
             Some("x".to_owned()),
             Some("y".to_owned()),

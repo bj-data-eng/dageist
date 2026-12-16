@@ -1805,14 +1805,14 @@ fn a_refusal_of_a_connected_list_that_is_not_about_counts_does_not_say_whose_val
     assert_eq!(source, RefusalSource::Rule(Rule::FilterPredicateIsBoolean));
     assert!(!says_another_table(&said), "{said}");
     // The same of a method Polars refuses the dtype of, where the list stands as the receiver.
-    let text = walk_of(
+    let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![from_input(
             "holidays",
             vec![call("Expr.str.to_uppercase", json!({}))],
         )]) }),
     );
-    let (_, said) = refused_with(&text);
+    let (_, said) = refused_with(&walk);
     assert!(!says_another_table(&said), "{said}");
 }
 

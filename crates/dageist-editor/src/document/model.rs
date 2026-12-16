@@ -420,12 +420,12 @@ pub fn value_from_literal(literal: &Literal, kind: Kind) -> Value {
         }
         (Literal::Integer(value), _) => Value::Integer(*value),
         (Literal::Float(value), _) => Value::Float(*value),
-        (Literal::String(text), Kind::Duration) => Value::Duration(text.clone()),
-        (Literal::String(text), Kind::Pattern) => Value::Pattern(text.clone()),
-        (Literal::String(text), Kind::TimeZone) => Value::TimeZone(Some(text.clone())),
-        (Literal::String(text), Kind::Path) => Value::Path(text.clone()),
-        (Literal::String(text), Kind::Field) => Value::Field(text.clone()),
-        (Literal::String(text), _) => Value::String(text.clone()),
+        (Literal::String(string), Kind::Duration) => Value::Duration(string.clone()),
+        (Literal::String(string), Kind::Pattern) => Value::Pattern(string.clone()),
+        (Literal::String(string), Kind::TimeZone) => Value::TimeZone(Some(string.clone())),
+        (Literal::String(string), Kind::Path) => Value::Path(string.clone()),
+        (Literal::String(string), Kind::Field) => Value::Field(string.clone()),
+        (Literal::String(string), _) => Value::String(string.clone()),
         (Literal::Boolean(boolean), _) => Value::Boolean(Some(*boolean)),
         // A list holds numbers, strings and Booleans, each as a value of any type holds it.
         (Literal::List(items), _) => Value::Many(

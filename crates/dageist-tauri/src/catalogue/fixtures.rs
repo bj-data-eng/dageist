@@ -14,7 +14,7 @@ fn every_setting() -> Vec<Setting> {
         Setting::Boolean(true),
         Setting::Integer(1),
         Setting::Float(1.5),
-        Setting::Text("text".to_owned()),
+        Setting::String("text".to_owned()),
         Setting::Word("word".to_owned()),
         Setting::Field("column".to_owned()),
         Setting::Element("first"),
@@ -32,7 +32,7 @@ fn every_setting() -> Vec<Setting> {
             | Setting::Boolean(_)
             | Setting::Integer(_)
             | Setting::Float(_)
-            | Setting::Text(_)
+            | Setting::String(_)
             | Setting::Word(_)
             | Setting::Field(_)
             | Setting::Element(_)

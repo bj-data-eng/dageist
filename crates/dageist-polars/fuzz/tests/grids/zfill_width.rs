@@ -71,7 +71,7 @@ impl Width {
 
 /// The strings the width pads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Text {
+enum PaddedString {
     /// The strings of the world, of a character each.
     Short,
     /// Strings of 5,000 characters, which a width past the most pads where Polars accepts it.
@@ -83,7 +83,7 @@ struct Point {
     place: Option<Context>,
     width: Option<Width>,
     source: Option<Source>,
-    text: Option<Text>,
+    string: Option<PaddedString>,
     rows: Option<usize>,
 }
 
@@ -119,12 +119,12 @@ fn sources() -> Choices<Source> {
     )
 }
 
-fn texts() -> Choices<Text> {
+fn strings() -> Choices<PaddedString> {
     Choices::of(
         "text",
         [
-            ("short texts", Text::Short),
-            ("texts of 5,000 characters", Text::Long),
+            ("short texts", PaddedString::Short),
+            ("texts of 5,000 characters", PaddedString::Long),
         ],
     )
 }
@@ -177,10 +177,10 @@ fn width_native(width: Width, source: Source, prefix: &str) -> Expr {
 }
 
 /// The call: the strings of the cell, padded to the width.
-fn made(width: Width, source: Source, text: Text) -> Made {
-    let name = match text {
-        Text::Short => World::get().column("String").name.clone(),
-        Text::Long => "long".to_owned(),
+fn made(width: Width, source: Source, string: PaddedString) -> Made {
+    let name = match string {
+        PaddedString::Short => World::get().column("String").name.clone(),
+        PaddedString::Long => "long".to_owned(),
     };
     let length = width_json(width, source);
     let named = name.clone();
@@ -194,7 +194,7 @@ fn made(width: Width, source: Source, text: Text) -> Made {
                 .str()
                 .zfill(width_native(width, source, prefix))
         }),
-        text: true,
+        is_string: true,
     }
 }
 
@@ -211,12 +211,12 @@ fn cell(point: &Point) -> Result<Cell, String> {
     let context = point.place.expect("a place");
     let width = point.width.expect("a width");
     let source = point.source.expect("a source");
-    let text = point.text.expect("a text");
+    let string = point.string.expect("a string");
     let rows = point.rows.expect("a table");
     let label = World::get().column("String").label.clone();
     let long = Series::new("long".into(), [&*"x".repeat(LONG); 3]);
     let (table, other) = tables(&[label.as_str()], &[widths_held(width), long], rows);
-    at(context, made(width, source, text), table, other)
+    at(context, made(width, source, string), table, other)
 }
 
 fn judged(point: &Point) -> Judged<Verdict> {
@@ -395,7 +395,7 @@ fn a_string_padded_with_zeros_past_the_width_polars_writes_is_held_to_polars_in_
             })
             .axis(widths(), |point, width| point.width = Some(*width))
             .axis(sources(), |point, source| point.source = Some(*source))
-            .axis(texts(), |point, text| point.text = Some(*text))
+            .axis(strings(), |point, string| point.string = Some(*string))
             .axis(rows(), |point, rows| point.rows = Some(*rows))
             .judge(judged);
         drop(std::panic::take_hook());

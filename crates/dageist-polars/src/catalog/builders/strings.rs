@@ -3,7 +3,7 @@
 use super::super::refusals::zfill_width;
 use super::super::{Arguments, BuildError, PatternMeans, backend_error};
 use super::reading::{index, integer, one_character, pattern_with_literal};
-use dageist_catalog::choices::{TEXT_ENCODING, UNICODE_FORM};
+use dageist_catalog::choices::{STRING_ENCODING, UNICODE_FORM};
 use polars::prelude::{Expr, NULL, PolarsError, UnicodeForm, lit};
 
 /// The characters a trim takes off, which Python makes the null literal where none are given, and
@@ -254,10 +254,12 @@ pub(super) fn str_encode(expr: Expr, arguments: &Arguments) -> Result<Expr, Buil
             parameter: "encoding".into(),
         });
     }
-    Ok(match arguments.choice("encoding", TEXT_ENCODING, "hex")? {
-        "base64" => expr.str().base64_encode(),
-        _ => expr.str().hex_encode(),
-    })
+    Ok(
+        match arguments.choice("encoding", STRING_ENCODING, "hex")? {
+            "base64" => expr.str().base64_encode(),
+            _ => expr.str().hex_encode(),
+        },
+    )
 }
 
 /// The value at the path, a string literal, as Python's `json_path_match` takes it.

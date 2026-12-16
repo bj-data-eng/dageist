@@ -84,7 +84,7 @@ impl LiteralValue {
         match self {
             Self::Integer(value) => value.to_string(),
             Self::Float(value) => crate::format_float(value.get()),
-            Self::String(text) => text.clone(),
+            Self::String(string) => string.clone(),
             Self::Boolean(true) => "True".to_owned(),
             Self::Boolean(false) => "False".to_owned(),
             Self::Null => "None".to_owned(),

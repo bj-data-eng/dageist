@@ -282,7 +282,7 @@ enum LiteralView {
         value: f64,
         shown: String,
     },
-    Text {
+    String {
         value: String,
         shown: String,
     },
@@ -307,7 +307,7 @@ fn literal_view(literal: &Literal) -> LiteralView {
             value: *value,
             shown,
         },
-        Literal::String(value) => LiteralView::Text {
+        Literal::String(value) => LiteralView::String {
             value: value.clone(),
             shown,
         },

@@ -89,7 +89,7 @@ fn equals(value: &Value, default: &DefaultValue, role: Role) -> bool {
             | Value::Duration(value)
             | Value::Pattern(value)
             | Value::Path(value),
-            DefaultValue::Text(default),
+            DefaultValue::String(default),
         ) => value == default,
         (Value::Expression(expression), DefaultValue::Integer(default)) => {
             role.is_a_count()

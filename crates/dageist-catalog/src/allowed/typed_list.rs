@@ -16,7 +16,7 @@ pub enum ListElement {
     /// A float.
     Float,
     /// A string.
-    Text,
+    String,
     /// A Boolean.
     Boolean,
     /// A null.
@@ -29,7 +29,7 @@ pub enum ListElement {
 enum Solid {
     Integer,
     Float,
-    Text,
+    String,
     Boolean,
 }
 
@@ -39,7 +39,7 @@ impl ListElement {
         match self {
             Self::Integer => Some(Solid::Integer),
             Self::Float => Some(Solid::Float),
-            Self::Text => Some(Solid::Text),
+            Self::String => Some(Solid::String),
             Self::Boolean => Some(Solid::Boolean),
             Self::Null => None,
         }
@@ -60,7 +60,7 @@ impl Solid {
         match self {
             Self::Integer => Dtype::Int64,
             Self::Float => Dtype::Float64,
-            Self::Text => Dtype::String,
+            Self::String => Dtype::String,
             Self::Boolean => Dtype::Boolean,
         }
     }
@@ -70,7 +70,7 @@ impl Solid {
         match self {
             Self::Integer => KindName::Integer,
             Self::Float => KindName::Float,
-            Self::Text => KindName::String,
+            Self::String => KindName::String,
             Self::Boolean => KindName::Boolean,
         }
         .name()
@@ -120,7 +120,7 @@ impl Solid {
             Self::Integer => is_number(dtype) || is_moment(dtype),
             Self::Float => is_float(dtype),
             // A string given for a `Duration` is a null to Python, which the engine refuses.
-            Self::Text => {
+            Self::String => {
                 matches!(
                     dtype,
                     Dtype::String | Dtype::Date | Dtype::Datetime(..) | Dtype::Time
@@ -138,15 +138,15 @@ impl Solid {
 /// a Boolean as an integer; a null beside elements of other dtypes makes the dtype the widest of
 /// them and refuses what is not it.
 fn typed_by_elements(elements: &[ListElement]) -> Result<Dtype, String> {
-    use Solid::{Boolean, Float, Integer, Text};
+    use Solid::{Boolean, Float, Integer, String};
     let kinds = solids(elements);
     let Some(first) = kinds.first().copied() else {
         return Ok(Dtype::Null);
     };
     let has_null = kinds.len() != elements.len();
     let widest = if has_null {
-        if kinds.contains(&Text) {
-            Text
+        if kinds.contains(&String) {
+            String
         } else if kinds.contains(&Float) {
             Float
         } else if kinds.contains(&Integer) {
@@ -161,7 +161,7 @@ fn typed_by_elements(elements: &[ListElement]) -> Result<Dtype, String> {
         Float => matches!(kind, Float | Integer | Boolean),
         Integer => matches!(kind, Integer | Boolean),
         Boolean => kind == Boolean,
-        Text => kind == Text,
+        String => kind == String,
     };
     let unread = if has_null {
         kinds.iter().find(|kind| **kind != widest)
@@ -186,10 +186,10 @@ fn mixed_moments(elements: &[ListElement], dtype: &Dtype) -> Option<Solid> {
         return None;
     }
     let kinds = solids(elements);
-    let text = *kinds.first()? == Solid::Text;
+    let is_string = *kinds.first()? == Solid::String;
     kinds
         .into_iter()
-        .find(|kind| (*kind == Solid::Text) != text)
+        .find(|kind| (*kind == Solid::String) != is_string)
 }
 
 /// The refusal of an element no value of which a list of `inner` accepts, in Python's words where
@@ -197,10 +197,10 @@ fn mixed_moments(elements: &[ListElement], dtype: &Dtype) -> Option<Solid> {
 /// is refused a float or a mix of strings and integers in other words, and Python takes a string
 /// given for a `Duration` as a null, which the engine refuses.
 fn unfit(inner: &Dtype, kind: Solid) -> String {
-    if matches!(inner, Dtype::Duration(_)) && kind == Solid::Text {
+    if matches!(inner, Dtype::Duration(_)) && kind == Solid::String {
         return format!(
             "{} given as an element of `List(Duration)`",
-            Solid::Text.name()
+            Solid::String.name()
         );
     }
     if matches!(

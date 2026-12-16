@@ -868,11 +868,11 @@ fn own_receivers_again() -> Choices<Column> {
 fn separators_grid() -> Verdicts<Outcome> {
     let question = question();
     let mut separators = Choices::new("separator");
-    for (label, written) in literals::edge_texts().iter() {
-        let literals::Written::Text(text) = written else {
+    for (label, written) in literals::edge_strings().iter() {
+        let literals::Written::String(string) = written else {
             panic!("an edge of the texts is a text");
         };
-        separators = separators.with(label.to_owned(), text.clone());
+        separators = separators.with(label.to_owned(), string.clone());
     }
     Grid::<Point>::new("horizontal-separators")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {

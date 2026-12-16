@@ -74,7 +74,7 @@ pub(super) fn field_name(outer: Outer, class: Representative) -> String {
 /// The document that holds an expression still to be picked in the position `outer` of a step.
 /// `values` is the class of the column a pivot groups, which is what its aggregate is given.
 pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
-    let text = column_of(Representative::String);
+    let string = column_of(Representative::String);
     let integer = column_of(Representative::Int64);
     let one = |name: &str| Value::Many(vec![field(name)]);
     match outer {
@@ -94,7 +94,7 @@ pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
             "right_on",
             vec![
                 ("other", Value::Table(OTHER.to_owned())),
-                ("left_on", one(&text)),
+                ("left_on", one(&string)),
             ],
         ),
         Outer::GroupKey => {
@@ -131,7 +131,7 @@ pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
         }
         Outer::PivotAggregate => {
             let given = vec![
-                ("on", Value::Columns(vec![text])),
+                ("on", Value::Columns(vec![string])),
                 ("on_columns", Value::Table(ON_COLUMNS.to_owned())),
                 ("index", Value::Columns(vec![integer])),
                 ("values", Value::Columns(vec![column_of(values)])),

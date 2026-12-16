@@ -10,7 +10,7 @@ import { useEffect, useRef } from 'react';
 import { cx } from './cx';
 
 /** What is typed into a block: a name, a string shown between quotation marks, or a number. */
-export type TypedKind = 'name' | 'text' | 'number';
+export type TypedKind = 'name' | 'string' | 'number';
 
 /** What a typed block shows and reports. */
 export interface TypedBlockProps {

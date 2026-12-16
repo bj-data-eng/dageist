@@ -1544,7 +1544,7 @@ enum Need {
     /// An index or a count of elements: an integer.
     Places,
     /// What is put between the elements joined: a string.
-    Text,
+    String,
     /// An integer literal, which is no expression and no column.
     Number,
 }
@@ -1556,7 +1556,7 @@ fn need_of(parameter: &Parameter) -> Need {
     }
     match parameter.name() {
         "item" | "element" => Need::Elements,
-        "separator" => Need::Text,
+        "separator" => Need::String,
         _ => Need::Places,
     }
 }
@@ -1896,7 +1896,7 @@ fn source_of(need: Need, held: &Held) -> Result<String, String> {
             .map(element_column)
             .ok_or_else(|| "the column holds no scalar elements to look for".to_owned()),
         Need::Places => Ok("a".to_owned()),
-        Need::Text => Ok("g".to_owned()),
+        Need::String => Ok("g".to_owned()),
         Need::Number => Err("a number typed in is no column".to_owned()),
     }
 }
@@ -2558,7 +2558,7 @@ fn thinned_values() -> Choices<Written> {
         let kind = match written {
             Written::Integer(_) => "an integer",
             Written::Float(_) => "a float",
-            Written::Text(_) => "a string",
+            Written::String(_) => "a string",
             Written::Boolean(_) => "a Boolean",
             Written::Null => "a null",
         };

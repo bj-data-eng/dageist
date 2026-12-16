@@ -105,7 +105,7 @@ fn working_rows_stop_while_queued() {
     let initial = ready(&client);
     let frame = scan_fixture(&client);
     thread::scope(|scope| {
-        let active = scope.spawn(|| read_date(&client, &large_text()));
+        let active = scope.spawn(|| read_date(&client, &large_string()));
         wait_for_path(&epoch_marker(&fixture.0, "held-opening", initial.epoch));
         let calls = Cell::new(0);
         let stop = || {

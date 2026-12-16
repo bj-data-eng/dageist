@@ -69,7 +69,7 @@ fn cells(written: &str) -> Vec<Option<String>> {
         .collect()
 }
 
-fn texts(cells: &[&str]) -> Vec<Option<String>> {
+fn strings(cells: &[&str]) -> Vec<Option<String>> {
     cells.iter().map(|cell| Some((*cell).to_owned())).collect()
 }
 
@@ -95,7 +95,7 @@ fn a_date_is_made_of_a_year_a_month_and_a_day_that_a_column_may_give() {
     assert_eq!(dtype_of(&written), DataType::Date);
     assert_eq!(
         cells(&written),
-        texts(&[
+        strings(&[
             "2026-03-01",
             "2026-03-03",
             "2026-03-03",
@@ -116,7 +116,7 @@ fn a_time_is_made_of_the_parts_given_and_zero_for_those_not() {
     assert_eq!(dtype_of(&written), DataType::Time);
     assert_eq!(
         cells(&written),
-        texts(&[
+        strings(&[
             "00:30:00", "02:30:00", "02:30:00", "00:30:00", "02:30:00", "02:30:00", "01:30:00",
         ])
     );
@@ -147,7 +147,7 @@ fn a_datetime_is_made_in_the_time_unit_and_the_time_zone_it_is_given() {
     );
     assert_eq!(
         cells(&naive),
-        texts(&[
+        strings(&[
             "2026-03-05 00:00:00",
             "2026-03-05 02:00:00",
             "2026-03-05 02:00:00",

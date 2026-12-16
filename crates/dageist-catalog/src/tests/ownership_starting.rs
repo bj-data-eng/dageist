@@ -23,17 +23,17 @@ fn starter_defaults_are_catalogue_metadata() {
         (
             "LazyFrame.join",
             "how",
-            DefaultValue::Text("inner".to_owned()),
+            DefaultValue::String("inner".to_owned()),
         ),
         (
             "LazyFrame.join",
             "validate",
-            DefaultValue::Text("m:m".to_owned()),
+            DefaultValue::String("m:m".to_owned()),
         ),
         (
             "LazyFrame.join",
             "suffix",
-            DefaultValue::Text("_right".to_owned()),
+            DefaultValue::String("_right".to_owned()),
         ),
         ("Expr.shift", "n", DefaultValue::Integer(1)),
         ("LazyFrame.join", "coalesce", DefaultValue::Unset),
@@ -46,7 +46,7 @@ fn starter_defaults_are_catalogue_metadata() {
         (
             "LazyFrame.with_row_index",
             "name",
-            DefaultValue::Text("index".to_owned()),
+            DefaultValue::String("index".to_owned()),
         ),
         (
             "LazyFrame.with_row_index",

@@ -34,9 +34,9 @@ fn argument(id: &str, parameter: &'static str, receiver: Representative) -> Slot
 fn a_literal_fits_where_the_dtype_polars_gives_it_does() {
     // `dt.offset_by` takes a duration written as a string: a number is no duration.
     let by = argument("Expr.dt.offset_by", "by", Representative::Datetime);
-    let text = fit(&Candidate::Literal(Literal::String("1d".to_owned())), &by).expect("a class");
-    assert_eq!(text.dtype(), Representative::String);
-    assert!(text.verdict().is_allowed(), "{text:?}");
+    let string = fit(&Candidate::Literal(Literal::String("1d".to_owned())), &by).expect("a class");
+    assert_eq!(string.dtype(), Representative::String);
+    assert!(string.verdict().is_allowed(), "{string:?}");
     for number in [Literal::Integer(1), Literal::Float(1.5)] {
         let found = fit(&Candidate::Literal(number.clone()), &by).expect("a class");
         let refusal = found.verdict().refusal().expect("a number is no duration");
@@ -400,9 +400,9 @@ fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() 
     // refusal to stand.
     let place = OfferPlace::new(select(), after(Representative::Float64));
     let as_argument = ArgumentSlot::new(entry("Expr.sub"), "other", place);
-    let text = Candidate::Literal(Literal::String("x".to_owned()));
+    let string = Candidate::Literal(Literal::String("x".to_owned()));
     let by_argument = Slot::new(Some(select()), Some(as_argument)).expect("a slot");
-    let found = fit(&text, &by_argument).expect("a class");
+    let found = fit(&string, &by_argument).expect("a class");
     assert!(found.verdict().refusal().is_some(), "{found:?}");
     // A function that refuses: `element` stands only in a pivot's aggregation, and Polars refuses a
     // column in it; an input there is refused by the function, whatever the argument says.
@@ -495,12 +495,12 @@ fn a_boolean_literal_has_the_class_boolean_and_a_list_has_the_class_python_types
     assert_eq!(found.dtype().name(), "List(Int64)");
     assert!(found.verdict().is_allowed(), "{found:?}");
     // A list is what `is_in` looks up, and the string it is not.
-    let text = fit(
+    let string = fit(
         &Candidate::Literal(Literal::String("[1, 2]".to_owned())),
         &other,
     )
     .expect("a class");
-    assert!(!text.verdict().is_allowed(), "{text:?}");
+    assert!(!string.verdict().is_allowed(), "{string:?}");
     // Python reads no one dtype in a list of integers and strings, so it has no class to judge.
     let mixed = Literal::List(vec![Literal::Integer(1), Literal::String("a".to_owned())]);
     assert!(fit(&Candidate::Literal(mixed), &other).is_none());

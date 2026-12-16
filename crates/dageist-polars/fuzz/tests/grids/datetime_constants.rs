@@ -55,7 +55,7 @@ fn with_year(year: Num) -> Parts {
 enum Moment {
     Constants(Parts),
     YearFromAColumn,
-    YearFromATextColumn,
+    YearFromAStringColumn,
 }
 
 /// Where the datetime stands.
@@ -149,7 +149,7 @@ fn moments() -> Choices<Moment> {
             )
             .chain([
                 ("a year from a column", Moment::YearFromAColumn),
-                ("a year from a text column", Moment::YearFromATextColumn),
+                ("a year from a text column", Moment::YearFromAStringColumn),
             ]),
     )
 }
@@ -192,7 +192,7 @@ fn made_moment(point: &Point) -> Value {
     let (year, rest) = match point.moment.expect("a moment") {
         Moment::Constants(parts) => (part(parts[0]), parts),
         Moment::YearFromAColumn => (column("y"), integer_parts([0, 1, 1, 0, 0, 0, 0])),
-        Moment::YearFromATextColumn => (column("t"), integer_parts([0, 1, 1, 0, 0, 0, 0])),
+        Moment::YearFromAStringColumn => (column("t"), integer_parts([0, 1, 1, 0, 0, 0, 0])),
     };
     let mut arguments = json!({
         "year": year,
@@ -479,7 +479,7 @@ fn the_datetimes_the_range_question_refuses_in_nanoseconds_are_those_polars_pani
                         None
                     }
                     Moment::Constants(parts) => Some((label.to_owned(), *parts)),
-                    Moment::YearFromAColumn | Moment::YearFromATextColumn => None,
+                    Moment::YearFromAColumn | Moment::YearFromAStringColumn => None,
                 })
                 .chain((0..40).map(|step| {
                     // The finest steps either side of each edge: microseconds, seconds, days.

@@ -40,8 +40,8 @@ mod questions;
 mod sample;
 mod startup;
 mod stored;
+mod strings;
 mod table;
-mod text;
 mod values;
 
 #[doc(hidden)]

@@ -7,7 +7,7 @@ enum Argument {
     Columns,
     Integer,
     Float,
-    Text,
+    String,
     Boolean,
     Choice(String),
     Dtype,
@@ -22,7 +22,7 @@ impl ArgumentValue for Argument {
             Self::Columns => ArgumentView::Columns,
             Self::Integer => ArgumentView::Integer,
             Self::Float => ArgumentView::Float,
-            Self::Text => ArgumentView::String,
+            Self::String => ArgumentView::String,
             Self::Boolean => ArgumentView::Boolean,
             Self::Choice(word) => ArgumentView::Choice(word),
             Self::Dtype => ArgumentView::Dtype,
@@ -81,7 +81,7 @@ fn an_argument_of_another_kind_than_its_parameter_is_refused_with_both_named() {
         (
             "Expr.first",
             "ignore_nulls",
-            Argument::Text,
+            Argument::String,
             "a Boolean",
             "a string",
         ),
@@ -102,11 +102,17 @@ fn an_argument_of_another_kind_than_its_parameter_is_refused_with_both_named() {
         (
             "polars.col",
             "name",
-            Argument::Text,
+            Argument::String,
             "column names",
             "a string",
         ),
-        ("polars.lit", "dtype", Argument::Text, "a dtype", "a string"),
+        (
+            "polars.lit",
+            "dtype",
+            Argument::String,
+            "a dtype",
+            "a string",
+        ),
         (
             "polars.lit",
             "value",
@@ -124,7 +130,7 @@ fn an_argument_of_another_kind_than_its_parameter_is_refused_with_both_named() {
         (
             "LazyFrame.join",
             "how",
-            Argument::Text,
+            Argument::String,
             "one of the parameter's options",
             "a string",
         ),
@@ -237,7 +243,7 @@ fn a_parameter_per_item_takes_one_argument_or_a_list_of_them() {
         "LazyFrame.sort",
         vec![(
             "descending",
-            Argument::Many(vec![Argument::Boolean, Argument::Text]),
+            Argument::Many(vec![Argument::Boolean, Argument::String]),
         )],
     )
     .expect_err("an item that is not a flag");
@@ -267,7 +273,7 @@ fn a_word_that_is_not_one_of_the_choices_is_refused_before_building() {
 #[test]
 fn pairs_are_checked_on_each_side() {
     // `LazyFrame.rename(mapping)`: a column name to a new name, which is a string.
-    let ok = Argument::Pairs(vec![(Argument::Columns, Argument::Text)]);
+    let ok = Argument::Pairs(vec![(Argument::Columns, Argument::String)]);
     assert!(given("LazyFrame.rename", vec![("mapping", ok)]).is_ok());
     let value = Argument::Pairs(vec![(Argument::Columns, Argument::Expression)]);
     let error = given("LazyFrame.rename", vec![("mapping", value)])
@@ -283,7 +289,7 @@ fn pairs_are_checked_on_each_side() {
         ),
         "{error:?}"
     );
-    let key = Argument::Pairs(vec![(Argument::Text, Argument::Text)]);
+    let key = Argument::Pairs(vec![(Argument::String, Argument::String)]);
     assert!(given("LazyFrame.rename", vec![("mapping", key)]).is_err());
     // `LazyFrame.with_columns(**named_exprs)`: a column name to an expression.
     let named = Argument::Pairs(vec![(Argument::Columns, Argument::Expression)]);
@@ -315,8 +321,8 @@ fn a_cast_takes_pairs_of_a_column_and_a_dtype_or_one_dtype() {
         .is_ok()
     );
     // The dtype side of a pair is a dtype, and the other is a column, each refused at its own part.
-    let text = Argument::Pairs(vec![(Argument::Columns, Argument::Text)]);
-    let error = given("LazyFrame.cast", vec![("dtypes", text)]).expect_err("a text is no dtype");
+    let pairs = Argument::Pairs(vec![(Argument::Columns, Argument::String)]);
+    let error = given("LazyFrame.cast", vec![("dtypes", pairs)]).expect_err("a text is no dtype");
     assert!(
         matches!(
             error,
@@ -338,7 +344,7 @@ fn a_cast_takes_pairs_of_a_column_and_a_dtype_or_one_dtype() {
         )
         .is_err()
     );
-    assert!(given("LazyFrame.cast", vec![("dtypes", Argument::Text)]).is_err());
+    assert!(given("LazyFrame.cast", vec![("dtypes", Argument::String)]).is_err());
 }
 
 #[test]
@@ -346,7 +352,7 @@ fn lit_takes_a_value_of_any_type_a_step_can_type() {
     for value in [
         Argument::Integer,
         Argument::Float,
-        Argument::Text,
+        Argument::String,
         Argument::Boolean,
         Argument::Boolean,
     ] {
@@ -359,7 +365,7 @@ fn lit_takes_a_value_of_any_type_a_step_can_type() {
     for items in [
         vec![],
         vec![Argument::Integer, Argument::Float],
-        vec![Argument::Text, Argument::Boolean],
+        vec![Argument::String, Argument::Boolean],
     ] {
         assert!(given("polars.lit", vec![("value", Argument::Many(items))]).is_ok());
     }
@@ -379,7 +385,7 @@ fn structural_faults_keep_the_document_item_and_pair_paths() {
         sort,
         &[(
             "by",
-            Argument::Many(vec![Argument::Expression, Argument::Text]),
+            Argument::Many(vec![Argument::Expression, Argument::String]),
         )],
     )
     .unwrap_err();
@@ -412,7 +418,7 @@ fn a_later_wrong_kind_takes_precedence_over_duplicate_names() {
         sort,
         &[
             ("descending", Argument::Boolean),
-            ("descending", Argument::Text),
+            ("descending", Argument::String),
         ],
     )
     .unwrap_err();
@@ -445,7 +451,7 @@ fn the_indices_of_a_gather_are_an_expression_or_a_list_of_integers() {
         Ok(())
     );
     // A list of anything but integers is refused where it stands, as is a list of lists.
-    for item in [Argument::Float, Argument::Text, Argument::Boolean] {
+    for item in [Argument::Float, Argument::String, Argument::Boolean] {
         let error = given(
             "LazyFrame.gather",
             vec![("indices", Argument::Many(vec![Argument::Integer, item]))],

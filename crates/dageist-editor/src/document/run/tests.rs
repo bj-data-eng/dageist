@@ -144,7 +144,7 @@ impl LocalPolarsQuestions for DurationProbe<'_> {
         value: &LiteralValue,
     ) -> Result<Option<Dtype>, QueryError<LiteralError>> {
         assert!(std::ptr::eq(request, self.request));
-        assert!(matches!(value, LiteralValue::String(text) if text == "2d12h"));
+        assert!(matches!(value, LiteralValue::String(string) if string == "2d12h"));
         Ok(Some(Dtype::String))
     }
 

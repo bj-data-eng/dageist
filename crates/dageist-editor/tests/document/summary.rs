@@ -9,7 +9,7 @@ use dageist_test_support::corpus::timing_steps;
 use serde_json::{Value, json};
 
 use crate::support::{
-    call, chain, document, field, field_then, integer_literal, many, named, step, text,
+    call, chain, document, field, field_then, integer_literal, many, named, step, string_literal,
 };
 
 fn summary(step_json: Value) -> String {
@@ -61,7 +61,11 @@ fn the_samples_steps_are_summarised_as_the_editor_summarises_them() {
 #[test]
 fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
     assert_eq!(
-        filter(vec![compare("Expr.eq", "owner", text("Company A"))]),
+        filter(vec![compare(
+            "Expr.eq",
+            "owner",
+            string_literal("Company A")
+        )]),
         "owner == \"Company A\""
     );
     assert_eq!(
@@ -105,14 +109,14 @@ fn a_filter_by_more_says_how_many_must_hold_and_by_no_condition_says_one_is_to_b
         "LazyFrame.filter",
         json!({
             "predicates": many(vec![one()]),
-            "constraints": named(vec![("b", text("x"))]),
+            "constraints": named(vec![("b", string_literal("x"))]),
         }),
     );
     assert_eq!(summary(constrained), "all of 2 conditions");
     let only = step(
         "s",
         "LazyFrame.filter",
-        json!({ "constraints": named(vec![("b", text("x"))]) }),
+        json!({ "constraints": named(vec![("b", string_literal("x"))]) }),
     );
     assert_eq!(summary(only), "b == \"x\"");
 }
@@ -264,7 +268,11 @@ fn a_name_or_a_value_that_looks_like_a_placeholder_is_written_as_it_is() {
     // The summary of a comparison is filled in one pass: a column called {value} and a string
     // called {field} are not filled again.
     assert_eq!(
-        filter(vec![compare("Expr.eq", "{value}", text("{field}"))]),
+        filter(vec![compare(
+            "Expr.eq",
+            "{value}",
+            string_literal("{field}")
+        )]),
         "{value} == \"{field}\""
     );
     // The same of a join, whose table and columns are filled together.

@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::support::{
     FixtureEngine, RequestContext, call, chain, document, field, field_then, fixture_engine,
-    integer_literal, many, schema, step, text,
+    integer_literal, many, schema, step, string_literal,
 };
 
 fn unclassified(name: &str) -> Dtype {
@@ -881,7 +881,7 @@ fn a_power_of_a_struct_whose_fields_the_walk_does_not_carry_names_the_class_alon
         call("polars.col", json!({ "name": { "columns": ["s"] } })),
         vec![call(
             "Expr.str.splitn",
-            json!({ "by": text("-"), "n": { "integer": 5000 } }),
+            json!({ "by": string_literal("-"), "n": { "integer": 5000 } }),
         )],
     );
     let refusal = refused_by(

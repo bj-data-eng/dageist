@@ -221,7 +221,7 @@ fn rows_through(id: &str, limit: usize) -> DataFrame {
     native_rows(&rows).clone()
 }
 
-fn text_of(frame: &DataFrame, name: &str) -> Vec<String> {
+fn string_values(frame: &DataFrame, name: &str) -> Vec<String> {
     strings(frame, name)
         .into_iter()
         .map(|value| value.expect("no nulls"))
@@ -236,7 +236,7 @@ fn the_hand_computed_calendar_matches_the_dates_it_stands_for() {
         .and_then(|series| series.cast(&DataType::String))
         .expect("text");
     assert_eq!(
-        moment.str().expect("text").get(0).map(|text| &text[..19]),
+        moment.str().expect("text").get(0).map(|string| &string[..19]),
         Some("2026-03-02 13:30:00")
     );
     let day = Series::new("on".into(), [date(5)])
@@ -528,13 +528,13 @@ fn rows_after_sorting_are_in_key_then_time_order() {
     let rows = rows_through("sort", 100);
     assert_eq!(rows.height(), 7);
     assert_eq!(
-        text_of(&rows, "document_id"),
+        string_values(&rows, "document_id"),
         [
             "A-1001", "A-1001", "A-1001", "A-1001", "A-1002", "A-1002", "A-1002"
         ]
     );
     assert_eq!(
-        text_of(&rows, "step_to"),
+        string_values(&rows, "step_to"),
         [
             "Intake", "Review", "Pending", "Complete", "Intake", "Review", "Complete"
         ]
@@ -575,7 +575,7 @@ fn rows_after_a_left_join_carry_the_other_tables_values_in_order() {
     assert_eq!(integers(&rows, "sla_days"), [1, 1, 2, 3, 1, 1, 3].map(Some));
     // row_days <= sla_days is true for every row but the second key's Review.
     assert_eq!(
-        text_of(&rows, "sla_status"),
+        string_values(&rows, "sla_status"),
         [
             "within", "within", "within", "within", "within", "late", "within"
         ]
@@ -586,7 +586,7 @@ fn rows_after_a_left_join_carry_the_other_tables_values_in_order() {
 fn rows_of_the_nested_condition_follow_its_first_matching_case() {
     let rows = rows_through("flag", 100);
     assert_eq!(
-        text_of(&rows, "flag"),
+        string_values(&rows, "flag"),
         ["holiday", "ok", "over", "over", "holiday", "over", "over"]
     );
 }
@@ -595,7 +595,10 @@ fn rows_of_the_nested_condition_follow_its_first_matching_case() {
 fn rows_stop_at_the_limit() {
     let rows = rows_through("sla_status", 3);
     assert_eq!(rows.height(), 3);
-    assert_eq!(text_of(&rows, "step_to"), ["Intake", "Review", "Pending"]);
+    assert_eq!(
+        string_values(&rows, "step_to"),
+        ["Intake", "Review", "Pending"]
+    );
 }
 
 #[test]
@@ -603,7 +606,7 @@ fn rows_of_the_pivot_collect_there_and_give_one_row_for_each_key() {
     let rows = rows_through("pivot", 100)
         .sort(["document_id"], SortMultipleOptions::default())
         .expect("sorted");
-    assert_eq!(text_of(&rows, "document_id"), ["A-1001", "A-1002"]);
+    assert_eq!(string_values(&rows, "document_id"), ["A-1001", "A-1002"]);
     assert_eq!(integers(&rows, "Intake"), [Some(0), Some(0)]);
     assert_eq!(integers(&rows, "Review"), [Some(1), Some(2)]);
     // A-1002 never reached Pending.

@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use crate::support::{
     FixtureEngine, RequestContext, call, chain, document, field, integer_literal, many, schema,
-    step, text,
+    step, string_literal,
 };
 
 fn columns() -> Schema {
@@ -356,7 +356,7 @@ fn extend_constant_reads_its_count_as_an_unsigned_integer() {
     assert_eq!(counted(integer_literal(2)), None);
     assert_eq!(counted(number(1.5)), None);
     assert_eq!(counted(number(-0.5)), None);
-    assert_eq!(counted(text("2")), None);
+    assert_eq!(counted(string_literal("2")), None);
     // A negative integer, and a float of -1 or below.
     assert_eq!(counted(integer_literal(-1)), rule);
     assert_eq!(counted(number(-1.0)), rule);
@@ -364,9 +364,9 @@ fn extend_constant_reads_its_count_as_an_unsigned_integer() {
     assert_eq!(counted(number(18_446_744_073_709_551_616.0)), rule);
     assert_eq!(counted(number(3.402_823_466_385_288_6e38)), rule);
     // A string that is no integer, and a null.
-    assert_eq!(counted(text("")), rule);
-    assert_eq!(counted(text("-1")), rule);
-    assert_eq!(counted(text("abc")), rule);
+    assert_eq!(counted(string_literal("")), rule);
+    assert_eq!(counted(string_literal("-1")), rule);
+    assert_eq!(counted(string_literal("abc")), rule);
     assert_eq!(counted(typed(json!({ "boolean": null }), "Int64")), rule);
     let null = chain(
         call("polars.lit", json!({ "value": { "boolean": null } })),

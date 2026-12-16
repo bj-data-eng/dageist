@@ -392,7 +392,7 @@ fn a_literal_is_a_number_string_boolean_or_list_and_the_host_parses_each_of_them
         [
             ("integer", true),
             ("float", true),
-            ("text", true),
+            ("string", true),
             ("boolean", true),
             ("list", true)
         ]
@@ -413,7 +413,7 @@ fn a_typed_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_as_
     for text in ["true", "TRUE", "2026-03-10T10:00:00", "10:00:00"] {
         for reading in typed_readings_of(text) {
             assert!(
-                ["integer", "float", "text"].contains(&reading.as_str()) || reading == "unread",
+                ["integer", "float", "string"].contains(&reading.as_str()) || reading == "unread",
                 "{text}: {reading}"
             );
         }
@@ -553,8 +553,8 @@ fn every_reading_the_host_wrote_of_a_typed_string_is_among_the_census_readings()
     }
     // A string parsed as a date is the string of the day with the class Date, and a duration has no
     // class.
-    assert!(pairs.contains(&("text".to_owned(), "Date".to_owned())));
-    assert!(pairs.contains(&("text".to_owned(), "none".to_owned())));
+    assert!(pairs.contains(&("string".to_owned(), "Date".to_owned())));
+    assert!(pairs.contains(&("string".to_owned(), "none".to_owned())));
     // A reading that fails to parse is listed with no literal, for each slot that can refuse a
     // string.
     assert!(readings.iter().any(|reading| reading["literal"].is_null()));

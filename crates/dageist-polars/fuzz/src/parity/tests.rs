@@ -56,7 +56,10 @@ fn unordered_calls() -> [(&'static str, Value); 3] {
 
 fn values(shown: &[&str], more: usize) -> FirstValues {
     FirstValues::new(
-        shown.iter().map(|text| Some((*text).to_owned())).collect(),
+        shown
+            .iter()
+            .map(|string| Some((*string).to_owned()))
+            .collect(),
         more,
     )
 }
@@ -65,7 +68,11 @@ fn preview(rows: &[&[&str]]) -> Preview {
     Preview::new(
         vec![ColumnDescription::new("a".to_owned(), "str".to_owned())],
         rows.iter()
-            .map(|row| row.iter().map(|text| Some((*text).to_owned())).collect())
+            .map(|row| {
+                row.iter()
+                    .map(|string| Some((*string).to_owned()))
+                    .collect()
+            })
             .collect(),
     )
 }
@@ -271,7 +278,12 @@ fn only_the_column_a_free_call_feeds_is_free() {
         let own = |columns: &[&[&str]]| -> Vec<Vec<Option<String>>> {
             columns
                 .iter()
-                .map(|column| column.iter().map(|text| Some((*text).to_owned())).collect())
+                .map(|column| {
+                    column
+                        .iter()
+                        .map(|string| Some((*string).to_owned()))
+                        .collect()
+                })
                 .collect()
         };
         let (expected, found) = (own(expected), own(found));
@@ -364,7 +376,12 @@ fn a_group_by_has_its_rows_whole_so_a_value_does_not_move_to_another_group() {
     let rows = |columns: &[&[&str]]| -> Vec<Vec<Option<String>>> {
         columns
             .iter()
-            .map(|column| column.iter().map(|text| Some((*text).to_owned())).collect())
+            .map(|column| {
+                column
+                    .iter()
+                    .map(|string| Some((*string).to_owned()))
+                    .collect()
+            })
             .collect()
     };
     let compare = |expected: &[&[&str]], found: &[&[&str]]| {
@@ -472,7 +489,10 @@ fn the_values_of_a_sample_given_no_seed_are_left_unchecked_where_they_differ() {
     let freedom = freedom_of_a_sample("Expr.reverse", json!({}));
     assert_eq!(freedom.values, columns(&[("a", true)]));
     let own = |values: &[&str]| -> Vec<Option<String>> {
-        values.iter().map(|text| Some((*text).to_owned())).collect()
+        values
+            .iter()
+            .map(|string| Some((*string).to_owned()))
+            .collect()
     };
     let (expected, found) = (own(&["x", "y"]), own(&["x", "z"]));
     assert_eq!(
@@ -492,7 +512,10 @@ fn the_values_of_a_sample_given_a_seed_are_held_to_their_order() {
     let freedom = freedom_of_a_sample("Expr.rank", json!({ "seed": integer(1) }));
     assert_eq!(freedom.values, columns(&[]));
     let own = |values: &[&str]| -> Vec<Option<String>> {
-        values.iter().map(|text| Some((*text).to_owned())).collect()
+        values
+            .iter()
+            .map(|string| Some((*string).to_owned()))
+            .collect()
     };
     let (expected, found) = (own(&["x", "y"]), own(&["x", "z"]));
     assert_eq!(
@@ -832,7 +855,12 @@ fn the_rows_of_a_sort_keep_the_order_of_its_keys_and_only_the_rows_that_tie_come
     let own = |columns: &[&[&str]]| -> Vec<Vec<Option<String>>> {
         columns
             .iter()
-            .map(|column| column.iter().map(|text| Some((*text).to_owned())).collect())
+            .map(|column| {
+                column
+                    .iter()
+                    .map(|string| Some((*string).to_owned()))
+                    .collect()
+            })
             .collect()
     };
     let compare = |expected: &[&[&str]], found: &[&[&str]], complete: bool| {
@@ -890,8 +918,11 @@ fn a_sort_that_keeps_the_order_it_found_is_held_to_it_and_a_sort_on_an_expressio
 fn rows_a_sort_on_an_expression_gives_in_another_order_are_not_counted_as_a_group_bys() {
     let expression = then(column("k"), [call("Expr.abs", json!({}))]);
     let sorted = freedom_of(&sort_on(expression, None));
-    let own = |texts: &[&str]| -> Vec<Option<String>> {
-        texts.iter().map(|text| Some((*text).to_owned())).collect()
+    let own = |strings: &[&str]| -> Vec<Option<String>> {
+        strings
+            .iter()
+            .map(|string| Some((*string).to_owned()))
+            .collect()
     };
     let (expected, found) = (own(&["1", "2", "3"]), own(&["3", "1", "2"]));
     assert_eq!(

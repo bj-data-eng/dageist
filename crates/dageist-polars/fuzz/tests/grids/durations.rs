@@ -38,7 +38,7 @@ struct Moment {
 /// A string, and what its units add up to where it is a duration of integer amounts of units.
 #[derive(Clone)]
 struct Length {
-    text: String,
+    string: String,
     /// The amounts and the units they are of, where the string is made of them.
     parts: Vec<(u64, &'static str)>,
 }
@@ -129,7 +129,7 @@ const COMPOUNDS: [&[(u64, &str)]; 14] = [
 ];
 
 /// Strings that are no duration, or a duration written with a sign.
-const OTHER_TEXTS: [&str; 15] = [
+const OTHER_STRINGS: [&str; 15] = [
     "", "-", "+", "d", "1", "1x", "1d-1h", "1.5d", "1 d", "1D", "+1ns", "-1ns", "-0d", "+0d", "-1d",
 ];
 
@@ -138,23 +138,23 @@ fn lengths() -> Choices<Length> {
     for unit in UNITS {
         for amount in AMOUNTS {
             made.push(Length {
-                text: format!("{amount}{unit}"),
+                string: format!("{amount}{unit}"),
                 parts: vec![(amount, unit)],
             });
         }
     }
     for parts in COMPOUNDS {
         made.push(Length {
-            text: parts
+            string: parts
                 .iter()
                 .map(|(amount, unit)| format!("{amount}{unit}"))
                 .collect(),
             parts: parts.to_vec(),
         });
     }
-    for text in OTHER_TEXTS {
+    for string in OTHER_STRINGS {
         made.push(Length {
-            text: text.to_owned(),
+            string: string.to_owned(),
             parts: Vec::new(),
         });
     }
@@ -162,9 +162,9 @@ fn lengths() -> Choices<Length> {
         "length",
         made.into_iter().map(|length| {
             let label = if length.overflows() {
-                format!("{} [too large]", length.text)
+                format!("{} [too large]", length.string)
             } else {
-                length.text.clone()
+                length.string.clone()
             };
             (label, length)
         }),
@@ -245,7 +245,7 @@ enum Polars {
     Panics(String),
 }
 
-fn polars_says(using: DurationUse, dtype: &DataType, text: &str) -> Polars {
+fn polars_says(using: DurationUse, dtype: &DataType, string: &str) -> Polars {
     let asked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let moments = Series::new("t".into(), [Some(1_i64), None, Some(3)])
             .cast(dtype)
@@ -253,9 +253,9 @@ fn polars_says(using: DurationUse, dtype: &DataType, text: &str) -> Polars {
         let frame = DataFrame::new(3, vec![moments.into()]).map_err(|error| error.to_string())?;
         let moment = col("t");
         let asked = match using {
-            DurationUse::Offset => moment.dt().offset_by(lit(text)),
-            DurationUse::Cut => moment.dt().truncate(lit(text)),
-            DurationUse::Round => moment.dt().round(lit(text)),
+            DurationUse::Offset => moment.dt().offset_by(lit(string)),
+            DurationUse::Cut => moment.dt().truncate(lit(string)),
+            DurationUse::Round => moment.dt().round(lit(string)),
             DurationUse::Window | DurationUse::HalfLife => {
                 unreachable!("the methods of a key are left out of this grid")
             }
@@ -348,7 +348,7 @@ fn judge(point: &Point) -> Judged<Verdict> {
     let (_, using) = point.method.expect("a method");
     let moment = point.moment.as_ref().expect("a moment");
     let length = point.length.as_ref().expect("a length");
-    let engine = check_duration(&length.text, using, &moment.dtype);
+    let engine = check_duration(&length.string, using, &moment.dtype);
     let said = |kind, words: String| Judged::new(Verdict(kind, words));
     if length.overflows() {
         return match engine {
@@ -359,7 +359,7 @@ fn judge(point: &Point) -> Judged<Verdict> {
             ),
         };
     }
-    let polars = polars_says(using, &moment.dtype, &length.text);
+    let polars = polars_says(using, &moment.dtype, &length.string);
     let verdict = match (&engine, &polars) {
         (Ok(()), Polars::Runs) => Verdict(Kind::Agreed, String::new()),
         (Err(error), Polars::Refuses(reason)) if error.reason() == reason => {
@@ -376,7 +376,7 @@ fn judge(point: &Point) -> Judged<Verdict> {
             // receiver is the one thing that does, so that the words are the ones of that refusal.
             let expected = format!(
                 "interval {} is too small for time unit {} and was rounded down to zero",
-                length.text,
+                length.string,
                 unit_word(&moment.dtype)
             );
             if error.reason() == expected {

@@ -164,7 +164,7 @@ describe('the rows that offer what was typed as the engine parsed it', () => {
     const rows = rowsOf('True', typedBooleanFixture);
     expect(rows.map((row) => [row.id, row.label, row.look, row.note])).toEqual([
       ['boolean', 'True', 'plain', 'Boolean'],
-      ['text', 'True', 'quoted', 'String'],
+      ['string', 'True', 'quoted', 'String'],
     ]);
   });
 
@@ -172,7 +172,7 @@ describe('the rows that offer what was typed as the engine parsed it', () => {
     const rows = rowsOf('[1, 2]', typedListFixture);
     expect(rows.map((row) => [row.id, row.label, row.look, row.note])).toEqual([
       ['list', '[1, 2]', 'plain', 'List(Int64)'],
-      ['text', '[1, 2]', 'quoted', 'String'],
+      ['string', '[1, 2]', 'quoted', 'String'],
     ]);
     expect(rows[0]?.reason).toBeNull();
     expect(rows[1]?.reason).toContain('is_in');
@@ -190,7 +190,7 @@ describe('the rows that offer what was typed as the engine parsed it', () => {
         picked.push(literal.shown);
       },
     );
-    expect(rows.map((row) => row.id)).toEqual(['unread', 'text']);
+    expect(rows.map((row) => row.id)).toEqual(['unread', 'string']);
     expect(rows[0]?.reason).toContain('unexpected value while building Series');
     rows[0]?.onPick();
     expect(picked).toEqual([]);

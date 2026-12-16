@@ -138,8 +138,8 @@ fn a_pattern_is_written_and_read_as_a_type_of_its_own_and_one_that_is_no_regular
     // A pattern is no string: an argument of the one type is refused where the other is taken.
     let as_a_string = step(r#"{"string":"a"}"#);
     assert!(Document::read(&as_a_string, TimeZonePolicy::Validate).is_err());
-    let not_text = step(r#"{"pattern":1}"#);
-    assert!(Document::read(&not_text, TimeZonePolicy::Validate).is_err());
+    let not_a_string = step(r#"{"pattern":1}"#);
+    assert!(Document::read(&not_a_string, TimeZonePolicy::Validate).is_err());
 }
 
 #[test]

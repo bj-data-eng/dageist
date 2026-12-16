@@ -7,14 +7,14 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{choice, dtype_of, expression_arg, floats, integers, method, none, run, text};
+use super::build::{choice, dtype_of, expression_arg, floats, integers, method, none, run, string};
 
 /// The frame `frame` selected through `expression`, as the column `out`.
 fn selected(frame: &DataFrame, expression: Expr) -> DataFrame {
     run(frame.clone().lazy().select([expression.alias("out")]))
 }
 
-fn texts(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<String>> {
+fn strings(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<String>> {
     let expression = method(id, col("t"), arguments).expect("the method builds");
     selected(frame, expression)
         .column("out")
@@ -96,12 +96,12 @@ fn encode_writes_the_bytes_of_a_string_in_hexadecimal_or_in_base64() {
     let frame = df!("t" => ["hello", "", "\u{e9}", "a"]).unwrap();
     let hex = given("encoding", choice("hex"));
     assert_eq!(
-        texts(&frame, "Expr.str.encode", &hex),
+        strings(&frame, "Expr.str.encode", &hex),
         some(&["68656c6c6f", "", "c3a9", "61"])
     );
     let base64 = given("encoding", choice("base64"));
     assert_eq!(
-        texts(&frame, "Expr.str.encode", &base64),
+        strings(&frame, "Expr.str.encode", &base64),
         some(&["aGVsbG8=", "", "w6k=", "YQ=="])
     );
     let missing = method("Expr.str.encode", col("t"), &none());
@@ -121,13 +121,13 @@ fn normalize_writes_a_string_in_the_form_it_is_given() {
     let composed = "\u{e9}";
     let decomposed = "e\u{301}";
     let frame = df!("t" => [ligature, composed, decomposed]).unwrap();
-    let in_form = |word: &str| texts(&frame, "Expr.str.normalize", &given("form", choice(word)));
+    let in_form = |word: &str| strings(&frame, "Expr.str.normalize", &given("form", choice(word)));
     assert_eq!(in_form("NFC"), some(&[ligature, composed, composed]));
     assert_eq!(in_form("NFD"), some(&[ligature, decomposed, decomposed]));
     assert_eq!(in_form("NFKC"), some(&["fi", composed, composed]));
     assert_eq!(in_form("NFKD"), some(&["fi", decomposed, decomposed]));
     assert_eq!(
-        texts(&frame, "Expr.str.normalize", &none()),
+        strings(&frame, "Expr.str.normalize", &none()),
         some(&[ligature, composed, composed]),
         "the form of no word is NFC"
     );
@@ -137,7 +137,7 @@ fn normalize_writes_a_string_in_the_form_it_is_given() {
 fn from_code_point_writes_the_character_of_each_code_point() {
     let frame = df!("t" => [97_i64, 98, 233, 128_512]).unwrap();
     assert_eq!(
-        texts(&frame, "Expr.str.from_code_point", &none()),
+        strings(&frame, "Expr.str.from_code_point", &none()),
         some(&["a", "b", "\u{e9}", "\u{1f600}"])
     );
 }
@@ -154,10 +154,10 @@ fn json_path_match_reads_the_value_at_a_path_and_gives_null_where_there_is_none(
     )
     .unwrap();
     let at = |path: &str| {
-        texts(
+        strings(
             &frame,
             "Expr.str.json_path_match",
-            &given("json_path", text(path)),
+            &given("json_path", string(path)),
         )
     };
     assert_eq!(

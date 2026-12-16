@@ -170,15 +170,17 @@ fn queries() -> [WireQuery; 8] {
             .unwrap(),
         },
         WireQuery::ReadDate {
-            text: "13 Mar 2026".into(),
+            date: "13 Mar 2026".into(),
         },
-        WireQuery::CheckPattern { text: "[".into() },
-        WireQuery::CheckJsonPath { text: "$.".into() },
+        WireQuery::CheckPattern {
+            pattern: "[".into(),
+        },
+        WireQuery::CheckJsonPath { path: "$.".into() },
         WireQuery::PatternGroups {
-            text: "(?<later>a)(?<first>b)".into(),
+            pattern: "(?<later>a)(?<first>b)".into(),
         },
         WireQuery::CheckDuration {
-            text: "3h".into(),
+            duration: "3h".into(),
             using: DurationUse::Cut.into(),
             on: WireMomentDtype::from(&MomentDtype::Datetime(
                 TimeUnit::Milliseconds,
@@ -283,7 +285,9 @@ fn deadline_answers_retain_the_original_query_role_and_engine_failure() {
     for query in queries() {
         query.deadline_answer().validate_for(&query).unwrap();
     }
-    let query = WireQuery::CheckPattern { text: "[".into() };
+    let query = WireQuery::CheckPattern {
+        pattern: "[".into(),
+    };
     let WireQueryAnswer::CheckPattern(result) = query.deadline_answer() else {
         panic!("a pattern answer");
     };

@@ -66,9 +66,9 @@ pub fn float_literal(number: f64) -> Value {
 
 /// The expression argument `polars.lit("text")`.
 #[must_use]
-pub fn text(text: &str) -> Value {
+pub fn string_literal(string: &str) -> Value {
     chain(
-        call("polars.lit", json!({ "value": { "string": text } })),
+        call("polars.lit", json!({ "value": { "string": string } })),
         Vec::new(),
     )
 }
@@ -93,8 +93,8 @@ pub fn float(number: f64) -> Value {
 
 /// The argument that is the string `text`, given to a parameter that takes no expression.
 #[must_use]
-pub fn string(text: &str) -> Value {
-    json!({ "string": text })
+pub fn string(string: &str) -> Value {
+    json!({ "string": string })
 }
 
 /// The argument that is one word of a choice.
@@ -229,7 +229,7 @@ pub fn numbers_written(value: &Value) -> Vec<f64> {
     fn numbers(value: &Value, found: &mut Vec<f64>) {
         match value {
             Value::Number(number) => found.extend(number.as_f64()),
-            Value::String(text) => found.extend(text.trim().parse::<f64>().ok()),
+            Value::String(string) => found.extend(string.trim().parse::<f64>().ok()),
             Value::Array(items) => items.iter().for_each(|item| numbers(item, found)),
             Value::Object(map) => map.values().for_each(|item| numbers(item, found)),
             _ => {}

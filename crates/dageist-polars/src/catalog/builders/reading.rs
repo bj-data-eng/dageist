@@ -243,7 +243,7 @@ pub(in crate::catalog) fn index(
 pub(super) fn pattern_with_literal(arguments: &Arguments) -> Result<(Expr, bool), BuildError> {
     let literal = arguments.boolean("literal", false)?;
     let means = if literal {
-        PatternMeans::PlainText
+        PatternMeans::Literal
     } else {
         PatternMeans::RegularExpression
     };
@@ -259,8 +259,8 @@ pub(super) fn one_character(
 ) -> Result<char, BuildError> {
     match arguments.get(parameter) {
         None => Ok(default),
-        Some(Argument::String(text)) => {
-            let mut characters = text.chars();
+        Some(Argument::String(string)) => {
+            let mut characters = string.chars();
             match (characters.next(), characters.next()) {
                 (Some(character), None) => Ok(character),
                 _ => Err(BuildError::OutOfRange {

@@ -33,7 +33,7 @@ use dageist_polars::catalog::{Argument, Arguments};
 use super::build::{
     boolean, builder_for, column, condition_with, element, entry, expression, expressions,
     function, grouped, integer, method, null_of, number_of, one_of, patterns, required_choices,
-    required_values, step, text_list,
+    required_values, step, string_list,
 };
 use super::probe::{Plan, measure, outcome};
 use super::sample::Frames;
@@ -281,7 +281,7 @@ fn argument_expression(
         // The list of strings is a literal, which is how a document gives one list for the whole
         // column: the first value of a column of lists is a calculation of the rows, which no
         // join's key or window's partition may be.
-        text_list(&["a", "b"])
+        string_list(&["a", "b"])
     } else if matches!(
         (entry, parameter),
         ("polars.repeat", "value")
@@ -552,11 +552,11 @@ fn companions(
         // What a string matching many patterns is given beside the one that is tested: a list of
         // two strings, as many as the first list of the sample's lists of strings holds, which
         // Polars meets with the other, or one string for each.
-        ("Expr.str.replace_many", Some("patterns")) => text_list(&["1", "2"])
+        ("Expr.str.replace_many", Some("patterns")) => string_list(&["1", "2"])
             .ok()
             .map(|held| vec![("replace_with", expression(held))])
             .unwrap_or_default(),
-        ("Expr.str.replace_many", Some("replace_with")) => text_list(&["a", "b"])
+        ("Expr.str.replace_many", Some("replace_with")) => string_list(&["a", "b"])
             .ok()
             .map(|held| vec![("patterns", expression(held))])
             .unwrap_or_default(),

@@ -189,7 +189,7 @@ function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind 
           case 'float':
             return 'typedFloat';
           case 'string':
-            return 'typedText';
+            return 'typedString';
           case 'boolean':
             return 'typedBoolean';
           case 'many':
@@ -666,8 +666,8 @@ function startWord(start: StartView, inputs: readonly InputView[]): string {
         const kind = start.call.arguments[0]?.value.kind;
         if (kind === 'integer') return 'typed integer';
         if (kind === 'float') return 'typed float';
-        if (kind === 'string') return 'typed text';
-        if (kind === 'boolean') return 'typed flag';
+        if (kind === 'string') return 'typed string';
+        if (kind === 'boolean') return 'typed boolean';
         if (kind === 'many') return 'typed list';
       }
       return `function ${start.call.entry}`;

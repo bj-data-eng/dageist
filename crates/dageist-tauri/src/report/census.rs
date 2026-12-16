@@ -348,7 +348,7 @@ const fn typed_word(value: &Held) -> Option<&'static str> {
     match value {
         Held::Integer(_) => Some("integer"),
         Held::Float(_) => Some("float"),
-        Held::String(_) => Some("text"),
+        Held::String(_) => Some("string"),
         Held::Boolean(_) => Some("boolean"),
         Held::Many(_) => Some("list"),
         Held::Expression(_)
@@ -393,7 +393,7 @@ const fn literal_word(literal: &Literal) -> &'static str {
     match literal {
         Literal::Integer(_) => "integer",
         Literal::Float(_) => "float",
-        Literal::String(_) => "text",
+        Literal::String(_) => "string",
         Literal::Boolean(_) => "boolean",
         Literal::List(_) => "list",
     }
@@ -419,7 +419,7 @@ fn typed_class(
     match value {
         Held::Integer(integer) => Literal::Integer(*integer).class(questions),
         Held::Float(number) => Literal::Float(*number).class(questions),
-        Held::String(text) => Literal::String(text.clone()).class(questions),
+        Held::String(string) => Literal::String(string.clone()).class(questions),
         Held::Boolean(_) => Ok(Some(Representative::Boolean)),
         // A list literal is one value of the dtype of a list that Python's constructor of a
         // series gives its elements, which the walk reads as they are typed: an integer in a
@@ -430,7 +430,7 @@ fn typed_class(
                 .map(|item| match item {
                     Held::Integer(_) => Some(ListElement::Integer),
                     Held::Float(_) => Some(ListElement::Float),
-                    Held::String(_) => Some(ListElement::Text),
+                    Held::String(_) => Some(ListElement::String),
                     Held::Boolean(Some(_)) => Some(ListElement::Boolean),
                     Held::Boolean(None) => Some(ListElement::Null),
                     _ => None,
@@ -767,7 +767,7 @@ fn defaults() -> Vec<DefaultView> {
         Boolean => [DefaultView::Boolean { value: false }],
         Integer => [DefaultView::Integer { value: 0 }],
         Float => [DefaultView::Float { value: 0.0 }],
-        Text => [DefaultView::Text { value: String::new() }],
+        String => [DefaultView::String { value: String::new() }],
         Empty => [DefaultView::Empty],
         Other => [DefaultView::Other],
     )
@@ -780,7 +780,7 @@ fn settings() -> Vec<Setting> {
         Boolean => [Setting::Boolean(true)],
         Integer => [Setting::Integer(1)],
         Float => [Setting::Float(1.5)],
-        Text => [Setting::Text(String::new())],
+        String => [Setting::String(String::new())],
         Word => [Setting::Word(String::new())],
         Field => [Setting::Field(String::new())],
         Element => [Setting::Element("first")],

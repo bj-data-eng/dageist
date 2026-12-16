@@ -175,7 +175,7 @@ macro_rules! use_polars_questions {
                 context: &RequestContext,
                 text: &str,
             ) -> Result<String, QueryError<DateReadError>> {
-                match self.question(context, || Ok(WireQuery::ReadDate { text: text.into() }))? {
+                match self.question(context, || Ok(WireQuery::ReadDate { date: text.into() }))? {
                     Answer::ReadDate(outcome) => outcome,
                     _ => Err(wrong_answer()),
                 }
@@ -187,7 +187,9 @@ macro_rules! use_polars_questions {
                 text: &str,
             ) -> Result<(), QueryError<PatternError>> {
                 match self.question(context, || {
-                    Ok(WireQuery::CheckPattern { text: text.into() })
+                    Ok(WireQuery::CheckPattern {
+                        pattern: text.into(),
+                    })
                 })? {
                     Answer::CheckPattern(outcome) => outcome,
                     _ => Err(wrong_answer()),
@@ -200,7 +202,7 @@ macro_rules! use_polars_questions {
                 text: &str,
             ) -> Result<(), QueryError<PatternError>> {
                 match self.question(context, || {
-                    Ok(WireQuery::CheckJsonPath { text: text.into() })
+                    Ok(WireQuery::CheckJsonPath { path: text.into() })
                 })? {
                     Answer::CheckJsonPath(outcome) => outcome,
                     _ => Err(wrong_answer()),
@@ -213,7 +215,9 @@ macro_rules! use_polars_questions {
                 text: &str,
             ) -> Result<Vec<String>, QueryError<PatternError>> {
                 match self.question(context, || {
-                    Ok(WireQuery::PatternGroups { text: text.into() })
+                    Ok(WireQuery::PatternGroups {
+                        pattern: text.into(),
+                    })
                 })? {
                     Answer::PatternGroups(outcome) => outcome,
                     _ => Err(wrong_answer()),
@@ -229,7 +233,7 @@ macro_rules! use_polars_questions {
             ) -> Result<(), QueryError<DurationError>> {
                 match self.question(context, || {
                     Ok(WireQuery::CheckDuration {
-                        text: text.into(),
+                        duration: text.into(),
                         using: using.into(),
                         on: on.into(),
                     })
@@ -264,6 +268,6 @@ use_polars_questions!(HostedTurn<'_>);
 #[cfg(test)]
 pub(crate) fn any_question() -> WireOperation {
     WireOperation::Ask(WireQuery::ReadDate {
-        text: String::new(),
+        date: String::new(),
     })
 }

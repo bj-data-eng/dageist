@@ -681,7 +681,7 @@ impl<'a> Asking<'a> {
             Value::Field(name) => Argument::Field(name.clone()),
             Value::Integer(number) => Argument::Integer(*number),
             Value::Float(number) => Argument::Float(*number),
-            Value::String(text) => Argument::String(text.clone()),
+            Value::String(string) => Argument::String(string.clone()),
             Value::Boolean(boolean) => Argument::Boolean(*boolean),
             Value::Choice(word) => Argument::Choice(word.clone()),
             Value::Dtype(dtype) => Argument::Dtype(
@@ -986,7 +986,7 @@ fn probe_of(table: LazyFrame) -> Option<LazyFrame> {
 
 /// The string `expression` holds when it is a string literal alone: a literal with no dtype and no
 /// methods after it.
-fn typed_text(expression: &Expression) -> Option<&String> {
+fn string_literal(expression: &Expression) -> Option<&String> {
     if !expression.links().is_empty() {
         return None;
     }
@@ -997,7 +997,7 @@ fn typed_text(expression: &Expression) -> Option<&String> {
         return None;
     }
     match call.argument("value")? {
-        Value::String(text) => Some(text),
+        Value::String(string) => Some(string),
         _ => None,
     }
 }
@@ -1014,7 +1014,7 @@ fn patterns_of(call: &Call) -> Vec<(&'static str, &str)> {
         .filter_map(|parameter| {
             let text = match (call.argument(parameter.name())?, parameter.kind()) {
                 (Value::Pattern(text), Kind::Pattern) => text,
-                (Value::Expression(expression), Kind::Expression(_)) => typed_text(expression)?,
+                (Value::Expression(expression), Kind::Expression(_)) => string_literal(expression)?,
                 _ => return None,
             };
             let plain =
@@ -1047,9 +1047,11 @@ fn durations_of(call: &Call) -> Vec<(&'static str, &str, DurationUse)> {
         .filter_map(|parameter| {
             let using = parameter.duration_string()?;
             match call.argument(parameter.name())? {
-                Value::Expression(expression) => {
-                    Some((parameter.name(), typed_text(expression)?.as_str(), using))
-                }
+                Value::Expression(expression) => Some((
+                    parameter.name(),
+                    string_literal(expression)?.as_str(),
+                    using,
+                )),
                 Value::Duration(text) => Some((parameter.name(), text.as_str(), using)),
                 _ => None,
             }

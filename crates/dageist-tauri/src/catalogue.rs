@@ -122,7 +122,7 @@ pub(crate) enum DefaultView {
     Float {
         value: f64,
     },
-    Text {
+    String {
         value: String,
     },
     /// An empty `*` or `**` parameter.
@@ -152,7 +152,7 @@ pub(crate) enum SettingView {
         shown: String,
     },
     /// A value given as a string: a string, a duration or a path.
-    Text {
+    String {
         value: String,
         shown: String,
     },
@@ -202,7 +202,7 @@ pub(crate) fn setting_view(setting: &Setting) -> SettingView {
             value: *value,
             shown: Literal::Float(*value).shown(),
         },
-        Setting::Text(value) => SettingView::Text {
+        Setting::String(value) => SettingView::String {
             value: value.clone(),
             shown: Literal::String(value.clone()).shown(),
         },
@@ -392,7 +392,7 @@ fn default_view(default: ParameterDefault) -> DefaultView {
         DefaultValue::Boolean(value) => DefaultView::Boolean { value },
         DefaultValue::Integer(value) => DefaultView::Integer { value },
         DefaultValue::Float(value) => DefaultView::Float { value },
-        DefaultValue::Text(value) => DefaultView::Text { value },
+        DefaultValue::String(value) => DefaultView::String { value },
         DefaultValue::Empty => DefaultView::Empty,
         DefaultValue::Other => DefaultView::Other,
     }
@@ -727,7 +727,7 @@ mod tests {
                 "hint": "join strategy",
                 "kind": { "kind": "choice", "words": words },
                 "shape": { "shape": "one" },
-                "default": { "kind": "text", "value": "inner" },
+                "default": { "kind": "string", "value": "inner" },
                 "defaultSetting": { "kind": "word", "value": "inner" },
                 "position": null,
                 "offered": true
@@ -847,7 +847,7 @@ mod tests {
             (
                 "LazyFrame.pivot",
                 "separator",
-                json!({ "kind": "text", "value": "_" }),
+                json!({ "kind": "string", "value": "_" }),
             ),
         ];
         for (id, name, read) in cases {
@@ -863,7 +863,7 @@ mod tests {
             ("7", json!({ "kind": "integer", "value": 7 })),
             ("-2", json!({ "kind": "integer", "value": -2 })),
             ("0.5", json!({ "kind": "float", "value": 0.5 })),
-            ("'x'", json!({ "kind": "text", "value": "x" })),
+            ("'x'", json!({ "kind": "string", "value": "x" })),
             ("DEFAULT_QUERY_OPT_FLAGS", json!({ "kind": "other" })),
         ];
         for (python, read) in cases {
@@ -1029,7 +1029,7 @@ mod tests {
         );
         assert_eq!(
             setting("LazyFrame.join", "suffix", "defaultSetting"),
-            json!({ "kind": "text", "value": "_right", "shown": "_right" })
+            json!({ "kind": "string", "value": "_right", "shown": "_right" })
         );
         assert_eq!(
             setting("LazyFrame.sort", "descending", "defaultSetting"),
@@ -1075,7 +1075,7 @@ mod tests {
                 "aggregate",
                 "temporal",
                 "structs",
-                "text",
+                "strings",
                 "pieces",
                 "search",
                 "window",

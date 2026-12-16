@@ -275,12 +275,12 @@ fn a_negative_seed_and_one_that_is_no_integer_are_refused() {
             matches!(below, Err(BuildError::OutOfRange { .. })),
             "{entry}"
         );
-        let text = method(
+        let built = method(
             entry,
             col("a"),
             &with(Arguments::new(), "seed", Argument::Choice("one".to_owned())),
         );
-        assert!(text.is_err(), "{entry}");
+        assert!(built.is_err(), "{entry}");
     }
 }
 

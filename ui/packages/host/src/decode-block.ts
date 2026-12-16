@@ -33,7 +33,7 @@ const HEADER = fieldPath(ROOT, 'header');
 /** The path of the Arrow stream in the frame. */
 const ARROW = fieldPath(ROOT, 'arrow');
 /** The Arrow types that hold strings. */
-const TEXT_TYPES: readonly number[] = [Type.Utf8, Type.LargeUtf8, Type.Utf8View];
+const STRING_TYPES: readonly number[] = [Type.Utf8, Type.LargeUtf8, Type.Utf8View];
 
 /** What the header of a frame holds. */
 interface Header {
@@ -95,7 +95,7 @@ function parseTable(bytes: Uint8Array, names: readonly string[]): Table {
         `is the column ${JSON.stringify(field.name)}, not ${JSON.stringify(names[index])} as asked for`,
       );
     }
-    if (!TEXT_TYPES.includes(field.type.typeId)) {
+    if (!STRING_TYPES.includes(field.type.typeId)) {
       throw new DecodeError(
         place,
         `must be a string column, not of the Arrow type with the id ${String(field.type.typeId)}`,

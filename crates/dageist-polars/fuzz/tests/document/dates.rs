@@ -3,7 +3,7 @@
 //! 2026: the expected cells are worked out by hand from them, and the reasons are Polars' own.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field_then, named, step, text,
+    RequestContext, call, chain, document, engine_context, field_then, named, step, string_literal,
     working_rows,
 };
 use dageist_catalog::allowed::Representative;
@@ -63,7 +63,7 @@ fn cells(written: &str) -> Vec<Option<String>> {
 fn datetimes_are_truncated_to_the_start_of_their_day_and_rounded_to_the_nearest_hour() {
     let day = selecting(moments_then(
         "Expr.dt.truncate",
-        json!({ "every": text("1d") }),
+        json!({ "every": string_literal("1d") }),
     ));
     let report = report_of(&day);
     assert!(
@@ -89,7 +89,7 @@ fn datetimes_are_truncated_to_the_start_of_their_day_and_rounded_to_the_nearest_
 
     let hour = selecting(moments_then(
         "Expr.dt.round",
-        json!({ "every": text("1h") }),
+        json!({ "every": string_literal("1h") }),
     ));
     // 13:30 rounds up, 07:50 up, 10:00 stays, 09:15 down, 17:20 down, 11:05 down, 16:40 up.
     let hours = [
@@ -112,7 +112,7 @@ fn a_duration_literal_that_is_no_duration_is_refused_at_its_method_with_polars_w
         ("Expr.dt.round", "every"),
         ("Expr.dt.offset_by", "by"),
     ] {
-        let written = selecting(moments_then(id, json!({ parameter: text("1x") })));
+        let written = selecting(moments_then(id, json!({ parameter: string_literal("1x") })));
         let report = report_of(&written);
         let step = &report.steps()[0];
         let Outcome::Refused(refusal) = step.outcome() else {
@@ -170,7 +170,7 @@ fn a_duration_that_is_a_column_is_polars_to_refuse_at_execution() {
 fn a_truncated_datetime_is_a_datetime_and_the_walk_says_so() {
     let written = selecting(moments_then(
         "Expr.dt.truncate",
-        json!({ "every": text("1mo") }),
+        json!({ "every": string_literal("1mo") }),
     ));
     let report = report_of(&written);
     // The expression of the step is the column and `dt.truncate`, and the duration is one of its
@@ -470,7 +470,7 @@ fn the_time_unit_of_a_datetime_is_the_one_the_walk_says_it_gives_and_asks_polars
     // round to where the `Datetime` is in microseconds.
     let in_ns = selecting(moments_then_all(vec![
         in_unit("ns"),
-        call("Expr.dt.round", json!({ "every": text("1ns") })),
+        call("Expr.dt.round", json!({ "every": string_literal("1ns") })),
     ]));
     let report = report_of(&in_ns);
     assert_eq!(report.steps()[0].walk().refusal(), None);
@@ -488,13 +488,13 @@ fn the_time_unit_of_a_datetime_is_the_one_the_walk_says_it_gives_and_asks_polars
     assert_eq!(last_result_name(&report_of(&zoned)), "Datetime(ns, UTC)");
     let cut = selecting(moments_then_all(vec![
         in_unit("ms"),
-        call("Expr.dt.truncate", json!({ "every": text("1d") })),
+        call("Expr.dt.truncate", json!({ "every": string_literal("1d") })),
     ]));
     assert_eq!(last_result_name(&report_of(&cut)), "Datetime(ms)");
     // The same duration on a `Datetime` in microseconds is one Polars cannot use.
     let in_us = selecting(moments_then_all(vec![call(
         "Expr.dt.round",
-        json!({ "every": text("1ns") }),
+        json!({ "every": string_literal("1ns") }),
     )]));
     let report = report_of(&in_us);
     let walked = report.steps()[0]

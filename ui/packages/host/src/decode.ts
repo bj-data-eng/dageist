@@ -126,12 +126,12 @@ export function readNullable<T>(each: Decode<T>): Decode<T | null> {
 /** Reads one of `words`. */
 export function readWord<W extends string>(words: readonly W[]): Decode<W> {
   return (value, path) => {
-    const text = readString(value, path);
-    const found = words.find((word) => word === text);
+    const string = readString(value, path);
+    const found = words.find((word) => word === string);
     if (found === undefined) {
       throw new DecodeError(
         path,
-        `must be one of ${words.map((word) => JSON.stringify(word)).join(', ')}, not ${JSON.stringify(text)}`,
+        `must be one of ${words.map((word) => JSON.stringify(word)).join(', ')}, not ${JSON.stringify(string)}`,
       );
     }
     return found;

@@ -715,8 +715,8 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
     // interval is, and refuses a zero or negative interval only where it is not. The editor is
     // strict where the data decide, so it refuses the interval whatever the bounds are.
     let backwards = |first: &str, last: &str| vec![("start", date(first)), ("end", date(last))];
-    let with = |mut arguments: Vec<(&'static str, Value)>, interval_text: &str| {
-        arguments.push(("interval", interval(interval_text)));
+    let with = |mut arguments: Vec<(&'static str, Value)>, interval_string: &str| {
+        arguments.push(("interval", interval(interval_string)));
         arguments
     };
     let cases = [

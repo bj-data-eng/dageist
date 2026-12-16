@@ -24,7 +24,7 @@ fn integer_values(frame: &DataFrame, expression: Expr) -> Vec<Option<i64>> {
         .collect()
 }
 
-fn text(frame: &DataFrame, expression: Expr) -> Vec<Option<String>> {
+fn string_values(frame: &DataFrame, expression: Expr) -> Vec<Option<String>> {
     selected(frame, expression)
         .column("out")
         .expect("a column")
@@ -90,9 +90,9 @@ fn min_by_and_max_by_give_the_value_where_the_key_is_lowest_and_highest() {
     let highest = method("Expr.max_by", col("x"), &by).unwrap();
     assert_eq!(integer_values(&frame, highest), [Some(40)]);
     let named = method("Expr.min_by", col("s"), &by).unwrap();
-    assert_eq!(text(&frame, named), [Some("b".to_owned())]);
+    assert_eq!(string_values(&frame, named), [Some("b".to_owned())]);
     let named = method("Expr.max_by", col("s"), &by).unwrap();
-    assert_eq!(text(&frame, named), [Some("d".to_owned())]);
+    assert_eq!(string_values(&frame, named), [Some("d".to_owned())]);
     let missing = method("Expr.min_by", col("x"), &none());
     assert!(matches!(
         missing,
@@ -153,7 +153,7 @@ fn top_k_by_and_bottom_k_by_give_the_values_of_the_highest_and_lowest_keys() {
         "five is the default count"
     );
     let named = method("Expr.top_k_by", col("s"), &two(None)).unwrap();
-    let mut named = text(&frame, named);
+    let mut named = string_values(&frame, named);
     named.sort();
     assert_eq!(named, [Some("a".to_owned()), Some("d".to_owned())]);
 }

@@ -645,7 +645,7 @@ fn is_asked(written: &Written) -> bool {
     match written {
         Written::Integer(number) => (*number as f64).abs() <= MOST_COUNT,
         Written::Float(number) => number.abs() <= MOST_COUNT,
-        Written::Text(text) => text.trim().parse::<f64>().map_or(true, |number| {
+        Written::String(string) => string.trim().parse::<f64>().map_or(true, |number| {
             !number.is_finite() || number.abs() <= MOST_COUNT
         }),
         Written::Boolean(_) | Written::Null => true,
@@ -663,7 +663,7 @@ fn count_operands() -> Choices<Operand> {
     for (label, written) in super::value_methods::integers()
         .iter()
         .chain(literals::of_run(literals::edge_floats(), 8).iter())
-        .chain(literals::of_run(literals::edge_texts(), 4).iter())
+        .chain(literals::of_run(literals::edge_strings(), 4).iter())
         .chain(literals::booleans_and_null().iter())
     {
         if !is_asked(written) {

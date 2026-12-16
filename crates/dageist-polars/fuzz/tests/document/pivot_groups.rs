@@ -32,7 +32,7 @@ use serde_json::{Value, json};
 enum Cell {
     Integer(i64),
     Float(f64),
-    Text(String),
+    String(String),
     Missing,
 }
 
@@ -119,7 +119,7 @@ fn cells_of(rows: &DataFrame) -> Vec<Vec<Cell>> {
                     AnyValue::Int64(integer) => Cell::Integer(integer),
                     AnyValue::UInt32(integer) => Cell::Integer(i64::from(integer)),
                     AnyValue::Float64(float) => Cell::Float(float),
-                    AnyValue::String(text) => Cell::Text(text.to_owned()),
+                    AnyValue::String(string) => Cell::String(string.to_owned()),
                     AnyValue::Null => Cell::Missing,
                     other => panic!("a cell of a kind no expectation names: {other:?}"),
                 })
@@ -259,8 +259,16 @@ fn the_largest_string_of_the_group_sorted_in_a_pivot_is_the_string_of_each_group
     assert_eq!(
         ran(&text, &working("s")),
         Ok(vec![
-            vec![Cell::Integer(1), Cell::Text("t".to_owned()), Cell::Missing],
-            vec![Cell::Integer(2), Cell::Missing, Cell::Text("u".to_owned())],
+            vec![
+                Cell::Integer(1),
+                Cell::String("t".to_owned()),
+                Cell::Missing
+            ],
+            vec![
+                Cell::Integer(2),
+                Cell::Missing,
+                Cell::String("u".to_owned())
+            ],
         ])
     );
 }

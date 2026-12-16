@@ -35,7 +35,7 @@ pub(crate) fn serve_panic_fixture(
         let ControlBody::Request(request) = control.into_body() else {
             panic!("expected a question");
         };
-        let WireOperation::Ask(WireQuery::ReadDate { text }) = request.operation else {
+        let WireOperation::Ask(WireQuery::ReadDate { date: text }) = request.operation else {
             panic!("expected a question");
         };
         let mut lines = OpenOptions::new()

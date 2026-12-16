@@ -1533,7 +1533,7 @@ framework, and what an axis leaves out it names, with why:
 | What varies | Where it comes from |
 | --- | --- |
 | The column a step runs on | `World::get().classes(name)` (one column of each class) or `columns(name)` (with the dtypes no class stands for); a cell's table is `World::of(&[labels])` |
-| A literal | `literals::every_value()` (or `edge_integers`, `edge_floats`, `edge_texts`) and `literals::dtype_words()`; `literals::one_of(class)` and `null_of(class)` for one of a class |
+| A literal | `literals::every_value()` (or `edge_integers`, `edge_floats`, `edge_strings`) and `literals::dtype_words()`; `literals::one_of(class)` and `null_of(class)` for one of a class |
 | A method, a parameter, a call | `axes::entries`, `expression_parameters`, `literal_parameters` (by role), `aggregates`, `not_aggregating`, `calls_that_do` (by what the tables say a call does), `calls_on`; `axes::call_of`, `filler` and `method_given` build them |
 | The context of an expression | `places::places(name)` or `step_places(name)`, and `places::at(context, expression, table)` |
 | The options of a call | `axes::settings(entry, column)` |

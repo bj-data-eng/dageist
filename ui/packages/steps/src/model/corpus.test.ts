@@ -348,7 +348,7 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
     expect(run.failures).toHaveLength(1);
     expect(run.failures[0]).toContain('Expr.arg_sort');
     expect(run.failures[0]).toContain('descending');
-    expect(run.failures[0]).toContain('a string, where flag is drawn');
+    expect(run.failures[0]).toContain('a string, where boolean is drawn');
   });
 
   it('fails the rebuild where a step that was accepted says nothing, and names the step', () => {

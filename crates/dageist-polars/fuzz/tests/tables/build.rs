@@ -219,15 +219,15 @@ pub(super) fn null_of(dtype: &DataType) -> Result<Expr, BuildError> {
 }
 
 /// A list literal of strings, `polars.lit` of it, which is one value of the dtype `List(String)`.
-pub(super) fn text_list(texts: &[&str]) -> Result<Expr, BuildError> {
+pub(super) fn string_list(strings: &[&str]) -> Result<Expr, BuildError> {
     function(
         "polars.lit",
         vec![(
             "value",
             Argument::Many(
-                texts
+                strings
                     .iter()
-                    .map(|text| Argument::String((*text).to_owned()))
+                    .map(|string| Argument::String((*string).to_owned()))
                     .collect(),
             ),
         )],

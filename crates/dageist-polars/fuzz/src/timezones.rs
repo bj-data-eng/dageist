@@ -221,7 +221,7 @@ pub fn probes() -> Choices<String> {
 /// Every string of [`database_names`] and [`probes`], as an axis named `text`. A quick run keeps
 /// the first name of each [`kind_of_zone`] and every probe.
 #[must_use]
-pub fn texts() -> Choices<String> {
+pub fn time_zone_strings() -> Choices<String> {
     database_names().and(probes()).named("text").one_of_each(
         Scale::of_run(),
         "kind of zone, and every probe",

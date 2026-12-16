@@ -19,7 +19,7 @@ use crate::polars_types::{
     from_polars_dtype, from_polars_scalar, from_polars_schema, try_to_polars_dtype,
 };
 use crate::questions::InProcessEngine;
-use crate::text::text_of;
+use crate::strings::str_value;
 use crate::values::first_values_of_series;
 
 impl InProcessEngine {
@@ -117,7 +117,7 @@ fn describe(engine: &InProcessEngine, binding: &InputBinding) -> Result<InputKin
             let native = native_scalar(value)?;
             Ok(InputKind::Value {
                 dtype: dtype_name(&from_polars_dtype(native.dtype())),
-                value: text_of(native.value()),
+                value: str_value(native.value()),
             })
         }
         InputBinding::List(values) => Ok(InputKind::List {

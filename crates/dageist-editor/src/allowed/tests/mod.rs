@@ -8,6 +8,6 @@ mod nested;
 mod nulls;
 mod offers;
 mod questions;
+mod strings;
 mod structs;
-mod text;
 mod typed;

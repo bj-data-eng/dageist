@@ -63,7 +63,7 @@ describe('the catalogue the host sends', () => {
       'aggregate',
       'temporal',
       'structs',
-      'text',
+      'strings',
       'pieces',
       'search',
       'window',
@@ -386,7 +386,7 @@ describe('the default setting of a parameter', () => {
     const how = parameterOf('LazyFrame.join', 'how');
     expect(how.defaultSetting).toEqual({ kind: 'word', value: 'inner' });
     expect(parameterOf('LazyFrame.join', 'suffix').defaultSetting).toEqual({
-      kind: 'text',
+      kind: 'string',
       value: '_right',
       shown: '_right',
     });

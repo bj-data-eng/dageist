@@ -41,7 +41,7 @@ title = "dt · year, truncate, offset_by, strftime"
 [families.structs]
 title = "struct · field, rename_fields, unnest"
 
-[families.text]
+[families.strings]
 title = "str · to_lowercase, strip_chars, pad_start, replace"
 
 [families.pieces]

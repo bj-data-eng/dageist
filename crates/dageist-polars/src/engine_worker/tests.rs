@@ -73,7 +73,7 @@ fn inline_request(epoch: Epoch, id: u64, remaining_ms: u64) -> WireControl {
 
 fn question() -> WireQuery {
     WireQuery::ReadDate {
-        text: "2026-03-03".to_owned(),
+        date: "2026-03-03".to_owned(),
     }
 }
 
@@ -2528,8 +2528,8 @@ mod streams {
                     unreachable!("this fixture has one String literal");
                 };
                 assert_eq!(answer.dtype(), &Dtype::String);
-                assert!(matches!(answer.value(), ScalarValue::String(text)
-                    if text == expected && text.ends_with(SUFFIX)));
+                assert!(matches!(answer.value(), ScalarValue::String(string)
+                    if string == expected && string.ends_with(SUFFIX)));
                 self.asked = true;
                 Ok(StepDecision::Allow(AllowedStep {
                     index: 0,
@@ -2551,9 +2551,9 @@ mod streams {
 
         // Lambda contributes two UTF-8 bytes. The final accented and ASCII
         // characters survive the same ordinary typed literal probe.
-        let mut text = "λ".repeat(FrameKind::Control.payload_limit() / 2);
-        text.push_str(SUFFIX);
-        let literal = LiteralValue::String(text);
+        let mut string = "λ".repeat(FrameKind::Control.payload_limit() / 2);
+        string.push_str(SUFFIX);
+        let literal = LiteralValue::String(string);
         {
             let _session = PolarsSession::start();
             let engine = InProcessEngine::new();
@@ -2691,8 +2691,8 @@ mod streams {
             unreachable!("this fixture has one String literal");
         };
         assert_eq!(result.dtype(), &Dtype::String);
-        assert!(matches!(result.value(), ScalarValue::String(text)
-            if text.ends_with(SUFFIX) && text.as_bytes() == expected.as_bytes()));
+        assert!(matches!(result.value(), ScalarValue::String(string)
+            if string.ends_with(SUFFIX) && string.as_bytes() == expected.as_bytes()));
         drop(result);
         drop(expected);
 
@@ -3765,7 +3765,7 @@ mod streams {
             submit(
                 large,
                 WireOperation::Ask(WireQuery::PatternGroups {
-                    text: "(x)".to_owned(),
+                    pattern: "(x)".to_owned(),
                 }),
             );
             for id in [b, c, d] {
@@ -3792,11 +3792,11 @@ mod streams {
             assert!(
                 matches!(&first_chunk, Observation::Frame(frame) if frame.header().kind() == FrameKind::BinaryChunk)
             );
-            let large_text = "x".repeat(FrameKind::Control.payload_limit());
+            let large_string = "x".repeat(FrameKind::Control.payload_limit());
             complete(
                 large,
                 operations::Outcome::Reply(WireReply::Ask(WireQueryAnswer::PatternGroups(
-                    WireResult::Value(vec![large_text]),
+                    WireResult::Value(vec![large_string]),
                 ))),
             );
             for id in [b, c, d] {

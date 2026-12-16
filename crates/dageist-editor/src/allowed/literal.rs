@@ -42,7 +42,7 @@ impl Literal {
         match self {
             Self::Integer(value) => value.to_string(),
             Self::Float(value) => dageist_engine_contract::format_float(*value),
-            Self::String(text) => text.clone(),
+            Self::String(string) => string.clone(),
             Self::Boolean(true) => "True".to_owned(),
             Self::Boolean(false) => "False".to_owned(),
             Self::List(items) => {
@@ -118,7 +118,7 @@ impl Literal {
             .map(|item| match item {
                 Self::Integer(_) => Some(ListElement::Integer),
                 Self::Float(_) => Some(ListElement::Float),
-                Self::String(_) => Some(ListElement::Text),
+                Self::String(_) => Some(ListElement::String),
                 Self::Boolean(_) => Some(ListElement::Boolean),
                 Self::List(_) => None,
             })

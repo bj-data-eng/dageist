@@ -15,7 +15,7 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, LazyFrame, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 
 use super::build::{
-    boolean, columns, expression_arg, integers, many, none, pairs, run, schema, step, text,
+    boolean, columns, expression_arg, integers, many, none, pairs, run, schema, step, string,
 };
 
 fn table() -> LazyFrame {
@@ -349,7 +349,7 @@ fn gather_gives_a_row_of_nulls_for_a_null_index() {
 /// indices.
 #[test]
 fn gather_refuses_a_list_that_holds_a_value_that_is_no_integer() {
-    let given = Arguments::new().with("indices", many(vec![text("a")]));
+    let given = Arguments::new().with("indices", many(vec![string("a")]));
     assert!(step("LazyFrame.gather", table(), &given).is_err());
 }
 

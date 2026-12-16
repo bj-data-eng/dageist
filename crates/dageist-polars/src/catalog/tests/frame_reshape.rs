@@ -18,7 +18,7 @@ use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
 use super::build::{
-    boolean, columns, floats, integers, many, none, pairs, run, schema, step, text,
+    boolean, columns, floats, integers, many, none, pairs, run, schema, step, string,
 };
 
 fn scalars() -> LazyFrame {
@@ -372,7 +372,7 @@ fn cast_gives_a_datetime_and_a_duration_the_unit_and_the_zone_it_is_given() {
 #[test]
 fn cast_gives_a_list_the_inner_dtype_it_is_given_and_refuses_the_string_that_is_no_number() {
     let list_of = |element: DataType| DataType::List(Box::new(element));
-    let text_of = |values: &[&str]| Series::new("".into(), values.to_vec());
+    let string_series = |values: &[&str]| Series::new("".into(), values.to_vec());
     let frame = run(cast(
         lists(),
         cast_pairs(&[("l", list_of(DataType::String))]),
@@ -389,10 +389,10 @@ fn cast_gives_a_list_the_inner_dtype_it_is_given_and_refuses_the_string_that_is_
         )
     );
     let expected = ListChunked::from_iter([
-        Some(text_of(&["1", "2"])),
+        Some(string_series(&["1", "2"])),
         None,
-        Some(text_of(&[])),
-        Some(text_of(&["3"])),
+        Some(string_series(&[])),
+        Some(string_series(&["3"])),
     ])
     .into_series()
     .with_name("l".into());
@@ -668,7 +668,7 @@ fn unnest_names_each_column_by_the_struct_the_separator_and_the_field() {
     let frame = run(unnested(
         &Arguments::new()
             .with("columns", columns(&["s"]))
-            .with("separator", text(".")),
+            .with("separator", string(".")),
     ));
     assert_eq!(names_of(&frame), ["k", "s.x", "s.y", "t"]);
     assert_eq!(integers(&frame, "s.x"), [Some(1), Some(2)]);
@@ -710,7 +710,7 @@ fn unnest_refuses_a_field_that_meets_the_name_of_a_column_and_the_separator_remo
     let given = Arguments::new().with("columns", columns(&["s"]));
     let refused = refusal(step("LazyFrame.unnest", beside(), &given).unwrap());
     assert!(refused.contains("column with name 'x' has more than one occurrence"));
-    let told_apart = given.with("separator", text("_"));
+    let told_apart = given.with("separator", string("_"));
     let frame = run(step("LazyFrame.unnest", beside(), &told_apart).unwrap());
     assert_eq!(names_of(&frame), ["k", "s_x", "s_y", "t", "x"]);
 }
@@ -748,8 +748,8 @@ fn unpivot_keeps_the_index_and_names_the_two_columns_it_adds_as_given() {
     let given = Arguments::new()
         .with("on", columns(&["a", "b"]))
         .with("index", columns(&["k"]))
-        .with("variable_name", text("which"))
-        .with("value_name", text("what"));
+        .with("variable_name", string("which"))
+        .with("value_name", string("what"));
     let frame = unpivoted(wide(), &given);
     assert_eq!(
         dtypes(&frame),
@@ -834,14 +834,14 @@ fn unpivot_refuses_a_name_that_is_a_column_or_the_name_of_the_other() {
             .with("on", columns(&["a"]))
             .with("index", columns(&["k"]))
     };
-    let meets = on_a().with("variable_name", text("k"));
+    let meets = on_a().with("variable_name", string("k"));
     assert!(
         refusal(step("LazyFrame.unpivot", wide(), &meets).unwrap())
             .contains("duplicate column name 'k'")
     );
     let twice = on_a()
-        .with("variable_name", text("v"))
-        .with("value_name", text("v"));
+        .with("variable_name", string("v"))
+        .with("value_name", string("v"));
     assert!(
         refusal(step("LazyFrame.unpivot", wide(), &twice).unwrap())
             .contains("duplicate column name 'v'")

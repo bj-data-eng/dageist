@@ -35,7 +35,7 @@ pub use group_values::{Finish, GroupValues};
 pub use kind_name::KindName;
 pub use left_out::{LeftOut, Reason, left_out};
 pub use omitted::{OmittedForm, omitted_forms};
-pub use parsing::{Reading, reads_text_as_a_time};
+pub use parsing::{Reading, parses_strings_to_temporal};
 
 use dageist_engine_contract::polars::DurationUse;
 
@@ -132,7 +132,7 @@ pub enum Family {
     /// Changing the string itself: its case, the characters trimmed from its ends, padding,
     /// reversing, and replacing what matches a pattern, which are the methods of the `str`
     /// namespace that give a string.
-    Text,
+    Strings,
     /// Splitting strings, and measuring them: `str.slice`, `str.head`, `str.split`, `str.join` and
     /// the lengths, which give a substring, a list of substrings, one string or a count.
     Pieces,
@@ -181,7 +181,7 @@ impl Family {
         Self::Aggregate,
         Self::Temporal,
         Self::Structs,
-        Self::Text,
+        Self::Strings,
         Self::Pieces,
         Self::Search,
         Self::Window,
@@ -212,7 +212,7 @@ impl Family {
             Self::Aggregate => "aggregate",
             Self::Temporal => "temporal",
             Self::Structs => "structs",
-            Self::Text => "text",
+            Self::Strings => "strings",
             Self::Pieces => "pieces",
             Self::Search => "search",
             Self::Window => "window",

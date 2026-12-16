@@ -42,7 +42,7 @@ pub(crate) fn serve_parallel_retirement_fixture(
         );
     }
     let first = if native { 2 } else { 1 };
-    let WireOperation::Ask(WireQuery::ReadDate { text }) =
+    let WireOperation::Ask(WireQuery::ReadDate { date: text }) =
         read_request_opening(input, epoch, first)
     else {
         panic!("the earlier request stays pending");
@@ -57,7 +57,7 @@ pub(crate) fn serve_parallel_retirement_fixture(
         );
     } else {
         assert!(
-            matches!(later, WireOperation::Ask(WireQuery::ReadDate { text }) if text == "later deadline request")
+            matches!(later, WireOperation::Ask(WireQuery::ReadDate { date: text }) if text == "later deadline request")
         );
     }
     fs::write(epoch_marker(root, "parallel-later-open", epoch), []).unwrap();
@@ -123,7 +123,7 @@ pub(crate) fn serve_held_opening_fixture(
     let ControlBody::Request(request) = control.into_body() else {
         panic!("completed large question");
     };
-    let WireOperation::Ask(WireQuery::ReadDate { text }) = request.operation else {
+    let WireOperation::Ask(WireQuery::ReadDate { date: text }) = request.operation else {
         panic!("expected only the held question");
     };
     assert!(
@@ -163,7 +163,7 @@ pub(crate) fn serve_held_opening_fixture(
         fs::write(epoch_marker(root, "released-1", epoch), []).unwrap();
     } else {
         assert!(
-            matches!(operation, WireOperation::Ask(WireQuery::ReadDate { text }) if text == "after expiry")
+            matches!(operation, WireOperation::Ask(WireQuery::ReadDate { date: text }) if text == "after expiry")
         );
         send_control(
             output,
@@ -200,7 +200,7 @@ pub(crate) fn serve_overlap_release_fixture(
     );
 
     let expect_date = |input: &mut _, number, expected: &str| {
-        let WireOperation::Ask(WireQuery::ReadDate { text }) =
+        let WireOperation::Ask(WireQuery::ReadDate { date: text }) =
             read_request_opening(input, epoch, number)
         else {
             panic!("expected a date question at {number}");
@@ -264,7 +264,7 @@ pub(crate) fn serve_settled_credit_fixture(
     fs::write(marker("credit-first-open"), []).unwrap();
     let mut held = BTreeMap::new();
     for number in 3..=9 {
-        let WireOperation::Ask(WireQuery::ReadDate { text }) =
+        let WireOperation::Ask(WireQuery::ReadDate { date: text }) =
             read_request_opening(input, epoch, number)
         else {
             panic!("expected a held question at {number}");

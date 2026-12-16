@@ -69,7 +69,7 @@ pub(crate) fn cells(written: &str) -> Vec<Option<String>> {
         .collect()
 }
 
-pub(crate) fn texts(cells: &[&str]) -> Vec<Option<String>> {
+pub(crate) fn strings(cells: &[&str]) -> Vec<Option<String>> {
     cells.iter().map(|cell| Some((*cell).to_owned())).collect()
 }
 
@@ -126,7 +126,7 @@ fn a_sort_gives_the_values_in_order_and_descending_turns_it_round() {
     assert_eq!(dtype_of(&ascending), DataType::Int64);
     assert_eq!(
         cells(&ascending),
-        texts(&["0", "0", "1", "2", "2", "2", "2"])
+        strings(&["0", "0", "1", "2", "2", "2", "2"])
     );
     let descending = selecting(method(
         "row_days",
@@ -135,7 +135,7 @@ fn a_sort_gives_the_values_in_order_and_descending_turns_it_round() {
     ));
     assert_eq!(
         cells(&descending),
-        texts(&["2", "2", "2", "2", "1", "0", "0"])
+        strings(&["2", "2", "2", "2", "1", "0", "0"])
     );
 }
 
@@ -151,7 +151,7 @@ fn a_sort_by_orders_a_column_by_another_and_more_keys_break_its_ties() {
     assert_eq!(dtype_of(&by_time), DataType::String);
     assert_eq!(
         cells(&by_time),
-        texts(&[
+        strings(&[
             "Intake", "Intake", "Review", "Review", "Pending", "Complete", "Complete",
         ])
     );
@@ -162,7 +162,7 @@ fn a_sort_by_orders_a_column_by_another_and_more_keys_break_its_ties() {
     ));
     assert_eq!(
         cells(&latest_first),
-        texts(&[
+        strings(&[
             "Complete", "Complete", "Pending", "Review", "Review", "Intake", "Intake",
         ])
     );
@@ -175,7 +175,7 @@ fn a_sort_by_orders_a_column_by_another_and_more_keys_break_its_ties() {
     ));
     assert_eq!(
         cells(&by_two),
-        texts(&[
+        strings(&[
             "A-1001", "A-1002", "A-1001", "A-1002", "A-1001", "A-1002", "A-1001",
         ])
     );
@@ -187,7 +187,7 @@ fn a_reverse_gives_the_values_from_the_last() {
     assert_eq!(dtype_of(&reversed), DataType::Int64);
     assert_eq!(
         cells(&reversed),
-        texts(&["1", "2", "2", "0", "2", "2", "0"])
+        strings(&["1", "2", "2", "0", "2", "2", "0"])
     );
 }
 
@@ -265,12 +265,12 @@ fn a_rank_is_the_index_in_order_and_the_method_says_how_ties_share_it() {
     assert_eq!(dtype_of(&average), DataType::Float64);
     assert_eq!(
         cells(&average),
-        texts(&["1.5", "5.5", "5.5", "1.5", "5.5", "5.5", "3.0"])
+        strings(&["1.5", "5.5", "5.5", "1.5", "5.5", "5.5", "3.0"])
     );
     let by_method = |method: &str, expected: [&str; 7]| {
         let written = ranks(json!({ "method": word(method) }));
         assert_eq!(dtype_of(&written), DataType::UInt32, "{method}");
-        assert_eq!(cells(&written), texts(&expected), "{method}");
+        assert_eq!(cells(&written), strings(&expected), "{method}");
     };
     by_method("min", ["1", "4", "4", "1", "4", "4", "3"]);
     by_method("max", ["2", "7", "7", "2", "7", "7", "3"]);
@@ -279,7 +279,7 @@ fn a_rank_is_the_index_in_order_and_the_method_says_how_ties_share_it() {
     let descending = ranks(json!({ "method": word("dense"), "descending": boolean(true) }));
     assert_eq!(
         cells(&descending),
-        texts(&["3", "1", "1", "3", "1", "1", "2"])
+        strings(&["3", "1", "1", "3", "1", "1", "2"])
     );
     // A random rank of a seed is the same each time it runs. It breaks each tie at random, so every
     // rank is one of those its value shares, and no two rows share a rank.
@@ -311,43 +311,49 @@ fn a_rank_is_the_index_in_order_and_the_method_says_how_ties_share_it() {
     }
     let mut sorted = places.clone();
     sorted.sort();
-    assert_eq!(sorted, texts(&["1", "2", "3", "4", "5", "6", "7"]));
+    assert_eq!(sorted, strings(&["1", "2", "3", "4", "5", "6", "7"]));
 }
 
 #[test]
 fn an_arg_sort_gives_the_row_each_index_in_order_is_from() {
     let by_time = selecting(method("timestamp", "Expr.arg_sort", json!({})));
     assert_eq!(dtype_of(&by_time), DataType::UInt32);
-    assert_eq!(cells(&by_time), texts(&["3", "0", "6", "4", "1", "2", "5"]));
+    assert_eq!(
+        cells(&by_time),
+        strings(&["3", "0", "6", "4", "1", "2", "5"])
+    );
     let latest = selecting(method(
         "timestamp",
         "Expr.arg_sort",
         json!({ "descending": boolean(true) }),
     ));
-    assert_eq!(cells(&latest), texts(&["5", "2", "1", "4", "6", "0", "3"]));
+    assert_eq!(
+        cells(&latest),
+        strings(&["5", "2", "1", "4", "6", "0", "3"])
+    );
 }
 
 #[test]
 fn a_run_id_counts_up_each_time_the_value_changes() {
     let runs = selecting(method("row_days", "Expr.rle_id", json!({})));
     assert_eq!(dtype_of(&runs), DataType::UInt32);
-    assert_eq!(cells(&runs), texts(&["0", "1", "1", "2", "3", "3", "4"]));
+    assert_eq!(cells(&runs), strings(&["0", "1", "1", "2", "3", "3", "4"]));
 }
 
 #[test]
 fn a_count_of_distinct_values_counts_a_null_and_a_count_does_not() {
     let distinct = selecting(method("row_days", "Expr.n_unique", json!({})));
     assert_eq!(dtype_of(&distinct), DataType::UInt32);
-    assert_eq!(cells(&distinct), texts(&["3"]));
+    assert_eq!(cells(&distinct), strings(&["3"]));
     let counted = selecting(method("row_days", "Expr.count", json!({})));
     assert_eq!(dtype_of(&counted), DataType::UInt32);
-    assert_eq!(cells(&counted), texts(&["7"]));
+    assert_eq!(cells(&counted), strings(&["7"]));
     // With the gaps there are three distinct values, 0, 1 and the null, and three that are not
     // null.
     let gaps_distinct = selecting(after(&with_gaps(), vec![call("Expr.n_unique", json!({}))]));
-    assert_eq!(cells(&gaps_distinct), texts(&["3"]));
+    assert_eq!(cells(&gaps_distinct), strings(&["3"]));
     let gaps_counted = selecting(after(&with_gaps(), vec![call("Expr.count", json!({}))]));
-    assert_eq!(cells(&gaps_counted), texts(&["3"]));
+    assert_eq!(cells(&gaps_counted), strings(&["3"]));
 }
 
 #[test]

@@ -89,7 +89,7 @@ fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
 /// and whether one is null. An integer, a float and a Boolean are neither.
 #[derive(Debug, Clone, Copy, Default)]
 struct Kinds {
-    text: bool,
+    string: bool,
     null: bool,
 }
 
@@ -99,7 +99,7 @@ impl Kinds {
         for value in values {
             match value {
                 AnyValue::Int64(_) | AnyValue::Float64(_) | AnyValue::Boolean(_) => {}
-                AnyValue::StringOwned(_) => kinds.text = true,
+                AnyValue::StringOwned(_) => kinds.string = true,
                 _ => kinds.null = true,
             }
         }
@@ -562,7 +562,7 @@ fn moment_elements(
     element: &DataType,
     kinds: Kinds,
 ) -> PolarsResult<Series> {
-    if !kinds.text {
+    if !kinds.string {
         let numbers: Vec<AnyValue<'static>> = values.iter().map(as_integer).collect();
         return Series::from_any_values_and_dtype(name, &numbers, &DataType::Int64, true)?
             .strict_cast(element);

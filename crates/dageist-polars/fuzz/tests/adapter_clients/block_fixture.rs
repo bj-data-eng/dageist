@@ -202,8 +202,8 @@ pub fn cells_of(block: &DataFrame, name: &str) -> Vec<Option<String>> {
     (0..block.height())
         .map(|row| match column.get(row).expect("a cell") {
             AnyValue::Null => None,
-            AnyValue::String(text) => Some(text.to_owned()),
-            AnyValue::StringOwned(text) => Some(text.to_string()),
+            AnyValue::String(string) => Some(string.to_owned()),
+            AnyValue::StringOwned(string) => Some(string.to_string()),
             other => panic!("{name}: a cell is {other:?}, not text"),
         })
         .collect()

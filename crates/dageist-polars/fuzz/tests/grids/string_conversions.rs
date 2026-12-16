@@ -195,16 +195,16 @@ fn document_word(label: &str) -> String {
 #[derive(Debug, Clone)]
 struct Format {
     /// What the call is given: `None` leaves Polars to infer it from the rows.
-    text: Option<&'static str>,
+    string: Option<&'static str>,
     /// A string that holds what the format parses, for a method that makes a `Date`, a `Datetime`
     /// and a `Time`.
     sample: [&'static str; 3],
 }
 
 impl Format {
-    const fn same(text: Option<&'static str>, sample: &'static str) -> Self {
+    const fn same(string: Option<&'static str>, sample: &'static str) -> Self {
         Self {
-            text,
+            string,
             sample: [sample; 3],
         }
     }
@@ -273,7 +273,7 @@ fn all_formats(name: &'static str) -> Choices<Format> {
         (
             "none",
             Format {
-                text: None,
+                string: None,
                 sample: [date, moment, clock],
             },
         ),
@@ -464,7 +464,7 @@ fn receiver_of(spec: &Spec) -> Result<(Value, Vec<Value>), String> {
     if let (Form::Literal, Some(sample), Some(dageist_catalog::allowed::Representative::String)) =
         (spec.form, &spec.sample, spec.receiver.class)
     {
-        return Ok((Written::Text(sample.clone()).call(None), Vec::new()));
+        return Ok((Written::String(sample.clone()).call(None), Vec::new()));
     }
     given(&spec.receiver, spec.form, spec.stand, "as the receiver")
 }
@@ -489,10 +489,10 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         labels.push(base.label.as_str());
     }
     let mut working = World::get().of(&labels);
-    if let (Some(text), Some(dageist_catalog::allowed::Representative::String)) =
+    if let (Some(string), Some(dageist_catalog::allowed::Representative::String)) =
         (&spec.sample, spec.receiver.class)
     {
-        let values: Vec<Option<&str>> = vec![Some(text.as_str()), None, Some(text.as_str())];
+        let values: Vec<Option<&str>> = vec![Some(string.as_str()), None, Some(string.as_str())];
         working
             .with_column(Series::new(spec.receiver.name.as_str().into(), values).into())
             .map_err(|error| format!("the text cannot be set: {error}"))?;
@@ -539,7 +539,7 @@ fn receivers() -> Choices<Column> {
 }
 
 /// The string column of the world, as the one receiver of the grids that cross the arguments.
-fn text_receiver() -> Choices<Column> {
+fn string_receiver() -> Choices<Column> {
     Choices::of(
         "receiver",
         [("String", World::get().column("String").clone())],
@@ -606,8 +606,8 @@ impl Point {
             .as_ref()
             .map_or(Makes::Date, |method| method.makes);
         self.arguments.remove("format");
-        if let Some(text) = format.text {
-            self.set("format", doc::string(text));
+        if let Some(string) = format.string {
+            self.set("format", doc::string(string));
         }
         self.sample = Some(format.sample_for(makes).to_owned());
     }
@@ -670,7 +670,7 @@ const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only:
 /// The grid of every class of receiver in every form, for each method with its base arguments.
 fn receivers_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("text-conversion-receivers")
+    Grid::<Point>::new("string-conversion-receivers")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -700,7 +700,7 @@ fn places_grid() -> Verdicts<Outcome> {
         "a context does not read the class of a receiver: the grid of the receivers crosses every \
          class, and here the class of strings and one that is no string stand for the others",
     );
-    Grid::<Point>::new("text-conversion-places")
+    Grid::<Point>::new("string-conversion-places")
         .axis(Stand::axis("place"), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -725,7 +725,7 @@ fn is_a_join_key(stand: &Stand) -> bool {
 /// elementwise call, and refuses it in a join's key.
 fn join_keys_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("text-conversion-join-keys")
+    Grid::<Point>::new("string-conversion-join-keys")
         .axis(
             Stand::axis("place").keep_unless(|_, stand| {
                 (!is_a_join_key(stand)).then(|| {
@@ -751,7 +751,7 @@ fn join_keys_grid() -> Verdicts<Outcome> {
             }),
             |point, format| point.format(format),
         )
-        .axis(text_receiver(), |point, receiver| {
+        .axis(string_receiver(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
         .axis(forms(), |point, form| point.form = Some(*form))
@@ -762,7 +762,7 @@ fn join_keys_grid() -> Verdicts<Outcome> {
 /// `exact` set each way where the method takes it.
 fn formats_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("text-conversion-formats")
+    Grid::<Point>::new("string-conversion-formats")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -773,7 +773,7 @@ fn formats_grid() -> Verdicts<Outcome> {
             }
         })
         .axis(formats("format"), |point, format| point.format(format))
-        .axis(text_receiver(), |point, receiver| {
+        .axis(string_receiver(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
         .axis(forms(), |point, form| point.form = Some(*form))
@@ -811,10 +811,10 @@ fn ambiguous_words() -> Choices<Option<&'static str>> {
 /// scale.
 fn zones() -> Choices<Option<String>> {
     let mut axis = Choices::new("time zone").with("none", None);
-    for (label, text) in timezones::texts().iter() {
+    for (label, text) in timezones::time_zone_strings().iter() {
         axis = axis.with(label, Some(text.clone()));
     }
-    for left in timezones::texts().left_out() {
+    for left in timezones::time_zone_strings().left_out() {
         axis = axis.leave_out(left.label.clone(), left.reason.clone());
     }
     axis
@@ -874,7 +874,7 @@ fn moment_formats() -> Choices<Format> {
 /// format that sets the time unit or the time zone.
 fn moments_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("text-conversion-moments")
+    Grid::<Point>::new("string-conversion-datetimes")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -906,7 +906,7 @@ fn moments_grid() -> Verdicts<Outcome> {
                 point.set("ambiguous", doc::choice(word));
             }
         })
-        .axis(text_receiver(), |point, receiver| {
+        .axis(string_receiver(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
         .axis(
@@ -973,7 +973,7 @@ fn dtype_words(name: &'static str) -> Choices<String> {
 /// strictness.
 fn dtypes_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("text-conversion-dtypes")
+    Grid::<Point>::new("string-conversion-dtypes")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -1014,7 +1014,7 @@ fn dtypes_grid() -> Verdicts<Outcome> {
                 }
             },
         )
-        .axis(text_receiver(), |point, receiver| {
+        .axis(string_receiver(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
         .axis(forms(), |point, form| point.form = Some(*form))
@@ -1089,7 +1089,7 @@ fn bases(name: &'static str) -> Choices<Base> {
 /// The grid of the base of `to_integer`.
 fn bases_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("text-conversion-bases")
+    Grid::<Point>::new("string-conversion-bases")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -1104,7 +1104,7 @@ fn bases_grid() -> Verdicts<Outcome> {
             }
             Base::Column(column, form) => point.base = Some((column.clone(), *form)),
         })
-        .axis(text_receiver(), |point, receiver| {
+        .axis(string_receiver(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
         .axis(
@@ -1166,7 +1166,7 @@ fn settings(name: &'static str) -> Choices<(Method, String, Map<String, Value>)>
 /// The grid of each setting of each method that is a Boolean, a choice or an integer.
 fn settings_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("text-conversion-settings")
+    Grid::<Point>::new("string-conversion-settings")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -1184,7 +1184,7 @@ fn settings_grid() -> Verdicts<Outcome> {
                 point.set(parameter, value.clone());
             }
         })
-        .axis(text_receiver(), |point, receiver| {
+        .axis(string_receiver(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
         .axis(forms(), |point, form| point.form = Some(*form))

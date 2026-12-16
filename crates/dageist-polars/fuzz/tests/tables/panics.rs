@@ -314,13 +314,13 @@ fn combinations() -> Vec<Combination> {
             false,
         ),
         pair(
-            "text-beside-a-struct-of-two-fields",
+            "string-beside-a-struct-of-two-fields",
             Dtype::String,
             two_fields("x", "y"),
             false,
         ),
         pair(
-            "text-beside-a-struct-of-one-field",
+            "string-beside-a-struct-of-one-field",
             Dtype::String,
             one_field("x", Dtype::String),
             false,
@@ -411,7 +411,7 @@ fn combinations() -> Vec<Combination> {
             true,
         ),
         pair("nulls-beside-integers", Dtype::Null, Dtype::Int64, false),
-        pair("text-beside-nulls", Dtype::String, Dtype::Null, false),
+        pair("string-beside-nulls", Dtype::String, Dtype::Null, false),
         // The kernel names the element it has no code for in one place: a list of `Boolean` is
         // refused with an error ("boolean type not yet supported in list 'set' operations"), which
         // shows that an element the kernel lacks is meant to be refused, and the structs and the

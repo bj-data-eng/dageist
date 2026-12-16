@@ -21,7 +21,7 @@ pub enum PatternMeans {
     /// A regular expression, which must be one Polars can compile.
     RegularExpression,
     /// A literal string, which is never refused.
-    PlainText,
+    Literal,
 }
 
 /// One filled-in argument, ready for Polars. Its variant follows the
@@ -332,7 +332,7 @@ impl Arguments {
             Some(Argument::Many(items)) => items
                 .iter()
                 .map(|item| match item {
-                    Argument::String(text) => Ok(text.clone()),
+                    Argument::String(string) => Ok(string.clone()),
                     other => Err(Self::wrong(parameter, KindName::String.name(), other)),
                 })
                 .collect::<Result<Vec<_>, _>>()
@@ -366,7 +366,7 @@ impl Arguments {
     pub fn string(&self, parameter: &'static str) -> Result<Option<String>, BuildError> {
         match self.get(parameter) {
             None => Ok(None),
-            Some(Argument::String(text)) => Ok(Some(text.clone())),
+            Some(Argument::String(string)) => Ok(Some(string.clone())),
             Some(other) => Err(Self::wrong(parameter, KindName::String.name(), other)),
         }
     }

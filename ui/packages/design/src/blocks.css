@@ -292,8 +292,8 @@
   caret-color: var(--color-accent);
 }
 
-.dg-type[data-kind='text']::before,
-.dg-type[data-kind='text']::after {
+.dg-type[data-kind='string']::before,
+.dg-type[data-kind='string']::after {
   content: '"';
 }
 

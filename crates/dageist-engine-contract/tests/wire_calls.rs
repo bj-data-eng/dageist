@@ -330,8 +330,8 @@ fn only_the_dtype_leaf_uses_the_supplied_timezone_policy() {
 
 #[test]
 fn a_large_utf8_argument_is_preserved_as_one_leaf() {
-    let text = "résumé\n📄\0".repeat(24_000);
-    let call = Call::from_parts("literal", vec![Given::new("value", Value::String(text))]);
+    let string = "résumé\n📄\0".repeat(24_000);
+    let call = Call::from_parts("literal", vec![Given::new("value", Value::String(string))]);
     let encoded = serde_json::to_vec(&WireCall::from_model(&call).expect("a shallow call"))
         .expect("wire JSON");
     assert!(encoded.len() > 256 * 1024);

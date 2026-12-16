@@ -665,7 +665,7 @@ fn typed(literal: &Literal) -> Value {
 /// given a count of values, and a value looked up in a column of its own dtype.
 pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let integer = column_of(Representative::Int64);
-    let text = |words: &str| typed(&Literal::String(words.to_owned()));
+    let string = |words: &str| typed(&Literal::String(words.to_owned()));
     let mut cases = vec![
         Case {
             name: "a pattern that is no regular expression".to_owned(),
@@ -684,7 +684,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
                 Representative::Datetime,
                 Shape::Many,
                 "Expr.dt.truncate",
-                vec![("every", text("1x"))],
+                vec![("every", string("1x"))],
             ),
         },
         Case {

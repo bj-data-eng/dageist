@@ -27,7 +27,7 @@ use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{
     call, chain, choice, column, column_then, document, dtype, float_literal, grouping,
-    integer_literal, many, named, pattern, text,
+    integer_literal, many, named, pattern, string_literal,
 };
 use polars::prelude::{Expr, IntoLazy, col, len, lit};
 use serde_json::{Value, json};
@@ -403,8 +403,12 @@ fn shapes() -> Vec<Shape> {
         add(
             label,
             Box::new(move |c| {
-                let text_of = with_link(c, "Expr.cast", json!({ "dtype": dtype("String") }));
-                let split = with_link(&text_of, "Expr.str.split", json!({ "by": text(" ") }));
+                let cast_to_string = with_link(c, "Expr.cast", json!({ "dtype": dtype("String") }));
+                let split = with_link(
+                    &cast_to_string,
+                    "Expr.str.split",
+                    json!({ "by": string_literal(" ") }),
+                );
                 alone(with_link(&split, last, json!({})))
             }),
         );
@@ -562,7 +566,7 @@ fn shapes() -> Vec<Shape> {
         "the unnested groups of the text of a literal",
         Box::new(move |_| {
             unnested(&with_link(
-                &text("ab"),
+                &string_literal("ab"),
                 "Expr.str.extract_groups",
                 json!({ "pattern": pattern("(a)(b)") }),
             ))
@@ -571,9 +575,9 @@ fn shapes() -> Vec<Shape> {
     add(
         "the unnested groups of the call's text",
         Box::new(move |c| {
-            let text_of = with_link(c, "Expr.cast", json!({ "dtype": dtype("String") }));
+            let cast_to_string = with_link(c, "Expr.cast", json!({ "dtype": dtype("String") }));
             unnested(&with_link(
-                &text_of,
+                &cast_to_string,
                 "Expr.str.extract_groups",
                 json!({ "pattern": pattern("(.)") }),
             ))
@@ -755,15 +759,15 @@ fn shapes() -> Vec<Shape> {
         ),
         (
             "the characters of a text",
-            text("ab"),
+            string_literal("ab"),
             "Expr.str.len_chars",
             json!({}),
         ),
         (
             "a text that starts with a literal",
-            text("ab"),
+            string_literal("ab"),
             "Expr.str.starts_with",
-            json!({ "prefix": text("a") }),
+            json!({ "prefix": string_literal("a") }),
         ),
     ] {
         let (receiver_alone, arguments_alone) = (receiver.clone(), arguments.clone());

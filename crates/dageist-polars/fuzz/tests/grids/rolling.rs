@@ -680,7 +680,7 @@ const AMOUNTS: [u64; 6] = [0, 1, 2, 1000, 1_000_000, 106_751];
 const COMPOUNDS: [&str; 6] = ["1d1h", "2d12h", "1mo1w1d", "1d1ns", "106751d23h", "106752d"];
 
 /// Strings that are no length, or one written with a sign.
-const OTHER_TEXTS: [&str; 15] = [
+const OTHER_STRINGS: [&str; 15] = [
     "", "-", "+", "d", "1", "1x", "1d-1h", "1.5d", "1 d", "1D", "+1d", "-1d", "-1i", "-0d", "+0i",
 ];
 
@@ -689,12 +689,12 @@ pub(super) fn lengths(name: &'static str) -> Choices<String> {
     let mut axis = Choices::new(name);
     for unit in UNITS {
         for amount in AMOUNTS {
-            let text = format!("{amount}{unit}");
-            axis = axis.with(text.clone(), text);
+            let string = format!("{amount}{unit}");
+            axis = axis.with(string.clone(), string);
         }
     }
-    for text in COMPOUNDS.into_iter().chain(OTHER_TEXTS) {
-        axis = axis.with(format!("{text:?}"), text.to_owned());
+    for string in COMPOUNDS.into_iter().chain(OTHER_STRINGS) {
+        axis = axis.with(format!("{string:?}"), string.to_owned());
     }
     axis.leave_out(
         "an amount or a length that overflows an i64 of nanoseconds",

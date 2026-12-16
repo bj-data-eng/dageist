@@ -365,8 +365,8 @@ fn a_cast_to_a_dtype_gives_that_dtype_and_must_give_it() {
         assert_eq!(dtype_of(&built), dtype);
     }
     let frame = df!("x" => [1_i64, 2, 3]).unwrap();
-    let text = cast_to(&frame, DataType::String, none()).unwrap();
-    let values: Vec<_> = text
+    let string = cast_to(&frame, DataType::String, none()).unwrap();
+    let values: Vec<_> = string
         .column("out")
         .unwrap()
         .str()

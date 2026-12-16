@@ -95,7 +95,7 @@ async fn direct_reply_publishes_before_another_blocks_final_chunk() {
             later,
             Arc::clone(&later_state),
             &WireOperation::Ask(WireQuery::ReadDate {
-                text: "requested".to_owned(),
+                date: "requested".to_owned(),
             }),
         )
         .unwrap();
@@ -183,7 +183,7 @@ fn promised_date_question() -> WireOperation {
     use dageist_engine_contract::wire::WireQuery;
 
     WireOperation::Ask(WireQuery::ReadDate {
-        text: "requested".to_owned(),
+        date: "requested".to_owned(),
     })
 }
 
@@ -1644,7 +1644,7 @@ async fn an_unclaimed_oversized_document_action_yields_to_cooperative_stop() {
     let request = Arc::new(
         PreparedRequest::child(
             child,
-            WireOperation::Ask(WireQuery::ReadDate { text }),
+            WireOperation::Ask(WireQuery::ReadDate { date: text }),
             turn,
         )
         .unwrap(),

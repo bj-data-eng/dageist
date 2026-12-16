@@ -211,7 +211,7 @@ describe('how a slot draws the value it holds', () => {
     });
     expect(valueDrawing(chain(calls(lit({ kind: 'integer', shown: '5' }))), false)).toEqual({
       drawn: 'word',
-      shape: { kind: 'literal', shown: '5', text: false },
+      shape: { kind: 'literal', shown: '5', isString: false },
     });
   });
 
@@ -222,11 +222,11 @@ describe('how a slot draws the value it holds', () => {
     });
     expect(valueDrawing(chain(calls(lit({ kind: 'integer', shown: '5' }))), true)).toEqual({
       drawn: 'start',
-      shape: { kind: 'literal', shown: '5', text: false },
+      shape: { kind: 'literal', shown: '5', isString: false },
     });
     expect(valueDrawing(chain(calls(lit({ kind: 'string', value: 'a' }))), true)).toEqual({
       drawn: 'start',
-      shape: { kind: 'literal', shown: 'a', text: true },
+      shape: { kind: 'literal', shown: 'a', isString: true },
     });
   });
 
@@ -278,11 +278,11 @@ describe('how an expression is laid out', () => {
     expect(chainBodyOf(chain(calls(lit({ kind: 'integer', shown: '5' }))))).toEqual({
       body: 'typed',
       shown: '5',
-      text: false,
+      isString: false,
     });
     expect(
       chainBodyOf(chain(calls(lit({ kind: 'string', value: 'a' })), [bare('Expr.abs')])),
-    ).toEqual({ body: 'typed', shown: 'a', text: true });
+    ).toEqual({ body: 'typed', shown: 'a', isString: true });
   });
 });
 

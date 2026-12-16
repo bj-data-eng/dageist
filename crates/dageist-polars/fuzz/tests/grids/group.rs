@@ -29,8 +29,8 @@ use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, float_literal, integer, integer_literal, many, named, text,
-    then,
+    call, chain, column, column_then, float_literal, integer, integer_literal, many, named,
+    string_literal, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -369,7 +369,7 @@ fn known_numeric_arguments(axis: &'static str) -> Vec<Known<Kind>> {
 }
 
 /// A string cast to a number where the tables were measured with the string `1d`.
-fn known_texts_measured_as_1d() -> Known<Kind> {
+fn known_strings_measured_as_1d() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new(),
@@ -739,7 +739,7 @@ fn aggregates_verdicts() -> Verdicts<Outcome> {
 fn every_aggregate_over_every_class_is_what_polars_says_in_agg() {
     let mut known = vec![
         known_elements_not_measured(),
-        known_texts_measured_as_1d(),
+        known_strings_measured_as_1d(),
         known_measured_in_a_select(),
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -1171,7 +1171,7 @@ fn predicates() -> Choices<Predicate> {
             )
         }),
         ("literal 1", |_| integer_literal(1)),
-        ("literal text", |_| text("a")),
+        ("literal text", |_| string_literal("a")),
         ("sorted, then is null", |held| {
             column_then(
                 &held.name,
@@ -1350,7 +1350,7 @@ fn predicates_known() -> Vec<Known<Kind>> {
     let one = Pattern::new().is("predicates", "one");
     let mut known = vec![
         known_measured_in_a_select(),
-        known_texts_measured_as_1d(),
+        known_strings_measured_as_1d(),
         known_a_number_beside_what_nests("class"),
         known_a_literal_without_dtype_beside_booleans_strings_and_nulls(),
         known_elements_not_measured(),

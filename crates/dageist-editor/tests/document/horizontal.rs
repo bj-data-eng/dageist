@@ -339,7 +339,7 @@ fn receiver_is_told(_: &str, _: DurationUse, on: &MomentDtype) -> Result<(), Dur
 fn truncating() -> Value {
     call(
         "Expr.dt.truncate",
-        json!({ "every": crate::support::text("1d") }),
+        json!({ "every": crate::support::string_literal("1d") }),
     )
 }
 

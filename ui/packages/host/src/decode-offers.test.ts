@@ -192,7 +192,7 @@ describe('the offers at a position', () => {
         replaced(offersValue, ['entries', at, 'argument', 'literal', 'kind'], 'big'),
       ).message,
     ).toBe(
-      `$.entries[${String(at)}].argument.literal.kind: must be one of "integer", "float", "text", "boolean", "list", not "big"`,
+      `$.entries[${String(at)}].argument.literal.kind: must be one of "integer", "float", "string", "boolean", "list", not "big"`,
     );
     expect(
       refusal(decodeOffers, without(offersValue, ['entries', at, 'argument', 'literal'], 'shown'))
@@ -267,22 +267,22 @@ describe('the fits of candidates for a slot', () => {
 describe('the parsings of a typed string', () => {
   it('give each literal the string parses as, with the dtype the engine gave it', () => {
     // `1.5` typed into the argument of `dt.offset_by`: a float, and the string.
-    const [number, text] = decodeReadings(typedExpression).readings;
+    const [number, stringReading] = decodeReadings(typedExpression).readings;
     expect(number).toMatchObject({
       kind: 'read',
       literal: { kind: 'float', value: 1.5, shown: '1.5' },
       dtype: 'Float64',
     });
-    expect(text).toMatchObject({
+    expect(stringReading).toMatchObject({
       kind: 'read',
-      literal: { kind: 'text', value: '1.5', shown: '1.5' },
+      literal: { kind: 'string', value: '1.5', shown: '1.5' },
       dtype: 'String',
     });
   });
 
   it('say what the tables allow of each reading in the slot that was asked about', () => {
     // `dt.offset_by` takes a duration as a string: the float is refused when Polars runs rows.
-    const [number, text] = decodeReadings(typedExpression).readings;
+    const [number, stringReading] = decodeReadings(typedExpression).readings;
     expect(number).toMatchObject({
       fit: {
         kind: 'judged',
@@ -290,7 +290,7 @@ describe('the parsings of a typed string', () => {
         verdict: { kind: 'refused', refusal: { source: { by: 'polars', stage: 'rows' } } },
       },
     });
-    expect(text).toMatchObject({
+    expect(stringReading).toMatchObject({
       fit: { kind: 'judged', dtype: 'String', verdict: { kind: 'allowed' } },
     });
   });
@@ -311,7 +311,7 @@ describe('the parsings of a typed string', () => {
     expect(decodeReadings(typedDate).readings).toEqual([
       {
         kind: 'read',
-        literal: { kind: 'text', value: '2026-03-10', shown: '2026-03-10' },
+        literal: { kind: 'string', value: '2026-03-10', shown: '2026-03-10' },
         dtype: 'Date',
         fit: null,
       },
@@ -319,18 +319,21 @@ describe('the parsings of a typed string', () => {
   });
 
   it('give a Boolean as the word the engine writes it with and the dtype Boolean', () => {
-    const [flag, text] = decodeReadings(typedBoolean).readings;
-    expect(flag).toEqual({
+    const [booleanReading, stringReading] = decodeReadings(typedBoolean).readings;
+    expect(booleanReading).toEqual({
       kind: 'read',
       literal: { kind: 'boolean', value: true, shown: 'True' },
       dtype: 'Boolean',
       fit: null,
     });
-    expect(text).toMatchObject({ kind: 'read', literal: { kind: 'text', value: 'True' } });
+    expect(stringReading).toMatchObject({
+      kind: 'read',
+      literal: { kind: 'string', value: 'True' },
+    });
   });
 
   it('give a list with its items, the dtype Python gives them and what the tables say of it where it is looked up', () => {
-    const [list, text] = decodeReadings(typedList).readings;
+    const [list, stringReading] = decodeReadings(typedList).readings;
     expect(list).toMatchObject({
       kind: 'read',
       literal: {
@@ -345,19 +348,22 @@ describe('the parsings of a typed string', () => {
       fit: { kind: 'judged', dtype: 'List(Int64)', verdict: { kind: 'allowed' } },
     });
     // `is_in` looks a list up, and the string of one is refused.
-    expect(text).toMatchObject({
+    expect(stringReading).toMatchObject({
       kind: 'read',
       fit: { kind: 'judged', verdict: { kind: 'refused' } },
     });
   });
 
   it('give the words Python says of a list it cannot parse as one dtype, before the string', () => {
-    const [refused, text] = decodeReadings(typedListUnread).readings;
+    const [refused, stringReading] = decodeReadings(typedListUnread).readings;
     expect(refused?.kind).toBe('unread');
     expect(refused?.kind === 'unread' ? refused.reason : '').toContain(
       'unexpected value while building Series',
     );
-    expect(text).toMatchObject({ kind: 'read', literal: { kind: 'text', value: '[1, "a"]' } });
+    expect(stringReading).toMatchObject({
+      kind: 'read',
+      literal: { kind: 'string', value: '[1, "a"]' },
+    });
   });
 
   it('give the reason a string is not what it was typed into', () => {

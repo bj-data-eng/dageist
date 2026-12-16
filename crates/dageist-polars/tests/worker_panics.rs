@@ -1426,7 +1426,7 @@ fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering()
     // own rows, no rule's.
     let report = run_document(
         &running,
-        &grouped_by(dageist_test_support::document_json::text("a")),
+        &grouped_by(dageist_test_support::document_json::string_literal("a")),
     );
     let refusal = report.steps()[0]
         .walk()

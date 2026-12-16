@@ -169,7 +169,7 @@ impl Holidays {
 /// typed null, and a numeric literal without an explicit dtype, integer and float.
 fn holidays() -> Choices<Holidays> {
     let mut axis = Choices::new("holidays").with("omitted", Holidays::Omitted);
-    let a_date = Listed::of(vec![Written::Text("2020-01-06".to_owned())]);
+    let a_date = Listed::of(vec![Written::String("2020-01-06".to_owned())]);
     axis = axis
         .with(
             format!("{} as List(Date)", a_date.label()),
@@ -186,7 +186,7 @@ fn holidays() -> Choices<Holidays> {
         .with(
             "[\"not a date\"] as List(Date)",
             Holidays::of(
-                Listed::of(vec![Written::Text("not a date".to_owned())])
+                Listed::of(vec![Written::String("not a date".to_owned())])
                     .expression(Some("List(Date)")),
             ),
         )

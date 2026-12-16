@@ -78,8 +78,8 @@ class Findings {
 const TYPED_STARTS: Readonly<Record<string, string>> = {
   integer: 'typedInteger',
   float: 'typedFloat',
-  text: 'typedText',
-  flag: 'typedBoolean',
+  string: 'typedString',
+  boolean: 'typedBoolean',
   list: 'typedList',
 };
 
@@ -241,7 +241,7 @@ function heldArgument(literal: string): ArgumentView | null {
       return { kind: 'integer', shown: '1' };
     case 'float':
       return { kind: 'float', shown: '1.5' };
-    case 'text':
+    case 'string':
       return { kind: 'string', value: 'a' };
     case 'boolean':
       return { kind: 'boolean', value: true };
@@ -712,7 +712,7 @@ function defaultOf(word: string): unknown {
       return { kind: word, value: 1 };
     case 'float':
       return { kind: word, value: 1.5 };
-    case 'text':
+    case 'string':
       return { kind: word, value: 'a' };
     default:
       return null;
@@ -731,7 +731,7 @@ function settingOf(word: string): unknown {
       return { kind: word, value: 1, shown: '1' };
     case 'float':
       return { kind: word, value: 1.5, shown: '1.5' };
-    case 'text':
+    case 'string':
       return { kind: word, value: 'a', shown: 'a' };
     case 'word':
       return { kind: word, value: 'a' };

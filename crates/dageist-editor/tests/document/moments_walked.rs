@@ -71,8 +71,8 @@ fn select_after(dtype: Representative, shape: Shape) -> Option<OfferPlace> {
 #[test]
 fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars_refuses_it() {
     // `duration` takes numbers: Polars refuses the string at schema resolution.
-    let text = walk_of("polars.duration", json!({ "days": field("b") }));
-    let refusal = text.refusal().expect("text is no number of days");
+    let walk = walk_of("polars.duration", json!({ "days": field("b") }));
+    let refusal = walk.refusal().expect("text is no number of days");
     assert_eq!(
         refusal.refusal().source(),
         RefusalSource::Polars(Stage::Schema)
@@ -380,7 +380,7 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
     );
     let truncate = call(
         "Expr.dt.truncate",
-        json!({ "every": crate::support::text(every) }),
+        json!({ "every": crate::support::string_literal(every) }),
     );
     let written = document(vec![step(
         "s",

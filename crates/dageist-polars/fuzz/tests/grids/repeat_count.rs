@@ -143,7 +143,7 @@ fn made(entry: &'static str, count: Count) -> Made {
                 other => panic!("the grid builds no call of {other} for Polars by hand"),
             }
         }),
-        text: false,
+        is_string: false,
     }
 }
 

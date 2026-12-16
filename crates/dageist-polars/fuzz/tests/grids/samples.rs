@@ -1690,7 +1690,7 @@ fn a_sample_past_what_is_asked_is_no_cell() {
             SAMPLE,
             json!({ "n": then(small(2), [call("Expr.cast", json!({ "dtype": doc::dtype("Int64") }))]) }),
         ),
-        (SAMPLE, json!({ "n": doc::text("3") })),
+        (SAMPLE, json!({ "n": doc::string_literal("3") })),
         (
             LIST_SAMPLE,
             json!({ "n": chain(call("polars.col", json!({ "name": doc::columns(&["n", "k"]) })), Vec::new()) }),

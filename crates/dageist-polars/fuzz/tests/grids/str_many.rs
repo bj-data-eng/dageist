@@ -471,8 +471,8 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
             None => return Err("the patterns read no column of text".to_owned()),
         },
     }
-    if let (Some(text), Some(column)) = (&spec.sample, spec.receiver.reads()) {
-        let values: Vec<Option<&str>> = text.iter().map(Option::as_deref).collect();
+    if let (Some(strings), Some(column)) = (&spec.sample, spec.receiver.reads()) {
+        let values: Vec<Option<&str>> = strings.iter().map(Option::as_deref).collect();
         working
             .with_column(Series::new(column.name.as_str().into(), values).into())
             .map_err(|error| format!("the text cannot be set: {error}"))?;
@@ -545,18 +545,18 @@ struct Point {
 }
 
 /// The string that a pattern list holds where a cell varies nothing: a string of the framework.
-fn a_text() -> Written {
-    Element::Text.written()
+fn a_string() -> Written {
+    Element::String.written()
 }
 
 /// The list of patterns a call is given where a cell varies nothing: one string.
 fn base_patterns() -> Held {
-    Held::Typed(Listed::of(vec![a_text()]), None)
+    Held::Typed(Listed::of(vec![a_string()]), None)
 }
 
 /// What replaces the patterns where a cell varies nothing: one string, which Polars broadcasts.
 fn base_replacement() -> Held {
-    Held::Typed(Listed::of(vec![a_text()]), None)
+    Held::Typed(Listed::of(vec![a_string()]), None)
 }
 
 impl Default for Point {
@@ -702,7 +702,7 @@ fn typed_lists() -> Choices<Held> {
             Held::Typed(list.clone(), None),
         );
     }
-    for (label, written) in literals::of_run(literals::edge_texts(), 4).iter() {
+    for (label, written) in literals::of_run(literals::edge_strings(), 4).iter() {
         axis = axis.with(
             format!("typed text [{label}]"),
             Held::Typed(Listed::of(vec![written.clone()]), None),
@@ -872,7 +872,7 @@ fn built_grid() -> Verdicts<Outcome> {
 }
 
 /// The dtype that makes a list of nulls, which Python infers as `List(Null)`, a list of strings.
-const LIST_OF_TEXTS: &str = "List(String)";
+const LIST_OF_STRINGS: &str = "List(String)";
 
 /// Every list of strings and nulls of zero elements to three, which are the lists whose lengths and
 /// nulls `replace_many` meets, each list that holds no string given the dtype `List(String)` as
@@ -886,7 +886,7 @@ fn lengths(name: &'static str) -> Choices<Held> {
     for _ in 0..3 {
         let mut next = Vec::new();
         for kinds in &last {
-            for kind in [Element::Text, Element::Null] {
+            for kind in [Element::String, Element::Null] {
                 let mut longer = kinds.clone();
                 longer.push(kind);
                 next.push(longer);
@@ -901,16 +901,16 @@ fn lengths(name: &'static str) -> Choices<Held> {
             format!("typed {}", list.label()),
             Held::Typed(list.clone(), None),
         );
-        if !kinds.contains(&Element::Text) {
+        if !kinds.contains(&Element::String) {
             axis = axis.with(
-                format!("typed {}", list.label_as(Some(LIST_OF_TEXTS))),
-                Held::Typed(list, Some(LIST_OF_TEXTS.to_owned())),
+                format!("typed {}", list.label_as(Some(LIST_OF_STRINGS))),
+                Held::Typed(list, Some(LIST_OF_STRINGS.to_owned())),
             );
         }
     }
     axis.with(
-        format!("null as {LIST_OF_TEXTS}"),
-        Held::Literal(Written::Null, Some(LIST_OF_TEXTS.to_owned())),
+        format!("null as {LIST_OF_STRINGS}"),
+        Held::Literal(Written::Null, Some(LIST_OF_STRINGS.to_owned())),
     )
     .leave_out(
         "lists of more than three elements",
@@ -1051,18 +1051,18 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
             Choices::of(
                 "patterns",
                 [
-                    ("typed [a]", Held::Typed(Listed::of(vec![a_text()]), None)),
+                    ("typed [a]", Held::Typed(Listed::of(vec![a_string()]), None)),
                     (
                         "typed [a, a]",
-                        Held::Typed(Listed::of(vec![a_text(), a_text()]), None),
+                        Held::Typed(Listed::of(vec![a_string(), a_string()]), None),
                     ),
                     (
                         "typed [a, null]",
-                        Held::Typed(Listed::of(vec![a_text(), Element::Null.written()]), None),
+                        Held::Typed(Listed::of(vec![a_string(), Element::Null.written()]), None),
                     ),
                     (
                         "null as List(String)",
-                        Held::Literal(Written::Null, Some(LIST_OF_TEXTS.to_owned())),
+                        Held::Literal(Written::Null, Some(LIST_OF_STRINGS.to_owned())),
                     ),
                 ],
             )
@@ -1101,7 +1101,7 @@ fn replacement_lists_grid() -> Verdicts<Outcome> {
             Choices::of(
                 "patterns",
                 [
-                    ("typed [a]", Held::Typed(Listed::of(vec![a_text()]), None)),
+                    ("typed [a]", Held::Typed(Listed::of(vec![a_string()]), None)),
                     (
                         "a column of String imploded",
                         Held::Imploded(World::get().column("String").clone(), Form::Column, 1),
@@ -1176,10 +1176,10 @@ fn settings_grid() -> Verdicts<Outcome> {
 /// The strings the rows hold: a string of the characters that take more than a byte, one that is
 /// empty, one of capitals and a null.
 fn samples() -> Choices<Vec<Option<String>>> {
-    let rows = |texts: [Option<&str>; 3]| {
-        texts
+    let rows = |strings: [Option<&str>; 3]| {
+        strings
             .into_iter()
-            .map(|text| text.map(str::to_owned))
+            .map(|string| string.map(str::to_owned))
             .collect::<Vec<_>>()
     };
     Choices::of(
@@ -1216,7 +1216,7 @@ fn samples_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of(
                 "patterns",
-                literals::of_run(literals::edge_texts(), 4)
+                literals::of_run(literals::edge_strings(), 4)
                     .iter()
                     .map(|(label, written)| {
                         (
@@ -1243,7 +1243,7 @@ fn place_patterns() -> Choices<Held> {
         [
             (
                 "typed [a, a]".to_owned(),
-                Held::Typed(Listed::of(vec![a_text(), a_text()]), None),
+                Held::Typed(Listed::of(vec![a_string(), a_string()]), None),
             ),
             (
                 "a column of String imploded".to_owned(),
@@ -1316,13 +1316,13 @@ fn known() -> Vec<Known<Kind>> {
         .saying("takes no")
         .shared(),
     );
-    known.extend(known_texts());
+    known.extend(known_strings());
     known
 }
 
 /// What the walk and Polars say apart where the patterns are expressions of the table, and the
 /// contexts a string method stands in.
-fn known_texts() -> Vec<Known<Kind>> {
+fn known_strings() -> Vec<Known<Kind>> {
     [
         Known::new(
             Kind::Unbuildable,

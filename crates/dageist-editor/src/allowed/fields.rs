@@ -414,7 +414,7 @@ fn number(chosen: &Chosen<'_>, parameter: &str) -> Option<i64> {
 }
 
 /// Fields `field_0` and on, each a `String`, `count` of them.
-fn text_fields(count: i64) -> Option<Fields> {
+fn string_fields(count: i64) -> Option<Fields> {
     let count = usize::try_from(count)
         .ok()
         .filter(|count| *count <= MOST_FIELDS)?;
@@ -534,7 +534,7 @@ pub(super) fn gives(
                 return Ok(Gives::Undecided);
             };
             let prefixed = entry.id().as_str() == "Expr.name.prefix_fields";
-            let text = given(chosen, if prefixed { "prefix" } else { "suffix" })
+            let string = given(chosen, if prefixed { "prefix" } else { "suffix" })
                 .first()
                 .copied()
                 .unwrap_or_default();
@@ -543,9 +543,9 @@ pub(super) fn gives(
                 .map(|field| {
                     let name = field.name();
                     field.named(&if prefixed {
-                        format!("{text}{name}")
+                        format!("{string}{name}")
                     } else {
-                        format!("{name}{text}")
+                        format!("{name}{string}")
                     })
                 })
                 .collect();
@@ -603,10 +603,11 @@ pub(super) fn gives(
             }
         }
         "Expr.str.split_exact" => {
-            let fields = number(chosen, "n").and_then(|parts| text_fields(parts.saturating_add(1)));
+            let fields =
+                number(chosen, "n").and_then(|parts| string_fields(parts.saturating_add(1)));
             Ok(Gives::Struct(fields))
         }
-        "Expr.str.splitn" => Ok(Gives::Struct(number(chosen, "n").and_then(text_fields))),
+        "Expr.str.splitn" => Ok(Gives::Struct(number(chosen, "n").and_then(string_fields))),
         "Expr.list.to_struct" => {
             let names = given(chosen, "fields");
             let element = receiver

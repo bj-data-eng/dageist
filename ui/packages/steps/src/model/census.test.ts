@@ -42,7 +42,7 @@ describe('the census the host wrote', () => {
     expect(census.typedValues.map((value) => value.literal)).toEqual([
       'integer',
       'float',
-      'text',
+      'string',
       'boolean',
       'list',
     ]);
@@ -111,7 +111,7 @@ describe('the census the host wrote', () => {
     expect(slots).toContain('duration');
     expect(census.typedReadings).toContainEqual({
       slot: { kind: 'value', type: 'date' },
-      literal: 'text',
+      literal: 'string',
       dtype: 'Date',
     });
     expect(census.starts.filter((start) => start.kind === 'typed')).toHaveLength(5);
@@ -277,14 +277,14 @@ describe('a gap that appears when the host stops parsing what the editor types',
     };
 
     expect(compareCensus(planFor(unreadable), GAPS)).toEqual({
-      undeclared: ['typed flag', 'typed list'],
+      undeclared: ['typed boolean', 'typed list'],
       stale: [],
     });
   });
 
   it('finds no gap for a Boolean and a list that the host parses, which are typed values of the census', () => {
     const kinds = census.typedValues.map((value) => value.literal);
-    expect(kinds).toEqual(['integer', 'float', 'text', 'boolean', 'list']);
+    expect(kinds).toEqual(['integer', 'float', 'string', 'boolean', 'list']);
     expect(census.typedValues.every((value) => value.readable)).toBe(true);
     expect(GAPS.filter((gap) => gap.cover.kind === 'typed')).toEqual([]);
   });

@@ -2679,7 +2679,7 @@ the matches that overlap. Python takes a mapping of patterns to what replaces th
 unstable in Python, which the catalogue does not model. `Expr.bin.find_many` waits for the binary dtype
 ([#237](https://github.com/bj-data-eng/dageist/issues/237)).
 
-What Polars does with each, as the grids of `text_many.rs` hold it:
+What Polars does with each, as the grids of `str_many.rs` hold it:
 
 - Only a `String` is a receiver. Polars refuses every other class at schema resolution, a categorical, an enum, a
   binary, a `List` of `String`, an array and a struct among them; the tables have no class for the first three, so

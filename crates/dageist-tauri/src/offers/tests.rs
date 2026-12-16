@@ -706,7 +706,7 @@ fn a_typed_literal_is_no_candidate_of_a_slot_for_the_engine_reads_what_is_typed(
     for literal in [
         json!({ "kind": "integer", "value": 1 }),
         json!({ "kind": "float", "value": 1.5 }),
-        json!({ "kind": "text", "value": "1d" }),
+        json!({ "kind": "string", "value": "1d" }),
     ] {
         let refused = invoke(
             "candidate_fits",
@@ -771,7 +771,7 @@ fn a_typed_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_give
         read("12"),
         json!({ "readings": [
             { "kind": "read", "literal": { "kind": "integer", "value": 12, "shown": "12" }, "dtype": "Int32", "fit": null },
-            { "kind": "read", "literal": { "kind": "text", "value": "12", "shown": "12" }, "dtype": "String", "fit": null },
+            { "kind": "read", "literal": { "kind": "string", "value": "12", "shown": "12" }, "dtype": "String", "fit": null },
         ] })
     );
     let float_reading = read("1.0");
@@ -784,7 +784,7 @@ fn a_typed_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_give
     assert_eq!(
         read("abc"),
         json!({ "readings": [
-            { "kind": "read", "literal": { "kind": "text", "value": "abc", "shown": "abc" }, "dtype": "String", "fit": null },
+            { "kind": "read", "literal": { "kind": "string", "value": "abc", "shown": "abc" }, "dtype": "String", "fit": null },
         ] })
     );
     assert_eq!(read(""), json!({ "readings": [] }));
@@ -837,7 +837,7 @@ fn a_typed_string_is_shown_as_it_is_without_quotation_marks() {
     .expect("readings");
     assert_eq!(
         answer["readings"][0]["literal"],
-        json!({ "kind": "text", "value": " a \"b\" ", "shown": " a \"b\" " })
+        json!({ "kind": "string", "value": " a \"b\" ", "shown": " a \"b\" " })
     );
 }
 
@@ -871,9 +871,9 @@ fn a_typed_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
         number["verdict"]["refusal"]["source"],
         json!({ "by": "polars", "stage": "rows" })
     );
-    let text = &answer["readings"][1]["fit"];
-    assert_eq!(text["dtype"], "String");
-    assert_eq!(text["verdict"]["kind"], "allowed");
+    let string_fit = &answer["readings"][1]["fit"];
+    assert_eq!(string_fit["dtype"], "String");
+    assert_eq!(string_fit["verdict"]["kind"], "allowed");
 }
 
 #[test]
@@ -903,27 +903,27 @@ fn a_typed_string_parses_as_the_slot_it_is_typed_into_takes_it() {
     // A string slot parses a string, though it is a number; a path has no dtype.
     assert_eq!(
         read(value("string"), "7")["readings"],
-        json!([{ "kind": "read", "literal": { "kind": "text", "value": "7", "shown": "7" }, "dtype": "String", "fit": null }])
+        json!([{ "kind": "read", "literal": { "kind": "string", "value": "7", "shown": "7" }, "dtype": "String", "fit": null }])
     );
     assert_eq!(
         read(json!({ "kind": "path" }), "data/documents.parquet")["readings"],
-        json!([{ "kind": "read", "literal": { "kind": "text", "value": "data/documents.parquet", "shown": "data/documents.parquet" }, "dtype": null, "fit": null }])
+        json!([{ "kind": "read", "literal": { "kind": "string", "value": "data/documents.parquet", "shown": "data/documents.parquet" }, "dtype": null, "fit": null }])
     );
     // A pattern is carried as typed with no dtype, a half-typed one included: the step says, with
     // Polars' reason, where it is no regular expression.
     assert_eq!(
         read(json!({ "kind": "pattern" }), "(Comp")["readings"],
-        json!([{ "kind": "read", "literal": { "kind": "text", "value": "(Comp", "shown": "(Comp" }, "dtype": null, "fit": null }])
+        json!([{ "kind": "read", "literal": { "kind": "string", "value": "(Comp", "shown": "(Comp" }, "dtype": null, "fit": null }])
     );
     // A date is parsed as Polars parses one and carried as the day, a duration as Polars parses a
     // duration string and carried as typed.
     assert_eq!(
         read(value("date"), "10-03-2026")["readings"],
-        json!([{ "kind": "read", "literal": { "kind": "text", "value": "2026-03-10", "shown": "2026-03-10" }, "dtype": "Date", "fit": null }])
+        json!([{ "kind": "read", "literal": { "kind": "string", "value": "2026-03-10", "shown": "2026-03-10" }, "dtype": "Date", "fit": null }])
     );
     assert_eq!(
         read(json!({ "kind": "duration" }), "2d12h")["readings"],
-        json!([{ "kind": "read", "literal": { "kind": "text", "value": "2d12h", "shown": "2d12h" }, "dtype": null, "fit": null }])
+        json!([{ "kind": "read", "literal": { "kind": "string", "value": "2d12h", "shown": "2d12h" }, "dtype": null, "fit": null }])
     );
     // What Polars does not read is unread, with Polars' own words.
     for (typed, text) in [
@@ -1081,8 +1081,8 @@ fn an_option_says_which_word_it_starts_with_when_it_is_added() {
 }
 
 /// The names `texts` as the strings a request holds.
-fn names(texts: &[&str]) -> Vec<String> {
-    texts.iter().map(|text| (*text).to_owned()).collect()
+fn names(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
 }
 
 #[test]

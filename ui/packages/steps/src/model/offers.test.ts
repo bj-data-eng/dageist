@@ -60,7 +60,7 @@ describe('the methods the engine offers after a timestamp', () => {
   it('are grouped by family, the shortest group first, and those of a length in the catalogue order', () => {
     // The methods of each family, by its key: `window` one, `cumulative` and `rounding` five,
     // `structs` seven, `maths`, `search`, `nulls` and `names` nine, `logic` ten, `order`,
-    // `arithmetic` and `checks` twelve, `pieces` thirteen, `trigonometry` fifteen, `text`
+    // `arithmetic` and `checks` twelve, `pieces` thirteen, `trigonometry` fifteen, `strings`
     // seventeen, `conversion` eighteen, `compare` twenty-three, `rolling` twenty-six, `temporal`
     // forty-five, `rows` fifty-one, and `aggregate` sixty.
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
@@ -78,7 +78,7 @@ describe('the methods the engine offers after a timestamp', () => {
       ['checks', 12],
       ['pieces', 13],
       ['trigonometry', 15],
-      ['text', 17],
+      ['strings', 17],
       ['conversion', 18],
       ['compare', 23],
       ['rolling', 26],
@@ -174,7 +174,10 @@ describe('the methods the engine offers after a timestamp', () => {
 
   it('hold the string methods under Polars’ names, which a timestamp is refused by Polars for', () => {
     // The names are those of Polars' `str` namespace, kept whole, and the hints say them in words.
-    expect(offerNamed('str.to_uppercase')).toMatchObject({ family: 'text', stoppedBy: 'engine' });
+    expect(offerNamed('str.to_uppercase')).toMatchObject({
+      family: 'strings',
+      stoppedBy: 'engine',
+    });
     expect(offerNamed('str.len_chars')).toMatchObject({ family: 'pieces', stoppedBy: 'engine' });
     expect(offerNamed('str.starts_with')).toMatchObject({ family: 'compare', stoppedBy: 'engine' });
     expect(offerNamed('str.len_chars')?.hint).toBe('length of each string in characters');
@@ -381,15 +384,15 @@ describe('the candidates that fit a slot', () => {
   });
 
   it('are refused with the engine’s reason as the argument of a method, with no end to speak of', () => {
-    const text = field('String');
-    const candidates: CandidateRequest[] = [text, field('Int64'), input('String')];
+    const stringField = field('String');
+    const candidates: CandidateRequest[] = [stringField, field('Int64'), input('String')];
     const fits = prepareFits(candidates, decodeFits(fitsArgumentFixture), false);
     const reasons = candidates.map((candidate) => fits.get(candidateKey(candidate))?.reason);
 
     // `offset_by` takes a string: a column of integers is no duration.
     expect(reasons.map((reason) => reason === null)).toEqual([true, false, true]);
     expect(reasons[1]).toContain('expected `String`');
-    expect(fits.get(candidateKey(text))?.ends).toBeNull();
+    expect(fits.get(candidateKey(stringField))?.ends).toBeNull();
   });
 
   it('are left out where the engine answered for fewer candidates than were asked', () => {
@@ -519,15 +522,15 @@ describe('how the engine parsed typed input', () => {
   const asArgument = decodeReadings(typedExpressionFixture);
 
   it('gives each reading the literal and the dtype the engine gave it', () => {
-    const [number, text] = prepareReadings(asArgument, false);
+    const [number, stringReading] = prepareReadings(asArgument, false);
     expect(number).toMatchObject({
       kind: 'read',
       literal: { kind: 'float', value: 1.5, shown: '1.5' },
     });
     expect(number).toMatchObject({ dtype: 'Float64' });
-    expect(text).toEqual({
+    expect(stringReading).toEqual({
       kind: 'read',
-      literal: { kind: 'text', value: '1.5', shown: '1.5' },
+      literal: { kind: 'string', value: '1.5', shown: '1.5' },
       dtype: 'String',
       reason: null,
       ends: null,
@@ -540,8 +543,8 @@ describe('how the engine parsed typed input', () => {
   });
 
   it('says whether an expression may end at a reading only where the reading begins one', () => {
-    const [, text] = prepareReadings(asArgument, true);
-    expect(text).toMatchObject({ kind: 'read', ends: { kind: 'allowed' } });
+    const [, stringReading] = prepareReadings(asArgument, true);
+    expect(stringReading).toMatchObject({ kind: 'read', ends: { kind: 'allowed' } });
   });
 
   it('says whether the expression a reading begins may end, not whether the call it is given to may', () => {
@@ -579,7 +582,7 @@ describe('how the engine parsed typed input', () => {
     expect(prepareReadings(decodeReadings(typedDateFixture), false)).toEqual([
       {
         kind: 'read',
-        literal: { kind: 'text', value: '2026-03-10', shown: '2026-03-10' },
+        literal: { kind: 'string', value: '2026-03-10', shown: '2026-03-10' },
         dtype: 'Date',
         reason: null,
         ends: null,

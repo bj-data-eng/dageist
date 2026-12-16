@@ -116,8 +116,8 @@ function typedStartOf(literal: LiteralView): StartKind {
       return 'typedInteger';
     case 'float':
       return 'typedFloat';
-    case 'text':
-      return 'typedText';
+    case 'string':
+      return 'typedString';
     case 'boolean':
       return 'typedBoolean';
     case 'list':
@@ -133,7 +133,7 @@ function argumentOf(literal: LiteralView): ArgumentView {
     case 'integer':
     case 'float':
       return { kind: literal.kind, shown: literal.shown };
-    case 'text':
+    case 'string':
       return { kind: 'string', value: literal.value };
     case 'boolean':
       return { kind: 'boolean', value: literal.value };
@@ -206,7 +206,7 @@ export const STARTS: readonly Start[] = [
   },
   typedStart('typedInteger'),
   typedStart('typedFloat'),
-  typedStart('typedText'),
+  typedStart('typedString'),
   typedStart('typedBoolean'),
   typedStart('typedList'),
   // What a function gives is the engine's to say, so a function leads to every value position.

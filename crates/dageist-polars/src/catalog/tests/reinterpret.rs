@@ -31,7 +31,7 @@ fn reinterpreted(values: Series, arguments: &Arguments) -> Series {
 }
 
 /// The values of `series` as strings, where a dtype has no accessor that holds them all.
-fn texts(series: &Series) -> Vec<Option<String>> {
+fn strings(series: &Series) -> Vec<Option<String>> {
     series
         .cast(&DataType::String)
         .expect("a cast to text")
@@ -42,8 +42,8 @@ fn texts(series: &Series) -> Vec<Option<String>> {
         .collect()
 }
 
-fn some_text(text: &str) -> Option<String> {
-    Some(text.to_owned())
+fn some_string(string: &str) -> Option<String> {
+    Some(string.to_owned())
 }
 
 /// A negative integer is the bits of an unsigned one: Python Polars 2.2.0 gives, of the `Int64`
@@ -185,10 +185,10 @@ fn the_widest_integers_are_each_the_bits_of_the_other() {
     let result = reinterpreted(signed_values, &signed(false));
     assert_eq!(result.dtype(), &DataType::UInt128);
     assert_eq!(
-        texts(&result),
+        strings(&result),
         [
-            some_text("340282366920938463463374607431768211455"),
-            some_text("1"),
+            some_string("340282366920938463463374607431768211455"),
+            some_string("1"),
             None
         ]
     );
@@ -201,7 +201,7 @@ fn the_widest_integers_are_each_the_bits_of_the_other() {
     .with_name("a".into());
     let result = reinterpreted(unsigned_values, &dtype(DataType::Int128));
     assert_eq!(result.dtype(), &DataType::Int128);
-    assert_eq!(texts(&result), [some_text("-1"), None]);
+    assert_eq!(strings(&result), [some_string("-1"), None]);
 }
 
 /// A decimal is reinterpreted as `Int128` by its unscaled value, and stays a decimal for `signed`:
@@ -217,13 +217,16 @@ fn a_decimal_is_its_unscaled_value_as_an_integer() {
     };
     let result = reinterpreted(decimals(), &dtype(DataType::Int128));
     assert_eq!(result.dtype(), &DataType::Int128);
-    assert_eq!(texts(&result), [some_text("100"), None, some_text("-300")]);
+    assert_eq!(
+        strings(&result),
+        [some_string("100"), None, some_string("-300")]
+    );
     for set in [false, true] {
         let result = reinterpreted(decimals(), &signed(set));
         assert_eq!(result.dtype(), &DataType::Decimal(10, 2));
         assert_eq!(
-            texts(&result),
-            [some_text("1.00"), None, some_text("-3.00")]
+            strings(&result),
+            [some_string("1.00"), None, some_string("-3.00")]
         );
     }
 }

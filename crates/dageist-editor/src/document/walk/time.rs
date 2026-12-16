@@ -1,10 +1,10 @@
 //! The zones and units of `Datetime` values and `Duration` values that an expression holds, and
 //! what the functions that make them give.
 
-use super::literals::{is_a_number_of_a_dtype, is_a_text_of_a_number};
+use super::literals::{is_a_number_of_a_dtype, is_a_numeric_string};
 use super::{Cur, Operand, Standing, Walker, Zone};
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
-use dageist_catalog::{Entry, Kind, Role, reads_text_as_a_time};
+use dageist_catalog::{Entry, Kind, Role, parses_strings_to_temporal};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
     Call, Dtype, EngineError, Start, TimeUnit, TimeZonePolicy, Value, resolve_time_zone,
@@ -426,7 +426,7 @@ pub(super) fn is_folded_into_a_literal(
         Ok(matches!(
             call.argument("value"),
             Some(Value::Integer(_) | Value::Float(_))
-        ) || is_a_text_of_a_number(call)
+        ) || is_a_numeric_string(call)
             || is_a_number_of_a_dtype(call, questions)?)
     })
 }
@@ -606,7 +606,7 @@ pub(super) fn unit_after(
     }
     // A call that is given a unit, or that parses a string as a `Datetime`, counts it in a unit of
     // its own.
-    if reads_text_as_a_time(entry.id().as_str())
+    if parses_strings_to_temporal(entry.id().as_str())
         || entry
             .parameters()
             .iter()
@@ -771,7 +771,7 @@ impl Walker<'_> {
         match result.class() {
             Some(Representative::Datetime) => Some(Zone::Naive),
             Some(Representative::DatetimeZoned) => {
-                if reads_text_as_a_time(entry.id().as_str())
+                if parses_strings_to_temporal(entry.id().as_str())
                     || entry
                         .parameters()
                         .iter()

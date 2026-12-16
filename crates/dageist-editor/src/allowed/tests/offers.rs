@@ -139,8 +139,8 @@ fn a_string_literal_cannot_end_a_conditions_predicate() {
         Context::inside(Outer::Select, Nested::ConditionPredicate),
         After::Start,
     );
-    let text = giving("polars.lit", &start, Representative::String);
-    let refusal = text
+    let string = giving("polars.lit", &start, Representative::String);
+    let refusal = string
         .allowance()
         .expect("offered, to be continued")
         .can_end()

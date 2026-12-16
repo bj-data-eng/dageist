@@ -88,7 +88,7 @@ fn streamed_requests_and_replies() {
     let fixture = Fixture::new();
     let client = fixture.client("stream-echo", TimeZonePolicy::Validate);
     let initial = ready(&client);
-    let text = large_text();
+    let text = large_string();
     let answer = read_date(&client, &text);
     assert!(
         answer.strip_prefix("1:") == Some(text.as_str()),
@@ -215,7 +215,7 @@ fn blocked_request_checks_early_response_scope() {
         let fixture = Fixture::new();
         let client = fixture.client(scenario, TimeZonePolicy::Validate);
         let initial = ready(&client);
-        let text = large_text();
+        let text = large_string();
         let request = context(CALL_BUDGET);
         let error = question_failure(client.read_date(&request, &text));
         if scenario == "stream-early-expiry" {
@@ -245,7 +245,7 @@ fn blocked_request_validates_exact_early_answer() {
     let client = fixture.client("stream-early-wrong-answer", TimeZonePolicy::Validate);
     let initial = ready(&client);
     let request = context(CALL_BUDGET);
-    let error = question_failure(client.read_date(&request, &large_text()));
+    let error = question_failure(client.read_date(&request, &large_string()));
 
     assert!(
         !error.is_deadline_exceeded(),
@@ -278,7 +278,7 @@ fn blocked_request_checks_handle_grant_order_before_write_receipt() {
     );
     let initial = ready(&client);
     let frame = scan_fixture(&client);
-    let column = large_text();
+    let column = large_string();
     let request = context(Duration::from_secs(5));
 
     let error = question_failure(client.read_column(&request, &frame, &column));

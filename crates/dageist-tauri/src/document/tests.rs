@@ -278,7 +278,7 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
     assert_eq!(
         argument_after(json!({ "kind": "list", "items": [
             { "kind": "integer", "value": 1 },
-            { "kind": "text", "value": "a" },
+            { "kind": "string", "value": "a" },
             { "kind": "boolean", "value": false }
         ] })),
         json!({ "kind": "many", "items": [

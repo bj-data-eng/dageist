@@ -68,10 +68,10 @@ pub(super) fn field_alone(expression: &Expression) -> Option<&str> {
 }
 
 /// `text` as a Python string literal in double quotes.
-fn string(text: &str) -> String {
-    let mut written = String::with_capacity(text.len() + 2);
+fn string(value: &str) -> String {
+    let mut written = String::with_capacity(value.len() + 2);
     written.push('"');
-    for character in text.chars() {
+    for character in value.chars() {
         match character {
             '"' => written.push_str("\\\""),
             '\\' => written.push_str("\\\\"),

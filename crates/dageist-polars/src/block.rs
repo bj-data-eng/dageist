@@ -7,7 +7,7 @@
 
 use polars::prelude::*;
 
-use crate::text::text_of;
+use crate::strings::str_value;
 use dageist_engine_contract::{Block, ColumnInfo, EngineError};
 
 pub(crate) fn column_infos(schema: &Schema) -> Vec<ColumnInfo> {
@@ -62,7 +62,7 @@ pub(crate) fn slice_bounds(offset: usize, length: usize) -> Result<(i64, usize),
 /// `Datetime`, a `Time` and a `Duration` by their fractional seconds and time
 /// zone, so those are written cell by cell, and so is anything the cast cannot
 /// write.
-fn text_column(column: &Column) -> PolarsResult<Column> {
+fn string_column(column: &Column) -> PolarsResult<Column> {
     let dtype = column.dtype();
     if dtype == &DataType::String {
         return Ok(column.clone());
@@ -73,7 +73,7 @@ fn text_column(column: &Column) -> PolarsResult<Column> {
     let cells: Vec<Option<String>> = column
         .as_materialized_series()
         .iter()
-        .map(|value| text_of(&value))
+        .map(|value| str_value(&value))
         .collect();
     Ok(Column::new(column.name().clone(), cells))
 }
@@ -81,19 +81,23 @@ fn text_column(column: &Column) -> PolarsResult<Column> {
 /// Encodes `frame` as a block: an Arrow IPC stream of `String` columns.
 pub(crate) fn write_block(frame: &DataFrame) -> Result<Block, EngineError> {
     let writing = |source| EngineError::with_backend("writing the block", source);
-    let mut text = DataFrame::new(
+    let mut string_frame = DataFrame::new(
         frame.height(),
         frame
             .columns()
             .iter()
-            .map(text_column)
+            .map(string_column)
             .collect::<PolarsResult<_>>()
             .map_err(writing)?,
     )
     .map_err(writing)?;
     let mut bytes = Vec::new();
     IpcStreamWriter::new(&mut bytes)
-        .finish(&mut text)
+        .finish(&mut string_frame)
         .map_err(writing)?;
-    Ok(Block::from_ipc(text.height(), text.width(), bytes))
+    Ok(Block::from_ipc(
+        string_frame.height(),
+        string_frame.width(),
+        bytes,
+    ))
 }

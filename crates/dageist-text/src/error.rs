@@ -73,7 +73,7 @@ pub enum Problem {
     Spread,
     /// A string where an expression goes. Python Polars takes it as a column name in some methods
     /// and as a literal in others, so the text form says which with `pl.col` or `pl.lit`.
-    TextForAnExpression,
+    StringForAnExpression,
     /// `None` where an expression goes. Python Polars takes it as the parameter left out where the
     /// parameter defaults to `None`, and refuses it elsewhere, so the text form leaves the argument
     /// out or writes `pl.lit(None)`.
@@ -135,7 +135,7 @@ impl fmt::Display for Problem {
                 "`*` stands only before a list for a starred parameter, and `**` only before a \
                  dict for a double-starred one",
             ),
-            Self::TextForAnExpression => formatter.write_str(
+            Self::StringForAnExpression => formatter.write_str(
                 "text where an expression goes is a column in some Polars methods and a literal \
                  in others; write `pl.col(...)` or `pl.lit(...)`",
             ),

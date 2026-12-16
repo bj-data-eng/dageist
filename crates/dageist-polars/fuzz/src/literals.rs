@@ -15,7 +15,7 @@ use crate::doc;
 pub enum Written {
     Integer(i64),
     Float(f64),
-    Text(String),
+    String(String),
     Boolean(bool),
     Null,
 }
@@ -27,7 +27,7 @@ impl Written {
         match self {
             Self::Integer(number) => json!({ "integer": number }),
             Self::Float(number) => json!({ "float": number }),
-            Self::Text(text) => json!({ "string": text }),
+            Self::String(string) => json!({ "string": string }),
             Self::Boolean(boolean) => json!({ "boolean": boolean }),
             Self::Null => json!({ "boolean": null }),
         }
@@ -40,7 +40,7 @@ impl Written {
         match self {
             Self::Integer(number) => number.to_string(),
             Self::Float(number) => format!("{number:?}"),
-            Self::Text(text) => format!("{text:?}"),
+            Self::String(string) => format!("{string:?}"),
             Self::Boolean(boolean) => boolean.to_string(),
             Self::Null => "null".to_owned(),
         }
@@ -52,7 +52,7 @@ impl Written {
         match self {
             Self::Integer(number) => (*number as f64) >= limit,
             Self::Float(number) => *number >= limit,
-            Self::Text(text) => text
+            Self::String(string) => string
                 .trim()
                 .parse::<f64>()
                 .is_ok_and(|number| number >= limit),
@@ -143,7 +143,7 @@ pub fn one_of(class: Representative) -> Option<Literal> {
         Representative::Float16 | Representative::Float32 | Representative::Float64 => {
             (Written::Float(1.0), Some(word()?))
         }
-        Representative::String => (Written::Text("1".to_owned()), None),
+        Representative::String => (Written::String("1".to_owned()), None),
         Representative::Boolean => (Written::Boolean(true), None),
         Representative::Null => (Written::Null, Some(word()?)),
         _ => (Written::Integer(1), Some(word()?)),
@@ -298,7 +298,7 @@ fn exact_limits() -> Vec<i128> {
 
 /// The integers a document writes that sit at an edge: the edges of every integer class that an
 /// `i64` holds, the limits of exactness of the floats and the numbers beside them, and the small
-/// numbers every rule meets. An edge no `i64` holds is a string of [`edge_texts`].
+/// numbers every rule meets. An edge no `i64` holds is a string of [`edge_strings`].
 #[must_use]
 pub fn edge_integers() -> Choices<Written> {
     let mut numbers: Vec<i64> = vec![-1, 0, 1, 2, 127, 128, 255, 256, 300, 70_000];
@@ -410,8 +410,8 @@ pub fn edge_floats() -> Choices<Written> {
 /// those no `i64` holds among them, numbers that are not integers, and words that are no number or
 /// are a value of another dtype.
 #[must_use]
-pub fn edge_texts() -> Choices<Written> {
-    let mut texts: Vec<String> = [
+pub fn edge_strings() -> Choices<Written> {
+    let mut strings: Vec<String> = [
         "",
         "1d",
         "abc",
@@ -433,11 +433,11 @@ pub fn edge_texts() -> Choices<Written> {
     .into_iter()
     .map(str::to_owned)
     .collect();
-    texts.extend(integer_edges());
+    strings.extend(integer_edges());
     let mut seen = std::collections::BTreeSet::new();
     let mut axis = Choices::new("value");
-    for text in texts {
-        let written = Written::Text(text);
+    for string in strings {
+        let written = Written::String(string);
         if seen.insert(written.label()) {
             axis = axis.with(written.label(), written);
         }
@@ -465,7 +465,7 @@ pub fn booleans_and_null() -> Choices<Written> {
 pub fn every_value() -> Choices<Written> {
     edge_integers()
         .and(edge_floats())
-        .and(edge_texts())
+        .and(edge_strings())
         .and(booleans_and_null())
 }
 
@@ -488,7 +488,7 @@ pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
             let kind = match written {
                 Written::Integer(_) => "a whole number",
                 Written::Float(_) => "a number with a fraction",
-                Written::Text(_) => "a text",
+                Written::String(_) => "a text",
                 Written::Boolean(_) => "a flag",
                 Written::Null => "a null",
             };

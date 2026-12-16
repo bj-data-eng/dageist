@@ -59,7 +59,7 @@ pub(super) fn choice(word: &str) -> Argument {
     Argument::Choice(word.to_owned())
 }
 
-pub(super) fn text(value: &str) -> Argument {
+pub(super) fn string(value: &str) -> Argument {
     Argument::String(value.to_owned())
 }
 
@@ -397,11 +397,11 @@ fn lit_gives_the_dtype_polars_gives_a_typed_value() {
         (Argument::Integer(5), None, DataType::Int32),
         (Argument::Integer(5_000_000_000), None, DataType::Int64),
         (Argument::Float(2.5), None, DataType::Float64),
-        (text("x"), None, DataType::String),
+        (string("x"), None, DataType::String),
         (boolean(true), None, DataType::Boolean),
         (Argument::Boolean(None), None, DataType::Null),
         (Argument::Integer(5), Some(DataType::Int8), DataType::Int8),
-        (text("5"), Some(DataType::Int64), DataType::Int64),
+        (string("5"), Some(DataType::Int64), DataType::Int64),
         (
             Argument::Float(2.5),
             Some(DataType::Float32),
@@ -421,7 +421,7 @@ fn lit_gives_the_dtype_polars_gives_a_typed_value() {
 #[test]
 fn lit_with_a_dtype_refuses_a_value_that_does_not_fit_it() {
     let given = Arguments::new()
-        .with("value", text("not a number"))
+        .with("value", string("not a number"))
         .with("dtype", Argument::Dtype(DataType::Int64));
     let error = function("polars.lit", &given).unwrap_err();
     assert!(matches!(error, BuildError::Rejected(_)), "{error}");
@@ -573,8 +573,8 @@ fn rename_gives_columns_their_new_names() {
     let given = Arguments::new().with(
         "mapping",
         pairs(vec![
-            (columns(&["i"]), text("index")),
-            (columns(&["s"]), text("label")),
+            (columns(&["i"]), string("index")),
+            (columns(&["s"]), string("label")),
         ]),
     );
     let renamed = step("LazyFrame.rename", sample(), &given).unwrap();
@@ -586,7 +586,7 @@ fn rename_gives_columns_their_new_names() {
 
 #[test]
 fn rename_of_a_column_the_table_lacks_fails_only_when_strict() {
-    let mapping = pairs(vec![(columns(&["nope"]), text("other"))]);
+    let mapping = pairs(vec![(columns(&["nope"]), string("other"))]);
     let strict = Arguments::new().with("mapping", mapping.clone());
     let renamed = step("LazyFrame.rename", sample(), &strict).unwrap();
     assert!(renamed.clone().collect_schema().is_err());
@@ -621,7 +621,7 @@ fn join_by_a_shared_key_merges_the_key_and_suffixes_repeated_names() {
     );
     assert_eq!(run(joined).height(), 3);
 
-    let suffixed = given.with("suffix", text("_other"));
+    let suffixed = given.with("suffix", string("_other"));
     let joined = step("LazyFrame.join", sample(), &suffixed).unwrap();
     assert!(names(joined).contains(&"f_other".to_owned()));
 }
@@ -817,7 +817,7 @@ fn pivot_combining(combine: fn(Expr) -> Expr) -> DataFrame {
             ("index", columns(&["i"])),
             ("aggregate_function", expression_arg(combine(element))),
             ("column_naming", choice("combine")),
-            ("separator", text(".")),
+            ("separator", string(".")),
         ],
     )
     .expect("arguments that fit");
@@ -924,7 +924,7 @@ fn an_argument_of_the_wrong_kind_names_the_parameter_and_what_was_given() {
         wrong(&method("Expr.eq", col("i"), &integer).unwrap_err()),
         ("other", "an expression", "an integer")
     );
-    let not_a_boolean = Arguments::new().with("ignore_nulls", text("yes"));
+    let not_a_boolean = Arguments::new().with("ignore_nulls", string("yes"));
     assert_eq!(
         wrong(&method("Expr.first", col("i"), &not_a_boolean).unwrap_err()),
         ("ignore_nulls", "a Boolean", "a string")
@@ -939,7 +939,7 @@ fn an_argument_of_the_wrong_kind_names_the_parameter_and_what_was_given() {
         ("other", "a table", "an integer")
     );
     let two_names =
-        Arguments::new().with("mapping", pairs(vec![(columns(&["a", "b"]), text("c"))]));
+        Arguments::new().with("mapping", pairs(vec![(columns(&["a", "b"]), string("c"))]));
     assert_eq!(
         wrong(
             &step("LazyFrame.rename", sample(), &two_names)

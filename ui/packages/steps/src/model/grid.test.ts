@@ -109,7 +109,7 @@ describe('what the expressions that are run begin with', () => {
       'connectedList',
       'typedInteger',
       'typedFloat',
-      'typedText',
+      'typedString',
       'typedBoolean',
       'typedList',
       ...FUNCTIONS.map(() => 'function'),
@@ -135,9 +135,9 @@ describe('what the expressions that are run begin with', () => {
     expect(leadsTo('typedInteger', 'Int32', 'one')).toBe(true);
     expect(leadsTo('typedInteger', 'Int64', 'one')).toBe(false);
     expect(leadsTo('typedFloat', 'Float64', 'one')).toBe(true);
-    expect(leadsTo('typedText', 'String', 'one')).toBe(true);
-    expect(leadsTo('typedText', 'Date', 'one')).toBe(true);
-    expect(leadsTo('typedText', 'Int32', 'one')).toBe(false);
+    expect(leadsTo('typedString', 'String', 'one')).toBe(true);
+    expect(leadsTo('typedString', 'Date', 'one')).toBe(true);
+    expect(leadsTo('typedString', 'Int32', 'one')).toBe(false);
   });
 
   it('lead to the Boolean positions of one value for a typed Boolean, as the host parses it', () => {

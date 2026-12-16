@@ -235,7 +235,7 @@ fn step_name(group: &Group<'_>) -> Result<Option<(String, Span)>, ReadError> {
             let quoted = dageist_syntax::parse(written).ok().and_then(|source| {
                 match source.expression.kind {
                     ExprKind::Literal(literal) => match literal.value {
-                        LiteralValue::String(text) => Some(text),
+                        LiteralValue::String(string) => Some(string),
                         _ => None,
                     },
                     _ => None,
@@ -720,7 +720,7 @@ fn read_kind(
             for item in list {
                 match &item.kind {
                     ExprKind::Literal(literal) => match &literal.value {
-                        LiteralValue::String(text) => names.push(text.clone()),
+                        LiteralValue::String(string) => names.push(string.clone()),
                         _ => return Err(form(Kind::Value(ValueType::String), item)),
                     },
                     _ => return Err(form(Kind::Value(ValueType::String), item)),
@@ -783,10 +783,10 @@ fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Val
             let number = f64::from_str(digits).unwrap_or(f64::NAN);
             value_from_literal(&Typed::Float(number), kind)
         }
-        LiteralValue::String(text) => match kind {
-            Kind::Column => Value::Columns(vec![text.clone()]),
-            Kind::Choice(_) => Value::Choice(text.clone()),
-            _ => value_from_literal(&Typed::String(text.clone()), kind),
+        LiteralValue::String(string) => match kind {
+            Kind::Column => Value::Columns(vec![string.clone()]),
+            Kind::Choice(_) => Value::Choice(string.clone()),
+            _ => value_from_literal(&Typed::String(string.clone()), kind),
         },
         LiteralValue::True => Value::Boolean(Some(true)),
         LiteralValue::False => Value::Boolean(Some(false)),
@@ -815,7 +815,7 @@ fn read_expression(
     match &written.kind {
         ExprKind::Literal(literal) => match literal.value {
             LiteralValue::String(_) => {
-                Err(ReadError::new(written.span, Problem::TextForAnExpression))
+                Err(ReadError::new(written.span, Problem::StringForAnExpression))
             }
             LiteralValue::None => Err(ReadError::new(written.span, Problem::NoneForAnExpression)),
             _ => literal_expression(&literal.value, written),
@@ -967,7 +967,7 @@ fn dtype_spelling(written: &Expr) -> Result<String, ReadError> {
                     (Some(inner), "inner") => dtype_spelling(inner)?,
                     (Some(value), _) => match &value.kind {
                         ExprKind::Literal(literal) => match &literal.value {
-                            LiteralValue::String(text) => format!("'{text}'"),
+                            LiteralValue::String(string) => format!("'{string}'"),
                             LiteralValue::None if *parameter == "time_zone" => "None".to_owned(),
                             _ => return Err(not_one()),
                         },

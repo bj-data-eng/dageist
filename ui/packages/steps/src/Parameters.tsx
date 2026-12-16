@@ -200,9 +200,9 @@ export function BooleanDrawing({
   value,
   onChange,
 }: DrawingProps<boolean | null>): React.JSX.Element {
-  const choose = (flag: boolean): (() => void) => {
+  const choose = (chosen: boolean): (() => void) => {
     return () => {
-      onChange(flag);
+      onChange(chosen);
     };
   };
   return (
@@ -638,7 +638,7 @@ export function LiteralDrawing({
   const shown: { label: string; look: 'plain' | 'quoted' | 'none' } =
     value === null
       ? { label: waiting, look: 'none' }
-      : { label: value.shown, look: value.text ? 'quoted' : 'plain' };
+      : { label: value.shown, look: value.isString ? 'quoted' : 'plain' };
   return (
     <Slot
       label={shown.label}
@@ -1347,15 +1347,15 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
   });
   const all: Offer[] =
     kind.kind === 'boolean'
-      ? [true, false].map((flag) =>
+      ? [true, false].map((value) =>
           offer(
-            String(flag),
+            String(value),
             'value',
             '',
             () => {
-              void edits.setArgument(path, booleanArgument(flag));
+              void edits.setArgument(path, booleanArgument(value));
             },
-            { id: `all:${String(flag)}` },
+            { id: `all:${String(value)}` },
           ),
         )
       : kind.kind === 'choice'

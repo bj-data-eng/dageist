@@ -492,19 +492,19 @@ impl Words {
         )?;
         let changed = match root.get("changed") {
             None => Vec::new(),
-            Some(value) => array_of_text(value, "changed")?,
+            Some(value) => array_of_strings(value, "changed")?,
         };
         Ok(Self {
             changed,
             families: section(&root, "", "families", |path, table| {
                 only(table, &["title"], path)?;
-                text(table, "title", path)
+                string(table, "title", path)
             })?,
             dtypes: section(&root, "", "dtypes", |path, table| {
                 only(table, &["name", "hint"], path)?;
                 Ok(DtypesWords {
-                    name: text(table, "name", path)?,
-                    hint: text(table, "hint", path)?,
+                    name: string(table, "name", path)?,
+                    hint: string(table, "hint", path)?,
                 })
             })?,
             entries: section(&root, "", "entries", entry_words)?,
@@ -675,7 +675,7 @@ fn summary_words(root: &Table) -> Result<BTreeMap<SummaryWord, String>, WordsErr
     SummaryWord::ALL
         .into_iter()
         .map(|word| {
-            let template = text(table, word.key(), "summary")?;
+            let template = string(table, word.key(), "summary")?;
             let mut found = places_in(&template);
             found.sort_unstable();
             let mut expected = word.places().to_vec();
@@ -720,7 +720,7 @@ fn as_table<'a>(value: &'a Value, path: &str) -> Result<&'a Table, WordsError> {
     })
 }
 
-fn as_text(value: &Value, path: &str) -> Result<String, WordsError> {
+fn as_string(value: &Value, path: &str) -> Result<String, WordsError> {
     value
         .as_str()
         .map(str::to_owned)
@@ -730,7 +730,7 @@ fn as_text(value: &Value, path: &str) -> Result<String, WordsError> {
         })
 }
 
-fn array_of_text(value: &Value, path: &str) -> Result<Vec<String>, WordsError> {
+fn array_of_strings(value: &Value, path: &str) -> Result<Vec<String>, WordsError> {
     value
         .as_array()
         .ok_or_else(|| WordsError::WrongType {
@@ -738,13 +738,13 @@ fn array_of_text(value: &Value, path: &str) -> Result<Vec<String>, WordsError> {
             expected: "a list of text",
         })?
         .iter()
-        .map(|item| as_text(item, path))
+        .map(|item| as_string(item, path))
         .collect()
 }
 
-fn text(table: &Table, key: &str, path: &str) -> Result<String, WordsError> {
+fn string(table: &Table, key: &str, path: &str) -> Result<String, WordsError> {
     let path = join(path, key);
-    as_text(
+    as_string(
         table
             .get(key)
             .ok_or(WordsError::Missing { path: path.clone() })?,
@@ -777,11 +777,11 @@ fn entry_words(path: &str, table: &Table) -> Result<EntryWords, WordsError> {
     only(table, &["name", "hint", "head", "parameters"], path)?;
     let head = match table.get("head") {
         None => None,
-        Some(value) => Some(as_text(value, &join(path, "head"))?),
+        Some(value) => Some(as_string(value, &join(path, "head"))?),
     };
     Ok(EntryWords {
-        name: text(table, "name", path)?,
-        hint: text(table, "hint", path)?,
+        name: string(table, "name", path)?,
+        hint: string(table, "hint", path)?,
         head,
         parameters: section(table, path, "parameters", |parameter_path, table| {
             only(
@@ -792,8 +792,8 @@ fn entry_words(path: &str, table: &Table) -> Result<EntryWords, WordsError> {
             let none = match (table.get("none"), table.get("none_hint")) {
                 (None, None) => None,
                 (Some(word), Some(hint)) => Some((
-                    as_text(word, &join(parameter_path, "none"))?,
-                    as_text(hint, &join(parameter_path, "none_hint"))?,
+                    as_string(word, &join(parameter_path, "none"))?,
+                    as_string(hint, &join(parameter_path, "none_hint"))?,
                 )),
                 (Some(_), None) => {
                     return Err(WordsError::Missing {
@@ -813,14 +813,14 @@ fn entry_words(path: &str, table: &Table) -> Result<EntryWords, WordsError> {
                     as_table(value, &choices_path)?
                         .iter()
                         .map(|(word, shown)| {
-                            Ok((word.clone(), as_text(shown, &join(&choices_path, word))?))
+                            Ok((word.clone(), as_string(shown, &join(&choices_path, word))?))
                         })
                         .collect::<Result<_, WordsError>>()?
                 }
             };
             Ok(ParameterWords {
-                name: text(table, "name", parameter_path)?,
-                hint: text(table, "hint", parameter_path)?,
+                name: string(table, "name", parameter_path)?,
+                hint: string(table, "hint", parameter_path)?,
                 choices,
                 none,
             })

@@ -206,7 +206,7 @@ fn get_keeps_the_dtype_and_gives_a_null_for_a_null_index() {
     );
     assert_eq!(said.dtype(), &DataType::Int64);
     assert_eq!(said.i64().expect("whole numbers").get(0), None);
-    let text = selected(
+    let string_series = selected(
         &frame,
         method(
             "Expr.get",
@@ -215,8 +215,8 @@ fn get_keeps_the_dtype_and_gives_a_null_for_a_null_index() {
         )
         .expect("the method builds"),
     );
-    assert_eq!(text.dtype(), &DataType::String);
-    assert_eq!(text.str().expect("text").get(0), Some("b"));
+    assert_eq!(string_series.dtype(), &DataType::String);
+    assert_eq!(string_series.str().expect("text").get(0), Some("b"));
     // The index is the first value of another column, as an expression that is one value.
     let place = col("x").first().cast(DataType::Int64) / lit(10) - lit(1) + lit(2);
     let read = selected(
@@ -444,8 +444,8 @@ fn to_physical_gives_the_same_inside_a_list_an_array_and_a_struct() {
     let days = Series::new("d".into(), [Some(18262_i32), None, Some(1)])
         .cast(&DataType::Date)
         .unwrap();
-    let texts = Series::new("s".into(), [Some("a"), None, Some("c")]);
-    let made = polars::prelude::StructChunked::from_series("st".into(), 3, [days, texts].iter())
+    let strings = Series::new("s".into(), [Some("a"), None, Some("c")]);
+    let made = polars::prelude::StructChunked::from_series("st".into(), 3, [days, strings].iter())
         .unwrap()
         .into_series();
     let frame = DataFrame::new(3, vec![made.into()]).unwrap();

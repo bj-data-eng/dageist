@@ -1089,14 +1089,14 @@ fn brace_shapes() -> Vec<(&'static str, &'static str)> {
 /// brace.
 fn templates() -> Choices<String> {
     let mut axis = Choices::new("template");
-    for (label, written) in literals::of_run(literals::edge_texts(), 6).iter() {
-        let literals::Written::Text(text) = written else {
+    for (label, written) in literals::of_run(literals::edge_strings(), 6).iter() {
+        let literals::Written::String(string) = written else {
             panic!("an edge of the texts is a text");
         };
-        axis = axis.with(format!("the text {label}"), text.clone());
+        axis = axis.with(format!("the text {label}"), string.clone());
     }
-    for (label, text) in brace_shapes() {
-        axis = axis.with(label, text.to_owned());
+    for (label, string) in brace_shapes() {
+        axis = axis.with(label, string.to_owned());
     }
     axis
 }
@@ -1156,7 +1156,7 @@ fn template_classes_grid() -> Verdicts<Outcome> {
                     ("a place among text", "<{}>"),
                     ("a specification", "{:.1f}"),
                 ]
-                .map(|(label, text)| (label, text.to_owned())),
+                .map(|(label, template)| (label, template.to_owned())),
             ),
             |point, template| point.template = Some(template.clone()),
         )

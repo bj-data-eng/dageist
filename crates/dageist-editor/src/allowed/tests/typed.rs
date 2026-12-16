@@ -24,7 +24,7 @@ fn readings(text: &str, typed: Typed) -> Vec<Result<(Literal, Option<&'static st
         .collect()
 }
 
-fn text(value: &str) -> Result<(Literal, Option<&'static str>), Unread> {
+fn string(value: &str) -> Result<(Literal, Option<&'static str>), Unread> {
     Ok((Literal::String(value.to_owned()), Some("String")))
 }
 
@@ -53,7 +53,7 @@ fn a_number_entered_for_an_expression_reads_as_the_document_writes_it_and_as_a_s
     ] {
         assert_eq!(
             readings(typed, Typed::Expression),
-            [number, text(typed)],
+            [number, string(typed)],
             "{typed}"
         );
     }
@@ -63,7 +63,7 @@ fn a_number_entered_for_an_expression_reads_as_the_document_writes_it_and_as_a_s
 fn white_space_around_a_number_is_not_part_of_it_and_the_string_is_kept_as_entered() {
     assert_eq!(
         readings(" 5\t", Typed::Expression),
-        [integer(5, "Int32"), text(" 5\t")]
+        [integer(5, "Int32"), string(" 5\t")]
     );
 }
 
@@ -77,7 +77,7 @@ fn what_json_does_not_write_as_a_number_is_only_a_string() {
     ] {
         assert_eq!(
             readings(typed, Typed::Expression),
-            [text(typed)],
+            [string(typed)],
             "{typed:?}"
         );
     }
@@ -158,20 +158,23 @@ fn a_parameter_that_takes_a_float_reads_an_integer_as_one() {
 fn a_parameter_that_takes_a_number_or_a_string_reads_a_number_and_then_a_string() {
     assert_eq!(
         readings("7", Typed::Value(ValueType::Any)),
-        [integer(7, "Int32"), text("7")]
+        [integer(7, "Int32"), string("7")]
     );
     assert_eq!(
         readings("seven", Typed::Value(ValueType::Any)),
-        [text("seven")]
+        [string("seven")]
     );
 }
 
 #[test]
 fn a_parameter_that_takes_a_string_reads_it_as_it_is_even_if_it_is_a_number() {
-    assert_eq!(readings("7", Typed::Value(ValueType::String)), [text("7")]);
+    assert_eq!(
+        readings("7", Typed::Value(ValueType::String)),
+        [string("7")]
+    );
     assert_eq!(
         readings("  two words ", Typed::Value(ValueType::String)),
-        [text("  two words ")]
+        [string("  two words ")]
     );
 }
 
@@ -290,17 +293,17 @@ fn a_boolean_entered_as_python_writes_it_reads_as_a_boolean_and_as_a_string() {
     for (typed, value) in [("True", true), ("False", false), (" True\t", true)] {
         assert_eq!(
             readings(typed, Typed::Expression),
-            [boolean(value), text(typed)],
+            [boolean(value), string(typed)],
             "{typed:?}"
         );
         assert_eq!(
             readings(typed, Typed::Value(ValueType::Any)),
-            [boolean(value), text(typed)],
+            [boolean(value), string(typed)],
             "{typed:?}"
         );
         assert_eq!(
             readings(typed, Typed::Value(ValueType::AnyOrList)),
-            [boolean(value), text(typed)],
+            [boolean(value), string(typed)],
             "{typed:?}"
         );
     }
@@ -320,7 +323,7 @@ fn a_word_that_python_does_not_write_as_a_boolean_is_only_a_string() {
     ] {
         assert_eq!(
             readings(typed, Typed::Expression),
-            [text(typed)],
+            [string(typed)],
             "{typed:?}"
         );
     }
@@ -334,7 +337,7 @@ fn a_parameter_that_takes_one_type_of_value_reads_no_boolean() {
     );
     assert_eq!(
         readings("True", Typed::Value(ValueType::String)),
-        [text("True")]
+        [string("True")]
     );
 }
 
@@ -359,7 +362,7 @@ fn a_list_of_numbers_strings_and_booleans_reads_as_the_list_python_makes_of_them
                 ],
                 "List(Int64)"
             ),
-            text("[1, 2, 3]")
+            string("[1, 2, 3]")
         ]
     );
     assert_eq!(
@@ -412,7 +415,7 @@ fn a_list_python_cannot_read_as_one_dtype_is_refused_with_its_words() {
             words.starts_with("unexpected value while building Series of type"),
             "{words}"
         );
-        assert_eq!(read, &text(typed), "{typed}");
+        assert_eq!(read, &string(typed), "{typed}");
     }
 }
 
@@ -439,7 +442,7 @@ fn what_is_in_square_brackets_but_no_list_of_numbers_strings_and_booleans_is_onl
         if typed == "[1] " {
             assert!(matches!(found[0], Ok((Literal::List(_), _))), "{typed}");
         } else {
-            assert_eq!(found, [text(typed)], "{typed:?}");
+            assert_eq!(found, [string(typed)], "{typed:?}");
         }
     }
 }
