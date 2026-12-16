@@ -128,10 +128,10 @@ impl Walker<'_> {
                 .decimal
                 .map(|(precision, scale)| Dtype::Decimal(precision, scale)),
             Representative::Struct => {
+                // A struct whose fields the walk reads as none may be one whose fields Polars reads
+                // from the rows, as `list.to_struct` without names makes.
                 let fields = self.fields_of(Some(operand))?;
-                fields
-                    .into_iter()
-                    .all(|field| field.dtype().is_some())
+                (!fields.is_empty() && fields.into_iter().all(|field| field.dtype().is_some()))
                     .then(|| fields.dtype())
             }
             Representative::Array(inner) if !class.holds_a_part_the_class_does_not_say() => Some(
