@@ -3542,23 +3542,23 @@ configuration repository will keep, in `dageist_editor::document`. It is JSON
 with a version, and a version the reader does not know is refused: dageist is
 before 1.0, so an older document is not upgraded. A step is a call of a frame
 entry of the catalogue, with its arguments by Python parameter name, and a
-parameter left out takes its default. An expression is a start, a function
+parameter left out takes its default. An expression is its `start`, a function
 such as `polars.col` or `polars.lit`, `polars.when`, a connected input, or a hole,
 `{ "hole": null }`, where nothing is picked yet,
-followed by a list of calls, one for each method or link of a condition, so
-columns, literals and conditions are written the same way. A step that groups
-holds the calls after `group_by` in the same way, as `then`: see
+followed by its `then`, a list of calls, one for each method or part of a
+condition, so columns, literals and conditions are written the same way. A step
+that groups holds the calls after `group_by` in the same way, as `then`: see
 [the step that groups](#the-step-that-groups). Dtypes are written
 as Python prints them, such as `Datetime(time_unit='us', time_zone=None)`.
 
 Reading is strict. A field, entry or argument the catalogue does not know,
-and a call where it cannot stand, such as a method before its start or a
-`then` without its `when`, is refused with its place: the step, the path
-through the parameter's lists and pairs, and the link. A repeated key is a
-syntax error, reported by line and column. Writing a document gives text that
-reads back as the same document, and text the writer produced is written back
-exactly, each float to the bit. Nesting is limited to a fixed depth, which
-reading and constructing a document both enforce.
+and a call where it cannot stand, such as a method as the function an expression
+begins with or a `then` without its `when`, is refused with its location: the
+step, the path through the parameter's lists and pairs, and the method. A
+repeated key is a syntax error, reported by line and column. Writing a document
+gives text that reads back as the same document, and text the writer produced is
+written back exactly, each float to the bit. Nesting is limited to a fixed
+depth, which reading and constructing a document both enforce.
 
 The engine also makes every edit of a document. An edit takes a document and
 gives the edited document or an `EditError` that says why not, so a host or a view
@@ -3566,41 +3566,41 @@ sends what the user did and does not build or change the JSON itself. Each edit 
 made on the model: the calls, expressions and steps on the way to what is changed
 are made again with their constructors, so the model checks an edit as it is made
 and the document an edit gives reads back as the same document. An edit names where
-it is made as offers and reports name places, a step by its number and its
+it is made as offers and reports name locations, a step by its number and its
 identifier, then the way through the step's arguments. The check of the identifier
-refuses a place whose step has changed, but not one whose identifier a later step reused
-or one made with none, so a host also keeps a revision of the document with each edit
-and refuses an edit made against an older one. One action of a view can be several
-edits one after another, such as a join's table and then its right keys. What the engine decides a new part starts
-with, a step, a link of an expression, an option or a test of a condition, comes
-from the catalogue's starts and the tables of allowed combinations, so no host or
-view repeats it. An edit may leave a step incomplete, with a hole, or refused, with
-an argument left out that Polars needs; running the document says so, as it does for
-a document written by hand. The edits are listed in the documentation of
-`Document` in the engine.
+refuses a location whose step has changed, but not one whose identifier a later step
+reused or one made with none, so a host also keeps a revision of the document with each
+edit and refuses an edit made against an older one. One action of a view can be several
+edits one after another, such as a join's table and then its right keys. What the engine
+decides a new part starts with, a step, a method of an expression, an option or a test
+of a condition, comes from the catalogue's initial settings and the tables of allowed
+combinations, so no host or view repeats it. An edit may leave a step incomplete,
+with a hole, or refused, with an argument left out that Polars needs; running the
+document says so, as it does for a document written by hand. The edits are listed
+in the documentation of `Document` in the engine.
 
 The engine runs a document on a source table and the graph's inputs. It
 builds each step through the catalogue and reports whether it is valid, with
-the place and reason when it is not, its result schema, and the dtype after
-each link of every expression, all without reading data. For each expression it
-also gives the context it stands in and where each link stands, as the
+the location and reason when it is not, its result schema, and the dtype after
+each call of every expression, all without reading data. For each expression it
+also gives the context it stands in and the location of each call, as the
 [walk](#which-combinations-polars-allows) of the tables finds them, so that a
-caller can ask for offers at any link. Steps after a refused one are reported
+caller can ask for offers at any call. Steps after a refused one are reported
 as not run.
 
 A step the walk refuses is not run. The tables record what Polars does with a call,
-and Polars plans a part of a step that it never evaluates, and panics, in a thread of
-its own that cannot be recovered from, on some of what the tables refuse. So the step
-is reported refused at the place of the walk's first refusal, with its words, and is
-neither planned nor collected by `run`, `run_on` or `rows`, whether or not Polars would
-accept it. Its report holds no dtype for an expression, as working one out plans the
-expression; the walk's account of the expression stands in the report. A hole is
-reported before a refusal, since a step with one is not built. The words are those of
-the tables: for a call the tables record Polars refusing, Polars' own first line, and
-for a rule, the rule's. The target that checks the tables against Polars asks Polars
-about such a step itself, as [what the tables are checked against](#what-the-tables-are-checked-against)
-says. The rows of any step come from running
-it on an in-memory working window, and a preview gives them as text, every
+and Polars resolves the schema of a part of a step that it never evaluates, and panics,
+in a thread of its own that cannot be recovered from, on some of what the tables
+refuse. So the step is reported refused at the location of the walk's first refusal,
+with its words, and `run`, `run_on` and `rows` neither resolve its schema nor collect
+it, whether or not Polars would accept it. Its report holds no dtype for an expression,
+as resolving one resolves the expression's schema; the walk's account of the expression
+stands in the report. A hole is reported before a refusal, since a step with one is not
+built. The words are those of the tables: for a call the tables record Polars refusing,
+Polars' own first line, and for a rule, the rule's. The target that checks the tables
+against Polars asks Polars about such a step itself, as [what the tables are checked
+against](#what-the-tables-are-checked-against) says. The rows of any step come from
+running it on an in-memory working window, and a preview gives them as strings, every
 cell written as Polars writes it and each dtype by the engine's short name,
 such as `Datetime(us)`, so the view formats no value. Polars' own message is
 the reason when Polars refuses.
@@ -3610,7 +3610,7 @@ writes it, as `with_columns` and `select` do for an expression that is not a bar
 column, or gives it another dtype; the catalogue says which parameters write.
 Run on the working window, the report also counts for each step the rows it was
 given and the rows it kept, with the first values of each column it changed
-written as text. Each step is collected once and its table is the next step's
+written as strings. Each step is collected once and its table is the next step's
 input, so the window is run through the steps once and not again for every step;
 the first values are those of the rows the preview gives, except after a join that is
 not told to keep the order of its rows, which Polars does not promise;
@@ -3621,69 +3621,68 @@ naming the step that failed: it was not run on the rows, which is not the same a
 no rows read. A connected input is
 reported with what supplies it, and a value or the first values of a list as
 Polars writes them. Some mistakes, such as `dt.date` on a String
-column, are only found when rows are read, not from the schema; the editor
+column, are only found at execution, not at schema resolution; the editor
 learns them in advance from the
 [tables of allowed combinations](#which-combinations-polars-allows).
-A chain that starts from a connected input is walked as the run makes it, a
+An expression that begins with a connected input is walked as the run makes it, a
 literal of the input's dtype, so the tables' lines for a literal judge it, and a
 list gives [a count of values](#a-count-of-values) of its own where a value gives one. A name that is not connected
 leaves what follows it not known.
-A number typed without a dtype is walked as the dtype Polars gives it by
-itself, a whole number an `Int32` and one with a fraction a `Float64`, which `fit`
+A numeric literal without an explicit dtype is walked as the dtype Polars gives it
+alone, an integer an `Int32` and a float a `Float64`, which `fit`
 reads the same way, and among the values of a condition that are numbers it
 takes their dtype, so `when(f).then(a).otherwise(0)` gives what `a` holds.
-A hole starts an expression that nothing is asked of.
-The tables are measured with typed columns, and a number typed without a dtype is a
-dyn literal that adapts to the operand it is used with, so `u8 - 1` is a `UInt8`.
+Nothing is asked of an expression that begins with a hole. The tables are measured
+with typed columns, and a numeric literal without an explicit dtype is a dyn
+literal that adapts to the operand it is used with, so `u8 - 1` is a `UInt8`.
 Where such a number is an operand of arithmetic or a comparison, the value `shift`
 fills with, or the receiver of arithmetic or a comparison, the walk and `fit` read it
-as the dtype of the column beside it where it fits that dtype, as Polars does: a whole
-number fits a whole number type that holds it and any float, and a number with a
-fraction fits a float and beside whole numbers is the `Float64` it is alone. Where it
-does not fit, or the other side is no number, Polars widens the column to a dtype that
+as the dtype of the column beside it where it fits that dtype, as Polars does: an
+integer fits an integer dtype that holds it and any float dtype, and a float fits a
+float dtype and beside integers is the `Float64` it is alone. Where it
+does not fit, or the other side is not numeric, Polars widens the column to a dtype that
 depends on the number, as `u8 - 300` is a `UInt16`, or refuses the call, and the dtype
 of what the call gives is not known; the call still gives what the tables say it gives
 for every dtype the number could take, where that is the same for all of them, as a
 comparison always gives a `Boolean`. Two operands are not met so. The base of a power
 does not adapt to its exponent, which adapts to the base: `2 ** u8` is an `Int32`, as the
-number is alone, and the walk says so. A number with a fraction that is divided by a float
-column is a `Float64` beside it, where a whole number adapts to the float: `1.5 / f32` is a
-`Float64` and `2 / f32` a `Float32`. An integer raised to a number with a fraction is the
-unresolved float the number is, which a select resolves to a `Float64` where it ends and
+number is alone, and the walk says so. A float literal that is divided by a float column is
+a `Float64` beside it, where an integer literal adapts to the float: `1.5 / f32` is a
+`Float64` and `2 / f32` a `Float32`. An integer raised to a float literal is the unresolved
+float the literal is, which a select resolves to a `Float64` where it ends and
 a sort key or a join's key does not, and which an operand it meets adapts as it does the
-number, so its dtype is not known. A number with a fraction beside a Boolean that is floor
+literal, so its dtype is not known. A float literal beside a Boolean that is floor
 divided is a Boolean, which Polars cannot floor divide, though it floor divides a Boolean
-by a typed float, so `f // 1.5` is refused and `f // 1` and `f * 1.5` are not. The
-catalogue gives `pow`'s `exponent`, `truediv`'s `other` and `floordiv`'s `other` roles of
-their own for these. A logarithm of a whole number, a `Boolean` or a `Decimal` to a base
-with a fraction is the unresolved float the base is, as a power is, and `log`'s `base` has
-a role of its own for it. A bound of `clip` is cast to the dtype it clips, so a number
-beside it takes that dtype where it fits, a number with a fraction is cut to a whole
-number beside whole numbers, and a number the dtype cannot hold is refused when the rows
-run, so the walk does not say what the call gives; what is clipped does not adapt to the
-bound. Where it is an operand of another method, such as a key to group by, what the
-call gives is not known. The walk and `fit` know it where it
-stands alone, counts rows as `shift` does, or is a value of a condition beside typed
-values that it fits: a whole number adapts to whole numbers and numbers with a
-fraction it fits, a number with a fraction only to numbers with a fraction, and
-numbers alone have no class. A condition with no `otherwise` that holds one is not
-known to end, as Polars refuses it. The fuzz target draws such numbers, some that fit a
-narrow column and some that do not, outside the values of a condition, so that its
-campaigns hold these answers to Polars.
-The runner asks the named rules beside those tables, and not the tables, for
-where an expression may start: `element` starts a chain only in a pivot's
-aggregate. A row of the context table was measured with the chain ending at one
-entry, with one argument, such as a bare `element()` or an untyped `lit(1)`, so
-it cannot judge a start that other arguments or more links follow. Polars decides
-the rest as the step is built, and when it refuses a pivot because of a column in
-its aggregate, it refuses the step, not the expression. The contexts the tables
-are measured in also say which table a join's `right_on` is read against.
+by a float with an explicit dtype, so `f // 1.5` is refused and `f // 1` and `f * 1.5` are
+not. The catalogue gives `pow`'s `exponent`, `truediv`'s `other` and `floordiv`'s `other`
+roles of their own for these. A logarithm of an integer, a `Boolean` or a `Decimal` to a
+float base is the unresolved float the base is, as a power is, and `log`'s `base` has a
+role of its own for it. A bound of `clip` is cast to the dtype it clips, so a numeric
+literal beside it takes that dtype where it fits, a float literal is truncated to an
+integer beside integers, and a number the dtype cannot hold is refused at execution, so
+the walk does not say what the call gives; what is clipped does not adapt to the bound.
+Where it is an operand of another method, such as a key to group by, what the call gives
+is not known. The walk and `fit` know it where it stands alone, counts rows as `shift`
+does, or is a value of a condition beside values with a dtype that it fits: an integer
+literal adapts to the integers and floats it fits, a float literal only to floats, and
+numeric literals alone have no class. A condition with no `otherwise` that holds one is
+not known to end, as Polars refuses it. The fuzz target draws such numbers, some that fit
+a narrow column and some that do not, outside the values of a condition, so that its
+campaigns hold these answers to Polars. The runner asks the named rules beside those
+tables, and not the tables, for the function an expression may begin with: `element`
+begins an expression only in a pivot's aggregate. A row of the context table was measured
+with the expression ending at one entry, with one argument, such as a bare `element()` or
+a `lit(1)` without an explicit dtype, so it cannot judge a first call that other arguments
+or more methods follow. Polars decides the rest as the step is built, and when it refuses
+a pivot because of a column in its aggregate, it refuses the step, not the expression. The
+contexts the tables are measured in also say which table a join's `right_on` is read
+against.
 
 Each step is also said as a short summary by the engine; the view composes none.
 A summary is what the step works on, such as `by document_id, timestamp` or
 `step_sla on step_to`; its words are in the language file's `summary` table, and
-what is worked out is `…`. A name is written as the document holds it, and a typed
-value as Python writes it, as above. The report of each step carries its summary,
+what is worked out is `…`. A name is written as the document holds it, and a
+literal as Python writes it, as above. The report of each step carries its summary,
 and the step list and the editor's step menu show it. The blocks, the summaries and
 the previews are what the editor shows of a step; the [text form](#the-text-form) is a
 second form of the whole document, for people and agents that read and write steps
@@ -3698,8 +3697,8 @@ a workspace's files, and the host's snapshots for the view are written from it. 
 
 ### The Text Form
 
-A step document also has a form as text, shaped like a chain of Python Polars
-calls on `lf`, the table the steps run on:
+A step document also has a form as text, shaped like Python Polars calls
+chained on `lf`, the table the steps run on:
 
 ```python
 (
@@ -3733,30 +3732,30 @@ read and write the notation in Rust.
 Reading resolves each name to an entry by Python Polars' qualified name, which is
 the entry's identifier: a step is a method of `LazyFrame`, `pl.col` is
 `polars.col`, `.str.contains` after an expression is `Expr.str.contains`, and
-`.then` after `pl.when(…)` is `When.then`, the class the chain has come to
+`.then` after `pl.when(…)` is `When.then`, the class the expression has come to
 deciding which entry a method is. dageist's own functions are written as a Polars
 plugin writes its own: `dg.<name>(…)` for `dageist.<name>`, and `.dg.<name>(…)` for
 a method in their namespace. Arguments bind to parameters as Python binds them,
 and each value is read as its parameter's kind takes it, so `"a"` is a column's
 name for `pl.col` and a choice for `rank`'s `method`. A number, `True` or
-`False` alone where an expression goes is `pl.lit` of it; text alone is refused
-there, because Python Polars reads it as a column in some methods and as a literal
-in others, so the text says which with `pl.col` or `pl.lit`, and `None` alone is
-refused, because Python Polars reads it as the argument left out where its
-parameter defaults to `None`. A bare name is a connected input or
-table, and `...` is a hole the editor has not filled, so an incomplete document has
-a text too. The calls, expressions, steps and the document are then made with the
-constructors the step editor's edits use, so the text is refused for what an edit
-is refused for: an unknown name, a call that cannot stand where it is, an argument
-the catalogue does not take, a link of a condition out of order. A name the
-catalogue leaves out is refused with the reason it records, such as
-`Expr.map_elements`, which takes a Python function. Every refusal carries the line
-and columns of the part of the text it refuses.
+`False` alone where an expression goes is `pl.lit` of it; a string alone is
+refused there, because Python Polars reads it as a column in some methods and as
+a literal in others, so the text says which with `pl.col` or `pl.lit`, and
+`None` alone is refused, because Python Polars reads it as the argument left out
+where its parameter defaults to `None`. A bare name is a connected input or
+table, and `...` is a hole the editor has not filled, so an incomplete document
+has a text too. The calls, expressions, steps and the document are then made
+with the constructors the step editor's edits use, so the text is refused for
+what an edit is refused for: an unknown name, a call that cannot stand where it
+is, an argument the catalogue does not take, a part of a condition out of order.
+A name the catalogue leaves out is refused with the reason it records, such as
+`Expr.map_elements`, which takes a Python function. Every refusal carries the
+line and columns of the part of the text it refuses.
 
 A step read without a name is named as the step editor names a step it adds: the
 entry's name, then `_2`, `_3` and on. Writing leaves a step's name out where reading
 gives it back, and writes `# step: <name>` on the line before the step's dot where it
-does not, so that a step keeps its name, and with it its history and the places
+does not, so that a step keeps its name, and with it its history and the locations
 edits name, when the text is read back. Arguments keep the order the document holds
 them in, which the editor's edits do not always make the parameters' order; the one exception is a starred
 parameter's items held after pairs that must be written as a dict after `**`, which
@@ -3766,14 +3765,15 @@ text and read it back as the same document.
 
 A step that groups is written as Polars writes it, `.group_by(…)` and then the calls on
 the group by: `lf.group_by(pl.col("k")).having(pl.col("x").sum().gt(1)).agg(total=pl.col("x").sum())`.
-Those calls are the step's own links, and reading takes the calls that follow a group by and are
-calls on one, `LazyGroupBy.<name>`, as far as the call that finishes the grouping: Python gives a
-table again there, so a call after it is a step of its own, as `.sort(…)` is in
-`lf.group_by(…).agg(…).sort(…)`. A group by that the calls do not finish, because none follows or
-what follows is no call on a group by, is refused at the `group_by` as the document refuses it, with
-the reason it records, and a call out of order, a second `having`, at that call; a call on a group by
-that stands on the table, as `lf.agg(…)`, is refused for where it stands. A `# step:` comment
-names the step by its `group_by`, and is refused before a call on the group by.
+Those calls belong to the step, in its `then`, and reading takes the calls that
+follow a group by and are calls on one, `LazyGroupBy.<name>`, as far as the call that finishes
+the grouping: Python gives a table again there, so a call after it is a step of its own, as
+`.sort(…)` is in `lf.group_by(…).agg(…).sort(…)`. A group by that the calls do not finish,
+because none follows or what follows is no call on a group by, is refused at the `group_by` as
+the document refuses it, with the reason it records, and a call out of order, a second `having`,
+at that call; a call on a group by that stands on the table, as `lf.agg(…)`, is refused for
+where it stands. A `# step:` comment names the step by its `group_by`, and is refused before a
+call on the group by.
 
 The text is a notation of dageist's steps, not a promise that Python runs it the
 same. Dageist adds functions of its own beside Polars', and the writer leaves
@@ -3782,39 +3782,42 @@ or give slightly different results.
 
 An input named `lf`, `pl`, `dg`, by a word of Python's own or by what is no Python
 name cannot be written bare, and writing a document that holds one is refused with
-its place. The graph's input names are Python names already, but it does not yet
-refuse `lf`, `pl`, `dg` or Python's own words as one.
+its location. The graph's input names are Python names already, but it does not
+yet refuse `lf`, `pl`, `dg` or Python's own words as one.
 
 ### The Step That Groups
 
-`LazyFrame.group_by` gives a `LazyGroupBy`, not a table, so a step that groups is a chain of
-calls, as Python Polars writes it: `group_by(*by, maintain_order=False, **named_by)`, then
-optionally `having(*predicates)`, then exactly one call that finishes the grouping and gives
-the table: `agg(*aggs, **named_aggs)`, one of the shortcuts (`len(name)`, `sum`, `mean`, `median`,
-`min`, `max`, `n_unique`, `first(ignore_nulls)`, `last(ignore_nulls)`, `quantile(quantile,
-interpolation)` and `all`), or `head(n)` and `tail(n)`, which give rows of each group and not one
-value. `map_groups` stays left out, as the catalogue says: it takes a Python function. The calls
-keep Polars' names and parameters, and `maintain_order` keeps Polars' default of false, so the
-order of the groups is Polars' to choose until the flag is set.
+`LazyFrame.group_by` gives a `LazyGroupBy`, not a table, so a step that groups is a sequence
+of calls, as Python Polars writes it: `group_by(*by, maintain_order=False, **named_by)`,
+then optionally `having(*predicates)`, then exactly one call that finishes the grouping and
+gives the table: `agg(*aggs, **named_aggs)`, one of the shortcuts (`len(name)`, `sum`,
+`mean`, `median`, `min`, `max`, `n_unique`, `first(ignore_nulls)`, `last(ignore_nulls)`,
+`quantile(quantile, interpolation)` and `all`), or `head(n)` and `tail(n)`, which give rows
+of each group and not one value. `map_groups` stays left out, as the catalogue says: it
+takes a Python function. The calls keep Polars' names and parameters, and `maintain_order`
+keeps Polars' default of false, so the order of the groups is Polars' to choose until
+it is set.
 
-The step document holds the calls in order, as an expression holds its start and its links: the step's
-`call` is `group_by`, and its `then` is the calls after it, written as the links of an expression
-are. A step that does not group has no `then`, and the writer leaves it out. The model, `Step`, is
-the call that starts the step and its links, and `Step::chain` makes one, as `Expression::new` makes
-an expression, so that a chain that is not as Python writes it cannot be held: a call that is
-not a method of a group by, any call after a step that does not group, a second `having`, a call
-after the one that finishes the grouping, and a grouping that stops before one finishes it are each
-refused with the reason, at the link, before Polars is asked. A place in a step that groups is a
-step, then a `Link` segment for the call, then the way into its arguments, as a place in an
-expression is. Its edits are the ones of any call's arguments, at the place of the call, and three of
-its own: `insert_group_call` puts a `having` in before the call that finishes the grouping,
-`swap_group_call` changes the call that finishes it for another and keeps what the new call has of
-the same name, kind and shape, and `remove_group_call` takes a call out. A new step that groups
-starts with a key still to be picked and an `agg` of one new column still to be picked.
+The step document holds the calls in order, as an expression holds its `start` and its `then`: the
+step's `call` is `group_by`, and its `then` is the calls after it, written as the calls of an
+expression's `then` are. A step that does not group has no `then`, and the writer leaves it out. The
+model, `Step`, is the call that begins the step and the calls after it, and `Step::chain` makes one,
+as `checked_expression` makes an expression, so that calls that do not follow one another as Python
+writes them cannot be held: a call that is not a method of a group by, any call after a step that
+does not group, a second `having`, a call after the one that finishes the grouping, and a grouping
+that stops before one finishes it are each refused with the reason, at the call, before Polars is
+asked. A location in a step that groups is a step, then a `Link` segment for the call, then the way
+into its arguments, as a location in an expression is. Its edits are the ones of any call's
+arguments, at the location of the call, and three of its own: `insert_group_call` puts a `having` in
+before the call that finishes the grouping, `swap_group_call` changes the call that finishes it for
+another and keeps what the new call has of the same name, kind and shape, and `remove_group_call`
+takes a call out. A new step that groups starts with a key still to be picked and an `agg` of one
+new column still to be picked.
 
 The keys are drawn as the keys of a sort are, a list of columns or expressions, and a named key as the
-columns a step adds are: a name and a chain. The aggregates of `agg` are named chains drawn the same way.
-Each stands in a context of the tables of allowed combinations: `group_key`, `aggregate` and `having`.
+columns a step adds are: a name and an expression. The aggregates of `agg` are named expressions drawn
+the same way. Each stands in a context of the tables of allowed combinations: `group_key`, `aggregate`
+and `having`.
 
 #### The Aggregation Context
 
@@ -3823,17 +3826,17 @@ expression stands there as Polars evaluates it in a group by, and not as it does
 expression that aggregates, such as `col("a").sum()` or `len()`, gives one value for each group. One that
 does not, such as `col("a")` or `col("a") + 1`, gives the values of the group, a list for each group,
 as Polars does: the step's report gives its dtype as a `List` of what it gives in a select, and the
-hint of `agg` says that an expression that is not an aggregation gives a `List` for each group. The shape the walk follows through the chain
+hint of `agg` says that an expression that is not an aggregation gives a `List` for each group. The shape the walk follows through the expression
 is the one it follows in a select, one value or as many as the rows, so the tables' lines for the
 contexts say what Polars accepts there and what each method gives for one value or for many, and
-a chain that ends in many values ends as a list. The report of an expression in these contexts is
-worked out by Polars in a group by of the step's own keys, so what it says of every link is what the
+an expression that ends in many values ends as a list. The report of an expression in these contexts is
+resolved by Polars in a group by of the step's own keys, so what it says of every call is what the
 group gives.
 
 A predicate of a `having` needs one value for each group, which Polars casts to a `Boolean` to keep
 the group or not: the rule `having-gives-one-value` refuses the values of the group, which it cannot cast
-when the rows run, and `having-casts-to-boolean` refuses a dtype that it cannot cast, such as text, a date,
-a list or a struct. A number or null is cast where the predicate stands alone, as Polars does, and beside
+at execution, and `having-casts-to-boolean` refuses a dtype that it cannot cast, such as `String`, `Date`,
+`List` or `Struct`. A number or null is cast where the predicate stands alone, as Polars does, and beside
 another predicate it must be a `Boolean`, for Polars combines the predicates as a filter's are. A null
 literal is cast whatever dtype it is given, as every value of it is null. A condition that stands as the
 predicate gives the value of its branches as the predicate, so each branch is judged as a predicate is,
@@ -3842,14 +3845,14 @@ and a condition whose predicates and values are each one value is one value for 
 a predicate may end is what the rules say and not what the table recorded for a column, which gives the
 values of a group. The columns a group by gives, its keys
 and its aggregates, are named differently, whether by the name a pair gives them or by the column the
-chain reads, and `grouped-names-are-distinct` refuses two of one name, as Polars does when it works out
-the schema.
+expression reads, and `grouped-names-are-distinct` refuses two of one name, as Polars does at schema
+resolution.
 
 The keys of a group by are met as the items of a `select` are: a key that takes some of the values, as
 `head` and `filter` do, and a key that drops the nulls or the NaNs it reads, as `drop_nulls` does, give a count the
 arguments or the data decide, so Polars refuses them beside a key of another length. Where `maintain_order` keeps
 the order of the groups, `kept-order-needs-keys-of-the-rows` refuses such a key alone too, for Polars fails it
-when the rows run unless by chance its count is one or the rows': the rule is stricter by design where a sample
+at execution unless by chance its count is one or the rows': the rule is stricter by design where a sample
 makes it so, as the counts of a select are. A step with no key, and one with no aggregate, are what Polars says:
 a table of one row for `len`, and the keys alone for an empty `agg`.
 
@@ -3871,7 +3874,7 @@ without a focus does. What it finds is settled, by a fix or by a limit that name
   no rows to say (#245, as is what Polars refuses of a null literal or a column of `Null` there, the kernels' dtypes against
   the plan, whose cause is where the expression is evaluated and not the typing of a null literal that #228 tracks);
   a replacement that is given a pattern for each row that Polars does not yet implement in the kernels of a group, a count
-  or a place that a call takes of the values of a group and converts for each group, and a replacement of text given the
+  or an index that a call takes of the values of a group and casts for each group, and a string replacement given the
   values of a group as its value, which Polars refuses for the lengths it meets, are excused where Polars does not refuse
   the same aggregates and predicates as the items of a `select` of the same table for that objection, which the limit asks
   of Polars; and what the tables refuse of the aggregate or the predicate of a group where Polars allows it, in a call
@@ -3894,8 +3897,8 @@ without a focus does. What it finds is settled, by a fix or by a limit that name
 - A key that drops values, and the keys a count of which is the data's, are stricter by design, as counts are.
 - A having predicate that the rule of the cast refuses and Polars casts, because it is null in every group, is
   `a-having-predicate-of-nulls` where the group by run with the predicate, tested for being no null, finds none that
-  is. The walk itself follows the nulls it can see: a null literal, a moment made with a null part, the difference of
-  one value and a condition whose values are nulls, through the calls that keep a null.
+  is. The walk itself follows the nulls it can see: a null literal, a temporal value made with a null part, the
+  difference of one value and a condition whose values are nulls, through the calls that keep a null.
 
 Focused campaigns of 8000 cases end with no disagreement at the seeds 11, 99991, 3141592, 777777, 1618033,
 2024061 and 8675309, run at the head that holds the last change of the walk. The seeds 777777 and 1618033 each found
@@ -3905,12 +3908,12 @@ beside what they follow before it was a fix, and the other seeds are those that 
 A shortcut aggregates every column that is not a key, as Python's does with `all()`, which Polars expands to
 the columns the keys do not name. The walk asks the tables of the method it stands for, such as `sum`, in the
 aggregation context for each such column, with the options the shortcut was given, and refuses the shortcut with the
-method's words where Polars refuses the method for one of them, as it refuses the sum of text. Where it cannot
-tell which columns are aggregated, because a key's name is not known, it says it cannot tell.
+method's words where Polars refuses the method for one of them, as it refuses the sum of a `String` column.
+Where it cannot tell which columns are aggregated, because a key's name is not known, it says it cannot tell.
 
 A grouping over keys that do not include a working window's key is not exact on a window; the step
 says nothing about windows until they exist, which [#118](https://github.com/bj-data-eng/dageist/issues/118) records. The time-based groupings, `group_by_dynamic` and `rolling`, are
-their own steps and start the same chain.
+their own steps and begin the same sequence of calls.
 
 ## Which Combinations Polars Allows
 
