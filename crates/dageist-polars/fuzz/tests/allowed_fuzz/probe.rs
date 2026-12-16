@@ -4281,8 +4281,14 @@ mod tests {
         let rule = Source::Rule("values-meet-in-count");
         let window = Source::Rule("window-input-is-not-counted");
         for (source, tables) in [
-            (&rule, "the values a call meets must be one value"),
-            (&window, "a window takes a value as long as its group"),
+            (
+                &rule,
+                "Operands must be one value or as long as one another, and `new` and `default` of `replace` and `replace_strict` one value where the expression is one. Use an aggregation such as `first`.",
+            ),
+            (
+                &window,
+                "The expression before `over` must be as long as its group. Use an elementwise expression, or set `mapping_strategy` to `join` or `explode`.",
+            ),
             (&Source::Polars, counted),
         ] {
             assert!(same_reason(
