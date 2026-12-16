@@ -196,7 +196,10 @@ fn mixed_moments(elements: &[ListElement], dtype: &Dtype) -> Option<Solid> {
 /// Python reads a text given to a length of time as a null, which the engine refuses.
 fn unfit(inner: &Dtype, kind: Solid) -> String {
     if matches!(inner, Dtype::Duration(_)) && kind == Solid::Text {
-        return "a string given as an element of `List(Duration)`".to_owned();
+        return format!(
+            "{} given as an element of `List(Duration)`",
+            Solid::Text.name()
+        );
     }
     if matches!(
         inner,
