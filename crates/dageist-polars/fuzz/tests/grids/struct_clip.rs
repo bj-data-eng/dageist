@@ -10,7 +10,9 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, fraction, named, whole};
+use dageist_polars_fuzz::doc::{
+    call, chain, column, column_call, fraction, integer_literal, named,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use polars::prelude::{DataFrame, IntoSeries, NamedFrom, Series, StructChunked};
@@ -95,7 +97,7 @@ fn literal_values() -> Choices<Value> {
     Choices::of(
         "literal",
         [
-            ("an open whole number", whole(5)),
+            ("an open whole number", integer_literal(5)),
             ("an open number with a fraction", fraction(0.5)),
             ("an Int32 typed in", typed(Representative::Int32)),
             ("an Int64 typed in", typed(Representative::Int64)),

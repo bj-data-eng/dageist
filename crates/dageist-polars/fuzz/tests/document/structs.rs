@@ -8,7 +8,7 @@
 
 use crate::support::{
     RequestContext, call, chain, col_call, document, engine_context, field, field_then,
-    fixture_engine, many, step, text, text_call, whole, working_rows,
+    fixture_engine, integer_literal, many, step, text, text_call, working_rows,
 };
 use dageist_catalog::allowed::{Representative, dtype_name, rule_statement};
 use dageist_editor::allowed::Unknown;
@@ -53,19 +53,19 @@ const FIELD_SETS: &[(&str, &[&str])] = &[
 ];
 
 fn frame() -> DataFrame {
-    let whole_numbers = |name: &str| Series::new(name.into(), [1_i64, 2, 3]);
+    let integers = |name: &str| Series::new(name.into(), [1_i64, 2, 3]);
     let text = |name: &str| Series::new(name.into(), ["a", "b", "c"]);
-    let inner = StructChunked::from_series("inner".into(), 3, [whole_numbers("p")].iter())
+    let inner = StructChunked::from_series("inner".into(), 3, [integers("p")].iter())
         .expect("a struct of one field")
         .into_series();
     let columns: Vec<Column> = vec![
-        struct_column("s_xy", vec![whole_numbers("x"), text("y")]),
+        struct_column("s_xy", vec![integers("x"), text("y")]),
         struct_column(
             "s_abc",
             vec![
                 Series::new("a".into(), [1.5_f64, 2.5, 3.5]),
                 Series::new("b".into(), [true, false, true]),
-                whole_numbers("c")
+                integers("c")
                     .cast(&DataType::Date)
                     .expect("whole numbers cast to dates"),
             ],
@@ -73,13 +73,13 @@ fn frame() -> DataFrame {
         struct_column(
             "s_one",
             vec![
-                whole_numbers("v")
+                integers("v")
                     .cast(&DataType::UInt8)
                     .expect("whole numbers cast to a small one"),
             ],
         ),
-        struct_column("s_xz", vec![whole_numbers("x"), whole_numbers("z")]),
-        struct_column("s_nest", vec![inner, whole_numbers("n")]),
+        struct_column("s_xz", vec![integers("x"), integers("z")]),
+        struct_column("s_nest", vec![inner, integers("n")]),
         struct_column(
             "s_arr",
             vec![arrays("w", &[[1, 2, 3], [3, 4, 5], [5, 6, 7]]).take_materialized_series()],
@@ -95,9 +95,9 @@ fn frame() -> DataFrame {
         .into(),
         arrays("raw", &[[1, 2], [3, 4], [5, 6]]),
         arrays("raw3", &[[1, 2, 3], [3, 4, 5], [5, 6, 7]]),
-        whole_numbers("n").into(),
-        whole_numbers("m").into(),
-        whole_numbers("count").into(),
+        integers("n").into(),
+        integers("m").into(),
+        integers("count").into(),
         Series::new("f".into(), [true, false, true]).into(),
         Series::new("g".into(), ["x", "y", "x"]).into(),
     ];
@@ -681,7 +681,7 @@ fn a_struct_made_of_two_inputs_named_alike_is_refused_by_a_rule() {
         &["\"n\""],
         "a struct of n twice",
     );
-    let literals = a_struct_of(vec![whole(1), whole(2)], vec![]);
+    let literals = a_struct_of(vec![integer_literal(1), integer_literal(2)], vec![]);
     assert_refused_by(
         &literals,
         "field-names-fit-the-struct",
@@ -1035,7 +1035,10 @@ fn an_unnest_of_one_field_is_named_by_the_field_as_a_struct_input() {
     let found = a_struct_of(
         vec![
             chain(
-                call("polars.struct", json!({ "exprs": many(vec![whole(1)]) })),
+                call(
+                    "polars.struct",
+                    json!({ "exprs": many(vec![integer_literal(1)]) }),
+                ),
                 vec![unnest()],
             ),
             chain(
@@ -1088,7 +1091,10 @@ fn a_field_of_an_untyped_number_adapts_to_what_it_meets_so_the_walk_says_no_dtyp
         json!({ "value": { "flag": null }, "dtype": { "dtype": "UInt32" } }),
     );
     let read = chain(
-        call("polars.struct", json!({ "exprs": many(vec![whole(1)]) })),
+        call(
+            "polars.struct",
+            json!({ "exprs": many(vec![integer_literal(1)]) }),
+        ),
         vec![the_field("literal")],
     );
     let found = ask_step(select_of(
@@ -1140,7 +1146,10 @@ fn an_unnest_of_a_struct_with_no_field_is_left_out_by_what_flattens_its_inputs()
     // Polars makes a struct of what is left, a column of the one literal, named `literal`, and the walk
     // does the same where the call flattens its inputs; any other call given it gives no expression.
     let found = a_struct_of(
-        vec![whole(1), chain(col_call("s_one"), unnest_of_none())],
+        vec![
+            integer_literal(1),
+            chain(col_call("s_one"), unnest_of_none()),
+        ],
         vec![],
     );
     assert_eq!(found.polars, Said::Accepts, "Polars refuses the struct");
@@ -1246,7 +1255,10 @@ fn assert_the_walk_cannot_tell(found: &Found, what: &str) {
 #[test]
 fn arithmetic_on_a_struct_of_numbers_is_not_said_by_the_walk_where_polars_does_it() {
     for operation in ["Expr.add", "Expr.sub", "Expr.mul", "Expr.truediv"] {
-        let found = ask("s_xz", vec![call(operation, json!({ "other": whole(2) }))]);
+        let found = ask(
+            "s_xz",
+            vec![call(operation, json!({ "other": integer_literal(2) }))],
+        );
         assert_eq!(found.polars, Said::Accepts, "Polars refuses {operation}");
         assert_the_walk_cannot_tell(&found, operation);
     }
@@ -1266,7 +1278,10 @@ fn arithmetic_that_polars_always_refuses_a_struct_is_refused_by_a_rule() {
     }
     let clip = ask(
         "s_xz",
-        vec![call("Expr.clip", json!({ "lower_bound": whole(0) }))],
+        vec![call(
+            "Expr.clip",
+            json!({ "lower_bound": integer_literal(0) }),
+        )],
     );
     assert_refused_by(
         &clip,
@@ -1276,7 +1291,7 @@ fn arithmetic_that_polars_always_refuses_a_struct_is_refused_by_a_rule() {
     );
     let base = ask(
         "s_xz",
-        vec![call("Expr.pow", json!({ "exponent": whole(2) }))],
+        vec![call("Expr.pow", json!({ "exponent": integer_literal(2) }))],
     );
     assert_refused_by(
         &base,
@@ -1308,7 +1323,10 @@ fn arithmetic_on_a_struct_with_a_field_that_is_no_number_is_refused_in_polars_wo
             "Expr.floordiv",
             "Expr.mod",
         ] {
-            let found = ask(column, vec![call(operation, json!({ "other": whole(2) }))]);
+            let found = ask(
+                column,
+                vec![call(operation, json!({ "other": integer_literal(2) }))],
+            );
             assert_refused_by(
                 &found,
                 "struct-arithmetic-needs-numbers",
@@ -1469,8 +1487,8 @@ fn an_unnest_of_a_struct_with_no_field_is_a_predicate_of_no_expression_that_the_
             json!({ "predicates": many(vec![predicate]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": whole(1) })),
-            call("Then.otherwise", json!({ "statement": whole(2) })),
+            call("When.then", json!({ "statement": integer_literal(1) })),
+            call("Then.otherwise", json!({ "statement": integer_literal(2) })),
         ],
     );
     let found = ask_step(step(
@@ -1495,7 +1513,10 @@ fn two_inputs_that_write_one_name_are_refused_though_another_writes_none_known()
         ),
         vec![call("When.then", json!({ "statement": field("n") }))],
     );
-    let found = a_struct_of(vec![whole(1), condition, whole(2)], vec![]);
+    let found = a_struct_of(
+        vec![integer_literal(1), condition, integer_literal(2)],
+        vec![],
+    );
     assert_refused_by(
         &found,
         "field-names-fit-the-struct",
@@ -1570,7 +1591,7 @@ fn a_filter_of_several_predicates_takes_an_unnest_beside_the_others_as_polars_do
                     "polars.struct",
                     json!({ "exprs": many(vec![
                         field("f"),
-                        field_then("n", vec![call("Expr.gt", json!({ "other": whole(1) }))]),
+                        field_then("n", vec![call("Expr.gt", json!({ "other": integer_literal(1) }))]),
                     ]) }),
                 ),
                 vec![unnest()],
@@ -1721,7 +1742,7 @@ fn a_float(typed: bool) -> Value {
     }
 }
 
-fn a_whole_number(typed: bool) -> Value {
+fn an_integer(typed: bool) -> Value {
     if typed {
         call(
             "polars.lit",
@@ -1819,7 +1840,7 @@ fn the_counts_of_an_open_number_are_as_open_as_the_number_in_a_struct_as_a_key()
             chain(a_float(typed), vec![counts(), largest()])
         }),
         ("the largest of the counts of a whole number", |typed| {
-            chain(a_whole_number(typed), vec![counts(), largest()])
+            chain(an_integer(typed), vec![counts(), largest()])
         }),
         ("the first of the counts of a float", |typed| {
             chain(
@@ -1907,7 +1928,7 @@ fn the_counts_of_an_open_number_are_told_as_an_open_number_in_a_key() {
             (|typed| chain(a_float(typed), vec![counts(), largest()])) as fn(bool) -> Value,
         ),
         ("the largest of the counts of a whole number", |typed| {
-            chain(a_whole_number(typed), vec![counts(), largest()])
+            chain(an_integer(typed), vec![counts(), largest()])
         }),
     ] {
         let found = join_of(key(false), key(true));
@@ -2036,7 +2057,7 @@ fn condition_of(value: impl Fn() -> Value) -> Value {
 fn repeated(value: Value) -> Value {
     call(
         "polars.repeat",
-        json!({ "value": value, "n": crate::support::whole(3) }),
+        json!({ "value": value, "n": crate::support::integer_literal(3) }),
     )
 }
 
@@ -2064,17 +2085,17 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
             chain(a_float(typed), vec![negated()])
         }),
         ("the absolute value of a whole number", |typed| {
-            chain(a_whole_number(typed), vec![absolute()])
+            chain(an_integer(typed), vec![absolute()])
         }),
         ("the negation of a whole number", |typed| {
-            chain(a_whole_number(typed), vec![negated()])
+            chain(an_integer(typed), vec![negated()])
         }),
         ("the largest of the absolute value of a float", |typed| {
             chain(a_float(typed), vec![absolute(), largest()])
         }),
         ("the sum of the absolute value of a whole number", |typed| {
             chain(
-                a_whole_number(typed),
+                an_integer(typed),
                 vec![absolute(), call("Expr.sum", json!({}))],
             )
         }),
@@ -2082,7 +2103,7 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
             "the first of the absolute value of a whole number",
             |typed| {
                 chain(
-                    a_whole_number(typed),
+                    an_integer(typed),
                     vec![absolute(), call("Expr.first", json!({}))],
                 )
             },
@@ -2169,7 +2190,7 @@ fn a_number_that_stands_alone_or_is_settled_by_what_it_meets_is_told_as_a_join_k
             chain(a_float(typed), vec![largest()])
         }),
         ("the sum of a whole number", |typed| {
-            chain(a_whole_number(typed), vec![call("Expr.sum", json!({}))])
+            chain(an_integer(typed), vec![call("Expr.sum", json!({}))])
         }),
         ("the absolute value of a float, as a Boolean is", |typed| {
             chain(a_float(typed), vec![call("Expr.is_nan", json!({}))])

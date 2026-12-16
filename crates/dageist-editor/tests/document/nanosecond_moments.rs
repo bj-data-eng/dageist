@@ -9,7 +9,7 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, schema, step, whole,
+    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, schema, step,
 };
 
 const RULE: &str = "nanosecond-moment-is-held";
@@ -55,8 +55,8 @@ fn moment_in_nanoseconds(year: Value) -> Value {
             "polars.datetime",
             json!({
                 "year": year,
-                "month": whole(1),
-                "day": whole(1),
+                "month": integer_literal(1),
+                "day": integer_literal(1),
                 "time_unit": { "choice": "ns" },
             }),
         ),
@@ -67,12 +67,12 @@ fn moment_in_nanoseconds(year: Value) -> Value {
 #[test]
 fn a_datetime_in_nanoseconds_of_a_year_they_do_not_hold_or_a_column_is_refused_by_the_rule() {
     // 2300 is past 2262, the last year nanoseconds hold, and a column may hold any year.
-    for (probe, year) in [("2300", whole(2300)), ("a column", field("a"))] {
+    for (probe, year) in [("2300", integer_literal(2300)), ("a column", field("a"))] {
         let walk = walked(moment_in_nanoseconds(year), nothing_asked);
         assert_eq!(the_rule_of(&walk), RULE, "{probe}");
     }
     // A year they hold is made.
-    let walk = walked(moment_in_nanoseconds(whole(2026)), nothing_asked);
+    let walk = walked(moment_in_nanoseconds(integer_literal(2026)), nothing_asked);
     assert_eq!(walk.refusal(), None);
 }
 
@@ -85,7 +85,7 @@ fn range_of_moments(unit: &str) -> Value {
         chain(
             call(
                 "polars.datetime",
-                json!({ "year": whole(2026), "month": whole(1), "day": whole(day) }),
+                json!({ "year": integer_literal(2026), "month": integer_literal(1), "day": integer_literal(day) }),
             ),
             vec![],
         )

@@ -30,7 +30,7 @@ pub fn range_count(request: &RangeRequest) -> Result<RangeCount, RangeError> {
             end,
             step,
             dtype,
-        } => whole_numbers(
+        } => integers(
             start,
             end,
             step.unwrap_or(1),
@@ -88,7 +88,7 @@ fn limits_of(dtype: &Dtype) -> Option<(i128, i128)> {
     })
 }
 
-fn whole_numbers(
+fn integers(
     start: &RangeBound<i64>,
     end: &RangeBound<i64>,
     step: i64,
@@ -425,7 +425,7 @@ fn moment_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
             value: LiteralValue::Integer(number),
             dtype: None,
             ..
-        } => MomentPart::Whole(*number),
+        } => MomentPart::Integer(*number),
         TemporalConstant::Literal {
             value: LiteralValue::Float(number),
             dtype: None,
@@ -434,7 +434,7 @@ fn moment_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
         _ => MomentPart::Rows,
     };
     let clock =
-        |held: &Option<Box<TemporalConstant>>| held.as_deref().map_or(MomentPart::Whole(0), part);
+        |held: &Option<Box<TemporalConstant>>| held.as_deref().map_or(MomentPart::Integer(0), part);
     nanosecond_refusal(&MomentParts {
         year: part(&date.year),
         month: part(&date.month),
@@ -623,11 +623,11 @@ enum Bound {
 
 fn bound_of(value: &AnyValue<'_>) -> Bound {
     const DAY: i128 = 86_400_000_000_000;
-    let whole = |count: i128| Bound::At(count);
+    let integer = |count: i128| Bound::At(count);
     match value {
         AnyValue::Null => Bound::Null,
-        AnyValue::Date(days) => whole(i128::from(*days) * DAY),
-        AnyValue::Datetime(count, unit, _) | AnyValue::DatetimeOwned(count, unit, _) => whole(
+        AnyValue::Date(days) => integer(i128::from(*days) * DAY),
+        AnyValue::Datetime(count, unit, _) | AnyValue::DatetimeOwned(count, unit, _) => integer(
             i128::from(*count)
                 * match unit {
                     NativeTimeUnit::Nanoseconds => 1,
@@ -635,21 +635,21 @@ fn bound_of(value: &AnyValue<'_>) -> Bound {
                     NativeTimeUnit::Milliseconds => 1_000_000,
                 },
         ),
-        AnyValue::Time(count) | AnyValue::Int64(count) => whole(i128::from(*count)),
-        AnyValue::Int8(count) => whole(i128::from(*count)),
-        AnyValue::Int16(count) => whole(i128::from(*count)),
-        AnyValue::Int32(count) => whole(i128::from(*count)),
-        AnyValue::Int128(count) => whole(*count),
-        AnyValue::UInt8(count) => whole(i128::from(*count)),
-        AnyValue::UInt16(count) => whole(i128::from(*count)),
-        AnyValue::UInt32(count) => whole(i128::from(*count)),
-        AnyValue::UInt64(count) => whole(i128::from(*count)),
-        AnyValue::UInt128(count) => i128::try_from(*count).map_or(Bound::Unread, whole),
+        AnyValue::Time(count) | AnyValue::Int64(count) => integer(i128::from(*count)),
+        AnyValue::Int8(count) => integer(i128::from(*count)),
+        AnyValue::Int16(count) => integer(i128::from(*count)),
+        AnyValue::Int32(count) => integer(i128::from(*count)),
+        AnyValue::Int128(count) => integer(*count),
+        AnyValue::UInt8(count) => integer(i128::from(*count)),
+        AnyValue::UInt16(count) => integer(i128::from(*count)),
+        AnyValue::UInt32(count) => integer(i128::from(*count)),
+        AnyValue::UInt64(count) => integer(i128::from(*count)),
+        AnyValue::UInt128(count) => i128::try_from(*count).map_or(Bound::Unread, integer),
         // A finite float is truncated to the nanoseconds it counts, as far as an `i128` holds.
         #[allow(clippy::cast_possible_truncation)]
-        AnyValue::Float64(number) if number.is_finite() => whole(*number as i128),
+        AnyValue::Float64(number) if number.is_finite() => integer(*number as i128),
         #[allow(clippy::cast_possible_truncation)]
-        AnyValue::Float32(number) if number.is_finite() => whole(*number as i128),
+        AnyValue::Float32(number) if number.is_finite() => integer(*number as i128),
         _ => Bound::Unread,
     }
 }

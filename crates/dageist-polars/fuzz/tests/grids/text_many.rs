@@ -345,7 +345,10 @@ fn expression_of(held: &Held, stand: Stand, what: &str) -> Result<Value, String>
             let (start, links) = given(column, Form::Column, stand, what)?;
             Ok(then(
                 gathered(chain(start, links), Wrap::List),
-                [call("Expr.head", json!({ "n": doc::whole(*kept) }))],
+                [call(
+                    "Expr.head",
+                    json!({ "n": doc::integer_literal(*kept) }),
+                )],
             ))
         }
         Held::Emptied(column) => {

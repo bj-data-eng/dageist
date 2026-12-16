@@ -2,8 +2,8 @@
 //! The independent Polars plan for these cases is in the engine-fuzz join-key grid.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    schema, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_editor::allowed::Ending;
@@ -165,7 +165,10 @@ fn a_literal_is_named_literal_and_a_condition_by_its_first_value() {
     let walked = join_of(
         left(),
         right(),
-        keys(vec![whole(1), whole(2)], vec![whole(1), whole(2)]),
+        keys(
+            vec![integer_literal(1), integer_literal(2)],
+            vec![integer_literal(1), integer_literal(2)],
+        ),
     );
     assert_eq!(
         refused(&walked).map(|found| found.0),

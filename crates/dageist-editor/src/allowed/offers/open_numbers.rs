@@ -121,7 +121,7 @@ fn refused_for_every_dtype(
     number: Loose,
     mut offered: impl FnMut(Representative) -> Result<Verdict, EngineError>,
 ) -> Result<Option<Refusal>, EngineError> {
-    let alone = if number.is_whole() {
+    let alone = if number.is_integer() {
         Representative::Int64
     } else {
         Representative::Float64

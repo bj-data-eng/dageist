@@ -90,13 +90,13 @@ impl Form {
         match self {
             Self::Column | Self::Literal => Vec::new(),
             Self::OneValue => vec![call("Expr.first", json!({}))],
-            Self::FirstRow => vec![call("Expr.head", json!({ "n": whole(1) }))],
+            Self::FirstRow => vec![call("Expr.head", json!({ "n": integer_literal(1) }))],
         }
     }
 }
 
-fn whole(number: i64) -> Value {
-    dageist_polars_fuzz::doc::whole(number)
+fn integer_literal(number: i64) -> Value {
+    dageist_polars_fuzz::doc::integer_literal(number)
 }
 
 /// How an argument of the replacement is given, as far as the receiver's class and column say.
@@ -304,7 +304,7 @@ fn argument(spec: &Spec, arg: &Arg) -> Result<Option<Value>, String> {
         }
         Arg::Given(Given::Count) => chain(
             source(spec, name),
-            vec![call("Expr.head", json!({ "n": whole(2) }))],
+            vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         ),
         Arg::Literal(literal) => literal.expression(),
         Arg::Other(other) if spec.stand == Stand::PivotAggregate => {

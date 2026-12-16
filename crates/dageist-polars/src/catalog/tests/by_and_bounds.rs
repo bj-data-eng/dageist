@@ -14,7 +14,7 @@ fn selected(frame: &DataFrame, expression: Expr) -> DataFrame {
     run(frame.clone().lazy().select([expression.alias("out")]))
 }
 
-fn whole(frame: &DataFrame, expression: Expr) -> Vec<Option<i64>> {
+fn integer_values(frame: &DataFrame, expression: Expr) -> Vec<Option<i64>> {
     selected(frame, expression)
         .column("out")
         .expect("a column")
@@ -86,9 +86,9 @@ fn min_by_and_max_by_give_the_value_where_the_key_is_lowest_and_highest() {
     let frame = ranked();
     let by = given("by", expression_arg(col("by")));
     let lowest = method("Expr.min_by", col("x"), &by).unwrap();
-    assert_eq!(whole(&frame, lowest), [Some(20)]);
+    assert_eq!(integer_values(&frame, lowest), [Some(20)]);
     let highest = method("Expr.max_by", col("x"), &by).unwrap();
-    assert_eq!(whole(&frame, highest), [Some(40)]);
+    assert_eq!(integer_values(&frame, highest), [Some(40)]);
     let named = method("Expr.min_by", col("s"), &by).unwrap();
     assert_eq!(text(&frame, named), [Some("b".to_owned())]);
     let named = method("Expr.max_by", col("s"), &by).unwrap();
@@ -128,13 +128,13 @@ fn top_k_by_and_bottom_k_by_give_the_values_of_the_highest_and_lowest_keys() {
         values
     };
     let top = |reverse| {
-        sorted(whole(
+        sorted(integer_values(
             &frame,
             method("Expr.top_k_by", col("x"), &two(reverse)).unwrap(),
         ))
     };
     let bottom = |reverse| {
-        sorted(whole(
+        sorted(integer_values(
             &frame,
             method("Expr.bottom_k_by", col("x"), &two(reverse)).unwrap(),
         ))
@@ -148,7 +148,7 @@ fn top_k_by_and_bottom_k_by_give_the_values_of_the_highest_and_lowest_keys() {
     let by = Arguments::new().with("by", expression_arg(col("by")));
     let all = method("Expr.top_k_by", col("x"), &by).unwrap();
     assert_eq!(
-        sorted(whole(&frame, all)),
+        sorted(integer_values(&frame, all)),
         [Some(10), Some(20), Some(30), Some(40)],
         "five is the default count"
     );
@@ -170,12 +170,12 @@ fn top_k_by_and_bottom_k_by_give_five_rows_where_no_count_is_given() {
     };
     let top = method("Expr.top_k_by", col("x"), &by).unwrap();
     assert_eq!(
-        sorted(whole(&frame, top)),
+        sorted(integer_values(&frame, top)),
         [Some(3), Some(4), Some(5), Some(6), Some(7)]
     );
     let bottom = method("Expr.bottom_k_by", col("x"), &by).unwrap();
     assert_eq!(
-        sorted(whole(&frame, bottom)),
+        sorted(integer_values(&frame, bottom)),
         [Some(1), Some(2), Some(3), Some(4), Some(5)]
     );
 }
@@ -205,7 +205,7 @@ fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_boolean() {
         arguments
     };
     let rows = |id: &str, k: i64, reverse: Option<Argument>| {
-        let mut found = whole(&frame, method(id, col("x"), &given(k, reverse)).unwrap());
+        let mut found = integer_values(&frame, method(id, col("x"), &given(k, reverse)).unwrap());
         found.sort();
         found
     };
@@ -235,7 +235,7 @@ fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_boolean() {
         .with("by", many(vec![expression_arg(col("b2"))]))
         .with("k", expression_arg(lit(1)))
         .with("reverse", many(vec![flag(true)]));
-    let lowest = whole(&frame, method("Expr.top_k_by", col("x"), &alone).unwrap());
+    let lowest = integer_values(&frame, method("Expr.top_k_by", col("x"), &alone).unwrap());
     assert_eq!(lowest, [Some(60)]);
 }
 
@@ -389,13 +389,13 @@ fn a_list_of_no_key_is_built_as_python_passes_it_on() {
 #[test]
 fn top_k_and_bottom_k_refuse_what_python_refuses() {
     let frame = || df!("x" => [1_i64, 2], "b" => [2_i64, 1]).unwrap().lazy();
-    let whole_call = || {
+    let integer_call = || {
         Arguments::new()
             .with("k", Argument::Integer(1))
             .with("by", many(vec![expression_arg(col("b"))]))
     };
     for id in ["LazyFrame.top_k", "LazyFrame.bottom_k"] {
-        assert!(step(id, frame(), &whole_call()).is_ok(), "{id}");
+        assert!(step(id, frame(), &integer_call()).is_ok(), "{id}");
         let no_k = Arguments::new().with("by", many(vec![expression_arg(col("b"))]));
         assert!(
             matches!(
@@ -412,7 +412,7 @@ fn top_k_and_bottom_k_refuse_what_python_refuses() {
             ),
             "{id}: no key"
         );
-        let long = whole_call().with("reverse", many(vec![flag(true), flag(false)]));
+        let long = integer_call().with("reverse", many(vec![flag(true), flag(false)]));
         assert!(
             matches!(
                 step(id, frame(), &long),
@@ -420,7 +420,7 @@ fn top_k_and_bottom_k_refuse_what_python_refuses() {
             ),
             "{id}: two flags of one key"
         );
-        let unset = whole_call().with("reverse", many(vec![Argument::Flag(None)]));
+        let unset = integer_call().with("reverse", many(vec![Argument::Flag(None)]));
         assert!(
             matches!(
                 step(id, frame(), &unset),
@@ -452,7 +452,7 @@ fn dot_adds_up_the_products_of_the_values() {
     .unwrap();
     let other = |name: &str| given("other", expression_arg(col(name)));
     let product = method("Expr.dot", col("x"), &other("y")).unwrap();
-    assert_eq!(whole(&frame, product), [Some(32)]);
+    assert_eq!(integer_values(&frame, product), [Some(32)]);
     let mixed = method("Expr.dot", col("x"), &other("f")).unwrap();
     let selected = selected(&frame, mixed);
     let found = selected.column("out").unwrap().f64().unwrap();
@@ -469,7 +469,7 @@ fn dot_adds_up_the_products_of_the_values() {
     .unwrap();
     let wide = method("Expr.dot", col("x"), &other("y")).unwrap();
     assert_eq!(dtype_of(&narrow, wide.clone()), DataType::Int64);
-    assert_eq!(whole(&narrow, wide), [Some(32)]);
+    assert_eq!(integer_values(&narrow, wide), [Some(32)]);
     let missing = method("Expr.dot", col("x"), &none());
     assert!(matches!(
         missing,

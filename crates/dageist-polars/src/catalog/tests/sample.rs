@@ -59,7 +59,7 @@ fn drawn(entry: &str, frame: &DataFrame, arguments: &Arguments) -> Series {
         .clone()
 }
 
-fn whole(series: &Series) -> Vec<i64> {
+fn integer_values(series: &Series) -> Vec<i64> {
     series
         .i64()
         .expect("whole numbers")
@@ -71,7 +71,7 @@ fn whole(series: &Series) -> Vec<i64> {
 fn lists_of(series: &Series) -> Vec<Vec<i64>> {
     (0..series.len())
         .map(|row| match series.get(row).expect("a row") {
-            polars::prelude::AnyValue::List(list) => whole(&list),
+            polars::prelude::AnyValue::List(list) => integer_values(&list),
             other => panic!("not a list: {other:?}"),
         })
         .collect()
@@ -82,7 +82,7 @@ const LIST_SAMPLE: &str = "Expr.list.sample";
 
 #[test]
 fn a_seeded_sample_gives_the_values_python_gives() {
-    let values = |arguments: Arguments| whole(&drawn(SAMPLE, &five(), &seeded(arguments)));
+    let values = |arguments: Arguments| integer_values(&drawn(SAMPLE, &five(), &seeded(arguments)));
     assert_eq!(values(Arguments::new()), [4]);
     assert_eq!(values(count(2)), [4, 5]);
     assert_eq!(values(with(count(2), "shuffle", flag(true))), [4, 5]);
@@ -118,7 +118,7 @@ fn a_seeded_sample_gives_the_values_python_gives() {
 
 #[test]
 fn a_seeded_fraction_gives_the_values_python_gives() {
-    let values = |arguments: Arguments| whole(&drawn(SAMPLE, &five(), &seeded(arguments)));
+    let values = |arguments: Arguments| integer_values(&drawn(SAMPLE, &five(), &seeded(arguments)));
     assert_eq!(values(fraction(0.4)), [4, 5]);
     assert_eq!(values(fraction(1.0)), [3, 1, 2, 5, 4]);
     assert_eq!(
@@ -197,14 +197,14 @@ fn a_sample_larger_than_what_it_follows_is_refused_by_polars_and_so_is_a_negativ
 
 #[test]
 fn a_sample_with_no_seed_gives_the_dtype_and_the_count_and_values_it_follows() {
-    let mut taken = whole(&drawn(SAMPLE, &five(), &count(3)));
+    let mut taken = integer_values(&drawn(SAMPLE, &five(), &count(3)));
     assert_eq!(taken.len(), 3);
     taken.sort_unstable();
     taken.dedup();
     assert!(taken.iter().all(|value| (1..=5).contains(value)));
     let all = drawn(SAMPLE, &five(), &with(count(5), "shuffle", flag(true)));
     assert_eq!(all.dtype(), &DataType::Int64);
-    let mut all = whole(&all);
+    let mut all = integer_values(&all);
     all.sort_unstable();
     assert_eq!(all, [1, 2, 3, 4, 5]);
     let each = drawn(LIST_SAMPLE, &lists(), &count(2));

@@ -149,14 +149,14 @@ enum Fill {
     First(Representative),
 }
 
-const WHOLE: Literal = Literal::Integer(1);
+const INTEGER: Literal = Literal::Integer(1);
 const FRACTION: Literal = Literal::Float(0.5);
 
 fn fills() -> Vec<Fill> {
     // `Literal::String` owns its string, so it is written where it is used.
     vec![
         Fill::Argument,
-        Fill::Literal(&WHOLE),
+        Fill::Literal(&INTEGER),
         Fill::Literal(&FRACTION),
         Fill::Field(Representative::Int64),
         Fill::Field(Representative::Float64),

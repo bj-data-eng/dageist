@@ -530,7 +530,7 @@ fn every_reading_the_host_wrote_of_a_typed_string_is_among_the_census_readings()
         })
         .collect();
     for file in [
-        "typed-whole.json",
+        "typed-integer.json",
         "typed-expression.json",
         "typed-date.json",
         "typed-start-and-argument.json",
@@ -747,7 +747,7 @@ fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
     assert_eq!(listed(&held, "parameterShapes").len(), 3);
     // The words of a literal and a slot are those of the readings the host wrote.
     let literals: BTreeSet<String> = [
-        "typed-whole.json",
+        "typed-integer.json",
         "typed-expression.json",
         "typed-date.json",
         "typed-flag.json",

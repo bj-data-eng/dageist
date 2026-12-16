@@ -16,7 +16,7 @@
 use dageist_catalog::allowed::Context;
 use dageist_catalog::{Applies, Counting};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, chain, column_then, whole};
+use dageist_polars_fuzz::doc::{call, chain, column_then, integer_literal};
 use dageist_polars_fuzz::places::places;
 use polars::prelude::{DataType, NamedFrom, Series, col, lit, repeat};
 use serde_json::json;
@@ -116,15 +116,15 @@ fn counts_held() -> Vec<Series> {
 /// value; `ones` and `zeros` make their own, a float, under the name of what they are.
 fn made(entry: &'static str, count: Count) -> Made {
     let n = match count {
-        Count::Typed(number) => whole(number),
+        Count::Typed(number) => integer_literal(number),
         Count::Sum(number) => chain(
             call("polars.lit", json!({ "value": { "integer": number - 1 } })),
-            vec![call("Expr.add", json!({ "other": whole(1) }))],
+            vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
         ),
         Count::Rows(name) => column_then(name, vec![call("Expr.first", json!({}))]),
     };
     let arguments = if entry == "polars.repeat" {
-        json!({ "value": whole(1), "n": n })
+        json!({ "value": integer_literal(1), "n": n })
     } else {
         json!({ "n": n })
     };

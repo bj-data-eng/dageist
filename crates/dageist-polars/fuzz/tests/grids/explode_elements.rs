@@ -617,17 +617,17 @@ fn afters() -> Choices<After> {
     for (label, links) in [
         (
             "Expr.head(2)",
-            vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+            vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
         ),
         (
             "Expr.tail(2)",
-            vec![call("Expr.tail", json!({ "n": doc::whole(2) }))],
+            vec![call("Expr.tail", json!({ "n": doc::integer_literal(2) }))],
         ),
         (
             "Expr.slice(1, 1)",
             vec![call(
                 "Expr.slice",
-                json!({ "offset": doc::whole(1), "length": doc::whole(1) }),
+                json!({ "offset": doc::integer_literal(1), "length": doc::integer_literal(1) }),
             )],
         ),
         (
@@ -735,7 +735,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                     "LazyFrame.select",
                     beside_a_column(call(
                         "Expr.top_k_by",
-                        json!({ "by": many(vec![held]), "k": doc::whole(2) }),
+                        json!({ "by": many(vec![held]), "k": doc::integer_literal(2) }),
                     )),
                 ),
                 Beside::MinKey => (

@@ -12,7 +12,7 @@ use dageist_engine_contract::{Dtype, Inputs, LiteralValue, TimeUnit, TimeZonePol
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, schema, step, whole,
+    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, schema, step,
 };
 
 /// The requests the walk of `select(expression)` asks of an engine that counts every range as
@@ -60,7 +60,7 @@ fn part(number: i64) -> Box<TemporalConstant> {
 fn date_of(year: i64, month: i64, day: i64) -> Value {
     start(
         "polars.date",
-        json!({ "year": whole(year), "month": whole(month), "day": whole(day) }),
+        json!({ "year": integer_literal(year), "month": integer_literal(month), "day": integer_literal(day) }),
     )
 }
 
@@ -76,7 +76,7 @@ fn moment_of(year: i64, month: i64, day: i64, hour: i64) -> Value {
     start(
         "polars.datetime",
         json!({
-            "year": whole(year), "month": whole(month), "day": whole(day), "hour": whole(hour),
+            "year": integer_literal(year), "month": integer_literal(month), "day": integer_literal(day), "hour": integer_literal(hour),
         }),
     )
 }
@@ -103,8 +103,8 @@ fn an_integer_range_asks_the_bounds_the_step_and_the_dtype_that_are_literals() {
     let range = start(
         "polars.int_range",
         json!({
-            "start": whole(1),
-            "end": whole(10),
+            "start": integer_literal(1),
+            "end": integer_literal(10),
             "step": { "integer": 3 },
             "dtype": { "dtype": "Int32" },
         }),
@@ -123,7 +123,7 @@ fn an_integer_range_asks_the_bounds_the_step_and_the_dtype_that_are_literals() {
 #[test]
 fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column_gives_as_dynamic()
 {
-    let only_an_end = start("polars.int_range", json!({ "end": whole(4) }));
+    let only_an_end = start("polars.int_range", json!({ "end": integer_literal(4) }));
     assert_eq!(
         asked(only_an_end),
         [RangeRequest::Integer {
@@ -135,7 +135,7 @@ fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column
     );
     let by_a_column = start(
         "polars.int_range",
-        json!({ "start": whole(0), "end": field("a") }),
+        json!({ "start": integer_literal(0), "end": field("a") }),
     );
     assert_eq!(
         asked(by_a_column),
@@ -165,7 +165,7 @@ fn an_integer_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_a_literal(
         assert_eq!(
             asked(start(
                 "polars.int_range",
-                json!({ "start": whole(0), "end": bound })
+                json!({ "start": integer_literal(0), "end": bound })
             )),
             [RangeRequest::Integer {
                 start: typed(0),
@@ -182,7 +182,7 @@ fn an_integer_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_a_literal(
 fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_ones_and_zeros() {
     let space = start(
         "polars.linear_space",
-        json!({ "start": whole(0), "end": whole(1), "num_samples": whole(5) }),
+        json!({ "start": integer_literal(0), "end": integer_literal(1), "num_samples": integer_literal(5) }),
     );
     assert_eq!(
         asked(space),
@@ -190,7 +190,7 @@ fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_on
     );
     let by_the_rows = start(
         "polars.linear_space",
-        json!({ "start": whole(0), "end": whole(1), "num_samples": field("a") }),
+        json!({ "start": integer_literal(0), "end": integer_literal(1), "num_samples": field("a") }),
     );
     assert_eq!(
         asked(by_the_rows),
@@ -198,11 +198,14 @@ fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_on
             samples: RangeBound::Dynamic
         }]
     );
-    let repeat = start("polars.repeat", json!({ "value": whole(7), "n": whole(4) }));
+    let repeat = start(
+        "polars.repeat",
+        json!({ "value": integer_literal(7), "n": integer_literal(4) }),
+    );
     assert_eq!(asked(repeat), [RangeRequest::Repeat { count: typed(4) }]);
     // The ones and the zeros are a repeat of one value, and ask the same of their count.
     for entry in ["polars.ones", "polars.zeros"] {
-        let made = start(entry, json!({ "n": whole(4) }));
+        let made = start(entry, json!({ "n": integer_literal(4) }));
         assert_eq!(
             asked(made),
             [RangeRequest::Repeat { count: typed(4) }],
@@ -273,7 +276,7 @@ fn a_datetime_range_asks_its_datetimes_and_its_tick_unit_as_authored() {
 
 #[test]
 fn a_time_range_asks_its_times_and_one_bound_of_a_column_is_dynamic() {
-    let time = |hour| start("polars.time", json!({ "hour": whole(hour) }));
+    let time = |hour| start("polars.time", json!({ "hour": integer_literal(hour) }));
     let range = start(
         "polars.time_range",
         json!({ "start": time(8), "end": field("a"), "interval": { "duration": "30m" } }),
@@ -298,7 +301,7 @@ fn a_call_that_is_not_a_range_asks_no_range_question() {
 
 /// A `Datetime` on 2024-03-01 that also says `parts`, such as its tick unit, zone or ambiguity.
 fn moment_made_of(parts: Value) -> Value {
-    let mut arguments = json!({ "year": whole(2024), "month": whole(3), "day": whole(1) });
+    let mut arguments = json!({ "year": integer_literal(2024), "month": integer_literal(3), "day": integer_literal(1) });
     for (name, value) in parts.as_object().expect("a map of arguments") {
         arguments[name] = value.clone();
     }

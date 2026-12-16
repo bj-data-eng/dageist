@@ -2,7 +2,7 @@
 
 use super::super::refusals::zfill_width;
 use super::super::{Arguments, BuildError, PatternMeans, backend_error};
-use super::reading::{index, one_character, pattern_with_literal, whole};
+use super::reading::{index, integer, one_character, pattern_with_literal};
 use dageist_catalog::choices::{TEXT_ENCODING, UNICODE_FORM};
 use polars::prelude::{Expr, NULL, PolarsError, UnicodeForm, lit};
 
@@ -202,7 +202,7 @@ pub(super) fn str_replace(expr: Expr, arguments: &Arguments) -> Result<Expr, Bui
         pattern,
         arguments.required_expression("value")?,
         literal,
-        whole(arguments, "n", 1)?,
+        integer(arguments, "n", 1)?,
     ))
 }
 

@@ -45,18 +45,18 @@ fn read(expression: Expression) -> Constant {
 #[test]
 fn an_integer_literal_a_cast_to_an_integer_dtype_and_a_difference_of_them_are_constants() {
     assert_eq!(read(literal(2, None)), Constant::Bare(2));
-    assert_eq!(read(literal(2, Some(Dtype::Int8))), Constant::Whole(2));
+    assert_eq!(read(literal(2, Some(Dtype::Int8))), Constant::Integer(2));
     assert_eq!(
         read(then(literal(2, None), cast(Dtype::Int64))),
-        Constant::Whole(2)
+        Constant::Integer(2)
     );
     let difference = then(
         literal(4, None),
         method("Expr.sub", "other", literal(1, None)),
     );
-    assert_eq!(read(difference.clone()), Constant::Whole(3));
+    assert_eq!(read(difference.clone()), Constant::Integer(3));
     let twice = then(difference, method("Expr.sub", "other", literal(1, None)));
-    assert_eq!(read(twice), Constant::Whole(2));
+    assert_eq!(read(twice), Constant::Integer(2));
 }
 
 #[test]
@@ -149,7 +149,7 @@ fn a_difference_out_of_the_integer_range_is_no_constant_and_polars_panics_on_it(
             literal(i64::MIN + 1, None),
             method("Expr.sub", "other", literal(1, None))
         )),
-        Constant::Whole(i64::MIN)
+        Constant::Integer(i64::MIN)
     );
 }
 
@@ -255,7 +255,7 @@ fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_
     assert_eq!(
         rule(
             "Expr.arr.get",
-            &[("index", Constant::Whole(5))],
+            &[("index", Constant::Integer(5))],
             &[],
             Some(3)
         ),
@@ -285,15 +285,15 @@ fn a_float_or_a_boolean_with_an_integer_dtype_is_the_integer_the_dtype_holds_of_
     for dtype in [Dtype::Int8, Dtype::UInt8, Dtype::Int64, Dtype::Int128] {
         assert_eq!(
             read(typed(Value::Float(0.999_999_9), dtype.clone())),
-            Constant::Whole(0)
+            Constant::Integer(0)
         );
         assert_eq!(
             read(typed(Value::Float(127.0), dtype.clone())),
-            Constant::Whole(127)
+            Constant::Integer(127)
         );
         assert_eq!(
             read(typed(Value::Flag(Some(true)), dtype)),
-            Constant::Whole(1)
+            Constant::Integer(1)
         );
     }
     for value in [

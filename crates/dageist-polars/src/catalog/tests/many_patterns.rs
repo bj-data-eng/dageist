@@ -93,7 +93,7 @@ fn replaced(arguments: &Arguments) -> Vec<Option<String>> {
         .collect()
 }
 
-fn whole(values: &[u32]) -> Option<Vec<Option<u32>>> {
+fn integer_values(values: &[u32]) -> Option<Vec<Option<u32>>> {
     Some(values.iter().copied().map(Some).collect())
 }
 
@@ -137,20 +137,32 @@ fn find_many_gives_the_offsets_of_the_matches_as_asked() {
     let id = "Expr.str.find_many";
     assert_eq!(
         places(id, &given(&patterns, &[])),
-        vec![whole(&[0]), whole(&[]), whole(&[4]), None, whole(&[1])]
+        vec![
+            integer_values(&[0]),
+            integer_values(&[]),
+            integer_values(&[4]),
+            None,
+            integer_values(&[1])
+        ]
     );
     assert_eq!(
         places(id, &given(&patterns, &[("ascii_case_insensitive", true)])),
-        vec![whole(&[0]), whole(&[1]), whole(&[0, 4]), None, whole(&[1])]
+        vec![
+            integer_values(&[0]),
+            integer_values(&[1]),
+            integer_values(&[0, 4]),
+            None,
+            integer_values(&[1])
+        ]
     );
     assert_eq!(
         places(id, &given(&patterns, &[("overlapping", true)])),
         vec![
-            whole(&[0, 0]),
-            whole(&[]),
-            whole(&[4]),
+            integer_values(&[0, 0]),
+            integer_values(&[]),
+            integer_values(&[4]),
             None,
-            whole(&[1, 1])
+            integer_values(&[1, 1])
         ]
     );
     assert_eq!(
@@ -162,11 +174,11 @@ fn find_many_gives_the_offsets_of_the_matches_as_asked() {
             )
         ),
         vec![
-            whole(&[0, 0]),
-            whole(&[1, 1]),
-            whole(&[0, 0, 4]),
+            integer_values(&[0, 0]),
+            integer_values(&[1, 1]),
+            integer_values(&[0, 0, 4]),
             None,
-            whole(&[1, 1])
+            integer_values(&[1, 1])
         ]
     );
 }
@@ -181,15 +193,33 @@ fn find_many_gives_the_offset_of_the_match_that_starts_first_where_leftmost_is_s
     let id = "Expr.str.find_many";
     assert_eq!(
         places(id, &given(&patterns, &[])),
-        vec![whole(&[1]), whole(&[2]), whole(&[]), None, whole(&[2])]
+        vec![
+            integer_values(&[1]),
+            integer_values(&[2]),
+            integer_values(&[]),
+            None,
+            integer_values(&[2])
+        ]
     );
     assert_eq!(
         places(id, &given(&patterns, &[("leftmost", true)])),
-        vec![whole(&[0]), whole(&[2]), whole(&[]), None, whole(&[2])]
+        vec![
+            integer_values(&[0]),
+            integer_values(&[2]),
+            integer_values(&[]),
+            None,
+            integer_values(&[2])
+        ]
     );
     assert_eq!(
         places(id, &given(&patterns, &[("ascii_case_insensitive", true)])),
-        vec![whole(&[1]), whole(&[2]), whole(&[1]), None, whole(&[2])]
+        vec![
+            integer_values(&[1]),
+            integer_values(&[2]),
+            integer_values(&[1]),
+            None,
+            integer_values(&[2])
+        ]
     );
     assert_eq!(
         places(
@@ -199,11 +229,23 @@ fn find_many_gives_the_offset_of_the_match_that_starts_first_where_leftmost_is_s
                 &[("ascii_case_insensitive", true), ("leftmost", true)]
             )
         ),
-        vec![whole(&[0]), whole(&[1]), whole(&[0]), None, whole(&[2])]
+        vec![
+            integer_values(&[0]),
+            integer_values(&[1]),
+            integer_values(&[0]),
+            None,
+            integer_values(&[2])
+        ]
     );
     assert_eq!(
         places(id, &given(&patterns, &[("overlapping", true)])),
-        vec![whole(&[1, 0]), whole(&[2]), whole(&[]), None, whole(&[2])]
+        vec![
+            integer_values(&[1, 0]),
+            integer_values(&[2]),
+            integer_values(&[]),
+            None,
+            integer_values(&[2])
+        ]
     );
 }
 

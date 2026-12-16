@@ -57,7 +57,7 @@ fn lists(rows: &[Option<&[i64]>]) -> DataFrame {
     DataFrame::new(rows.len(), vec![lists.into()]).unwrap()
 }
 
-fn whole_numbers(series: &Series) -> Vec<Option<i64>> {
+fn integers(series: &Series) -> Vec<Option<i64>> {
     series.i64().expect("whole numbers").iter().collect()
 }
 
@@ -92,7 +92,7 @@ fn list_explode_gives_each_element_and_reads_each_flag(id: &str) {
             method(id, col("a"), &flags(empty_as_null, keep_nulls)).expect("the method builds"),
         );
         assert_eq!(
-            whole_numbers(&exploded),
+            integers(&exploded),
             expected,
             "{id}: empty_as_null {empty_as_null:?}, keep_nulls {keep_nulls:?}"
         );
@@ -112,12 +112,12 @@ fn a_flag_written_as_its_default_is_the_default(id: &str) {
         &frame,
         method(id, col("a"), &flags(Some(false), Some(true))).expect("the method builds"),
     );
-    assert_eq!(whole_numbers(&written), whole_numbers(&by_default));
+    assert_eq!(integers(&written), integers(&by_default));
     let swapped = selected(
         &frame,
         method(id, col("a"), &flags(Some(true), Some(false))).expect("the method builds"),
     );
-    assert_ne!(whole_numbers(&swapped), whole_numbers(&by_default));
+    assert_ne!(integers(&swapped), integers(&by_default));
 }
 
 #[test]
@@ -197,13 +197,13 @@ fn the_defaults_the_catalogue_declares_are_the_defaults_the_builders_read() {
             frame,
             method(id, col("a"), &as_declared).expect("the method builds"),
         );
-        assert_eq!(whole_numbers(&written), whole_numbers(&left_out), "{id}");
+        assert_eq!(integers(&written), integers(&left_out), "{id}");
         // The settings give different numbers of values, so a default read as the other is seen.
         let other = selected(
             frame,
             method(id, col("a"), &flags(Some(true), Some(false))).expect("the method builds"),
         );
-        assert_ne!(whole_numbers(&other), whole_numbers(&left_out), "{id}");
+        assert_ne!(integers(&other), integers(&left_out), "{id}");
     }
 }
 
@@ -294,7 +294,7 @@ fn list_explode_gives_a_flat_column_as_it_is_and_an_array_as_its_elements(id: &s
         &flat,
         method(id, col("a"), &none()).expect("the method builds"),
     );
-    assert_eq!(whole_numbers(&exploded), [Some(1), None, Some(3)]);
+    assert_eq!(integers(&exploded), [Some(1), None, Some(3)]);
 
     let arrays = arrays_of_width(2, &[Some(&[1, 2]), None, Some(&[3, 4])]);
     let exploded = selected(
@@ -303,7 +303,7 @@ fn list_explode_gives_a_flat_column_as_it_is_and_an_array_as_its_elements(id: &s
     );
     assert_eq!(exploded.dtype(), &DataType::Int64);
     assert_eq!(
-        whole_numbers(&exploded),
+        integers(&exploded),
         [Some(1), Some(2), None, Some(3), Some(4)]
     );
 }
@@ -366,7 +366,7 @@ fn arr_explode_gives_each_element_and_reads_each_boolean() {
                 .expect("the method builds"),
             );
             assert_eq!(
-                whole_numbers(&exploded),
+                integers(&exploded),
                 expected,
                 "empty_as_null {empty_as_null:?}, keep_nulls {keep_nulls:?}"
             );

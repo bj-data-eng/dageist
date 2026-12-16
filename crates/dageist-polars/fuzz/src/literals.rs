@@ -192,7 +192,7 @@ pub fn falls_back_to(number: &Written) -> Option<Representative> {
 
 /// The lowest and the highest value of an integer class, and `None` for another class.
 #[must_use]
-pub const fn whole_bounds(class: Representative) -> Option<(i128, u128)> {
+pub const fn integer_bounds(class: Representative) -> Option<(i128, u128)> {
     Some(match class {
         Representative::Int8 => (i8::MIN as i128, i8::MAX as u128),
         Representative::Int16 => (i16::MIN as i128, i16::MAX as u128),
@@ -236,8 +236,8 @@ fn one_more(text: &str) -> String {
 /// The edges of an integer class as the decimal string of each: its lowest and highest value, and
 /// one beyond each.
 #[must_use]
-pub fn whole_edges_of(class: Representative) -> Vec<String> {
-    let Some((lowest, highest)) = whole_bounds(class) else {
+pub fn integer_edges_of(class: Representative) -> Vec<String> {
+    let Some((lowest, highest)) = integer_bounds(class) else {
         return Vec::new();
     };
     let below = if lowest == 0 {
@@ -266,10 +266,10 @@ pub const fn float_bounds(class: Representative) -> Option<(f64, u32)> {
 }
 
 /// The integer classes.
-pub fn whole_classes() -> impl Iterator<Item = Representative> {
+pub fn integer_classes() -> impl Iterator<Item = Representative> {
     Representative::MEASURED
         .into_iter()
-        .filter(|class| whole_bounds(*class).is_some())
+        .filter(|class| integer_bounds(*class).is_some())
 }
 
 /// The classes of floats.
@@ -280,8 +280,8 @@ pub fn float_classes() -> impl Iterator<Item = Representative> {
 }
 
 /// The edges of every integer class, as the decimal string of each.
-fn whole_edges() -> Vec<String> {
-    whole_classes().flat_map(whole_edges_of).collect()
+fn integer_edges() -> Vec<String> {
+    integer_classes().flat_map(integer_edges_of).collect()
 }
 
 /// The limits below which every integer is a float of each class exactly, `2^bits`, and the numbers
@@ -303,7 +303,7 @@ fn exact_limits() -> Vec<i128> {
 pub fn edge_integers() -> Choices<Written> {
     let mut numbers: Vec<i64> = vec![-1, 0, 1, 2, 127, 128, 255, 256, 300, 70_000];
     numbers.extend(
-        whole_edges()
+        integer_edges()
             .iter()
             .filter_map(|edge| edge.parse::<i64>().ok())
             .chain(
@@ -326,7 +326,7 @@ pub fn edge_integers() -> Choices<Written> {
 /// The group of an integer a quick run keeps one of: its sign and the smallest integer class that
 /// holds it.
 #[must_use]
-pub fn kind_of_whole_number(number: i64) -> (i64, &'static str) {
+pub fn sign_and_dtype_of_integer(number: i64) -> (i64, &'static str) {
     let classes = [
         ("Int8", i64::from(i8::MIN), i64::from(i8::MAX)),
         ("UInt8", 0, i64::from(u8::MAX)),
@@ -365,7 +365,7 @@ pub fn edge_floats() -> Choices<Written> {
         5e-324,
         f64::from(f32::MIN_POSITIVE),
     ];
-    for edge in whole_edges() {
+    for edge in integer_edges() {
         numbers.push(
             edge.parse::<f64>()
                 .expect("a whole number reads as a float"),
@@ -433,7 +433,7 @@ pub fn edge_texts() -> Choices<Written> {
     .into_iter()
     .map(str::to_owned)
     .collect();
-    texts.extend(whole_edges());
+    texts.extend(integer_edges());
     let mut seen = std::collections::BTreeSet::new();
     let mut axis = Choices::new("value");
     for text in texts {

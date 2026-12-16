@@ -11,7 +11,8 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars::polars_types::from_polars_schema;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
-    call, chain, choice, column, column_then, document, dtype, fraction, many, step, then, whole,
+    call, chain, choice, column, column_then, document, dtype, fraction, integer_literal, many,
+    step, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome};
 use dageist_polars_fuzz::parity;
@@ -345,7 +346,7 @@ fn replacement_cases() -> Vec<Trial> {
             "one new value beside many old",
             column_then(
                 "a",
-                vec![replacement("Expr.replace", column("a"), whole(7))],
+                vec![replacement("Expr.replace", column("a"), integer_literal(7))],
             ),
             ALLOW,
         ),
@@ -373,7 +374,7 @@ fn replacement_cases() -> Vec<Trial> {
             "remainder of a condition with identical scalar branches",
             then(
                 same_ones(),
-                [compare("Expr.mod", whole(1)), replace_flags()],
+                [compare("Expr.mod", integer_literal(1)), replace_flags()],
             ),
             ALLOW,
         ),
@@ -395,7 +396,10 @@ fn replacement_cases() -> Vec<Trial> {
         ),
         select(
             "one default beside the rows",
-            column_then("a", vec![strict(column("a"), column("a"), whole(0))]),
+            column_then(
+                "a",
+                vec![strict(column("a"), column("a"), integer_literal(0))],
+            ),
             ALLOW,
         ),
         expression_step(
@@ -504,7 +508,7 @@ fn replacement_cases() -> Vec<Trial> {
                 "a",
                 vec![replacement(
                     "Expr.replace",
-                    whole(1),
+                    integer_literal(1),
                     condition(column("f"), column("k"), column("k")),
                 )],
             ),
@@ -587,7 +591,10 @@ fn first_of_two_branches(first: Value) -> Value {
                 "Then.when",
                 json!({ "predicates": many(vec![column_then("a", vec![bare_call("Expr.is_null")])]) }),
             ),
-            call("ChainedWhen.then", json!({ "statement": whole(1) })),
+            call(
+                "ChainedWhen.then",
+                json!({ "statement": integer_literal(1) }),
+            ),
         ],
     )
 }
@@ -596,7 +603,7 @@ fn compare_summed_replacement(other: Value) -> Value {
     column_then(
         "k",
         vec![
-            replacement("Expr.replace_strict", column("a"), whole(1)),
+            replacement("Expr.replace_strict", column("a"), integer_literal(1)),
             bare_call("Expr.sum"),
             compare("Expr.lt", other),
         ],
@@ -619,10 +626,10 @@ fn null_join_cases() -> Vec<Trial> {
     let has_nulls = || bare_call("Expr.has_nulls");
     let count_interval = |upper| {
         then(
-            whole(1),
+            integer_literal(1),
             [
                 bare_call("Expr.len"),
-                interval(column("k"), whole(upper)),
+                interval(column("k"), integer_literal(upper)),
                 cast("Int64"),
             ],
         )
@@ -649,7 +656,7 @@ fn null_join_cases() -> Vec<Trial> {
         ),
         join(
             "an untyped null bounds a column",
-            key_of(column("a"), whole(1), null_literal()),
+            key_of(column("a"), integer_literal(1), null_literal()),
             KEY_REASON,
         ),
         join(
@@ -659,7 +666,7 @@ fn null_join_cases() -> Vec<Trial> {
         ),
         join(
             "a typed null bounds a column of the same dtype",
-            key_of(column("a"), whole(1), typed_null("Int64")),
+            key_of(column("a"), integer_literal(1), typed_null("Int64")),
             ALLOW,
         ),
         join(
@@ -674,7 +681,7 @@ fn null_join_cases() -> Vec<Trial> {
         join(
             "an untyped null bound drops an aggregate beside a column",
             key_of(
-                whole(1),
+                integer_literal(1),
                 column_then(
                     "f",
                     vec![bare_call("Expr.min"), compare("Expr.mul", column("a"))],
@@ -699,7 +706,10 @@ fn null_join_cases() -> Vec<Trial> {
         ),
         join(
             "a non-Boolean condition predicate with keys on the right",
-            then(condition(column("k"), whole(1), whole(0)), [cast("Int64")]),
+            then(
+                condition(column("k"), integer_literal(1), integer_literal(0)),
+                [cast("Int64")],
+            ),
             Expected::Refuse {
                 walk: WalkReason::Rule(Rule::ConditionPredicateIsBoolean),
                 polars_reason: Some("Boolean"),
@@ -734,7 +744,7 @@ fn null_join_cases() -> Vec<Trial> {
         ),
         join(
             "a non-null comparison keeps the preceding replacement and aggregate",
-            first_of_two_branches(compare_summed_replacement(whole(5))),
+            first_of_two_branches(compare_summed_replacement(integer_literal(5))),
             REFUSE,
         ),
         join(
@@ -743,9 +753,9 @@ fn null_join_cases() -> Vec<Trial> {
                 compare_summed_replacement(null_literal()),
                 column_then(
                     "k",
-                    vec![replacement("Expr.replace", column("k"), whole(7))],
+                    vec![replacement("Expr.replace", column("k"), integer_literal(7))],
                 ),
-                whole(1),
+                integer_literal(1),
             ),
             KEY_RULE,
         ),
@@ -792,7 +802,7 @@ fn null_bounds_casts_and_join_keys_keep_their_row_level_controls() {
 
 fn count_compared_with(method: &str, number: Value) -> Value {
     then(
-        whole(1),
+        integer_literal(1),
         [
             bare_call("Expr.len"),
             compare(method, number),
@@ -805,9 +815,12 @@ fn count_cases() -> Vec<Trial> {
     let mut trials = vec![join(
         "an untyped negative number precedes a count",
         then(
-            whole(-1),
+            integer_literal(-1),
             [
-                compare("Expr.ne_missing", then(whole(1), [bare_call("Expr.len")])),
+                compare(
+                    "Expr.ne_missing",
+                    then(integer_literal(1), [bare_call("Expr.len")]),
+                ),
                 compare("Expr.sub", column("a")),
             ],
         ),
@@ -822,7 +835,7 @@ fn count_cases() -> Vec<Trial> {
     ] {
         trials.push(join(
             format!("count {entry} {number} keeps the aggregate beside a column"),
-            count_compared_with(entry, whole(number)),
+            count_compared_with(entry, integer_literal(number)),
             KEY_RULE,
         ));
     }
@@ -830,7 +843,7 @@ fn count_cases() -> Vec<Trial> {
         trials.extend([
             join(
                 format!("count {entry} -1 folds to a scalar beside a column"),
-                count_compared_with(entry, whole(-1)),
+                count_compared_with(entry, integer_literal(-1)),
                 ALLOW,
             ),
             join(
@@ -1247,7 +1260,7 @@ fn cast_controls() -> Vec<Trial> {
                 format!("{method} on Int8 and 300, then summed"),
                 column_then(
                     "x",
-                    vec![compare(method, whole(300)), bare_call("Expr.sum")],
+                    vec![compare(method, integer_literal(300)), bare_call("Expr.sum")],
                 ),
                 ALLOW,
             ),
@@ -1267,7 +1280,7 @@ fn cast_controls() -> Vec<Trial> {
             trials.push(join_x(
                 &held,
                 format!("{method} on {held} cast to {word}, {label}"),
-                compared_after(vec![cast(word)], method, whole(number)),
+                compared_after(vec![cast(word)], method, integer_literal(number)),
                 expected,
             ));
         }
@@ -1280,7 +1293,7 @@ fn cast_controls() -> Vec<Trial> {
         trials.push(join_x(
             &DataType::Int8,
             format!("{method} of Int8 and 300"),
-            compared_after(Vec::new(), method, whole(300)),
+            compared_after(Vec::new(), method, integer_literal(300)),
             ALLOW,
         ));
     }
@@ -1296,7 +1309,7 @@ fn struct_controls() -> Vec<Trial> {
             ),
             vec![
                 call("Expr.struct.field", json!({ "name": { "field": "x" } })),
-                compare("Expr.eq_missing", whole(number)),
+                compare("Expr.eq_missing", integer_literal(number)),
                 cast("Int64"),
             ],
         )
@@ -1362,7 +1375,7 @@ fn nested_comparisons() -> Vec<Trial> {
                 add_to_column(column_then(
                     "x",
                     vec![
-                        compare(method, whole(number)),
+                        compare(method, integer_literal(number)),
                         bare_call("Expr.sum"),
                         cast("Int64"),
                     ],
@@ -1371,7 +1384,11 @@ fn nested_comparisons() -> Vec<Trial> {
             ));
         }
         for (label, held, number) in [
-            ("a number the dtype cannot hold", DataType::Int8, whole(300)),
+            (
+                "a number the dtype cannot hold",
+                DataType::Int8,
+                integer_literal(300),
+            ),
             ("a fraction", DataType::Int64, fraction(1.5)),
         ] {
             let comparison = column_then("x", vec![compare(method, number)]);
@@ -1385,7 +1402,10 @@ fn nested_comparisons() -> Vec<Trial> {
                 join_x(
                     &held,
                     format!("{method} with {label}, a predicate"),
-                    then(condition(comparison, whole(1), whole(0)), [cast("Int64")]),
+                    then(
+                        condition(comparison, integer_literal(1), integer_literal(0)),
+                        [cast("Int64")],
+                    ),
                     NON_ELEMENTWISE,
                 ),
             ]);

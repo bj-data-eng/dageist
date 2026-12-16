@@ -74,7 +74,7 @@ fn floats(frame: &DataFrame, name: &str) -> Vec<Option<f64>> {
         .collect()
 }
 
-fn whole(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
+fn integer_values(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
     frame
         .column(name)
         .expect("a column")
@@ -106,7 +106,7 @@ fn agg_gives_the_keys_then_each_aggregate_named_as_its_expression_or_its_key() {
         .map(ToString::to_string)
         .collect();
     assert_eq!(names, ["k", "x", "mean_y"]);
-    assert_eq!(whole(&frame, "x"), [Some(4), Some(4)]);
+    assert_eq!(integer_values(&frame, "x"), [Some(4), Some(4)]);
     assert_eq!(floats(&frame, "mean_y"), [Some(1.5), Some(2.5)]);
 }
 
@@ -187,7 +187,7 @@ fn len_counts_the_rows_of_each_group_under_its_name_or_len() {
 fn a_shortcut_aggregates_every_column_that_is_not_a_key_as_the_documentation_shows() {
     let sum = shortcut("LazyGroupBy.sum", Vec::new());
     assert_eq!(sum.get_column_names(), ["k", "x", "y"]);
-    assert_eq!(whole(&sum, "x"), [Some(4), Some(4)]);
+    assert_eq!(integer_values(&sum, "x"), [Some(4), Some(4)]);
     assert_eq!(floats(&sum, "y"), [Some(3.0), Some(5.0)]);
 
     let mean = shortcut("LazyGroupBy.mean", Vec::new());
@@ -198,9 +198,9 @@ fn a_shortcut_aggregates_every_column_that_is_not_a_key_as_the_documentation_sho
     assert_eq!(floats(&median, "x"), [Some(2.0), Some(4.0)]);
 
     let min = shortcut("LazyGroupBy.min", Vec::new());
-    assert_eq!(whole(&min, "x"), [Some(1), Some(4)]);
+    assert_eq!(integer_values(&min, "x"), [Some(1), Some(4)]);
     let max = shortcut("LazyGroupBy.max", Vec::new());
-    assert_eq!(whole(&max, "x"), [Some(3), Some(4)]);
+    assert_eq!(integer_values(&max, "x"), [Some(3), Some(4)]);
 
     // `x` holds 1 and 3 in the first group, and a null and 4 in the second: a null is a value.
     let unique = shortcut("LazyGroupBy.n_unique", Vec::new());
@@ -226,11 +226,11 @@ fn a_shortcut_aggregates_every_column_that_is_not_a_key_as_the_documentation_sho
 #[test]
 fn first_and_last_take_the_null_of_a_group_unless_they_are_told_to_skip_it() {
     let first = shortcut("LazyGroupBy.first", Vec::new());
-    assert_eq!(whole(&first, "x"), [Some(1), None]);
+    assert_eq!(integer_values(&first, "x"), [Some(1), None]);
     let first = shortcut("LazyGroupBy.first", vec![("ignore_nulls", flag(true))]);
-    assert_eq!(whole(&first, "x"), [Some(1), Some(4)]);
+    assert_eq!(integer_values(&first, "x"), [Some(1), Some(4)]);
     let last = shortcut("LazyGroupBy.last", Vec::new());
-    assert_eq!(whole(&last, "x"), [Some(3), Some(4)]);
+    assert_eq!(integer_values(&last, "x"), [Some(3), Some(4)]);
 }
 
 #[test]
@@ -248,9 +248,9 @@ fn all_gives_the_values_of_each_group_in_a_list() {
 fn head_and_tail_give_rows_of_each_group_and_not_one_value() {
     let head = shortcut("LazyGroupBy.head", vec![("n", Argument::Integer(1))]);
     assert_eq!(head.height(), 2);
-    assert_eq!(whole(&head, "x"), [Some(1), None]);
+    assert_eq!(integer_values(&head, "x"), [Some(1), None]);
     let tail = shortcut("LazyGroupBy.tail", vec![("n", Argument::Integer(1))]);
-    assert_eq!(whole(&tail, "x"), [Some(3), Some(4)]);
+    assert_eq!(integer_values(&tail, "x"), [Some(3), Some(4)]);
     // Without a number, five rows of each group, which are all of these.
     assert_eq!(shortcut("LazyGroupBy.head", Vec::new()).height(), 4);
 }

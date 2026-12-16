@@ -6,7 +6,7 @@ use dageist_editor::document::Document;
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
-    self, call, chain, column_call, document, fraction, many, step, whole,
+    self, call, chain, column_call, document, fraction, integer_literal, many, step,
 };
 use polars::prelude::{DataFrame, Engine, IntoSeries, ListChunked, NamedFrom, Series};
 use serde_json::{Value, json};
@@ -64,7 +64,7 @@ fn table_for(entry: &str) -> DataFrame {
 /// is past 3. They are no bound of the guard, which holds far less; they are small so that, were the
 /// guard not wired, Polars would draw that many values and no more.
 fn sizes_past_what_is_asked() -> [(&'static str, Value); 2] {
-    [("n", whole(1_001)), ("fraction", fraction(3.5))]
+    [("n", integer_literal(1_001)), ("fraction", fraction(3.5))]
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn a_sample_past_what_is_asked_is_no_plan_no_schema_and_no_rows() {
 #[test]
 fn a_sample_within_what_is_asked_is_asked_of_polars() {
     for entry in ["Expr.sample", "Expr.list.sample"] {
-        let given = replacing_step(entry, "n", whole(2));
+        let given = replacing_step(entry, "n", integer_literal(2));
         let table = table_for(entry);
         let connected = Connected::tables(&|_| None);
         let rows = ask::collect(&given, 0, &table, connected, 10).expect("rows");

@@ -29,7 +29,7 @@ use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, fraction, integer, many, named, text, then, whole,
+    call, chain, column, column_then, fraction, integer, integer_literal, many, named, text, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -103,7 +103,7 @@ fn classes_given_a_key_that_is(is_the_kind: fn(&Written) -> bool) -> Vec<String>
 /// The window of a rolling method that follows a key, which the common filler gives as the duration
 /// 1d, beside the key it gives for a class whose companion is an integer: an integer literal
 /// without an explicit dtype, which Polars infers as `Int32`.
-fn known_a_window_of_time_beside_a_whole_number_key(axis: &'static str) -> Known<Kind> {
+fn known_a_duration_window_beside_an_integer_key(axis: &'static str) -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         methods(axis, &ROLLING_BY).one_of(
@@ -473,7 +473,10 @@ fn key_case(point: &Key) -> Result<Case, String> {
         KeyForm::Head(count) => by(vec![column_then(name, vec![head(*count)])]),
         KeyForm::HeadTwoAndN => by(vec![column_then(name, vec![head(2)]), column("n")]),
         KeyForm::FilterByN => {
-            let predicate = column_then("n", vec![call("Expr.gt", json!({ "other": whole(1) }))]);
+            let predicate = column_then(
+                "n",
+                vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
+            );
             by(vec![column_then(
                 name,
                 vec![call(
@@ -535,7 +538,7 @@ fn keys_known() -> Vec<Known<Kind>> {
         known_measured_in_a_select(),
         known_elements_not_measured(),
         known_reverse_of_non_numeric_arrays("form"),
-        known_a_window_of_time_beside_a_whole_number_key("form"),
+        known_a_duration_window_beside_an_integer_key("form"),
         known_a_float_key("form"),
         known_a_key_typed_in_beside_a_weighted_method("form"),
         known_cast_target_the_document_cannot_write("form"),
@@ -822,7 +825,7 @@ fn listed_case(point: &Listing) -> Result<Case, String> {
         Listed::FirstThen(entry) => vec![first(), called(entry, held)?],
         Listed::ThenFirst(entry) => vec![called(entry, held)?, first()],
         Listed::HeadOne => vec![head(1)],
-        Listed::ShiftOne => vec![call("Expr.shift", json!({ "n": whole(1) }))],
+        Listed::ShiftOne => vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
         Listed::FirstThenHeadOne => vec![first(), head(1)],
         Listed::SortHeadFirst => vec![no_args("Expr.sort"), head(1), first()],
         Listed::CountNonNull => vec![
@@ -861,7 +864,7 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
         known_measured_in_a_select(),
         known_a_number_beside_what_nests("class"),
         known_reverse_of_non_numeric_arrays("then"),
-        known_a_window_of_time_beside_a_whole_number_key("then"),
+        known_a_duration_window_beside_an_integer_key("then"),
         known_a_float_key("then"),
         known_a_key_typed_in_beside_a_weighted_method("then"),
         Known::new(
@@ -1139,7 +1142,7 @@ fn no_args(entry: &str) -> Value {
 }
 
 fn head(count: i64) -> Value {
-    call("Expr.head", json!({ "n": whole(count) }))
+    call("Expr.head", json!({ "n": integer_literal(count) }))
 }
 
 fn null_list() -> Value {
@@ -1162,11 +1165,11 @@ fn predicates() -> Choices<Predicate> {
                 &held.name,
                 vec![
                     no_args("Expr.len"),
-                    call("Expr.gt", json!({ "other": whole(1) })),
+                    call("Expr.gt", json!({ "other": integer_literal(1) })),
                 ],
             )
         }),
-        ("literal 1", |_| whole(1)),
+        ("literal 1", |_| integer_literal(1)),
         ("literal text", |_| text("a")),
         ("sorted, then is null", |held| {
             column_then(
@@ -1233,7 +1236,7 @@ fn predicates() -> Choices<Predicate> {
             chain(
                 call(
                     "polars.date",
-                    json!({ "year": whole(2000), "month": whole(1), "day": Written::Null.expression(None) }),
+                    json!({ "year": integer_literal(2000), "month": integer_literal(1), "day": Written::Null.expression(None) }),
                 ),
                 vec![no_args("Expr.max")],
             )
@@ -1351,7 +1354,7 @@ fn predicates_known() -> Vec<Known<Kind>> {
         known_a_number_beside_flags_text_and_nulls(),
         known_elements_not_measured(),
         known_cast_target_the_document_cannot_write("predicate"),
-        known_a_window_of_time_beside_a_whole_number_key("predicate"),
+        known_a_duration_window_beside_an_integer_key("predicate"),
         known_a_float_key("predicate"),
         known_a_key_typed_in_beside_a_weighted_method("predicate"),
         Known::new(

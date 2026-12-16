@@ -77,11 +77,11 @@ fn equals(value: &Value, default: &DefaultValue, role: Role) -> bool {
         (Value::Flag(None), DefaultValue::Unset) => true,
         (Value::Integer(value), DefaultValue::Integer(default)) => value == default,
         (Value::Integer(value), DefaultValue::Float(default)) => {
-            i32::try_from(*value).is_ok_and(|whole| f64::from(whole) == *default)
+            i32::try_from(*value).is_ok_and(|integer| f64::from(integer) == *default)
         }
         (Value::Float(value), DefaultValue::Float(default)) => value == default,
         (Value::Float(value), DefaultValue::Integer(default)) => {
-            i32::try_from(*default).is_ok_and(|whole| f64::from(whole) == *value)
+            i32::try_from(*default).is_ok_and(|integer| f64::from(integer) == *value)
         }
         (
             Value::String(value)

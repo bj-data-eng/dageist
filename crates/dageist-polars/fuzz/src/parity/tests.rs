@@ -13,7 +13,7 @@ use super::{
     Compared, Difference, Failure, LIMIT, Leniency, compare_first_values, compare_previews, order,
     second_judge, settle, settle_crashed,
 };
-use crate::doc::{call, column, column_then, flag, integer, many, named, then, whole};
+use crate::doc::{call, column, column_then, flag, integer, integer_literal, many, named, then};
 use crate::judge::{Case, Connections, Depth};
 
 fn case_of(entry: &str, arguments: Value) -> Case {
@@ -312,7 +312,10 @@ fn a_column_that_a_name_says_is_the_one_a_free_call_feeds() {
     );
     assert_eq!(freedom_of(&named).values, columns(&[("out", false)]));
     // An expression that begins with no column makes a column that has no name to be known by.
-    let literal = select_all(vec![then(whole(1), [call("Expr.mode", json!({}))])]);
+    let literal = select_all(vec![then(
+        integer_literal(1),
+        [call("Expr.mode", json!({}))],
+    )]);
     assert_eq!(freedom_of(&literal).values, Columns::All);
 }
 
@@ -416,7 +419,7 @@ fn the_rows_of_a_join_are_free_unless_a_choice_keeps_an_order() {
 #[test]
 fn the_values_of_top_k_and_bottom_k_are_in_no_order_polars_keeps() {
     for entry in ["Expr.top_k", "Expr.bottom_k"] {
-        let case = select_a(vec![call(entry, json!({ "k": whole(2) }))]);
+        let case = select_a(vec![call(entry, json!({ "k": integer_literal(2) }))]);
         assert_eq!(
             freedom_of(&case).values,
             columns(&[("a", false)]),
@@ -912,7 +915,10 @@ fn the_worker_is_not_asked_of_a_sample_with_replacement_past_what_is_asked() {
     let working =
         DataFrame::new(3, vec![Series::new("a".into(), [1_i64, 2, 3]).into()]).expect("a table");
     for entry in ["Expr.sample", "Expr.list.sample"] {
-        for size in [("n", whole(1_001)), ("fraction", crate::doc::fraction(3.5))] {
+        for size in [
+            ("n", integer_literal(1_001)),
+            ("fraction", crate::doc::fraction(3.5)),
+        ] {
             let arguments = json!({ size.0: size.1, "with_replacement": flag(true) });
             let text = crate::doc::document(vec![crate::doc::step(
                 "s",

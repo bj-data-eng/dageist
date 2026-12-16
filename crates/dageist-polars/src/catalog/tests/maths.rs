@@ -30,7 +30,7 @@ fn assert_close(found: &[f64], expected: &[f64], what: &str) {
     }
 }
 
-fn whole(value: i64) -> Argument {
+fn integer_literal(value: i64) -> Argument {
     Argument::Integer(value)
 }
 
@@ -176,7 +176,7 @@ fn a_tie_rounds_to_the_even_neighbour_unless_it_is_told_to_round_away_from_zero(
     );
     // A quarter is a tie between 0.2 and 0.3 at one decimal.
     let quarters = df!("x" => [0.25_f64, 0.75]).unwrap();
-    let one = Arguments::new().with("decimals", whole(1));
+    let one = Arguments::new().with("decimals", integer_literal(1));
     assert_close(
         &floats_of(&quarters, "Expr.round", &one),
         &[0.2, 0.8],
@@ -212,7 +212,7 @@ fn truncate_cuts_after_the_decimals_toward_zero() {
         &[1.0, -1.0, 0.0],
         "no decimals",
     );
-    let one = Arguments::new().with("decimals", whole(1));
+    let one = Arguments::new().with("decimals", integer_literal(1));
     assert_close(
         &floats_of(&frame, "Expr.truncate", &one),
         &[1.9, -1.9, 0.5],
@@ -224,7 +224,7 @@ fn truncate_cuts_after_the_decimals_toward_zero() {
 fn significant_figures_keep_the_leading_digits_of_a_number() {
     // The example of Polars' documentation.
     let frame = df!("x" => [0.01234_f64, 3.333, 1234.0]).unwrap();
-    let two = Arguments::new().with("digits", whole(2));
+    let two = Arguments::new().with("digits", integer_literal(2));
     assert_close(
         &floats_of(&frame, "Expr.round_sig_figs", &two),
         &[0.012, 3.3, 1200.0],
@@ -268,7 +268,7 @@ fn clip_takes_a_bound_from_a_column_and_keeps_the_dtype_of_what_it_clips() {
 #[test]
 fn a_number_of_decimal_places_python_cannot_take_as_a_u32_is_out_of_range() {
     let refused = |decimals: i64, id: &str| {
-        let given = Arguments::new().with("decimals", whole(decimals));
+        let given = Arguments::new().with("decimals", integer_literal(decimals));
         method(id, col("f"), &given).unwrap_err()
     };
     for id in ["Expr.round", "Expr.truncate"] {
@@ -285,7 +285,7 @@ fn a_number_of_decimal_places_python_cannot_take_as_a_u32_is_out_of_range() {
             );
         }
         // The largest is taken.
-        let given = Arguments::new().with("decimals", whole(4_294_967_295));
+        let given = Arguments::new().with("decimals", integer_literal(4_294_967_295));
         assert!(method(id, col("f"), &given).is_ok(), "{id}");
     }
 }
@@ -300,7 +300,7 @@ fn significant_figures_must_be_given_and_fit_a_signed_32_bit_number() {
         } if parameter.as_ref() == "digits"
     ));
     for digits in [2_147_483_648, -2_147_483_649] {
-        let given = Arguments::new().with("digits", whole(digits));
+        let given = Arguments::new().with("digits", integer_literal(digits));
         let error = method("Expr.round_sig_figs", col("f"), &given).unwrap_err();
         assert!(
             matches!(
@@ -315,7 +315,7 @@ fn significant_figures_must_be_given_and_fit_a_signed_32_bit_number() {
     }
     // Polars refuses fewer than one figure at execution, not when it builds: a negative number
     // of figures is a number the binding takes.
-    let given = Arguments::new().with("digits", whole(-3));
+    let given = Arguments::new().with("digits", integer_literal(-3));
     let built: Expr = method("Expr.round_sig_figs", col("f"), &given).unwrap();
     assert_eq!(dtype_of(&built), DataType::Float64);
 }

@@ -80,8 +80,8 @@ use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, column_then, columns, dtype, flag, many, named, pattern,
-    string, whole,
+    call, chain, column, column_call, column_then, columns, dtype, flag, integer_literal, many,
+    named, pattern, string,
 };
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::places;
@@ -694,7 +694,7 @@ impl Start {
             Self::Range => (
                 call(
                     "polars.int_range",
-                    json!({ "start": whole(0), "end": whole(3) }),
+                    json!({ "start": integer_literal(0), "end": integer_literal(3) }),
                 ),
                 Vec::new(),
             ),

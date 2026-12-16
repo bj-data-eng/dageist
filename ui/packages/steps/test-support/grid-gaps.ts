@@ -25,7 +25,7 @@ import typedExpressionFixture from '../../host/fixtures/typed-expression.json';
 import typedFlagFixture from '../../host/fixtures/typed-flag.json';
 import typedListFixture from '../../host/fixtures/typed-list.json';
 import typedSampleValuesFixture from '../../host/fixtures/typed-sample-values.json';
-import typedWholeFixture from '../../host/fixtures/typed-whole.json';
+import typedIntegerFixture from '../../host/fixtures/typed-integer.json';
 import { decodeCensus } from '../../host/test-support/census';
 import { allowedAt, decodeGrid } from '../../host/test-support/grid';
 import type { Grid } from '../../host/test-support/grid';
@@ -90,7 +90,7 @@ function typedReadings(): ReadonlyMap<
 > {
   const made = new Map<StartKind, { literal: LiteralView; dtypes: Set<string> }>();
   const fixtures: unknown[] = [
-    typedWholeFixture,
+    typedIntegerFixture,
     typedExpressionFixture,
     typedDateFixture,
     typedFlagFixture,

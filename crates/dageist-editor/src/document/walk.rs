@@ -29,13 +29,13 @@ mod gathered;
 mod holidays;
 #[cfg(test)]
 mod input_facts_tests;
+mod integers;
 mod literals;
 mod nulls;
 mod output_names;
 mod steps;
 mod structs;
 mod time;
-mod whole_numbers;
 
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError};

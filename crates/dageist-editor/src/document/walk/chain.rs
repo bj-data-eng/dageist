@@ -9,6 +9,7 @@ use super::counts::{
     replaces_by_another_count, taken_after, takes_expressions, wholly_single,
 };
 use super::gathered::has_a_part;
+use super::integers::{Fold, fold_of_a_missing_comparison};
 use super::literals::{
     ForLookup, keeps_the_class, loose_number, meets_the_receiver, open_after, takes_an_operand,
     typed_list_of, widens,
@@ -23,7 +24,6 @@ use super::output_names::{
 };
 use super::structs::{StructInput, width_after};
 use super::time::{Met, incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
-use super::whole_numbers::{Fold, fold_of_a_missing_comparison};
 use super::{
     Around, Cur, FieldsAt, NameAt, Operand, Standing, Taken, Valued, WalkedExpression, Walker, Zone,
 };
@@ -1627,7 +1627,7 @@ impl Walker<'_> {
             .iter()
             .map(|(name, operand)| {
                 let counts = operand.loose.is_some_and(|number| {
-                    number.is_whole() && !is_refused_as_a_count(entry, name, number)
+                    number.is_integer() && !is_refused_as_a_count(entry, name, number)
                 });
                 let hidden = entry.applies() == Applies::Expression
                     && operand.loose.is_some()

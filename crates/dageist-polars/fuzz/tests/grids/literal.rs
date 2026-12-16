@@ -52,7 +52,7 @@ use dageist_catalog::{Applies, Family, Kind as ParameterKind, ValueType};
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, column_then, integer, many, whole,
+    call, chain, column, column_call, column_then, integer, integer_literal, many,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Literal, Written};
@@ -189,7 +189,7 @@ fn default_argument_words() -> Choices<Option<String>> {
     literals::dtype_words().keep_unless(|label, word| {
         let was_crossed = word.is_none()
             || Representative::from_name(label).is_some_and(|class| {
-                literals::whole_bounds(class).is_some()
+                literals::integer_bounds(class).is_some()
                     || literals::float_bounds(class).is_some()
                     || class == Representative::Boolean
             });
@@ -277,7 +277,7 @@ fn slice_with_default_length_or_offset_one() -> Verdicts<dageist_polars_fuzz::ju
     grid.judge(|point| {
         let mut arguments = Map::new();
         if point.param.as_ref().expect("a parameter").name() == "length" {
-            arguments.insert("offset".to_owned(), whole(1));
+            arguments.insert("offset".to_owned(), integer_literal(1));
         }
         question.judge(given_case_with(point, arguments))
     })
@@ -441,8 +441,8 @@ fn same_branch_comparison_grid(depth: Depth) -> Verdicts<dageist_polars_fuzz::ju
                     json!({ "predicates": many(vec![predicate]) }),
                 ),
                 vec![
-                    call("When.then", json!({ "statement": whole(1) })),
-                    call("Then.otherwise", json!({ "statement": whole(1) })),
+                    call("When.then", json!({ "statement": integer_literal(1) })),
+                    call("Then.otherwise", json!({ "statement": integer_literal(1) })),
                 ],
             );
             select_case(column, item)
@@ -1996,10 +1996,10 @@ const NUMBER_DTYPES: [&str; 13] = [
 /// The columns of Booleans and the integers that Polars refuses to compare with a date, a datetime
 /// or a duration: those of 8, 16 and 128 bits. It compares those of 32 and 64 bits, signed or not,
 /// and the floats, and refuses a time beside the unsigned ones of 32 and 64 bits too.
-const FLAG_AND_WHOLE_COLUMNS: [&str; 7] = [
+const BOOLEAN_AND_INTEGER_COLUMNS: [&str; 7] = [
     "Boolean", "Int8", "Int16", "Int128", "UInt8", "UInt16", "UInt128",
 ];
-const WHOLE_DTYPES_NOT_COMPARED_TO_MOMENTS: [&str; 6] =
+const INTEGER_DTYPES_NOT_COMPARED_TO_TEMPORALS: [&str; 6] =
     ["Int8", "Int16", "Int128", "UInt8", "UInt16", "UInt128"];
 const MOMENT_COLUMNS: [&str; 5] = [
     "Date",
@@ -2079,7 +2079,7 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .one_of("column", FLAG_AND_WHOLE_COLUMNS)
+                .one_of("column", BOOLEAN_AND_INTEGER_COLUMNS)
                 .one_of("parameter", BETWEEN_BOUNDS)
                 .one_of("dtype", MOMENT_COLUMNS)
                 .is("order", "the column first"),
@@ -2106,7 +2106,7 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("column", MOMENT_COLUMNS)
                 .one_of("parameter", BETWEEN_BOUNDS)
-                .one_of("dtype", WHOLE_DTYPES_NOT_COMPARED_TO_MOMENTS)
+                .one_of("dtype", INTEGER_DTYPES_NOT_COMPARED_TO_TEMPORALS)
                 .is("order", "the literal first"),
             "Polars refuses to compare an integer given the dtype Int8, Int16, Int128, UInt8, \
              UInt16 or UInt128 with a date, a datetime, a duration or a time as the bound of an \

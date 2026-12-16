@@ -1564,7 +1564,7 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-whole.json",
+            "typed-integer.json",
             json_of(
                 &read_view(
                     "12",

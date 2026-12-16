@@ -1216,7 +1216,7 @@ fn counted_conditions(name: &'static str) -> Choices<Part> {
             "two values",
             held(
                 Form::Column,
-                vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+                vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
             ),
         )
         .with(
@@ -1319,7 +1319,7 @@ impl Names {
         let which = self.which.ok_or("no function")?;
         let first = self.first.ok_or("no first expression")?;
         let structs = World::get().column("Struct(x: Int64, y: String)");
-        let whole = World::get().column("Int64");
+        let integer = World::get().column("Int64");
         let field = |name: &str| {
             then(
                 column(&structs.name),
@@ -1352,8 +1352,8 @@ impl Names {
         };
         let held = match first {
             First::TheField => expression_of(field("x")),
-            First::TheColumn => expression_of(column(&whole.name)),
-            First::Nothing => column(&whole.name),
+            First::TheColumn => expression_of(column(&integer.name)),
+            First::Nothing => column(&integer.name),
         };
         let arguments = match (which, first) {
             (Which::Len, _) => json!({}),
@@ -1362,7 +1362,7 @@ impl Names {
                 json!({ "f_string": doc::string("{}"), "args": many(vec![held]) })
             }
             (Which::ArgWhere, _) => json!({ "condition": held }),
-            _ => gathered(vec![held, column(&whole.name)]),
+            _ => gathered(vec![held, column(&integer.name)]),
         };
         let mut selected = vec![chain(call(which.id(), arguments), Vec::new())];
         match self.beside.unwrap_or(Named::Nothing) {
@@ -1373,7 +1373,7 @@ impl Names {
         Case::of_step(
             "LazyFrame.select",
             json!({ "exprs": many(selected) }),
-            World::get().of(&[structs.label.as_str(), whole.label.as_str()]),
+            World::get().of(&[structs.label.as_str(), integer.label.as_str()]),
             Connections::new(),
         )
     }

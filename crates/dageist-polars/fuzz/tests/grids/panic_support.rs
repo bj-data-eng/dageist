@@ -13,7 +13,7 @@ use dageist_engine_contract::limits::Limit;
 use dageist_engine_contract::{Inputs, ListOrigin, RefusalSource, RunCause, StepRows};
 use dageist_fuzz::grid::{Grid, Judged, Kind as GridKind, Outcome};
 use dageist_polars_fuzz::ask::{Connected, collect, collect_on};
-use dageist_polars_fuzz::doc::{call, chain, whole};
+use dageist_polars_fuzz::doc::{call, chain, integer_literal};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth};
 use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::parity::{self, Difference};
@@ -88,7 +88,10 @@ fn with_link(expression: Value, link: Value) -> Value {
 /// The expression `expression` made a predicate, by comparing it with 0: Boolean, as a filter, a
 /// having and a condition's predicate read one.
 fn predicate_of(expression: Value) -> Value {
-    with_link(expression, call("Expr.gt", json!({ "other": whole(0) })))
+    with_link(
+        expression,
+        call("Expr.gt", json!({ "other": integer_literal(0) })),
+    )
 }
 
 /// The table of a cell and the table a join takes, with the columns `extras` added to both, the

@@ -91,7 +91,7 @@ fn is_a_count_refusal(refused: &Refused) -> bool {
 
 /// The integer that a count is made by, in the value type the parameter takes: a numeric literal,
 /// or an expression that is a literal of it.
-fn a_whole_number(call: &Call, name: &str, whole: i64) -> Option<Value> {
+fn an_integer(call: &Call, name: &str, integer: i64) -> Option<Value> {
     let given: Vec<(&str, Value)> = call
         .arguments()
         .iter()
@@ -101,14 +101,14 @@ fn a_whole_number(call: &Call, name: &str, whole: i64) -> Option<Value> {
     let literal = || {
         let lit = checked_call(
             dageist_catalog::entry("polars.lit")?,
-            vec![("value", Value::Integer(whole))],
+            vec![("value", Value::Integer(integer))],
         )
         .ok()?;
         Some(Value::Expression(
             checked_expression(Start::Call(lit), Vec::new()).ok()?,
         ))
     };
-    [Some(Value::Integer(whole)), literal()]
+    [Some(Value::Integer(integer)), literal()]
         .into_iter()
         .flatten()
         .find(|value| {
@@ -149,8 +149,8 @@ fn with_another_count(call: &Call) -> Option<Call> {
         .filter(|given| made.iter().all(|(name, _)| *name != given.parameter()))
         .map(|given| (given.parameter(), given.value().clone()))
         .collect();
-    for (name, whole) in made {
-        given.push((name, a_whole_number(call, name, whole)?));
+    for (name, integer) in made {
+        given.push((name, an_integer(call, name, integer)?));
     }
     checked_call(entry, given).ok()
 }

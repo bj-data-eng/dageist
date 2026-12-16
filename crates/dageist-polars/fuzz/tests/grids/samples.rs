@@ -227,13 +227,19 @@ fn one_value_forms() -> Vec<(&'static str, Value)> {
         ("n=a column", column("n")),
         (
             "n=a cut of one value",
-            column_then("n", vec![call("Expr.head", json!({ "n": doc::whole(1) }))]),
+            column_then(
+                "n",
+                vec![call("Expr.head", json!({ "n": doc::integer_literal(1) }))],
+            ),
         ),
         (
             "n=a column plus one",
             column_then(
                 "n",
-                vec![call("Expr.add", json!({ "other": doc::whole(1) }))],
+                vec![call(
+                    "Expr.add",
+                    json!({ "other": doc::integer_literal(1) }),
+                )],
             ),
         ),
         (

@@ -53,7 +53,7 @@
 
 use dageist_catalog::allowed::{Context, Nested, Outer};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
-use dageist_polars_fuzz::doc::{self, call, chain, column, many, named, then, whole};
+use dageist_polars_fuzz::doc::{self, call, chain, column, integer_literal, many, named, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::Written;
 use dageist_polars_fuzz::places;
@@ -73,7 +73,7 @@ const SETS: [&str; 4] = [
 ];
 
 /// The dtype a null is given where it is typed, the one the column of lists has.
-const LIST_OF_WHOLE_NUMBERS: &str = "List(Int64)";
+const LIST_OF_INT64: &str = "List(Int64)";
 
 /// The name of the column of lists that are all null, which the table of a cell holds beside the
 /// world's.
@@ -108,7 +108,7 @@ impl Predicate {
 
     /// The expression, which a pivot's aggregate reads from the values of its group.
     fn expression(self, pivot: bool) -> Value {
-        let above_one = || call("Expr.gt", json!({ "other": whole(1) }));
+        let above_one = || call("Expr.gt", json!({ "other": integer_literal(1) }));
         let (start, mut links) = if pivot {
             (
                 chain(call("polars.element", json!({})), Vec::new()),
@@ -166,7 +166,7 @@ impl Given {
     /// The column the call reads where it reads one, the control's.
     fn column(self) -> Option<String> {
         match self {
-            Self::Lists => Some(World::get().column(LIST_OF_WHOLE_NUMBERS).name.clone()),
+            Self::Lists => Some(World::get().column(LIST_OF_INT64).name.clone()),
             Self::NullLists => Some(NULL_LISTS.to_owned()),
             _ => None,
         }
@@ -251,7 +251,10 @@ impl Tail {
             Self::TotalLength => vec![length(), call("Expr.sum", json!({}))],
             Self::LongestLength => vec![length(), call("Expr.max", json!({}))],
             Self::Sort => vec![call("Expr.list.sort", json!({}))],
-            Self::Test => vec![length(), call("Expr.gt", json!({ "other": whole(0) }))],
+            Self::Test => vec![
+                length(),
+                call("Expr.gt", json!({ "other": integer_literal(0) })),
+            ],
         }
     }
 }
@@ -280,7 +283,7 @@ struct Point {
 
 /// A null literal given the dtype of a list of integers.
 fn typed_null() -> Value {
-    Written::Null.expression(Some(LIST_OF_WHOLE_NUMBERS))
+    Written::Null.expression(Some(LIST_OF_INT64))
 }
 
 /// An integer literal of the dtype `Int64`, which an operator is given as its other value.
@@ -294,7 +297,7 @@ fn cast_null() -> Value {
         Written::Null.expression(None),
         [call(
             "Expr.cast",
-            json!({ "dtype": doc::dtype(LIST_OF_WHOLE_NUMBERS) }),
+            json!({ "dtype": doc::dtype(LIST_OF_INT64) }),
         )],
     )
 }
@@ -304,7 +307,7 @@ fn lists(pivot: bool) -> Value {
     if pivot {
         chain(call("polars.element", json!({})), Vec::new())
     } else {
-        column(&World::get().column(LIST_OF_WHOLE_NUMBERS).name)
+        column(&World::get().column(LIST_OF_INT64).name)
     }
 }
 
@@ -363,7 +366,7 @@ fn side_of(given: Given, pivot: bool) -> Value {
         ),
         Given::DifferenceByNothing => then(
             first_of_the_lists(pivot),
-            [call("Expr.diff", json!({ "n": whole(0) }))],
+            [call("Expr.diff", json!({ "n": integer_literal(0) }))],
         ),
         Given::CutByAnEmptiness => then(
             first_of_the_lists(pivot),
@@ -380,10 +383,7 @@ fn side_of(given: Given, pivot: bool) -> Value {
             [
                 call("Expr.implode", json!({})),
                 call("Expr.add", json!({ "other": first_of_the_numbers(pivot) })),
-                call(
-                    "Expr.cast",
-                    json!({ "dtype": doc::dtype(LIST_OF_WHOLE_NUMBERS) }),
-                ),
+                call("Expr.cast", json!({ "dtype": doc::dtype(LIST_OF_INT64) })),
             ],
         ),
         Given::Lists | Given::NullLists => match given.column() {
@@ -432,7 +432,7 @@ fn predicate_links(place: Where) -> Vec<Value> {
 
 /// The table of the cell: the world's column of lists, and the column of lists that are all null.
 fn working() -> polars::prelude::DataFrame {
-    let mut working = World::get().of(&[LIST_OF_WHOLE_NUMBERS]);
+    let mut working = World::get().of(&[LIST_OF_INT64]);
     working
         .with_column(
             Series::full_null(
@@ -509,7 +509,7 @@ fn pivot_values(point: &Point) -> String {
     point
         .given
         .and_then(Given::column)
-        .unwrap_or_else(|| World::get().column(LIST_OF_WHOLE_NUMBERS).name.clone())
+        .unwrap_or_else(|| World::get().column(LIST_OF_INT64).name.clone())
 }
 
 fn judged(point: &Point, question: &Question) -> Judged<Outcome> {

@@ -22,7 +22,7 @@ use crate::literals::{self, Written};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Element {
     /// An integer.
-    Whole,
+    Integer,
     /// A float.
     Float,
     /// A string.
@@ -35,12 +35,18 @@ pub enum Element {
 
 impl Element {
     /// Every value type of an element, in the order the axes list them.
-    pub const ALL: [Self; 5] = [Self::Whole, Self::Float, Self::Text, Self::Flag, Self::Null];
+    pub const ALL: [Self; 5] = [
+        Self::Integer,
+        Self::Float,
+        Self::Text,
+        Self::Flag,
+        Self::Null,
+    ];
 
     /// The class the framework gives the value type a literal of.
     const fn class(self) -> Representative {
         match self {
-            Self::Whole => Representative::Int64,
+            Self::Integer => Representative::Int64,
             Self::Float => Representative::Float64,
             Self::Text => Representative::String,
             Self::Flag => Representative::Boolean,
@@ -87,7 +93,7 @@ impl Listed {
         self.items
             .iter()
             .map(|item| match item {
-                Written::Integer(_) => Element::Whole,
+                Written::Integer(_) => Element::Integer,
                 Written::Float(_) => Element::Float,
                 Written::Text(_) => Element::Text,
                 Written::Flag(_) => Element::Flag,

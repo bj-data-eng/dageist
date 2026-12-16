@@ -116,7 +116,7 @@ impl Literal {
         let elements: Vec<ListElement> = items
             .iter()
             .map(|item| match item {
-                Self::Integer(_) => Some(ListElement::Whole),
+                Self::Integer(_) => Some(ListElement::Integer),
                 Self::Float(_) => Some(ListElement::Float),
                 Self::String(_) => Some(ListElement::Text),
                 Self::Flag(_) => Some(ListElement::Flag),

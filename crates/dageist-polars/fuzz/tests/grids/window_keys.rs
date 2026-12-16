@@ -25,7 +25,7 @@ use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Outer};
 use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
-use dageist_polars_fuzz::doc::{column, document, grouping, many, named, step, whole};
+use dageist_polars_fuzz::doc::{column, document, grouping, integer_literal, many, named, step};
 use dageist_polars_fuzz::parity;
 use serde_json::{Value, json};
 
@@ -83,15 +83,21 @@ fn keys_of() -> Vec<Keys> {
         });
     };
     add("the maximum of the call over a number", |c| {
-        over(&with_link(c, "Expr.max", json!({})), partition(whole(2)))
+        over(
+            &with_link(c, "Expr.max", json!({})),
+            partition(integer_literal(2)),
+        )
     });
     add("the first of the call over a number", |c| {
-        over(&with_link(c, "Expr.first", json!({})), partition(whole(2)))
+        over(
+            &with_link(c, "Expr.first", json!({})),
+            partition(integer_literal(2)),
+        )
     });
     add("the running sum of the call over a number", |c| {
         over(
             &with_link(c, "Expr.cum_sum", json!({})),
-            partition(whole(2)),
+            partition(integer_literal(2)),
         )
     });
     add("the sum of the call over a column", |c| {
@@ -102,7 +108,7 @@ fn keys_of() -> Vec<Keys> {
         |c| {
             over(
                 &sum(&with_link(c, "Expr.add", json!({ "other": column("n") }))),
-                partition(whole(2)),
+                partition(integer_literal(2)),
             )
         },
     );
@@ -110,20 +116,20 @@ fn keys_of() -> Vec<Keys> {
         "the sum of the call over a number, added to a column",
         |c| {
             with_link(
-                &over(&sum(c), partition(whole(2))),
+                &over(&sum(c), partition(integer_literal(2))),
                 "Expr.add",
                 json!({ "other": column("n") }),
             )
         },
     );
     add("the sum of a number over a number", |_| {
-        over(&sum(&whole(1)), partition(whole(2)))
+        over(&sum(&integer_literal(1)), partition(integer_literal(2)))
     });
     add("the sum of a column over a number", |_| {
-        over(&sum(&column("m")), partition(whole(2)))
+        over(&sum(&column("m")), partition(integer_literal(2)))
     });
     add("a number over a number", |_| {
-        over(&whole(1), partition(whole(2)))
+        over(&integer_literal(1), partition(integer_literal(2)))
     });
     for (label, arguments) in over_options() {
         shapes.push(Keys {
@@ -137,7 +143,7 @@ fn keys_of() -> Vec<Keys> {
     shapes.push(Keys {
         label: "the sum of the call over a number, given by position".to_owned(),
         build: Box::new(|c| Made {
-            positional: vec![over(&sum(c), partition(whole(2)))],
+            positional: vec![over(&sum(c), partition(integer_literal(2)))],
             named: vec![],
         }),
     });
@@ -145,7 +151,7 @@ fn keys_of() -> Vec<Keys> {
         label: "the sum of the call over a number, beside a column".to_owned(),
         build: Box::new(|c| Made {
             positional: vec![column("n")],
-            named: vec![("made", over(&sum(c), partition(whole(2))))],
+            named: vec![("made", over(&sum(c), partition(integer_literal(2))))],
         }),
     });
     shapes

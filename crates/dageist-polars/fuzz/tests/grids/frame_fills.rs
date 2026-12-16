@@ -138,13 +138,13 @@ fn shaped(frame: &DataFrame, table: Table) -> DataFrame {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Filler {
     /// An integer literal without an explicit dtype, Python's `int`.
-    Whole,
+    IntegerWithoutDtype,
     /// A float literal without an explicit dtype, Python's `float`.
     Fraction,
     /// A Boolean literal without an explicit dtype, Python's `bool`.
     Flag,
     /// An integer given the dtype `Int64`.
-    TypedWhole,
+    Int64,
     /// A float given the dtype `Float64`.
     TypedFraction,
     /// A Boolean given the dtype `Boolean`.
@@ -153,20 +153,20 @@ enum Filler {
 
 impl Filler {
     const ALL: [Self; 6] = [
-        Self::Whole,
+        Self::IntegerWithoutDtype,
         Self::Fraction,
         Self::Flag,
-        Self::TypedWhole,
+        Self::Int64,
         Self::TypedFraction,
         Self::TypedFlag,
     ];
 
     fn label(self) -> &'static str {
         match self {
-            Self::Whole => "a whole number",
+            Self::IntegerWithoutDtype => "a whole number",
             Self::Fraction => "a number with a fraction",
             Self::Flag => "a flag",
-            Self::TypedWhole => "a whole number as Int64",
+            Self::Int64 => "a whole number as Int64",
             Self::TypedFraction => "a number with a fraction as Float64",
             Self::TypedFlag => "a flag as Boolean",
         }
@@ -175,10 +175,10 @@ impl Filler {
     /// The value as the document writes it.
     fn written(self) -> (Written, Option<&'static str>) {
         match self {
-            Self::Whole => (Written::Integer(1), None),
+            Self::IntegerWithoutDtype => (Written::Integer(1), None),
             Self::Fraction => (Written::Float(1.5), None),
             Self::Flag => (Written::Flag(true), None),
-            Self::TypedWhole => (Written::Integer(1), Some("Int64")),
+            Self::Int64 => (Written::Integer(1), Some("Int64")),
             Self::TypedFraction => (Written::Float(1.5), Some("Float64")),
             Self::TypedFlag => (Written::Flag(true), Some("Boolean")),
         }
@@ -192,17 +192,20 @@ impl Filler {
     /// Whether Python reads the value as the number or the Boolean of its type, which picks the
     /// columns.
     const fn is_python_scalar(self) -> bool {
-        matches!(self, Self::Whole | Self::Fraction | Self::Flag)
+        matches!(
+            self,
+            Self::IntegerWithoutDtype | Self::Fraction | Self::Flag
+        )
     }
 
     /// The value as Polars' own method is given it: a numeric literal without an explicit dtype is
     /// open, as Python's is.
     fn native(self) -> polars::prelude::Expr {
         match self {
-            Self::Whole => lit(1_i64),
+            Self::IntegerWithoutDtype => lit(1_i64),
             Self::Fraction => lit(1.5_f64),
             Self::Flag => lit(true),
-            Self::TypedWhole => lit(Scalar::new(DataType::Int64, AnyValue::Int64(1))),
+            Self::Int64 => lit(Scalar::new(DataType::Int64, AnyValue::Int64(1))),
             Self::TypedFraction => lit(Scalar::new(DataType::Float64, AnyValue::Float64(1.5))),
             Self::TypedFlag => lit(Scalar::new(DataType::Boolean, AnyValue::Boolean(true))),
         }
@@ -233,7 +236,7 @@ impl Filler {
         match self {
             Self::Flag => matches!(dtype, DataType::Boolean),
             _ if supertype => number,
-            Self::Whole => matches!(dtype, DataType::Int64),
+            Self::IntegerWithoutDtype => matches!(dtype, DataType::Int64),
             _ => matches!(dtype, DataType::Float64),
         }
     }
@@ -418,7 +421,7 @@ fn kind_of_operand(operand: &Operand) -> String {
         Operand::Literal(written, word) => {
             let kind = match (written, word) {
                 (Written::Integer(number), None) => {
-                    format!("whole {:?}", literals::kind_of_whole_number(*number))
+                    format!("whole {:?}", literals::sign_and_dtype_of_integer(*number))
                 }
                 (Written::Integer(_), Some(_)) => "whole".to_owned(),
                 (Written::Float(_), _) => "a number with a fraction".to_owned(),
@@ -621,7 +624,7 @@ fn limits() -> Choices<Option<Written>> {
         "the sign of the limit and the smallest class of whole numbers that holds it",
         |label, written| match written {
             Some(Written::Integer(number)) => {
-                format!("{:?}", literals::kind_of_whole_number(*number))
+                format!("{:?}", literals::sign_and_dtype_of_integer(*number))
             }
             _ => label.to_owned(),
         },

@@ -502,7 +502,7 @@ fn read_bound(
     let (value, spans) = match (parameter.shape(), &written.kind) {
         // The indices `LazyFrame.gather` takes as a list of integers, which Python makes a
         // `Series` of.
-        (Shape::One, ExprKind::List(list)) if parameter.takes_a_list_of_whole_numbers() => {
+        (Shape::One, ExprKind::List(list)) if parameter.takes_a_list_of_integers() => {
             read_list(Kind::Value(ValueType::Integer), list, written.span, policy)?
         }
         (Shape::Many | Shape::PerItem(_), ExprKind::List(list)) => {

@@ -32,7 +32,7 @@ pub(super) fn made_by(
     if Counting::of(entry, &[]) != Some(Counting::TheArguments) {
         return Ok(None);
     }
-    let bound = |parameter| project_bound(call.argument(parameter), typed_whole);
+    let bound = |parameter| project_bound(call.argument(parameter), integer_literal);
     let request = match call.entry_id() {
         "polars.int_range" => RangeRequest::Integer {
             start: bound("start"),
@@ -85,7 +85,7 @@ fn project_bound<T>(
 
 /// The integer an expression is where it is an integer literal without an explicit dtype and
 /// no method after it.
-fn typed_whole(value: &Value) -> Option<i64> {
+fn integer_literal(value: &Value) -> Option<i64> {
     let Value::Expression(expression) = value else {
         return None;
     };

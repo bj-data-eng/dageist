@@ -26,7 +26,7 @@ fn table() -> DataFrame {
     .expect("columns of four rows")
 }
 
-fn whole(number: i64) -> Value {
+fn integer_literal(number: i64) -> Value {
     json!({ "integer": number })
 }
 
@@ -125,23 +125,23 @@ fn all_rows() -> Vec<Vec<Option<String>>> {
 
 #[test]
 fn head_keeps_the_first_rows_and_five_when_it_is_not_told() {
-    let two = one("LazyFrame.head", json!({ "n": whole(2) }));
+    let two = one("LazyFrame.head", json!({ "n": integer_literal(2) }));
     assert_eq!(rows(&two), all_rows()[..2].to_vec());
     assert_eq!(names(&two), A_F_S);
     assert_eq!(kept_of(&two), (4, 2));
     // Five is more than the table has, so every row is kept, as Polars keeps them.
     assert_eq!(rows(&one("LazyFrame.head", json!({}))), all_rows());
-    assert!(rows(&one("LazyFrame.head", json!({ "n": whole(0) }))).is_empty());
+    assert!(rows(&one("LazyFrame.head", json!({ "n": integer_literal(0) }))).is_empty());
     // The schema of a table with no rows is the table's.
     assert_eq!(
-        names(&one("LazyFrame.head", json!({ "n": whole(0) }))),
+        names(&one("LazyFrame.head", json!({ "n": integer_literal(0) }))),
         A_F_S
     );
 }
 
 #[test]
 fn limit_is_head_under_another_name() {
-    let two = one("LazyFrame.limit", json!({ "n": whole(2) }));
+    let two = one("LazyFrame.limit", json!({ "n": integer_literal(2) }));
     assert_eq!(rows(&two), all_rows()[..2].to_vec());
     assert_eq!(rows(&one("LazyFrame.limit", json!({}))), all_rows());
 }
@@ -151,13 +151,13 @@ fn head_and_limit_refuse_a_negative_count_as_python_does() {
     // Python: `ValueError: negative slice lengths (-1) are invalid for LazyFrame`.
     for entry in ["LazyFrame.head", "LazyFrame.limit"] {
         assert!(
-            gives_no_table(&one(entry, json!({ "n": whole(-1) }))),
+            gives_no_table(&one(entry, json!({ "n": integer_literal(-1) }))),
             "{entry}"
         );
         // Python takes the count as the length of a slice, an integer of the platform's width, so a
         // count above 32 bits keeps every row; only `tail` takes an index of 32 bits.
         assert_eq!(
-            rows(&one(entry, json!({ "n": whole(4_294_967_296) }))),
+            rows(&one(entry, json!({ "n": integer_literal(4_294_967_296) }))),
             all_rows(),
             "{entry}"
         );
@@ -166,24 +166,24 @@ fn head_and_limit_refuse_a_negative_count_as_python_does() {
 
 #[test]
 fn tail_keeps_the_last_rows() {
-    let three = one("LazyFrame.tail", json!({ "n": whole(3) }));
+    let three = one("LazyFrame.tail", json!({ "n": integer_literal(3) }));
     assert_eq!(rows(&three), all_rows()[1..].to_vec());
     assert_eq!(kept_of(&three), (4, 3));
     assert_eq!(rows(&one("LazyFrame.tail", json!({}))), all_rows());
-    assert!(rows(&one("LazyFrame.tail", json!({ "n": whole(0) }))).is_empty());
+    assert!(rows(&one("LazyFrame.tail", json!({ "n": integer_literal(0) }))).is_empty());
     // Python: `OverflowError: number too small to fit in target type`.
     assert!(gives_no_table(&one(
         "LazyFrame.tail",
-        json!({ "n": whole(-1) })
+        json!({ "n": integer_literal(-1) })
     )));
 }
 
 #[test]
 fn slice_starts_at_an_offset_that_counts_from_the_end_when_it_is_negative() {
     let slice = |offset: i64, length: Option<i64>| {
-        let mut arguments = json!({ "offset": whole(offset) });
+        let mut arguments = json!({ "offset": integer_literal(offset) });
         if let Some(length) = length {
-            arguments["length"] = whole(length);
+            arguments["length"] = integer_literal(length);
         }
         one("LazyFrame.slice", arguments)
     };
@@ -307,13 +307,13 @@ fn fill_nan_puts_its_value_where_a_floating_point_column_holds_a_nan() {
         expected[1][1] = cell.map(str::to_owned);
         expected
     };
-    assert_eq!(rows(&filled(whole(0))), with(Some("0.0")));
+    assert_eq!(rows(&filled(integer_literal(0))), with(Some("0.0")));
     assert_eq!(rows(&filled(json!({ "float": 0.5 }))), with(Some("0.5")));
     // A null fills it with a null, and the dtype stays.
     assert_eq!(rows(&filled(json!({ "flag": null }))), with(None));
     // Only the floating-point column is looked at: the integers and the strings stay.
     assert_eq!(
-        schema(&filled(whole(0))),
+        schema(&filled(integer_literal(0))),
         [
             ("a".to_owned(), DataType::Int64),
             ("f".to_owned(), DataType::Float64),
@@ -382,7 +382,7 @@ fn with_row_index_puts_a_count_of_the_rows_first() {
     );
     let named = one(
         "LazyFrame.with_row_index",
-        json!({ "name": { "string": "i" }, "offset": whole(5) }),
+        json!({ "name": { "string": "i" }, "offset": integer_literal(5) }),
     );
     assert_eq!(names(&named), ["i", "a", "f", "s"]);
     assert_eq!(
@@ -400,15 +400,15 @@ fn with_row_index_puts_a_count_of_the_rows_first() {
     // Python: `ValueError: offset input for with_row_index cannot be negative`.
     assert!(gives_no_table(&one(
         "LazyFrame.with_row_index",
-        json!({ "offset": whole(-1) })
+        json!({ "offset": integer_literal(-1) })
     )));
 }
 
 #[test]
 fn the_step_after_one_that_changes_the_rows_is_given_the_rows_it_kept() {
     let text = document(vec![
-        step("s", "LazyFrame.tail", json!({ "n": whole(3) })),
-        step("t", "LazyFrame.head", json!({ "n": whole(2) })),
+        step("s", "LazyFrame.tail", json!({ "n": integer_literal(3) })),
+        step("t", "LazyFrame.head", json!({ "n": integer_literal(2) })),
         step("u", "LazyFrame.reverse", json!({})),
     ]);
     let mut expected = all_rows()[1..3].to_vec();
@@ -451,7 +451,7 @@ fn first_and_last_keep_one_row() {
     // A table with no rows has none to keep.
     for entry in ["LazyFrame.first", "LazyFrame.last"] {
         let text = document(vec![
-            step("t", "LazyFrame.head", json!({ "n": whole(0) })),
+            step("t", "LazyFrame.head", json!({ "n": integer_literal(0) })),
             step("s", entry, json!({})),
         ]);
         assert!(
@@ -464,9 +464,9 @@ fn first_and_last_keep_one_row() {
 #[test]
 fn gather_every_keeps_each_nth_row_from_an_offset() {
     let every = |n: i64, offset: Option<i64>| {
-        let mut arguments = json!({ "n": whole(n) });
+        let mut arguments = json!({ "n": integer_literal(n) });
         if let Some(offset) = offset {
-            arguments["offset"] = whole(offset);
+            arguments["offset"] = integer_literal(offset);
         }
         one("LazyFrame.gather_every", arguments)
     };
@@ -501,7 +501,11 @@ fn gather_every_of_a_table_without_columns_keeps_the_height_it_gathers() {
             "LazyFrame.drop",
             json!({ "columns": many(vec![columns(&["a", "f", "s"])]) }),
         ),
-        step("s", "LazyFrame.gather_every", json!({ "n": whole(2) })),
+        step(
+            "s",
+            "LazyFrame.gather_every",
+            json!({ "n": integer_literal(2) }),
+        ),
     ]);
     assert_eq!(rows_through(&text, "s").expect("rows").len(), 2);
 }

@@ -1612,13 +1612,13 @@ fn moment_list() -> Vec<(String, Pick)> {
             .expect("a moment in another zone");
         picks.push((label.to_owned(), Pick { series: moved }));
     }
-    let whole = Series::new("n".into(), [Some(1_i64), None, Some(3)]);
+    let integer = Series::new("n".into(), [Some(1_i64), None, Some(3)]);
     for (label, precision, scale) in [
         ("Decimal(5, 1)", 5, 1),
         ("Decimal(20, 6)", 20, 6),
         ("Decimal(38, 0)", 38, 0),
     ] {
-        let made = whole
+        let made = integer
             .cast(&DataType::Decimal(precision, scale))
             .expect("a decimal of the whole numbers");
         picks.push((label.to_owned(), Pick { series: made }));
@@ -2474,7 +2474,7 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(known_where_the_rows_decide());
     known.extend(known_no_class());
     known.extend(known_polars_bugs());
-    known.extend(known_whole_beside_a_decimal());
+    known.extend(known_integer_beside_a_decimal());
     known.into_iter().map(Known::shared).collect()
 }
 
@@ -2672,7 +2672,7 @@ fn labels_of(keep: fn(&DataType) -> bool) -> Vec<String> {
         .collect()
 }
 
-fn wholes() -> Vec<String> {
+fn integers() -> Vec<String> {
     labels_of(DataType::is_integer)
 }
 
@@ -2689,13 +2689,13 @@ fn decimals() -> Vec<String> {
 /// common with the decimal it resolves, a panic at schema resolution, which the tally counts among
 /// the cells that agree: a step the walk cannot tell is not a step it allows, and a cell where the
 /// walk cannot tell and Polars refuses is the one answer both give.
-fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
-    let (whole, decimal) = (wholes(), decimals());
-    let with_null: Vec<String> = whole.iter().cloned().chain(["Null".to_owned()]).collect();
+fn known_integer_beside_a_decimal() -> Vec<Known<Kind>> {
+    let (integer, decimal) = (integers(), decimals());
+    let with_null: Vec<String> = integer.iter().cloned().chain(["Null".to_owned()]).collect();
     // What a decimal that an integer meets in, which is a decimal, takes beside it, and Polars
     // resolves the decimal still: an integer, the dtype Null and a decimal. A string beside it is
     // not among them, for Polars resolves a string for the three.
-    let takes: Vec<String> = whole
+    let takes: Vec<String> = integer
         .iter()
         .cloned()
         .chain(["Null".to_owned()])
@@ -2741,19 +2741,19 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
     vec![
         line(
             Pattern::new()
-                .one_of("column", &whole)
+                .one_of("column", &integer)
                 .one_of("second column", &decimal),
             pair,
         ),
         line(
             Pattern::new()
                 .one_of("column", &decimal)
-                .one_of("second column", &whole),
+                .one_of("second column", &integer),
             pair,
         ),
         line(
             Pattern::new()
-                .one_of("first column", &whole)
+                .one_of("first column", &integer)
                 .one_of("second column", &decimal)
                 .one_of("third column", &takes),
             after,
@@ -2761,13 +2761,13 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
         line(
             Pattern::new()
                 .one_of("first column", &decimal)
-                .one_of("second column", &whole)
+                .one_of("second column", &integer)
                 .one_of("third column", &takes),
             after,
         ),
         line(
             Pattern::new()
-                .one_of("first column", &whole)
+                .one_of("first column", &integer)
                 .one_of("second column", &decimal)
                 .is("third column", "String"),
             text_after,
@@ -2775,13 +2775,13 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
         line(
             Pattern::new()
                 .one_of("first column", &decimal)
-                .one_of("second column", &whole)
+                .one_of("second column", &integer)
                 .is("third column", "String"),
             text_after,
         ),
         line(
             Pattern::new()
-                .one_of("first column", &whole)
+                .one_of("first column", &integer)
                 .one_of("second column", &with_null)
                 .one_of("third column", &decimal),
             whole_then,
@@ -2789,7 +2789,7 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
         line(
             Pattern::new()
                 .is("first column", "Null")
-                .one_of("second column", &whole)
+                .one_of("second column", &integer)
                 .one_of("third column", &decimal),
             whole_then,
         ),
@@ -2797,26 +2797,26 @@ fn known_whole_beside_a_decimal() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("first column", &decimal)
                 .one_of("second column", decimal.iter().chain(&["Null".to_owned()]))
-                .one_of("third column", &whole),
+                .one_of("third column", &integer),
             decimal_then,
         ),
         line(
             Pattern::new()
                 .is("first column", "Null")
                 .one_of("second column", &decimal)
-                .one_of("third column", &whole),
+                .one_of("third column", &integer),
             decimal_then,
         ),
         line(
             Pattern::new()
                 .one_of("first column", moments)
-                .one_of("second column", &whole)
+                .one_of("second column", &integer)
                 .one_of("third column", &decimal),
             moment,
         ),
         line(
             Pattern::new()
-                .one_of("first column", &whole)
+                .one_of("first column", &integer)
                 .one_of("second column", moments)
                 .one_of("third column", &decimal),
             moment,

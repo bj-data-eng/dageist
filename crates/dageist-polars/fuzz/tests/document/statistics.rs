@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::documents::{documents, inputs};
 use crate::order::{after, cells, dtype_of, flag, method, selecting, texts, with_gaps, word};
 use crate::support::{
-    RequestContext, call, chain, engine_context, field, field_then, whole, working_rows,
+    RequestContext, call, chain, engine_context, field, field_then, integer_literal, working_rows,
 };
 
 /// The expression argument `polars.lit(number)` of a float.
@@ -33,7 +33,7 @@ fn dtype(name: &str) -> Value {
 fn days_plus_one() -> Value {
     after(
         &field("row_days"),
-        vec![call("Expr.add", json!({ "other": whole(1) }))],
+        vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
     )
 }
 
@@ -41,7 +41,7 @@ fn days_plus_one() -> Value {
 fn is_two() -> Value {
     field_then(
         "row_days",
-        vec![call("Expr.eq", json!({ "other": whole(2) }))],
+        vec![call("Expr.eq", json!({ "other": integer_literal(2) }))],
     )
 }
 
@@ -480,11 +480,11 @@ fn an_any_and_an_all_say_whether_some_or_every_value_is_true() {
     // null, null, true`, less than zero is `false, null, null, false, null, null, false`.
     let above = after(
         &with_gaps(),
-        vec![call("Expr.gt", json!({ "other": whole(-1) }))],
+        vec![call("Expr.gt", json!({ "other": integer_literal(-1) }))],
     );
     let below = after(
         &with_gaps(),
-        vec![call("Expr.lt", json!({ "other": whole(0) }))],
+        vec![call("Expr.lt", json!({ "other": integer_literal(0) }))],
     );
     let leaving = json!({ "ignore_nulls": flag(false) });
     assert_eq!(truth(&above, "Expr.all", json!({})), texts(&["true"]));
@@ -683,7 +683,7 @@ fn the_bit_counts_give_a_count_of_bits_for_each_value() {
     // Less one the days are `-1, 1, 1, -1, 1, 1, 0`, and -1 is every bit set.
     let less_one = after(
         &field("row_days"),
-        vec![call("Expr.sub", json!({ "other": whole(1) }))],
+        vec![call("Expr.sub", json!({ "other": integer_literal(1) }))],
     );
     let ones = selecting(after(
         &less_one,

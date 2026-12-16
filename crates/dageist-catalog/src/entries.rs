@@ -4080,7 +4080,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         family: Family::Steps,
         accepts: &[],
         parameters: &[
-            required("indices", Kind::Expression(INTEGER), Shape::One).or_list_of_whole_numbers(),
+            required("indices", Kind::Expression(INTEGER), Shape::One).or_list_of_integers(),
             flag("null_on_oob", "False").keyword_only(),
         ],
         laziness: Laziness::Lazy,

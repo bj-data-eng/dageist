@@ -80,7 +80,7 @@ fn first_and_more(names: &[&str]) -> Arguments {
 }
 
 /// The rows of a list column as integers, a null of the list being `None`.
-fn whole_lists(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
+fn integer_lists(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
     frame
         .column("out")
         .unwrap()
@@ -93,12 +93,12 @@ fn whole_lists(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
 }
 
 /// An array column's rows as integers: Polars reads an array through its list.
-fn whole_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
+fn integer_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
     let lists = frame
         .clone()
         .lazy()
         .select([col("out").cast(DataType::List(Box::new(DataType::Int64)))]);
-    whole_lists(&run(lists))
+    integer_lists(&run(lists))
 }
 
 /// `pl.len()` is the four rows of the table as one value of the index dtype, `UInt32`.
@@ -115,7 +115,7 @@ fn len_is_the_row_count_as_one_index_value() {
 fn concat_list_gathers_each_row_into_a_list() {
     let both = selected("polars.concat_list", &first_and_more(&["a", "b"]));
     assert_eq!(
-        whole_lists(&both),
+        integer_lists(&both),
         [
             vec![Some(1), Some(10)],
             vec![None, Some(20)],
@@ -125,7 +125,7 @@ fn concat_list_gathers_each_row_into_a_list() {
     );
     let alone = selected("polars.concat_list", &first_and_more(&["a"]));
     assert_eq!(
-        whole_lists(&alone),
+        integer_lists(&alone),
         [vec![Some(1)], vec![None], vec![Some(3)], vec![Some(4)]]
     );
 }
@@ -153,7 +153,7 @@ fn concat_arr_gathers_each_row_into_an_array_as_wide_as_its_expressions() {
         DataType::Array(Box::new(DataType::Int64), 3)
     );
     assert_eq!(
-        whole_arrays(&selected("polars.concat_arr", &three)),
+        integer_arrays(&selected("polars.concat_arr", &three)),
         [
             vec![Some(1), Some(10), Some(1)],
             vec![None, Some(20), None],

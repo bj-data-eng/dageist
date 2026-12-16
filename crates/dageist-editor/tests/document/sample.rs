@@ -53,7 +53,7 @@ fn number(value: Value) -> Value {
     chain(call("polars.lit", json!({ "value": value })), Vec::new())
 }
 
-fn whole(number_given: i64) -> Value {
+fn integer_literal(number_given: i64) -> Value {
     number(json!({ "integer": number_given }))
 }
 
@@ -82,7 +82,10 @@ fn the_rule_of(walk: &Walk) -> Option<(String, String)> {
 #[test]
 fn a_call_given_both_n_and_a_fraction_is_refused_at_the_fraction_in_pythons_words() {
     for (entry, receiver) in ENTRIES {
-        for (n, fraction) in [(whole(1), share(0.5)), (whole(0), share(0.0))] {
+        for (n, fraction) in [
+            (integer_literal(1), share(0.5)),
+            (integer_literal(0), share(0.0)),
+        ] {
             let walk = walked(vec![sampled(
                 receiver,
                 entry,
@@ -118,7 +121,7 @@ fn a_null_literal_is_given_and_a_call_given_one_of_the_two_or_neither_is_not_ref
         );
         for arguments in [
             json!({}),
-            json!({ "n": whole(1) }),
+            json!({ "n": integer_literal(1) }),
             json!({ "fraction": share(0.5) }),
         ] {
             let walk = walked(vec![sampled(receiver, entry, arguments.clone())]);
@@ -133,7 +136,7 @@ fn a_call_that_gives_both_and_a_negative_seed_is_refused_for_giving_both() {
         let walk = walked(vec![sampled(
             receiver,
             entry,
-            json!({ "n": whole(1), "fraction": share(0.5), "seed": { "integer": -1 } }),
+            json!({ "n": integer_literal(1), "fraction": share(0.5), "seed": { "integer": -1 } }),
         )]);
         assert_eq!(
             the_rule_of(&walk).map(|(rule, _)| rule).as_deref(),
@@ -180,8 +183,8 @@ fn a_sample_reads_its_count_as_one_value_and_the_sample_of_a_list_may_be_given_a
 
 #[test]
 fn the_count_of_a_sample_meets_the_count_of_a_slice_and_of_another_sample_where_it_is_known() {
-    let two = || sampled("n", "Expr.sample", json!({ "n": whole(2) }));
-    let three = || sampled("n", "Expr.sample", json!({ "n": whole(3) }));
+    let two = || sampled("n", "Expr.sample", json!({ "n": integer_literal(2) }));
+    let three = || sampled("n", "Expr.sample", json!({ "n": integer_literal(3) }));
     assert_eq!(the_rule_of(&walked(vec![two(), two()])), None);
     assert_eq!(
         the_rule_of(&walked(vec![two(), three()]))
@@ -196,7 +199,7 @@ fn the_count_of_a_sample_meets_the_count_of_a_slice_and_of_another_sample_where_
             column("n"),
             vec![
                 call("Expr.first", json!({})),
-                call("Expr.sample", json!({ "n": whole(count) })),
+                call("Expr.sample", json!({ "n": integer_literal(count) })),
             ],
         )
     };
@@ -239,28 +242,28 @@ fn a_count_given_an_integer_dtype_is_read_and_one_given_another_dtype_is_not() {
     };
     for beside in [1, 2, 3] {
         assert_eq!(
-            pair(sample(typed("Boolean")), sample(whole(beside))),
+            pair(sample(typed("Boolean")), sample(integer_literal(beside))),
             None,
             "Boolean beside {beside}"
         );
         assert_eq!(
-            pair(sample(typed("Float64")), sample(whole(beside))),
+            pair(sample(typed("Float64")), sample(integer_literal(beside))),
             None,
             "Float64 beside {beside}"
         );
     }
     // A dtype of integers keeps the number: 2 of `Int8` is a count of 2.
     assert_eq!(
-        pair(sample(typed("Int8")), sample(whole(2))),
+        pair(sample(typed("Int8")), sample(integer_literal(2))),
         None,
         "Int8 beside 2"
     );
     assert_eq!(
-        pair(sample(typed("Int8")), sample(whole(3))).as_deref(),
+        pair(sample(typed("Int8")), sample(integer_literal(3))).as_deref(),
         Some("values-meet-in-count")
     );
     assert_eq!(
-        pair(sample(typed("UInt64")), sample(whole(1))).as_deref(),
+        pair(sample(typed("UInt64")), sample(integer_literal(1))).as_deref(),
         Some("values-meet-in-count")
     );
 }
@@ -334,7 +337,7 @@ fn refusal_of_a_window_key(
     let mut then = links;
     then.push(call(
         entry,
-        json!({ "n": whole(1), "fraction": share(0.5) }),
+        json!({ "n": integer_literal(1), "fraction": share(0.5) }),
     ));
     let key = chain(column(receiver), then);
     let by_k = || json!({ "many": [chain(column("k"), Vec::new())] });
@@ -382,7 +385,7 @@ fn refusal_of_a_window_key(
 #[test]
 fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_gives_both() {
     let first = || vec![call("Expr.first", json!({}))];
-    let head = || vec![call("Expr.head", json!({ "n": whole(1) }))];
+    let head = || vec![call("Expr.head", json!({ "n": integer_literal(1) }))];
     let parameter = |name: &str| Segment::Parameter(name.to_owned());
     for (entry, receiver) in ENTRIES {
         // In what `group_by` evaluates, the key of a window that is one value is refused for what it

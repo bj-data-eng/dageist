@@ -7,8 +7,8 @@ use dageist_engine_contract::{Dtype, DtypeError, Inputs, RefusalSource, TimeUnit
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, field_then, named, schema, step,
-    whole,
+    FixtureEngine, RequestContext, call, chain, document, field, field_then, integer_literal,
+    named, schema, step,
 };
 
 const UNKNOWN: &str = "Not/AZone";
@@ -44,9 +44,9 @@ fn moment_in(zone: &str) -> Value {
     call(
         "polars.datetime",
         json!({
-            "year": whole(2026),
-            "month": whole(3),
-            "day": whole(5),
+            "year": integer_literal(2026),
+            "month": integer_literal(3),
+            "day": integer_literal(5),
             "time_zone": { "time_zone": zone },
         }),
     )

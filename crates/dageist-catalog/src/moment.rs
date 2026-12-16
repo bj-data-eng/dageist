@@ -14,7 +14,7 @@
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Part {
     /// An integer literal.
-    Whole(i64),
+    Integer(i64),
     /// A float literal, which Polars truncates where it casts it to an integer.
     Fraction(f64),
     /// What the data decide: a column, or a literal that is not numeric.
@@ -46,7 +46,7 @@ const LAST_YEAR: i64 = 262_142;
 fn cast(part: Part, least: i64, most: i64) -> Option<Option<i64>> {
     match part {
         Part::Rows => None,
-        Part::Whole(number) => Some((least..=most).contains(&number).then_some(number)),
+        Part::Integer(number) => Some((least..=most).contains(&number).then_some(number)),
         Part::Fraction(number) => {
             let held = number.is_finite() && number.abs() < 9.0e18;
             #[allow(clippy::cast_possible_truncation)]
@@ -159,13 +159,13 @@ mod tests {
 
     fn at(year: i64, month: i64, day: i64, clock: [i64; 4]) -> Parts {
         Parts {
-            year: Part::Whole(year),
-            month: Part::Whole(month),
-            day: Part::Whole(day),
-            hour: Part::Whole(clock[0]),
-            minute: Part::Whole(clock[1]),
-            second: Part::Whole(clock[2]),
-            microsecond: Part::Whole(clock[3]),
+            year: Part::Integer(year),
+            month: Part::Integer(month),
+            day: Part::Integer(day),
+            hour: Part::Integer(clock[0]),
+            minute: Part::Integer(clock[1]),
+            second: Part::Integer(clock[2]),
+            microsecond: Part::Integer(clock[3]),
         }
     }
 

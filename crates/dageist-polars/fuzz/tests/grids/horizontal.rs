@@ -552,7 +552,7 @@ enum Beside {
     /// A field renamed `cum_sum`, the name of the running sum.
     CumSum,
     /// A field renamed as the column of integers is.
-    TheWholeNumbers,
+    TheIntegers,
 }
 
 impl Named {
@@ -565,7 +565,7 @@ impl Named {
     fn case(&self) -> Result<Case, String> {
         let which = self.which.ok_or("no function")?;
         let structs = World::get().column("Struct(x: Int64, y: String)");
-        let whole = World::get().column("Int64");
+        let integer = World::get().column("Int64");
         let field = |name: &str| {
             then(
                 column(&structs.name),
@@ -588,9 +588,9 @@ impl Named {
             )
         };
         let items = if self.field_first {
-            vec![field("x"), column(&whole.name)]
+            vec![field("x"), column(&integer.name)]
         } else {
-            vec![column(&whole.name), field("x")]
+            vec![column(&integer.name), field("x")]
         };
         let mut arguments = Map::new();
         if which.first_is_required() {
@@ -607,13 +607,13 @@ impl Named {
         match self.beside {
             Some(Beside::TheField) => selected.push(field("x")),
             Some(Beside::CumSum) => selected.push(renamed("cum_sum")),
-            Some(Beside::TheWholeNumbers) => selected.push(renamed(&whole.name)),
+            Some(Beside::TheIntegers) => selected.push(renamed(&integer.name)),
             None => {}
         }
         Case::of_step(
             "LazyFrame.select",
             json!({ "exprs": many(selected) }),
-            World::get().of(&[structs.label.as_str(), whole.label.as_str()]),
+            World::get().of(&[structs.label.as_str(), integer.label.as_str()]),
             Connections::new(),
         )
     }
@@ -646,7 +646,7 @@ fn names_grid() -> Verdicts<Outcome> {
                     ("a field named cum_sum", Some(Beside::CumSum)),
                     (
                         "a field named as the whole numbers are",
-                        Some(Beside::TheWholeNumbers),
+                        Some(Beside::TheIntegers),
                     ),
                 ],
             ),

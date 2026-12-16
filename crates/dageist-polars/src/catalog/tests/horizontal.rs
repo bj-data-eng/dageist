@@ -36,7 +36,7 @@ fn selected(arguments: &Arguments, id: &str) -> DataFrame {
     run(table().lazy().select([built.alias("out")]))
 }
 
-fn whole(arguments: &Arguments, id: &str) -> Vec<Option<i64>> {
+fn integer_values(arguments: &Arguments, id: &str) -> Vec<Option<i64>> {
     selected(arguments, id)
         .column("out")
         .unwrap()
@@ -140,11 +140,11 @@ fn all_of_one_expression_is_that_expression() {
 fn min_and_max_skip_a_null() {
     let arguments = starred(&["a", "b"]);
     assert_eq!(
-        whole(&arguments, "polars.min_horizontal"),
+        integer_values(&arguments, "polars.min_horizontal"),
         [Some(1), Some(20), Some(3), Some(4)]
     );
     assert_eq!(
-        whole(&arguments, "polars.max_horizontal"),
+        integer_values(&arguments, "polars.max_horizontal"),
         [Some(10), Some(20), Some(3), Some(40)]
     );
 }
@@ -166,17 +166,17 @@ fn min_of_an_integer_and_a_float_is_a_float() {
 fn sum_skips_a_null_unless_it_is_told_not_to() {
     let arguments = starred(&["a", "b"]);
     assert_eq!(
-        whole(&arguments, "polars.sum_horizontal"),
+        integer_values(&arguments, "polars.sum_horizontal"),
         [Some(11), Some(20), Some(3), Some(44)]
     );
     let strict = starred(&["a", "b"]).with("ignore_nulls", flag(false));
     assert_eq!(
-        whole(&strict, "polars.sum_horizontal"),
+        integer_values(&strict, "polars.sum_horizontal"),
         [Some(11), None, None, Some(44)]
     );
     let of_one = starred(&["a"]);
     assert_eq!(
-        whole(&of_one, "polars.sum_horizontal"),
+        integer_values(&of_one, "polars.sum_horizontal"),
         [Some(1), Some(0), Some(3), Some(4)]
     );
 }
@@ -231,12 +231,12 @@ fn a_call_of_three_expressions_meets_all_of_them() {
 fn coalesce_gives_the_first_value_that_is_not_null_in_the_order_written() {
     let a_then_b = first_and_more(col("a"), vec![col("b")]);
     assert_eq!(
-        whole(&a_then_b, "polars.coalesce"),
+        integer_values(&a_then_b, "polars.coalesce"),
         [Some(1), Some(20), Some(3), Some(4)]
     );
     let b_then_a = first_and_more(col("b"), vec![col("a")]);
     assert_eq!(
-        whole(&b_then_a, "polars.coalesce"),
+        integer_values(&b_then_a, "polars.coalesce"),
         [Some(10), Some(20), Some(3), Some(40)]
     );
 }

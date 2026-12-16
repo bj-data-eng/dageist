@@ -4,7 +4,8 @@
 //! the engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, many, schema, step, whole,
+    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, many, schema,
+    step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Ending, OfferPlace};
@@ -155,9 +156,9 @@ fn moment_in(zone: &str) -> Value {
         call(
             "polars.datetime",
             json!({
-                "year": whole(2026),
-                "month": whole(3),
-                "day": whole(5),
+                "year": integer_literal(2026),
+                "month": integer_literal(3),
+                "day": integer_literal(5),
                 "time_zone": { "time_zone": zone },
             }),
         ),
@@ -259,7 +260,10 @@ fn three_expressions_of_one_class_have_it_as_their_supertype_and_of_more_classes
 #[test]
 fn a_numeric_literal_without_an_explicit_dtype_leaves_the_supertype_unsaid() {
     // The tables hold no class for it beside another expression, so the walk does not guess.
-    let open = selecting("polars.sum_horizontal", vec![whole(1), field("a")]);
+    let open = selecting(
+        "polars.sum_horizontal",
+        vec![integer_literal(1), field("a")],
+    );
     assert_eq!(open.refusal(), None);
     assert!(open.not_known().is_some());
     assert_eq!(gives(&open), None);
@@ -321,7 +325,7 @@ fn moment_without_a_zone() -> Value {
     chain(
         call(
             "polars.datetime",
-            json!({ "year": whole(2026), "month": whole(3), "day": whole(5) }),
+            json!({ "year": integer_literal(2026), "month": integer_literal(3), "day": integer_literal(5) }),
         ),
         vec![],
     )
@@ -377,7 +381,7 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
     );
     // Integers are the width of arrays that are as wide as each other, and an index beyond it
     // is refused.
-    let place = call("Expr.arr.get", json!({ "index": whole(3) }));
+    let place = call("Expr.arr.get", json!({ "index": integer_literal(3) }));
     let beyond = selecting_then(
         &engine,
         "polars.coalesce",
@@ -672,7 +676,11 @@ fn a_call_gives_no_dtype_in_full_where_the_supertype_is_not_known() {
         truncating(),
     );
     assert_eq!(followed.refusal(), None);
-    for (column, number) in [("t_us", whole(1)), ("m1", whole(1)), ("u_us", whole(1))] {
+    for (column, number) in [
+        ("t_us", integer_literal(1)),
+        ("m1", integer_literal(1)),
+        ("u_us", integer_literal(1)),
+    ] {
         let open = selecting("polars.min_horizontal", vec![field(column), number.clone()]);
         assert!(open.not_known().is_some(), "{column}");
         assert_eq!(dtype_given(&open), None, "{column}");
@@ -789,7 +797,7 @@ fn the_running_sum_is_a_struct_with_a_field_named_for_each_expression() {
     assert_eq!(two.refusal(), None);
     for expressions in [
         vec![field("a"), field("a")],
-        vec![whole(1), whole(2)],
+        vec![integer_literal(1), integer_literal(2)],
         vec![field_of("s1", "x"), field_of("s1", "x")],
     ] {
         let walk = selecting("polars.cum_sum_horizontal", expressions);
@@ -798,7 +806,7 @@ fn the_running_sum_is_a_struct_with_a_field_named_for_each_expression() {
     // A name a field reads is the field's: `x` of a struct is not `a`, and a literal is `literal`.
     let by_a_field = selecting(
         "polars.cum_sum_horizontal",
-        vec![field("a"), field_of("s1", "x"), whole(1)],
+        vec![field("a"), field_of("s1", "x"), integer_literal(1)],
     );
     assert_eq!(by_a_field.refusal(), None);
     // A field of the running sum is read by its name.

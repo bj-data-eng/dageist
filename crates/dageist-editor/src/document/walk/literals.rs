@@ -109,7 +109,7 @@ pub(super) fn typed_list_of(
     let elements: Vec<ListElement> = items
         .iter()
         .map(|item| match item {
-            Value::Integer(_) => Some(ListElement::Whole),
+            Value::Integer(_) => Some(ListElement::Integer),
             Value::Float(_) => Some(ListElement::Float),
             Value::String(_) => Some(ListElement::Text),
             Value::Flag(Some(_)) => Some(ListElement::Flag),

@@ -544,7 +544,7 @@ pub struct Parameter {
     offered: bool,
     duration_string: Option<DurationUse>,
     takes_no_time_zone: bool,
-    takes_a_list_of_whole_numbers: bool,
+    takes_a_list_of_integers: bool,
     json_path: bool,
     broadcasts_in_a_window: bool,
     one_value: Option<OneValue>,
@@ -575,7 +575,7 @@ impl Parameter {
             offered: true,
             duration_string: None,
             takes_no_time_zone: false,
-            takes_a_list_of_whole_numbers: false,
+            takes_a_list_of_integers: false,
             json_path: false,
             broadcasts_in_a_window: true,
             one_value: None,
@@ -747,12 +747,12 @@ impl Parameter {
     /// selects it from the table, as it does any other expression. The list is the
     /// parameter's own value and no expression, which is why this marks the parameter and does not
     /// make a kind of its own.
-    const fn or_list_of_whole_numbers(mut self) -> Self {
+    const fn or_list_of_integers(mut self) -> Self {
         assert!(
             matches!(self.kind, Kind::Expression(_)) && matches!(self.shape, Shape::One),
             "only an expression given once may be a list of whole numbers"
         );
-        self.takes_a_list_of_whole_numbers = true;
+        self.takes_a_list_of_integers = true;
         self
     }
 
@@ -955,8 +955,8 @@ impl Parameter {
     /// Whether the parameter, an expression, may also be a list literal of integers, which
     /// Python makes a `Series` of `Int64`, as `gather`'s `indices` is.
     #[must_use]
-    pub const fn takes_a_list_of_whole_numbers(&self) -> bool {
-        self.takes_a_list_of_whole_numbers
+    pub const fn takes_a_list_of_integers(&self) -> bool {
+        self.takes_a_list_of_integers
     }
 
     /// The method that parses the expression the parameter holds as a duration string where it is

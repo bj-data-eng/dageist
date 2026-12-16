@@ -5,8 +5,8 @@
 //! Python Polars documents for each method.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, many, named,
-    native_dtype, step, whole, working_rows,
+    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
+    many, named, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{StepId, TimeZonePolicy};
@@ -100,7 +100,7 @@ pub(crate) fn with_gaps() -> Value {
             "polars.when",
             json!({ "predicates": many(vec![field_then(
                 "row_days",
-                vec![call("Expr.eq", json!({ "other": whole(2) }))],
+                vec![call("Expr.eq", json!({ "other": integer_literal(2) }))],
             )]) }),
         ),
         vec![
@@ -210,7 +210,11 @@ fn a_difference_is_a_value_less_the_one_n_rows_before_it_and_null_where_there_is
             Some("-1")
         ]
     );
-    let by_two = selecting(method("row_days", "Expr.diff", json!({ "n": whole(2) })));
+    let by_two = selecting(method(
+        "row_days",
+        "Expr.diff",
+        json!({ "n": integer_literal(2) }),
+    ));
     assert_eq!(
         cells(&by_two)
             .iter()
@@ -234,7 +238,7 @@ fn a_change_is_the_part_of_the_value_n_rows_before_that_a_value_has_grown_by() {
     // third the same as the second, and the seventh a third less than the sixth.
     let days_plus_one = after(
         &field("row_days"),
-        vec![call("Expr.add", json!({ "other": whole(1) }))],
+        vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
     );
     let changes = selecting(after(
         &days_plus_one,
@@ -354,7 +358,7 @@ fn a_difference_that_drops_the_values_it_has_none_before_gives_as_many_as_the_ro
         selecting(method(
             "row_days",
             "Expr.diff",
-            json!({ "n": whole(n), "null_behavior": word("drop") }),
+            json!({ "n": integer_literal(n), "null_behavior": word("drop") }),
         ))
     };
     assert_eq!(cells(&dropping(1)).len(), 6);

@@ -1,7 +1,7 @@
 //! Making groups of a condition's tests, taking them apart and changing what a group is, and
 //! adding the further cases of a `when` and taking them away.
 
-use crate::support::{call, chain, col_call, field_then, many, step, whole};
+use crate::support::{call, chain, col_call, field_then, integer_literal, many, step};
 use dageist_editor::document::EditProblem;
 use dageist_engine_contract::Segment;
 use serde_json::{Value as Json, json};
@@ -39,7 +39,7 @@ fn conditions_at(at: usize) -> dageist_engine_contract::Place {
 fn greater(name: &str, number: i64) -> Json {
     chain(
         col_call(name),
-        vec![call("Expr.gt", json!({ "other": whole(number) }))],
+        vec![call("Expr.gt", json!({ "other": integer_literal(number) }))],
     )
 }
 
@@ -118,8 +118,8 @@ fn a_group_is_put_into_the_tests_of_a_when() {
             json!({ "predicates": many(vec![greater("a", 1)]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": whole(1) })),
-            call("Then.otherwise", json!({ "statement": whole(0) })),
+            call("When.then", json!({ "statement": integer_literal(1) })),
+            call("Then.otherwise", json!({ "statement": integer_literal(0) })),
         ],
     );
     let select = |item: Json| {
@@ -147,8 +147,8 @@ fn a_group_is_put_into_the_tests_of_a_when() {
             json!({ "predicates": many(vec![group(ANY, vec![greater("a", 1)])]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": whole(1) })),
-            call("Then.otherwise", json!({ "statement": whole(0) })),
+            call("When.then", json!({ "statement": integer_literal(1) })),
+            call("Then.otherwise", json!({ "statement": integer_literal(0) })),
         ],
     );
     assert_steps(&edited, vec![select(expected)]);
@@ -276,7 +276,7 @@ fn condition(links: Vec<Json>) -> Json {
 }
 
 fn then(entry: &str, value: i64) -> Json {
-    call(entry, json!({ "statement": whole(value) }))
+    call(entry, json!({ "statement": integer_literal(value) }))
 }
 
 fn when(entry: &str, name: &str, number: i64) -> Json {

@@ -27,7 +27,7 @@ import typedDateFixture from '../../../host/fixtures/typed-date.json';
 import typedExpressionFixture from '../../../host/fixtures/typed-expression.json';
 import typedStartAndArgumentFixture from '../../../host/fixtures/typed-start-and-argument.json';
 import typedUnreadFixture from '../../../host/fixtures/typed-unread.json';
-import typedWholeFixture from '../../../host/fixtures/typed-whole.json';
+import typedIntegerFixture from '../../../host/fixtures/typed-integer.json';
 import wrapsStartFixture from '../../../host/fixtures/wraps-start.json';
 import wrapsValueFixture from '../../../host/fixtures/wraps-value.json';
 import { replaced } from '../../../host/test-support/tamper';
@@ -564,7 +564,7 @@ describe('how the engine parsed typed input', () => {
   });
 
   it('judges nothing of a reading where no slot was asked about', () => {
-    expect(prepareReadings(decodeReadings(typedWholeFixture), true)).toEqual([
+    expect(prepareReadings(decodeReadings(typedIntegerFixture), true)).toEqual([
       {
         kind: 'read',
         literal: { kind: 'integer', value: 12, shown: '12' },

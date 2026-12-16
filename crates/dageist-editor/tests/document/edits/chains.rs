@@ -2,7 +2,7 @@
 //! them away, moving them and swapping them.
 
 use crate::support::{
-    call, chain, col_call, field, field_then, fixture_engine, many, step, text, whole,
+    call, chain, col_call, field, field_then, fixture_engine, integer_literal, many, step, text,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, OfferPlace};
@@ -33,7 +33,7 @@ fn link(at: usize) -> dageist_engine_contract::Place {
 }
 
 /// Where a method added after a column of integers in a select would stand.
-fn after_whole_numbers() -> OfferPlace {
+fn after_integers() -> OfferPlace {
     OfferPlace::new(
         Context::step(Outer::Select),
         After::Value {
@@ -155,20 +155,14 @@ fn a_method_added_where_the_tables_allow_polars_default_is_given_it() {
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = read(vec![select(field("a"))]);
     let edited = document
-        .insert_link(
-            &item(),
-            0,
-            "Expr.shift",
-            Some(&after_whole_numbers()),
-            questions,
-        )
+        .insert_link(&item(), 0, "Expr.shift", Some(&after_integers()), questions)
         .expect("added");
     // Polars shifts by one row unless it is asked otherwise.
     assert_steps(
         &edited,
         vec![select(field_then(
             "a",
-            vec![call("Expr.shift", json!({ "n": whole(1) }))],
+            vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
         ))],
     );
 }
@@ -194,13 +188,7 @@ fn a_method_that_takes_no_argument_is_added_with_none() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
-        .insert_link(
-            &item(),
-            0,
-            "Expr.abs",
-            Some(&after_whole_numbers()),
-            questions,
-        )
+        .insert_link(&item(), 0, "Expr.abs", Some(&after_integers()), questions)
         .expect("added");
     assert_steps(
         &edited,
@@ -283,11 +271,11 @@ fn swapping_a_comparison_keeps_what_it_compares_with() {
         "calc",
         vec![parameter("predicates"), Segment::Item(0), Segment::Link(0)],
     );
-    let document = read(vec![compare("Expr.gt", whole(3))]);
+    let document = read(vec![compare("Expr.gt", integer_literal(3))]);
     let edited = document
         .swap_link(&place, "Expr.le", None, questions)
         .expect("swapped");
-    assert_steps(&edited, vec![compare("Expr.le", whole(3))]);
+    assert_steps(&edited, vec![compare("Expr.le", integer_literal(3))]);
     // A comparison with no value picked to compare with is added again.
     let unpicked = read(vec![compare("Expr.gt", hole())])
         .swap_link(&place, "Expr.lt", None, questions)
@@ -328,7 +316,7 @@ fn a_method_is_taken_away_and_moved() {
         vec![
             call("Expr.abs", json!({})),
             call("Expr.is_null", json!({})),
-            call("Expr.shift", json!({ "n": whole(2) })),
+            call("Expr.shift", json!({ "n": integer_literal(2) })),
         ],
     ))]);
     let removed = document.remove_link(&link(1)).expect("removed");
@@ -338,7 +326,7 @@ fn a_method_is_taken_away_and_moved() {
             "a",
             vec![
                 call("Expr.abs", json!({})),
-                call("Expr.shift", json!({ "n": whole(2) })),
+                call("Expr.shift", json!({ "n": integer_literal(2) })),
             ],
         ))],
     );
@@ -348,7 +336,7 @@ fn a_method_is_taken_away_and_moved() {
         vec![select(field_then(
             "a",
             vec![
-                call("Expr.shift", json!({ "n": whole(2) })),
+                call("Expr.shift", json!({ "n": integer_literal(2) })),
                 call("Expr.abs", json!({})),
                 call("Expr.is_null", json!({})),
             ],
@@ -435,7 +423,7 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
     let questions = QuestionContext::new(fixture_engine(), &request);
     let shifted = read(vec![select(field_then(
         "a",
-        vec![call("Expr.shift", json!({ "n": whole(2) }))],
+        vec![call("Expr.shift", json!({ "n": integer_literal(2) }))],
     ))]);
     // `over` takes a list of expressions, so the one expression becomes a list of one.
     let over = shifted
@@ -447,7 +435,7 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
             "a",
             vec![call(
                 "Expr.over",
-                json!({ "partition_by": many(vec![whole(2)]) }),
+                json!({ "partition_by": many(vec![integer_literal(2)]) }),
             )],
         ))],
     );
@@ -459,7 +447,7 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
         &back,
         vec![select(field_then(
             "a",
-            vec![call("Expr.shift", json!({ "n": whole(2) }))],
+            vec![call("Expr.shift", json!({ "n": integer_literal(2) }))],
         ))],
     );
 }
@@ -487,18 +475,13 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
     // No argument is carried from a method that takes no argument, so the new one is set as one
     // added there does: `shift` shifts by one row unless it is asked otherwise.
     let edited = document
-        .swap_link(
-            &link(0),
-            "Expr.shift",
-            Some(&after_whole_numbers()),
-            questions,
-        )
+        .swap_link(&link(0), "Expr.shift", Some(&after_integers()), questions)
         .expect("swapped");
     assert_steps(
         &edited,
         vec![select(field_then(
             "a",
-            vec![call("Expr.shift", json!({ "n": whole(1) }))],
+            vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
         ))],
     );
     // Where no context is known of the position, the argument is a hole.

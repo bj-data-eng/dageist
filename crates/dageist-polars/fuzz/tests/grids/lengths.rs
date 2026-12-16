@@ -660,7 +660,7 @@ const NOT_ASKED: &str = "Polars builds a column of the count at once and refuses
 /// given each dtype or no explicit dtype, and a column of every class in every form.
 fn count_operands() -> Choices<Operand> {
     let mut axis = Choices::new("count");
-    for (label, written) in super::value_methods::whole_numbers()
+    for (label, written) in super::value_methods::integers()
         .iter()
         .chain(literals::of_run(literals::edge_floats(), 8).iter())
         .chain(literals::of_run(literals::edge_texts(), 4).iter())

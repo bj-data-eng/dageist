@@ -417,7 +417,7 @@ fn typed_class(
     questions: QuestionContext<'_>,
 ) -> Result<Option<Representative>, EngineError> {
     match value {
-        Held::Integer(whole) => Literal::Integer(*whole).class(questions),
+        Held::Integer(integer) => Literal::Integer(*integer).class(questions),
         Held::Float(number) => Literal::Float(*number).class(questions),
         Held::String(text) => Literal::String(text.clone()).class(questions),
         Held::Flag(_) => Ok(Some(Representative::Boolean)),
@@ -428,7 +428,7 @@ fn typed_class(
             let elements: Option<Vec<ListElement>> = items
                 .iter()
                 .map(|item| match item {
-                    Held::Integer(_) => Some(ListElement::Whole),
+                    Held::Integer(_) => Some(ListElement::Integer),
                     Held::Float(_) => Some(ListElement::Float),
                     Held::String(_) => Some(ListElement::Text),
                     Held::Flag(Some(_)) => Some(ListElement::Flag),

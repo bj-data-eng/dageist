@@ -7,8 +7,8 @@
 //! rules, not read from a run.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    named, schema, step, whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, named, schema, step,
 };
 use dageist_catalog::allowed::{Context, Count, Inner, Nested, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, ConditionState, Ending, OfferPlace, Unknown};
@@ -572,7 +572,7 @@ fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_
         ),
         vec![
             call("When.then", json!({ "statement": field("a") })),
-            call("Then.otherwise", json!({ "statement": whole(0) })),
+            call("Then.otherwise", json!({ "statement": integer_literal(0) })),
             call("Expr.is_null", json!({})),
         ],
     );

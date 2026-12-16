@@ -10,8 +10,8 @@ use dageist_engine_contract::{Dtype, RefusalSource, Schema, TimeUnit, TimeZonePo
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, many, schema, step,
-    whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
+    many, schema, step,
 };
 
 fn walked(written: &str) -> Walk {
@@ -78,7 +78,7 @@ fn walk_of(id: &str, parameter: &str, given: Value) -> Walk {
             "a",
             vec![call(
                 id,
-                json!({ "by": keys, "k": whole(2), parameter: given }),
+                json!({ "by": keys, "k": integer_literal(2), parameter: given }),
             )],
         )),
     }
@@ -156,7 +156,10 @@ fn a_ranking_given_no_key_is_taken_as_a_step_given_none_is() {
     for id in ["Expr.top_k_by", "Expr.bottom_k_by"] {
         let walk = selected(field_then(
             "a",
-            vec![call(id, json!({ "by": many(vec![]), "k": whole(2) }))],
+            vec![call(
+                id,
+                json!({ "by": many(vec![]), "k": integer_literal(2) }),
+            )],
         ));
         assert!(walk.refusal().is_none(), "{id}");
     }
@@ -219,7 +222,7 @@ fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_co
             let mut links = between;
             links.push(call(
                 id,
-                json!({ "by": many(vec![field("b")]), "k": whole(1) }),
+                json!({ "by": many(vec![field("b")]), "k": integer_literal(1) }),
             ));
             let walk = walked_over(
                 &table,

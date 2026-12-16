@@ -5,8 +5,8 @@
 //! they are held.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    named, native_rows, step, whole, working_rows,
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, named, native_rows, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report};
 use dageist_engine_contract::{Change, ColumnChange, Counted, StepRows, TimeZonePolicy};
@@ -89,7 +89,7 @@ fn with_columns(id: &str, entries: Vec<(&str, serde_json::Value)>) -> serde_json
 fn slow() -> serde_json::Value {
     field_then(
         "row_days",
-        vec![call("Expr.gt", json!({ "other": whole(1) }))],
+        vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
     )
 }
 
@@ -169,7 +169,7 @@ fn a_null_among_the_first_values_has_no_string() {
             "earlier_days",
             field_then(
                 "row_days",
-                vec![call("Expr.shift", json!({ "n": whole(1) }))],
+                vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
             ),
         )],
     )]));
@@ -462,7 +462,7 @@ fn a_column_a_step_computes_is_replaced_by_with_columns_and_by_select_alike() {
     let shifted = || {
         field_then(
             "row_days",
-            vec![call("Expr.shift", json!({ "n": whole(1) }))],
+            vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
         )
     };
     for entry in ["LazyFrame.with_columns", "LazyFrame.select"] {
@@ -514,7 +514,7 @@ fn a_name_written_twice_is_refused_by_polars_for_both_steps_before_any_name_is_r
     let shifted = || {
         field_then(
             "row_days",
-            vec![call("Expr.shift", json!({ "n": whole(1) }))],
+            vec![call("Expr.shift", json!({ "n": integer_literal(1) }))],
         )
     };
     for entry in ["LazyFrame.with_columns", "LazyFrame.select"] {

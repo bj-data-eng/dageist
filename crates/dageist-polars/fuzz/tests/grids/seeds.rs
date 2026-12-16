@@ -49,7 +49,7 @@ use serde_json::{Map, Value, json};
 
 use super::rolling::{Form, Stand, given, known_unbuildable};
 use super::samples::known_a_sample_the_rows_decide;
-use super::value_methods::{dtype_polars_gives, own_receiver, whole_numbers};
+use super::value_methods::{dtype_polars_gives, integers, own_receiver};
 
 /// The seeds a bound lies between: each side of zero, and the edges of `Int64`.
 const SEED_EDGES: [i64; 6] = [i64::MIN, -1, 0, 1, i64::MAX - 1, i64::MAX];
@@ -69,7 +69,7 @@ enum Seed {
 fn seeds() -> Choices<Seed> {
     let mut axis = Choices::new("seed").with("not set", Seed::NotSet);
     let mut kept: Vec<Written> = Vec::new();
-    for (label, written) in whole_numbers().iter() {
+    for (label, written) in integers().iter() {
         kept.push(written.clone());
         axis = axis.with(label.to_owned(), Seed::Given(written.clone()));
     }
@@ -121,7 +121,7 @@ fn seeds() -> Choices<Seed> {
 }
 
 /// The labels of the seeds that are a float of any value or a string.
-fn seeds_that_are_no_whole_number() -> Vec<String> {
+fn seeds_that_are_no_integer() -> Vec<String> {
     seeds()
         .iter()
         .filter(|(_, seed)| {
@@ -357,7 +357,7 @@ fn known() -> Vec<Known<Kind>> {
     known.extend(
         [Known::new(
             Kind::Unbuildable,
-            Pattern::new().one_of("seed", seeds_that_are_no_whole_number()),
+            Pattern::new().one_of("seed", seeds_that_are_no_integer()),
             "the seed is an integer in the document, so a float or a string is no seed it can \
              write; Python refuses a float and a string as a seed with a TypeError",
         )

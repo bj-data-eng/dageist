@@ -12,7 +12,7 @@ use super::table::dtype_name;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ListElement {
     /// An integer.
-    Whole,
+    Integer,
     /// A float.
     Float,
     /// A string.
@@ -27,7 +27,7 @@ pub enum ListElement {
 /// value of any dtype and is never an element that is refused or that types a list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Solid {
-    Whole,
+    Integer,
     Float,
     Text,
     Flag,
@@ -37,7 +37,7 @@ impl ListElement {
     /// What the element is, or `None` where it is a null.
     const fn solid(self) -> Option<Solid> {
         match self {
-            Self::Whole => Some(Solid::Whole),
+            Self::Integer => Some(Solid::Integer),
             Self::Float => Some(Solid::Float),
             Self::Text => Some(Solid::Text),
             Self::Flag => Some(Solid::Flag),
@@ -58,7 +58,7 @@ impl Solid {
     /// The dtype Python infers for the element.
     const fn dtype(self) -> Dtype {
         match self {
-            Self::Whole => Dtype::Int64,
+            Self::Integer => Dtype::Int64,
             Self::Float => Dtype::Float64,
             Self::Text => Dtype::String,
             Self::Flag => Dtype::Boolean,
@@ -68,7 +68,7 @@ impl Solid {
     /// What the element is, as the words of a refusal say it.
     const fn name(self) -> &'static str {
         match self {
-            Self::Whole => KindName::Integer,
+            Self::Integer => KindName::Integer,
             Self::Float => KindName::Float,
             Self::Text => KindName::String,
             Self::Flag => KindName::Boolean,
@@ -117,7 +117,7 @@ impl Solid {
             return false;
         }
         match self {
-            Self::Whole => is_number(dtype) || is_moment(dtype),
+            Self::Integer => is_number(dtype) || is_moment(dtype),
             Self::Float => is_float(dtype),
             // A string given for a `Duration` is a null to Python, which the engine refuses.
             Self::Text => {
@@ -136,7 +136,7 @@ impl Solid {
 /// a Boolean as an integer; a null beside elements of other dtypes makes the dtype the widest of
 /// them and refuses what is not it.
 fn typed_by_elements(elements: &[ListElement]) -> Result<Dtype, String> {
-    use Solid::{Flag, Float, Text, Whole};
+    use Solid::{Flag, Float, Integer, Text};
     let kinds = solids(elements);
     let Some(first) = kinds.first().copied() else {
         return Ok(Dtype::Null);
@@ -147,8 +147,8 @@ fn typed_by_elements(elements: &[ListElement]) -> Result<Dtype, String> {
             Text
         } else if kinds.contains(&Float) {
             Float
-        } else if kinds.contains(&Whole) {
-            Whole
+        } else if kinds.contains(&Integer) {
+            Integer
         } else {
             first
         }
@@ -156,8 +156,8 @@ fn typed_by_elements(elements: &[ListElement]) -> Result<Dtype, String> {
         first
     };
     let reads = |kind: Solid| match widest {
-        Float => matches!(kind, Float | Whole | Flag),
-        Whole => matches!(kind, Whole | Flag),
+        Float => matches!(kind, Float | Integer | Flag),
+        Integer => matches!(kind, Integer | Flag),
         Flag => kind == Flag,
         Text => kind == Text,
     };

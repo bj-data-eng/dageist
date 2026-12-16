@@ -577,7 +577,7 @@ pub(super) fn counts(name: &'static str) -> Choices<(Operand, Vec<Value>)> {
             "two values",
             (
                 column(Form::Column),
-                vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+                vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
             ),
         )
         .with(

@@ -77,7 +77,7 @@ fn stepped(id: &str, arguments: &Arguments) -> DataFrame {
     run(step(id, table(), arguments).unwrap())
 }
 
-fn whole(value: i64) -> Argument {
+fn integer_literal(value: i64) -> Argument {
     expression_arg(lit(value))
 }
 
@@ -159,7 +159,7 @@ fn several_predicates_remove_the_rows_all_of_them_are_true_of() {
 /// there are none.
 #[test]
 fn a_constraint_removes_the_rows_its_column_equals_and_all_of_them_together() {
-    let one = Arguments::new().with("constraints", equals(vec![("i", whole(1))]));
+    let one = Arguments::new().with("constraints", equals(vec![("i", integer_literal(1))]));
     let frame = stepped("LazyFrame.remove", &one);
     kept_the_table(&frame);
     assert_eq!(integers(&frame, "i"), [None, Some(3), Some(4)]);
@@ -167,7 +167,10 @@ fn a_constraint_removes_the_rows_its_column_equals_and_all_of_them_together() {
 
     let both = Arguments::new().with(
         "constraints",
-        equals(vec![("i", whole(1)), ("s", expression_arg(lit("a")))]),
+        equals(vec![
+            ("i", integer_literal(1)),
+            ("s", expression_arg(lit("a"))),
+        ]),
     );
     let frame = stepped("LazyFrame.remove", &both);
     assert_eq!(integers(&frame, "i"), [None, Some(3), Some(4)]);
@@ -313,7 +316,7 @@ fn gather_takes_the_places_an_expression_gives_of_any_integer_dtype() {
     assert_eq!(dtypes(&frame), own_dtypes());
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), Some(4)]);
 
-    let by_number = Arguments::new().with("indices", whole(2));
+    let by_number = Arguments::new().with("indices", integer_literal(2));
     let frame = stepped("LazyFrame.gather", &by_number);
     assert_eq!(integers(&frame, "i"), [Some(3)]);
     assert_eq!(flags(&frame, "b"), [None]);

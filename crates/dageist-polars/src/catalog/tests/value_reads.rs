@@ -318,7 +318,7 @@ fn to_physical_gives_the_values_as_they_are_stored() {
             method("Expr.to_physical", col(name), &none()).expect("the method builds"),
         )
     };
-    let whole = |name: &str| -> Vec<Option<i64>> {
+    let integer_values = |name: &str| -> Vec<Option<i64>> {
         stored(name)
             .cast(&DataType::Int64)
             .unwrap()
@@ -328,21 +328,21 @@ fn to_physical_gives_the_values_as_they_are_stored() {
             .collect()
     };
     assert_eq!(stored("d").dtype(), &DataType::Int32);
-    assert_eq!(whole("d"), [Some(18262), None, Some(1)]);
+    assert_eq!(integer_values("d"), [Some(18262), None, Some(1)]);
     assert_eq!(stored("m").dtype(), &DataType::Int64);
     assert_eq!(
-        whole("m"),
+        integer_values("m"),
         [Some(1_577_836_800_000_000), None, Some(1_000_000)]
     );
     assert_eq!(stored("l").dtype(), &DataType::Int64);
-    assert_eq!(whole("l"), [Some(1500), None, Some(0)]);
+    assert_eq!(integer_values("l"), [Some(1500), None, Some(0)]);
     assert_eq!(stored("t").dtype(), &DataType::Int64);
     assert_eq!(
-        whole("t"),
+        integer_values("t"),
         [Some(3_600_000_000_000), None, Some(1_000_000_000)]
     );
     assert_eq!(stored("i").dtype(), &DataType::Int64);
-    assert_eq!(whole("i"), [Some(1), None, Some(3)]);
+    assert_eq!(integer_values("i"), [Some(1), None, Some(3)]);
     assert_eq!(stored("s").dtype(), &DataType::String);
     assert_eq!(stored("b").dtype(), &DataType::Boolean);
     // The count is kept, a null staying a null.

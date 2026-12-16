@@ -122,11 +122,11 @@ fn the_bits_of_a_float_are_an_integer_of_its_width_and_back() {
             None
         ]
     );
-    let whole = Series::new(
+    let integer = Series::new(
         "a".into(),
         [Some(1_065_353_216_i32), Some(1), Some(-1), None],
     );
-    let result = reinterpreted(whole, &dtype(DataType::Float32));
+    let result = reinterpreted(integer, &dtype(DataType::Float32));
     assert_eq!(result.dtype(), &DataType::Float32);
     let found: Vec<_> = result.f32().expect("f32").iter().collect();
     assert_eq!(found[0], Some(1.0));

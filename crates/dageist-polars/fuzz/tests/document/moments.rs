@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, named, native_dtype,
-    step, whole, working_rows,
+    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
+    named, native_dtype, step, working_rows,
 };
 
 /// The one-step document that selects `expression` as the column `out`.
@@ -82,7 +82,7 @@ fn made(function: &str, arguments: Value) -> Value {
 fn days_from_one() -> Value {
     field_then(
         "row_days",
-        vec![call("Expr.add", json!({ "other": whole(1) }))],
+        vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
     )
 }
 
@@ -90,7 +90,7 @@ fn days_from_one() -> Value {
 fn a_date_is_made_of_a_year_a_month_and_a_day_that_a_column_may_give() {
     let written = selecting(made(
         "polars.date",
-        json!({ "year": whole(2026), "month": whole(3), "day": days_from_one() }),
+        json!({ "year": integer_literal(2026), "month": integer_literal(3), "day": days_from_one() }),
     ));
     assert_eq!(dtype_of(&written), DataType::Date);
     assert_eq!(
@@ -111,7 +111,7 @@ fn a_date_is_made_of_a_year_a_month_and_a_day_that_a_column_may_give() {
 fn a_time_is_made_of_the_parts_given_and_zero_for_those_not() {
     let written = selecting(made(
         "polars.time",
-        json!({ "hour": field("row_days"), "minute": whole(30) }),
+        json!({ "hour": field("row_days"), "minute": integer_literal(30) }),
     ));
     assert_eq!(dtype_of(&written), DataType::Time);
     assert_eq!(
@@ -129,9 +129,9 @@ fn a_time_is_made_of_the_parts_given_and_zero_for_those_not() {
 fn a_datetime_is_made_in_the_time_unit_and_the_time_zone_it_is_given() {
     let parts = |extra: Value| {
         let mut arguments = json!({
-            "year": whole(2026),
-            "month": whole(3),
-            "day": whole(5),
+            "year": integer_literal(2026),
+            "month": integer_literal(3),
+            "day": integer_literal(5),
             "hour": field("row_days"),
         });
         arguments
@@ -175,7 +175,7 @@ fn a_datetime_is_made_in_the_time_unit_and_the_time_zone_it_is_given() {
 #[test]
 fn a_duration_is_in_microseconds_unless_nanoseconds_or_a_unit_say_otherwise() {
     let days = |extra: Value| {
-        let mut arguments = json!({ "days": field("row_days"), "hours": whole(12) });
+        let mut arguments = json!({ "days": field("row_days"), "hours": integer_literal(12) });
         arguments
             .as_object_mut()
             .expect("an object")
@@ -188,12 +188,12 @@ fn a_duration_is_in_microseconds_unless_nanoseconds_or_a_unit_say_otherwise() {
     );
     // Python infers nanoseconds where they are given and no unit is.
     assert_eq!(
-        dtype_of(&days(json!({ "nanoseconds": whole(5) }))),
+        dtype_of(&days(json!({ "nanoseconds": integer_literal(5) }))),
         DataType::Duration(TimeUnit::Nanoseconds)
     );
     assert_eq!(
         dtype_of(&days(
-            json!({ "nanoseconds": whole(5), "time_unit": { "choice": "ms" } })
+            json!({ "nanoseconds": integer_literal(5), "time_unit": { "choice": "ms" } })
         )),
         DataType::Duration(TimeUnit::Milliseconds)
     );

@@ -560,10 +560,10 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let select = Context::step(Outer::Select);
     let hosted = host_in(select, Representative::Int64);
     let boolean = column_of(Representative::Boolean);
-    let whole = column_of(Representative::Int64);
+    let integer = column_of(Representative::Int64);
     let tests = || Value::Many(vec![field(&boolean)]);
     let when = |id: &str| call(id, vec![("predicates", tests())]);
-    let value = |id: &str| call(id, vec![("statement", field(&whole))]);
+    let value = |id: &str| call(id, vec![("statement", field(&integer))]);
     let long = checked_expression(
         Start::Call(when("polars.when")),
         vec![

@@ -9,7 +9,7 @@
 //!   here is what the document holds once it is written: an integer an
 //!   `i64` holds is an [`Integer`](Literal::Integer), a number written with a
 //!   decimal point or an exponent is a [`Float`](Literal::Float), and `01`, `.5` and
-//!   `+1` are no numbers. An integer beyond [`LARGEST_WHOLE_NUMBER`] is read
+//!   `+1` are no numbers. An integer beyond [`MAX_SAFE_INTEGER`] is read
 //!   as the float it is nearest to: a host writes a number as
 //!   JSON, which does not carry it exactly past that, and the document is not
 //!   to read back another number than the one that was read. A parameter that
@@ -59,7 +59,7 @@ use dageist_catalog::allowed::Representative;
 /// The largest integer read as an integer: the largest that a JSON number
 /// carries exactly, because it is also the largest that an `f64` holds with
 /// every integer below it.
-pub const LARGEST_WHOLE_NUMBER: i64 = (1 << 53) - 1;
+pub const MAX_SAFE_INTEGER: i64 = (1 << 53) - 1;
 
 /// What a string is entered for: a parameter or an expression that takes a typed value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -129,10 +129,10 @@ pub enum Unread {
     NotAListOfOneDtype(String),
     /// It is a number with a decimal point or an exponent, where an integer is
     /// wanted.
-    NotAWholeNumber,
-    /// It is an integer beyond [`LARGEST_WHOLE_NUMBER`], where an integer is
+    NotAnInteger,
+    /// It is an integer beyond [`MAX_SAFE_INTEGER`], where an integer is
     /// wanted.
-    TooLargeForAWholeNumber,
+    AboveMaxSafeInteger,
     /// Polars parses it as no date, for this reason.
     NotADate(String),
     /// Polars parses it as no duration, for this reason.
@@ -152,8 +152,8 @@ impl fmt::Display for Unread {
                 formatter.write_str("an integer or float literal is written without a leading zero")
             }
             Self::OutOfRange => formatter.write_str("the literal is out of range for `Float64`"),
-            Self::NotAWholeNumber => write!(formatter, "not {}", KindName::Integer),
-            Self::TooLargeForAWholeNumber => write!(
+            Self::NotAnInteger => write!(formatter, "not {}", KindName::Integer),
+            Self::AboveMaxSafeInteger => write!(
                 formatter,
                 "the integer is too large to be held exactly; write it as {}",
                 KindName::Float
@@ -208,7 +208,7 @@ pub fn read_typed(
             readings
         }
         Typed::Value(ValueType::Integer) => {
-            vec![read_number_as_literal(whole_number(text), questions)?]
+            vec![read_number_as_literal(integer_literal(text), questions)?]
         }
         Typed::Value(ValueType::Float) => {
             vec![read_number_as_literal(float_number(text), questions)?]
@@ -237,10 +237,10 @@ fn read_number_as_literal(
     }
 }
 
-/// Whether the integer `value`, either side of zero, is no larger than [`LARGEST_WHOLE_NUMBER`].
+/// Whether the integer `value`, either side of zero, is no larger than [`MAX_SAFE_INTEGER`].
 /// The absolute value is taken unsigned, so that the smallest `i64` is not negated.
 const fn is_exact(value: i64) -> bool {
-    value.unsigned_abs() <= LARGEST_WHOLE_NUMBER.unsigned_abs()
+    value.unsigned_abs() <= MAX_SAFE_INTEGER.unsigned_abs()
 }
 
 /// The number `text` is, as the document reads one, before it is given a literal.
@@ -263,11 +263,11 @@ fn number(text: &str) -> Result<Literal, Unread> {
 }
 
 /// The integer `text` is, which a float or an integer too large is not.
-fn whole_number(text: &str) -> Result<Literal, Unread> {
+fn integer_literal(text: &str) -> Result<Literal, Unread> {
     match written(text)? {
         WrittenNumber::Integer(value) if is_exact(value) => Ok(Literal::Integer(value)),
-        WrittenNumber::Integer(_) | WrittenNumber::Large(_) => Err(Unread::TooLargeForAWholeNumber),
-        WrittenNumber::Float(_) => Err(Unread::NotAWholeNumber),
+        WrittenNumber::Integer(_) | WrittenNumber::Large(_) => Err(Unread::AboveMaxSafeInteger),
+        WrittenNumber::Float(_) => Err(Unread::NotAnInteger),
     }
 }
 

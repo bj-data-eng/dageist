@@ -8,7 +8,9 @@ use dageist_engine_contract::TimeZonePolicy;
 use dageist_test_support::corpus::timing_steps;
 use serde_json::{Value, json};
 
-use crate::support::{call, chain, document, field, field_then, many, named, step, text, whole};
+use crate::support::{
+    call, chain, document, field, field_then, integer_literal, many, named, step, text,
+};
 
 fn summary(step_json: Value) -> String {
     let document =
@@ -62,9 +64,15 @@ fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
         filter(vec![compare("Expr.eq", "owner", text("Company A"))]),
         "owner == \"Company A\""
     );
-    assert_eq!(filter(vec![compare("Expr.ne", "a", whole(3))]), "a ≠ 3");
+    assert_eq!(
+        filter(vec![compare("Expr.ne", "a", integer_literal(3))]),
+        "a ≠ 3"
+    );
     assert_eq!(filter(vec![compare("Expr.gt", "a", field("b"))]), "a > b");
-    assert_eq!(filter(vec![compare("Expr.ge", "a", whole(-1))]), "a ≥ -1");
+    assert_eq!(
+        filter(vec![compare("Expr.ge", "a", integer_literal(-1))]),
+        "a ≥ -1"
+    );
     assert_eq!(
         filter(vec![compare(
             "Expr.lt",
@@ -88,7 +96,7 @@ fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
 
 #[test]
 fn a_filter_by_more_says_how_many_must_hold_and_by_no_condition_says_one_is_to_be_picked() {
-    let one = || compare("Expr.eq", "a", whole(1));
+    let one = || compare("Expr.eq", "a", integer_literal(1));
     assert_eq!(filter(vec![one(), one(), one()]), "all of 3 conditions");
     assert_eq!(filter(vec![]), "condition");
     // A constraint is a column equal to a value; with a predicate it is a second condition.
@@ -220,7 +228,7 @@ fn a_column_that_is_added_is_named_and_several_are_listed() {
         summary(step(
             "s",
             "LazyFrame.with_columns",
-            json!({ "named_exprs": named(names.iter().map(|name| (*name, whole(1))).collect()) }),
+            json!({ "named_exprs": named(names.iter().map(|name| (*name, integer_literal(1))).collect()) }),
         ))
     };
     assert_eq!(added(&["new_column"]), "new_column");

@@ -16,7 +16,7 @@
 
 use dageist_catalog::allowed::{Context, boolean_needed};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, whole};
+use dageist_polars_fuzz::doc::{call, chain, column, column_call, integer_literal, many};
 use dageist_polars_fuzz::places::{self, places};
 use dageist_polars_fuzz::world::Column;
 use serde_json::{Value, json};
@@ -114,7 +114,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
     let then = point.then.ok_or("nothing follows")?;
     let mut arguments = json!({ "fill_value": point.fill.clone().ok_or("no fill")? });
     if let Some(count) = point.count.ok_or("no count")? {
-        arguments["n"] = whole(count);
+        arguments["n"] = integer_literal(count);
     }
     let mut links = vec![call("Expr.shift", arguments)];
     if then == Then::Window {
@@ -137,7 +137,7 @@ fn cell(point: &Point) -> Result<Cell, String> {
         }
         Then::DistinctCountCompared => {
             links.push(call("Expr.n_unique", json!({})));
-            links.push(call("Expr.gt", json!({ "other": whole(1) })));
+            links.push(call("Expr.gt", json!({ "other": integer_literal(1) })));
         }
         Then::Nothing | Then::Window => {}
     }

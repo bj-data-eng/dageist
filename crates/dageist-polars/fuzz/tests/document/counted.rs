@@ -1,8 +1,8 @@
 //! The taken-array window control on the pinned native fixture.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, fixture_engine, many, step,
-    whole,
+    RequestContext, call, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, step,
 };
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{Inputs, RefusalSource, Rule, TimeZonePolicy};
@@ -72,7 +72,7 @@ fn select_of(items: Vec<Value>) -> Walk {
 }
 
 fn head(n: i64) -> Value {
-    call("Expr.head", json!({ "n": whole(n) }))
+    call("Expr.head", json!({ "n": integer_literal(n) }))
 }
 
 fn on(name: &str, calls: Vec<Value>) -> Value {

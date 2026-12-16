@@ -26,8 +26,8 @@ use dageist_catalog::{Counting, Entry};
 use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{
-    call, chain, choice, column, column_then, document, dtype, fraction, grouping, many, named,
-    pattern, text, whole,
+    call, chain, choice, column, column_then, document, dtype, fraction, grouping, integer_literal,
+    many, named, pattern, text,
 };
 use polars::prelude::{Expr, IntoLazy, col, len, lit};
 use serde_json::{Value, json};
@@ -119,7 +119,7 @@ fn date(day: i64) -> Value {
     chain(
         call(
             "polars.date",
-            json!({ "year": whole(2000), "month": whole(1), "day": whole(day) }),
+            json!({ "year": integer_literal(2000), "month": integer_literal(1), "day": integer_literal(day) }),
         ),
         vec![],
     )
@@ -131,10 +131,10 @@ fn moment(microseconds: i64) -> Value {
         call(
             "polars.datetime",
             json!({
-                "year": whole(2000),
-                "month": whole(1),
-                "day": whole(1),
-                "microsecond": whole(microseconds),
+                "year": integer_literal(2000),
+                "month": integer_literal(1),
+                "day": integer_literal(1),
+                "microsecond": integer_literal(microseconds),
             }),
         ),
         vec![],
@@ -144,7 +144,10 @@ fn moment(microseconds: i64) -> Value {
 /// A time, a number of microseconds after midnight.
 fn time_of_day(microseconds: i64) -> Value {
     chain(
-        call("polars.time", json!({ "microsecond": whole(microseconds) })),
+        call(
+            "polars.time",
+            json!({ "microsecond": integer_literal(microseconds) }),
+        ),
         vec![],
     )
 }
@@ -159,20 +162,22 @@ pub(super) fn made(entry: &Entry) -> Result<Value, String> {
     Ok(match entry.id().as_str() {
         "polars.int_range" => calls(
             "polars.int_range",
-            json!({ "start": whole(0), "end": whole(3) }),
+            json!({ "start": integer_literal(0), "end": integer_literal(3) }),
         ),
         // The value is given its dtype: a literal looked up in an untyped repeat that is imploded
         // panics Polars where it makes the series of the untyped value (`scalar/mod.rs:101`), in a
         // select as in a group by, which is no matter of the keys of a group by.
         "polars.repeat" => calls(
             "polars.repeat",
-            json!({ "value": whole(1), "n": whole(3), "dtype": dtype("Int64") }),
+            json!({ "value": integer_literal(1), "n": integer_literal(3), "dtype": dtype("Int64") }),
         ),
         // The ones and the zeros are a repeat of the value, whose dtype Python gives.
-        "polars.ones" | "polars.zeros" => calls(entry.id().as_str(), json!({ "n": whole(3) })),
+        "polars.ones" | "polars.zeros" => {
+            calls(entry.id().as_str(), json!({ "n": integer_literal(3) }))
+        }
         "polars.linear_space" => calls(
             "polars.linear_space",
-            json!({ "start": whole(0), "end": whole(1), "num_samples": whole(3) }),
+            json!({ "start": integer_literal(0), "end": integer_literal(1), "num_samples": integer_literal(3) }),
         ),
         "polars.date_range" => calls(
             "polars.date_range",
@@ -206,7 +211,7 @@ pub(super) fn with_link(expression: &Value, entry: &str, arguments: Value) -> Va
 
 /// The literal 1.
 fn one() -> Value {
-    whole(1)
+    integer_literal(1)
 }
 
 /// The literal 1, followed by the call `entry` given `arguments`.
@@ -296,7 +301,13 @@ fn shapes() -> Vec<Shape> {
     );
     add(
         "the call, a literal added to it",
-        Box::new(|c| alone(with_link(c, "Expr.add", json!({ "other": whole(1) })))),
+        Box::new(|c| {
+            alone(with_link(
+                c,
+                "Expr.add",
+                json!({ "other": integer_literal(1) }),
+            ))
+        }),
     );
     add(
         "a literal filled by the call",
@@ -315,7 +326,7 @@ fn shapes() -> Vec<Shape> {
         Box::new(|c| {
             alone(on_literal(
                 "Expr.clip",
-                json!({ "lower_bound": c, "upper_bound": whole(5) }),
+                json!({ "lower_bound": c, "upper_bound": integer_literal(5) }),
             ))
         }),
     );
@@ -324,7 +335,7 @@ fn shapes() -> Vec<Shape> {
         Box::new(|c| {
             alone(on_literal(
                 "Expr.clip",
-                json!({ "lower_bound": whole(0), "upper_bound": c }),
+                json!({ "lower_bound": integer_literal(0), "upper_bound": c }),
             ))
         }),
     );
@@ -333,7 +344,7 @@ fn shapes() -> Vec<Shape> {
         Box::new(|c| {
             alone(on_literal(
                 "Expr.is_between",
-                json!({ "lower_bound": whole(1), "upper_bound": c }),
+                json!({ "lower_bound": integer_literal(1), "upper_bound": c }),
             ))
         }),
     );
@@ -342,13 +353,19 @@ fn shapes() -> Vec<Shape> {
         Box::new(|c| {
             alone(on_literal(
                 "Expr.is_between",
-                json!({ "lower_bound": c, "upper_bound": whole(1) }),
+                json!({ "lower_bound": c, "upper_bound": integer_literal(1) }),
             ))
         }),
     );
     add(
         "the head of the call",
-        Box::new(|c| alone(with_link(c, "Expr.head", json!({ "n": whole(1) })))),
+        Box::new(|c| {
+            alone(with_link(
+                c,
+                "Expr.head",
+                json!({ "n": integer_literal(1) }),
+            ))
+        }),
     );
     add("the sum of the call", Box::new(move |c| alone(sum(c))));
     add(
@@ -396,19 +413,19 @@ fn shapes() -> Vec<Shape> {
         "a condition the call is compared in",
         Box::new(|c| {
             alone(when_json(
-                with_link(c, "Expr.gt", json!({ "other": whole(1) })),
-                whole(1),
-                whole(2),
+                with_link(c, "Expr.gt", json!({ "other": integer_literal(1) })),
+                integer_literal(1),
+                integer_literal(2),
             ))
         }),
     );
     add(
         "a condition of the call",
-        Box::new(|c| alone(when_json(flag(true), c.clone(), whole(2)))),
+        Box::new(|c| alone(when_json(flag(true), c.clone(), integer_literal(2)))),
     );
     add(
         "a condition of one value or the call",
-        Box::new(|c| alone(when_json(flag(true), whole(1), c.clone()))),
+        Box::new(|c| alone(when_json(flag(true), integer_literal(1), c.clone()))),
     );
     add(
         "a condition the sum of the call is compared in",
@@ -417,10 +434,10 @@ fn shapes() -> Vec<Shape> {
                 with_link(
                     &with_link(c, "Expr.sum", json!({})),
                     "Expr.gt",
-                    json!({ "other": whole(1) }),
+                    json!({ "other": integer_literal(1) }),
                 ),
-                whole(1),
-                whole(2),
+                integer_literal(1),
+                integer_literal(2),
             ))
         }),
     );
@@ -430,7 +447,7 @@ fn shapes() -> Vec<Shape> {
             alone(when_json(
                 flag(true),
                 with_link(c, "Expr.sum", json!({})),
-                whole(2),
+                integer_literal(2),
             ))
         }),
     );
@@ -439,7 +456,7 @@ fn shapes() -> Vec<Shape> {
         Box::new(|c| {
             alone(when_json(
                 flag(true),
-                whole(1),
+                integer_literal(1),
                 with_link(c, "Expr.sum", json!({})),
             ))
         }),
@@ -460,7 +477,7 @@ fn shapes() -> Vec<Shape> {
             alone(with_link(
                 &with_link(c, "Expr.sum", json!({})),
                 "Expr.add",
-                json!({ "other": whole(1) }),
+                json!({ "other": integer_literal(1) }),
             ))
         }),
     );
@@ -470,7 +487,7 @@ fn shapes() -> Vec<Shape> {
             alone(with_link(
                 &with_link(c, "Expr.max", json!({})),
                 "Expr.add",
-                json!({ "other": whole(1) }),
+                json!({ "other": integer_literal(1) }),
             ))
         }),
     );
@@ -480,7 +497,7 @@ fn shapes() -> Vec<Shape> {
             alone(with_link(
                 &with_link(c, "Expr.first", json!({})),
                 "Expr.add",
-                json!({ "other": whole(1) }),
+                json!({ "other": integer_literal(1) }),
             ))
         }),
     );
@@ -568,7 +585,12 @@ fn shapes() -> Vec<Shape> {
         |expression: &Value, arguments: Value| alone(with_link(expression, "Expr.over", arguments));
     add(
         "a literal over a literal",
-        Box::new(move |_| over(&one(), json!({ "partition_by": many(vec![whole(2)]) }))),
+        Box::new(move |_| {
+            over(
+                &one(),
+                json!({ "partition_by": many(vec![integer_literal(2)]) }),
+            )
+        }),
     );
     add(
         "a literal over the call",
@@ -588,7 +610,7 @@ fn shapes() -> Vec<Shape> {
         Box::new(move |_| {
             over(
                 &with_link(&one(), "Expr.cum_sum", json!({})),
-                json!({ "partition_by": many(vec![whole(2)]) }),
+                json!({ "partition_by": many(vec![integer_literal(2)]) }),
             )
         }),
     );
@@ -596,8 +618,8 @@ fn shapes() -> Vec<Shape> {
         "the head of a literal over a literal",
         Box::new(move |_| {
             over(
-                &with_link(&one(), "Expr.head", json!({ "n": whole(1) })),
-                json!({ "partition_by": many(vec![whole(2)]) }),
+                &with_link(&one(), "Expr.head", json!({ "n": integer_literal(1) })),
+                json!({ "partition_by": many(vec![integer_literal(2)]) }),
             )
         }),
     );
@@ -606,20 +628,25 @@ fn shapes() -> Vec<Shape> {
         Box::new(move |_| {
             over(
                 &one(),
-                json!({ "partition_by": many(vec![whole(2)]), "order_by": many(vec![whole(3)]) }),
+                json!({ "partition_by": many(vec![integer_literal(2)]), "order_by": many(vec![integer_literal(3)]) }),
             )
         }),
     );
     add(
         "a literal ordered by a literal",
-        Box::new(move |_| over(&one(), json!({ "order_by": many(vec![whole(3)]) }))),
+        Box::new(move |_| {
+            over(
+                &one(),
+                json!({ "order_by": many(vec![integer_literal(3)]) }),
+            )
+        }),
     );
     add(
         "a literal over a literal, joined",
         Box::new(move |_| {
             over(
                 &one(),
-                json!({ "partition_by": many(vec![whole(2)]), "mapping_strategy": choice("join") }),
+                json!({ "partition_by": many(vec![integer_literal(2)]), "mapping_strategy": choice("join") }),
             )
         }),
     );
@@ -641,18 +668,22 @@ fn shapes() -> Vec<Shape> {
         }),
     );
     for (label, entry, arguments) in [
-        ("head", "Expr.head", json!({ "n": whole(1) })),
-        ("tail", "Expr.tail", json!({ "n": whole(1) })),
+        ("head", "Expr.head", json!({ "n": integer_literal(1) })),
+        ("tail", "Expr.tail", json!({ "n": integer_literal(1) })),
         (
             "slice",
             "Expr.slice",
-            json!({ "offset": whole(0), "length": whole(1) }),
+            json!({ "offset": integer_literal(0), "length": integer_literal(1) }),
         ),
-        ("limit", "Expr.limit", json!({ "n": whole(1) })),
+        ("limit", "Expr.limit", json!({ "n": integer_literal(1) })),
         ("unique", "Expr.unique", json!({})),
         ("arg_unique", "Expr.arg_unique", json!({})),
-        ("bottom_k", "Expr.bottom_k", json!({ "k": whole(1) })),
-        ("top_k", "Expr.top_k", json!({ "k": whole(1) })),
+        (
+            "bottom_k",
+            "Expr.bottom_k",
+            json!({ "k": integer_literal(1) }),
+        ),
+        ("top_k", "Expr.top_k", json!({ "k": integer_literal(1) })),
         ("mode", "Expr.mode", json!({})),
         ("unique_counts", "Expr.unique_counts", json!({})),
         ("value_counts", "Expr.value_counts", json!({})),
@@ -678,25 +709,25 @@ fn shapes() -> Vec<Shape> {
             "a literal added to a literal",
             one(),
             "Expr.add",
-            json!({ "other": whole(2) }),
+            json!({ "other": integer_literal(2) }),
         ),
         (
             "a literal to a power",
             one(),
             "Expr.pow",
-            json!({ "exponent": whole(2) }),
+            json!({ "exponent": integer_literal(2) }),
         ),
         (
             "a literal compared with a literal",
             one(),
             "Expr.gt",
-            json!({ "other": whole(0) }),
+            json!({ "other": integer_literal(0) }),
         ),
         (
             "a literal with its nulls filled",
             one(),
             "Expr.fill_null",
-            json!({ "value": whole(0) }),
+            json!({ "value": integer_literal(0) }),
         ),
         (
             "the log of a literal",
@@ -708,13 +739,13 @@ fn shapes() -> Vec<Shape> {
             "a literal shifted",
             one(),
             "Expr.shift",
-            json!({ "n": whole(1) }),
+            json!({ "n": integer_literal(1) }),
         ),
         (
             "a literal clipped by literals",
             one(),
             "Expr.clip",
-            json!({ "lower_bound": whole(0), "upper_bound": whole(5) }),
+            json!({ "lower_bound": integer_literal(0), "upper_bound": integer_literal(5) }),
         ),
         (
             "a literal cast to text",
@@ -761,13 +792,19 @@ fn shapes() -> Vec<Shape> {
     );
     add(
         "a condition of literals",
-        Box::new(|_| alone(when_json(flag(true), whole(1), whole(2)))),
+        Box::new(|_| {
+            alone(when_json(
+                flag(true),
+                integer_literal(1),
+                integer_literal(2),
+            ))
+        }),
     );
     add(
         "the sum of a condition of literals",
         Box::new(|_| {
             alone(with_link(
-                &when_json(flag(true), whole(1), whole(2)),
+                &when_json(flag(true), integer_literal(1), integer_literal(2)),
                 "Expr.sum",
                 json!({}),
             ))
@@ -789,7 +826,7 @@ fn shapes() -> Vec<Shape> {
             positional: vec![],
             named: vec![(
                 "made",
-                with_link(&list(), "Expr.head", json!({ "n": whole(1) })),
+                with_link(&list(), "Expr.head", json!({ "n": integer_literal(1) })),
             )],
             native: Some(vec![items_expr().head(Some(1)).alias("made")]),
         }),
@@ -844,7 +881,7 @@ fn finish_of(finish: Finish) -> (Vec<Value>, Vec<Expr>) {
         Finish::OfALiteral => (
             vec![call(
                 "LazyGroupBy.agg",
-                json!({ "named_aggs": named(vec![("out", whole(1))]) }),
+                json!({ "named_aggs": named(vec![("out", integer_literal(1))]) }),
             )],
             vec![lit(1).alias("out")],
         ),

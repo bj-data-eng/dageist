@@ -6,7 +6,7 @@
 
 use crate::support::{
     RequestContext, call, chain, col_call, document, engine_context, field, field_then,
-    fixture_engine, many, native_dtype, step, whole, working_rows,
+    fixture_engine, integer_literal, many, native_dtype, step, working_rows,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -371,17 +371,17 @@ fn followers() -> Vec<(String, Value)> {
     let given =
         |entry: &str, arguments: Value| (format!("{entry} {arguments}"), call(entry, arguments));
     all.extend([
-        given("Expr.head", json!({ "n": whole(1) })),
-        given("Expr.tail", json!({ "n": whole(1) })),
-        given("Expr.limit", json!({ "n": whole(1) })),
-        given("Expr.shift", json!({ "n": whole(1) })),
-        given("Expr.gather_every", json!({ "n": whole(1) })),
-        given("Expr.gather", json!({ "indices": whole(0) })),
+        given("Expr.head", json!({ "n": integer_literal(1) })),
+        given("Expr.tail", json!({ "n": integer_literal(1) })),
+        given("Expr.limit", json!({ "n": integer_literal(1) })),
+        given("Expr.shift", json!({ "n": integer_literal(1) })),
+        given("Expr.gather_every", json!({ "n": integer_literal(1) })),
+        given("Expr.gather", json!({ "indices": integer_literal(0) })),
         given(
             "Expr.slice",
-            json!({ "offset": whole(0), "length": whole(2) }),
+            json!({ "offset": integer_literal(0), "length": integer_literal(2) }),
         ),
-        given("Expr.top_k", json!({ "k": whole(1) })),
+        given("Expr.top_k", json!({ "k": integer_literal(1) })),
         given("Expr.filter", json!({ "predicate": field("f") })),
         given(
             "Expr.over",
@@ -1383,7 +1383,7 @@ fn a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_w
 /// the list of integers beside itself is run.
 #[test]
 fn a_set_of_a_list_of_integers_and_a_list_of_one_field_structs_is_refused_where_it_runs() {
-    let whole_numbers = column_of(Representative::List(Inner::Int64));
+    let integers = column_of(Representative::List(Inner::Int64));
     let run_set = |receiver: &str, other: &str| {
         let (value, _) = step_of(
             Place::Select,
@@ -1416,16 +1416,16 @@ fn a_set_of_a_list_of_integers_and_a_list_of_one_field_structs_is_refused_where_
         }
     };
     assert_eq!(
-        run_set(&whole_numbers, "deep_struct").as_deref(),
+        run_set(&integers, "deep_struct").as_deref(),
         Some("element-dtype-is-implemented")
     );
     // A list of structs as the receiver is one the tables did not measure.
     assert_eq!(
-        run_set("deep_struct", &whole_numbers).as_deref(),
+        run_set("deep_struct", &integers).as_deref(),
         Some("element-dtype-is-measured")
     );
     assert_eq!(
-        run_set(&whole_numbers, &whole_numbers),
+        run_set(&integers, &integers),
         None,
         "two lists of whole numbers are run"
     );

@@ -2,8 +2,8 @@
 //! own reason, and the steps after it are not run.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    named, native_rows, step, whole, working_rows,
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, named, native_rows, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report, RowsError};
 use dageist_engine_contract::{
@@ -730,7 +730,7 @@ fn a_join_key_that_is_a_condition_of_typed_literals_is_valid_as_polars_accepts_i
     let key = when_then_otherwise(
         field_then(
             "row_days",
-            vec![call("Expr.gt", json!({ "other": whole(1) }))],
+            vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
         ),
         typed(1),
         typed(2),

@@ -101,7 +101,7 @@ fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
         "x",
         vec![call(
             "Expr.add",
-            json!({ "other": crate::support::whole(1) }),
+            json!({ "other": crate::support::integer_literal(1) }),
         )],
     );
     let report = run(vec![grouping(

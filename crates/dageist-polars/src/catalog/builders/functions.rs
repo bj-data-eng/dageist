@@ -3,7 +3,7 @@
 use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::datetimes::time_unit;
-use super::reading::{optional_dtype, refused, required_columns, whole};
+use super::reading::{integer, optional_dtype, refused, required_columns};
 use crate::polars_types::python_dtype_name;
 use dageist_catalog::KindName;
 use dageist_catalog::choices::{AMBIGUOUS, CLOSED, EPOCH_UNIT, TIME_UNIT};
@@ -307,7 +307,7 @@ fn moment_part(expression: &Expr) -> MomentPart {
             | AnyValue::UInt64(_)),
         ) => number
             .extract::<i64>()
-            .map_or(MomentPart::Fraction(f64::INFINITY), MomentPart::Whole),
+            .map_or(MomentPart::Fraction(f64::INFINITY), MomentPart::Integer),
         _ => MomentPart::Rows,
     }
 }
@@ -402,7 +402,7 @@ pub(super) fn polars_int_range(arguments: &Arguments) -> Result<Expr, BuildError
         None => (lit(0), start),
     };
     let dtype = optional_dtype(arguments, "dtype")?.unwrap_or(DataType::Int64);
-    Ok(int_range(start, end, whole(arguments, "step", 1)?, dtype))
+    Ok(int_range(start, end, integer(arguments, "step", 1)?, dtype))
 }
 
 /// `polars.date_range`: the dates from `start` to `end`, an interval apart.
@@ -528,15 +528,15 @@ fn list_elements(
             Series::from_any_values_and_dtype(name, values, element, true)
         }
         _ => {
-            let whole: Vec<AnyValue<'static>> = values.iter().map(as_whole).collect();
-            Series::from_any_values_and_dtype(name, &whole, element, true)
+            let integer: Vec<AnyValue<'static>> = values.iter().map(as_integer).collect();
+            Series::from_any_values_and_dtype(name, &integer, element, true)
         }
     }
 }
 
 /// A Boolean as the integer it counts as, which Python's constructor reads it as where the
 /// inner dtype is numeric.
-fn as_whole(value: &AnyValue<'static>) -> AnyValue<'static> {
+fn as_integer(value: &AnyValue<'static>) -> AnyValue<'static> {
     match value {
         AnyValue::Boolean(flag) => AnyValue::Int64(i64::from(*flag)),
         other => other.clone(),
@@ -563,7 +563,7 @@ fn moment_elements(
     kinds: Kinds,
 ) -> PolarsResult<Series> {
     if !kinds.text {
-        let numbers: Vec<AnyValue<'static>> = values.iter().map(as_whole).collect();
+        let numbers: Vec<AnyValue<'static>> = values.iter().map(as_integer).collect();
         return Series::from_any_values_and_dtype(name, &numbers, &DataType::Int64, true)?
             .strict_cast(element);
     }

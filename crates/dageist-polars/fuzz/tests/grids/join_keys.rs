@@ -3,7 +3,7 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Kind, Outcome};
 use dageist_polars_fuzz::ask::{self, Connected};
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, many, whole};
+use dageist_polars_fuzz::doc::{call, chain, column, column_then, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections};
 use dageist_polars_fuzz::parity;
 use polars::prelude::*;
@@ -201,7 +201,11 @@ fn named_pairs() -> Vec<(&'static str, Join)> {
         ),
         (
             "two literal pairs",
-            paired(vec![whole(1), whole(2)], vec![whole(1), whole(2)], Refuses),
+            paired(
+                vec![integer_literal(1), integer_literal(2)],
+                vec![integer_literal(1), integer_literal(2)],
+                Refuses,
+            ),
         ),
         (
             "condition repeats first value's name",

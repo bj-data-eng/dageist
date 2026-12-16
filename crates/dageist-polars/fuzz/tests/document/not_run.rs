@@ -41,7 +41,7 @@ fn side(names: [&str; 6], a: Series) -> DataFrame {
     .expect("columns of three rows")
 }
 
-fn whole_numbers() -> Series {
+fn integers() -> Series {
     Series::new("a".into(), [1_i64, 2, 3])
 }
 
@@ -67,7 +67,7 @@ fn arrays_of_big_numbers() -> Series {
 
 fn inputs() -> Inputs {
     let mut inputs = Inputs::new();
-    let other = side(["ra", "rb", "rf", "rk", "rg", "rh"], whole_numbers());
+    let other = side(["ra", "rb", "rf", "rk", "rg", "rh"], integers());
     inputs
         .add_frame(
             "other",
@@ -220,7 +220,7 @@ fn dates() -> Series {
 
 #[test]
 fn a_step_refused_by_a_rule_that_polars_resolves_is_refused_and_not_collected() {
-    let working = working(whole_numbers());
+    let working = working(integers());
     // Polars resolves its schema: the sort key is one value, which it drops.
     let asked = working
         .clone()
@@ -294,7 +294,7 @@ fn a_bitwise_and_of_integers_and_strings_in_a_join_key_is_not_run_into_a_panic()
             json!({ "how": { "choice": "right" }, "force_parallel": { "flag": true } }),
         ),
         // The keys are what Polars gives the other side's key, strings.
-        &working_keyed(whole_numbers(), &DataType::String),
+        &working_keyed(integers(), &DataType::String),
     );
     assert!(matches!(
         walked.refusal().source(),
@@ -314,7 +314,7 @@ fn a_bitwise_and_of_a_count_and_a_string_in_a_sort_key_is_not_run_into_a_panic()
     );
     assert_refused_and_not_collected(
         step("s", "LazyFrame.sort", json!({ "by": many(vec![key]) })),
-        &working(whole_numbers()),
+        &working(integers()),
     );
 }
 
@@ -349,7 +349,7 @@ fn a_datetime_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
                 "force_parallel": { "flag": true },
             }),
         ),
-        &working(whole_numbers()),
+        &working(integers()),
     );
 }
 
@@ -413,7 +413,7 @@ fn a_step_after_one_the_walk_refuses_is_not_run() {
     let after = step("after", "LazyFrame.select", json!({}));
     let read = Document::read(&document(vec![refused, after]), TimeZonePolicy::Validate)
         .expect("a document");
-    let working = working(whole_numbers());
+    let working = working(integers());
     let report = read
         .run_on(
             &inputs(),

@@ -4,7 +4,8 @@
 //! gives; the engine-fuzz grid `named_and_placed` holds the same functions to Polars cell by cell.
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, many, schema, step, whole,
+    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, many, schema,
+    step,
 };
 use dageist_catalog::allowed::{Count, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
@@ -212,11 +213,11 @@ fn an_index_a_column_of_ones_and_one_of_zeros_are_no_key_of_a_join() {
         (row_index(None), Some("alias-is-no-join-key")),
         (row_index(Some("k")), Some("alias-is-no-join-key")),
         (
-            made("polars.ones", whole(2), None),
+            made("polars.ones", integer_literal(2), None),
             Some("alias-is-no-join-key"),
         ),
         (
-            made("polars.zeros", whole(2), Some("Int8")),
+            made("polars.zeros", integer_literal(2), Some("Int8")),
             Some("alias-is-no-join-key"),
         ),
         (nth(&[0], None), None),
@@ -261,7 +262,7 @@ fn an_index_a_column_of_ones_and_one_of_zeros_are_no_key_of_a_join() {
 fn ones_and_zeros_are_floats_of_a_count_named_for_what_they_are() {
     // Python Polars 2.2.0: `pl.ones(3)` is three `1.0` of `Float64` named `ones`.
     for (entry, name) in [("polars.ones", "ones"), ("polars.zeros", "zeros")] {
-        let walk = selecting(made(entry, whole(3), None));
+        let walk = selecting(made(entry, integer_literal(3), None));
         assert_eq!(rule_of(&walk), None, "{entry}");
         assert_eq!(dtype_given(&walk), Some(Dtype::Float64), "{entry}");
         assert_eq!(item(&walk, 0).count(), Some(Count::Exactly(3)), "{entry}");
@@ -291,7 +292,7 @@ fn ones_and_zeros_are_of_the_dtype_they_are_given_in_full() {
             Dtype::List(Box::new(Dtype::List(Box::new(Dtype::String)))),
         ),
     ] {
-        let walk = selecting(made("polars.ones", whole(2), Some(word)));
+        let walk = selecting(made("polars.ones", integer_literal(2), Some(word)));
         assert_eq!(rule_of(&walk), None, "{word}");
         assert_eq!(dtype_given(&walk), Some(dtype), "{word}");
     }
@@ -310,7 +311,7 @@ fn a_dtype_python_has_no_one_or_zero_of_is_refused_by_its_rule() {
         "Null",
     ] {
         for entry in ["polars.ones", "polars.zeros"] {
-            let walk = selecting(made(entry, whole(2), Some(word)));
+            let walk = selecting(made(entry, integer_literal(2), Some(word)));
             assert_eq!(
                 rule_of(&walk),
                 Some("one-or-zero-fits-the-dtype"),
@@ -320,7 +321,7 @@ fn a_dtype_python_has_no_one_or_zero_of_is_refused_by_its_rule() {
     }
     for word in ["List(Date)", "List(Null)"] {
         for entry in ["polars.ones", "polars.zeros"] {
-            let walk = selecting(made(entry, whole(2), Some(word)));
+            let walk = selecting(made(entry, integer_literal(2), Some(word)));
             assert_eq!(rule_of(&walk), None, "{entry} {word}");
         }
     }
@@ -329,11 +330,11 @@ fn a_dtype_python_has_no_one_or_zero_of_is_refused_by_its_rule() {
 #[test]
 fn the_count_of_ones_and_zeros_is_read_as_the_count_of_a_repeat() {
     // A negative count, a column and more than one value are refused as `repeat`'s are.
-    let below = selecting(made("polars.ones", whole(-1), None));
+    let below = selecting(made("polars.ones", integer_literal(-1), None));
     assert_eq!(rule_of(&below), Some("range-is-valid"));
     let rows = selecting(made("polars.zeros", field("a"), None));
     assert_eq!(rule_of(&rows), Some("parameter-takes-one-value"));
-    let none = selecting(made("polars.ones", whole(0), None));
+    let none = selecting(made("polars.ones", integer_literal(0), None));
     assert_eq!(item(&none, 0).count(), Some(Count::Exactly(0)));
 }
 
@@ -491,7 +492,7 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
     let nothing = || chain(nth(&[], None), vec![]);
     let nothing_left = || chain(nth(&[9], Some(false)), vec![]);
     let flag = || field("b");
-    let constraint = || json!({ "pairs": [[{ "columns": ["a"] }, whole(1)]] });
+    let constraint = || json!({ "pairs": [[{ "columns": ["a"] }, integer_literal(1)]] });
     let condition = |predicates: Vec<Value>, constraints: Option<Value>| {
         let mut given = json!({ "predicates": many(predicates) });
         if let Some(constraints) = constraints {
@@ -512,7 +513,10 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
                 call("When.then", json!({ "statement": field("a") })),
                 call("Then.when", json!({ "predicates": many(predicates) })),
                 call("ChainedWhen.then", json!({ "statement": field("a") })),
-                call("ChainedThen.otherwise", json!({ "statement": whole(1) })),
+                call(
+                    "ChainedThen.otherwise",
+                    json!({ "statement": integer_literal(1) }),
+                ),
             ],
         )
     };
@@ -813,7 +817,7 @@ fn a_constraint_beside_a_predicate_that_is_left_out_is_read_as_a_constraint() {
         ),
         vec![],
     );
-    let loose = select_of(vec![filtered(whole(1))], &numbers());
+    let loose = select_of(vec![filtered(integer_literal(1))], &numbers());
     assert!(loose.refusal().is_none());
     assert!(
         loose
@@ -867,9 +871,14 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
             ],
         )
     };
-    let plus_one = || vec![call("Expr.add", json!({ "other": whole(1) }))];
+    let plus_one = || vec![call("Expr.add", json!({ "other": integer_literal(1) }))];
     let cast = || vec![call("Expr.cast", json!({ "dtype": { "dtype": "Int32" } }))];
-    let fill_zero = || vec![call("Expr.fill_null", json!({ "value": whole(0) }))];
+    let fill_zero = || {
+        vec![call(
+            "Expr.fill_null",
+            json!({ "value": integer_literal(0) }),
+        )]
+    };
     for (label, expression, expected) in [
         (
             "sum_horizontal(n.fill_null(nth()), m) + 1",

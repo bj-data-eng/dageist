@@ -5,8 +5,8 @@
 //! engine-fuzz grids hold the same calls to Polars cell by cell.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, many, schema, step,
-    whole,
+    RequestContext, call, chain, document, engine_context, field, field_then, integer_literal,
+    many, schema, step,
 };
 use dageist_catalog::allowed::{Count, Representative, Shape};
 use dageist_editor::allowed::{After, Ending};
@@ -179,7 +179,7 @@ fn the_indices_where_a_condition_holds_are_a_count_of_the_index_dtype() {
 
     let two = selecting(
         "polars.arg_where",
-        json!({ "condition": field_then("f", vec![call("Expr.head", json!({ "n": whole(2) }))]) }),
+        json!({ "condition": field_then("f", vec![call("Expr.head", json!({ "n": integer_literal(2) }))]) }),
     );
     assert_eq!(two.refusal(), None);
     assert_eq!(item(&two, 0).count(), Some(Count::AtMost(2)));
@@ -203,7 +203,7 @@ fn an_index_of_the_rows_is_a_value_for_each_row_whatever_the_keys_are() {
         "polars.arg_sort_by",
         first_and_more(vec![field_then(
             "a",
-            vec![call("Expr.head", json!({ "n": whole(2) }))],
+            vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         )]),
     );
     assert!(counted.refusal().is_some());
@@ -533,7 +533,7 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
     let taken = || {
         field_then(
             "a",
-            vec![sum(), call("Expr.head", json!({ "n": whole(1) }))],
+            vec![sum(), call("Expr.head", json!({ "n": integer_literal(1) }))],
         )
     };
     let whole_group = || field_then("a", vec![sum()]);
@@ -584,7 +584,7 @@ fn a_window_refuses_the_sort_of_its_rows_by_one_value_a_method_took_of_one_value
             "a",
             vec![
                 call("Expr.first", json!({})),
-                call("Expr.head", json!({ "n": whole(1) })),
+                call("Expr.head", json!({ "n": integer_literal(1) })),
             ],
         )
     };

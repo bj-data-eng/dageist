@@ -13,7 +13,8 @@ use dageist_engine_contract::{
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, chain, document, field, many, schema, step, text, whole,
+    FixtureEngine, RequestContext, call, chain, document, field, integer_literal, many, schema,
+    step, text,
 };
 
 fn columns() -> Schema {
@@ -317,7 +318,7 @@ fn append_without_an_upcast_refuses_a_numeric_literal_without_an_explicit_dtype(
     let (_, refused) = walked(method(
         "a",
         "Expr.append",
-        json!({ "other": whole(1), "upcast": { "flag": false } }),
+        json!({ "other": integer_literal(1), "upcast": { "flag": false } }),
     ));
     assert_eq!(refused, Some(Rule::AppendWithoutUpcastMeetsOneDtype.name()));
     let (_, typed_in) = walked(method(
@@ -333,7 +334,7 @@ fn extend_constant_gives_the_values_it_follows_and_a_count_the_data_decide() {
     let (gave, refused) = walked(method(
         "a",
         "Expr.extend_constant",
-        json!({ "value": whole(0), "n": whole(2) }),
+        json!({ "value": integer_literal(0), "n": integer_literal(2) }),
     ));
     assert_eq!(refused, None);
     assert_eq!(gave, gives(Representative::Int64, Shape::Counted));
@@ -345,19 +346,19 @@ fn extend_constant_reads_its_count_as_an_unsigned_integer() {
         walked(method(
             "a",
             "Expr.extend_constant",
-            json!({ "value": whole(0), "n": n }),
+            json!({ "value": integer_literal(0), "n": n }),
         ))
         .1
     };
     let rule = Some(Rule::RangeIsValid.name());
     // A non-negative integer, and a float above -1, truncated toward zero.
-    assert_eq!(counted(whole(0)), None);
-    assert_eq!(counted(whole(2)), None);
+    assert_eq!(counted(integer_literal(0)), None);
+    assert_eq!(counted(integer_literal(2)), None);
     assert_eq!(counted(number(1.5)), None);
     assert_eq!(counted(number(-0.5)), None);
     assert_eq!(counted(text("2")), None);
     // A negative integer, and a float of -1 or below.
-    assert_eq!(counted(whole(-1)), rule);
+    assert_eq!(counted(integer_literal(-1)), rule);
     assert_eq!(counted(number(-1.0)), rule);
     // A float from 2^64 up, which Polars casts to null: Python reads 2^64 as the float 1.8446744073709552e19.
     assert_eq!(counted(number(18_446_744_073_709_551_616.0)), rule);
@@ -380,7 +381,7 @@ fn extend_constant_reads_a_count_of_the_dtype_it_is_given() {
         walked(method(
             "a",
             "Expr.extend_constant",
-            json!({ "value": whole(0), "n": typed(value, dtype) }),
+            json!({ "value": integer_literal(0), "n": typed(value, dtype) }),
         ))
         .1
     };
@@ -406,7 +407,7 @@ fn extend_constant_reads_the_count_of_a_column_as_the_data_decide() {
     let (gave, refused) = walked(method(
         "a",
         "Expr.extend_constant",
-        json!({ "value": whole(0), "n": method("k", "Expr.first", json!({})) }),
+        json!({ "value": integer_literal(0), "n": method("k", "Expr.first", json!({})) }),
     ));
     assert_eq!(refused, None);
     assert_eq!(gave, gives(Representative::Int64, Shape::Counted));
@@ -439,7 +440,7 @@ fn two_counted_expressions_that_are_not_as_many_are_refused_where_one_is_one_val
     assert_eq!(beside(sum(), field("a")), None);
     assert_eq!(beside(sum(), sum()), None);
     // A count the data decide beside the rows of a column is neither one value nor as many.
-    let head = method("k", "Expr.head", json!({ "n": whole(2) }));
+    let head = method("k", "Expr.head", json!({ "n": integer_literal(2) }));
     assert_eq!(
         beside(field("a"), head.clone()),
         Some(Rule::ValuesMeetInCount.name())

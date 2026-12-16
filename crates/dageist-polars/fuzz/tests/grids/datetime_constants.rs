@@ -17,7 +17,7 @@ use dageist_engine_contract::{LiteralValue, RequestContext, TimeUnit};
 use dageist_fuzz::grid::{
     Choices, Judged, Kind as GridKind, Known, Outcome as GridOutcome, Pattern, Verdicts,
 };
-use dageist_polars_fuzz::doc::{call, chain, column, fraction, many, whole};
+use dageist_polars_fuzz::doc::{call, chain, column, fraction, integer_literal, many};
 use dageist_polars_fuzz::fixture_engine;
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::parity;
@@ -31,20 +31,20 @@ use super::support;
 /// A part of a `Datetime` literal: an integer, or a float.
 #[derive(Clone, Copy)]
 enum Num {
-    Whole(i64),
+    Integer(i64),
     Fraction(f64),
 }
 
 /// The parts of a datetime: a year, a month, a day, an hour, a minute, a second and a microsecond.
 type Parts = [Num; 7];
 
-fn whole_parts(parts: [i64; 7]) -> Parts {
-    parts.map(Num::Whole)
+fn integer_parts(parts: [i64; 7]) -> Parts {
+    parts.map(Num::Integer)
 }
 
 /// The first of January, midnight, of a year given as a literal.
 fn with_year(year: Num) -> Parts {
-    let mut parts = whole_parts([0, 1, 1, 0, 0, 0, 0]);
+    let mut parts = integer_parts([0, 1, 1, 0, 0, 0, 0]);
     parts[0] = year;
     parts
 }
@@ -115,23 +115,23 @@ fn moments() -> Choices<Moment> {
     let forms: [(&str, Parts); 8] = [
         (
             "2262-04-11 23:47:59 and 1000000 microseconds",
-            whole_parts([2262, 4, 11, 23, 47, 59, 1_000_000]),
+            integer_parts([2262, 4, 11, 23, 47, 59, 1_000_000]),
         ),
         (
             "2300-01-01 00:00:59 and 1500000 microseconds",
-            whole_parts([2300, 1, 1, 0, 0, 59, 1_500_000]),
+            integer_parts([2300, 1, 1, 0, 0, 59, 1_500_000]),
         ),
         (
             "2300-01-01 and 4294968 microseconds",
-            whole_parts([2300, 1, 1, 0, 0, 0, 4_294_968]),
+            integer_parts([2300, 1, 1, 0, 0, 0, 4_294_968]),
         ),
         (
             "1970-01-01 00:00:59 and 1000000 microseconds",
-            whole_parts([1970, 1, 1, 0, 0, 59, 1_000_000]),
+            integer_parts([1970, 1, 1, 0, 0, 59, 1_000_000]),
         ),
         (
             "1970-01-01 and 4294968 microseconds",
-            whole_parts([1970, 1, 1, 0, 0, 0, 4_294_968]),
+            integer_parts([1970, 1, 1, 0, 0, 0, 4_294_968]),
         ),
         ("year 2300.0", with_year(Num::Fraction(2300.0))),
         ("year 2262.9", with_year(Num::Fraction(2262.9))),
@@ -141,7 +141,7 @@ fn moments() -> Choices<Moment> {
         "moment",
         constants
             .into_iter()
-            .map(|(label, parts)| (label, Moment::Constants(whole_parts(parts))))
+            .map(|(label, parts)| (label, Moment::Constants(integer_parts(parts))))
             .chain(
                 forms
                     .into_iter()
@@ -186,13 +186,13 @@ fn places_of() -> Choices<Place> {
 /// The call that makes the datetime.
 fn made_moment(point: &Point) -> Value {
     let part = |value: Num| match value {
-        Num::Whole(number) => whole(number),
+        Num::Integer(number) => integer_literal(number),
         Num::Fraction(number) => fraction(number),
     };
     let (year, rest) = match point.moment.expect("a moment") {
         Moment::Constants(parts) => (part(parts[0]), parts),
-        Moment::YearFromAColumn => (column("y"), whole_parts([0, 1, 1, 0, 0, 0, 0])),
-        Moment::YearFromATextColumn => (column("t"), whole_parts([0, 1, 1, 0, 0, 0, 0])),
+        Moment::YearFromAColumn => (column("y"), integer_parts([0, 1, 1, 0, 0, 0, 0])),
+        Moment::YearFromATextColumn => (column("t"), integer_parts([0, 1, 1, 0, 0, 0, 0])),
     };
     let mut arguments = json!({
         "year": year,
@@ -318,7 +318,7 @@ fn a_datetime_literal_is_refused_before_polars_converts_it_where_nanoseconds_can
 
 fn polars_part(part: Num) -> polars::prelude::Expr {
     match part {
-        Num::Whole(number) => lit(number),
+        Num::Integer(number) => lit(number),
         Num::Fraction(number) => lit(number),
     }
 }
@@ -400,7 +400,7 @@ fn nanosecond_range(parts: Parts) -> RangeRequest {
     let literal = |value: Num| {
         Box::new(TemporalConstant::Literal {
             value: match value {
-                Num::Whole(number) => LiteralValue::Integer(number),
+                Num::Integer(number) => LiteralValue::Integer(number),
                 Num::Fraction(number) => LiteralValue::float(number).expect("a finite number"),
             },
             dtype: None,
@@ -486,19 +486,19 @@ fn the_datetimes_the_range_question_refuses_in_nanoseconds_are_those_polars_pani
                     let (label, parts): (String, Parts) = match step % 4 {
                         0 => (
                             format!("lower edge by {step} microseconds"),
-                            whole_parts([1677, 9, 21, 0, 12, 43, 145_200 + step / 4 * 5]),
+                            integer_parts([1677, 9, 21, 0, 12, 43, 145_200 + step / 4 * 5]),
                         ),
                         1 => (
                             format!("upper edge by {step} microseconds"),
-                            whole_parts([2262, 4, 11, 23, 47, 16, 854_750 + step / 4 * 5]),
+                            integer_parts([2262, 4, 11, 23, 47, 16, 854_750 + step / 4 * 5]),
                         ),
                         2 => (
                             format!("lower edge by {step} seconds"),
-                            whole_parts([1677, 9, 21, 0, 12, 40 + step / 4, 145_224]),
+                            integer_parts([1677, 9, 21, 0, 12, 40 + step / 4, 145_224]),
                         ),
                         _ => (
                             format!("upper edge by {step} seconds"),
-                            whole_parts([2262, 4, 11, 23, 47, 13 + step / 4, 854_776]),
+                            integer_parts([2262, 4, 11, 23, 47, 13 + step / 4, 854_776]),
                         ),
                     };
                     (label, parts)

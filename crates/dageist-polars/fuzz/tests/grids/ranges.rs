@@ -13,7 +13,7 @@ use dageist_fuzz::grid::{
 use dageist_polars::polars_types::from_polars_scalar;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
-    call, chain, column as field, column_then as field_then, document, many, step, whole,
+    call, chain, column as field, column_then as field_then, document, integer_literal, many, step,
 };
 use dageist_polars_fuzz::parity;
 use dageist_polars_fuzz::{fixture_engine, with_engine};
@@ -474,7 +474,7 @@ fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
     let arguments: Vec<(&str, Value)> = parts_of(text)
         .into_iter()
         .filter(|(name, _)| only.contains(name))
-        .map(|(name, number)| (name, whole(number)))
+        .map(|(name, number)| (name, integer_literal(number)))
         .collect();
     start_of(id, arguments)
 }
@@ -593,110 +593,128 @@ fn counts_typed_in() -> Vec<Typed> {
         ran(
             "int_range 0 to 10 by 2",
             int_range(vec![
-                ("start", whole(0)),
-                ("end", whole(10)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(10)),
                 ("step", json!({ "integer": 2 })),
             ]),
         ),
         ran(
             "int_range down by 3",
             int_range(vec![
-                ("start", whole(10)),
-                ("end", whole(0)),
+                ("start", integer_literal(10)),
+                ("end", integer_literal(0)),
                 ("step", json!({ "integer": -3 })),
             ]),
         ),
         ran(
             "int_range up that is empty",
-            int_range(vec![("start", whole(10)), ("end", whole(0))]),
+            int_range(vec![
+                ("start", integer_literal(10)),
+                ("end", integer_literal(0)),
+            ]),
         ),
         ran(
             "int_range down that is empty",
             int_range(vec![
-                ("start", whole(0)),
-                ("end", whole(10)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(10)),
                 ("step", json!({ "integer": -1 })),
             ]),
         ),
         ran(
             "int_range from a place to itself",
-            int_range(vec![("start", whole(5)), ("end", whole(5))]),
+            int_range(vec![
+                ("start", integer_literal(5)),
+                ("end", integer_literal(5)),
+            ]),
         ),
         ran(
             "int_range given only the end",
-            int_range(vec![("start", whole(5))]),
+            int_range(vec![("start", integer_literal(5))]),
         ),
         ran("int_range given nothing", int_range(vec![])),
         ran(
             "int_range of a step past the end",
             int_range(vec![
-                ("start", whole(0)),
-                ("end", whole(3)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(3)),
                 ("step", json!({ "integer": 100 })),
             ]),
         ),
         ran(
             "int_range as an unsigned byte",
             int_range(vec![
-                ("start", whole(0)),
-                ("end", whole(255)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(255)),
                 ("dtype", json!({ "dtype": "UInt8" })),
             ]),
         ),
         ran(
             "int_range as a signed byte",
             int_range(vec![
-                ("start", whole(-128)),
-                ("end", whole(127)),
+                ("start", integer_literal(-128)),
+                ("end", integer_literal(127)),
                 ("dtype", json!({ "dtype": "Int8" })),
             ]),
         ),
         ran(
             "int_range of 128 bits",
             int_range(vec![
-                ("start", whole(0)),
-                ("end", whole(3)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(3)),
                 ("dtype", json!({ "dtype": "Int128" })),
             ]),
         ),
         ran(
             "int_range of a million",
-            int_range(vec![("start", whole(0)), ("end", whole(1_000_000))]),
+            int_range(vec![
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1_000_000)),
+            ]),
         ),
         ran(
             "int_range at the largest end",
             int_range(vec![
-                ("start", whole(i64::MAX - 3)),
-                ("end", whole(i64::MAX)),
+                ("start", integer_literal(i64::MAX - 3)),
+                ("end", integer_literal(i64::MAX)),
             ]),
         ),
         ran(
             "int_range from the smallest",
             int_range(vec![
-                ("start", whole(i64::MIN)),
-                ("end", whole(i64::MIN + 3)),
+                ("start", integer_literal(i64::MIN)),
+                ("end", integer_literal(i64::MIN + 3)),
             ]),
         ),
         counted_by_hand(
             "int_range too long to run",
-            int_range(vec![("start", whole(0)), ("end", whole(4_000_000_000))]),
+            int_range(vec![
+                ("start", integer_literal(0)),
+                ("end", integer_literal(4_000_000_000)),
+            ]),
             4_000_000_000,
         ),
         counted_by_hand(
             "int_range of the most values Polars holds",
-            int_range(vec![("start", whole(0)), ("end", whole(4_294_967_295))]),
+            int_range(vec![
+                ("start", integer_literal(0)),
+                ("end", integer_literal(4_294_967_295)),
+            ]),
             4_294_967_295,
         ),
         counted_by_hand(
             "repeat of the most values Polars holds",
-            repeat(vec![("value", whole(1)), ("n", whole(4_294_967_295))]),
+            repeat(vec![
+                ("value", integer_literal(1)),
+                ("n", integer_literal(4_294_967_295)),
+            ]),
             4_294_967_295,
         ),
         counted_by_hand(
             "int_range over the whole of an i64",
             int_range(vec![
-                ("start", whole(i64::MIN)),
-                ("end", whole(i64::MAX)),
+                ("start", integer_literal(i64::MIN)),
+                ("end", integer_literal(i64::MAX)),
                 ("step", json!({ "integer": i64::MAX })),
             ]),
             3,
@@ -1031,68 +1049,68 @@ fn counts_typed_in() -> Vec<Typed> {
         ran(
             "linear_space of five",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
-                ("num_samples", whole(5)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
+                ("num_samples", integer_literal(5)),
             ]),
         ),
         ran(
             "linear_space of none",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(10)),
-                ("num_samples", whole(0)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(10)),
+                ("num_samples", integer_literal(0)),
             ]),
         ),
         ran(
             "linear_space of one",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(10)),
-                ("num_samples", whole(1)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(10)),
+                ("num_samples", integer_literal(1)),
             ]),
         ),
         ran(
             "linear_space of one closed none",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(10)),
-                ("num_samples", whole(1)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(10)),
+                ("num_samples", integer_literal(1)),
                 ("closed", choice("none")),
             ]),
         ),
         ran(
             "linear_space of two closed left",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(10)),
-                ("num_samples", whole(2)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(10)),
+                ("num_samples", integer_literal(2)),
                 ("closed", choice("left")),
             ]),
         ),
         ran(
             "linear_space of three closed right",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(10)),
-                ("num_samples", whole(3)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(10)),
+                ("num_samples", integer_literal(3)),
                 ("closed", choice("right")),
             ]),
         ),
         ran(
             "linear_space down",
             linear_space(vec![
-                ("start", whole(10)),
-                ("end", whole(0)),
-                ("num_samples", whole(3)),
+                ("start", integer_literal(10)),
+                ("end", integer_literal(0)),
+                ("num_samples", integer_literal(3)),
             ]),
         ),
         ran(
             "linear_space of a point",
             linear_space(vec![
-                ("start", whole(5)),
-                ("end", whole(5)),
-                ("num_samples", whole(3)),
+                ("start", integer_literal(5)),
+                ("end", integer_literal(5)),
+                ("num_samples", integer_literal(3)),
             ]),
         ),
         ran(
@@ -1100,7 +1118,7 @@ fn counts_typed_in() -> Vec<Typed> {
             linear_space(vec![
                 ("start", date("2024-01-01")),
                 ("end", date("2024-01-10")),
-                ("num_samples", whole(4)),
+                ("num_samples", integer_literal(4)),
             ]),
         ),
         ran(
@@ -1108,25 +1126,31 @@ fn counts_typed_in() -> Vec<Typed> {
             linear_space(vec![
                 ("start", moment("2024-01-01 00:00:00")),
                 ("end", moment("2024-01-10 00:00:00")),
-                ("num_samples", whole(4)),
+                ("num_samples", integer_literal(4)),
             ]),
         ),
         ran(
             "linear_space of a thousand",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
-                ("num_samples", whole(1000)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
+                ("num_samples", integer_literal(1000)),
             ]),
         ),
         // repeat
         ran(
             "repeat three times",
-            repeat(vec![("value", whole(1)), ("n", whole(3))]),
+            repeat(vec![
+                ("value", integer_literal(1)),
+                ("n", integer_literal(3)),
+            ]),
         ),
         ran(
             "repeat none",
-            repeat(vec![("value", whole(1)), ("n", whole(0))]),
+            repeat(vec![
+                ("value", integer_literal(1)),
+                ("n", integer_literal(0)),
+            ]),
         ),
         ran(
             "repeat text",
@@ -1138,7 +1162,7 @@ fn counts_typed_in() -> Vec<Typed> {
                         vec![],
                     ),
                 ),
-                ("n", whole(4)),
+                ("n", integer_literal(4)),
             ]),
         ),
         ran(
@@ -1151,24 +1175,30 @@ fn counts_typed_in() -> Vec<Typed> {
                         vec![],
                     ),
                 ),
-                ("n", whole(2)),
+                ("n", integer_literal(2)),
             ]),
         ),
         ran(
             "repeat as another dtype",
             repeat(vec![
-                ("value", whole(1)),
-                ("n", whole(4)),
+                ("value", integer_literal(1)),
+                ("n", integer_literal(4)),
                 ("dtype", json!({ "dtype": "Float32" })),
             ]),
         ),
         ran(
             "repeat a date",
-            repeat(vec![("value", date("2024-01-01")), ("n", whole(2))]),
+            repeat(vec![
+                ("value", date("2024-01-01")),
+                ("n", integer_literal(2)),
+            ]),
         ),
         ran(
             "repeat a hundred thousand",
-            repeat(vec![("value", whole(1)), ("n", whole(100_000))]),
+            repeat(vec![
+                ("value", integer_literal(1)),
+                ("n", integer_literal(100_000)),
+            ]),
         ),
     ];
     all.sort_by_key(|case| case.name);
@@ -1185,48 +1215,48 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
         (
             "a step of nothing",
             int_range(vec![
-                ("start", whole(0)),
-                ("end", whole(3)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(3)),
                 ("step", json!({ "integer": 0 })),
             ]),
         ),
         (
             "an unsigned byte below nothing",
             int_range(vec![
-                ("start", whole(-1)),
-                ("end", whole(3)),
+                ("start", integer_literal(-1)),
+                ("end", integer_literal(3)),
                 ("dtype", json!({ "dtype": "UInt8" })),
             ]),
         ),
         (
             "an unsigned byte past 255",
             int_range(vec![
-                ("start", whole(0)),
-                ("end", whole(256)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(256)),
                 ("dtype", json!({ "dtype": "UInt8" })),
             ]),
         ),
         (
             "a signed byte past 127",
             int_range(vec![
-                ("start", whole(0)),
-                ("end", whole(128)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(128)),
                 ("dtype", json!({ "dtype": "Int8" })),
             ]),
         ),
         (
             "a start past the dtype of an empty range",
             int_range(vec![
-                ("start", whole(300)),
-                ("end", whole(300)),
+                ("start", integer_literal(300)),
+                ("end", integer_literal(300)),
                 ("dtype", json!({ "dtype": "UInt8" })),
             ]),
         ),
         (
             "a dtype that is no whole number",
             int_range(vec![
-                ("start", whole(0)),
-                ("end", whole(3)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(3)),
                 ("dtype", json!({ "dtype": "Float64" })),
             ]),
         ),
@@ -1234,7 +1264,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             "a null start",
             int_range(vec![
                 ("start", lit(json!({ "value": { "flag": null } }))),
-                ("end", whole(3)),
+                ("end", integer_literal(3)),
             ]),
         ),
         (
@@ -1291,7 +1321,10 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
         ),
         (
             "a start that is a number",
-            date_range(vec![("start", whole(0)), ("end", whole(5))]),
+            date_range(vec![
+                ("start", integer_literal(0)),
+                ("end", integer_literal(5)),
+            ]),
         ),
         (
             "a start that is text",
@@ -1358,7 +1391,10 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
         ),
         (
             "a start that is a number",
-            datetime_range(vec![("start", whole(0)), ("end", whole(5))]),
+            datetime_range(vec![
+                ("start", integer_literal(0)),
+                ("end", integer_literal(5)),
+            ]),
         ),
         (
             "a day of a time",
@@ -1400,16 +1436,16 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
         (
             "samples below nothing",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
-                ("num_samples", whole(-1)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
+                ("num_samples", integer_literal(-1)),
             ]),
         ),
         (
             "a null count of samples",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
                 ("num_samples", lit(json!({ "value": { "flag": null } }))),
             ]),
         ),
@@ -1418,7 +1454,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             linear_space(vec![
                 ("start", lit(json!({ "value": { "string": "a" } }))),
                 ("end", lit(json!({ "value": { "string": "b" } }))),
-                ("num_samples", whole(3)),
+                ("num_samples", integer_literal(3)),
             ]),
         ),
         (
@@ -1426,24 +1462,27 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             linear_space(vec![
                 ("start", date("2024-01-01")),
                 ("end", moment("2024-01-10 00:00:00")),
-                ("num_samples", whole(4)),
+                ("num_samples", integer_literal(4)),
             ]),
         ),
         (
             "repeats below nothing",
-            repeat(vec![("value", whole(1)), ("n", whole(-1))]),
+            repeat(vec![
+                ("value", integer_literal(1)),
+                ("n", integer_literal(-1)),
+            ]),
         ),
         (
             "a null count of repeats",
             repeat(vec![
-                ("value", whole(1)),
+                ("value", integer_literal(1)),
                 ("n", lit(json!({ "value": { "flag": null } }))),
             ]),
         ),
         (
             "a count of repeats that is text",
             repeat(vec![
-                ("value", whole(1)),
+                ("value", integer_literal(1)),
                 ("n", lit(json!({ "value": { "string": "2" } }))),
             ]),
         ),
@@ -1482,7 +1521,7 @@ fn ranges() -> Vec<Range> {
         Range {
             id: "polars.int_range",
             parameters: vec![("start", "a"), ("end", "a")],
-            typed: vec![("start", whole(0)), ("end", whole(4))],
+            typed: vec![("start", integer_literal(0)), ("end", integer_literal(4))],
         },
         Range {
             id: "polars.date_range",
@@ -1510,15 +1549,15 @@ fn ranges() -> Vec<Range> {
             id: "polars.linear_space",
             parameters: vec![("start", "x"), ("end", "x"), ("num_samples", "n")],
             typed: vec![
-                ("start", whole(0)),
-                ("end", whole(10)),
-                ("num_samples", whole(4)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(10)),
+                ("num_samples", integer_literal(4)),
             ],
         },
         Range {
             id: "polars.repeat",
             parameters: vec![("value", "a"), ("n", "n")],
-            typed: vec![("value", whole(1)), ("n", whole(4))],
+            typed: vec![("value", integer_literal(1)), ("n", integer_literal(4))],
         },
     ]
 }
@@ -1528,7 +1567,7 @@ fn on_column(column: &str, links: Vec<Value>) -> Value {
 }
 
 fn head(count: i64) -> Value {
-    call("Expr.head", json!({ "n": whole(count) }))
+    call("Expr.head", json!({ "n": integer_literal(count) }))
 }
 
 /// The forms an argument takes: one value, the one value that `head` took of one value, a count
@@ -1570,7 +1609,7 @@ fn places() -> Choices<RangePlace> {
                     call("Expr.first", json!({})),
                     call(
                         "Expr.shift",
-                        json!({ "n": whole(1), "fill_value": start.clone() }),
+                        json!({ "n": integer_literal(1), "fill_value": start.clone() }),
                     ),
                 ],
             )])
@@ -1737,52 +1776,66 @@ fn a_range_is_not_sliced_by_a_negative_length_as_polars_refuses_it() {
     let ranges = [
         (
             "int_range",
-            int_range(vec![("start", whole(0)), ("end", whole(10))]),
+            int_range(vec![
+                ("start", integer_literal(0)),
+                ("end", integer_literal(10)),
+            ]),
         ),
         (
             "repeat",
-            repeat(vec![("value", whole(7)), ("n", whole(10))]),
+            repeat(vec![
+                ("value", integer_literal(7)),
+                ("n", integer_literal(10)),
+            ]),
         ),
         (
             "linear_space",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
-                ("num_samples", whole(10)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
+                ("num_samples", integer_literal(10)),
             ]),
         ),
     ];
     let cuts = [
-        ("head", call("Expr.head", json!({ "n": whole(-2) })), false),
-        ("tail", call("Expr.tail", json!({ "n": whole(-2) })), false),
+        (
+            "head",
+            call("Expr.head", json!({ "n": integer_literal(-2) })),
+            false,
+        ),
+        (
+            "tail",
+            call("Expr.tail", json!({ "n": integer_literal(-2) })),
+            false,
+        ),
         (
             "limit",
-            call("Expr.limit", json!({ "n": whole(-2) })),
+            call("Expr.limit", json!({ "n": integer_literal(-2) })),
             false,
         ),
         (
             "slice with a length",
             call(
                 "Expr.slice",
-                json!({ "offset": whole(2), "length": whole(-1) }),
+                json!({ "offset": integer_literal(2), "length": integer_literal(-1) }),
             ),
             false,
         ),
         (
             "head of some",
-            call("Expr.head", json!({ "n": whole(2) })),
+            call("Expr.head", json!({ "n": integer_literal(2) })),
             true,
         ),
         (
             "slice from the end",
-            call("Expr.slice", json!({ "offset": whole(-2) })),
+            call("Expr.slice", json!({ "offset": integer_literal(-2) })),
             true,
         ),
         (
             "slice from the end and a length",
             call(
                 "Expr.slice",
-                json!({ "offset": whole(-2), "length": whole(3) }),
+                json!({ "offset": integer_literal(-2), "length": integer_literal(3) }),
             ),
             true,
         ),
@@ -1833,7 +1886,10 @@ fn chains_from_a_range() -> Vec<(&'static str, Value)> {
         ("cum_sum", call("Expr.cum_sum", json!({}))),
         ("reverse", call("Expr.reverse", json!({}))),
         ("sort", call("Expr.sort", json!({}))),
-        ("shift", call("Expr.shift", json!({ "n": whole(1) }))),
+        (
+            "shift",
+            call("Expr.shift", json!({ "n": integer_literal(1) })),
+        ),
         ("unique", call("Expr.unique", json!({}))),
         ("diff", call("Expr.diff", json!({}))),
         (
@@ -1848,23 +1904,29 @@ fn chains_from_a_range() -> Vec<(&'static str, Value)> {
 fn chains_a_cut_is_folded_into() -> Vec<(&'static str, Vec<Value>)> {
     let one = |id: &str, arguments: Value| vec![call(id, arguments)];
     vec![
-        ("head", one("Expr.head", json!({ "n": whole(5) }))),
-        ("slice", one("Expr.slice", json!({ "offset": whole(1) }))),
+        ("head", one("Expr.head", json!({ "n": integer_literal(5) }))),
+        (
+            "slice",
+            one("Expr.slice", json!({ "offset": integer_literal(1) })),
+        ),
         ("abs", one("Expr.abs", json!({}))),
         ("neg", one("Expr.neg", json!({}))),
-        ("add", one("Expr.add", json!({ "other": whole(1) }))),
+        (
+            "add",
+            one("Expr.add", json!({ "other": integer_literal(1) })),
+        ),
         ("sqrt", one("Expr.sqrt", json!({}))),
         ("is_null", one("Expr.is_null", json!({}))),
         ("is_not_null", one("Expr.is_not_null", json!({}))),
         (
             "fill_null",
-            one("Expr.fill_null", json!({ "value": whole(0) })),
+            one("Expr.fill_null", json!({ "value": integer_literal(0) })),
         ),
         (
             "is_in",
             one(
                 "Expr.is_in",
-                json!({ "other": int_range(vec![("start", whole(0)), ("end", whole(3))]) }),
+                json!({ "other": int_range(vec![("start", integer_literal(0)), ("end", integer_literal(3))]) }),
             ),
         ),
         (
@@ -1876,14 +1938,23 @@ fn chains_a_cut_is_folded_into() -> Vec<(&'static str, Vec<Value>)> {
 
 fn below_nothing_cuts() -> Vec<(&'static str, Value)> {
     vec![
-        ("head", call("Expr.head", json!({ "n": whole(-2) }))),
-        ("tail", call("Expr.tail", json!({ "n": whole(-2) }))),
-        ("limit", call("Expr.limit", json!({ "n": whole(-2) }))),
+        (
+            "head",
+            call("Expr.head", json!({ "n": integer_literal(-2) })),
+        ),
+        (
+            "tail",
+            call("Expr.tail", json!({ "n": integer_literal(-2) })),
+        ),
+        (
+            "limit",
+            call("Expr.limit", json!({ "n": integer_literal(-2) })),
+        ),
         (
             "slice with a length",
             call(
                 "Expr.slice",
-                json!({ "offset": whole(2), "length": whole(-1) }),
+                json!({ "offset": integer_literal(2), "length": integer_literal(-1) }),
             ),
         ),
     ]
@@ -1893,18 +1964,24 @@ fn ranges_to_cut() -> Vec<(&'static str, Value)> {
     vec![
         (
             "int_range",
-            int_range(vec![("start", whole(0)), ("end", whole(10))]),
+            int_range(vec![
+                ("start", integer_literal(0)),
+                ("end", integer_literal(10)),
+            ]),
         ),
         (
             "repeat",
-            repeat(vec![("value", whole(7)), ("n", whole(10))]),
+            repeat(vec![
+                ("value", integer_literal(7)),
+                ("n", integer_literal(10)),
+            ]),
         ),
         (
             "linear_space",
             linear_space(vec![
-                ("start", whole(0)),
-                ("end", whole(1)),
-                ("num_samples", whole(10)),
+                ("start", integer_literal(0)),
+                ("end", integer_literal(1)),
+                ("num_samples", integer_literal(10)),
             ]),
         ),
     ]
@@ -1942,8 +2019,8 @@ fn a_range_is_not_sliced_by_a_negative_length_after_any_expression_the_engine_of
     let filter = call(
         "Expr.filter",
         json!({ "predicates": many(vec![on_start(
-            &int_range(vec![("start", whole(0)), ("end", whole(10))]),
-            vec![call("Expr.gt", json!({ "other": whole(3) }))],
+            &int_range(vec![("start", integer_literal(0)), ("end", integer_literal(10))]),
+            vec![call("Expr.gt", json!({ "other": integer_literal(3) }))],
         )]) }),
     );
     let mut firsts = chains_from_a_range();
@@ -1982,8 +2059,18 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
     // negative length is refused whether the value has a column in it or not: of an expression that
     // meets a range as an operand, a branch, a predicate or a fill, of a literal that is no range,
     // and of a column that meets a range.
-    let ten = || int_range(vec![("start", whole(0)), ("end", whole(10))]);
-    let four = || int_range(vec![("start", whole(0)), ("end", whole(4))]);
+    let ten = || {
+        int_range(vec![
+            ("start", integer_literal(0)),
+            ("end", integer_literal(10)),
+        ])
+    };
+    let four = || {
+        int_range(vec![
+            ("start", integer_literal(0)),
+            ("end", integer_literal(4)),
+        ])
+    };
     let on = |start: Value, links: Vec<Value>| chain(start, links);
     let input = |name: &str| json!({ "input": name });
     let literal = |number: i64| call("polars.lit", json!({ "value": { "integer": number } }));
@@ -2009,13 +2096,19 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
     };
     let cuts = || {
         vec![
-            ("head", call("Expr.head", json!({ "n": whole(-2) }))),
-            ("tail", call("Expr.tail", json!({ "n": whole(-2) }))),
+            (
+                "head",
+                call("Expr.head", json!({ "n": integer_literal(-2) })),
+            ),
+            (
+                "tail",
+                call("Expr.tail", json!({ "n": integer_literal(-2) })),
+            ),
             (
                 "slice with a length",
                 call(
                     "Expr.slice",
-                    json!({ "offset": whole(2), "length": whole(-1) }),
+                    json!({ "offset": integer_literal(2), "length": integer_literal(-1) }),
                 ),
             ),
         ]
@@ -2038,9 +2131,9 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             "a condition on a range, accumulated",
             then(
                 &when(
-                    on_start(&ten(), vec![with("Expr.gt", "other", whole(3))]),
-                    whole(1),
-                    whole(0),
+                    on_start(&ten(), vec![with("Expr.gt", "other", integer_literal(3))]),
+                    integer_literal(1),
+                    integer_literal(0),
                 ),
                 vec![cum()],
             ),
@@ -2074,7 +2167,10 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
                     with(
                         "Expr.mul",
                         "other",
-                        repeat(vec![("value", whole(1)), ("n", whole(5))]),
+                        repeat(vec![
+                            ("value", integer_literal(1)),
+                            ("n", integer_literal(5)),
+                        ]),
                     ),
                     call("Expr.sort", json!({})),
                 ],
@@ -2107,7 +2203,10 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
         ),
         (
             "a number and one",
-            on(literal(5), vec![with("Expr.add", "other", whole(1))]),
+            on(
+                literal(5),
+                vec![with("Expr.add", "other", integer_literal(1))],
+            ),
         ),
     ];
     Grid::<(Value, Value)>::new("range-literal-expression-cuts")
@@ -2127,14 +2226,14 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
         .assert_agree(&[], 42);
 
     // Each has a column that is sliced, which Polars refuses as it refuses a value of literals.
-    let head = || call("Expr.head", json!({ "n": whole(-2) }));
+    let head = || call("Expr.head", json!({ "n": integer_literal(-2) }));
     let controls: Vec<(&str, Value)> = vec![
         (
             "a column of some values and a range, accumulated",
             on_column(
                 "a",
                 vec![
-                    call("Expr.head", json!({ "n": whole(4) })),
+                    call("Expr.head", json!({ "n": integer_literal(4) })),
                     with("Expr.add", "other", four()),
                     cum(),
                     head(),
@@ -2152,7 +2251,10 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             "a condition on some values over a range, accumulated",
             then(
                 &when(
-                    on_column("f", vec![call("Expr.head", json!({ "n": whole(4) }))]),
+                    on_column(
+                        "f",
+                        vec![call("Expr.head", json!({ "n": integer_literal(4) }))],
+                    ),
                     four(),
                     four(),
                 ),
@@ -2177,7 +2279,10 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
                     vec![with(
                         "Expr.add",
                         "other",
-                        on_column("a", vec![call("Expr.head", json!({ "n": whole(4) }))]),
+                        on_column(
+                            "a",
+                            vec![call("Expr.head", json!({ "n": integer_literal(4) }))],
+                        ),
                     )],
                 ),
                 vec![cut],

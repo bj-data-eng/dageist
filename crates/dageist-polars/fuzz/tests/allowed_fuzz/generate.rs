@@ -1876,7 +1876,7 @@ impl Gen<'_> {
             Representative::Int64,
         ]
         .contains(&class);
-        let whole = if back && signed && self.draw.chance(35) {
+        let integer = if back && signed && self.draw.chance(35) {
             -1
         } else {
             1
@@ -1884,7 +1884,7 @@ impl Gen<'_> {
         let literal = match dtype_value(class) {
             Some(dtype) => call(
                 "polars.lit",
-                vec![("value", Value::Integer(whole)), ("dtype", dtype)],
+                vec![("value", Value::Integer(integer)), ("dtype", dtype)],
             ),
             None => call("polars.lit", vec![("value", Value::Flag(Some(true)))]),
         };

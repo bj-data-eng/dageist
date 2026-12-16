@@ -13,7 +13,7 @@ use crate::allowed::Representative;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scalar {
     /// An integer, Python's `int`.
-    Whole,
+    Integer,
     /// A float, Python's `float`.
     Fraction,
     /// `True` or `False`, Python's `bool`, which Python tells from an `int` first.
@@ -46,7 +46,7 @@ pub fn bare_scalar(expression: &Expression) -> Option<Scalar> {
         return None;
     }
     match literal.argument("value")? {
-        Value::Integer(_) => Some(Scalar::Whole),
+        Value::Integer(_) => Some(Scalar::Integer),
         Value::Float(_) => Some(Scalar::Fraction),
         Value::Flag(Some(_)) => Some(Scalar::Flag),
         _ => None,
@@ -82,7 +82,7 @@ pub const fn fills(class: Representative, scalar: Option<Scalar>, supertype: boo
                 | R::Float64
                 | R::Decimal
         ),
-        Scalar::Whole => matches!(class, R::Int64),
+        Scalar::Integer => matches!(class, R::Int64),
         Scalar::Fraction => matches!(class, R::Float64),
     }
 }
@@ -101,7 +101,7 @@ impl Scalar {
     #[must_use]
     pub const fn python_type(self) -> &'static str {
         match self {
-            Self::Whole => "int",
+            Self::Integer => "int",
             Self::Fraction => "float",
             Self::Flag => "bool",
         }

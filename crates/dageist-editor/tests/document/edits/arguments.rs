@@ -7,7 +7,7 @@ use dageist_engine_contract::{BuildError, Expression, Segment, TimeZonePolicy, V
 use serde_json::{Value as Json, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused, step_at};
-use crate::support::{call, chain, field, field_then, many, named, step, whole};
+use crate::support::{call, chain, field, field_then, integer_literal, many, named, step};
 
 fn flag(value: bool) -> Json {
     json!({ "flag": value })
@@ -860,7 +860,7 @@ fn a_test_added_to_a_filter_is_an_equality_with_no_part_picked() {
     };
     let existing = chain(
         crate::support::col_call("a"),
-        vec![call("Expr.gt", json!({ "other": whole(3) }))],
+        vec![call("Expr.gt", json!({ "other": integer_literal(3) }))],
     );
     let document = read(vec![filter(vec![existing.clone()])]);
     let edited = document
@@ -1063,7 +1063,7 @@ fn shifted(n: Json) -> Json {
 
 #[test]
 fn the_argument_of_a_method_inside_an_expression_is_set_through_the_expression() {
-    let document = read(vec![shifted(whole(1))]);
+    let document = read(vec![shifted(integer_literal(1))]);
     let n = inside(
         0,
         "shifting",
@@ -1080,7 +1080,7 @@ fn the_argument_of_a_method_inside_an_expression_is_set_through_the_expression()
             Value::Expression(literal_expression(&Literal::Integer(2)).expect("a literal")),
         )
         .expect("set");
-    assert_steps(&edited, vec![shifted(whole(2))]);
+    assert_steps(&edited, vec![shifted(integer_literal(2))]);
     let input = document
         .set_argument(&n, Value::Expression(Expression::input("holidays")))
         .expect("set");
@@ -1101,7 +1101,7 @@ fn the_argument_of_a_method_inside_an_expression_is_set_through_the_expression()
 
 #[test]
 fn a_float_literal_is_an_expression_of_a_float() {
-    let edited = read(vec![shifted(whole(1))])
+    let edited = read(vec![shifted(integer_literal(1))])
         .set_argument(
             &inside(
                 0,
@@ -1180,7 +1180,7 @@ fn gather(indices: Json) -> Json {
 
 #[test]
 fn an_integer_list_literal_is_held_as_the_list_by_a_parameter_that_takes_one() {
-    let document = read(vec![gather(whole(0))]);
+    let document = read(vec![gather(integer_literal(0))]);
     let list = |items: Vec<Literal>| {
         Value::Expression(literal_expression(&Literal::List(items)).expect("a list"))
     };

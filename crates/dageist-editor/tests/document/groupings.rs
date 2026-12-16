@@ -164,7 +164,7 @@ fn walk_of(then: Vec<Value>) -> dageist_editor::document::Walk {
 
 #[test]
 fn a_numeric_literal_stands_alone_in_a_having_and_must_be_a_boolean_beside_another() {
-    let number = || crate::support::whole(1);
+    let number = || crate::support::integer_literal(1);
     let having = |predicates: Vec<Value>| {
         finish(
             "LazyGroupBy.having",
@@ -195,7 +195,7 @@ fn the_refusal_of_an_integer_literal_in_a_having_says_how_many_predicates_stand_
             json!({ "predicates": many(predicates) }),
         )
     };
-    let integer = || crate::support::whole(1);
+    let integer = || crate::support::integer_literal(1);
     let clause = |predicates: Vec<Value>| {
         let walk = walk_of(vec![having(predicates), len()]);
         let refusal = walk

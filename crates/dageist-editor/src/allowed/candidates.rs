@@ -174,7 +174,7 @@ pub fn fit(
         let own_list = matches!(candidate, Candidate::Literal(Literal::List(items))
             if !items.is_empty() && items.iter().all(|item| matches!(item, Literal::Integer(_))))
             && argument.entry.parameters().iter().any(|known| {
-                known.name() == argument.parameter && known.takes_a_list_of_whole_numbers()
+                known.name() == argument.parameter && known.takes_a_list_of_integers()
             });
         let asked = if own_list {
             Representative::Int64
@@ -195,7 +195,8 @@ pub fn fit(
             }));
         };
         let counts = loose.is_some_and(|number| {
-            number.is_whole() && !is_refused_as_a_count(argument.entry, argument.parameter, number)
+            number.is_integer()
+                && !is_refused_as_a_count(argument.entry, argument.parameter, number)
         }) && is_count(argument.entry, argument.parameter);
         verdict = Some(Verdict::Allowed(
             if loose.is_none() || adapted.is_some() || counts {

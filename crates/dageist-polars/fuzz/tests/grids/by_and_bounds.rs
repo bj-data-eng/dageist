@@ -553,7 +553,7 @@ fn untyped_grid() -> Verdicts<Outcome> {
             "the sign and class of a whole number, and the sign, fraction and zero of a float",
             |_, written| match written {
                 Written::Integer(number) => {
-                    format!("{:?}", literals::kind_of_whole_number(*number))
+                    format!("{:?}", literals::sign_and_dtype_of_integer(*number))
                 }
                 Written::Float(number) => format!(
                     "float {} {} {}",

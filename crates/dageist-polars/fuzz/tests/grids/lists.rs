@@ -18,7 +18,8 @@ use dageist_engine_contract::{Inputs, Resolution, RunCause, Segment, StepId, Ste
 use dageist_fuzz::grid::{self, Choices, Grid, Judged, Known, Pattern, Scale};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
 use dageist_polars_fuzz::doc::{
-    self, call, chain, column as field, column_call as col_call, document, many, named, step, whole,
+    self, call, chain, column as field, column_call as col_call, document, integer_literal, many,
+    named, step,
 };
 use dageist_polars_fuzz::judge::{Case as WorkerCase, Connections, Depth};
 use dageist_polars_fuzz::literals::{self, Literal, Written};
@@ -520,8 +521,8 @@ impl Receiver {
         match self {
             Self::Column => Vec::new(),
             Self::OneValue => vec![call("Expr.first", json!({}))],
-            Self::Count => vec![call("Expr.head", json!({ "n": whole(2) }))],
-            Self::FirstRow => vec![call("Expr.head", json!({ "n": whole(1) }))],
+            Self::Count => vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
+            Self::FirstRow => vec![call("Expr.head", json!({ "n": integer_literal(1) }))],
         }
     }
 }
@@ -1954,7 +1955,7 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
         )),
         Given::Count => Some(chain(
             col_call(&source_of(need, held)?),
-            vec![call("Expr.head", json!({ "n": whole(2) }))],
+            vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         )),
         Given::Struct if need == Need::Places => Some(field(STRUCT)),
         Given::Struct => return Err("a struct is read as a place only".to_owned()),
@@ -1966,7 +1967,7 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
             };
             Some(chain(
                 call("polars.lit", json!({ "value": { "integer": 1 } })),
-                vec![call(operator, json!({ parameter: whole(1) }))],
+                vec![call(operator, json!({ parameter: integer_literal(1) }))],
             ))
         }
         Given::Calculation(_) => return Err("a calculation is read as a place only".to_owned()),
@@ -1977,7 +1978,7 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
         Given::Cast(_) => return Err("a cast is read as a place only".to_owned()),
         Given::Difference(left, right) if need == Need::Places => Some(chain(
             call("polars.lit", json!({ "value": { "integer": left } })),
-            vec![call("Expr.sub", json!({ "other": whole(right) }))],
+            vec![call("Expr.sub", json!({ "other": integer_literal(right) }))],
         )),
         Given::Difference(..) => return Err("a difference is read as a place only".to_owned()),
     })
@@ -2006,7 +2007,7 @@ fn case_of(point: &ValuePoint) -> Result<Case, String> {
             other.name().to_owned(),
             match need_of(other) {
                 Need::Number => doc::integer(1),
-                _ => whole(0),
+                _ => integer_literal(0),
             },
         );
     }
@@ -2618,7 +2619,7 @@ fn numbers_of_run() -> Choices<Option<Written>> {
         Scale::of_run(),
         "sign and smallest class of whole numbers that holds it",
         |label, value| match value {
-            Some(Written::Integer(number)) => Ok(literals::kind_of_whole_number(*number)),
+            Some(Written::Integer(number)) => Ok(literals::sign_and_dtype_of_integer(*number)),
             _ => Err(label.to_owned()),
         },
     )

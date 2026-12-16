@@ -452,9 +452,15 @@ fn extend_constant_adds_a_value_as_many_times_as_it_is_told() {
             None,
         ],
     );
-    let whole = selected(table(), extended("i", lit(7_i64), 3));
-    assert_eq!(whole.column("out").unwrap().dtype(), &DataType::Int64);
-    let found: Vec<Option<i64>> = whole.column("out").unwrap().i64().unwrap().iter().collect();
+    let integer = selected(table(), extended("i", lit(7_i64), 3));
+    assert_eq!(integer.column("out").unwrap().dtype(), &DataType::Int64);
+    let found: Vec<Option<i64>> = integer
+        .column("out")
+        .unwrap()
+        .i64()
+        .unwrap()
+        .iter()
+        .collect();
     assert_eq!(found, [1, 2, 3, 4, 5, 6, 7, 7, 7].map(Some).to_vec());
     let none = selected(table(), extended("i", lit(7_i64), 0));
     assert_eq!(none.height(), 6);

@@ -1,8 +1,8 @@
 //! Native reports for identical condition branches and the actual cast schema.
 
 use crate::support::{
-    RequestContext, call, document, engine_context, field, field_then, fixture_engine, many,
-    native_dtype, step, whole, working_rows,
+    RequestContext, call, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Report, Walk};
 use dageist_engine_contract::{Inputs, TimeZonePolicy};
@@ -100,7 +100,7 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
         "then": [
             call("When.then", json!({ "statement": one() })),
             call("Then.otherwise", json!({ "statement": one() })),
-            call("Expr.mod", json!({ "other": whole(1) })),
+            call("Expr.mod", json!({ "other": integer_literal(1) })),
             call("Expr.replace_strict", json!({
                 "old": field("a"), "new": field("f"), "default": field("f") })),
         ],

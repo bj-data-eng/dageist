@@ -8,7 +8,7 @@ use dageist_engine_contract::polars::DurationUse;
 use crate::catalog::{any_moment, check_duration};
 
 #[test]
-fn a_duration_string_is_whole_amounts_of_units_and_is_refused_in_the_words_polars_gives() {
+fn a_duration_string_is_integer_amounts_of_units_and_is_refused_in_the_words_polars_gives() {
     for using in [DurationUse::Offset, DurationUse::Cut, DurationUse::Round] {
         for text in ["1d", "1h", "30m", "1mo", "1w", "1y", "500ms", "+1d", "1q"] {
             assert_eq!(

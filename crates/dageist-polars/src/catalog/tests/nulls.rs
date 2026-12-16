@@ -15,7 +15,7 @@ fn run_on(frame: &DataFrame, id: &str, arguments: &Arguments) -> DataFrame {
     run(frame.clone().lazy().select([expr.alias("out")]))
 }
 
-fn whole(value: i64) -> Argument {
+fn integer_literal(value: i64) -> Argument {
     Argument::Integer(value)
 }
 
@@ -95,7 +95,7 @@ fn each_strategy_fills_the_nulls_as_its_name_says() {
 fn a_limit_stops_a_forward_or_backward_fill_after_that_many_nulls_in_a_row() {
     let frame = gaps();
     let limited = |id: &str, given: Arguments| integers(&run_on(&frame, id, &given), "out");
-    let one = Arguments::new().with("limit", whole(1));
+    let one = Arguments::new().with("limit", integer_literal(1));
     // The first of the two nulls after the 1 is filled, and the second is not.
     assert_eq!(
         limited("Expr.forward_fill", one.clone()),
@@ -105,7 +105,7 @@ fn a_limit_stops_a_forward_or_backward_fill_after_that_many_nulls_in_a_row() {
         limited("Expr.backward_fill", one.clone()),
         [Some(1), Some(1), None, Some(5), Some(5), None]
     );
-    let strategy_and_limit = fill("forward").with("limit", whole(1));
+    let strategy_and_limit = fill("forward").with("limit", integer_literal(1));
     assert_eq!(
         limited("Expr.fill_null", strategy_and_limit),
         [None, Some(1), Some(1), None, Some(5), Some(5)]
@@ -135,14 +135,14 @@ fn a_fill_takes_a_value_or_a_strategy_as_python_does_and_a_limit_only_for_forwar
     );
     // Python refuses a limit beside a value, and beside every strategy but the two it bounds.
     for given in [
-        value.with("limit", whole(1)),
-        fill("min").with("limit", whole(1)),
-        fill("mean").with("limit", whole(1)),
+        value.with("limit", integer_literal(1)),
+        fill("min").with("limit", integer_literal(1)),
+        fill("mean").with("limit", integer_literal(1)),
     ] {
         assert!(refused(given).contains("can only specify `limit`"));
     }
     for strategy in ["forward", "backward"] {
-        let given = fill(strategy).with("limit", whole(1));
+        let given = fill(strategy).with("limit", integer_literal(1));
         assert!(
             method("Expr.fill_null", col("x"), &given).is_ok(),
             "{strategy}"
@@ -154,7 +154,7 @@ fn a_fill_takes_a_value_or_a_strategy_as_python_does_and_a_limit_only_for_forwar
 fn a_limit_python_cannot_take_as_an_unsigned_32_bit_number_is_out_of_range() {
     for id in ["Expr.forward_fill", "Expr.backward_fill", "Expr.fill_null"] {
         for limit in [-1, 4_294_967_296] {
-            let mut given = Arguments::new().with("limit", whole(limit));
+            let mut given = Arguments::new().with("limit", integer_literal(limit));
             if id == "Expr.fill_null" {
                 given = given.with("strategy", choice("forward"));
             }
@@ -170,7 +170,7 @@ fn a_limit_python_cannot_take_as_an_unsigned_32_bit_number_is_out_of_range() {
                 "{id} {limit}"
             );
         }
-        let mut given = Arguments::new().with("limit", whole(4_294_967_295));
+        let mut given = Arguments::new().with("limit", integer_literal(4_294_967_295));
         if id == "Expr.fill_null" {
             given = given.with("strategy", choice("forward"));
         }

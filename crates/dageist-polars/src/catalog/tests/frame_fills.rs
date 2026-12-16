@@ -141,7 +141,7 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
         "LazyFrame.fill_null",
         &Arguments::new()
             .with("value", number(0))
-            .with_bare("value", [Some(Scalar::Whole)]),
+            .with_bare("value", [Some(Scalar::Integer)]),
     );
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(integers(&frame, "i"), [Some(1), Some(0), Some(3), Some(0)]);
@@ -163,7 +163,7 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
 fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset() {
     let given = Arguments::new()
         .with("value", number(0))
-        .with_bare("value", [Some(Scalar::Whole)])
+        .with_bare("value", [Some(Scalar::Integer)])
         .with("matches_supertype", flag(false));
     let frame = stepped("LazyFrame.fill_null", &given);
     assert_eq!(dtypes(&frame), every_dtype());
@@ -608,7 +608,7 @@ fn unique_gives_its_table_the_schema_it_was_given() {
 #[test]
 fn unique_refuses_a_key_that_is_a_number_or_a_boolean_written_bare() {
     for (key, scalar, python) in [
-        (lit(1), Scalar::Whole, "int"),
+        (lit(1), Scalar::Integer, "int"),
         (lit(1.5_f64), Scalar::Fraction, "float"),
         (lit(true), Scalar::Flag, "bool"),
     ] {

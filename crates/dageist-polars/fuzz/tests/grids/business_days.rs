@@ -27,7 +27,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Outcome, Pattern};
-use dageist_polars_fuzz::doc::{self, call, chain, column, flag, many, whole};
+use dageist_polars_fuzz::doc::{self, call, chain, column, flag, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists::{self, Listed};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -270,7 +270,7 @@ fn days() -> Choices<Days> {
 
 fn days_expression(days: &Days) -> Result<Value, String> {
     match days {
-        Days::Open(number) => Ok(whole(*number)),
+        Days::Open(number) => Ok(integer_literal(*number)),
         Days::Of(held, form) => {
             let (start, links) = given(held, *form, select(), "as the number of days")?;
             Ok(chain(start, links))
@@ -347,7 +347,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
         Which::Add => {
             let n = match &point.n {
                 Some(days) => days_expression(days)?,
-                None => whole(1),
+                None => integer_literal(1),
             };
             if let Some(Days::Of(held, _) | Days::TypedNull(held)) = &point.n {
                 labels.push(held.label.clone());
@@ -758,7 +758,7 @@ fn counted(name: &'static str) -> Choices<Vec<Value>> {
         .with("one value", vec![call("Expr.max", json!({}))])
         .with(
             "two values",
-            vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+            vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
         )
 }
 

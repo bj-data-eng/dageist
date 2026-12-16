@@ -30,7 +30,7 @@ fn literal(value: Value, dtype: Option<Dtype>) -> Expression {
 fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_bare_value() {
     assert_eq!(
         bare_scalar(&literal(Value::Integer(1), None)),
-        Some(Scalar::Whole)
+        Some(Scalar::Integer)
     );
     assert_eq!(
         bare_scalar(&literal(Value::Float(1.5), None)),
@@ -58,7 +58,7 @@ fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_bare_value()
             Value::Expression(literal(Value::Integer(1), None)),
         )],
     );
-    assert_eq!(scalar_of(&called), Some(Scalar::Whole));
+    assert_eq!(scalar_of(&called), Some(Scalar::Integer));
     let strategy = Call::from_parts(
         "LazyFrame.fill_null",
         vec![Given::new("strategy", Value::Choice("zero".to_owned()))],
@@ -96,7 +96,7 @@ fn a_bare_value_fills_the_columns_of_its_python_type_and_the_dtype_null() {
         classes.sort();
         classes
     };
-    for scalar in [Scalar::Whole, Scalar::Fraction] {
+    for scalar in [Scalar::Integer, Scalar::Fraction] {
         assert_eq!(
             sorted(filled_classes(scalar, true)),
             with(numbers.to_vec()),
@@ -104,7 +104,7 @@ fn a_bare_value_fills_the_columns_of_its_python_type_and_the_dtype_null() {
         );
     }
     assert_eq!(
-        sorted(filled_classes(Scalar::Whole, false)),
+        sorted(filled_classes(Scalar::Integer, false)),
         with(vec![R::Int64])
     );
     assert_eq!(

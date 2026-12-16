@@ -2,7 +2,7 @@
 
 use crate::support::{
     RequestContext, call, chain, col_call, document, engine_context, field, field_then,
-    fixture_engine, many, schema, step, whole,
+    fixture_engine, integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, OfferPlace};
@@ -113,7 +113,7 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
         "then": [
             call("When.then", json!({ "statement": one() })),
             call("Then.otherwise", json!({ "statement": one() })),
-            call("Expr.mod", json!({ "other": whole(1) })),
+            call("Expr.mod", json!({ "other": integer_literal(1) })),
             call("Expr.replace_strict", json!({
                 "old": field("a"), "new": field("f"), "default": field("f") })),
         ],
@@ -172,7 +172,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
     // Polars refuses a date and a numeric literal without an explicit dtype as ambiguous for this
     // test, where it takes a typed number, so what the test gives of them is not said, as it is
     // beside a number, which the number adapts to.
-    let close = call("Expr.is_close", json!({ "other": whole(1) }));
+    let close = call("Expr.is_close", json!({ "other": integer_literal(1) }));
     let as_a_date = call("Expr.cast", json!({ "dtype": dtype("Date") }));
     let after_a_date = walk_of(
         "LazyFrame.select",
@@ -310,7 +310,10 @@ fn a_missing_comparison_of_a_column_whose_dtype_is_not_known_is_not_judged_in_a_
     for method in ["Expr.eq_missing", "Expr.ne_missing"] {
         let beside = chain(
             col_call("x"),
-            vec![cast(), call(method, json!({ "other": whole(300) }))],
+            vec![
+                cast(),
+                call(method, json!({ "other": integer_literal(300) })),
+            ],
         );
         let swapped = chain(
             call("polars.lit", json!({ "value": { "integer": 300 } })),

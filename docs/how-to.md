@@ -346,7 +346,7 @@ fails and names the file that differs. Nineteen files in
 `ui/packages/host/fixtures/` are written by it: `offers-start.json`,
 `offers-value.json` and `offers-condition.json` from `offers_at`,
 `fits-start.json` and `fits-argument.json` from `candidate_fits`,
-`typed-expression.json`, `typed-start-and-argument.json`, `typed-whole.json`,
+`typed-expression.json`, `typed-start-and-argument.json`, `typed-integer.json`,
 `typed-date.json`, `typed-unread.json`, `typed-flag.json`, `typed-list.json`,
 `typed-list-unread.json` and `typed-sample-values.json` from `read_typed`,
 `options.json` from `option_offers`, `step-starts.json` from
@@ -1549,7 +1549,7 @@ framework, and what an axis leaves out it names, with why:
    `thin(Scale::of_run(), every)` or `one_of_each(Scale::of_run(), rule, kind)`, or the run-scale axes
    `literals::values_of_run`, `literals::dtype_words_of_run`, `World::columns_of_run` and
    `axes::calls_of_run`, and for an axis of a grid's own `literals::of_run`, `literals::words_of_run`,
-   `literals::kind_of_whole_number` and `Column::kind`, so that a quick run still meets every kind of choice.
+   `literals::sign_and_dtype_of_integer` and `Column::kind`, so that a quick run still meets every kind of choice.
 4. Judge every cell with `grid.judge(|point| question.judge(build(point)))`, where `build` returns the
    `Case` of the point or the words of why it cannot be built. The `Question` says which refusals answer
    it; ask `Depth::Rows` where the outcome depends on the rows (a strict cast of a value, a length, a

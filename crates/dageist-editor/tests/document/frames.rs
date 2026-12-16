@@ -135,7 +135,7 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
     assert!(walked(&linear).refusal().is_none());
 }
 
-fn whole(value: i64) -> Value {
+fn integer_literal(value: i64) -> Value {
     share(json!({ "integer": value }))
 }
 
@@ -146,7 +146,11 @@ fn whole(value: i64) -> Value {
 fn the_walk_judges_the_count_and_the_fill_of_a_shift_for_each_column() {
     let shifted = |given: Value| walked(&one("LazyFrame.shift", given));
     assert!(shifted(json!({})).refusal().is_none());
-    assert!(shifted(json!({ "n": whole(2) })).refusal().is_none());
+    assert!(
+        shifted(json!({ "n": integer_literal(2) }))
+            .refusal()
+            .is_none()
+    );
     // The fill is one value, which a column is not.
     let walk = shifted(json!({ "fill_value": field("a") }));
     let refusal = walk.refusal().expect("a column fill is refused");
@@ -1249,10 +1253,10 @@ fn a_gather_is_refused_indices_that_are_no_integer() {
             &table,
         )
     };
-    for whole in ["i8", "i64", "u32"] {
-        assert_eq!(gather(field(whole)), None, "{whole}");
+    for integer in ["i8", "i64", "u32"] {
+        assert_eq!(gather(field(integer)), None, "{integer}");
     }
-    assert_eq!(gather(crate::support::whole(1)), None);
+    assert_eq!(gather(crate::support::integer_literal(1)), None);
     assert_eq!(
         gather(json!({ "many": [{ "integer": 0 }, { "integer": 2 }] })),
         None

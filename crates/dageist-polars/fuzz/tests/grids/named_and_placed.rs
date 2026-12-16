@@ -116,7 +116,7 @@ use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, columns, dtype, flag, integer, many, string, whole,
+    call, chain, column, column_call, columns, dtype, flag, integer, integer_literal, many, string,
 };
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -449,7 +449,7 @@ fn start_of(point: &Point) -> Result<Value, String> {
     let entry = point.entry.ok_or("no start")?;
     Ok(made_of(
         entry,
-        point.count.clone().unwrap_or_else(|| whole(2)),
+        point.count.clone().unwrap_or_else(|| integer_literal(2)),
         point.word.as_deref(),
     ))
 }
@@ -847,7 +847,7 @@ fn counts() -> Choices<Value> {
         ("typed 3", 3),
         ("typed -1", -1),
     ] {
-        axis = axis.with(label, whole(number));
+        axis = axis.with(label, integer_literal(number));
     }
     axis.with("typed 2 as an unsigned byte", typed(2, "UInt8"))
         .with("typed 2 as a float", typed(2, "Float64"))
@@ -1203,7 +1203,7 @@ fn places_given() -> Choices<Vec<At>> {
         Scale::of_run(),
         "sign and smallest class of whole numbers for the far places, each place counted from the width of its own",
         |label, places| match places.as_slice() {
-            [At::Far(place)] => format!("{:?}", literals::kind_of_whole_number(*place)),
+            [At::Far(place)] => format!("{:?}", literals::sign_and_dtype_of_integer(*place)),
             _ => label.to_owned(),
         },
     )
@@ -1274,7 +1274,7 @@ fn starts() -> Choices<Value> {
         [
             ("row_index()", row_index(None)),
             ("row_index('x')", row_index(Some("x"))),
-            ("ones(2)", made_of("polars.ones", whole(2), None)),
+            ("ones(2)", made_of("polars.ones", integer_literal(2), None)),
             (
                 "ones(len())",
                 made_of(
@@ -1283,19 +1283,22 @@ fn starts() -> Choices<Value> {
                     None,
                 ),
             ),
-            ("ones(3)", made_of("polars.ones", whole(3), None)),
+            ("ones(3)", made_of("polars.ones", integer_literal(3), None)),
             (
                 "ones(3, UInt8)",
-                made_of("polars.ones", whole(3), Some("UInt8")),
+                made_of("polars.ones", integer_literal(3), Some("UInt8")),
             ),
-            ("zeros(2)", made_of("polars.zeros", whole(2), None)),
+            (
+                "zeros(2)",
+                made_of("polars.zeros", integer_literal(2), None),
+            ),
             (
                 "zeros(2, String)",
-                made_of("polars.zeros", whole(2), Some("String")),
+                made_of("polars.zeros", integer_literal(2), Some("String")),
             ),
             (
                 "zeros(0, List(Int64))",
-                made_of("polars.zeros", whole(0), Some("List(Int64)")),
+                made_of("polars.zeros", integer_literal(0), Some("List(Int64)")),
             ),
             ("first()", of_the_table("polars.first", &[])),
             ("last()", of_the_table("polars.last", &[])),
@@ -1442,15 +1445,24 @@ fn beside() -> Choices<Vec<Value>> {
             ("an index", vec![chain(row_index(None), Vec::new())]),
             (
                 "ones that are not the rows",
-                vec![chain(made_of("polars.ones", whole(2), None), Vec::new())],
+                vec![chain(
+                    made_of("polars.ones", integer_literal(2), None),
+                    Vec::new(),
+                )],
             ),
             (
                 "ones",
-                vec![chain(made_of("polars.ones", whole(3), None), Vec::new())],
+                vec![chain(
+                    made_of("polars.ones", integer_literal(3), None),
+                    Vec::new(),
+                )],
             ),
             (
                 "zeros",
-                vec![chain(made_of("polars.zeros", whole(3), None), Vec::new())],
+                vec![chain(
+                    made_of("polars.zeros", integer_literal(3), None),
+                    Vec::new(),
+                )],
             ),
             (
                 "the first column",
@@ -2070,7 +2082,10 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
         if !holder.takes_constraints() {
             return Err("the holder takes no constraint".to_owned());
         }
-        Some(dageist_polars_fuzz::doc::named(vec![("n", whole(1))]))
+        Some(dageist_polars_fuzz::doc::named(vec![(
+            "n",
+            integer_literal(1),
+        )]))
     } else {
         None
     };
@@ -2110,7 +2125,10 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
                     call("When.then", json!({ "statement": number() })),
                     call("Then.when", joined(inputs)),
                     call("ChainedWhen.then", json!({ "statement": other() })),
-                    call("ChainedThen.otherwise", json!({ "statement": whole(1) })),
+                    call(
+                        "ChainedThen.otherwise",
+                        json!({ "statement": integer_literal(1) }),
+                    ),
                 ],
             )),
             None,

@@ -11,7 +11,9 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, fraction, named, then, whole};
+use dageist_polars_fuzz::doc::{
+    call, chain, column, column_call, fraction, integer_literal, named, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::world::{Column, World};
@@ -74,7 +76,7 @@ pub(super) fn typed(class: Representative) -> Value {
 pub(super) fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
-        ("an open whole number", whole(1)),
+        ("an open whole number", integer_literal(1)),
         ("an open number with a fraction", fraction(0.5)),
     ] {
         for (calls, links) in open::calls()
@@ -144,7 +146,7 @@ fn case(point: &Point) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
     let mut arguments = json!({ "fill_value": point.fill.clone().ok_or("no fill")? });
     if let Some(count) = point.count.ok_or("no count")? {
-        arguments["n"] = whole(count);
+        arguments["n"] = integer_literal(count);
     }
     let shifted = chain(column_call(&held.name), vec![call("Expr.shift", arguments)]);
     let working = World::get().of(&[&held.label]);

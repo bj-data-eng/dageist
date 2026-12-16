@@ -7,8 +7,8 @@
 //! Python Polars 2.2.0 gives for the same call.
 
 use crate::support::{
-    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
-    native_dtype, step, whole, working_rows,
+    RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine,
+    integer_literal, many, native_dtype, step, working_rows,
 };
 use dageist_editor::document::{Document, Outcome, Walk};
 use dageist_engine_contract::{
@@ -235,7 +235,7 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
 fn is_in_given_a_numeric_literal_is_refused_by_the_same_rule() {
     // An integer literal is a scalar of the dtype it adapts to, which is nested as a column that is
     // no list is, whatever the dtype is.
-    let given = field_then("a", vec![is_in(whole(2))]);
+    let given = field_then("a", vec![is_in(integer_literal(2))]);
     let (rule, said) = refused_by_a_rule(given);
     assert_eq!(rule, RULE);
     assert!(
@@ -251,7 +251,7 @@ fn a_literal_looked_up_in_a_literal_is_refused_and_not_run_into_a_panic() {
     // refused as it is built, by the same rule, before Polars is asked of the call.
     let given = chain(
         call("polars.lit", json!({ "value": { "integer": 5 } })),
-        vec![is_in(whole(1))],
+        vec![is_in(integer_literal(1))],
     );
     let report = Document::read(&selecting(given), TimeZonePolicy::Validate)
         .expect("a document")

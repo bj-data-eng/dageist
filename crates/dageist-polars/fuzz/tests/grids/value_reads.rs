@@ -195,16 +195,19 @@ impl Made {
     /// The expression, over the integers of the column `n`.
     fn expression(self) -> Value {
         let first = || call("Expr.first", json!({}));
-        let head = |count: i64| call("Expr.head", json!({ "n": doc::whole(count) }));
-        let plus_one = || call("Expr.add", json!({ "other": doc::whole(1) }));
+        let head = |count: i64| call("Expr.head", json!({ "n": doc::integer_literal(count) }));
+        let plus_one = || call("Expr.add", json!({ "other": doc::integer_literal(1) }));
         match self {
             Self::FirstOfFirst => column_then("n", vec![first(), first()]),
             Self::FirstPlusOne => column_then("n", vec![first(), plus_one()]),
             Self::LenLessOne => chain(
                 call("polars.len", json!({})),
-                vec![call("Expr.sub", json!({ "other": doc::whole(1) }))],
+                vec![call(
+                    "Expr.sub",
+                    json!({ "other": doc::integer_literal(1) }),
+                )],
             ),
-            Self::LiteralPlusLiteral => then(doc::whole(1), [plus_one()]),
+            Self::LiteralPlusLiteral => then(doc::integer_literal(1), [plus_one()]),
             Self::TypedLiteralPlusLiteral => then(
                 Written::Integer(1).expression(Some("Int64")),
                 [call(
@@ -212,10 +215,13 @@ impl Made {
                     json!({ "other": Written::Integer(1).expression(Some("Int64")) }),
                 )],
             ),
-            Self::FirstOfLiteral => then(doc::whole(1), [first()]),
+            Self::FirstOfLiteral => then(doc::integer_literal(1), [first()]),
             Self::GetOfLiteral => then(
-                doc::whole(1),
-                [call("Expr.get", json!({ "index": doc::whole(0) }))],
+                doc::integer_literal(1),
+                [call(
+                    "Expr.get",
+                    json!({ "index": doc::integer_literal(0) }),
+                )],
             ),
             Self::Greatest => column_then("n", vec![call("Expr.max", json!({}))]),
             Self::Total => column_then("n", vec![call("Expr.sum", json!({}))]),
@@ -367,31 +373,37 @@ fn afters() -> Choices<After> {
     add(
         Which::ArrReverse,
         "arr.head",
-        vec![call("Expr.arr.head", json!({ "n": doc::whole(1) }))],
+        vec![call(
+            "Expr.arr.head",
+            json!({ "n": doc::integer_literal(1) }),
+        )],
     );
     add(
         Which::ArrReverse,
         "arr.get",
-        vec![call("Expr.arr.get", json!({ "index": doc::whole(0) }))],
+        vec![call(
+            "Expr.arr.get",
+            json!({ "index": doc::integer_literal(0) }),
+        )],
     );
     // The slices of the rows, and the slices of each array as an array, which the width of the
     // array the slice makes is read from.
     add(
         Which::ArrReverse,
         "head",
-        vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+        vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
     );
     add(
         Which::ArrReverse,
         "tail",
-        vec![call("Expr.tail", json!({ "n": doc::whole(2) }))],
+        vec![call("Expr.tail", json!({ "n": doc::integer_literal(2) }))],
     );
     add(
         Which::ArrReverse,
         "slice",
         vec![call(
             "Expr.slice",
-            json!({ "offset": doc::whole(1), "length": doc::whole(1) }),
+            json!({ "offset": doc::integer_literal(1), "length": doc::integer_literal(1) }),
         )],
     );
     add(
@@ -399,7 +411,7 @@ fn afters() -> Choices<After> {
         "arr.head as an array",
         vec![call(
             "Expr.arr.head",
-            json!({ "n": doc::whole(2), "as_array": doc::flag(true) }),
+            json!({ "n": doc::integer_literal(2), "as_array": doc::flag(true) }),
         )],
     );
     add(
@@ -407,7 +419,7 @@ fn afters() -> Choices<After> {
         "arr.tail as an array",
         vec![call(
             "Expr.arr.tail",
-            json!({ "n": doc::whole(2), "as_array": doc::flag(true) }),
+            json!({ "n": doc::integer_literal(2), "as_array": doc::flag(true) }),
         )],
     );
     add(
@@ -416,8 +428,8 @@ fn afters() -> Choices<After> {
         vec![call(
             "Expr.arr.slice",
             json!({
-                "offset": doc::whole(0),
-                "length": doc::whole(2),
+                "offset": doc::integer_literal(0),
+                "length": doc::integer_literal(2),
                 "as_array": doc::flag(true),
             }),
         )],
@@ -815,7 +827,7 @@ struct Stored {
 fn stored_elements() -> Choices<Stored> {
     let world = World::get();
     let plain = |id: &str| call(id, json!({}));
-    let place = |id: &str| call(id, json!({ "index": doc::whole(0) }));
+    let place = |id: &str| call(id, json!({ "index": doc::integer_literal(0) }));
     let mut axis = Choices::new("read");
     for label in ["List(Date)", "List(Datetime(us))"] {
         for (read, link) in [

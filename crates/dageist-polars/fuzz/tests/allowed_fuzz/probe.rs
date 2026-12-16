@@ -251,8 +251,8 @@ fn call(id: &str, given: Vec<(&str, Value)>) -> Option<Call> {
     checked_call(dageist_catalog::entry(id)?, given).ok()
 }
 
-fn literal(whole: i64) -> Option<Expression> {
-    let lit = call("polars.lit", vec![("value", Value::Integer(whole))])?;
+fn literal(integer: i64) -> Option<Expression> {
+    let lit = call("polars.lit", vec![("value", Value::Integer(integer))])?;
     checked_expression(Start::Call(lit), Vec::new()).ok()
 }
 
@@ -4095,15 +4095,15 @@ mod tests {
         // guards, a string that is no number, at execution, with a refusal that has no location.
         // Made `false` the predicate drops that value with its branch, so the control is allowed,
         // and the case would be settled as the predicate's fault if the dropping were not seen.
-        let to_a_whole_number = |name: &str| {
+        let to_an_integer = |name: &str| {
             format!(
                 r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"then":[{{"entry":"Expr.cast","arguments":{{"dtype":{{"dtype":"Int8"}}}}}}]}}}}"#
             )
         };
         let case = sorted_by_a_condition(
             &col_json("f"),
-            &to_a_whole_number("g"),
-            Some(&to_a_whole_number("k")),
+            &to_an_integer("g"),
+            Some(&to_an_integer("k")),
             &[],
         );
         let settled =

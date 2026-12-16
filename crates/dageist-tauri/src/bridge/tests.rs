@@ -305,7 +305,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
 
     for (file, typed, text) in [
         (
-            "typed-whole.json",
+            "typed-integer.json",
             json!({ "kind": "value", "type": "integer" }),
             "12",
         ),

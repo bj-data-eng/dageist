@@ -3,7 +3,9 @@
 //! nulls_last=False, maintain_order=False, multithreaded=True)`, `join(how="inner")`,
 //! `Expr.shift(n=1)`, `Expr.over(descending=False, mapping_strategy="group_to_rows")`.
 
-use crate::support::{call, chain, document, field, field_then, many, named, step, whole};
+use crate::support::{
+    call, chain, document, field, field_then, integer_literal, many, named, step,
+};
 use dageist_editor::document::Document;
 use dageist_engine_contract::{Place, Segment, TimeZonePolicy};
 use serde_json::{Value as Json, json};
@@ -175,7 +177,7 @@ fn the_calls_inside_an_expression_name_theirs_at_the_position_of_their_method() 
             field_then(
                 "a",
                 vec![
-                    call("Expr.shift", json!({ "n": whole(1) })),
+                    call("Expr.shift", json!({ "n": integer_literal(1) })),
                     call(
                         "Expr.over",
                         json!({
@@ -255,7 +257,10 @@ fn a_number_is_the_default_of_an_expression_only_as_the_count_it_is_the_default_
         call("polars.lit", json!({ "value": { "float": 1.0 } })),
         Vec::new(),
     );
-    assert_eq!(shifted(whole(1)), ["named_exprs/value 0/link 0/n"]);
+    assert_eq!(
+        shifted(integer_literal(1)),
+        ["named_exprs/value 0/link 0/n"]
+    );
     assert!(shifted(float).is_empty());
-    assert!(shifted(whole(2)).is_empty());
+    assert!(shifted(integer_literal(2)).is_empty());
 }

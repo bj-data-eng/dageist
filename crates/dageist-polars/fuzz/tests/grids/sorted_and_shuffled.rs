@@ -556,26 +556,29 @@ fn afters() -> Choices<After> {
     for (label, links) in [
         (
             "Expr.head(2)",
-            vec![call("Expr.head", json!({ "n": doc::whole(2) }))],
+            vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
         ),
         (
             "Expr.tail(2)",
-            vec![call("Expr.tail", json!({ "n": doc::whole(2) }))],
+            vec![call("Expr.tail", json!({ "n": doc::integer_literal(2) }))],
         ),
         (
             "Expr.slice(1, 1)",
             vec![call(
                 "Expr.slice",
-                json!({ "offset": doc::whole(1), "length": doc::whole(1) }),
+                json!({ "offset": doc::integer_literal(1), "length": doc::integer_literal(1) }),
             )],
         ),
         (
             "Expr.top_k(2)",
-            vec![call("Expr.top_k", json!({ "k": doc::whole(2) }))],
+            vec![call("Expr.top_k", json!({ "k": doc::integer_literal(2) }))],
         ),
         (
             "Expr.bottom_k(2)",
-            vec![call("Expr.bottom_k", json!({ "k": doc::whole(2) }))],
+            vec![call(
+                "Expr.bottom_k",
+                json!({ "k": doc::integer_literal(2) }),
+            )],
         ),
         (
             "Expr.search_sorted(1)",

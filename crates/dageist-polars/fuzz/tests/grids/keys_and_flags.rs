@@ -243,7 +243,7 @@ enum Count {
     /// An expression, as an argument of the ranking methods of a column.
     Expression(Operand),
     /// An integer literal given to a step.
-    Whole(i64),
+    Integer(i64),
 }
 
 /// The table a cell runs on besides the table of no rows, which every cell is asked on.
@@ -357,7 +357,7 @@ fn arguments(spec: &Spec) -> Result<Map<String, Value>, String> {
         (Count::Expression(operand), _) => {
             arguments.insert("k".to_owned(), key_expression(operand, spec.stand)?);
         }
-        (Count::Whole(number), _) => {
+        (Count::Integer(number), _) => {
             arguments.insert("k".to_owned(), doc::integer(*number));
         }
     }
@@ -1004,7 +1004,7 @@ fn step_counts_verdicts() -> Verdicts<Outcome> {
         })
         .axis(
             literals::edge_integers().map(|written| match written {
-                Written::Integer(number) => Count::Whole(number),
+                Written::Integer(number) => Count::Integer(number),
                 _ => Count::Omitted,
             }),
             |point, k| point.k = Some(k.clone()),

@@ -8,7 +8,7 @@ use dageist_engine_contract::{Dtype, Inputs, RefusalSource, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use crate::support::{
-    FixtureEngine, RequestContext, call, document, field, field_then, schema, step, whole,
+    FixtureEngine, RequestContext, call, document, field, field_then, integer_literal, schema, step,
 };
 
 const RULE: &str = "zfill-width-fits";
@@ -55,7 +55,7 @@ fn zero_padded(length: Value) -> Walk {
 #[test]
 fn a_string_padded_with_zeros_past_the_width_polars_writes_is_refused_by_the_rule() {
     for length in [MOST_ZFILL + 1, 70_000, i64::from(i32::MAX)] {
-        let walk = zero_padded(whole(length));
+        let walk = zero_padded(integer_literal(length));
         assert_eq!(the_rule_of(&walk), RULE, "{length}");
         let reason = walk
             .refusal()
@@ -73,7 +73,11 @@ fn a_string_padded_with_zeros_past_the_width_polars_writes_is_refused_by_the_rul
 #[test]
 fn a_string_padded_with_zeros_to_the_width_polars_writes_or_less_is_taken() {
     for length in [0, 1, MOST_ZFILL - 1, MOST_ZFILL] {
-        assert_eq!(zero_padded(whole(length)).refusal(), None, "{length}");
+        assert_eq!(
+            zero_padded(integer_literal(length)).refusal(),
+            None,
+            "{length}"
+        );
     }
 }
 
@@ -93,7 +97,7 @@ fn a_width_past_what_polars_writes_is_refused_wherever_the_call_stands() {
         "s",
         vec![call(
             "Expr.str.zfill",
-            json!({ "length": whole(MOST_ZFILL + 1) }),
+            json!({ "length": integer_literal(MOST_ZFILL + 1) }),
         )],
     );
     let expressions = [

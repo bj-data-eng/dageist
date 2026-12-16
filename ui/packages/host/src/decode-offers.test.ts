@@ -22,7 +22,7 @@ import typedFlagFixture from '../fixtures/typed-flag.json';
 import typedListUnreadFixture from '../fixtures/typed-list-unread.json';
 import typedListFixture from '../fixtures/typed-list.json';
 import typedUnreadFixture from '../fixtures/typed-unread.json';
-import typedWholeFixture from '../fixtures/typed-whole.json';
+import typedIntegerFixture from '../fixtures/typed-integer.json';
 import wrapsStartFixture from '../fixtures/wraps-start.json';
 import wrapsValueFixture from '../fixtures/wraps-value.json';
 import { replaced, withField, without } from '../test-support/tamper';
@@ -37,7 +37,7 @@ const fitsArgument: unknown = fitsArgumentFixture;
 const options: unknown = optionsFixture;
 const stepStarts: unknown = stepStartsFixture;
 const typedExpression: unknown = typedExpressionFixture;
-const typedWhole: unknown = typedWholeFixture;
+const typedInteger: unknown = typedIntegerFixture;
 const typedDate: unknown = typedDateFixture;
 const typedUnread: unknown = typedUnreadFixture;
 const typedFlag: unknown = typedFlagFixture;
@@ -296,7 +296,7 @@ describe('the parsings of a typed string', () => {
   });
 
   it('say nothing of the slot where none was asked about', () => {
-    expect(decodeReadings(typedWhole).readings).toEqual([
+    expect(decodeReadings(typedInteger).readings).toEqual([
       {
         kind: 'read',
         literal: { kind: 'integer', value: 12, shown: '12' },
@@ -370,11 +370,11 @@ describe('the parsings of a typed string', () => {
     expect(
       refusal(decodeReadings, replaced(typedExpression, ['readings', 0, 'kind'], 'maybe')).message,
     ).toBe('$.readings[0].kind: must be one of "read", "unread", not "maybe"');
-    expect(refusal(decodeReadings, without(typedWhole, ['readings', 0], 'dtype')).message).toBe(
+    expect(refusal(decodeReadings, without(typedInteger, ['readings', 0], 'dtype')).message).toBe(
       '$.readings[0]: is missing the key "dtype"',
     );
     expect(
-      refusal(decodeReadings, replaced(typedWhole, ['readings', 0, 'literal', 'value'], 1.5))
+      refusal(decodeReadings, replaced(typedInteger, ['readings', 0, 'literal', 'value'], 1.5))
         .message,
     ).toBe('$.readings[0].literal.value: must be an integer, not 1.5');
     expect(

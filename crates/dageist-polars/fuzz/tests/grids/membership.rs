@@ -150,7 +150,7 @@ fn forms() -> Choices<Form> {
     }
     // A literal that a method is called on, and then gathered: Polars folds some of these into a
     // literal, which a join's key may hold, and not others.
-    let whole = literals::one_of(Representative::Int64).expect("a whole number typed in");
+    let integer = literals::one_of(Representative::Int64).expect("a whole number typed in");
     let int64 = world.column("Int64");
     let calls = axes::calls_that("call", Effect::Keeps, &[Representative::Int64]);
     for (label, entry) in calls.iter() {
@@ -174,7 +174,7 @@ fn forms() -> Choices<Form> {
                 ),
                 Form {
                     literal_call: Some(entry),
-                    ..Form::of(chain(whole.call(), vec![called, implode()]))
+                    ..Form::of(chain(integer.call(), vec![called, implode()]))
                 },
             );
         }
@@ -221,21 +221,21 @@ fn forms() -> Choices<Form> {
 /// The original operand expressions and the column of empty lists, exercised with the original
 /// right key.
 fn original_forms() -> Choices<Form> {
-    let whole = literals::one_of(Representative::Int64).expect("a whole number typed in");
+    let integer = literals::one_of(Representative::Int64).expect("a whole number typed in");
     let cast = || call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }));
     let empty = World::get().column("empty lists");
     let forms = [
         ("empty lists", column(&empty.name)),
         (
             "a literal cast twice, imploded",
-            chain(whole.call(), vec![cast(), cast(), implode()]),
+            chain(integer.call(), vec![cast(), cast(), implode()]),
         ),
         (
             "a literal added to a literal, imploded",
             chain(
-                whole.call(),
+                integer.call(),
                 vec![
-                    call("Expr.add", json!({ "other": whole.expression() })),
+                    call("Expr.add", json!({ "other": integer.expression() })),
                     implode(),
                 ],
             ),

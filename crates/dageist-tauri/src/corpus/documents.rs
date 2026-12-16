@@ -75,7 +75,7 @@ pub(super) fn field_name(outer: Outer, class: Representative) -> String {
 /// `values` is the class of the column a pivot groups, which is what its aggregate is given.
 pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
     let text = column_of(Representative::String);
-    let whole = column_of(Representative::Int64);
+    let integer = column_of(Representative::Int64);
     let one = |name: &str| Value::Many(vec![field(name)]);
     match outer {
         Outer::Select => hosted_in_list("LazyFrame.select", "exprs", vec![]),
@@ -133,7 +133,7 @@ pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
             let given = vec![
                 ("on", Value::Columns(vec![text])),
                 ("on_columns", Value::Table(ON_COLUMNS.to_owned())),
-                ("index", Value::Columns(vec![whole])),
+                ("index", Value::Columns(vec![integer])),
                 ("values", Value::Columns(vec![column_of(values)])),
                 ("aggregate_function", hole()),
             ];

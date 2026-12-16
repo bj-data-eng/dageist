@@ -38,7 +38,7 @@ pub fn text(text: &str) -> Value {
 }
 
 /// The expression argument `polars.lit(number)`.
-pub fn whole(number: i64) -> Value {
+pub fn integer_literal(number: i64) -> Value {
     chain(
         call("polars.lit", json!({ "value": { "integer": number } })),
         vec![],

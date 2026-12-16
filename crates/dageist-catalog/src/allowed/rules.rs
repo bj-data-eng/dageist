@@ -953,7 +953,7 @@ pub fn forbids_explode_of_none(names: usize) -> Option<(Rule, String)> {
 /// The rule that forbids the step `gather` indices of a class that is not an integer dtype.
 #[must_use]
 pub fn forbids_gather_indices_of(class: Representative) -> Option<(Rule, String)> {
-    let whole = matches!(
+    let integer = matches!(
         class,
         Representative::Int8
             | Representative::Int16
@@ -966,7 +966,7 @@ pub fn forbids_gather_indices_of(class: Representative) -> Option<(Rule, String)
             | Representative::UInt64
             | Representative::UInt128
     );
-    (!whole).then(|| {
+    (!integer).then(|| {
         (
             Rule::GatherIndicesAreWholeNumbers,
             format!(
@@ -1499,7 +1499,7 @@ pub fn forbids_conversion(
                 .iter()
                 .find(|(name, _)| *name == "base")?
                 .1
-                .whole()?;
+                .integer()?;
             forbids_base(base).map(|said| (Rule::IntegerBaseFitsThirtyTwoBits, said))
         }
         _ => None,
@@ -1720,7 +1720,7 @@ pub fn forbids_constants(
                     Rule::ArrayCutIsOfAConstant,
                     format!("`{name}` applies an operator other than `sub`"),
                 )),
-                Constant::Bare(_) | Constant::Whole(_) => None,
+                Constant::Bare(_) | Constant::Integer(_) => None,
             });
     }
     if entry == "Expr.arr.get" && !set("null_on_oob", "true") {
@@ -1752,7 +1752,7 @@ pub fn width_of_an_array_cut(
 ) -> Option<usize> {
     let given = |name: &str, default: i64| match constants.iter().find(|(given, _)| *given == name)
     {
-        Some((_, constant)) => constant.whole(),
+        Some((_, constant)) => constant.integer(),
         None => Some(default),
     };
     let (offset, length) = match entry {

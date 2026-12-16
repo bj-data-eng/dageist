@@ -33,7 +33,7 @@
 use dageist_fuzz::grid::Scale;
 use dageist_fuzz::grid::{Choices, Grid, Known, Outcome, Pattern};
 use dageist_polars_fuzz::axes::{self, Param};
-use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, whole};
+use dageist_polars_fuzz::doc::{call, chain, column, column_call, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists::{self, Element, Listed};
 use dageist_polars_fuzz::places;
@@ -598,7 +598,7 @@ fn shifted_case(point: &Shifted) -> Result<Case, String> {
         column_call(&held.name),
         vec![call(
             "Expr.shift",
-            json!({ "n": whole(1), "fill_value": list.expression(*word) }),
+            json!({ "n": integer_literal(1), "fill_value": list.expression(*word) }),
         )],
     );
     case_at(

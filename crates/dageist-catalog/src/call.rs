@@ -354,7 +354,7 @@ pub fn moment_parts(call: &Call, entry: &Entry) -> Option<Parts> {
         return None;
     }
     let part = |name: &str| match call.argument(name) {
-        None => Part::Whole(0),
+        None => Part::Integer(0),
         Some(Value::Expression(expression)) => typed_number(expression).unwrap_or(Part::Rows),
         Some(_) => Part::Rows,
     };
@@ -379,7 +379,7 @@ pub fn zfill_too_wide(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
     }
     let typed = match call.argument("length")? {
         Value::Integer(number) => *number,
-        Value::Expression(expression) => typed_whole(expression)?,
+        Value::Expression(expression) => integer_literal(expression)?,
         _ => return None,
     };
     Limit::ZfillCharacters
@@ -622,7 +622,7 @@ pub enum Constant {
     Bare(i64),
     /// Another form Polars reads as one integer: a literal with an integer dtype, a cast to one,
     /// or the difference of such integers.
-    Whole(i64),
+    Integer(i64),
     /// No constant: a column, a float, a string, a null, a difference out of the integer range, or
     /// a method that gives none. Polars refuses it when it builds the slice, or panics.
     NotConstant,
@@ -634,9 +634,9 @@ pub enum Constant {
 impl Constant {
     /// The integer Polars reads, where it reads one.
     #[must_use]
-    pub const fn whole(self) -> Option<i64> {
+    pub const fn integer(self) -> Option<i64> {
         match self {
-            Self::Bare(number) | Self::Whole(number) => Some(number),
+            Self::Bare(number) | Self::Integer(number) => Some(number),
             Self::NotConstant | Self::Calculation => None,
         }
     }
@@ -645,7 +645,7 @@ impl Constant {
     /// longer a bare literal.
     const fn cast(self) -> Self {
         match self {
-            Self::Bare(number) => Self::Whole(number),
+            Self::Bare(number) => Self::Integer(number),
             other => other,
         }
     }
@@ -680,7 +680,7 @@ fn is_unsigned_128_bits(value: &Value) -> bool {
     matches!(value, Value::Dtype(dtype) if *dtype.as_dtype() == Dtype::UInt128)
 }
 
-fn is_a_whole_number_dtype(value: &Value) -> bool {
+fn is_integer_dtype(value: &Value) -> bool {
     matches!(
         value,
         Value::Dtype(dtype) if matches!(
@@ -719,46 +719,44 @@ fn read_constant(start: &Start, links: &[Call]) -> Constant {
         // so for every such dtype but `UInt128`, which it leaves as a literal it cannot read an
         // integer from.
         let dtype = call.argument("dtype");
-        let whole = match dtype {
+        let integer = match dtype {
             None => None,
-            Some(dtype) if is_a_whole_number_dtype(dtype) && !is_unsigned_128_bits(dtype) => {
-                Some(())
-            }
+            Some(dtype) if is_integer_dtype(dtype) && !is_unsigned_128_bits(dtype) => Some(()),
             Some(_) => return Constant::NotConstant,
         };
-        return match (call.argument("value"), whole) {
+        return match (call.argument("value"), integer) {
             (Some(Value::Integer(number)), None) => Constant::Bare(*number),
-            (Some(Value::Integer(number)), Some(())) => Constant::Whole(*number),
+            (Some(Value::Integer(number)), Some(())) => Constant::Integer(*number),
             (Some(Value::Float(number)), Some(())) if I64_RANGE.contains(number) => {
-                Constant::Whole(number.trunc() as i64)
+                Constant::Integer(number.trunc() as i64)
             }
             (Some(Value::String(text)), Some(())) => text
                 .parse::<i64>()
-                .map_or(Constant::NotConstant, Constant::Whole),
-            (Some(Value::Flag(Some(flag))), Some(())) => Constant::Whole(i64::from(*flag)),
+                .map_or(Constant::NotConstant, Constant::Integer),
+            (Some(Value::Flag(Some(flag))), Some(())) => Constant::Integer(i64::from(*flag)),
             _ => Constant::NotConstant,
         };
     };
     match last.entry_id() {
-        "Expr.cast" if last.argument("dtype").is_some_and(is_a_whole_number_dtype) => {
+        "Expr.cast" if last.argument("dtype").is_some_and(is_integer_dtype) => {
             read_constant(start, before).cast()
         }
         "Expr.sub" => {
-            let Some(left) = read_constant(start, before).whole() else {
+            let Some(left) = read_constant(start, before).integer() else {
                 return read_constant(start, before);
             };
             match last.argument("other") {
                 // A difference out of the integer range is no constant Polars reads: it subtracts
                 // the integers unchecked and panics where a build checks for overflow.
                 Some(Value::Expression(other)) => match constant_of(other) {
-                    Constant::Bare(right) | Constant::Whole(right) => left
+                    Constant::Bare(right) | Constant::Integer(right) => left
                         .checked_sub(right)
-                        .map_or(Constant::NotConstant, Constant::Whole),
+                        .map_or(Constant::NotConstant, Constant::Integer),
                     other => other,
                 },
                 Some(Value::Integer(right)) => left
                     .checked_sub(*right)
-                    .map_or(Constant::NotConstant, Constant::Whole),
+                    .map_or(Constant::NotConstant, Constant::Integer),
                 _ => Constant::NotConstant,
             }
         }
@@ -785,7 +783,7 @@ pub fn constants(call: &Call, entry: &Entry) -> Vec<(&'static str, Constant)> {
 
 /// The integer `expression` is when it is an integer literal and nothing more: a literal without
 /// an explicit dtype, which would cast it, and no methods after it.
-fn typed_whole(expression: &Expression) -> Option<i64> {
+fn integer_literal(expression: &Expression) -> Option<i64> {
     if !expression.links().is_empty() {
         return None;
     }
@@ -814,7 +812,7 @@ fn typed_number(expression: &Expression) -> Option<Part> {
         return None;
     }
     match call.argument("value")? {
-        Value::Integer(number) => Some(Part::Whole(*number)),
+        Value::Integer(number) => Some(Part::Integer(*number)),
         Value::Float(number) => Some(Part::Fraction(*number)),
         _ => None,
     }

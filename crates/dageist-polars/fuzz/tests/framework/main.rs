@@ -11,7 +11,7 @@ use dageist_catalog::{Applies, Kind, Role};
 use dageist_engine_contract::EngineError;
 use dageist_fuzz::grid::{Choices, Kind as _, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
-use dageist_polars_fuzz::doc::{call, chain, column_then, fraction, many, then, whole};
+use dageist_polars_fuzz::doc::{call, chain, column_then, fraction, integer_literal, many, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
@@ -93,9 +93,9 @@ fn the_table_a_join_takes_holds_every_column_under_its_other_name() {
 fn the_edges_of_every_integer_class_are_written_as_integers_or_as_strings() {
     let integers = literals::edge_integers();
     let texts = literals::edge_texts();
-    for class in literals::whole_classes() {
-        let (lowest, highest) = literals::whole_bounds(class).expect("bounds");
-        let edges = literals::whole_edges_of(class);
+    for class in literals::integer_classes() {
+        let (lowest, highest) = literals::integer_bounds(class).expect("bounds");
+        let edges = literals::integer_edges_of(class);
         assert_eq!(edges[1], lowest.to_string());
         assert_eq!(edges[2], highest.to_string());
         for edge in edges {
@@ -114,11 +114,11 @@ fn the_edges_of_every_integer_class_are_written_as_integers_or_as_strings() {
         }
     }
     assert_eq!(
-        literals::whole_edges_of(Representative::UInt8),
+        literals::integer_edges_of(Representative::UInt8),
         ["-1", "0", "255", "256"]
     );
     assert_eq!(
-        literals::whole_edges_of(Representative::Int128)[0],
+        literals::integer_edges_of(Representative::Int128)[0],
         "-170141183460469231731687303715884105729"
     );
     // One beyond the highest `UInt128` holds is beyond any string of an integer the walk reads.
@@ -632,7 +632,7 @@ fn a_cell_that_panics_polars() -> Result<Case, String> {
         "LazyFrame.select",
         json!({ "exprs": many(vec![column_then(
             &column.name,
-            vec![call("Expr.clip", json!({ "lower_bound": whole(2_147_483_647) }))],
+            vec![call("Expr.clip", json!({ "lower_bound": integer_literal(2_147_483_647) }))],
         )]) }),
         World::get().of(&["Date"]),
         Connections::new(),

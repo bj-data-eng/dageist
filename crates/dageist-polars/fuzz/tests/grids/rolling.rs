@@ -333,7 +333,7 @@ impl Form {
             Self::OneValue => vec![call("Expr.first", json!({}))],
             Self::FirstRow => vec![call(
                 "Expr.head",
-                json!({ "n": dageist_polars_fuzz::doc::whole(1) }),
+                json!({ "n": dageist_polars_fuzz::doc::integer_literal(1) }),
             )],
         }
     }

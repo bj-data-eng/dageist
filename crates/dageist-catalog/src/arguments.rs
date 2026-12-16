@@ -247,7 +247,7 @@ fn check<A: ArgumentValue>(
             Err(ArgumentError::wrong(name, KindName::List.name(), &other))
         }
         // A list literal of integers, where the parameter is an expression that takes one.
-        (Shape::One, ArgumentView::Many(items)) if parameter.takes_a_list_of_whole_numbers() => {
+        (Shape::One, ArgumentView::Many(items)) if parameter.takes_a_list_of_integers() => {
             for (at, item) in items.iter().enumerate() {
                 check_kind(name, Kind::Value(ValueType::Integer), item.view(), purpose)
                     .map_err(|error| error.under(ArgumentPart::Item(at)))?;

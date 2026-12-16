@@ -58,7 +58,9 @@
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::ask::{self, Connected};
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, integer, many, named, whole};
+use dageist_polars_fuzz::doc::{
+    call, chain, column, column_then, integer, integer_literal, many, named,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::panics;
@@ -419,7 +421,7 @@ fn flag_written(value: bool) -> Value {
 }
 
 fn equals_one(name: &'static str, number: i64) -> (&'static str, Value) {
-    (name, whole(number))
+    (name, integer_literal(number))
 }
 
 fn all_of(parts: Vec<Expr>) -> Expr {
@@ -827,12 +829,18 @@ fn index_expressions() -> Vec<(&'static str, Value, Option<Expr>)> {
         ),
         (
             "the first row of n",
-            column_then("n", vec![call("Expr.head", json!({ "n": whole(1) }))]),
+            column_then(
+                "n",
+                vec![call("Expr.head", json!({ "n": integer_literal(1) }))],
+            ),
             Some(n().head(Some(1))),
         ),
         (
             "the first two rows of n",
-            column_then("n", vec![call("Expr.head", json!({ "n": whole(2) }))]),
+            column_then(
+                "n",
+                vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
+            ),
             Some(n().head(Some(2))),
         ),
         (
@@ -1058,7 +1066,10 @@ struct Items {
 }
 
 fn head_of(name: &str, count: i64) -> Value {
-    column_then(name, vec![call("Expr.head", json!({ "n": whole(count) }))])
+    column_then(
+        name,
+        vec![call("Expr.head", json!({ "n": integer_literal(count) }))],
+    )
 }
 
 fn sum_of(name: &str) -> Value {
@@ -1066,7 +1077,10 @@ fn sum_of(name: &str) -> Value {
 }
 
 fn added(name: &str) -> Value {
-    column_then(name, vec![call("Expr.add", json!({ "other": whole(1) }))])
+    column_then(
+        name,
+        vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
+    )
 }
 
 fn several_items() -> Vec<Items> {

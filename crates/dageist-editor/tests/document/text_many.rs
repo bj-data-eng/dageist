@@ -7,7 +7,7 @@ use dageist_engine_contract::{Dtype, Field, Inputs, RefusalSource, Schema, TimeZ
 use serde_json::{Value, json};
 
 use crate::support::{
-    RequestContext, call, chain, col_call, document, engine_context, many, step, whole,
+    RequestContext, call, chain, col_call, document, engine_context, integer_literal, many, step,
 };
 
 fn schema() -> Schema {
@@ -342,7 +342,7 @@ fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
             "polars.lit",
             json!({ "value": { "many": [{ "string": "a" }, { "string": "b" }, { "string": "c" }] } }),
         ),
-        vec![call("Expr.list.head", json!({ "n": whole(2) }))],
+        vec![call("Expr.list.head", json!({ "n": integer_literal(2) }))],
     );
     assert_ne!(
         refused_by(replacing(cut, words(&["1", "2"]))).as_deref(),
@@ -385,8 +385,8 @@ fn a_numeric_literal_is_no_list_so_a_null_beside_it_is_left_to_the_rule_of_no_li
     // being known: it is no list literal, so the rules of the two lists read no pair that holds
     // it, and the walk says it cannot tell the dtype, which Polars refuses.
     for (patterns, replacements) in [
-        (listed(&[Some("a"), None]), whole(1)),
-        (whole(1), listed(&[Some("a"), None])),
+        (listed(&[Some("a"), None]), integer_literal(1)),
+        (integer_literal(1), listed(&[Some("a"), None])),
     ] {
         let walk = walked(replacing(patterns, replacements));
         assert!(walk.refusal().is_none());

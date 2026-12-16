@@ -526,16 +526,16 @@ impl Reader<'_> {
             }
             _ => return Err(self.unexpected()),
         }
-        let mut whole = true;
+        let mut is_integer = true;
         if self.peek_byte() == Some(b'.') {
-            whole = false;
+            is_integer = false;
             self.at += 1;
             if self.digits() == 0 {
                 return Err(self.unexpected());
             }
         }
         if matches!(self.peek_byte(), Some(b'e' | b'E')) {
-            whole = false;
+            is_integer = false;
             self.at += 1;
             if matches!(self.peek_byte(), Some(b'+' | b'-')) {
                 self.at += 1;
@@ -545,7 +545,7 @@ impl Reader<'_> {
             }
         }
         let written = &self.text[start..self.at];
-        if whole {
+        if is_integer {
             return Ok(written
                 .parse::<i64>()
                 .map_or_else(|_| Number::Large(written.to_owned()), Number::Integer));

@@ -193,7 +193,7 @@ fn strings(frame: &DataFrame, name: &str) -> Vec<Option<String>> {
         .collect()
 }
 
-fn whole_numbers(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
+fn integers(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
     frame
         .column(name)
         .expect("a column")
@@ -545,19 +545,19 @@ fn rows_after_sorting_are_in_key_then_time_order() {
 fn rows_number_the_steps_of_each_key_from_one_and_carry_the_one_before() {
     let rows = rows_through("days_open", 100);
     assert_eq!(
-        whole_numbers(&rows, "step_index"),
+        integers(&rows, "step_index"),
         [1, 2, 3, 4, 1, 2, 3].map(Some)
     );
     // The first row of each key has no row before it.
     let day = |d: i32| Some(i64::from(date(d)));
     assert_eq!(
-        whole_numbers(&rows, "resolved_day"),
+        integers(&rows, "resolved_day"),
         [None, day(2), day(3), day(5), None, day(2), day(4)]
     );
     // Whole days between the row and the one before it, dropping the rest of a
     // day: 1d 7h25m, 1d 15h10m, 4d 3h15m, then 2d 3h50m and 1d 16h40m.
     assert_eq!(
-        whole_numbers(&rows, "days_open"),
+        integers(&rows, "days_open"),
         [None, Some(1), Some(1), Some(4), None, Some(2), Some(1)]
     );
 }
@@ -566,19 +566,13 @@ fn rows_number_the_steps_of_each_key_from_one_and_carry_the_one_before() {
 fn rows_of_a_running_total_count_only_the_rows_of_one_owner() {
     let rows = rows_through("a_days", 100);
     // Company A's days run up, other owners' rows add 0, and each key starts again.
-    assert_eq!(
-        whole_numbers(&rows, "a_days"),
-        [0, 0, 2, 2, 0, 2, 2].map(Some)
-    );
+    assert_eq!(integers(&rows, "a_days"), [0, 0, 2, 2, 0, 2, 2].map(Some));
 }
 
 #[test]
 fn rows_after_a_left_join_carry_the_other_tables_values_in_order() {
     let rows = rows_through("sla_status", 100);
-    assert_eq!(
-        whole_numbers(&rows, "sla_days"),
-        [1, 1, 2, 3, 1, 1, 3].map(Some)
-    );
+    assert_eq!(integers(&rows, "sla_days"), [1, 1, 2, 3, 1, 1, 3].map(Some));
     // row_days <= sla_days is true for every row but the second key's Review.
     assert_eq!(
         text_of(&rows, "sla_status"),
@@ -610,11 +604,11 @@ fn rows_of_the_pivot_collect_there_and_give_one_row_for_each_key() {
         .sort(["document_id"], SortMultipleOptions::default())
         .expect("sorted");
     assert_eq!(text_of(&rows, "document_id"), ["A-1001", "A-1002"]);
-    assert_eq!(whole_numbers(&rows, "Intake"), [Some(0), Some(0)]);
-    assert_eq!(whole_numbers(&rows, "Review"), [Some(1), Some(2)]);
+    assert_eq!(integers(&rows, "Intake"), [Some(0), Some(0)]);
+    assert_eq!(integers(&rows, "Review"), [Some(1), Some(2)]);
     // A-1002 never reached Pending.
-    assert_eq!(whole_numbers(&rows, "Pending"), [Some(2), None]);
-    assert_eq!(whole_numbers(&rows, "Complete"), [Some(2), Some(2)]);
+    assert_eq!(integers(&rows, "Pending"), [Some(2), None]);
+    assert_eq!(integers(&rows, "Complete"), [Some(2), Some(2)]);
 }
 
 #[test]
