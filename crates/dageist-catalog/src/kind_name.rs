@@ -134,4 +134,14 @@ mod tests {
         assert_eq!(KindName::RegularExpression.name(), "a regular expression");
         assert_eq!(KindName::Dict.to_string(), "a dict");
     }
+
+    #[test]
+    fn a_column_name_a_list_of_one_kind_and_an_integer_or_a_float_have_their_own_names() {
+        assert_eq!(KindName::ColumnName.name(), "one column name");
+        assert_eq!(KindName::ListOfBooleans.name(), "a list of Booleans");
+        assert_eq!(KindName::ListOfIntegers.name(), "a list of integers");
+        assert_eq!(KindName::ListOfStrings.name(), "a list of strings");
+        assert_eq!(KindName::IntegerOrFloat.name(), "an integer or a float");
+        assert_eq!(KindName::ListOfStrings.to_string(), "a list of strings");
+    }
 }
