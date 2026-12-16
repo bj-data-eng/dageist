@@ -196,6 +196,7 @@ pub struct WalkRefusal {
     refusal: Refusal,
     at_end: bool,
     argument_unknown: bool,
+    column: Option<String>,
 }
 
 impl WalkRefusal {
@@ -224,6 +225,14 @@ impl WalkRefusal {
     #[must_use]
     pub const fn argument_unknown(&self) -> bool {
         self.argument_unknown
+    }
+
+    /// The column the refused call is applied to, where the place does not name it: the column a
+    /// Cast columns step casts, which a cast of one dtype for every column and a pair of several
+    /// columns do not tell by where they are.
+    #[must_use]
+    pub fn column(&self) -> Option<&str> {
+        self.column.as_deref()
     }
 }
 
@@ -656,6 +665,7 @@ impl Walker<'_> {
             refusal: refusal.clone(),
             at_end,
             argument_unknown,
+            column: None,
         };
         if self.refusal.is_none() {
             self.refusal = Some(found);

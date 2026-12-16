@@ -15,10 +15,14 @@
 //! else and its items, such as the `name` of a `polars.col` or the column name a pair gives, and
 //! any other location that holds no expression, such as an option of a method, are named by their
 //! parameter. A location at the step itself, or one the document does not hold, has no case.
+//!
+//! The case of a refusal the walk found for a column its location does not name is that column,
+//! with its dtype in the table the step receives: the column a Cast columns step casts, whether
+//! the step casts the columns of its pairs or every column to one dtype.
 
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_editor::allowed::After;
-use dageist_editor::document::{Document, Step, StepReport};
+use dageist_editor::document::{Document, Step, StepReport, WalkRefusal};
 use dageist_engine_contract::{
     Call, ColumnDescription, Expression, Place, Resolution, Segment, Start, Value,
 };
@@ -137,6 +141,17 @@ pub(crate) fn case_of(
     at_end: bool,
 ) -> Option<CaseView> {
     let (held, inside, parameter) = follow(document, place)?;
+    // A column the walk refused the step for, where the place holds no name of it: the column a
+    // Cast columns step casts, which one dtype for every column and a pair of several columns
+    // do not tell by where they stand.
+    if let Some(applied) = step
+        .walk()
+        .refusal()
+        .filter(|found| found.place() == place)
+        .and_then(WalkRefusal::column)
+    {
+        return Some(column(applied, received));
+    }
     // An argument of the step's own call, or an item of one, read against the table the step
     // receives; not, say, the `name` of a `polars.col` in an expression read against another table.
     let own = matches!(

@@ -87,6 +87,7 @@ impl Walker<'_> {
                     refusal,
                     at_end: true,
                     argument_unknown: false,
+                    column: None,
                 });
             }
         }
@@ -100,6 +101,7 @@ impl Walker<'_> {
                         refusal,
                         at_end: true,
                         argument_unknown: false,
+                        column: None,
                     });
                 }
                 break;
@@ -364,6 +366,7 @@ impl Walker<'_> {
                 refusal: found.refusal().clone(),
                 at_end: found.at_end(),
                 argument_unknown: found.argument_unknown(),
+                column: None,
             });
         }
         if let Some(words) = walk.not_known()
@@ -413,8 +416,14 @@ impl Walker<'_> {
 
     /// Refuses the step at `place` with what the walk of a select refuses, where it refuses one, and
     /// keeps the first reason the walk could not tell, where it could not. The select is no step of
-    /// the document, so a refusal of it is the step's own.
-    fn take_what_a_select_refuses(&mut self, walk: &Walk, place: Vec<Segment>) -> bool {
+    /// the document, so a refusal of it is the step's own; `column` is the column it is applied to,
+    /// where the select is of one the document does not write.
+    fn take_what_a_select_refuses(
+        &mut self,
+        walk: &Walk,
+        place: Vec<Segment>,
+        column: Option<&str>,
+    ) -> bool {
         if let Some(found) = walk.refusal() {
             let place = place.into_iter().fold(self.base.clone(), Place::then);
             self.refusal.get_or_insert(WalkRefusal {
@@ -422,6 +431,7 @@ impl Walker<'_> {
                 refusal: found.refusal().clone(),
                 at_end: found.at_end(),
                 argument_unknown: found.argument_unknown(),
+                column: column.map(str::to_owned),
             });
             return true;
         }
@@ -434,14 +444,15 @@ impl Walker<'_> {
     }
 
     /// Walks a select of `items` as Python builds a step as one, and refuses the step at `place` with
-    /// what the walk of the select refuses.
+    /// what the walk of the select refuses, as applied to `column`.
     fn refuse_what_a_select_refuses(
         &mut self,
         items: Vec<Value>,
         place: Vec<Segment>,
+        column: &str,
     ) -> Result<bool, EngineError> {
         let walk = self.walk_select(self.source, items)?;
-        Ok(self.take_what_a_select_refuses(&walk, place))
+        Ok(self.take_what_a_select_refuses(&walk, place, Some(column)))
     }
 
     /// The names the parameters `parameters` name together, as Python reads them: each parameter is a
@@ -579,11 +590,11 @@ impl Walker<'_> {
             let cast = Value::Expression(Expression::from_parts(
                 Start::Call(Call::from_parts(
                     "polars.col",
-                    vec![Given::new("name", Value::Columns(vec![name]))],
+                    vec![Given::new("name", Value::Columns(vec![name.clone()]))],
                 )),
                 vec![Call::from_parts("Expr.cast", given)],
             ));
-            if self.refuse_what_a_select_refuses(vec![cast], place)? {
+            if self.refuse_what_a_select_refuses(vec![cast], place, &name)? {
                 return Ok(());
             }
         }
@@ -778,7 +789,7 @@ impl Walker<'_> {
             Vec::new(),
         ));
         let walk = self.walk_select(&two, vec![coalesce])?;
-        if self.take_what_a_select_refuses(&walk, place.to_vec()) {
+        if self.take_what_a_select_refuses(&walk, place.to_vec(), None) {
             return Ok(None);
         }
         // The expressions of the select are those inside another's arguments first, and the select's
