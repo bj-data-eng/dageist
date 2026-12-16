@@ -2025,7 +2025,7 @@ pub fn format_refusal(template: &str, arguments: usize) -> Option<String> {
             }
             ('{', _) => {
                 return Some(if characters.any(|later| later == '}') {
-                    "a placeholder holds text between its braces".to_owned()
+                    "a placeholder other than `{}`".to_owned()
                 } else {
                     "a `{` opens a placeholder that is never closed".to_owned()
                 });

@@ -886,14 +886,14 @@ fn a_template_is_a_place_for_each_expression_and_no_other_brace() {
         ("a { b", 1, "never closed"),
         ("}", 0, "never opened"),
         ("{}}", 1, "never opened"),
-        ("{0}", 1, "holds text between its braces"),
-        ("{name}", 1, "holds text between its braces"),
-        ("{:>5}", 1, "holds text between its braces"),
-        ("{:}", 1, "holds text between its braces"),
-        ("{0:>8}", 1, "holds text between its braces"),
-        ("{ }", 1, "holds text between its braces"),
-        ("{ 0}", 1, "holds text between its braces"),
-        ("{a b}", 1, "holds text between its braces"),
+        ("{0}", 1, "a placeholder other than `{}`"),
+        ("{name}", 1, "a placeholder other than `{}`"),
+        ("{:>5}", 1, "a placeholder other than `{}`"),
+        ("{:}", 1, "a placeholder other than `{}`"),
+        ("{0:>8}", 1, "a placeholder other than `{}`"),
+        ("{ }", 1, "a placeholder other than `{}`"),
+        ("{ 0}", 1, "a placeholder other than `{}`"),
+        ("{a b}", 1, "a placeholder other than `{}`"),
     ] {
         let refused = format_refusal(template, arguments)
             .unwrap_or_else(|| panic!("{template:?} of {arguments} expressions is refused"));
@@ -901,11 +901,11 @@ fn a_template_is_a_place_for_each_expression_and_no_other_brace() {
             refused.contains(said),
             "{template:?} of {arguments} expressions: {refused}"
         );
-        // A placeholder that holds text between its braces is named so, whether Polars runs it or
-        // refuses it as well, and what Polars itself refuses in the template is named for what it is.
+        // A placeholder other than `{}` is named so, whether Polars runs it or refuses it as well,
+        // and what Polars itself refuses in the template is named for what it is.
         assert_eq!(
-            refused.contains("a placeholder holds text between its braces"),
-            said.contains("between its braces"),
+            refused.contains("a placeholder other than `{}`"),
+            said.contains("other than `{}`"),
             "{template:?} of {arguments} expressions: {refused}"
         );
     }
