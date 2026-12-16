@@ -596,11 +596,16 @@ fn moment_elements(
                     .into_series(),
             }
         }
+        // `Duration` is the one inner dtype with no reader of a string. Python Polars 2.2.0 makes a
+        // null of a string in a list literal of it, where a list literal of another dtype reads a
+        // string it can read (`Date`, `Time`, `Datetime`, `Decimal`, `String`) and refuses one it
+        // cannot. Polars is not meant to give that null, so the engine stays strict, as the walk
+        // is by the rule `typed-list-elements-fit-their-dtype`, and the grid of the list literals
+        // holds both refusals.
         other => {
             return Err(PolarsError::InvalidOperation(
                 format!(
-                    "a list literal of `{}` takes integers; Python Polars reads a string as null \
-                     in it",
+                    "a list literal with the inner dtype `{}` takes integers, not strings",
                     python_dtype_name(other)
                 )
                 .into(),

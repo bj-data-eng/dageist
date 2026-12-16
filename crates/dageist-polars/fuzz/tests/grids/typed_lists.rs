@@ -22,13 +22,20 @@
 //!
 //! What the axes leave out, they say: a list of lists, which a document does not hold, and a dtype
 //! of an array, which a document cannot write.
+//!
+//! One difference with Python Polars 2.2.0 is no outcome of a cell, since the walk and the engine
+//! both refuse: a string in a list literal of `Duration` is a null in Python's, and the engine
+//! refuses it. A list literal of another dtype reads a string it can read (`Date`, `Time`,
+//! `Datetime`, `Decimal`, `String`) and refuses one it cannot, so the null is not what Polars is
+//! meant to give. The test `a_string_in_a_list_literal_of_durations_is_refused_by_both` holds
+//! those cells as cells both refuse, and the grids cross them with every other.
 
 use dageist_fuzz::grid::Scale;
-use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
+use dageist_fuzz::grid::{Choices, Grid, Known, Outcome, Pattern};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::doc::{call, chain, column, column_call, many, whole};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
-use dageist_polars_fuzz::lists::{self, Listed};
+use dageist_polars_fuzz::lists::{self, Element, Listed};
 use dageist_polars_fuzz::places;
 use dageist_polars_fuzz::world::{Column, World};
 use serde_json::{Value, json};
@@ -356,6 +363,53 @@ fn a_list_of_every_sequence_of_elements_is_what_polars_says_with_every_dtype() {
     typed_grid("typed-list-sequences", lists::sequences_of_run(4))
         .judge(|point| question.judge(typed_case(point)))
         .assert_agree(&known_values(), 2_000);
+}
+
+/// A string in a list literal of `Duration` is refused by the walk and by the engine, which is a
+/// difference with Python Polars 2.2.0 that no cell names, as the two agree: Python makes a null of
+/// the string, for a string alone and for one beside nulls, and refuses a string beside an integer.
+/// The null is not what Polars is meant to give: a list literal of another dtype reads a string it
+/// can read (`Date`, `Time`, `Datetime`, `Decimal`, `String`) and refuses one it cannot, so the
+/// engine stays strict, and a change that lets a string through, in the walk or in the engine,
+/// turns these cells into ones that disagree.
+#[test]
+fn a_string_in_a_list_literal_of_durations_is_refused_by_both() {
+    let question = question();
+    let durations: Vec<Option<String>> = lists::dtype_words_of_run()
+        .iter()
+        .filter_map(|(_, word)| word.clone())
+        .filter(|word| word.starts_with("List(Duration"))
+        .map(Some)
+        .collect();
+    assert!(
+        !durations.is_empty(),
+        "no list of `Duration` among the dtypes"
+    );
+    for items in [
+        vec![Element::Text],
+        vec![Element::Text, Element::Text],
+        vec![Element::Text, Element::Null],
+        vec![Element::Null, Element::Text],
+    ] {
+        let list = Listed::of(items.iter().map(|item| item.written()).collect());
+        for word in &durations {
+            for beside in [Beside::Nothing, Beside::AColumn] {
+                let point = Typed {
+                    list: Some(list.clone()),
+                    word: Some(word.clone()),
+                    beside: Some(beside),
+                };
+                let judged = question.judge(typed_case(&point));
+                assert_eq!(
+                    judged.outcome().kind(),
+                    Kind::BothRefuse,
+                    "{}: {}",
+                    list.label_as(word.as_deref()),
+                    judged.outcome().said()
+                );
+            }
+        }
+    }
 }
 
 #[test]
