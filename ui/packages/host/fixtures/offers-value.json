@@ -1989,10 +1989,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2008,10 +2008,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2027,10 +2027,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2046,10 +2046,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2065,10 +2065,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2084,10 +2084,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -2103,10 +2103,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `Duration`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5095,10 +5095,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5114,10 +5114,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5152,10 +5152,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5190,10 +5190,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5209,10 +5209,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5304,10 +5304,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5337,10 +5337,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5356,10 +5356,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5375,10 +5375,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5394,10 +5394,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5413,10 +5413,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5432,10 +5432,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5508,10 +5508,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5527,10 +5527,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5546,10 +5546,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5565,10 +5565,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5584,10 +5584,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5622,10 +5622,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5641,10 +5641,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5660,10 +5660,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5679,10 +5679,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5698,10 +5698,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5717,10 +5717,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5736,10 +5736,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5755,10 +5755,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5774,10 +5774,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5793,10 +5793,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5812,10 +5812,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5831,10 +5831,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5850,10 +5850,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5869,10 +5869,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5888,10 +5888,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,
@@ -5907,10 +5907,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`",
+          "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `String`, got `datetime[μs]` for series with name `a`"
+          "polars": "invalid series dtype: expected `String`, got `datetime[μs]`"
         }
       },
       "argument": null,

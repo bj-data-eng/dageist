@@ -80,10 +80,10 @@
             "by": "polars",
             "stage": "rows"
           },
-          "reason": "invalid series dtype: expected `Date`, got `i64` for series with name `b`",
+          "reason": "invalid series dtype: expected `Date`, got `i64`",
           "statement": null,
           "detail": null,
-          "polars": "invalid series dtype: expected `Date`, got `i64` for series with name `b`"
+          "polars": "invalid series dtype: expected `Date`, got `i64`"
         }
       }
     },
