@@ -3630,23 +3630,23 @@ list gives [a count of values](#a-count-of-values) of its own where a value give
 leaves what follows it not known.
 A numeric literal without an explicit dtype is walked as the dtype Polars gives it
 alone, an integer an `Int32` and a float a `Float64`, which `fit`
-reads the same way, and among the values of a condition that are numbers it
-takes their dtype, so `when(f).then(a).otherwise(0)` gives what `a` holds.
+reads the same way, and among the numeric values of a condition it takes their
+dtype, so `when(f).then(a).otherwise(0)` gives what `a` holds.
 Nothing is asked of an expression that begins with a hole. The tables are measured
 with typed columns, and a numeric literal without an explicit dtype is a dyn
 literal that adapts to the operand it is used with, so `u8 - 1` is a `UInt8`.
-Where such a number is an operand of arithmetic or a comparison, the value `shift`
+Where such a literal is an operand of arithmetic or a comparison, the value `shift`
 fills with, or the receiver of arithmetic or a comparison, the walk and `fit` read it
 as the dtype of the column beside it where it fits that dtype, as Polars does: an
 integer fits an integer dtype that holds it and any float dtype, and a float fits a
 float dtype and beside integers is the `Float64` it is alone. Where it
 does not fit, or the other side is not numeric, Polars widens the column to a dtype that
-depends on the number, as `u8 - 300` is a `UInt16`, or refuses the call, and the dtype
+depends on the literal's value, as `u8 - 300` is a `UInt16`, or refuses the call, and the dtype
 of what the call gives is not known; the call still gives what the tables say it gives
-for every dtype the number could take, where that is the same for all of them, as a
+for every dtype the literal could take, where that is the same for all of them, as a
 comparison always gives a `Boolean`. Two operands are not met so. The base of a power
 does not adapt to its exponent, which adapts to the base: `2 ** u8` is an `Int32`, as the
-number is alone, and the walk says so. A float literal that is divided by a float column is
+literal is alone, and the walk says so. A float literal that is divided by a float column is
 a `Float64` beside it, where an integer literal adapts to the float: `1.5 / f32` is a
 `Float64` and `2 / f32` a `Float32`. An integer raised to a float literal is the unresolved
 float the literal is, which a select resolves to a `Float64` where it ends and
@@ -3659,14 +3659,14 @@ roles of their own for these. A logarithm of an integer, a `Boolean` or a `Decim
 float base is the unresolved float the base is, as a power is, and `log`'s `base` has a
 role of its own for it. A bound of `clip` is cast to the dtype it clips, so a numeric
 literal beside it takes that dtype where it fits, a float literal is truncated to an
-integer beside integers, and a number the dtype cannot hold is refused at execution, so
+integer beside integers, and a literal the dtype cannot hold is refused at execution, so
 the walk does not say what the call gives; what is clipped does not adapt to the bound.
 Where it is an operand of another method, such as a key to group by, what the call gives
 is not known. The walk and `fit` know it where it stands alone, counts rows as `shift`
 does, or is a value of a condition beside values with a dtype that it fits: an integer
 literal adapts to the integers and floats it fits, a float literal only to floats, and
 numeric literals alone have no class. A condition with no `otherwise` that holds one is
-not known to end, as Polars refuses it. The fuzz target draws such numbers, some that fit
+not known to end, as Polars refuses it. The fuzz target draws such literals, some that fit
 a narrow column and some that do not, outside the values of a condition, so that its
 campaigns hold these answers to Polars. The runner asks the named rules beside those
 tables, and not the tables, for the function an expression may begin with: `element`
@@ -4222,7 +4222,7 @@ a list of `Float64` and `contains(1.5)` of a list of `Int8` are refused, and `co
 `list.gather`, the four `list.set_*` methods (`set_union`, `set_difference`, `set_intersection` and
 `set_symmetric_difference`) and `arr.dot`. The other list is a column, an expression or a list literal with
 `lit`. Its parameter has the role `Peer`, which is not `Plain`: a numeric literal without an explicit dtype is
-not read as a count, and it stays open beside the list, as the walk does not say what dtype it takes beside
+not read as a count, and it keeps its dynamic dtype beside the list, as the walk does not say what dtype it takes beside
 the list's inner dtype. `list.concat` takes several (`Shape::Many`), as Python does, and joins them in the
 order given; a value that is no list is a list of one. The widths of arrays that it joins and that `arr.dot`
 multiplies are held by `arrays-meet-at-one-width`, and the `set_*` methods that panic, which are those where
@@ -4597,9 +4597,9 @@ failing to unpack the string as the integer. On many threads its streaming engin
 fail: it gives the integer column where its schema says `String`, which the target
 counts as a refusal in words of its own. A failure to unpack a series, as the tables'
 reason, and that mismatch, as a probe's, are the same refusal of the same call. So is a
-failure to unpack a list, or an array, as a number and a failure to cast it to that number,
-which is how the streaming engine refuses a bitwise call between a number and a list or an
-array.
+failure to unpack a list, or an array, as an integer and a failure to cast it to that integer
+dtype, which is how the streaming engine refuses a bitwise call between an integer and a list or
+an array.
 
 The second kind is a limit, for what Polars evaluates and accepts, which no probe
 of the part shows, and for where the tables allow and Polars refuses. A limit is
@@ -4744,7 +4744,7 @@ what it holds:
 | The fields of the struct are not known | A field read, a drop or a rename follows a struct whose fields the expression lost, as a condition of structs or the values of a pivot's group are, so whether the names are fields cannot be said. |
 | An unnest as a join's key | It writes a column for each field, and how many keys the other table expands to is not known. An unnest anywhere in a join's key, inside the value of a condition too, leaves the key not told. |
 | An unnest of no field | It expands to no expression. A function that flattens its inputs leaves it out and is judged by the rest, and gives no expression where every input gives none; a call that joins more than one predicate or constraint leaves it out; any other call given one gives no expression and is not judged. |
-| An open number in a key | A numeric literal without an explicit dtype that a join's key keeps open, which Polars does not match with the dtype the other table's key resolves to, for the literal stays open, as `dyn float`, in the key's dtype: the literal after a call that gives back the dtype it follows, `repeat` of one, the values of a condition that are all open, and a struct made of one, or the counts of one, which hold it as the field of their values, or a field read from either. |
+| An open number in a key | A numeric literal without an explicit dtype whose dynamic dtype, such as `dyn float`, a join's key keeps, which Polars does not match with the dtype the other table's key resolves to: the literal after a call that gives back the dtype it follows, `repeat` of one, the values of a condition that are all literals without an explicit dtype, and a struct made of one, or the counts of one, which hold it as the field of their values, or a field read from either. |
 | Several columns of a field read | A field read by several names gives several columns, which are no value of one dtype outside a select or a sort. |
 | An unnest among predicates | An unnest that is one of several predicates of a filter expands to a predicate for each field, or to none, which Polars takes as they come. |
 | Arithmetic on a struct | It is done field by field, by the dtype of each field and of what meets it, and Polars does it irregularly: a sum with a string, a `Duration` times a number and a struct against a struct are the rest after the rule below. |
@@ -4862,7 +4862,7 @@ value, zero and minus one, the numbers 2^24 and 2^53 and one past them for the f
 float with no fractional part or as a string of the number, and now and then as a value that the cast to the dtype refuses,
 which a limit holds; a numeric literal without an explicit dtype is drawn from 1, 0, 300, -1, 128, 255, 70000, 2^24,
 2^53, their successors and the greatest integer, or from 1.5, 1e40, 0.0, minus zero, floats with no fractional part, 2^24
-and 2^53 as floats; a string is `"1d"` in three draws of nine and otherwise empty, a number, a float or a word; a literal given `Boolean` is the number 1, 0 or 2, a float, a Boolean, or a string of a number, an empty string or a word, and the 128-bit dtypes and `Float16` are drawn at their edges too, the 128-bit ones as a string above 64 bits; the
+and 2^53 as floats; a string is `"1d"` in three draws of nine and otherwise empty, an integer, a float or a word; a literal given `Boolean` is the number 1, 0 or 2, a float, a Boolean, or a string of a number, an empty string or a word, and the 128-bit dtypes and `Float16` are drawn at their edges too, the 128-bit ones as a string above 64 bits; the
 count a slice is given reaches 2^32 and the greatest integer. Elsewhere it keeps to what the
 tables measured: a `shift` by the number 1 of a dtype, or the number -1 of a signed integer dtype (the
 tables measured the dtype, which the sign does not change), a number of significant figures
@@ -4995,11 +4995,11 @@ The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
   none, true and false, each dtype a document writes alone and beside `signed` as none, true and false; every context an
   expression stands in, over a signed integer, an unsigned one, a `Float16`, a `Float64` and a decimal, as the column
   and as one value, with `signed` and four dtypes; and the numeric literals without an explicit dtype, one for each dtype Polars
-  falls back to, with and without an explicit dtype, after what keeps them open, among it a `clip` given a bound with an explicit dtype and a
-  `pow` given an exponent with an explicit dtype, what settles them and what gives them a dtype, in every context but a pivot's aggregate,
+  falls back to, with and without an explicit dtype, after what keeps their dynamic dtype, among it a `clip` given a bound with an explicit dtype and a
+  `pow` given an exponent with an explicit dtype, what resolves their dtype and what gives them a dtype, in every context but a pivot's aggregate,
   with `signed` and five dtypes. The last two grids cross a call that gives neither and one that gives both as well.
   For a call that gives neither or both the one refusal of the walk that counts is by
-  `reinterpret-takes-signed-or-a-dtype`, and for a number that stays open it is by `open-number-is-not-reinterpreted`,
+  `reinterpret-takes-signed-or-a-dtype`, and for an integer or float literal without an explicit dtype, or an expression of such literals, it is by `open-number-is-not-reinterpreted`,
   which the walk does not give after a `clip` given a bound with an explicit dtype and a `pow` given an exponent with an explicit dtype
   ([#459](https://github.com/bj-data-eng/dageist/issues/459)); each in each engine, on a table of three rows and of
   none.
@@ -5019,30 +5019,30 @@ What the grids leave is named in each test with its reason, as the walk refusing
 limit of the tables measured as columns where a cell gives a literal, a check of a debug build, or a difference to
 settle, which says so.
 
-`grids/open.rs` holds the grids of a numeric literal without an explicit dtype, which Polars keeps open as `dyn int` or
-`dyn float`. They cross a number, at the edges of the dtypes it falls back to and
-past them, with how it stands (alone, repeated, the values of a condition, one value of it open, a struct's field,
+`grids/open.rs` holds the grids of a numeric literal without an explicit dtype, which Polars keeps in the dynamic dtype
+`dyn int` or `dyn float`. They cross such a literal, at the edges of the dtypes it falls back to and
+past them, with how it stands (alone, repeated, the values of a condition, one of them without an explicit dtype, a struct's field,
 a struct of its absolute value or of a repeat, the structs or the counts of it as the values of a condition) and the
 calls that follow it, which are every method of the catalogue that is given no argument, by what the tables say it does
-with a number of each class it falls back to (`axes::does`): it gives back the class it follows, it aggregates and
+with a literal of each class it falls back to (`axes::does`): it gives back the class it follows, it aggregates and
 gives it back, it gives it back for some, or it changes it. They are crossed as expressions of one to three methods, with every pair
 of the first two kinds, the first of each family of them with every call that changes the class, and every expression of
-three of the first of each family, beside a few given an operand or a value, which are named cases. One grid puts the expressions as a join's key, open on either side against the key of the number with an explicit dtype,
-open on both and with an explicit dtype on both: where Polars refuses the key the walk must say that it cannot tell it, in the words of
-an open number in a key, and where Polars takes the key with an explicit dtype on both sides it must tell it; the other puts them in a
-select, a filter and a sort key, open and with an explicit dtype, where none is refused for the number and the dtypes at each location are
+three of the first of each family, beside a few given an operand or a value, which are named cases. One grid puts the expressions as a join's key, without an explicit dtype on either side against a key of the literal with
+an explicit dtype, without one on both sides and with one on both: where Polars refuses the key the walk must say that it cannot tell it, in the words of
+`an-open-number-in-a-key`, and where Polars takes the key with an explicit dtype on both sides it must tell it; the other puts them in a
+select, a filter and a sort key, without and with an explicit dtype, where no expression is refused for the literal and the dtypes at each location are
 Polars'. A key that the walk cannot tell for another reason is not counted as agreeing, and is named where Polars
 refuses it. What the grid of the keys leaves is named in the test: a key that holds a call that is no elementwise one by the
 tables of contexts, which the walk refuses even where an aggregate follows, where Polars takes a key of one value
-whole; two keys that are open numbers, which the walk judges apart where Polars matches them; the fields of the counts
-that a condition of open numbers gives and of a condition of structs, which the walk does not carry; a logarithm,
-whose base the walk reads as an operand it is not given; a sum of two open numbers; and the product of a float
+whole; two keys that are numeric literals without an explicit dtype, which the walk judges apart where Polars matches them; the fields of the counts
+that a condition of such literals gives and of a condition of structs, which the walk does not carry; a logarithm,
+whose base the walk reads as an operand it is not given; a sum of two such literals; and the product of a float
 literal, which Polars resolves as `Int64` at schema resolution and executes as `Float64`, a mismatch of its own
 between the dtype of schema resolution and of execution that a literal with an explicit dtype does not have, so the
-keys differ in the resolved dtype and the tables give the dtype of the rows. Polars settles the number that stands
-alone as a key and an aggregate that directly follows the literal an expression begins with, and keeps it open through
-a call that gives back the dtype for every number the call allows, whatever follows it, aggregates included, and
-through the same calls of a `repeat` and of the values of a condition; it settles it through a call that gives a float
+keys differ in the resolved dtype and the tables give the dtype of the rows. Polars resolves the dtype of the
+literal that stands alone as a key and an aggregate that directly follows the literal an expression begins with, and keeps its dynamic dtype
+through a call that gives back the dtype for every class the call allows, whatever follows it, aggregates included, and
+through the same calls of a `repeat` and of the values of a condition; it resolves it through a call that gives a float
 for an integer, as a square root and the mean do. The walk follows that by what the expression begins with and by what
 the tables say the call after it gives. Calls that only integers take are crossed with integers alone, in a grid of
 their own. `open.rs` also crosses a column of every integer class with the comparisons that compare missing values, in
@@ -5273,7 +5273,7 @@ The answers to these questions depend on their inputs and the pinned backend. Th
 
 The backend methods return `Result<T, QueryError<E>>`. `QueryError::Rejected(E)` preserves the semantic reason and existing wording, including Polars' message where that is its only diagnostic. `QueryError::Engine(EngineError)` covers transport, deadline, cancellation and epoch failures. The caller propagates those failures separately from an unknown dtype or count and from a refused edit. The client caches bounded pure answers by exact typed question and verified engine build, including ordinary query rejections. [Current walk](../crates/dageist-editor/src/document/walk.rs), [pure answer cache](../crates/dageist-engine-client/src/pure_answers.rs)
 
-The literal dtype comes from asking for the schema of the literal without an explicit dtype alone. That answer and the openness of a number are separate facts. Literals with an explicit dtype use the existing strict cast of a one-row series, including nulls with an explicit dtype and large numbers written as strings. The date reader uses the existing format-less Polars date parser and returns the canonical string. Number syntax and candidate ordering stay local. Pattern checking uses the existing builder probe. JSON path checking runs `json_path_match` on a `String` column of one row, because Polars compiles the path with its own parser at execution, on a row or none, and so refuses a path it cannot read in its own words, which the question answers as a pattern error does. Group names come from the String fields of the output schema in order, including numeric names for unnamed groups. A pattern given `literal=True` bypasses the check in the same calls as today. [Literal dtype](../crates/dageist-polars/src/questions/literal.rs), [typed text](../crates/dageist-editor/src/allowed/typed.rs), [patterns and groups](../crates/dageist-polars/src/questions/pattern.rs)
+The literal dtype comes from asking for the schema of the literal without an explicit dtype alone. That answer and whether the literal keeps a dynamic dtype are separate facts. Literals with an explicit dtype use the existing strict cast of a one-row series, including nulls with an explicit dtype and large numbers written as strings. The date reader uses the existing format-less Polars date parser and returns the canonical string. Number syntax and candidate ordering stay local. Pattern checking uses the existing builder probe. JSON path checking runs `json_path_match` on a `String` column of one row, because Polars compiles the path with its own parser at execution, on a row or none, and so refuses a path it cannot read in its own words, which the question answers as a pattern error does. Group names come from the String fields of the output schema in order, including numeric names for unnamed groups. A pattern given `literal=True` bypasses the check in the same calls as today. [Literal dtype](../crates/dageist-polars/src/questions/literal.rs), [typed text](../crates/dageist-editor/src/allowed/typed.rs), [patterns and groups](../crates/dageist-polars/src/questions/pattern.rs)
 
 A duration is checked as `Offset`, `Cut` or `Round` against a `Date` or a `Datetime` with its specified time unit and time zone. The probe keeps the overflow check and defaults to a nanosecond `Datetime` when the receiver is unknown. It retains named time zones, including UTC where the measured rules already choose it. The range request covers Integer, LinearSpace, Repeat, Date, Datetime and Time. Bounds distinguish omitted, dynamic and constant. The temporal constants are the currently recognized literals and date, datetime and time constructors, with their time units, optional time zones and closure or ambiguity choices where applicable. Counting preserves the one-bound integer rule, step and dtype-width checks, and the 32-bit row limit. It keeps the default intervals of one day for dates and datetimes and one hour for times, along with the existing default clock bounds, full-day and unit checks, and the one-million-value temporal probe cap. `RangeCount::Unknown` covers dynamic inputs and bounds beyond the probe cap. The Polars probe keeps calendar and daylight-saving semantics. [Duration checking](../crates/dageist-polars/src/questions/duration.rs), [range counting](../crates/dageist-polars/src/questions/range.rs)
 
