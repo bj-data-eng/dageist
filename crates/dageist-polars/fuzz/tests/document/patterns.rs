@@ -96,7 +96,7 @@ fn a_pattern_that_is_no_regular_expression_is_refused_at_its_method_in_polars_wo
         panic!("{:?}", step.outcome());
     };
     // The step is not built: it is refused where the walk found the refusal, at the method of the
-    // pattern, which is the step's expression and its link, with the walk's words.
+    // pattern, which is the step's expression and its method, with the walk's words.
     assert_eq!(
         refusal.place().path(),
         [
@@ -122,7 +122,7 @@ fn a_pattern_that_is_no_regular_expression_is_refused_at_its_method_in_polars_wo
 }
 
 #[test]
-fn plain_text_by_the_flag_is_no_pattern_to_be_refused() {
+fn a_literal_separator_by_default_or_by_literal_is_no_pattern_to_be_refused() {
     // `(` is no regular expression, and no owner holds it: nothing matches, and nothing is refused.
     let written = selecting(owner_then(
         "Expr.str.contains",
@@ -139,7 +139,7 @@ fn plain_text_by_the_flag_is_no_pattern_to_be_refused() {
 }
 
 #[test]
-fn a_method_started_without_its_pattern_is_refused_at_it_and_not_run() {
+fn a_method_added_without_its_pattern_is_refused_at_it_and_not_run() {
     let written = selecting(owner_then("Expr.str.extract", json!({})));
     let report = report_of(&written);
     let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
@@ -185,7 +185,7 @@ fn the_groups_of_a_pattern_are_the_fields_the_step_reports_and_the_walk_says_no_
             _ => None,
         })
         .collect();
-    // The call is after the owner's text, and the next link would stand after a struct.
+    // The call is after the owner's string, and the next method would stand after a struct.
     assert_eq!(
         after,
         [Some(Representative::String), Some(Representative::Struct)]
@@ -198,10 +198,10 @@ fn the_groups_of_a_pattern_are_the_fields_the_step_reports_and_the_walk_says_no_
 }
 
 #[test]
-fn a_replacement_of_a_literal_text_by_many_values_runs_and_polars_refuses_it_for_no_rows() {
-    // A text of one value that is a literal, given a replacement that is a column of many. Polars
-    // refuses it for a table with no rows, where the column has none and the literal one, and
-    // for the rows too where it does not run them in pieces: the tables, which count a combination
+fn a_replacement_of_a_string_literal_by_many_values_runs_and_polars_refuses_it_for_no_rows() {
+    // A string literal of one value, given a replacement that is a column of many. Polars refuses
+    // it for a table with no rows, where the column has no values and the literal one, and for the
+    // rows too where it does not process them in chunks: the tables, which count a combination
     // refused when the empty table refuses it, measured a column beside it and not a literal.
     let written = selecting(json!({ "expression": {
         "start": crate::support::text_call("a_b"),
@@ -277,7 +277,7 @@ fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_i
 }
 
 #[test]
-fn a_separator_typed_as_a_pattern_is_refused_at_its_method_where_literal_is_false_and_not_otherwise()
+fn a_separator_given_as_a_pattern_is_refused_at_its_method_where_literal_is_false_and_not_otherwise()
  {
     let split = |by: Value, literal: Option<bool>| {
         let mut arguments = json!({ "by": by });
@@ -311,7 +311,7 @@ fn a_separator_typed_as_a_pattern_is_refused_at_its_method_where_literal_is_fals
         walked.refusal().source(),
         RefusalSource::Rule(Rule::PatternIsValid)
     );
-    // As plain text, by the default or by the flag, it is a separator like another.
+    // As a literal string, by the default or by `literal`, it is a separator like another.
     for literal in [None, Some(true)] {
         let report = report_of(&split(text("("), literal));
         assert!(
@@ -320,7 +320,7 @@ fn a_separator_typed_as_a_pattern_is_refused_at_its_method_where_literal_is_fals
             report.steps()[0].outcome()
         );
     }
-    // A separator that is a column is no typed text: Polars checks each row when it runs them.
+    // A separator that is a column is no string literal: Polars checks each row at execution.
     let report = report_of(&split(crate::support::field("owner"), Some(false)));
     assert!(matches!(report.steps()[0].outcome(), Outcome::Valid { .. }));
     assert_eq!(report.steps()[0].walk().refusal(), None);

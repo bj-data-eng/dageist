@@ -21,7 +21,7 @@ fn case_of(entry: &str, arguments: Value) -> Case {
         .expect("a document that reads")
 }
 
-/// The case of `select`ing `a` followed by `links`.
+/// The case of `select`ing `a` followed by the methods `links`.
 fn select_a(links: Vec<Value>) -> Case {
     case_of(
         "LazyFrame.select",
@@ -311,13 +311,13 @@ fn a_column_that_a_name_says_is_the_one_a_free_call_feeds() {
         ]) }),
     );
     assert_eq!(freedom_of(&named).values, columns(&[("out", false)]));
-    // An expression that starts on no column makes a column that has no name to be known by.
+    // An expression that begins with no column makes a column that has no name to be known by.
     let literal = select_all(vec![then(whole(1), [call("Expr.mode", json!({}))])]);
     assert_eq!(freedom_of(&literal).values, Columns::All);
 }
 
 #[test]
-fn a_free_call_in_a_place_that_names_no_column_frees_every_column() {
+fn a_free_call_in_a_context_that_names_no_column_frees_every_column() {
     let case = case_of(
         "LazyFrame.filter",
         json!({ "predicates": many(vec![column_then("a", vec![call("Expr.mode", json!({}))])]) }),
@@ -427,7 +427,7 @@ fn the_values_of_top_k_and_bottom_k_are_in_no_order_polars_keeps() {
 
 /// What the document of a select of `a` and a call of `entry` leaves free, with the call written as
 /// a `shuffle`: a document that the catalogue is not asked about, for the freedom a document leaves
-/// is read of its text, so that what is held is the harness's reading of a seed and not an entry.
+/// is read of its JSON, so that what is held is the harness's reading of a seed and not an entry.
 fn freedom_of_a_shuffle(entry: &str, arguments: Value) -> Freedom {
     let case = select_a(vec![call(entry, arguments)]);
     let text = case.document.write().replace(entry, "Expr.shuffle");
@@ -454,7 +454,7 @@ fn the_values_of_a_shuffle_that_is_given_a_seed_are_held_to_their_order() {
 
 /// What the document of a select of `a` and a call of `entry` leaves free, with the call written as
 /// a sample: a document that the catalogue is not asked about, for the freedom a document leaves is
-/// read of its text, so that what is held is the harness's reading of a seed and not an entry.
+/// read of its JSON, so that what is held is the harness's reading of a seed and not an entry.
 fn freedom_of_a_sample(entry: &str, arguments: Value) -> Freedom {
     let case = select_a(vec![call(entry, arguments)]);
     let text = case.document.write().replace(entry, "Expr.sample");
@@ -551,7 +551,7 @@ fn a_worker_that_exits_on_a_panic_in_the_source_of_polars_ended_on_a_panic_of_po
             message: "out-of-range date".to_owned(),
         }
     );
-    // The place is the same where the path is absolute.
+    // The location is the same where the path is absolute.
     let absolute = b"dageist-polars-engine: panic: panicked at /home/someone/dageist/vendor/polars/crates/polars-expr/src/hash_keys.rs:255:9:\nassertion failed: df\n";
     assert!(Ending::of(Some(70), absolute).is_polars());
 }
@@ -572,7 +572,7 @@ fn a_worker_that_exits_on_a_panic_outside_the_source_of_polars_did_not_end_on_on
         Ending::of(Some(70), dageist),
         Ending::OtherPanic { .. }
     ));
-    // Only the place says whose panic it is: the words of the message may name Polars' source.
+    // Only the location says whose panic it is: the words of the message may name Polars' source.
     let named = b"dageist-polars-engine: panic: panicked at crates/dageist-polars/src/execution.rs:10:5:\nno file vendor/polars/crates/a.rs\n";
     assert!(matches!(
         Ending::of(Some(70), named),
@@ -774,7 +774,7 @@ fn a_cell_that_panicked_in_process_and_met_the_worker_is_counted_or_an_end_or_a_
             other => panic!("{said}: {:?}", other.map(|_| ())),
         }
     }
-    // A panic of dageist's own code is a difference that keeps the place of the panic and what
+    // A panic of dageist's own code is a difference that keeps the location of the panic and what
     // the worker printed.
     let dageist =
         "dageist-polars-engine: panic: panicked at crates/dageist-polars/src/a.rs:1:2:\nbroke\n";
@@ -840,7 +840,7 @@ fn the_rows_of_a_sort_keep_the_order_of_its_keys_and_only_the_rows_that_tie_come
         )
     };
     let expected: &[&[&str]] = &[&["1", "1", "2", "3"], &["a", "b", "c", "d"]];
-    // The rows that tie on `k` swap places.
+    // The rows that tie on `k` swap positions.
     assert_eq!(
         compare(
             expected,

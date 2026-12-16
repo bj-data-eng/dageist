@@ -1,16 +1,16 @@
-//! The texts a time zone is written as, which the time-zone grids cross: every name of the zone
+//! The strings a time zone is written as, which the time-zone grids cross: every name of the zone
 //! database the contract pins, the ways a name is misspelt, and the fixed offsets by the rule that
 //! writes one. A grid lists no zone and no offset by hand; what an axis leaves out is named on it,
 //! with why.
 //!
 //! The database is the contract's own, `chrono-tz` at the version `Cargo.lock` pins, so a release
-//! that adds or drops a name changes the grid with it. Polars is the oracle of what each text is:
-//! these axes only write texts.
+//! that adds or drops a name changes the grid with it. Polars is the oracle of what each string is:
+//! these axes only write strings.
 
 use chrono_tz::TZ_VARIANTS;
 use dageist_fuzz::grid::{Choices, Scale};
 
-/// The way a text is written, which turns a name of the database into a misspelling of it, or a
+/// The way a string is written, which turns a name of the database into a misspelling of it, or a
 /// fixed offset into one with stray characters about it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Spelling {
@@ -71,7 +71,7 @@ impl Spelling {
         }
     }
 
-    /// The text written in this spelling.
+    /// The string written in this spelling.
     #[must_use]
     pub fn write(self, text: &str) -> String {
         match self {
@@ -142,8 +142,8 @@ pub fn spellings() -> Choices<Spelling> {
         )
 }
 
-/// The kind of zone a database name is: its area, such as `Europe`, the fixed offsets of
-/// `Etc` apart from its other names, or `no area` for a name such as `UTC`, `CET` or `Japan`.
+/// The zone group a database name is in: its area, such as `Europe`, the fixed offsets of `Etc`
+/// apart from its other names, or `no area` for a name such as `UTC`, `CET` or `Japan`.
 #[must_use]
 pub fn kind_of_zone(name: &str) -> &str {
     match name.split_once('/') {
@@ -168,18 +168,18 @@ pub fn database_names() -> Choices<String> {
         })
 }
 
-/// The texts that are no name of the database or that the database spells another way, each
-/// named by what it probes: none of them is a name a rule derives from the database, so each is
-/// here for the branch it reaches in Polars' reading of a text.
+/// The strings that are no name of the database or that the database spells another way, each named
+/// by what it probes: none of them is a name a rule derives from the database, so each is here for
+/// the branch it reaches in Polars' parsing of a string.
 ///
-/// - the empty text is no zone, and `*` is the selector, which Polars takes before the database;
-/// - a word, whitespace and blank lines are refused with the text in the reason, and the blank
+/// - the empty string is no zone, and `*` is the selector, which Polars takes before the database;
+/// - a word, whitespace and blank lines are refused with the string in the reason, and the blank
 ///   lines split the reason from its hint;
-/// - a text of a script the database does not use is refused whole;
+/// - a string of a script the database does not use is refused whole;
 /// - an area and a city the database lacks is the typical refusal, with a hint;
-/// - a city one letter short, and an accent composed or combining inside a name, are refused
-///   whole whatever the database holds near them, and the three keep the texts the first version
-///   of the grid listed;
+/// - a city one letter short, and an accent composed or combining inside a name, are refused whole
+///   whatever the database holds near them, and the three keep the strings the first version of the
+///   grid listed;
 /// - `Z`, `UTC+1` and `GMT-5` are the ways other standards write UTC and an offset, which the
 ///   database does not spell;
 /// - every `Etc/GMT` offset from -15 to +15 that the database lacks is the edge of what its
@@ -218,8 +218,8 @@ pub fn probes() -> Choices<String> {
     axis
 }
 
-/// Every text of [`database_names`] and [`probes`], as an axis named `text`. A quick run keeps the
-/// first name of each [`kind_of_zone`] and every probe.
+/// Every string of [`database_names`] and [`probes`], as an axis named `text`. A quick run keeps
+/// the first name of each [`kind_of_zone`] and every probe.
 #[must_use]
 pub fn texts() -> Choices<String> {
     database_names().and(probes()).named("text").one_of_each(
@@ -321,7 +321,7 @@ pub fn minutes() -> Choices<String> {
         )
 }
 
-/// The text of a fixed offset written from its parts.
+/// The string of a fixed offset written from its parts.
 #[must_use]
 pub fn offset(sign: &str, hour: &str, separator: &str, minute: &str) -> String {
     format!("{sign}{hour}{separator}{minute}")

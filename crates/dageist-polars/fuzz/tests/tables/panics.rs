@@ -1,9 +1,9 @@
 //! The combinations Polars panics on, and the rule that refuses each before Polars is asked.
 //!
-//! `arr.min` and `arr.max` of an array of anything but whole numbers and floats, `reverse` of
-//! such an array, and `list.mean` of a list of `Float16` panic where the rows run, on a thread of
-//! Polars' own, which can leave its streaming executor broken for the queries after it (#102). A
-//! named rule refuses each before the tables or a document ask Polars, so that none is run.
+//! `arr.min` and `arr.max` of an array of anything but integers and floats, `reverse` of such an
+//! array, and `list.mean` of a list of `Float16` panic at execution, on a thread of Polars' own,
+//! which can leave its streaming executor broken for the queries after it (#102). A named rule
+//! refuses each before the tables or a document ask Polars, so that none is run.
 //!
 //! The panics were found by a probe that is not a table: each combination is run here in a
 //! process of its own, so that a panic that stalls the next query ends with that process.
@@ -94,7 +94,7 @@ fn probe_a_combination_that_polars_panics_on() {
 }
 
 #[test]
-fn polars_panics_where_the_rows_run_on_each_combination_the_rule_names() {
+fn polars_panics_at_execution_on_each_combination_the_rule_names() {
     let mut not_panicking = Vec::new();
     for (entry, class) in panicking() {
         let status = Command::new(std::env::current_exe().expect("the test program"))
@@ -202,12 +202,13 @@ fn no_combination_the_rule_does_not_name_is_refused_by_it_or_panics_in_the_table
     }
 }
 
-// The sets of two lists that panic, each in a process of its own and in each engine: a list of whole
-// numbers or of text and one of structs, the lists of structs beside one another, a null beside a
-// struct, a list or an array, which Polars has no kernel for and the rule `element-dtype-is-implemented`
-// refuses as it refuses a list of `Boolean` ("not yet supported in list 'set' operations"); and a null
-// beside the lists of a group, a window or a select, which Polars means to accept and panics on as a
-// bug (#292), where no rule refuses it and the grid `list-set-nulls` names the cells.
+// The sets of two lists that panic, each in a process of its own and in each engine: a list of
+// integers or of strings and one of structs, the lists of structs beside one another, a null beside
+// a struct, a list or an array, which Polars has no kernel for and the rule
+// `element-dtype-is-implemented` refuses as it refuses a list of `Boolean` ("not yet supported in
+// list 'set' operations"); and a null beside the lists of a group, a window or a select, which
+// Polars means to accept and panics on as a bug (#292), where no rule refuses it and the grid
+// `list-set-nulls` names the cells.
 
 /// Set in the process that probes a set of two lists, to the method, the combination and the
 /// engine, as `method|combination|engine`.
@@ -241,7 +242,7 @@ struct Combination {
         dageist_engine_contract::Dtype,
         dageist_engine_contract::Dtype,
     )>,
-    /// Where a null stands beside a list of whole numbers, and the rows run.
+    /// The context in which a null stands beside a list of integers, at execution.
     null_in: Option<&'static str>,
     panics: [bool; 3],
 }
@@ -266,7 +267,7 @@ fn combinations() -> Vec<Combination> {
         null_in: None,
         panics: [panics; 3],
     };
-    // A null Polars panics on in each engine, in a place or after a call that decides it.
+    // A null Polars panics on in each engine, in a context or after a call that decides it.
     let null_in = |name, place, panics| Combination {
         name,
         elements: None,
@@ -582,8 +583,8 @@ fn probe_a_set_of_two_lists_that_polars_panics_on() {
         dageist_engine_contract::Dtype::Int64,
         dageist_engine_contract::Dtype::Int64,
     ));
-    // A column of lists of whole numbers that are not alike, as a table holds them, where a null
-    // stands beside it; the lists of one element each where two lists of elements meet.
+    // A column of lists of integers that are not alike, as a table holds them, where a null stands
+    // beside it; the lists of one element each where two lists of elements meet.
     let numbers_held = {
         use polars::prelude::{AnyValue, NamedFrom};
         let lists: Vec<AnyValue> = [vec![1_i64, 2], vec![3], vec![2]]

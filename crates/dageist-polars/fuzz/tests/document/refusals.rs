@@ -45,7 +45,7 @@ fn refusal_of<'a>(report: &'a Report, id: &str) -> &'a StepRefusal {
 }
 
 /// The refusal of the tables that refused the step `id` of `report`, which the step engine reports
-/// as it is, at the place the walk found it, and which records what Polars said of the call.
+/// as it is, at the location the walk found it, and which records what Polars said of the call.
 fn refused_by_the_tables_as_polars_did<'a>(
     report: &'a Report,
     id: &str,
@@ -88,8 +88,8 @@ fn polars_says(expressions: Vec<Expr>) -> String {
 }
 
 #[test]
-fn a_sum_of_text_is_refused_at_its_link_with_polars_reason() {
-    // `document_id` is text, which Polars cannot add up.
+fn a_sum_of_strings_is_refused_at_its_method_with_polars_reason() {
+    // `document_id` is a string column, which Polars cannot add up.
     let report = run(vec![
         step(
             "bad",
@@ -124,7 +124,7 @@ fn a_sum_of_text_is_refused_at_its_link_with_polars_reason() {
 }
 
 #[test]
-fn taking_text_from_a_timestamp_is_refused_at_its_link_with_polars_reason() {
+fn taking_a_string_from_a_timestamp_is_refused_at_its_method_with_polars_reason() {
     let report = run(vec![step(
         "bad",
         "LazyFrame.with_columns",
@@ -154,7 +154,7 @@ fn taking_text_from_a_timestamp_is_refused_at_its_link_with_polars_reason() {
 }
 
 #[test]
-fn a_step_the_walk_refuses_is_not_planned_so_it_reports_no_dtype_but_says_where_it_is_refused() {
+fn a_step_the_walk_refuses_has_no_schema_so_it_reports_no_dtype_but_says_where_it_is_refused() {
     let report = run(vec![step(
         "bad",
         "LazyFrame.with_columns",
@@ -163,8 +163,8 @@ fn a_step_the_walk_refuses_is_not_planned_so_it_reports_no_dtype_but_says_where_
             field_then("document_id", vec![call("Expr.first", json!({})), call("Expr.sum", json!({}))]),
         )]) }),
     )]);
-    // The dtype of each part of an expression is worked out by planning it, which a step the walk
-    // refuses is not.
+    // The dtype of each part of an expression is resolved with the schema of the step, which a step
+    // the walk refuses is not.
     assert!(report.steps()[0].expressions().is_empty());
     assert!(report.steps()[0].schema().is_none());
     let refusal = refusal_of(&report, "bad");
@@ -227,7 +227,7 @@ fn a_step_after_a_refused_step_is_not_run() {
 }
 
 #[test]
-fn a_missing_column_is_refused_at_its_start_with_polars_reason() {
+fn a_missing_column_is_refused_at_its_first_call_with_polars_reason() {
     let report = run(vec![step(
         "bad",
         "LazyFrame.sort",
@@ -270,7 +270,7 @@ fn a_column_a_later_step_adds_is_missing_before_that_step() {
 }
 
 #[test]
-fn a_missing_column_inside_a_nested_expression_is_found_through_its_links() {
+fn a_missing_column_inside_a_nested_expression_is_found_through_its_methods() {
     // `document_id.shift(n).over(nope)`: the missing column is the partition.
     let report = run(vec![step(
         "bad",
@@ -300,8 +300,8 @@ fn a_missing_column_inside_a_nested_expression_is_found_through_its_links() {
 
 #[test]
 fn a_join_on_keys_of_different_dtypes_is_refused_at_the_step() {
-    // Text against whole numbers: each key is fine alone, so the refusal is the
-    // step's, with Polars' reason for it.
+    // Strings against integers: each key is fine alone, so the refusal is the step's, with Polars'
+    // reason for it.
     let report = run(vec![step(
         "join",
         "LazyFrame.join",
@@ -335,7 +335,7 @@ fn a_table_that_is_not_connected_is_refused_at_its_argument() {
 }
 
 #[test]
-fn an_input_that_is_not_connected_is_refused_at_the_start_of_its_expression() {
+fn an_input_that_is_not_connected_is_refused_at_the_first_call_of_its_expression() {
     // `sla_cutoff` is a value, not a table, and `step_sla` a table, not a value.
     for (name, how) in [("missing", "no input"), ("step_sla", "a table")] {
         let report = run(vec![step(
@@ -371,9 +371,9 @@ fn a_missing_argument_is_refused_at_its_parameter() {
 }
 
 #[test]
-fn a_number_out_of_the_range_a_parameter_takes_is_refused_at_the_link_and_its_parameter() {
-    // Python passes the places of a rounding as an unsigned and the figures as a signed 32-bit
-    // number, so a build refuses one outside them, before Polars is asked anything.
+fn a_number_out_of_the_range_a_parameter_takes_is_refused_at_the_method_and_its_parameter() {
+    // Python passes the `decimals` of a rounding as an unsigned and the `digits` as a signed 32-bit
+    // integer, so a build refuses one outside them, before Polars is asked anything.
     let cases: [(&str, &str, i64); 3] = [
         ("Expr.round", "decimals", -1),
         ("Expr.truncate", "decimals", 4_294_967_296),
@@ -410,7 +410,7 @@ fn a_number_out_of_the_range_a_parameter_takes_is_refused_at_the_link_and_its_pa
 }
 
 #[test]
-fn a_missing_argument_of_a_link_is_refused_at_the_link_and_its_parameter() {
+fn a_missing_argument_of_a_method_is_refused_at_the_method_and_its_parameter() {
     // `sub` needs the value to take away.
     let report = run(vec![step(
         "bad",
@@ -504,10 +504,10 @@ fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
 }
 
 #[test]
-fn a_date_part_of_text_passes_schema_resolution_and_fails_when_rows_are_collected() {
-    // Characterization of Polars: `dt.date` is known to give a `Date` whatever it
-    // is applied to, so `collect_schema` accepts it on text and the dtype
-    // mismatch is only found when the rows are collected.
+fn a_date_part_of_a_string_passes_schema_resolution_and_fails_when_rows_are_collected() {
+    // Characterization of Polars: `dt.date` is known to give a `Date` whatever it is applied to, so
+    // `collect_schema` accepts it on strings and the dtype mismatch is only found when the rows are
+    // collected.
     let steps = vec![step(
         "day",
         "LazyFrame.with_columns",
@@ -529,8 +529,8 @@ fn a_date_part_of_text_passes_schema_resolution_and_fails_when_rows_are_collecte
         .expect("Polars cannot take the date of text");
     assert!(!error.to_string().is_empty());
 
-    // The tables record the failure, so the step engine does not run the step, and neither plans
-    // it nor collects its rows.
+    // The tables record the failure, so the step engine does not execute the step, and neither
+    // resolves its schema nor collects it.
     let id = StepId::new("day").expect("an id");
     let report = document
         .run_frame(
@@ -557,7 +557,7 @@ fn a_date_part_of_text_passes_schema_resolution_and_fails_when_rows_are_collecte
 }
 
 #[test]
-fn element_outside_a_pivots_aggregate_is_refused_at_its_start_by_the_rule() {
+fn element_outside_a_pivots_aggregate_is_refused_at_its_first_call_by_the_rule() {
     let report = run(vec![
         step(
             "bad",

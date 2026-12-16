@@ -24,7 +24,7 @@ fn source() -> DataFrame {
     .expect("the table")
 }
 
-/// A table another table joins: `ra` is text, `rk` whole numbers.
+/// A table another table joins: `ra` is a string column, `rk` an integer column.
 fn inputs() -> Inputs {
     let mut inputs = Inputs::new();
     inputs
@@ -113,8 +113,7 @@ fn item(name: &str, at: usize) -> Vec<Segment> {
     vec![parameter(name), Segment::Item(at)]
 }
 
-/// The expression argument that starts from the connected input `name` and
-/// continues with `then`.
+/// The expression argument that begins with the connected input `name` and continues with `then`.
 fn from_input(name: &str, then: Vec<Value>) -> Value {
     chain(json!({ "input": name }), then)
 }
@@ -128,7 +127,7 @@ fn adding_day(expression: Value) -> Walk {
 }
 
 #[test]
-fn an_untyped_whole_number_is_the_dtype_polars_gives_it_and_is_no_predicate_with_polars_control() {
+fn an_untyped_integer_is_the_dtype_polars_gives_it_and_is_no_predicate_with_polars_control() {
     // `lit(1)` is an `Int32` by itself, which Polars refuses as a filter predicate when it runs.
     let table = source().lazy();
     assert!(table.filter(lit(1)).collect().is_err());
@@ -150,7 +149,7 @@ fn an_untyped_whole_number_is_the_dtype_polars_gives_it_and_is_no_predicate_with
 #[test]
 fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_it_with_polars_control()
  {
-    // `when(f).then(a).otherwise(0)`: the number adapts to the whole numbers `a` holds, so the
+    // `when(f).then(a).otherwise(0)`: the literal adapts to the integers `a` holds, so the
     // condition gives `Int64`, as Polars gives it.
     let condition = chain(
         call(
@@ -201,14 +200,14 @@ fn a_connected_list_is_refused_where_the_rows_of_the_table_are_needed_with_polar
         said.contains("a connected list") && said.contains("the values of another table"),
         "{said}"
     );
-    // The same of a chain that goes on from the list and still gives a count of its values.
+    // The same of an expression that goes on from the list and still gives a count of its values.
     let sorted = adding_day(from_input("holidays", vec![call("Expr.sort", json!({}))]));
     let said = sorted.refusal().expect("a refusal").refusal().reason();
     assert!(said.contains("the values of another table"), "{said}");
 }
 
 #[test]
-fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
+fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
     let document = document_of(
@@ -233,7 +232,7 @@ fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
         .iter()
         .find(|expression| expression.place().path() == item("exprs", 0).as_slice())
         .expect("the item");
-    // The walk owns the context and the places, and is the one the step gives.
+    // The walk owns the context and the locations, and is the one the step gives.
     let walk = step.walk();
     assert_eq!(
         walk,
@@ -262,8 +261,8 @@ fn the_report_gives_each_expression_its_context_and_what_each_link_follows() {
 
 #[test]
 fn an_expression_after_a_refused_one_is_walked_all_the_same() {
-    // `dt.date` of whole numbers is refused by the tables, so the step stops
-    // there when it is built; the second expression is walked all the same.
+    // `dt.date` of integers is refused by the tables, so the step stops there when it is built; the
+    // second expression is walked all the same.
     let document = document_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![

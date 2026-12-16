@@ -1,6 +1,6 @@
-//! What the walk and a run say of the methods of text, on the document-timing sample, whose
-//! `owner` column holds `Company A` and `Company B`, and against what Polars does: the expected
-//! cells are worked out by hand from the seven rows.
+//! What the walk and a run say of the methods of the `str` namespace, on the document-timing
+//! sample, whose `owner` column holds `Company A` and `Company B`, and against what Polars does:
+//! the expected cells are worked out by hand from the seven rows.
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::allowed::After;
@@ -40,7 +40,7 @@ fn report_of(text: &str) -> dageist_editor::document::Report {
 }
 
 #[test]
-fn a_chain_of_text_methods_runs_and_previews_what_is_left_of_each_owner() {
+fn an_expression_of_str_methods_runs_and_previews_what_is_left_of_each_owner() {
     // `Company A` and `Company B` in capitals, with every character of `COMPANY ` taken off both
     // ends: `A` goes entirely, and `B` stays, so the lengths are 0 and 1.
     let kept = field_then(
@@ -62,8 +62,8 @@ fn a_chain_of_text_methods_runs_and_previews_what_is_left_of_each_owner() {
         "{:?}",
         step.outcome()
     );
-    // The dtype where each link stands is the one Polars documents: the owner's text before the
-    // first two, the text they give before the count, and a count after it.
+    // The dtype where each method stands is the one Polars documents: the owner's string before the
+    // first two, the string they give before the count, and a count after it.
     let expression = step
         .walk()
         .expressions()
@@ -129,7 +129,7 @@ fn a_chain_of_text_methods_runs_and_previews_what_is_left_of_each_owner() {
 }
 
 #[test]
-fn a_method_of_text_after_whole_numbers_is_refused_at_its_link_as_polars_refuses_it() {
+fn a_str_method_after_integers_is_refused_at_its_method_as_polars_refuses_it() {
     let upper = field_then("row_days", vec![call("Expr.str.to_uppercase", json!({}))]);
     let report = report_of(&selecting(upper));
     let step = &report.steps()[0];
@@ -155,7 +155,7 @@ fn a_method_of_text_after_whole_numbers_is_refused_at_its_link_as_polars_refuses
 }
 
 #[test]
-fn a_split_by_a_pattern_runs_and_one_by_text_is_not_a_pattern() {
+fn a_split_by_a_pattern_runs_and_one_by_a_literal_string_is_not_a_pattern() {
     let split = |by: &str, literal: Option<bool>| {
         let mut arguments = json!({ "by": text(by) });
         if let Some(literal) = literal {
@@ -186,8 +186,9 @@ fn a_split_by_a_pattern_runs_and_one_by_text_is_not_a_pattern() {
             .expect("the rows");
         preview.rows()[0][0].clone().expect("a value")
     };
-    // The first owner is `Company A`: a space or `\s` splits it at the space, a dot as text finds
-    // no dot in it, and as the pattern `y.` it splits at the `y` and the character after it.
+    // The first owner is `Company A`: a space or `\s` splits it at the space, a dot as a literal
+    // string finds no dot in it, and as the pattern `y.` it splits at the `y` and the character
+    // after it.
     assert_eq!(first_cell(" ", Some(true)), r#"["Company", "A"]"#);
     assert_eq!(first_cell(" ", None), r#"["Company", "A"]"#);
     assert_eq!(first_cell(r"\s", Some(false)), r#"["Company", "A"]"#);
@@ -203,7 +204,7 @@ fn walk_refusal(
 }
 
 #[test]
-fn text_joined_into_one_value_is_an_aggregate_beside_a_column_in_a_select() {
+fn strings_joined_into_one_value_are_an_aggregate_beside_a_column_in_a_select() {
     // The two owners joined by a dash, beside the owner of each row: one value and seven.
     let joined = field_then(
         "owner",
@@ -282,10 +283,10 @@ fn a_test_for_a_prefix_is_a_condition_a_filter_may_hold() {
 }
 
 #[test]
-fn a_negative_length_typed_as_a_whole_number_is_refused_by_polars_and_gives_the_walk_no_dtype() {
-    // Polars converts a length to an unsigned whole number when it works out the schema, so a
-    // negative literal is refused there, and the walk, which cannot say what it gives, claims no
-    // dtype after it. A negative head is allowed, and gives text.
+fn a_negative_length_given_as_an_integer_is_refused_by_polars_and_gives_the_walk_no_dtype() {
+    // Polars casts a length to an unsigned integer at schema resolution, so a negative literal is
+    // refused there, and the walk, which cannot say what it gives, claims no dtype after it. A
+    // negative head is allowed, and gives a string.
     let padded = field_then(
         "owner",
         vec![call("Expr.str.pad_start", json!({ "length": whole(-1) }))],
@@ -321,7 +322,7 @@ fn a_negative_length_typed_as_a_whole_number_is_refused_by_polars_and_gives_the_
 
 #[test]
 fn a_trim_that_is_given_no_characters_is_complete_and_trims_whitespace() {
-    // The editor starts `strip_chars` with nothing for `characters`, which Python leaves out: the
+    // The editor adds `strip_chars` with no argument for `characters`, which Python leaves out: the
     // step is complete, runs, and takes the whitespace off both ends.
     let trimmed = field_then(
         "owner",
@@ -361,8 +362,8 @@ fn a_trim_that_is_given_no_characters_is_complete_and_trims_whitespace() {
 }
 
 #[test]
-fn a_window_started_with_no_partition_is_refused_by_polars_until_it_is_given_one() {
-    // `over` starts without `partition_by`: Polars refuses a window that has neither it nor an
+fn a_window_added_with_no_partition_is_refused_by_polars_until_it_is_given_one() {
+    // `over` is added without `partition_by`: Polars refuses a window that has neither it nor an
     // order, with its own reason, and runs it once either is given.
     let window =
         |arguments: serde_json::Value| field_then("row_days", vec![call("Expr.over", arguments)]);

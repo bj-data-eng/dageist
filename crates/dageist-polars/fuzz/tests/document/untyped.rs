@@ -1,8 +1,7 @@
-//! A number typed without a dtype is a dyn literal that adapts to the operand it
-//! is used with, and the tables are measured with typed columns. What the walk
-//! says of a chain that holds one is held to what Polars gives the same
-//! expression: it says the dtype Polars gives, or that it does not know, and
-//! never another.
+//! A numeric literal without an explicit dtype is a dyn literal that adapts to the operand it is
+//! used with, and the tables are measured with columns of a fixed dtype. What the walk says of an
+//! expression that holds one is held to what Polars gives the same expression: it says the dtype
+//! Polars gives, or that it does not know, and never another.
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::allowed::{After, Ending, Unknown};
@@ -34,7 +33,7 @@ fn fraction(number: f64) -> Value {
     )
 }
 
-/// The dtype class the walk gives after the last link of the select item `item`, if it knows.
+/// The dtype class the walk gives after the last method of the select item `item`, if it knows.
 fn walked(item: Value) -> Option<Representative> {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
@@ -92,9 +91,9 @@ fn compare(method: &str, other: Value) -> Value {
 
 #[test]
 fn a_number_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
-    // The number adapts to the column: `u8 - 1` is a `UInt8` and `f32 - 1` a `Float32`, a number
-    // with a fraction beside whole numbers makes a `Float64`, and a number in front of the column
-    // adapts as one behind it does.
+    // The number adapts to the column: `u8 - 1` is a `UInt8` and `f32 - 1` a `Float32`, a float
+    // literal beside integers makes a `Float64`, and a number in front of the column adapts as one
+    // behind it does.
     let cases = [
         (
             on_a_column("u8", sub(whole(1))),
@@ -157,9 +156,9 @@ fn a_number_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
 #[test]
 fn a_number_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
     // A number in front of `**` is no operand that adapts: `2 ** u8` is an `Int32`, as the number
-    // is alone, and `2 ** f32` a `Float32`, which the exponent decides. A number with a fraction
-    // in front of `/` is a `Float64` beside any float, where a whole number adapts to the float:
-    // `1.5 / f32` is a `Float64` and `2 / f32` a `Float32`.
+    // is alone, and `2 ** f32` a `Float32`, which the exponent decides. A float literal in front of
+    // `/` is a `Float64` beside any float, where an integer literal adapts to the float: `1.5 /
+    // f32` is a `Float64` and `2 / f32` a `Float32`.
     let number = |value: i64| call("polars.lit", json!({ "value": { "integer": value } }));
     let fractional = |value: f64| call("polars.lit", json!({ "value": { "float": value } }));
     let cases = [
@@ -222,7 +221,7 @@ fn a_number_raised_to_a_power_or_divided_keeps_the_dtype_polars_gives_it() {
     }
 }
 
-/// The dtype class the walk gives after the last link of the item `item` of the parameter
+/// The dtype class the walk gives after the last method of the item `item` of the parameter
 /// `parameter` of the step `entry`, if it knows.
 fn walked_in(entry: &str, parameter: &str, item: Value) -> Option<Representative> {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
@@ -287,12 +286,13 @@ fn an_integer_raised_to_a_fraction_adapts_to_what_it_meets_and_is_not_said_to_be
 }
 
 #[test]
-fn a_boolean_floor_divided_by_a_number_with_a_fraction_is_refused_as_polars_refuses_it() {
+fn a_boolean_floor_divided_by_a_float_is_refused_as_polars_refuses_it() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
     // Polars adapts the number to a Boolean, which it cannot floor divide, though it divides a
-    // Boolean by a typed float, and takes the whole number 1 and the other arithmetic with the
-    // number as they are: `f // 1.5` is refused, `f // 1` and `f * 1.5` are not.
+    // Boolean by a float literal with an explicit dtype, and takes the integer 1 and the other
+    // arithmetic with the number as they are: `f // 1.5` is refused, `f // 1` and `f * 1.5` are
+    // not.
     let refused = |method: &str, number: Value| {
         let item = on_a_column("f", call(method, json!({ "other": number })));
         let text = document(vec![step(
@@ -364,7 +364,7 @@ fn a_comparison_with_a_number_is_a_boolean_whatever_dtype_the_number_takes() {
 }
 
 #[test]
-fn a_whole_number_that_does_not_fit_the_column_is_not_given_the_columns_dtype() {
+fn an_integer_that_does_not_fit_the_column_is_not_given_the_columns_dtype() {
     // Polars widens the column: `u8 - 300` is a `UInt16`, `u8 - -1` an `Int16` and `i8 - 1000` an
     // `Int16`, which the walk does not say, and it never says the dtype of the column instead.
     let cases = [
@@ -410,8 +410,8 @@ fn a_whole_number_that_does_not_fit_the_column_is_not_given_the_columns_dtype() 
 fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
     let request = RequestContext::within(std::time::Duration::from_secs(3600));
     let context = engine_context(&request);
-    // After `u8 - 1` the chain has a `UInt8`, and after `a > 1` a `Boolean`, so what follows is
-    // asked: `dt.total_days` takes a duration, and neither is one.
+    // After `u8 - 1` the expression has a `UInt8`, and after `a > 1` a `Boolean`, so what follows
+    // is asked: `dt.total_days` takes a duration, and neither is one.
     for (first, polars_item) in [
         (sub(whole(1)), (col("u8") - lit(1)).dt().total_days(false)),
         (
@@ -450,8 +450,8 @@ fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
     }
 }
 
-/// Numbers typed without a dtype, each as the document holds it and as Polars does: ones that
-/// fit a narrow column and ones that do not, whole and with a fraction.
+/// Numeric literals without an explicit dtype, each as the document holds it and as Polars does:
+/// ones that fit a narrow column and ones that do not, integers and floats.
 #[test]
 fn a_number_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
     let condition = |then: &str, otherwise: Value| {
@@ -466,7 +466,7 @@ fn a_number_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
             ],
         )
     };
-    // A number with a fraction does not adapt down to whole numbers, and 1000 is no `Int8`.
+    // A float literal does not adapt down to integers, and 1000 is no `Int8`.
     let cases = [
         (
             condition("a", fraction(1.5)),
@@ -476,7 +476,7 @@ fn a_number_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
             condition("i8", whole(1000)),
             when(col("f")).then(col("i8")).otherwise(lit(1000)),
         ),
-        // 300 is no `UInt8`, and a whole number beside a `Float32` is a `Float32`.
+        // 300 is no `UInt8`, and an integer literal beside a `Float32` is a `Float32`.
         (
             condition("u8", whole(300)),
             when(col("f")).then(col("u8")).otherwise(lit(300)),
@@ -493,8 +493,8 @@ fn a_number_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
 
 #[test]
 fn a_number_that_stands_alone_or_counts_rows_or_adapts_unambiguously_is_still_known() {
-    // `lit(1).is_null()` is a Boolean, `shift(1)` leaves the column's dtype, and `0` beside whole
-    // numbers is a whole number: the engine can say so, and the editor offers what follows.
+    // `lit(1).is_null()` is a Boolean, `shift(1)` leaves the column's dtype, and `0` beside
+    // integers is an integer: the engine can say so, and the editor offers what follows.
     let null = chain(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![call("Expr.is_null", json!({}))],
@@ -560,7 +560,7 @@ fn a_number_that_is_a_conditions_predicate_is_refused_as_polars_refuses_it() {
 }
 
 #[test]
-fn numbers_typed_without_a_dtype_alone_in_a_condition_have_none_to_give() {
+fn numeric_literals_without_an_explicit_dtype_alone_in_a_condition_have_no_dtype_to_give() {
     // `when(f).then(1).otherwise(1)` is numbers Polars cannot always resolve: as a key of a sort
     // it refuses it, as the fuzz target found. The walk does not say what it gives.
     let item = chain(
@@ -608,7 +608,7 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
         expression.ending(),
         Some(&Ending::NotKnown(Unknown::TheResultsDtype))
     );
-    // With a value that is typed, the tables are not contradicted: it may end.
+    // With a value of an explicit dtype, the tables are not contradicted: it may end.
     let typed = chain(
         call(
             "polars.when",

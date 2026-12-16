@@ -8,13 +8,13 @@ pub fn call(entry: &str, arguments: Value) -> Value {
     json!({ "entry": entry, "arguments": arguments })
 }
 
-/// An expression argument that starts with `start` and continues with `then`.
+/// An expression argument that begins with `start` and continues with the methods `then`.
 #[must_use]
 pub fn chain(start: Value, then: Vec<Value>) -> Value {
     json!({ "expression": { "start": start, "then": then } })
 }
 
-/// The expression argument `start` continued with `more` links after its own.
+/// The expression argument `start` continued with `more` methods after its own.
 ///
 /// # Panics
 ///
@@ -28,7 +28,7 @@ pub fn then(mut expression: Value, more: impl IntoIterator<Item = Value>) -> Val
     expression
 }
 
-/// The start `polars.col(name)`.
+/// The first call `polars.col(name)` of an expression.
 #[must_use]
 pub fn column_call(name: &str) -> Value {
     call("polars.col", json!({ "name": { "columns": [name] } }))
@@ -46,7 +46,7 @@ pub fn column_then(name: &str, then: Vec<Value>) -> Value {
     chain(column_call(name), then)
 }
 
-/// The expression argument `polars.lit(number)`, a whole number typed without a dtype.
+/// The expression argument `polars.lit(number)`, an integer literal without an explicit dtype.
 #[must_use]
 pub fn whole(number: i64) -> Value {
     chain(
@@ -55,7 +55,7 @@ pub fn whole(number: i64) -> Value {
     )
 }
 
-/// The expression argument `polars.lit(number)`, a number with a fraction typed without a dtype.
+/// The expression argument `polars.lit(number)`, a float literal without an explicit dtype.
 #[must_use]
 pub fn fraction(number: f64) -> Value {
     chain(
@@ -73,26 +73,25 @@ pub fn text(text: &str) -> Value {
     )
 }
 
-/// The argument that is the flag `flag`.
+/// The argument that is the Boolean `flag`.
 #[must_use]
 pub fn flag(flag: bool) -> Value {
     json!({ "flag": flag })
 }
 
-/// The argument that is the whole number `number`, typed into a parameter that is no expression.
+/// The argument that is the integer `number`, given to a parameter that takes no expression.
 #[must_use]
 pub fn integer(number: i64) -> Value {
     json!({ "integer": number })
 }
 
-/// The argument that is the number `number` with a fraction, typed into a parameter that is no
-/// expression.
+/// The argument that is the float `number`, given to a parameter that takes no expression.
 #[must_use]
 pub fn float(number: f64) -> Value {
     json!({ "float": number })
 }
 
-/// The argument that is the text `text`, typed into a parameter that is no expression.
+/// The argument that is the string `text`, given to a parameter that takes no expression.
 #[must_use]
 pub fn string(text: &str) -> Value {
     json!({ "string": text })
@@ -150,7 +149,7 @@ pub fn grouping(id: &str, arguments: Value, then: Vec<Value>) -> Value {
     json!({ "id": id, "call": call("LazyFrame.group_by", arguments), "then": then })
 }
 
-/// The text of a document of `steps`.
+/// The JSON of a document of `steps`.
 #[must_use]
 pub fn document(steps: Vec<Value>) -> String {
     json!({ "version": 1, "steps": steps }).to_string()
@@ -178,7 +177,7 @@ pub const MOST_GROWTH_OF_SAMPLES: f64 = 16.0;
 /// [`MOST_SAMPLES_WITH_REPLACEMENT`] of them.
 pub const SAMPLE_NOT_ASKED: &str = "Polars draws a sample with replacement of as many values as it is told at once and refuses no size first, so a document whose samples with replacement can draw more than 16 times the values they follow, a fraction above 3, a size the guard cannot read or a third such sample is no cell to run";
 
-/// The first whole number that no count of `extend_constant` reads: 2^64, which is cast to null.
+/// The first integer that no count of `extend_constant` reads: 2^64, which is cast to null.
 pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;
 
 /// The words of why a case is not asked: it holds a count of `extend_constant` that Polars reads
@@ -187,8 +186,8 @@ pub const PAST_COUNTS: f64 = 18_446_744_073_709_551_616.0;
 pub const EXTENSION_NOT_ASKED: &str = "Polars builds a column of the count `extend_constant` adds at once, so a count it reads, or calculates, of more than 70,000 values, or one that calculates in a group or a window, is no cell to run";
 
 /// Whether `count` is a number that Polars reads as a count of more than [`MOST_EXTENSION`]: from
-/// there to below 2^64, for a float is cut toward nothing and one of 2^64 and past is cast to null,
-/// and a number below nothing, or no number, is refused before any value is made.
+/// there to below 2^64, for a float is truncated toward zero and one of 2^64 or more is cast to
+/// null, and a negative number, or NaN, is refused before any value is made.
 #[must_use]
 pub fn is_past_what_is_asked(count: f64) -> bool {
     count > MOST_EXTENSION && count < PAST_COUNTS
@@ -224,7 +223,7 @@ pub fn counts_of_extension(text: &str) -> Vec<Value> {
     found
 }
 
-/// Every number that `value` writes, a text of one included.
+/// Every number that `value` writes, a string of one included.
 #[must_use]
 pub fn numbers_written(value: &Value) -> Vec<f64> {
     fn numbers(value: &Value, found: &mut Vec<f64>) {
@@ -301,9 +300,9 @@ pub fn has_several_steps(text: &str) -> bool {
         .is_some_and(|steps| steps > 1)
 }
 
-/// Whether `value` calls nothing but `polars.lit`, `polars.col` and `Expr.cast`: what it is worth
-/// is then a number it writes or a value of a column, and a cast keeps the size of both, so it is
-/// worth the same wherever it stands, in a group or in a window as in a `select`.
+/// Whether `value` calls only `polars.lit`, `polars.col` and `Expr.cast`: what it is worth is then
+/// a number it writes or a value of a column, and a cast keeps the size of both, so it is worth the
+/// same wherever it stands, in a group or in a window as in a `select`.
 #[must_use]
 pub fn is_worth_the_same_wherever_it_stands(value: &Value) -> bool {
     match value {
@@ -318,8 +317,8 @@ pub fn is_worth_the_same_wherever_it_stands(value: &Value) -> bool {
     }
 }
 
-/// Whether `value` calls nothing but `polars.lit`: what it is worth is then what it writes, and no
-/// Polars is needed to read it.
+/// Whether `value` calls only `polars.lit`: what it is worth is then what it writes, and no Polars
+/// is needed to read it.
 #[must_use]
 pub fn calls_only_literals(value: &Value) -> bool {
     match value {
@@ -345,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn the_counts_of_extension_come_inner_first_and_a_number_elsewhere_is_none() {
+    fn the_counts_of_extension_come_inner_first_and_a_number_elsewhere_is_not_a_count() {
         let inner = extended_by(&whole(3));
         let inner_call = json!({ "entry": "Expr.extend_constant", "arguments": { "value": whole(1), "n": whole(3) } });
         let outer = json!({ "entry": "Expr.extend_constant", "arguments": {
@@ -394,7 +393,7 @@ mod tests {
     }
 
     #[test]
-    fn what_a_count_writes_is_read_without_polars_only_where_it_calls_nothing_but_a_literal() {
+    fn what_a_count_writes_is_read_without_polars_only_where_it_calls_a_literal_alone() {
         assert!(calls_only_literals(&whole(5)));
         assert!(calls_only_literals(&integer(5)));
         assert!(calls_only_literals(&fraction(1e19)));

@@ -43,7 +43,7 @@ fn replacing_step(entry: &str, parameter: &str, size: Value) -> dageist_editor::
         .clone()
 }
 
-/// A table of three rows whose column `a` is what `entry` follows: whole numbers, or lists of them.
+/// A table of three rows whose column `a` is what `entry` follows: integers, or lists of them.
 fn table_for(entry: &str) -> DataFrame {
     let column = if entry == "Expr.list.sample" {
         ListChunked::from_iter([

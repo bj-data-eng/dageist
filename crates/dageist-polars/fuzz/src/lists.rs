@@ -1,11 +1,12 @@
-//! The lists a document types in: `polars.lit` of a list of values, which is one value of the dtype
-//! `List(T)`, and the axes the grids of them are built from.
+//! The list literals a document writes: `polars.lit` of a list of values, which is one value of the
+//! dtype `List(T)`, and the axes the grids of them are built from.
 //!
-//! A list is made of the elements the editor types in, the kinds of [`Element`], each a literal the
-//! framework gives ([`literals::one_of`]). The sequences of kinds are every order of them, since
-//! Python types the elements of a list by the first one that is not null and by what follows it, and
-//! the first is not the last. The values at the edges of every class are the single elements of
-//! [`of_each_value`], which a dtype that the value does not fit refuses where the rows run.
+//! A list literal is made of the elements the editor writes, the value types of [`Element`], each a
+//! literal the framework gives ([`literals::one_of`]). The sequences of value types are every order
+//! of them, since Python infers the dtype of a list from the first element that is not null and
+//! from what follows it, and the first is not the last. The values at the edges of every class are
+//! the single elements of [`of_each_value`], which a dtype that the value does not fit refuses at
+//! execution.
 //!
 //! What the axes leave out, they say: lists of lists, which a document does not hold.
 
@@ -17,26 +18,26 @@ use serde_json::{Value, json};
 use crate::doc;
 use crate::literals::{self, Written};
 
-/// A kind of element a list typed in holds: one of the kinds of value a document writes.
+/// The value type of an element a list literal holds: one of the value types a document writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Element {
-    /// A whole number.
+    /// An integer.
     Whole,
-    /// A number with a fraction.
+    /// A float.
     Float,
-    /// A text.
+    /// A string.
     Text,
-    /// A flag.
+    /// A Boolean.
     Flag,
     /// A null.
     Null,
 }
 
 impl Element {
-    /// Every kind of element, in the order the axes list them.
+    /// Every value type of an element, in the order the axes list them.
     pub const ALL: [Self; 5] = [Self::Whole, Self::Float, Self::Text, Self::Flag, Self::Null];
 
-    /// The class the framework gives the kind a literal of.
+    /// The class the framework gives the value type a literal of.
     const fn class(self) -> Representative {
         match self {
             Self::Whole => Representative::Int64,
@@ -47,7 +48,7 @@ impl Element {
         }
     }
 
-    /// One element of the kind, as the framework writes a literal of its class.
+    /// One element of the value type, as the framework writes a literal of its class.
     ///
     /// # Panics
     ///
@@ -61,7 +62,7 @@ impl Element {
     }
 }
 
-/// A list typed in: the elements it holds, in order.
+/// A list literal: the elements it holds, in order.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Listed {
     items: Vec<Written>,
@@ -80,7 +81,7 @@ impl Listed {
         &self.items
     }
 
-    /// The kind of each element, in order.
+    /// The value type of each element, in order.
     #[must_use]
     pub fn kinds(&self) -> Vec<Element> {
         self.items
@@ -101,7 +102,7 @@ impl Listed {
         json!({ "many": self.items.iter().map(Written::json).collect::<Vec<_>>() })
     }
 
-    /// The list for a label, with the kind of each element kept apart by its writing.
+    /// The list for a label, with the value type of each element kept apart by its writing.
     #[must_use]
     pub fn label(&self) -> String {
         format!(
@@ -140,7 +141,7 @@ impl Listed {
     }
 }
 
-/// Every sequence of kinds of element, of no element to `longest`.
+/// Every sequence of value types of an element, of no element to `longest`.
 fn every_sequence(longest: usize) -> Vec<Vec<Element>> {
     let mut all: Vec<Vec<Element>> = vec![Vec::new()];
     let mut last = all.clone();
@@ -159,7 +160,7 @@ fn every_sequence(longest: usize) -> Vec<Vec<Element>> {
     all
 }
 
-/// Every list of kinds of element, of no element to `longest`.
+/// Every list of value types of an element, of no element to `longest`.
 #[must_use]
 pub fn sequences(longest: usize) -> Choices<Listed> {
     let mut axis = Choices::new("elements");
@@ -174,13 +175,14 @@ pub fn sequences(longest: usize) -> Choices<Listed> {
     )
 }
 
-/// The longest sequence a quick run keeps whole: Python types the elements of a list by the first
-/// that is not null, by each that follows it and by whether a null stands among them, so a list of
-/// three holds every order of two kinds beside a null, and a longer one adds none.
+/// The longest sequence a quick run keeps whole: Python infers the dtype of a list from the first
+/// element that is not null, from each that follows it and from whether a null stands among them,
+/// so a list of three holds every order of two value types beside a null, and a longer one adds no
+/// order.
 pub const QUICK_LONGEST: usize = 3;
 
-/// Every sequence of kinds of element to `longest`, which a quick run keeps to [`QUICK_LONGEST`]
-/// elements, with the first of the longer ones.
+/// Every sequence of value types of an element to `longest`, which a quick run keeps to
+/// [`QUICK_LONGEST`] elements, with the first of the longer ones.
 #[must_use]
 pub fn sequences_of_run(longest: usize) -> Choices<Listed> {
     sequences(longest).one_of_each(
@@ -197,8 +199,8 @@ pub fn sequences_of_run(longest: usize) -> Choices<Listed> {
     )
 }
 
-/// The lists of one element for each value at the edges of the classes, and the empty list: a
-/// value that a dtype given to the list does not hold is refused where the rows run.
+/// The lists of one element for each value at the edges of the classes, and the empty list: a value
+/// that a dtype given to the list does not hold is refused at execution.
 #[must_use]
 pub fn of_each_value() -> Choices<Listed> {
     let mut axis = Choices::new("elements").with("[]", Listed::of(Vec::new()));
@@ -211,7 +213,7 @@ pub fn of_each_value() -> Choices<Listed> {
 
 /// The list of one element of `class`, and the dtype word that makes it a list of the class, where
 /// a document writes the dtype of the class: the element is the literal the framework gives the
-/// class, a date and a time of day as the text they are read from.
+/// class, a `Date` and a `Time` as the string they are parsed from.
 #[must_use]
 pub fn one_of_class(class: Representative) -> Option<(Listed, String)> {
     if class.is_nested() || class == Representative::Struct {
@@ -226,7 +228,8 @@ pub fn one_of_class(class: Representative) -> Option<(Listed, String)> {
     Some((Listed::of(vec![element]), format!("List({word})")))
 }
 
-/// The texts a moment, a date or a time of day is read from, and one none is read from.
+/// The strings a `Datetime`, a `Date` or a `Time` is parsed from, and one that none of them is
+/// parsed from.
 #[must_use]
 pub fn moment_texts() -> Choices<Listed> {
     Choices::of(
@@ -248,7 +251,7 @@ pub fn moment_texts() -> Choices<Listed> {
     )
 }
 
-/// The dtypes a list is given: none, a list of each scalar dtype a document writes, each scalar
+/// The dtypes a list is given: `none`, a list of each scalar dtype a document writes, each scalar
 /// dtype itself, which Python refuses for a list, and a list of lists.
 #[must_use]
 pub fn dtype_words() -> Choices<Option<String>> {
@@ -267,9 +270,9 @@ pub fn dtype_words() -> Choices<Option<String>> {
         )
 }
 
-/// The dtypes of [`dtype_words`] at the run's [`Scale`]: a quick run keeps none, and of the dtypes
-/// of a list and of the scalar ones themselves one of each kind of class, each class of moment its
-/// own.
+/// The dtypes of [`dtype_words`] at the run's [`Scale`]: a quick run keeps `none`, and of the
+/// dtypes of a list and of the scalar ones themselves one of each dtype group, each temporal class
+/// its own.
 #[must_use]
 pub fn dtype_words_of_run() -> Choices<Option<String>> {
     dtype_words().one_of_each(

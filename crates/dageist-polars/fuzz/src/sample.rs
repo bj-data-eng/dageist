@@ -8,13 +8,13 @@
 //! # The rule
 //!
 //! A sample with replacement draws at most `g` times the values of what it is called on: `n` values
-//! for each column, group, window or list it samples and none from an empty one, or `fraction` times
-//! its length. So the values the samples of a document draw are at most the product of their `g`
-//! times the values they are called on, whatever else the document does: another step, and lists or
-//! rows the document makes itself, do not change it. (A count that another call reads from the
-//! values a sample drew is bounded by that call's own guard and by the largest integer the tables
-//! hold, not by this rule.) The guard holds the product to [`doc::MOST_GROWTH_OF_SAMPLES`], and
-//! reads a size only where the reading cannot be wrong. It asks Polars nothing but to read the
+//! for each column, group, window or list it samples and none from an empty one, or `fraction`
+//! times its length. So the values the samples of a document draw are at most the product of their
+//! `g` times the values they are called on, whatever else the document does: another step, and
+//! lists or rows the document makes itself, do not change it. (A count that another call reads from
+//! the values a sample drew is bounded by that call's own guard and by the largest integer the
+//! tables hold, not by this rule.) The guard holds the product to [`doc::MOST_GROWTH_OF_SAMPLES`],
+//! and reads a size only where the reading cannot be wrong. It asks Polars only to read the
 //! connected tables of a step ([`past_what_is_asked_of_step`], through [`Connected`]). The case is
 //! held back where any of these holds:
 //!
@@ -174,7 +174,7 @@ impl Sizes {
     }
 
     /// Adds `series`: its length, and its numbers, those of a list, an array or a struct by their
-    /// elements and fields. A column that does not cast to a float counts as nothing: Polars refuses
+    /// elements and fields. A column that does not cast to a float is not counted: Polars refuses
     /// it as a size before it draws.
     fn add(&mut self, series: &Series) {
         self.elements = self.elements.max(series.len());
@@ -864,7 +864,7 @@ mod tests {
     }
 
     #[test]
-    fn an_entry_written_with_an_escape_is_read_as_the_sample_it_names() {
+    fn an_entry_written_with_an_escape_is_parsed_as_the_sample_it_names() {
         // `\u0061` is an `a`: the text parses, and the entry is `Expr.sample`.
         let escaped = |n: i64| {
             sampled("Expr.sample", replacing(json!({ "n": whole(n) })))
@@ -1023,7 +1023,8 @@ mod tests {
             };
             assert!(with(&big), "{entry}");
             assert!(!(with(&small)), "{entry}");
-            // A name that nothing is connected as holds the step, which cannot be read.
+            // A name that no table, value or list is connected as holds the step, which cannot be
+            // read.
             let none = |_: &str| None;
             assert!(
                 past_what_is_asked_of_step(step, &three(), Connected::tables(&none)),
@@ -1056,7 +1057,7 @@ mod tests {
     }
 
     #[test]
-    fn a_with_replacement_given_as_an_expression_is_read_as_set() {
+    fn a_with_replacement_given_as_an_expression_is_taken_as_set() {
         let flag_as_literal = |set: bool| {
             chain(
                 call("polars.lit", json!({ "value": doc::flag(set) })),
@@ -1068,7 +1069,7 @@ mod tests {
                 let arguments = json!({ "n": whole(17), "with_replacement": flag });
                 held(&sampled(entry, arguments), &three())
             };
-            // An expression that happens to be false is read as set, so the size is held; only the
+            // An expression that happens to be false is taken as set, so the size is held; only the
             // literal `false` says that the sample does not replace.
             assert!(given(flag_as_literal(false)), "{entry}");
             assert!(!(given(doc::flag(false))), "{entry}");

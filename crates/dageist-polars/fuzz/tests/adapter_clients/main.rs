@@ -1,5 +1,5 @@
-//! The editor and Polars adapter working together over native fixtures, and the adapter's
-//! entries held to the set-up Polars needs and to the text Polars writes for a cell.
+//! The editor and Polars adapter working together over native fixtures, and the adapter's entries
+//! held to the set-up Polars needs and to the string Polars writes for a cell.
 
 dageist_polars::declare_polars_allocator!();
 

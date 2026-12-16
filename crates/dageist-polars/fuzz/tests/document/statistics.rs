@@ -16,7 +16,7 @@ use crate::support::{
     RequestContext, call, chain, engine_context, field, field_then, whole, working_rows,
 };
 
-/// The expression argument `polars.lit(number)` of a number with a fraction.
+/// The expression argument `polars.lit(number)` of a float.
 fn float(number: f64) -> Value {
     chain(
         call("polars.lit", json!({ "value": { "float": number } })),
@@ -28,8 +28,8 @@ fn dtype(name: &str) -> Value {
     json!({ "dtype": name })
 }
 
-/// `row_days` plus one, `1, 3, 3, 1, 3, 3, 2`, which has no zero to make a product or an
-/// entropy of the whole of it nothing.
+/// `row_days` plus one, `1, 3, 3, 1, 3, 3, 2`, which has no zero to make a product or an entropy of
+/// the whole of it zero.
 fn days_plus_one() -> Value {
     after(
         &field("row_days"),
@@ -57,8 +57,8 @@ fn number(written: &str) -> f64 {
 }
 
 /// Whether the step is one Polars accepts as the engine runs it on the documents: it resolves the
-/// schema, and the rows it gives are the ones the preview shows. Polars refuses some calls only
-/// when it runs the rows.
+/// schema, and the rows it gives are the ones the preview shows. Polars refuses some calls only at
+/// execution.
 fn is_valid(written: &str) -> bool {
     match Document::read(written, TimeZonePolicy::Validate) {
         Err(_) => false,
@@ -87,7 +87,7 @@ fn is_valid(written: &str) -> bool {
     }
 }
 
-/// The preview shows a float to six places, so a cell is the number to within a millionth.
+/// The preview shows a float to six decimals, so a cell is the number to within a millionth.
 fn close(found: f64, wanted: f64, what: &str) {
     assert!(
         (found - wanted).abs() < 1e-5,
@@ -136,7 +136,7 @@ fn a_mean_and_a_median_are_a_float_and_a_boolean_has_a_mean_of_its_trues() {
 }
 
 #[test]
-fn a_mean_of_moments_is_a_moment_and_text_has_none() {
+fn a_mean_of_datetimes_is_a_datetime_and_a_string_has_none() {
     let at = selecting(method("timestamp", "Expr.mean", json!({})));
     assert_eq!(
         dtype_of(&at),
@@ -188,7 +188,7 @@ fn a_variance_and_a_deviation_divide_by_the_count_less_ddof() {
 }
 
 #[test]
-fn a_ddof_is_a_whole_number_that_fits_an_unsigned_byte() {
+fn a_ddof_is_an_integer_that_fits_an_unsigned_byte() {
     for ddof in [0, 1, 255] {
         let written = selecting(method(
             "row_days",
@@ -251,7 +251,7 @@ fn a_quantile_is_a_float_and_the_interpolation_says_where_between_two_values_it_
 }
 
 #[test]
-fn a_quantile_of_the_moments_is_a_moment_one_of_a_boolean_is_a_float_and_one_of_text_is_refused() {
+fn a_quantile_of_datetimes_is_a_datetime_of_booleans_a_float_and_one_of_strings_is_refused() {
     let written = selecting(after(
         &field("timestamp"),
         vec![call("Expr.quantile", json!({ "quantile": float(0.5) }))],
@@ -281,7 +281,7 @@ fn a_quantile_of_the_moments_is_a_moment_one_of_a_boolean_is_a_float_and_one_of_
 }
 
 #[test]
-fn a_product_multiplies_the_values_and_gives_a_whole_number_of_sixty_four_bits() {
+fn a_product_multiplies_the_values_and_gives_an_integer_of_sixty_four_bits() {
     let product = selecting(after(
         &days_plus_one(),
         vec![call("Expr.product", json!({}))],
@@ -379,7 +379,7 @@ fn an_entropy_is_minus_the_sum_of_each_share_times_its_logarithm() {
 }
 
 #[test]
-fn an_entropy_of_text_or_a_moment_is_refused_and_one_of_numbers_is_not() {
+fn an_entropy_of_a_string_or_a_datetime_is_refused_and_one_of_numbers_is_not() {
     assert!(is_valid(&selecting(method(
         "row_days",
         "Expr.entropy",
@@ -400,9 +400,9 @@ fn an_entropy_of_text_or_a_moment_is_refused_and_one_of_numbers_is_not() {
 #[test]
 fn an_arg_max_and_an_arg_min_give_a_row_that_holds_the_largest_and_smallest() {
     // Polars does not say which of equal values it gives the row of, and gives another at another
-    // number of threads, and another for text in memory, so the row is one of those that hold the
-    // value: the days are `0, 2, 2, 0, 2, 2, 1`, and the steps `Intake, Pending, Complete, Intake,
-    // Review, Complete, Review`.
+    // number of threads, and another for strings in the in-memory engine, so the row is one of
+    // those that hold the value: the days are `0, 2, 2, 0, 2, 2, 1`, and the steps `Intake,
+    // Pending, Complete, Intake, Review, Complete, Review`.
     let row_of = |expression: Value| -> String {
         let mut rows = cells(&selecting(expression));
         assert_eq!(rows.len(), 1);
@@ -421,8 +421,8 @@ fn an_arg_max_and_an_arg_min_give_a_row_that_holds_the_largest_and_smallest() {
     let smallest = selecting(method("row_days", "Expr.arg_min", json!({})));
     assert_eq!(dtype_of(&smallest), DataType::UInt32);
     one_of(method("row_days", "Expr.arg_min", json!({})), &["0", "3"]);
-    // Text is ordered too: `Review` is the largest of the steps, at rows 4 and 6, and `Complete`
-    // the smallest, at rows 2 and 5.
+    // Strings are ordered too: `Review` is the largest of the steps, at rows 4 and 6, and
+    // `Complete` the smallest, at rows 2 and 5.
     one_of(method("step_to", "Expr.arg_max", json!({})), &["4", "6"]);
     one_of(method("step_to", "Expr.arg_min", json!({})), &["2", "5"]);
     // The rows with no value are not the largest or the smallest: `0, null, null, 0, null, null,
@@ -438,7 +438,7 @@ fn an_arg_max_and_an_arg_min_give_a_row_that_holds_the_largest_and_smallest() {
 
 #[test]
 fn a_nan_max_and_a_nan_min_give_a_nan_where_the_values_hold_one() {
-    // The days over themselves are `NaN, 1, 1, NaN, 1, 1, 1`: a zero over a zero is not a number.
+    // The days over themselves are `NaN, 1, 1, NaN, 1, 1, 1`: a zero over a zero is NaN.
     let quotients = after(
         &field("row_days"),
         vec![call("Expr.truediv", json!({ "other": field("row_days") }))],
@@ -467,7 +467,7 @@ fn an_any_and_an_all_say_whether_some_or_every_value_is_true() {
     // Some days are 2, and not all.
     assert_eq!(truth(&is_two(), "Expr.any", json!({})), texts(&["true"]));
     assert_eq!(truth(&is_two(), "Expr.all", json!({})), texts(&["false"]));
-    // A whole number is true where it is not zero: some days are, and not all.
+    // An integer is true where it is not zero: some days are, and not all.
     assert_eq!(
         truth(&field("row_days"), "Expr.any", json!({})),
         texts(&["true"])
@@ -521,9 +521,9 @@ fn an_approximate_count_of_distinct_values_counts_a_null_and_gives_a_count() {
 }
 
 #[test]
-fn an_approximate_quantile_is_a_value_of_the_column_at_about_the_place_asked() {
-    // Seven values are few enough to be exact for places that are clear: the days in order are
-    // `0, 0, 1, 2, 2, 2, 2`, so the middle and nine tenths of the way are 2.
+fn an_approximate_quantile_is_a_value_of_the_column_at_about_the_quantile_asked() {
+    // Seven values are few enough to be exact for quantiles whose index is clear: the days in order
+    // are `0, 0, 1, 2, 2, 2, 2`, so the middle and nine tenths of the way are 2.
     for quantile in [0.5, 0.9] {
         let written = selecting(method(
             "row_days",
@@ -547,7 +547,7 @@ fn an_approximate_quantile_is_a_value_of_the_column_at_about_the_place_asked() {
         json!({ "quantile": float(0.5), "error": { "float": 0.01 } }),
     ));
     assert_eq!(cells(&tight), texts(&["2"]));
-    // An error of one or more, or of none, is no rank error Polars accepts.
+    // An error of 1 or more, or of 0, is no rank error Polars accepts.
     for error in [0.0, 1.0, 2.0] {
         let written = selecting(method(
             "row_days",
@@ -572,7 +572,7 @@ fn a_running_minimum_keeps_the_smallest_so_far_and_reverse_runs_from_the_last_ro
         cells(&backwards),
         texts(&["0", "0", "0", "0", "1", "1", "1"])
     );
-    // Text is ordered: `Intake, Pending, Complete, Intake, Review, Complete, Review`.
+    // Strings are ordered: `Intake, Pending, Complete, Intake, Review, Complete, Review`.
     let of_text = selecting(method("step_to", "Expr.cum_min", json!({})));
     assert_eq!(dtype_of(&of_text), DataType::String);
     assert_eq!(
@@ -610,7 +610,7 @@ fn a_running_product_multiplies_the_values_so_far_and_gives_sixty_four_bits_to_a
 }
 
 #[test]
-fn the_bitwise_aggregates_fold_the_values_bit_by_bit_into_one() {
+fn the_bitwise_aggregates_fold_the_values_into_one() {
     // The days plus one are `1, 3, 3, 1, 3, 3, 2`: the and of 1 and 2 is 0, the or of all is 3 and
     // the exclusive or runs 1, 2, 1, 0, 3, 0, 2.
     for (entry, expected) in [

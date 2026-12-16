@@ -45,8 +45,8 @@ fn polars_dtype(expression: polars::prelude::Expr) -> DataType {
 
 #[test]
 fn a_typed_literal_has_the_dtype_polars_gives_it() {
-    // A whole number is the narrowest integer it fits, a number with a
-    // fraction a float, and text a String.
+    // An integer literal is the narrowest integer dtype it fits, a float literal a float, and a
+    // string literal a String.
     let cases = [
         (Literal::Integer(1), lit(1_i64)),
         (Literal::Integer(3_000_000_000), lit(3_000_000_000_i64)),
@@ -58,7 +58,7 @@ fn a_typed_literal_has_the_dtype_polars_gives_it() {
             Representative::of(&from_polars_dtype(&polars_dtype(expression))).expect("a class");
         assert_eq!(literal_class(&literal), Some(expected), "{literal:?}");
     }
-    // By hand, from what Polars documents of a number typed without a dtype.
+    // By hand, from what Polars documents of a numeric literal without an explicit dtype.
     assert_eq!(
         literal_class(&Literal::Integer(1)),
         Some(Representative::Int32)
@@ -76,8 +76,8 @@ fn a_typed_literal_has_the_dtype_polars_gives_it() {
 #[test]
 fn a_number_that_fits_the_receiver_gives_the_dtype_polars_gives_the_call() {
     // `u8 - 1` is a `UInt8` and `f32 - 1` a `Float32`: the number adapts to the column, where the
-    // tables, measured with a column of its own dtype, would say `Int32` and `Float64`. A number
-    // with a fraction beside whole numbers makes a `Float64`.
+    // tables, measured with a column of its own dtype, would say `Int32` and `Float64`. A float
+    // literal beside integers makes a `Float64`.
     let cases = [
         (
             Representative::UInt8,

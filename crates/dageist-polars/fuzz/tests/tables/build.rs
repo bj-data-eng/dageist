@@ -6,9 +6,9 @@ use dageist_catalog::{Entry, Kind};
 use dageist_engine_contract::BuildError;
 use dageist_polars::catalog::{self, Argument, Arguments, Build, Conditional};
 
-/// The pattern the harness gives a method that must be given one: a regular expression with a
-/// named group, which every method that takes a pattern accepts and which gives a struct of one
-/// field of text where it names the fields of what it gives.
+/// The pattern the harness gives a method that must be given one: a regular expression with a named
+/// group, which every method that takes a pattern accepts and which gives a struct of one `String`
+/// field where it names the fields of what it gives.
 pub(super) const PATTERN: &str = "(?<g>a)";
 
 /// The arguments of `entry` that are patterns, each the pattern of the harness, for the
@@ -22,10 +22,10 @@ pub(super) fn patterns(entry: &Entry) -> Vec<(&'static str, Argument)> {
         .collect()
 }
 
-/// The arguments of `entry` that are no expressions, choices or patterns and must be given, each of a
-/// value any call accepts: a number of splits, the name of a field of the struct the tables measure,
-/// which has the fields `x` and `y`, two names for the two fields of that struct or the first
-/// two values of a list, and the text of a name.
+/// The arguments of `entry` that are no expressions, choices or patterns and must be given, each of
+/// a value any call accepts: a number of splits, the name of a field of the struct the tables
+/// measure, which has the fields `x` and `y`, two names for the two fields of that struct or the
+/// first two values of a list, and the string of a name.
 pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
     entry
         .parameters()
@@ -36,8 +36,8 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
                 Kind::Value(dageist_catalog::ValueType::Integer) => Argument::Integer(2),
                 // The share of a rolling quantile: the middle.
                 Kind::Value(dageist_catalog::ValueType::Float) => Argument::Float(0.5),
-                // The window of a rolling method of a length of time: two days, which the key of a
-                // date or a moment counts in.
+                // The window of a rolling method given a duration: two days, which the key of a
+                // `Date` or a `Datetime` counts in.
                 Kind::Duration => Argument::Duration("2d".to_owned()),
                 Kind::Field => Argument::Field("x".to_owned()),
                 Kind::Value(dageist_catalog::ValueType::String) => match parameter.shape() {
@@ -50,9 +50,10 @@ pub(super) fn required_values(entry: &Entry) -> Vec<(&'static str, Argument)> {
                             ]),
                         ));
                     }
-                    // The path of a JSON match, which any text reads as one: the value at the key `a`.
+                    // The path of a JSON match, which any string reads as one: the value at the key
+                    // `a`.
                     _ if parameter.name() == "json_path" => Argument::String("$.a".to_owned()),
-                    // The name `alias` gives, and the text `name.prefix`, `name.suffix` and the
+                    // The name `alias` gives, and the string `name.prefix`, `name.suffix` and the
                     // others add, strip or put in place of a match: a letter that no table has a
                     // column or a field named.
                     _ => Argument::String("z".to_owned()),
@@ -116,9 +117,9 @@ pub(super) fn method(
 }
 
 /// The width the tables measure `list.to_array` at, the one they measure arrays at, and the lists
-/// that have it: Polars refuses a list of another width where the rows run, which the data decide,
-/// so the lists the sample holds, of one value or two, are cut to the first value and written
-/// twice, as `to_array` is asked of lists of two values, a null staying a null.
+/// that have it: Polars refuses a list of another width at execution, which the data decide, so the
+/// lists the sample holds, of one value or two, are sliced to the first value and written twice, as
+/// `to_array` is asked of lists of two values, a null staying a null.
 fn lists_of_the_width(lists: Expr) -> Result<Expr, BuildError> {
     let first = || lists.clone().list().head(polars::prelude::lit(1));
     polars::prelude::concat_list([first(), first()]).map_err(|error| BuildError::WrongKind {
@@ -150,8 +151,8 @@ pub(super) fn step(
     build(frame, &arguments(entry, given)?)
 }
 
-/// The chain that groups `frame` as `group_by` is given `given`, continues with the calls of
-/// `links` and is finished by `finish`, each given its arguments.
+/// The group by of `frame`, where `group_by` is given `given`, continued with the calls of `links`
+/// and finished by `finish`, each given its arguments.
 pub(super) fn grouped(
     frame: LazyFrame,
     given: Vec<(&'static str, Argument)>,
@@ -192,12 +193,12 @@ pub(super) fn element() -> Expr {
     function("polars.element", Vec::new()).expect("element builds")
 }
 
-/// A whole number.
+/// An integer.
 pub(super) fn integer(value: i64) -> Expr {
     function("polars.lit", vec![("value", Argument::Integer(value))]).expect("a number builds")
 }
 
-/// A flag.
+/// A Boolean.
 pub(super) fn flag(value: bool) -> Expr {
     function("polars.lit", vec![("value", Argument::Flag(Some(value)))]).expect("a flag builds")
 }
@@ -213,7 +214,7 @@ pub(super) fn null_of(dtype: &DataType) -> Result<Expr, BuildError> {
     )
 }
 
-/// A list of texts typed in, `polars.lit` of it, which is one value of the dtype of a list of text.
+/// A list literal of strings, `polars.lit` of it, which is one value of the dtype `List(String)`.
 pub(super) fn text_list(texts: &[&str]) -> Result<Expr, BuildError> {
     function(
         "polars.lit",
@@ -229,14 +230,14 @@ pub(super) fn text_list(texts: &[&str]) -> Result<Expr, BuildError> {
     )
 }
 
-/// The whole number 1 as a literal of `dtype`, which Polars refuses to make
-/// of a dtype it cannot cast a number to.
+/// The integer 1 as a literal of `dtype`, which Polars refuses to make of a dtype it cannot cast a
+/// number to.
 pub(super) fn one_of(dtype: &DataType) -> Result<Expr, BuildError> {
     number_of(1, dtype)
 }
 
-/// The whole number `number` as a literal of `dtype`, which Polars refuses to make of a dtype it
-/// cannot cast a number to.
+/// The integer `number` as a literal of `dtype`, which Polars refuses to make of a dtype it cannot
+/// cast a number to.
 pub(super) fn number_of(number: i64, dtype: &DataType) -> Result<Expr, BuildError> {
     function(
         "polars.lit",
@@ -257,8 +258,8 @@ pub(super) fn expressions(exprs: Vec<Expr>) -> Argument {
     Argument::Many(exprs.into_iter().map(Argument::Expression).collect())
 }
 
-/// The calls that make a condition, from `when` to `otherwise`, such that
-/// every link of the catalogue stands in one of them.
+/// The calls that make a condition, from `when` to `otherwise`, such that every method of the
+/// catalogue stands in one of them.
 const CONDITIONS: [&[&str]; 3] = [
     &["polars.when", "When.then", "Then.otherwise"],
     &[
@@ -279,8 +280,8 @@ const CONDITIONS: [&[&str]; 3] = [
     ],
 ];
 
-/// The shortest complete condition that has the link `id` in it, every
-/// predicate and value `true`.
+/// The shortest complete condition that has the method `id` in it, every predicate and value
+/// `true`.
 pub(super) fn condition_with(id: &str) -> Result<Expr, BuildError> {
     let links = CONDITIONS
         .iter()

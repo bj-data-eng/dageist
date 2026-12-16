@@ -1,14 +1,13 @@
-//! Making a case from entropy: a step document that holds one chain of
-//! methods in a position of a step, with the nestings the tables cover, and the
-//! options its calls are given.
+//! Making a case from entropy: a step document that holds one expression, a first call and its
+//! methods, in a position of a step, with the nestings the tables cover, and the options its calls
+//! are given.
 //!
-//! Every document is valid as a document: each call stands where the catalogue
-//! lets it, its arguments are accepted, and the links of a condition follow one
-//! another. What is left to chance is what the tables are about: which dtypes
-//! meet, which methods follow which, where an expression stands and which
-//! options are set together. A call that the tables refuse is as likely to be
-//! chosen as one they allow after a few tries that look for one they allow, so
-//! that chains go several links deep and refusals are covered too.
+//! Every document is valid as a document: each call stands where the catalogue lets it, its
+//! arguments are accepted, and the methods of a condition follow one another. What is left to
+//! chance is what the tables are about: which dtypes meet, which methods follow which, where an
+//! expression stands and which options are set together. A call that the tables refuse is as likely
+//! to be chosen as one they allow after a few tries that look for one they allow, so that
+//! expressions go several methods deep and refusals are covered too.
 //!
 //! The generator asks [`allowed::offer`] only to steer; the verdict on a case
 //! is [`super::predict`]'s, and Polars' is [`super::observe`]'s.
@@ -98,7 +97,7 @@ impl<'a> Draw<'a> {
     }
 }
 
-/// Where the chain under test stands.
+/// Where the expression under test stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Host {
     Select,
@@ -116,16 +115,17 @@ enum Host {
     /// A join's `on`, which both tables read.
     JoinOn,
     Pivot,
-    /// A key of `group_by`, finished by an aggregation of nothing.
+    /// A key of `group_by`, finished by an `agg` given no aggregation.
     GroupKey,
     /// An aggregate of `agg`, in a grouping by the column `k`.
     Aggregate,
-    /// A predicate of `having`, in a grouping by the column `k` that `agg` of nothing finishes.
+    /// A predicate of `having`, in a grouping by the column `k` that an `agg` given no aggregation
+    /// finishes.
     Having,
     /// A grouping finished by a shortcut, which aggregates every column that is not a key: the
     /// step itself is what is under test, with the keys and the options it is given.
     Shortcut,
-    /// A step that holds no chain: the step itself is what is under test.
+    /// A step that holds no expression: the step itself is what is under test.
     Plain(Plain),
 }
 
@@ -243,7 +243,7 @@ impl Plain {
 }
 
 /// The weight of each step that is drawn for itself, beside the hundred and eight that the hosts of
-/// a chain weigh together.
+/// an expression weigh together.
 const PLAIN_WEIGHT: usize = 2;
 
 impl Host {
@@ -314,7 +314,7 @@ impl Host {
         }
     }
 
-    /// The parameter of the step that holds the chain.
+    /// The parameter of the step that holds the expression.
     fn parameter(self) -> &'static str {
         match self {
             Self::Select | Self::WithColumns | Self::SelectSeq | Self::WithColumnsSeq => "exprs",
@@ -349,21 +349,21 @@ impl Host {
     }
 }
 
-/// What a chain must give where it stands.
+/// What an expression must give where it stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Goal {
     Anything,
     Boolean,
 }
 
-/// What a chain has after a call the tables allowed: its dtype class and shape;
-/// `None` where they refused the call.
+/// What an expression has after a call the tables allowed: its dtype class and shape; `None` where
+/// they refused the call.
 type Next = Option<(Option<Representative>, Shape)>;
 
 /// The dtype class of each expression a call was given, by its parameter.
 type Operands = Vec<(String, Option<Representative>)>;
 
-/// A chain built, and what the tables say it has.
+/// An expression built, and what the tables say it has.
 struct Built {
     expression: Expression,
     class: Option<Representative>,
@@ -380,16 +380,16 @@ struct Gen<'a> {
     host: Host,
     /// How many more calls may be added.
     budget: usize,
-    /// Whether a number typed without a dtype may be drawn. It is not among the values of a
-    /// condition: alone there Polars cannot resolve it where it runs, in a sort key, for one,
+    /// Whether a numeric literal without an explicit dtype may be drawn. It is not among the values
+    /// of a condition: alone there Polars cannot resolve it at execution, in a sort key, for one,
     /// which the tables cannot say.
     untyped_numbers: bool,
-    /// What the tables said of the function that makes a moment that a chain was just started
-    /// from: how many values it gives, or `None` where they refused it.
+    /// What the tables said of the function that makes a temporal value that an expression just
+    /// began with: how many values it gives, or `None` where they refused it.
     started: Option<Option<Shape>>,
     /// The fields of the struct the call just judged gives, where they are known.
     next_fields: Option<Fields>,
-    /// What the function that makes a struct, which a chain was just started from, was made of.
+    /// What the function that makes a struct, which an expression just began with, was made of.
     made_of: Vec<MadeOf>,
     /// The class of the value the method being drawn follows, where it is known.
     following: Option<Representative>,
@@ -449,9 +449,9 @@ fn dtype_value(class: Representative) -> Option<Value> {
         .map(Value::Dtype)
 }
 
-/// The whole numbers at the edges of a numeric dtype that the document can write as a whole
-/// number: its lowest and highest value, zero, and for the floats the numbers around the limit
-/// below which a whole number casts to them exactly, 2^24 and 2^53.
+/// The integers at the edges of a numeric dtype that the document can write as an integer literal:
+/// its lowest and highest value, zero, and for the floats the numbers around the limit below which
+/// an integer casts to them exactly, 2^24 and 2^53.
 fn edge_numbers(class: Representative) -> Vec<i64> {
     match class {
         Representative::Int8 => vec![i64::from(i8::MIN), i64::from(i8::MAX), 0, -1],
@@ -471,9 +471,9 @@ fn edge_numbers(class: Representative) -> Vec<i64> {
     }
 }
 
-/// The whole numbers one past the edges of a numeric dtype, which no value of the dtype is: the
-/// step engine casts a literal's value to its dtype strictly, so a document that writes one is
-/// refused when the step is built.
+/// The integers one past the edges of a numeric dtype, which no value of the dtype is: the step
+/// engine casts a literal's value to its dtype strictly, so a document that writes one is refused
+/// when the step is built.
 fn past_the_edges(class: Representative) -> Vec<i64> {
     match class {
         Representative::Int8 => vec![i64::from(i8::MIN) - 1, i64::from(i8::MAX) + 1],
@@ -497,13 +497,13 @@ fn literal_classes() -> Vec<Representative> {
 }
 
 /// How many cases in a hundred write the number of a literal of a dtype at an edge or as another
-/// kind than its dtype, where a case has one.
+/// value type than its dtype, where a case has one.
 const EDGE_PERCENT: usize = 25;
 
 /// How many of the first of the [`NUMBERED`] classes are numbers.
 const NUMERIC_CLASSES: usize = 13;
 
-/// The classes the whole number 1 is cast to as a literal, the numbers first.
+/// The classes the integer 1 is cast to as a literal, the numbers first.
 const NUMBERED: [Representative; 20] = [
     Representative::Int8,
     Representative::Int16,
@@ -527,7 +527,7 @@ const NUMBERED: [Representative; 20] = [
     Representative::Time,
 ];
 
-/// The methods of an expression, which a chain draws its links from.
+/// The methods of an expression, which the generator draws an expression's methods from.
 fn methods() -> Vec<&'static Entry> {
     dageist_catalog::entries()
         .iter()
@@ -601,7 +601,7 @@ fn receivers(focus: Option<&Focus>) -> Vec<Representative> {
         } else {
             2
         };
-        // The nested classes hold no struct: a focus on both gives the struct a place of its own.
+        // The nested classes hold no struct: a focus on both gives the struct an entry of its own.
         classes.retain(|class| *class != Representative::Struct);
         classes.extend(std::iter::repeat_n(Representative::Struct, copies));
     }
@@ -619,9 +619,9 @@ fn arguments(focus: Option<&Focus>) -> Vec<Representative> {
     classes
 }
 
-/// The functions that start a chain and take expressions, which a chain may start from besides a
-/// column, a literal, `element` and a condition: the ones that make a date, a time, a moment, a
-/// length of time or a range of them.
+/// The functions that begin an expression and take expressions, which an expression may begin with
+/// besides a column, a literal, `element` and a condition: the ones that make a `Date`, a `Time`, a
+/// `Datetime`, a `Duration` or a range of them.
 fn function_starts() -> Vec<&'static Entry> {
     dageist_catalog::entries()
         .iter()
@@ -635,8 +635,8 @@ fn function_starts() -> Vec<&'static Entry> {
         .collect()
 }
 
-/// The name of a function that starts a chain as Polars gives it, which is its identifier without
-/// `polars.`: `date_range`.
+/// The name of a function that begins an expression as Polars gives it, which is its identifier
+/// without `polars.`: `date_range`.
 fn start_name(entry: &Entry) -> &str {
     let id = entry.id().as_str();
     id.strip_prefix("polars.").unwrap_or(id)
@@ -676,10 +676,10 @@ fn hosts() -> Vec<(usize, Host)> {
         .collect()
 }
 
-/// The steps a case may be drawn for, which a focus names by their identifiers: the steps that
-/// hold no chain, which `LazyFrame.` names together, the pivot, whose aggregate starts from the
-/// values of a group, and the grouping, whose keys, aggregates and predicates are chains and whose
-/// shortcuts are steps of their own: each of the two is named by its own identifier alone.
+/// The steps a case may be drawn for, which a focus names by their identifiers: the steps that hold
+/// no expression, which `LazyFrame.` names together, the pivot, whose aggregate begins with the
+/// values of a group, and the grouping, whose keys, aggregates and predicates are expressions and
+/// whose shortcuts are steps of their own: each of the two is named by its own identifier alone.
 fn focus_steps() -> Vec<&'static Entry> {
     plains()
         .iter()
@@ -688,10 +688,11 @@ fn focus_steps() -> Vec<&'static Entry> {
         .collect()
 }
 
-/// The methods of an expression and the functions that start a chain a campaign focuses on. Where
-/// a chain draws a method that is not one of them, it draws one that is, one time in four, as it
-/// does where it draws a start, and the rest of the case is drawn as without a focus. A focus on
-/// every method changes nothing. The target draws again a case that holds none of them.
+/// The methods of an expression and the functions that begin an expression that a campaign focuses
+/// on. Where an expression draws a method that is not one of them, it draws one that is, one time
+/// in four, as it does where it draws a first call, and the rest of the case is drawn as without a
+/// focus. A focus on every method changes nothing. The target draws again a case that holds none of
+/// them.
 #[derive(Debug, Clone)]
 pub struct Focus {
     /// In the catalogue's order, each once.
@@ -699,23 +700,23 @@ pub struct Focus {
     /// The steps that are drawn for themselves and the pivot, in the order of [`focus_steps`], each
     /// once.
     steps: Vec<&'static Entry>,
-    /// The functions that start a chain, in the catalogue's order, each once.
+    /// The functions that begin an expression, in the catalogue's order, each once.
     starts: Vec<&'static Entry>,
 }
 
 impl Focus {
-    /// The focus that `text` names: methods, functions that start a chain and steps, separated by
-    /// commas, each by its name, `dt.replace` or `date_range`, or by the catalogue's identifier,
-    /// `Expr.dt.replace` or `polars.date_range`; a name that ends in a dot, `dt.`, names every
-    /// method whose name it begins. A step that is drawn for itself is named by its identifier,
-    /// `LazyFrame.head`, or by `LazyFrame.` for all of them, as a method of a table has the name of
-    /// a method of an expression; the pivot, whose aggregate starts from the values of a group, is
-    /// named by `LazyFrame.pivot` alone. Text that names nothing is no focus.
+    /// The focus that the string `text` names: methods, functions that begin an expression and
+    /// steps, separated by commas, each by its name, `dt.replace` or `date_range`, or by the
+    /// catalogue's identifier, `Expr.dt.replace` or `polars.date_range`; a name that ends in a dot,
+    /// `dt.`, names every method whose name it begins. A step that is drawn for itself is named by
+    /// its identifier, `LazyFrame.head`, or by `LazyFrame.` for all of them, as a method of a table
+    /// has the name of a method of an expression; the pivot, whose aggregate begins with the values
+    /// of a group, is named by `LazyFrame.pivot` alone. A string that names nothing is no focus.
     ///
     /// # Errors
     ///
-    /// Where a name is of no method of an expression, of no function that makes a moment and of no
-    /// step that is drawn for itself in the catalogue, it says which.
+    /// Where a name is of no method of an expression, of no function that makes a temporal value
+    /// and of no step that is drawn for itself in the catalogue, it says which.
     pub fn parse(text: &str) -> Result<Option<Self>, String> {
         let methods = methods();
         let starts = function_starts();
@@ -817,8 +818,8 @@ impl Focus {
             .any(|held| held.id() == entry.id())
     }
 
-    /// Whether `document` calls a method in focus anywhere: in a step, a chain or what a call is
-    /// given.
+    /// Whether `document` calls a method in focus anywhere: in a step, an expression or what a call
+    /// is given.
     pub fn is_held_by(&self, document: &Document) -> bool {
         document
             .steps()
@@ -934,8 +935,8 @@ const FIELD_NAMES: [&str; 18] = [
     "field_1", "literal", "s", "t",
 ];
 
-/// Names that are no field of any struct column, which a read or a drop is given where it is
-/// given a name that is none.
+/// Names that are no field of any struct column, which a read or a drop is given where it is given
+/// a name that names no field.
 const ABSENT_NAMES: [&str; 6] = ["nope", "zz", "missing", "X", "x ", "field_9"];
 
 /// The dtype of a field that a struct column of a campaign is drawn with: the scalars, the common
@@ -1072,9 +1073,9 @@ impl Gen<'_> {
     // -----------------------------------------------------------------------
     // A step that groups
 
-    /// The document of a grouping whose chains are `held`, in the position `host` names: its keys,
-    /// or its aggregates, or its predicates, in a grouping that is by `k` and finished by an `agg`
-    /// that holds nothing where the chains are not the aggregates.
+    /// The document of a grouping whose expressions are `held`, in the position `host` names: its
+    /// keys, or its aggregates, or its predicates, in a grouping that is by `k` and finished by an
+    /// `agg` that holds no expression where the expressions are not the aggregates.
     fn grouped_document(&mut self, host: Host, held: Vec<Expression>) -> Document {
         let many = |expressions: Vec<Expression>| {
             Value::Many(expressions.into_iter().map(Value::Expression).collect())
@@ -1184,9 +1185,9 @@ impl Gen<'_> {
     // -----------------------------------------------------------------------
     // Steps drawn for themselves
 
-    /// The document of a step that holds no chain: its options, as the option table reads them,
-    /// and arguments that Polars takes, drawn from the columns of the sample tables. A column the
-    /// table lacks is drawn only where Polars is told to leave it: that a name is no column is
+    /// The document of a step that holds no expression: its options, as the option table reads
+    /// them, and arguments that Polars takes, drawn from the columns of the sample tables. A column
+    /// the table lacks is drawn only where Polars is told to leave it: that a name is no column is
     /// Polars' to refuse, and no table says it.
     fn plain_document(&mut self, plain: Plain) -> Document {
         let id = plain.id();
@@ -1241,10 +1242,10 @@ impl Gen<'_> {
             }
             Plain::FillNull => {
                 if self.draw.chance(50) {
-                    // The strategies `mean` and `one` are left out: a column of text or of flags
-                    // refuses them only where it holds a null to fill, which the tables were
-                    // measured on and the columns `f`, `g` and `h` of the sample do not hold, so
-                    // that Polars allows the step where the walk, which asks the tables, refuses
+                    // The strategies `mean` and `one` are left out: a column of strings or of
+                    // Booleans refuses them only where it holds a null to fill, which the tables
+                    // were measured on and the columns `f`, `g` and `h` of the sample do not hold,
+                    // so that Polars allows the step where the walk, which asks the tables, refuses
                     // it. The grid `frame-fill-null-strategies` holds them, on columns of every
                     // class with a null.
                     let strategy = self
@@ -1281,7 +1282,7 @@ impl Gen<'_> {
                 }
             }
             Plain::Cast => {
-                // The column `k` is whole numbers, which every dtype below takes of the rows the
+                // The column `k` holds integers, which every dtype below takes of the rows the
                 // tables hold, so that what is asked is the pair and its strictness.
                 let word = self
                     .draw
@@ -1306,7 +1307,7 @@ impl Gen<'_> {
                 }
             }
             Plain::Unpivot => {
-                // The columns `k` and `u` are whole numbers, so that the values of the rows have a
+                // The columns `k` and `u` hold integers, so that the values of the rows have a
                 // dtype whatever the columns of the case are, which the tables hold to what
                 // `coalesce` of them says.
                 if self.draw.chance(70) {
@@ -1328,9 +1329,10 @@ impl Gen<'_> {
                 }
             }
             Plain::Gather => {
-                // The places are those of a list typed in, held to the rows the tables have, none
-                // among them, by the option that gives a row of nulls for a place past them: a place
-                // past the rows is Polars' to refuse as the rows decide, and the grids hold it.
+                // The indices are those of a list literal, held to the rows the tables have, none
+                // among them, by the option that gives a row of nulls for an index past them: an
+                // index past the rows is Polars' to refuse as the rows decide, and the grids hold
+                // it.
                 let count = self.draw.pick(&[0_usize, 1, 2, 3]);
                 let places = (0..count)
                     .map(|_| Value::Integer(self.draw.pick(&[0_i64, 1, 2, -1, -2, 7])))
@@ -1454,9 +1456,9 @@ impl Gen<'_> {
         (held, if on { Vec::new() } else { others })
     }
 
-    /// A key beside `first`: a copy of it, the column it starts from taken as one
-    /// value, or its test for a null, which are named as it is; or a chain of its
-    /// own. Whether it has the dtype `first` has, where the tables say so.
+    /// A key beside `first`: a copy of it, the column it begins with taken as one value, or its
+    /// test for a null, which are named as it is; or an expression of its own. Whether it has the
+    /// dtype `first` has, where the tables say so.
     fn sibling(&mut self, first: &Built, slots: &mut Vec<Slot>) -> (Expression, bool) {
         let named = match first.expression.start() {
             Start::Call(start) if matches!(start.entry_id(), "polars.col" | "polars.lit") => {
@@ -1509,10 +1511,10 @@ impl Gen<'_> {
     /// otherwise.
     fn options(&mut self, entry: &'static Entry) -> Vec<(&'static str, Value)> {
         let mut given = self.drawn_options(entry);
-        // A conversion of text reads the text of the rows, which the sample does not make a date, a
-        // time or a number: with its strictness set it refuses the rows, whatever the tables say,
+        // A parse of a string reads the strings of the rows, which the sample does not make a date,
+        // a time or a number: with its strictness set it refuses the rows, whatever the tables say,
         // as the rows decide it, so a campaign asks it lenient, as the tables measured it, and the
-        // strict reading is what the grids of the settings hold.
+        // strict parse is what the grids of the settings hold.
         if reads_text(entry.id().as_str()) {
             given.retain(|(name, _)| *name != "strict");
             given.push(("strict", Value::Flag(Some(false))));
@@ -1533,7 +1535,7 @@ impl Gen<'_> {
             // A fill takes a strategy in place of a value, which `method_call` decides.
             .filter(|parameter| parameter.in_place_of().is_none())
             // A step is always lazy, so it refuses the series that `eager` makes before it asks
-            // Polars, which says nothing of the tables: a struct is made with the flag unset.
+            // Polars, which says nothing of the tables: a struct is made with `eager` unset.
             .filter(|parameter| {
                 !(entry.id().as_str() == "polars.struct" && parameter.name() == "eager")
             })
@@ -1578,7 +1580,7 @@ impl Gen<'_> {
         for at in chosen {
             let parameter = parameters[at];
             let value = self.option_value(parameter);
-            // A difference that drops the values it has none before is a count that the data
+            // A difference that drops the values with no value before them is a count that the data
             // decide, which a campaign draws only where a focus names the method.
             let held_back = entry.id().as_str() == "Expr.diff"
                 && matches!(&value, Value::Choice(word) if word == "drop")
@@ -1593,7 +1595,7 @@ impl Gen<'_> {
         given
     }
 
-    /// A word of a choice, or a setting of a flag, drawn for the option `parameter`.
+    /// A word of a choice, or a setting of a Boolean parameter, drawn for the option `parameter`.
     fn option_value(&mut self, parameter: &dageist_catalog::Parameter) -> Value {
         match parameter.kind() {
             Kind::Choice(words) => Value::Choice((*self.draw.pick(words)).to_owned()),
@@ -1611,8 +1613,8 @@ impl Gen<'_> {
     // -----------------------------------------------------------------------
     // Operands
 
-    /// A literal of a class: the whole number 1, or a null, of a dtype, or a
-    /// text, a flag or a null of its own.
+    /// A literal of a class: the integer 1, or a null, of a dtype, or a string, a Boolean or a null
+    /// of its own.
     fn literal(&mut self) -> (Call, Option<Representative>) {
         let classes = literal_classes();
         match self.draw.below(10) {
@@ -1644,10 +1646,10 @@ impl Gen<'_> {
         }
     }
 
-    /// What a literal of the numeric class is written as: the whole number 1 as a rule, and
-    /// otherwise a value at an edge of the dtype, the same written as another kind than the
-    /// dtype (a whole float, or a text of the number), and now and then a value the cast to the
-    /// dtype refuses, which the step engine refuses when it builds the step. The tables were
+    /// What a literal of the numeric class is written as: the integer 1 as a rule, and otherwise a
+    /// value at an edge of the dtype, the same written as another value type than the dtype (a
+    /// float with no fractional part, or a string of the number), and now and then a value the cast
+    /// to the dtype refuses, which the step engine refuses when it builds the step. The tables were
     /// measured with the number 1, so these are what the rules that read a literal's value must
     /// settle.
     fn written_as_a_number_of(&mut self, class: Representative) -> Value {
@@ -1655,7 +1657,8 @@ impl Gen<'_> {
             return Value::Integer(1);
         }
         if class == Representative::Boolean {
-            // A flag is the number 0 or 1, a text of one or of a word, and a number that is neither.
+            // A Boolean is the number 0 or 1, a string of one or of a word, and a number that is
+            // neither.
             return match self.draw.below(9) {
                 0 => Value::Integer(0),
                 1 => Value::Integer(2),
@@ -1671,7 +1674,7 @@ impl Gen<'_> {
         if !NUMBERED[..NUMERIC_CLASSES].contains(&class) {
             return Value::Integer(1);
         }
-        // A number of 128 bits above 64 bits can only be written as a text or a float.
+        // A number of 128 bits above 64 bits can only be written as a string or a float.
         if matches!(class, Representative::Int128 | Representative::UInt128) && self.draw.chance(40)
         {
             let wide: &[&str] = if class == Representative::Int128 {
@@ -1695,13 +1698,14 @@ impl Gen<'_> {
             self.draw.pick(&edge_numbers(class))
         };
         match self.draw.below(10) {
-            // A float that is the whole number, which the cast to a dtype of whole numbers takes,
-            // where it is exact.
+            // A float that is the integer, which the cast to an integer dtype takes, where it is
+            // exact.
             0..=2 if number.unsigned_abs() <= 1 << 53 => Value::Float(number as f64),
-            // A text of the number.
+            // A string of the number.
             3..=4 => Value::String(number.to_string()),
-            // A number with a fraction, which the cast cuts where the dtype is one of whole numbers,
-            // a text of one, which it refuses, and a word and an empty text, which it refuses.
+            // A float with a fractional part, which the cast truncates where the dtype is an
+            // integer dtype, a string of one, which it refuses, and a word and an empty string,
+            // which it refuses.
             5 if self.draw.chance(30) => match self.draw.below(4) {
                 0 => Value::Float(1.5),
                 1 => Value::String("1.5".to_owned()),
@@ -1714,10 +1718,10 @@ impl Gen<'_> {
 
     fn literal_loose(&mut self) -> (Call, Option<Representative>) {
         match self.draw.below(if self.untyped_numbers { 5 } else { 3 }) {
-            // A number typed without a dtype adapts to the operand it is used with, so its class
-            // is not one the generator names: the walk says what it gives beside a column, and
-            // the case is held to what Polars gives. The numbers are ones that fit a narrow
-            // column and ones that do not.
+            // A numeric literal without an explicit dtype adapts to the operand it is used with, so
+            // its class is not one the generator names: the walk says what it gives beside a
+            // column, and the case is held to what Polars gives. The numbers are ones that fit a
+            // narrow column and ones that do not.
             3 => {
                 let number = self.draw.pick(&[
                     1_i64,
@@ -1758,7 +1762,7 @@ impl Gen<'_> {
                 )
             }
             0 => {
-                // Text that a rule may read as a number or as nothing: one that is a number, an
+                // A string that a rule may parse as a number or as a null: one that is a number, an
                 // empty one and a word, besides the duration the rules that read one are given.
                 let text = self
                     .draw
@@ -1796,8 +1800,8 @@ impl Gen<'_> {
         (column(name), self.class_of(name))
     }
 
-    /// An argument for a parameter of a method that follows a value: a column,
-    /// a literal or a short chain.
+    /// An argument for a parameter of a method that follows a value: a column, a literal or a short
+    /// expression.
     fn operand(&mut self, slots: &mut Vec<Slot>, depth: usize) -> Built {
         let single = |start: (Call, Option<Representative>)| Built {
             expression: checked_expression(Start::Call(start.0), Vec::new()).expect("a start"),
@@ -1825,9 +1829,9 @@ impl Gen<'_> {
     }
 
     /// The values `is_in` looks up in, nested more deeply than the value it follows: an operand
-    /// that is a list or an array where it follows a value that is none, and otherwise the operand
-    /// imploded as often as it takes to be nested more deeply, which gives one list. What it
-    /// follows is known where the method is drawn, and the operand's class is known or the
+    /// that is a list or an array where it follows a value that is no list or array, and otherwise
+    /// the operand imploded as often as it takes to be nested more deeply, which gives one list.
+    /// What it follows is known where the method is drawn, and the operand's class is known or the
     /// operand is taken for a value that is no list.
     fn collection(&mut self, slots: &mut Vec<Slot>, depth: usize) -> Built {
         let level =
@@ -1894,9 +1898,9 @@ impl Gen<'_> {
         }
     }
 
-    /// What `parameter` of `method` that cuts a column is given: a count or a place, as a number
-    /// typed in without a dtype or with one. A place may be counted from the end, which a
-    /// signed dtype takes.
+    /// What `parameter` of `method` that slices a column is given: a count or an offset, as a
+    /// numeric literal without an explicit dtype or with one. An offset may be counted from the
+    /// end, which a signed dtype takes.
     fn cut(&mut self, method: &str, parameter: &str) -> Built {
         let from_the_end = method == "Expr.slice" && parameter == "offset";
         let number = if from_the_end && self.draw.chance(25) {
@@ -1962,10 +1966,10 @@ impl Gen<'_> {
     }
 
     /// A share a quantile reads: the number 1 of a numeric dtype, which is the share of the largest
-    /// value, or a number from 0 to 1 typed without a dtype, which Polars reads as the number it is.
-    /// A share is a number, which is all the editor offers: Polars reads text and moments as
-    /// numbers in a select and refuses them where a window or a pivot's aggregate evaluates the
-    /// values of a group.
+    /// value, or a float literal from 0 to 1 without an explicit dtype, which Polars reads as the
+    /// number it is. A share is a number, which is all the editor offers: Polars reads strings and
+    /// `Datetime` values as numbers in a select and refuses them where a window or a pivot's
+    /// aggregate evaluates the values of a group.
     fn share(&mut self) -> Built {
         if self.draw.chance(35) {
             return self.scalar_among(&NUMBERED[..NUMERIC_CLASSES], false);
@@ -1982,7 +1986,7 @@ impl Gen<'_> {
     }
 
     // -----------------------------------------------------------------------
-    // Chains
+    // Expressions
 
     fn start(
         &mut self,
@@ -1990,12 +1994,12 @@ impl Gen<'_> {
         host_is_group: bool,
         depth: usize,
     ) -> (Call, Option<Representative>, bool) {
-        // A focused campaign draws a function in focus that starts a chain, one time in four.
+        // A focused campaign draws a function in focus that begins an expression, one time in four.
         let focused = self
             .focus
             .filter(|focus| !focus.starts.is_empty())
             .is_some_and(|_| self.draw.chance(FOCUS_PERCENT));
-        // The start of a condition is the third element: whether it is one.
+        // The first call of a condition is the third element: whether it is one.
         let choice = if focused {
             5
         } else if host_is_group {
@@ -2050,9 +2054,9 @@ impl Gen<'_> {
         }
     }
 
-    /// A function that makes a moment, given what it needs, with the class of what it gives where
-    /// the tables say it. What it gives is for the chain to carry on from, and whether the tables
-    /// allowed the call and how many values it gives are left in `started`.
+    /// A function that makes a temporal value, given what it needs, with the class of what it gives
+    /// where the tables say it. What it gives is for the expression to carry on from, and whether
+    /// the tables allowed the call and how many values it gives are left in `started`.
     fn function_start(
         &mut self,
         entry: &'static Entry,
@@ -2085,7 +2089,7 @@ impl Gen<'_> {
             })
             .collect();
         // One value where every argument is a literal, which is one, and one for each row where
-        // another is a chain, which may or may not be one value.
+        // another is an expression, which may or may not be one value.
         let one = call.arguments().iter().all(|given| match given.value() {
             Value::Expression(expression) => {
                 expression.links().is_empty()
@@ -2137,7 +2141,7 @@ impl Gen<'_> {
         Some((call, class))
     }
 
-    /// A number typed in without a dtype.
+    /// A numeric literal without an explicit dtype.
     fn typed_number(number: i64) -> Expression {
         checked_expression(
             Start::Call(call("polars.lit", vec![("value", Value::Integer(number))])),
@@ -2146,7 +2150,7 @@ impl Gen<'_> {
         .expect("a start")
     }
 
-    /// A function that makes a date, a moment or a time of day of numbers typed in: the values a
+    /// A function that makes a `Date`, a `Datetime` or a `Time` of numeric literals: the values a
     /// range is counted from.
     fn made_of(id: &str, parts: &[(&'static str, i64)]) -> Expression {
         let given = parts
@@ -2157,9 +2161,9 @@ impl Gen<'_> {
     }
 
     /// What a range or a repeat is given for the parameter `name` that holds an expression: a
-    /// value of the dtype the parameter takes typed in, mostly, which fixes the count of the range,
-    /// and, as often as a method is given what it refuses, an aggregate of a column, whose count is
-    /// not known, the rows, a count of values and a value of a dtype it does not take.
+    /// literal of the dtype the parameter takes, mostly, which fixes the count of the range, and,
+    /// as often as a method is given what it refuses, an aggregate of a column, whose count is not
+    /// known, the rows, a count of values and a value of a dtype it does not take.
     fn range_argument(&mut self, id: &str, name: &str) -> Built {
         let typed =
             |expression: Expression, class: Option<Representative>| Built { expression, class };
@@ -2265,7 +2269,7 @@ impl Gen<'_> {
                         ),
                         Some(Representative::Datetime),
                     ),
-                    // A date is the bound of a range of dates, and of moments too.
+                    // A date is the bound of a range of dates, and of `Datetime` values too.
                     _ if odd => typed(Self::typed_number(0), None),
                     _ => typed(
                         Self::made_of("polars.date", &date()),
@@ -2384,7 +2388,7 @@ impl Gen<'_> {
         (call(id, given), operands)
     }
 
-    /// A chain in the position `slots` end in, `depth` levels inside others.
+    /// An expression in the position `slots` end in, `depth` levels inside others.
     fn chain(&mut self, slots: &mut Vec<Slot>, depth: usize, goal: Goal) -> Built {
         let context = Context::from_positions(slots).expect("a position of a step comes first");
         self.budget = self.budget.saturating_sub(1);
@@ -2402,7 +2406,7 @@ impl Gen<'_> {
         };
         let mut links: Vec<Call> = Vec::new();
         let mut cur_class = class;
-        // What the chain holds of a struct, as far as the generator knows: its fields, and the
+        // What the expression holds of a struct, as far as the generator knows: its fields, and the
         // name the values are written under.
         let mut cur_fields = if is_condition {
             None
@@ -2428,7 +2432,7 @@ impl Gen<'_> {
             links = condition;
             cur_class = unify(&values);
         } else if let Some(started) = self.started.take() {
-            // A function that makes a moment was judged for what it was given.
+            // A function that makes a temporal value was judged for what it was given.
             match started {
                 Some(given) => shape = given,
                 None => alive = false,
@@ -2543,7 +2547,7 @@ impl Gen<'_> {
         };
         // The tables measured a condition whose values are the same
         // expression, so the values here are of one class: a copy of the first,
-        // or a chain that has its class, which is looked for a few times.
+        // or an expression that has its class, which is looked for a few times.
         let mut model: Option<(Expression, Option<Representative>)> = None;
         let mut value = |this: &mut Self, slots: &mut Vec<Slot>, values: &mut Vec<_>| {
             slots.push(Slot::Nested(
@@ -2604,9 +2608,9 @@ impl Gen<'_> {
         calls
     }
 
-    /// A method that follows a value of `class`, asked of the tables a few
-    /// times for one they allow. It gives the call and what the chain has
-    /// after it, or `None` for that when the tables refused the call.
+    /// A method that follows a value of `class`, asked of the tables a few times for one they
+    /// allow. It gives the call and what the expression has after it, or `None` for that when the
+    /// tables refused the call.
     fn method(
         &mut self,
         slots: &mut Vec<Slot>,
@@ -2815,8 +2819,8 @@ impl Gen<'_> {
                     partitioned = self.draw.chance(80);
                     partitioned
                 }
-                // A window that is not partitioned is ordered, and `*more_exprs`
-                // extends `partition_by` and means nothing without it.
+                // A window that is not partitioned is ordered, and `*more_exprs` extends
+                // `partition_by` and has no effect without it.
                 ("Expr.over", "order_by") => !partitioned || self.draw.chance(35),
                 ("Expr.over", "more_exprs") => partitioned && self.draw.chance(6),
                 _ => self.draw.chance(30),
@@ -2838,8 +2842,8 @@ impl Gen<'_> {
                         .map(|_| self.struct_input(slots, depth))
                         .collect()
                 }
-                // How many values a method keeps, or where it starts: a number typed in, of a
-                // dtype or not, which fixes the count that the walk states for the call.
+                // How many values a method keeps, or its offset: a numeric literal, of a dtype or
+                // not, which fixes the count that the walk states for the call.
                 (
                     "Expr.head" | "Expr.limit" | "Expr.tail" | "Expr.top_k" | "Expr.bottom_k"
                     | "Expr.slice",
@@ -2855,9 +2859,10 @@ impl Gen<'_> {
                 // exact quantile, and a column of numbers outside the range or holding a null for
                 // the approximate one: it is a number, and the tables measure it as one.
                 ("Expr.quantile" | "Expr.approx_quantile", "quantile") => vec![self.share()],
-                // Polars builds a text of as many characters as the length converts to, which for
-                // a timestamp is the microseconds since the epoch: a length that is a chain of
-                // any dtype can fill the memory, so it is the number 1 of a dtype, as a shift's.
+                // Polars builds a string of as many characters as the length casts to, which for a
+                // timestamp is the microseconds since the Unix epoch: a length that is an
+                // expression of any dtype can fill the memory, so it is the number 1 of a dtype, as
+                // a shift's.
                 ("Expr.str.pad_start" | "Expr.str.pad_end" | "Expr.str.zfill", "length") => {
                     vec![self.scalar(false)]
                 }
@@ -2877,8 +2882,8 @@ impl Gen<'_> {
                     }]
                 }
                 ("Expr.dt.offset_by", "by") => {
-                    // The durations are text of the table's: `b`, whose rows
-                    // are durations where it is text, as the tables measured it.
+                    // The durations are strings of the table's: `b`, whose rows are durations where
+                    // it is a string column, as the tables measured it.
                     let (literal, class) = if self.draw.chance(70)
                         || matches!(self.host, Host::Pivot | Host::JoinOn)
                     {
@@ -2897,8 +2902,9 @@ impl Gen<'_> {
                         class,
                     }]
                 }
-                // A separator is often text typed in: a pattern where `literal` is false, which
-                // is then one Polars cannot compile now and then, and plain text where it is not.
+                // A separator is often a string literal: a pattern where `literal` is false, which
+                // is then one Polars cannot compile now and then, and a literal string where it is
+                // not.
                 ("Expr.str.split" | "Expr.str.split_exact" | "Expr.str.splitn", "by")
                     if self.draw.chance(50) =>
                 {
@@ -2917,12 +2923,12 @@ impl Gen<'_> {
                         class: Some(Representative::String),
                     }]
                 }
-                // A duration is often text typed in, which Polars reads as a duration string: one it
-                // reads for the period of a cut or the amount of a move, or one it does not. Where
-                // it is a column it is the one that stands for an argument, whose text is the
-                // durations the tables were measured with: the text of the other columns is no
-                // duration, which Polars refuses when the rows run, and is no mistake of the
-                // tables but of what a duration is given.
+                // A duration is often a string literal, which Polars parses as a duration string:
+                // one it parses for the period of a truncation or the amount of an offset, or one
+                // it does not. Where it is a column it is the one that stands for an argument,
+                // whose strings are the durations the tables were measured with: the strings of the
+                // other columns are no duration, which Polars refuses at execution, and is no
+                // mistake of the tables but of what a duration is given.
                 _ if parameter.duration_string().is_some() => {
                     let argument = match self.host {
                         Host::JoinRight => Some("rb"),
@@ -2958,8 +2964,8 @@ impl Gen<'_> {
                         }
                     }
                 }
-                // What a replacement puts in place of a match is often text, with the references to
-                // a group of the match that a pattern gives it meaning for.
+                // What a replacement puts in place of a match is often a string, with the
+                // references to a group of the match that a pattern gives it meaning for.
                 ("Expr.str.replace" | "Expr.str.replace_all", "value") if self.draw.chance(50) => {
                     let text = self.draw.pick(&["_", "$1", "${g}", "<$0>", "$$", ""]);
                     let literal = call(
@@ -3038,8 +3044,8 @@ impl Gen<'_> {
         }
         given.extend(self.dtype_arguments(entry));
         if id == "Expr.reinterpret" {
-            // The flag a step always gives is drawn as true or false, never as none, and the dtype
-            // is given in its place, so that the call gives exactly one of the two.
+            // The Boolean a step always gives is drawn as true or false, never as `None`, and the
+            // dtype is given instead, so that the call gives exactly one of the two.
             given.retain(|(name, _)| !matches!(*name, "signed" | "dtype"));
             if reinterpret_by_dtype {
                 let class = self.draw.pick(&literal_classes());
@@ -3093,13 +3099,13 @@ impl Gen<'_> {
         Some((call, dtypes))
     }
 
-    /// The numbers a method is given for the parameters that take one: the places a rounding
-    /// keeps and the significant figures it keeps, how many nulls in a row a fill fills, and
-    /// the tolerances of a comparison. The values are those that Polars accepts: a number of
-    /// significant figures below one is refused when rows run, for every dtype alike, and so is
-    /// a tolerance below zero, which the tables, measured with two figures and the defaults, do
-    /// not say. The places include those from which Polars leaves a float as it is, which differ
-    /// for each width of float. A limit is given only to a fill that takes one: a fill by a
+    /// The numbers a method is given for the parameters that take one: the decimal places a
+    /// rounding keeps and the significant figures it keeps, how many nulls in a row a fill fills,
+    /// and the tolerances of a comparison. The values are those that Polars accepts: a number of
+    /// significant figures below one is refused at execution, for every dtype alike, and so is a
+    /// tolerance below zero, which the tables, measured with two figures and the defaults, do not
+    /// say. The decimal places include those from which Polars leaves a float as it is, which
+    /// differ for each width of float. A limit is given only to a fill that takes one: a fill by a
     /// strategy that moves along the rows, which Python refuses it beside any other.
     fn numbers(
         &mut self,
@@ -3111,8 +3117,8 @@ impl Gen<'_> {
                 && matches!(value, Value::Choice(word) if word == "forward" || word == "backward")
         });
         let mut numbers = Vec::new();
-        // The four ways of giving a decay are exclusive: exactly one is given, with a number in
-        // its own range, which Python takes. The refusals of none, of several and of a number out
+        // The four ways of giving a decay are exclusive: exactly one is given, with a number in its
+        // own range, which Python takes. The refusals of no decay, of several and of a number out
         // of range are held by the grid of the decays.
         let decays: Vec<_> = entry
             .parameters()
@@ -3151,14 +3157,15 @@ impl Gen<'_> {
                 // The index of the group `extract` takes: the whole match, a group, or one the
                 // pattern lacks, which Polars gives a null for.
                 "group_index" => Value::Integer(self.draw.pick(&[0, 1, 2, 5])),
-                // Every nth value from a place that `gather_every` takes: Polars refuses every 0th.
+                // Every nth value from an offset that `gather_every` takes: Polars refuses every
+                // 0th.
                 "n" if entry.id().as_str() == "Expr.gather_every" => {
                     Value::Integer(self.draw.pick(&[1, 2, 2, 3, 5]))
                 }
                 "offset" if entry.id().as_str() == "Expr.gather_every" => {
                     Value::Integer(self.draw.pick(&[0, 0, 1, 2, 4]))
                 }
-                // How many parts a text is split into: none, some, and many, which Polars refuses
+                // How many parts a string is split into: zero, some, and many, which Polars refuses
                 // below zero as a number of parts.
                 "n" if matches!(
                     entry.id().as_str(),
@@ -3167,15 +3174,15 @@ impl Gen<'_> {
                 {
                     Value::Integer(self.draw.pick(&[0, 0, 1, 1, 2, 2, 3, 4, 7]))
                 }
-                // How many matches `replace` replaces: none, some, or all of them below zero.
+                // How many matches `replace` replaces: zero, some, or, below zero, all of them.
                 "n" => Value::Integer(self.draw.pick(&[-1, 0, 1, 1, 2, 3])),
-                // The width of the arrays `to_array` makes of lists: none, some, and more than a
+                // The width of the arrays `to_array` makes of lists: zero, some, and more than a
                 // list holds, which Polars refuses where a list has another number of values.
                 "width" => Value::Integer(self.draw.pick(&[0, 1, 2, 2, 3, 5])),
                 // The seed of a random rank: Polars takes any unsigned number.
                 "seed" => Value::Integer(self.draw.pick(&[0, 1, 7, 12345])),
                 "abs_tol" | "rel_tol" => Value::Float(self.draw.pick(&[0.0, 0.5, 1e-9, 1.0])),
-                // The delta degrees of freedom of a variance: none, the default, and counts that
+                // The delta degrees of freedom of a variance: zero, the default, and counts that
                 // leave no value to divide by, up to the largest an unsigned byte holds.
                 "ddof" => Value::Integer(self.draw.pick(&[0, 1, 1, 2, 3, 255])),
                 // The count of values of a rolling window: one value or more, which Polars takes
@@ -3185,7 +3192,7 @@ impl Gen<'_> {
                     Value::Integer(self.draw.pick(&[1, 2, 2, 3, 5]))
                 }
                 "window_size" => Value::Integer(self.draw.pick(&[0, 1, 2, 2, 3, 5])),
-                // The samples a window needs to give a value: none, some, and more than a short
+                // The samples a window needs to give a value: zero, some, and more than a short
                 // window holds, which Polars refuses and the rule of the samples names.
                 "min_samples" => Value::Integer(self.draw.pick(&[0, 1, 1, 2, 3, 5])),
                 // The share a rolling quantile takes, from 0 to 1.
@@ -3195,8 +3202,8 @@ impl Gen<'_> {
                 // The rank error of an approximate quantile, as a share of the rows: Polars takes
                 // one from 2^-32 up to but not including 1.
                 "error" => Value::Float(self.draw.pick(&[0.001, 0.01, 0.1, 0.5])),
-                // The digits a decimal read of text holds after the point, of the 38 it holds: Polars
-                // refuses one past them, and Python one below nothing, which the grid of the
+                // The digits a decimal parse of a string holds after the point, of the 38 it holds:
+                // Polars refuses one past them, and Python one below zero, which the grid of the
                 // settings holds.
                 "scale" => Value::Integer(self.draw.pick(&[0, 1, 2, 10, 38])),
                 other => panic!("the generator does not know what to give {other}"),
@@ -3206,11 +3213,11 @@ impl Gen<'_> {
         numbers
     }
 
-    /// The length of the window of a rolling method of a key: a count of rows, which the key of a
-    /// whole number takes, and a length of time, which a date and a moment take, and a text that
-    /// is no length. The key decides which Polars reads, and the draw does not know the key's class.
-    /// The half life of an exponentially weighted method of a key is a length of time, which it
-    /// must be given.
+    /// The length of the window of a rolling method of a key: a count of rows, which an integer key
+    /// takes, and a duration, which a `Date` and a `Datetime` take, and a string that is no
+    /// duration. The key decides which Polars reads, and the draw does not know the key's class.
+    /// The half life of an exponentially weighted method of a key is a duration, which it must be
+    /// given.
     fn windows(&mut self, entry: &'static Entry) -> Vec<(&'static str, Value)> {
         entry
             .parameters()
@@ -3220,8 +3227,8 @@ impl Gen<'_> {
                     && matches!(parameter.name(), "window_size" | "half_life")
             })
             .map(|parameter| {
-                // The length in which a weight falls to a half is a length of time that is no
-                // month, and no count of rows.
+                // The length in which a weight falls to a half is a duration that is no month, and
+                // no count of rows.
                 let text = if parameter.name() == "half_life" {
                     self.draw
                         .pick(&["1d", "2d", "6h", "1h", "1h30m", "1w", "0d"])
@@ -3235,7 +3242,7 @@ impl Gen<'_> {
             .collect()
     }
 
-    /// The texts a method is given for the parameters that take one: what `join` puts between the
+    /// The strings a method is given for the parameters that take one: what `join` puts between the
     /// values it joins, and the one character that `pad_start` and `pad_end` add. A fill character
     /// is one character, as Python's binding takes it, and the others, which differ in how many
     /// bytes they take, show the lengths in characters and in bytes apart.
@@ -3252,22 +3259,22 @@ impl Gen<'_> {
             let value = match name {
                 "delimiter" | "separator" => self.draw.pick(&["", "-", ", ", "é", "ab"]),
                 "fill_char" => self.draw.pick(&["*", "0", " ", "é", "-"]),
-                // How a moment is written: ISO in its two forms, and the formats of the calendar
-                // and of the clock, some of which a date or a time of day has no part for.
+                // How a `Datetime` is formatted: ISO in its two forms, and the formats of the
+                // calendar and of the clock, some of which a `Date` or a `Time` has no part for.
                 "format" => self.draw.pick(&FORMATS),
                 // The path of a JSON match: paths Polars reads, and some it cannot compile, which
-                // it refuses whatever the text.
+                // it refuses whatever the string.
                 "json_path" => self.draw.pick(&["$.a", "$", "$[0]", "$..a", "a", "", "$."]),
-                // What `format` writes: places for the expressions it is given, which the draw does
-                // not know the number of, and the braces that are no place, which Polars reads as
-                // the doubled one and refuses as the lone one.
+                // What `format` writes: placeholders for the expressions it is given, which the
+                // draw does not know the number of, and the braces that are no placeholder, which
+                // Polars reads as the doubled one and refuses as the lone one.
                 "f_string" => self.draw.pick(&[
                     "{}", "{}", "{} {}", "[{}]", "{}-{}-{}", "{{}}", "{{}} {}", "text", "{", "}",
                     "{} }", "",
                 ]),
-                // The name `alias` gives and the text that the methods of `name` add, strip or put
-                // in place of a match: letters, some that a name may hold, one that changes with
-                // the case and the empty text.
+                // The name `alias` gives and the string that the methods of `name` add, strip or
+                // put in place of a match: letters, some that a name may hold, one that changes
+                // with the case and the empty string.
                 "name" | "prefix" | "suffix" | "value" => self
                     .draw
                     .pick(&["a", "b", "k", "p_", "_s", "zz", "A", "É", "", "$1"]),
@@ -3281,7 +3288,7 @@ impl Gen<'_> {
     /// The patterns a method is given for the parameters that take one, drawn from a small fixed
     /// set: regular expressions with groups, named groups, classes, anchors and flags, and some
     /// that Polars cannot compile, so that the refusal of a pattern is checked as the pattern is.
-    /// One that is no regular expression is plain text where `literal` is set, which is drawn
+    /// One that is no regular expression is a literal string where `literal` is set, which is drawn
     /// apart from it.
     fn patterns(&mut self, entry: &'static Entry) -> Vec<(&'static str, Value)> {
         entry
@@ -3300,8 +3307,8 @@ impl Gen<'_> {
     }
 
     /// The time zones a method is given for the parameters that take one, which it must be given:
-    /// names of the database and fixed offsets that Polars reads, text that it does not, and none,
-    /// for a method that takes it off.
+    /// names of the database and fixed offsets that Polars reads, strings that it does not, and
+    /// `None`, for a method that takes it off.
     fn time_zones(&mut self, entry: &'static Entry) -> Vec<(&'static str, Value)> {
         entry
             .parameters()
@@ -3340,9 +3347,9 @@ impl Gen<'_> {
         dtypes
     }
 
-    /// What a replacement replaces: a column of the table whose values are all different, which
-    /// is the only kind Polars accepts as what is replaced, or a literal. A literal is one
-    /// value. A column that holds a value twice is refused when rows run, which depends on them.
+    /// What a replacement replaces: a column of the table whose values are all different, which is
+    /// the only kind of column Polars accepts as what is replaced, or a literal. A literal is one
+    /// value. A column that holds a value twice is refused at execution, which depends on the rows.
     fn replaced(&mut self) -> Built {
         let names: &[&str] = match self.host {
             Host::JoinRight => &["ra", "rb"],
@@ -3370,7 +3377,7 @@ impl Gen<'_> {
     // Structs
 
     /// The fields of the struct column `name` of the sample tables, as the walk reads them from the
-    /// schema, or none for a column that is no struct: the fields the case names, or the ones the
+    /// schema, or `None` for a column that is no struct: the fields the case names, or the ones the
     /// tables measured.
     fn column_fields(&self, name: &str) -> Option<Fieldset> {
         if self.class_of(name) != Some(Representative::Struct) {
@@ -3383,8 +3390,8 @@ impl Gen<'_> {
         Some(drawn.clone().unwrap_or_else(measured_fields))
     }
 
-    /// The fields of the struct that a chain starting with `start` has, where the start is a
-    /// column or the values of a group that are one.
+    /// The fields of the struct that an expression beginning with `start` has, where the first call
+    /// is a column or the values of a group that are one.
     fn fields_of_start(&self, start: &Call) -> Option<Fields> {
         let set = match start.entry_id() {
             "polars.col" => match start.argument("name") {
@@ -3490,8 +3497,8 @@ impl Gen<'_> {
         names
     }
 
-    /// An expression a struct is made of: a column, a literal, a chain, or a field of a struct
-    /// that is read, which gives a field its own name.
+    /// An expression a struct is made of: a column, a literal, an expression, or a field of a
+    /// struct that is read, which gives a field its own name.
     fn struct_input(&mut self, slots: &mut Vec<Slot>, depth: usize) -> Built {
         let in_group = self.host == Host::Pivot && self.receiver == Representative::Struct;
         let columns: Vec<&str> = self
@@ -3670,7 +3677,7 @@ fn measured_fields() -> Fieldset {
 }
 
 /// Whether the parameter `name` of the entry `id` is given its names where the arguments of a call
-/// that names fields are drawn, and not where the texts of the others are.
+/// that names fields are drawn, and not where the strings of the others are.
 fn is_named_by_struct_arguments(id: &str, name: &str) -> bool {
     matches!(
         (id, name),
@@ -3680,8 +3687,9 @@ fn is_named_by_struct_arguments(id: &str, name: &str) -> bool {
     )
 }
 
-/// The name the values a chain starting with `start` are written under, as Polars names the
-/// output: a column's, the literal's `literal`, and none for what a chain does not name.
+/// The name the values of an expression beginning with `start` are written under, as Polars names
+/// the output: a column's, the literal's `literal`, and `None` for what an expression does not
+/// name.
 fn output_name_of_start(start: &Call) -> Option<String> {
     match start.entry_id() {
         "polars.col" => match start.argument("name") {
@@ -3693,8 +3701,8 @@ fn output_name_of_start(start: &Call) -> Option<String> {
     }
 }
 
-/// The name an expression's values are written under: that of its start, or of the last field it
-/// reads, then what the calls of `alias` and of `name` do to it. What a pattern and the column
+/// The name an expression's values are written under: that of its first call, or of the last field
+/// it reads, then what the calls of `alias` and of `name` do to it. What a pattern and the column
 /// `keep` finds decide is not told.
 fn output_name_of(expression: &Expression) -> Option<String> {
     let Start::Call(start) = expression.start() else {
@@ -3756,7 +3764,7 @@ fn names_of(call: &Call) -> Vec<(&'static str, &str)> {
     names
 }
 
-/// The whole numbers a call is given, each by its parameter.
+/// The integers a call is given, each by its parameter.
 fn numbers_of(call: &Call) -> Vec<(&'static str, i64)> {
     entry_of(call)
         .parameters()
@@ -3770,7 +3778,7 @@ fn numbers_of(call: &Call) -> Vec<(&'static str, i64)> {
 }
 
 /// Patterns Polars compiles: with and without groups, named groups in both of Rust's spellings,
-/// classes, anchors, alternation, flags, an empty pattern and plain text.
+/// classes, anchors, alternation, flags, an empty pattern and a literal string.
 const VALID_PATTERNS: [&str; 14] = [
     "a",
     "(a)",
@@ -3805,8 +3813,8 @@ const INVALID_PATTERNS: [&str; 10] = [
     "a)",
 ];
 
-/// Durations Polars reads: a single unit of each kind, two units, a sign and a zero. A method
-/// that cuts or rounds meets some of them with a reason of its own, which a limit holds.
+/// Durations Polars parses: a single unit of each kind, two units, a sign and a zero. A method that
+/// truncates or rounds meets some of them with a reason of its own, which a limit holds.
 const VALID_DURATIONS: [&str; 12] = [
     "1d", "1h", "30m", "1mo", "1w", "1y", "1q", "500ms", "1s", "2d12h", "+1d", "-1d",
 ];
@@ -3839,11 +3847,11 @@ const VALID_TIME_ZONES: [&str; 8] = [
     "EST",
 ];
 
-/// Time zones Polars does not read: a name that is none, one in the wrong case, one with a space
-/// and one that is the letter of an offset.
+/// Time zones Polars does not read: a name that is no time zone, one in the wrong case, one with a
+/// space and one that is the letter of an offset.
 const INVALID_TIME_ZONES: [&str; 4] = ["Not/AZone", "europe/berlin", "America/New_York ", "Z"];
 
-/// Whether the entry reads text as a time or a whole number, which the rows decide.
+/// Whether the entry parses a string as a time or an integer, which the rows decide.
 fn reads_text(id: &str) -> bool {
     matches!(
         id,
@@ -3855,9 +3863,9 @@ fn reads_text(id: &str) -> bool {
     )
 }
 
-/// Formats a moment is written by: the two ISO forms, the date, the clock, the names of the day and
-/// of the month, the day of the year, text with no field in it, and two that Polars reads no field
-/// in: a percent sign with nothing after it and a field that does not exist.
+/// Formats a `Datetime` is formatted by: the two ISO forms, the date, the clock, the names of the
+/// day and of the month, the day of the year, a string with no field in it, and two that Polars
+/// parses no field in: a percent sign with nothing after it and a field that does not exist.
 const FORMATS: [&str; 11] = [
     "iso",
     "iso:strict",
@@ -3881,9 +3889,8 @@ fn unify(values: &[Option<Representative>]) -> Option<Representative> {
         .then_some(first)
 }
 
-/// The options `call` was given, each by the parameter and its word as the
-/// option table writes it, which `offer` is asked with: a flag, a choice, and a dtype by the name
-/// of its class.
+/// The options `call` was given, each by the parameter and its word as the option table writes it,
+/// which `offer` is asked with: a Boolean, a choice, and a dtype by the name of its class.
 fn option_words(call: &Call) -> Vec<(String, String)> {
     let entry = entry_of(call);
     call.arguments()
@@ -4124,7 +4131,7 @@ mod tests {
     }
 
     #[test]
-    fn text_that_names_nothing_is_no_focus() {
+    fn a_string_that_names_nothing_is_no_focus() {
         for text in ["", "   ", " , "] {
             assert!(Focus::parse(text).unwrap().is_none(), "{text:?}");
         }
@@ -4132,8 +4139,8 @@ mod tests {
 
     #[test]
     fn a_focus_refuses_a_name_that_is_of_no_method_of_an_expression() {
-        // A method the catalogue lacks, a namespace named without its dot, a namespace it lacks,
-        // a function that starts a chain, a link of a condition and a step are no methods.
+        // A method the catalogue lacks, a namespace named without its dot, a namespace it lacks, a
+        // function that begins an expression, a method of a condition and a step are no methods.
         for name in [
             "dt.no_such_method",
             "dt",
@@ -4152,7 +4159,7 @@ mod tests {
     }
 
     #[test]
-    fn a_focus_names_a_function_that_starts_a_chain_by_name_or_identifier() {
+    fn a_focus_names_a_function_that_begins_an_expression_by_name_or_identifier() {
         for name in ["date", "polars.date", "from_epoch"] {
             let focus = Focus::parse(name)
                 .unwrap_or_else(|refusal| panic!("{name}: {refusal}"))
@@ -4172,7 +4179,7 @@ mod tests {
     }
 
     #[test]
-    fn a_focus_on_a_function_draws_it_as_the_start_of_a_chain_more_often() {
+    fn a_focus_on_a_function_draws_it_as_the_first_call_of_an_expression_more_often() {
         let focus = Focus::parse("duration").unwrap().unwrap();
         let holding = |focus: Option<&Focus>| {
             (0..2000_u64)
@@ -4193,7 +4200,7 @@ mod tests {
     }
 
     #[test]
-    fn every_function_that_starts_a_chain_and_takes_expressions_is_drawn_without_a_focus() {
+    fn every_function_that_begins_an_expression_and_takes_expressions_is_drawn_without_a_focus() {
         let mut drawn = std::collections::BTreeSet::new();
         for offset in 0..6000_u64 {
             let Some(case) = generate(&entropy(offset), None) else {
@@ -4248,7 +4255,7 @@ mod tests {
                     .iter()
                     .any(|name| calls(&written, name));
                 with += usize::from(drawn);
-                // A range that is given numbers typed in has a count that the walk states.
+                // A range that is given literals has a count that the walk states.
                 typed += usize::from(
                     drawn && written.contains("\"entry\":\"polars.lit\"")
                         || written.contains("\"entry\":\"polars.date\""),
@@ -4266,8 +4273,9 @@ mod tests {
 
     #[test]
     fn a_focus_on_every_method_leaves_each_case_as_it_is_drawn_without_one() {
-        // A method held back is drawn only where it is named, so a focus on it is not as none, and
-        // nor is a case that calls `diff`, whose form that drops values is held back too.
+        // A method held back is drawn only where it is named, so a focus on it is not the same as
+        // no focus, and nor is a case that calls `diff`, whose form that drops values is held back
+        // too.
         let drawn: Vec<&'static str> = ids_beginning("")
             .into_iter()
             .filter(|id| !is_held_back(entry(id)))
@@ -4514,10 +4522,10 @@ mod tests {
     }
 
     #[test]
-    fn a_focus_on_a_pivot_draws_a_pivot_for_most_cases_and_the_group_as_its_start() {
+    fn a_focus_on_a_pivot_draws_a_pivot_for_most_cases_and_the_group_as_its_first_call() {
         let focus = Focus::parse("LazyFrame.pivot").unwrap().unwrap();
         assert_eq!(focus.names(), "LazyFrame.pivot");
-        // The owner and a dot name the steps that hold no chain, as they did.
+        // The owner and a dot name the steps that hold no expression, as they did.
         let all = Focus::parse("LazyFrame.").unwrap().unwrap();
         assert_eq!(all.names().split(", ").collect::<Vec<_>>(), steps());
         let (mut cases, mut pivots, mut from_the_group) = (0, 0, 0);
@@ -4565,8 +4573,8 @@ mod tests {
         );
     }
 
-    /// Whether the document of `case` holds a `shift` by a whole number below
-    /// zero, which is written as a literal of the number.
+    /// Whether the document of `case` holds a `shift` by an integer below zero, which is written as
+    /// a literal of the number.
     fn shifts_back(case: &Case) -> bool {
         let written = case.document.write();
         written.contains("\"Expr.shift\"") && written.contains("\"integer\":-")
@@ -4600,11 +4608,12 @@ mod tests {
     }
 
     #[test]
-    fn the_length_a_text_is_padded_to_is_a_literal_that_cannot_be_a_huge_number() {
-        // A date, a time or a timestamp that is a length converts to the number it counts, which
-        // for a timestamp is the microseconds since the epoch, and Polars builds a text of that many
-        // characters: a case that never ends and fills the memory, which is no table's business.
-        // The generator gives a length as a literal of the number 1, as it gives the shift of `shift`.
+    fn the_length_a_string_is_padded_to_is_a_literal_that_cannot_be_a_huge_number() {
+        // A date, a time or a timestamp that is a length casts to the number it counts, which for a
+        // timestamp is the microseconds since the Unix epoch, and Polars builds a string of that
+        // many characters: a case that never ends and fills the memory, which is no table's
+        // business. The generator gives a length as a literal of the number 1, as it gives the
+        // shift of `shift`.
         let mut found = 0;
         for offset in 0..8000_u64 {
             let Some(case) = generate(&entropy(offset), None) else {
@@ -4626,7 +4635,7 @@ mod tests {
     }
 
     /// Whether every share a quantile is given in the JSON `value` is a literal alone of a numeric
-    /// dtype, or of none, which is a number typed in.
+    /// dtype, or of no dtype, which is a numeric literal without an explicit dtype.
     fn shares_are_numbers(value: &serde_json::Value, found: &mut usize) -> bool {
         const NUMERIC: [&str; 13] = [
             "Int8", "Int16", "Int32", "Int64", "Int128", "UInt8", "UInt16", "UInt32", "UInt64",
@@ -4664,9 +4673,10 @@ mod tests {
 
     #[test]
     fn the_share_of_a_quantile_is_a_number_as_the_editor_offers_it() {
-        // Polars reads a text or a moment as the share it writes in a select and refuses it where a
-        // window or a pivot's aggregate evaluates the values of a group, so the generator gives the
-        // share the editor offers: a number, typed in or the number 1 of a numeric dtype.
+        // Polars reads a string or a `Datetime` as the share it writes in a select and refuses it
+        // where a window or a pivot's aggregate evaluates the values of a group, so the generator
+        // gives the share the editor offers: a number, a numeric literal without an explicit dtype
+        // or the number 1 of a numeric dtype.
         let mut found = 0;
         for offset in 0..8000_u64 {
             let Some(case) = generate(&entropy(offset), None) else {
@@ -4815,8 +4825,8 @@ mod tests {
             .collect()
     }
 
-    /// The name and the kind of each field a header says of a struct column: the kind is the name of
-    /// a dtype, or the fields of a struct that the field is.
+    /// The name and the dtype of each field a header says of a struct column: the dtype is the name
+    /// of a dtype, or the fields of a struct that the field is.
     fn fields_in(
         header: &serde_json::Value,
         key: &str,
@@ -4875,7 +4885,7 @@ mod tests {
     struct Collections {
         /// An allowed row of the call, whose receiver and argument are neither a list nor an array,
         /// gives a list or an array; for `str.find_many` and `str.extract_many`, whose rows
-        /// are of text and a list of patterns, the argument may be that list.
+        /// are of strings and a list of patterns, the argument may be that list.
         makes: bool,
         /// An allowed row of the call takes a list or an array as its receiver and gives what is
         /// neither.
@@ -4921,8 +4931,9 @@ mod tests {
         COLLECTIONS.get(id).copied().unwrap_or_default()
     }
 
-    /// Whether a chain of calls, given by the ids of their entries, gives a list or an array that no
-    /// column says: a call makes one of what is neither, and each call after it keeps it.
+    /// Whether the calls of an expression, given by the ids of their entries, give a list or an
+    /// array that no column says: a call makes one of what is neither, and each call after it keeps
+    /// it.
     fn makes_a_collection(calls: &[&str]) -> bool {
         calls.iter().enumerate().any(|(at, call)| {
             collections_of(call).makes
@@ -4933,7 +4944,7 @@ mod tests {
     }
 
     #[test]
-    fn a_chain_makes_a_collection_where_a_call_gives_one_of_what_is_none_and_each_later_call_keeps_it()
+    fn an_expression_makes_a_collection_where_a_call_gives_one_of_what_is_none_and_each_later_call_keeps_it()
      {
         // `col(text).str.split(by)`, whose rows are keyed by the parameter `by`.
         assert!(makes_a_collection(&["Expr.str.split"]));
@@ -5010,11 +5021,11 @@ mod tests {
                 let imploded = then
                     .last()
                     .is_some_and(|link| link["entry"] == "Expr.implode");
-                // A list or an array column, or one that a chain of the methods that keep a
-                // collection's shape reads from it, as `arccos` over an array: the generator
-                // tracks the class through the chain and implodes what it does not know to nest.
-                // The list or array may come by an operand of the chain, as `mod` of a flag column
-                // by an array column does, so every column the chain reads counts.
+                // A list or an array column, or one that an expression of the methods that keep a
+                // collection's shape reads from it, as `arccos` over an array: the generator tracks
+                // the class through the expression and implodes what it does not know to nest. The
+                // list or array may come by an operand of the expression, as `mod` of a Boolean
+                // column by an array column does, so every column the expression reads counts.
                 let mut named = Vec::new();
                 columns_read(&arguments["other"], &mut named);
                 // Or a literal given the dtype of a list or an array, which is one such value.
@@ -5026,12 +5037,12 @@ mod tests {
                 // Or the element of a body or of a pivot's aggregate, alone: it stands for the values of
                 // a group or of a list and names no column whose class the header could say.
                 let element = start["entry"] == "polars.element" && then.is_empty();
-                // Or a chain that makes a list or an array of what is neither at some call, which the
-                // generator tracks as the class it gives and no column of the header says: an
-                // allowed row of the tables gives a list or an array for the call on a receiver and
-                // an argument that are none. Each call after it keeps the collection: the tables
-                // hold no allowed row of it that takes a list or an array and gives something else,
-                // as `len` and `list.contains` do.
+                // Or an expression that makes a list or an array of what is neither at some call,
+                // which the generator tracks as the class it gives and no column of the header
+                // says: an allowed row of the tables gives a list or an array for the call on a
+                // receiver and an argument that are neither. Each call after it keeps the
+                // collection: the tables hold no allowed row of it that takes a list or an array
+                // and gives something else, as `len` and `list.contains` do.
                 let calls = then
                     .iter()
                     .filter_map(|link| link["entry"].as_str())
@@ -5074,7 +5085,7 @@ mod tests {
         }
     }
 
-    /// The texts of the list a call is given for `parameter`, whatever the kind of each.
+    /// The strings of the list a call is given for `parameter`, whatever the value type of each.
     fn listed(arguments: &serde_json::Value, parameter: &str) -> Option<Vec<String>> {
         let items = arguments.get(parameter)?["many"].as_array()?;
         Some(
@@ -5392,8 +5403,8 @@ mod tests {
 
     #[test]
     fn a_filter_is_drawn_with_several_predicates_where_polars_judges_them_beside_one_another() {
-        // Polars refuses an expression that expands to none or to several as the one predicate of
-        // a filter, and takes it beside others, so a campaign needs both kinds of filter.
+        // Polars refuses an expression that expands to no column or to several as the one predicate
+        // of a filter, and takes it beside others, so a campaign needs both forms of filter.
         let mut alone = 0;
         let mut several = 0;
         for offset in 0..3000 {

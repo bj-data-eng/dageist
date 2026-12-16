@@ -79,8 +79,8 @@ pub fn expression_parameters(name: &'static str) -> Choices<Param> {
 
 /// The parameters of a method of an expression that the walk reads a literal of by the role it
 /// stands in, which is every expression parameter whose role is not plain: what a number is added
-/// to, divided by, raised to, a logarithm is taken to, a bound it is cut to, a share, a count or a
-/// length, a value that fills, the values a replacement lists; and the other expression
+/// to, divided by, raised to, a logarithm is taken to, a bound it is clipped to, a share, a count
+/// or a length, a value that fills, the values a replacement lists; and the other expression
 /// parameters of the same methods, which meet the literal beside them, as the new values and the
 /// default of a strict replacement do. The rest are left out, each with why.
 #[must_use]
@@ -130,9 +130,9 @@ pub fn takes_only_nested(entry: &Entry) -> bool {
             .all(|dtypes| matches!(dtypes, Dtypes::List | Dtypes::Array))
 }
 
-/// The kind of a class a quick run keeps one of: [`kind_of_class`], with each class of moment a
-/// kind of its own, since a date, a time of day, a moment, a moment in a time zone and a length of
-/// time are not one family to Polars.
+/// The dtype group of a class a quick run keeps one of: [`kind_of_class`], with each temporal class
+/// a group of its own, since a `Date`, a `Time`, a naive `Datetime`, a time-zone-aware `Datetime`
+/// and a `Duration` are not one family to Polars.
 #[must_use]
 pub fn kind_of_run(class: Representative) -> &'static str {
     use Representative as R;
@@ -146,8 +146,8 @@ pub fn kind_of_run(class: Representative) -> &'static str {
     }
 }
 
-/// The kind of a class: signed and unsigned whole numbers, floats, flags, text, moments and the
-/// rest, a date, a time of day and a length of time among the moments.
+/// The dtype group of a class: signed and unsigned integers, floats, Booleans, strings, temporal
+/// dtypes and the rest, `Date`, `Time` and `Duration` among the temporal dtypes.
 #[must_use]
 pub fn kind_of_class(class: Representative) -> &'static str {
     use Representative as R;
@@ -165,9 +165,9 @@ pub fn kind_of_class(class: Representative) -> &'static str {
 }
 
 /// What a method's needed parameter is given where a grid does not vary it, so that the one a grid
-/// varies is the only one that differs from cell to cell: for an expression, a literal of the kind
+/// varies is the only one that differs from cell to cell: for an expression, a literal of the dtype
 /// of the column it follows; for a typed value, one of its type; the first word of a choice; a
-/// flag set; the column's own dtype. A list is a list of one.
+/// Boolean set to `true`; the column's own dtype. A list is a list of one.
 ///
 /// # Errors
 ///
@@ -175,7 +175,7 @@ pub fn kind_of_class(class: Representative) -> &'static str {
 pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, String> {
     let one = match param.kind() {
         Kind::Expression(_) => {
-            // The place a text is cut from is a whole number whatever the column is.
+            // A count, or the offset a string is sliced from, is an integer whatever the column is.
             if param.role().is_a_count() || param.name() == "offset" {
                 Written::Integer(0).expression(None)
             } else if param.role() == Role::Share {
@@ -216,9 +216,9 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
     })
 }
 
-/// Whether `param` of `entry` is a list of texts that a method of text matches many of at once: the
+/// Whether `param` of `entry` is a list of strings that a `str` method matches many of at once: the
 /// patterns, and what `replace_many` replaces them by, which are one list for the whole column and
-/// no text of one.
+/// not a string for each row.
 fn takes_a_list_of_texts(entry: &Entry, param: &Parameter) -> bool {
     matches!(
         (entry.id().as_str(), param.name()),
@@ -263,7 +263,7 @@ pub fn filler_of(
 }
 
 /// The arguments of `param`'s method where the parameter is given `varied`: each other expression
-/// parameter of the method is given a literal of the kind of the column, and each other needed
+/// parameter of the method is given a literal of the dtype of the column, and each other needed
 /// parameter what [`filler`] gives it.
 ///
 /// # Errors
@@ -312,15 +312,15 @@ pub fn arguments(param: &Param, varied: &Value, column: &Column) -> Result<Value
 ///
 /// # Errors
 ///
-/// When a needed parameter is of a kind no grid gives a value of, and for a text padded to a length
-/// of 2^24 characters or more, which Polars does not end making within a cell's deadline.
+/// When a needed parameter is of a kind no grid gives a value of, and for a string padded to a
+/// length of 2^24 characters or more, which Polars does not end making within a cell's deadline.
 pub fn method_given(
     param: &Param,
     literal: &Literal,
     column: &Column,
     literal_first: bool,
 ) -> Result<Value, String> {
-    // A text padded to millions of characters for each row takes Polars longer than a cell may.
+    // A string padded to millions of characters for each row takes Polars longer than a cell may.
     if param.role() == Role::Length
         && param.entry.family() == dageist_catalog::Family::Text
         && literal.written().is_at_least(f64::from(1_u32 << 24))
@@ -346,8 +346,8 @@ pub fn method_given(
     })
 }
 
-/// A literal of the kind of the values of `column`: a flag for flags, a text of a number for
-/// text, a number with a fraction for floats, and a whole number for the rest.
+/// A literal of the dtype of the values of `column`: a Boolean for Booleans, a string of a number
+/// for strings, a float for floats, and an integer for the rest.
 #[must_use]
 pub fn companion(column: Option<&Column>) -> Written {
     use polars::prelude::DataType;
@@ -359,9 +359,9 @@ pub fn companion(column: Option<&Column>) -> Written {
     }
 }
 
-/// A literal of the kind of what a list or an array holds, which a method of the `list` and `arr`
-/// namespaces is met by: the text a list of text is joined with, the flag a list of flags is asked
-/// for.
+/// A literal of the inner dtype of a list or an array, which a method of the `list` and `arr`
+/// namespaces is met by: the string a list of strings is joined with, the Boolean a list of
+/// Booleans is asked for.
 #[must_use]
 pub fn companion_of_element(column: Option<&Column>) -> Written {
     use polars::prelude::DataType;
@@ -485,9 +485,9 @@ pub fn effect(entry: &'static Entry, class: Representative) -> Effect {
     }
 }
 
-/// The methods of an expression, which a chain may follow a value with, each with what the tables
-/// say it does after `class`, as an axis named `name`. A method that needs a parameter of a kind
-/// [`filler`] gives no value of is left out.
+/// The methods of an expression, which an expression may follow a value with, each with what the
+/// tables say it does after `class`, as an axis named `name`. A method that needs a parameter of a
+/// kind [`filler`] gives no value of is left out.
 #[must_use]
 pub fn calls_on(name: &'static str, class: Representative) -> Choices<(&'static Entry, Effect)> {
     entries(name, Applies::Expression)
@@ -534,24 +534,24 @@ pub fn calls_that(
         .map(|(entry, _)| entry)
 }
 
-/// What the tables say a call given nothing does with a number of each of a few classes, as a
-/// grid of an open number crosses the calls by it.
+/// What the tables say a call given no arguments does with a number of each of a few classes, as a
+/// grid of a numeric literal without an explicit dtype crosses the calls by it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Does {
-    /// It gives back the class it follows, for each of them, and as many values: a call Polars may
-    /// leave an open number open through.
+    /// It gives back the class it follows, for each of them, and as many values: a call through
+    /// which Polars may keep a numeric literal without an explicit dtype.
     Keeps,
     /// It gives back the class it follows, for each of them, and one value of the many.
     Aggregates,
-    /// It gives back the class it follows for some of them and another number for the rest, and as
-    /// many values, as a logarithm turns whole numbers into numbers with a fraction.
+    /// It gives back the class it follows for some of them and another numeric dtype for the rest,
+    /// and as many values, as a logarithm turns integers into floats.
     KeepsSome,
-    /// It gives another number for each of them.
+    /// It gives another numeric dtype for each of them.
     Changes,
 }
 
-/// Whether `class` is a signed whole number or a float, which a call that keeps the class it
-/// follows can follow in turn.
+/// Whether `class` is a signed integer or a float, which a call that keeps the class it follows can
+/// follow in turn.
 const fn is_a_signed_number(class: Representative) -> bool {
     matches!(
         class,
@@ -566,8 +566,9 @@ const fn is_a_signed_number(class: Representative) -> bool {
     )
 }
 
-/// What the tables say `entry`, given nothing, does after each of `classes` in a select, or why it
-/// is none of the four: a class refuses it, or it gives what is no signed number.
+/// What the tables say `entry`, given no arguments, does after each of `classes` in a select, or
+/// why it is none of the four: a class refuses it, or it gives a dtype that is not a signed numeric
+/// dtype.
 ///
 /// # Errors
 ///
@@ -615,8 +616,8 @@ pub fn does(entry: &'static Entry, classes: &[Representative]) -> Result<Does, S
     }
 }
 
-/// The methods of an expression that need nothing and that [`does`] says do `wanted` after each of
-/// `classes`, as an axis named `name`, with every other method left out and why.
+/// The methods of an expression that need no arguments and that [`does`] says do `wanted` after
+/// each of `classes`, as an axis named `name`, with every other method left out and why.
 #[must_use]
 pub fn calls_that_do(
     name: &'static str,
@@ -673,10 +674,9 @@ pub fn not_aggregating(name: &'static str, class: Representative) -> Choices<&'s
         .map(|(entry, _)| entry)
 }
 
-/// The values a parameter is given where a grid crosses its options: a flag set each way, every
-/// word of a choice, whole numbers and numbers with a fraction at every edge, of which a quick run
-/// keeps one in four, and a name that is new and one a column of the world has. A parameter of
-/// another kind has none.
+/// The values a parameter is given where a grid crosses its options: a Boolean set each way, every
+/// word of a choice, integers and floats at every edge, of which a quick run keeps one in four, and
+/// a name that is new and one a column of the world has. A parameter of another kind has none.
 #[must_use]
 fn option_values(parameter: &Parameter) -> Vec<(String, Value, Option<usize>)> {
     let edges = |values: Choices<Written>, write: fn(&Written) -> Value| {
@@ -763,8 +763,8 @@ pub fn settings(entry: &'static Entry, column: Option<&Column>) -> Result<Vec<Se
 }
 
 /// The class a method is first said to accept, which a grid gives it a receiver of: the class that
-/// stands for the first group of dtypes [`Entry::accepts`] lists, a 64-bit whole number for any
-/// number or any dtype.
+/// stands for the first group of dtypes [`Entry::accepts`] lists, an `Int64` for any numeric dtype
+/// or any dtype.
 #[must_use]
 pub fn accepted_class(entry: &Entry) -> Representative {
     use dageist_catalog::Dtypes;

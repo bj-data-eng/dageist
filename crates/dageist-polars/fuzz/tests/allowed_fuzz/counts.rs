@@ -1,16 +1,16 @@
 //! A count that the table's rows, or one value, equal by chance.
 //!
-//! The tables refuse a count of values that the data or the arguments decide where the table's
-//! rows or one value are needed, and a call that meets such a count beside values it does not
-//! match. That is by design: a count is no number of rows the editor can know, and a chain that
+//! The tables refuse a count of values that the data or the arguments decide where the table's rows
+//! or one value are needed, and a call that meets such a count beside values it does not match.
+//! That is by design: a count is no number of rows the editor can know, and an expression that
 //! reads it so is refused though Polars allows it where the count happens to be the rows, as
 //! `head(10)` of three rows is, or one value, as the first values that follow two differences of
 //! three rows are. The sample's three rows make that happen often.
 //!
 //! What shows that the count is why Polars allows the case is the case run again with the count
-//! made another, and nothing else changed: Polars then refuses it for lengths that do not meet.
-//! The count is made another by the rows the tables hold, in three ways, and by the number that the
-//! case types in where one decides the count:
+//! made another, and nothing else changed: Polars then refuses it for lengths that do not meet. The
+//! count is made another by the rows the tables hold, in three ways, and by the numeric literal
+//! that the case gives where one decides the count:
 //!
 //! - twelve rows, which are the sample's three four times over: the first values that a number
 //!   takes, and the values of a table that are unchanged, are then neither the rows nor one value;
@@ -23,10 +23,10 @@
 //!   `repeat` made 2 values, which is neither one value, which Polars broadcasts, nor the three
 //!   rows.
 //!
-//! Every control changes every count the case holds, so it is asked of one count only: of the
-//! item of the step that holds the refused place, and of nothing where that holds a count in more
-//! than one place (a count in a chain and one in an expression a call of it is given), or none.
-//! Another count's refusal for lengths says nothing of the refused one's.
+//! Every control changes every count the case holds, so it is asked of one count only: of the item
+//! of the step that holds the refused location, and of nothing where that holds a count in more
+//! than one location (a count in an expression and one in an expression a call of it is given), or
+//! none. Another count's refusal for lengths says nothing of the refused one's.
 //!
 //! A refusal that stays when the count differs is not this: a sort key that Polars drops for
 //! being one value, and a part it folds, are allowed with any rows, which the probes ask about
@@ -49,8 +49,8 @@ use super::probe::{counts_alone, is_a_count_that_may_not_end, is_a_refusal_of_le
 pub const STRICTER_BY_DESIGN: &str = "stricter by design where a count is the rows by chance";
 
 /// The rules that refuse values that meet in other counts than they take, where Polars allows the
-/// case if the counts are by chance the ones it takes. The key of a rolling window of a length of
-/// time is one: a key of one value beside the values of a group that holds one row.
+/// case if the counts are by chance the ones it takes. The key of a rolling window given a duration
+/// is one: a key of one value beside the values of a group that holds one row.
 const COUNT_RULES: [&str; 3] = [
     "values-meet-in-count",
     "window-input-is-not-counted",
@@ -89,8 +89,8 @@ fn is_a_count_refusal(refused: &Refused) -> bool {
     }
 }
 
-/// The whole number that a count is made by, in the kind the parameter takes: a typed number, or
-/// an expression that is a literal of it.
+/// The integer that a count is made by, in the value type the parameter takes: a numeric literal,
+/// or an expression that is a literal of it.
 fn a_whole_number(call: &Call, name: &str, whole: i64) -> Option<Value> {
     let given: Vec<(&str, Value)> = call
         .arguments()
@@ -119,8 +119,8 @@ fn a_whole_number(call: &Call, name: &str, whole: i64) -> Option<Value> {
         })
 }
 
-/// The call of a method that gives the first, the last or every nth values, or the values from a
-/// place, with the number that decides the count made one that is neither one value nor three
+/// The call of a method that gives the first, the last or every nth values, or the values from an
+/// offset, with the number that decides the count made one that is neither one value nor three
 /// rows: 2 values, from the first row.
 fn with_another_count(call: &Call) -> Option<Call> {
     let entry = dageist_catalog::entry(call.entry_id())?;
@@ -128,8 +128,9 @@ fn with_another_count(call: &Call) -> Option<Call> {
         Counting::AtMost(name) => vec![(name, 2)],
         Counting::EveryNth => vec![("n", 2), ("offset", 0)],
         Counting::FromAPlace => vec![("offset", 0), ("length", 2)],
-        // A value repeated the number of times it is told to, and the ones or zeros made that many times: the other ranges are made by bounds
-        // and a step, which a typed number alone does not make another.
+        // A value repeated the number of times it is told to, and the ones or zeros made that many
+        // times: the other ranges are made by bounds and a step, which a numeric literal alone does
+        // not make another.
         Counting::TheArguments
             if matches!(
                 entry.id().as_str(),
@@ -138,7 +139,7 @@ fn with_another_count(call: &Call) -> Option<Call> {
         {
             vec![("n", 2)]
         }
-        // A sample of the number of values it is told to, or of one where it is told none.
+        // A sample of the number of values it is told to, or of one where it is given no number.
         Counting::Sampled if call.argument("fraction").is_none() => vec![("n", 2)],
         _ => return None,
     };
@@ -154,7 +155,7 @@ fn with_another_count(call: &Call) -> Option<Call> {
     checked_call(entry, given).ok()
 }
 
-/// The case with the number of every first, last, nth or placed count made 2.
+/// The case with the number of every first, last, nth or offset count made 2.
 fn case_with_other_counts(case: &Case) -> Option<Case> {
     changed(case_changed(case, &with_another_count), case)
 }
@@ -235,10 +236,10 @@ pub fn expressions_of(value: &Value) -> Vec<&Expression> {
     }
 }
 
-/// How many places an expression holds a count in: the chain it is, where any call of it, of its
-/// start and its links, counts, since what follows a count is made of it and the chain gives one
-/// count, and each expression a call of it is given, for that is a count of its own, meeting the
-/// chain's.
+/// How many locations an expression holds a count in: the expression it is, where any call of it,
+/// of its first call and its methods, counts, since what follows a count is made of it and the
+/// expression gives one count, and each expression a call of it is given, for that is a count of
+/// its own, meeting the expression's.
 fn counting_places_in(expression: &Expression) -> usize {
     let calls: Vec<&Call> = match expression.start() {
         Start::Call(start) => std::iter::once(start).chain(expression.links()).collect(),
@@ -253,7 +254,7 @@ fn counting_places_in(expression: &Expression) -> usize {
             .sum::<usize>()
 }
 
-/// How many places the step of the case holds a count in, in all the expressions it is given.
+/// How many locations the step of the case holds a count in, in all the expressions it is given.
 fn counting_places(case: &Case) -> usize {
     case.document.steps()[0]
         .call()
@@ -264,7 +265,7 @@ fn counting_places(case: &Case) -> usize {
         .sum()
 }
 
-/// The case with the step holding only the item of its list that holds the refused place, where
+/// The case with the step holding only the item of its list that holds the refused location, where
 /// the step takes a list of expressions that stand alone: the other items are other expressions,
 /// and the counts they hold are not the refused one's. A join's keys are paired, so they stay.
 pub fn only_the_item(case: &Case, refused: &Refused) -> Option<Case> {
@@ -301,7 +302,7 @@ pub fn only_the_item(case: &Case, refused: &Refused) -> Option<Case> {
     })
 }
 
-/// Whether the case holds a count in one place, Polars allows it on the sample's rows, and the
+/// Whether the case holds a count in one location, Polars allows it on the sample's rows, and the
 /// tables refuse it for a count: the case a control may ask of the count that was refused.
 fn is_asked_of_one_count(case: &Case) -> bool {
     counting_places(case) == 1
@@ -363,16 +364,16 @@ pub fn is_a_count_no_rows_change(
         && case_with_other_counts(&item).is_none_or(|other| unchanged(&other, Rows::Sample))
 }
 
-/// Whether the tables' refusal of a count that Polars allows is by design, shown by Polars
-/// refusing the case for lengths where the count is no longer the rows or one value by chance:
-/// on more rows, on rows that tie, or with the number that decides each count typed in made 2.
-/// A control changes every count the case holds, so it is asked of the item of the step that holds
-/// the refused place, and of nothing where that holds a count in more than one place, or none,
-/// or Polars refuses it on the sample's rows, or the tables do not refuse it for a count: another
-/// count's refusal for lengths is no sign of the refused one's. Where Polars drops the part in the
-/// case, as a sort key of one value, it is the part alone, allowed on the sample's rows and holding
-/// one count, that is asked the same. `None` where the tables' refusal is not of a count, or
-/// Polars allows the case then too, panics on it, or refuses it for another reason than lengths.
+/// Whether the tables' refusal of a count that Polars allows is by design, shown by Polars refusing
+/// the case for lengths where the count is no longer the rows or one value by chance: on more rows,
+/// on rows that tie, or with the numeric literal that decides each count made 2. A control changes
+/// every count the case holds, so it is asked of the item of the step that holds the refused
+/// location, and of nothing where that holds a count in more than one location, or none, or Polars
+/// refuses it on the sample's rows, or the tables do not refuse it for a count: another count's
+/// refusal for lengths is no sign of the refused one's. Where Polars drops the part in the case, as
+/// a sort key of one value, it is the part alone, allowed on the sample's rows and holding one
+/// count, that is asked the same. `None` where the tables' refusal is not of a count, or Polars
+/// allows the case then too, panics on it, or refuses it for another reason than lengths.
 pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
     if !is_a_count_refusal(refused) {
         return None;
@@ -393,10 +394,10 @@ pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
 }
 
 /// Whether the tables' refusal of a count that Polars allows is in an item that holds a count in
-/// more than one place, where Polars refuses the item for lengths once its counts are made another:
-/// a count is then the rows by chance, and no control tells which. `false` where the tables'
-/// refusal is not of a count, the item holds a count in one place, or Polars refuses it on the
-/// sample's rows or does not on any control.
+/// more than one location, where Polars refuses the item for lengths once its counts are made
+/// another: a count is then the rows by chance, and no control tells which. `false` where the
+/// tables' refusal is not of a count, the item holds a count in one location, or Polars refuses it
+/// on the sample's rows or does not on any control.
 pub fn is_a_count_among_counts(case: &Case, refused: &Refused) -> bool {
     if !is_a_count_refusal(refused) {
         return false;
@@ -449,7 +450,7 @@ mod tests {
     }
 
     #[test]
-    fn counts_in_more_than_one_place_of_an_item_are_not_told_apart_by_a_control() {
+    fn counts_in_more_than_one_location_of_an_item_are_not_told_apart_by_a_control() {
         // Each control makes every count of the item another, so what is shown is that a count is
         // the rows by chance, and not the refused one.
         for name in [
@@ -461,7 +462,7 @@ mod tests {
             assert_eq!(settle(&case, &refused), None, "{name}");
             assert!(is_a_count_among_counts(&case, &refused), "{name}");
         }
-        // A count in one place is settled by a control, and is no count among counts.
+        // A count in one location is settled by a control, and is no count among counts.
         let case = kept("by-design-a-count-of-one-by-chance-as-a-sort-key.case");
         let refused = refusal(&case);
         assert!(settle(&case, &refused).is_some());
@@ -490,12 +491,12 @@ mod tests {
     }
 
     #[test]
-    fn a_count_that_the_data_or_a_typed_number_make_one_value_is_refused_for_lengths_once_it_is_not()
+    fn a_count_that_the_data_or_a_literal_number_make_one_value_is_refused_for_lengths_once_it_is_not()
      {
         // The values that occur most are one on the sample's rows, as are the first value that a
-        // typed 1 takes and the every first value, which is every row; made two by rows that tie
-        // or by the number, Polars refuses them for lengths. And a count that is one by chance in
-        // a part that Polars drops as a sort key is one the part alone shows.
+        // literal 1 takes and the every first value, which is every row; made two by rows that tie
+        // or by the number, Polars refuses them for lengths. And a count that is one by chance in a
+        // part that Polars drops as a sort key is one the part alone shows.
         for name in [
             "by-design-the-values-that-occur-most-are-one-by-chance.case",
             "by-design-a-count-typed-as-one-as-a-sort-key.case",
@@ -542,7 +543,7 @@ mod tests {
         assert_eq!(case_with_other_counts(&by_a_fraction), None);
     }
 
-    /// `with_columns(a.arg_sort().mode())`: the places that sort a column are all different, so
+    /// `with_columns(a.arg_sort().mode())`: the indices that sort a column are all different, so
     /// the values that occur most are as many as the rows whatever the rows are.
     const THE_MODE_OF_PLACES: &str = r#"{"a":"Date","b":"Date","revision":1}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.arg_sort","arguments":{}},{"entry":"Expr.mode","arguments":{}}]}}]}}}}]}"#;
@@ -558,7 +559,7 @@ mod tests {
     #[test]
     fn each_count_is_made_another_by_the_control_that_shows_it() {
         // The values that occur most are one on the sample and two on rows that tie; the numbers
-        // that a typed 1 decides are made 2; the first values that a default takes, and a count
+        // that a literal 1 decides are made 2; the first values that a default takes, and a count
         // that is the rows by chance, are no longer the rows on twelve.
         for (name, control) in [
             (
@@ -637,8 +638,8 @@ mod tests {
 
     #[test]
     fn a_second_count_in_another_item_settles_no_refusal_of_the_first() {
-        // The twelve rows refuse `b.head(3)` for lengths, which says nothing of the places that
-        // sort a column: the item that holds the refused place is asked alone, and it is allowed
+        // The twelve rows refuse `b.head(3)` for lengths, which says nothing of the indices that
+        // sort a column: the item that holds the refused location is asked alone, and it is allowed
         // on every rows, so the refusal stays a finding.
         let case = decoded(A_STRUCTURAL_COUNT_BESIDE_A_COUNT_BY_CHANCE);
         let refused = refusal(&case);

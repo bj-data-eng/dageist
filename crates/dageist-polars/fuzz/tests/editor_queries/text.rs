@@ -1,5 +1,5 @@
-//! What the tables and the offers say of the methods of text, against what Polars does when its
-//! own API is called straight, which is the oracle of each test.
+//! What the tables and the offers say of the methods of the `str` namespace, against what Polars
+//! does when its own API is called straight, which is the oracle of each test.
 
 use super::local::{fit, offer};
 
@@ -35,7 +35,7 @@ fn result_of(verdict: &Verdict) -> Option<String> {
 }
 
 #[test]
-fn a_method_of_text_is_offered_after_text_and_refused_after_what_is_not() {
+fn a_str_method_is_offered_after_a_string_and_refused_after_what_is_not() {
     for id in [
         "Expr.str.to_lowercase",
         "Expr.str.to_uppercase",
@@ -83,7 +83,7 @@ fn a_method_of_text_is_offered_after_text_and_refused_after_what_is_not() {
 }
 
 #[test]
-fn a_length_is_an_unsigned_whole_number_and_a_test_is_a_boolean() {
+fn a_length_is_an_unsigned_integer_and_a_test_is_a_boolean() {
     let place = select_after(Representative::String);
     for id in ["Expr.str.len_chars", "Expr.str.len_bytes"] {
         let verdict = offer(entry(id), &place, &Chosen::default());
@@ -103,7 +103,8 @@ fn a_length_is_an_unsigned_whole_number_and_a_test_is_a_boolean() {
         &Chosen::default().with_arguments(&[("prefix", Representative::String)]),
     );
     assert_eq!(result_of(&starts).as_deref(), Some("Boolean"), "{starts:?}");
-    // Where a test is wanted, a start or an end may be one: a filter takes a Boolean.
+    // Where a test is wanted, `str.starts_with` or `str.ends_with` may be one: a filter takes a
+    // Boolean.
     let in_a_filter = offer(
         entry("Expr.str.ends_with"),
         &at(
@@ -123,9 +124,9 @@ fn a_length_is_an_unsigned_whole_number_and_a_test_is_a_boolean() {
 }
 
 #[test]
-fn what_is_trimmed_or_tested_for_must_be_text_or_something_polars_casts_to_it() {
+fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one() {
     let place = select_after(Representative::String);
-    // Trimming and splitting take text, or a null that is no characters.
+    // Trimming and splitting take a string, or a null that is no characters.
     for (id, parameter) in [
         ("Expr.str.strip_chars", "characters"),
         ("Expr.str.strip_prefix", "prefix"),
@@ -153,8 +154,8 @@ fn what_is_trimmed_or_tested_for_must_be_text_or_something_polars_casts_to_it() 
         ),
         Seen::Refused(Stage::Rows)
     );
-    // A test for a start or an end is the exception: Polars casts what it is given to text, and
-    // refuses only a dtype it cannot cast.
+    // A test for a prefix or a suffix is the exception: Polars casts what it is given to a string,
+    // and refuses only a dtype it cannot cast.
     for argument in [
         Representative::Int64,
         Representative::Date,
@@ -184,7 +185,7 @@ fn what_is_trimmed_or_tested_for_must_be_text_or_something_polars_casts_to_it() 
 }
 
 #[test]
-fn a_count_of_characters_is_cast_to_a_whole_number_so_a_float_is_taken_and_text_is_not() {
+fn a_count_of_characters_is_cast_to_an_integer_so_a_float_is_taken_and_a_string_is_not() {
     let place = select_after(Representative::String);
     for (id, parameter) in [
         ("Expr.str.head", "n"),
@@ -199,7 +200,7 @@ fn a_count_of_characters_is_cast_to_a_whole_number_so_a_float_is_taken_and_text_
             (Representative::UInt8, true),
             (Representative::Float64, true),
             (Representative::Boolean, true),
-            // Polars reads the offset of a slice from text, where it converts the other counts.
+            // Polars reads the offset of a slice from a string, where it casts the other counts.
             (Representative::String, id == "Expr.str.slice"),
             (Representative::List(Inner::Int64), false),
         ] {
@@ -223,8 +224,8 @@ fn a_count_of_characters_is_cast_to_a_whole_number_so_a_float_is_taken_and_text_
         ),
         Seen::Ran(_)
     ));
-    // Polars, called straight, takes a column of floats as the number of characters and refuses
-    // one of text, whose rows are not numbers.
+    // Polars, called straight, takes a column of floats as the number of characters and refuses one
+    // of strings, whose rows are not numbers.
     assert!(matches!(
         selected(
             Representative::String,
@@ -244,7 +245,7 @@ fn a_count_of_characters_is_cast_to_a_whole_number_so_a_float_is_taken_and_text_
 }
 
 #[test]
-fn a_join_casts_what_it_joins_to_text_and_refuses_what_cannot_be_cast() {
+fn a_join_casts_what_it_joins_to_a_string_and_refuses_what_cannot_be_cast() {
     for (receiver, allowed) in [
         (Representative::Int64, true),
         (Representative::Float64, true),
@@ -275,7 +276,7 @@ fn a_join_casts_what_it_joins_to_text_and_refuses_what_cannot_be_cast() {
 }
 
 /// Whether Polars accepts a join on `left` and `right` as the keys of tables whose column `a`, and
-/// `ra`, are text, when it works out the schema and runs the rows.
+/// `ra`, are strings, at schema resolution and at execution.
 fn joins_on(left: polars::prelude::Expr, right: polars::prelude::Expr) -> bool {
     use super::sample::Frames;
     let frames = Frames::new(
@@ -299,8 +300,9 @@ fn joins_on(left: polars::prelude::Expr, right: polars::prelude::Expr) -> bool {
 }
 
 #[test]
-fn a_split_may_stand_in_a_join_key_as_polars_joins_on_a_list_of_text() {
-    // Polars joins on lists, so a split of text is a key whose other side is a list of text too.
+fn a_split_may_stand_in_a_join_key_as_polars_joins_on_a_list_of_strings() {
+    // Polars joins on lists, so a split of a string is a key whose other side is a list of strings
+    // too.
     let split = || col("a").str().split(lit(","));
     let other_split = || col("ra").str().split(lit(","));
     assert!(joins_on(split(), other_split()));
@@ -312,14 +314,15 @@ fn a_split_may_stand_in_a_join_key_as_polars_joins_on_a_list_of_text() {
         );
         assert!(verdict.is_allowed(), "{outer:?}: {verdict:?}");
     }
-    // A cast of text to a whole number is no way to meet it: the key that the other table has is
-    // a list of the same text, and the list is not cast. The other key is a column of whole
-    // numbers, for Python Polars 2.2.0's streaming engine does not evaluate a key where the
-    // other side has no key that holds a value.
+    // A cast of a string to an integer is no way to meet it: the key that the other table has is a
+    // list of the same strings, and the list is not cast. The other key is an integer column, for
+    // Python Polars 2.2.0's streaming engine does not evaluate a key where the other side has no
+    // key that holds a value.
     assert!(!joins_on(split().cast(DataType::Int64), col("rk")));
 }
 
-/// What a literal given as the argument `parameter` of `id` after text gives, as the offers say.
+/// What a literal given as the argument `parameter` of `id` after a string gives, as the offers
+/// say.
 fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Option<String> {
     let place = OfferPlace::new(
         Context::step(Outer::Select),
@@ -336,10 +339,10 @@ fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Optio
 }
 
 #[test]
-fn a_negative_whole_number_typed_as_a_length_is_refused_by_polars_and_gives_no_dtype() {
-    // Polars converts a length to an unsigned whole number, and refuses one below zero when it
-    // works out the schema, where a count from the end, an offset and the head or the tail may be
-    // negative. The tables measured a column of the sample's rows, so they cannot say it.
+fn a_negative_integer_given_as_a_length_is_refused_by_polars_and_gives_no_dtype() {
+    // Polars casts a length to an unsigned integer, and refuses a negative one at schema
+    // resolution, where a count from the end, an offset and the head or the tail may be negative.
+    // The tables measured a column of the sample's rows, so they cannot say it.
     for (id, parameter, length) in [
         ("Expr.str.pad_start", "length", true),
         ("Expr.str.pad_end", "length", true),
@@ -405,7 +408,7 @@ fn what_a_method_of_a_pattern_gives_is_what_polars_gives_of_it() {
         Some("String"),
         "{replaced:?}"
     );
-    // Polars refuses each where it follows what is not text, at the stage the tables say.
+    // Polars refuses each where it follows what is not a string, at the stage the tables say.
     for (id, plan) in [
         ("Expr.str.contains", col("a").str().contains(lit("a"), true)),
         ("Expr.str.extract_all", col("a").str().extract_all(lit("a"))),
@@ -457,7 +460,7 @@ fn a_pattern_polars_cannot_compile_is_refused_by_a_rule_in_polars_words_and_befo
         );
         assert!(refusal.reason().contains("unclosed group"), "{refusal}");
     }
-    // It is refused where the value it follows is no text too: the pattern is no matter of it.
+    // It is refused where the value it follows is no string too: the pattern is no matter of it.
     let after_a_number = offer(
         entry("Expr.str.contains"),
         &select_after(Representative::Int64),

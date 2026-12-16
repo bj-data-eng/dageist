@@ -2,7 +2,7 @@
 //! a group holds several.
 //!
 //! Polars 2.1.0 evaluated `sort` of a value that is one for each group as it does the values of a
-//! group: it took the places of the group's rows from the one value each group had, and a debug
+//! group: it took the indices of the group's rows from the one value each group had, and a debug
 //! build stopped with a failed bounds check in `Column::take_slice_unchecked` where a release build
 //! took them unchecked. Polars 2.2.0 makes the sort of a single value of a group no change
 //! (pola-rs/polars#30327). These tests run the aggregates that tripped the check through
@@ -85,7 +85,8 @@ fn inputs() -> Inputs {
     inputs
 }
 
-/// The pivot of `values` whose aggregate starts from `element` and goes on with `links`.
+/// The pivot of `values` whose aggregate begins with `element` and goes on with the methods
+/// `links`.
 fn pivot(values: &str, links: Vec<Value>, maintain_order: bool) -> String {
     document(vec![step(
         "s",
@@ -208,7 +209,7 @@ fn a_sum_of_the_group_sorted_in_a_pivot_gives_the_sum_of_each_group() {
 #[test]
 fn every_aggregate_of_the_group_sorted_in_a_pivot_gives_one_value_for_each_group() {
     // The numbers `n` of the group `x` are 1, 2, 4 and 5, those of `y` are 3 and 6, and a group
-    // that holds no row gives no value, or the count of none.
+    // that holds no row gives no value, or a count of 0.
     let aggregates = [
         ("Expr.first", Cell::Whole(1), Cell::Whole(3), Cell::Missing),
         ("Expr.last", Cell::Whole(5), Cell::Whole(6), Cell::Missing),
@@ -235,7 +236,7 @@ fn every_aggregate_of_the_group_sorted_in_a_pivot_gives_one_value_for_each_group
 }
 
 #[test]
-fn the_largest_text_of_the_group_sorted_in_a_pivot_is_the_text_of_each_group() {
+fn the_largest_string_of_the_group_sorted_in_a_pivot_is_the_string_of_each_group() {
     let text = pivot("s", vec![link("Expr.max"), link("Expr.sort")], true);
     assert_eq!(
         ran(&text, &working("s")),

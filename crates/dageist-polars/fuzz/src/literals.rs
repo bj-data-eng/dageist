@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use crate::doc;
 
-/// A value a literal is written as, which is one kind of the document's: a whole number, a number
-/// with a fraction, a text, a flag or a null.
+/// A value a literal is written as, which is one value type of the document's: an integer, a float,
+/// a string, a Boolean or a null.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Written {
     Integer(i64),
@@ -33,8 +33,8 @@ impl Written {
         }
     }
 
-    /// The value for a label: `1.5`, `"-1"`, `true` or `null`, the kind kept apart by its
-    /// writing, so a whole float is `300.0`.
+    /// The value for a label: `1.5`, `"-1"`, `true` or `null`, the value type kept apart by its
+    /// writing, so an integral float is `300.0`.
     #[must_use]
     pub fn label(&self) -> String {
         match self {
@@ -46,7 +46,7 @@ impl Written {
         }
     }
 
-    /// Whether the value is a number, or a text of one, that is at least `limit`.
+    /// Whether the value is a number, or a string of one, that is at least `limit`.
     #[must_use]
     pub fn is_at_least(&self, limit: f64) -> bool {
         match self {
@@ -125,10 +125,10 @@ impl Literal {
     }
 }
 
-/// One value of `class` as the editor types a literal of it in: a whole number of the classes that
-/// are counted, a number with a fraction of the floats, each given the class's dtype, a text and a
-/// flag as they are written, and a null given the dtype Null. None for a nested class or a struct,
-/// which the editor types in no literal of, or a class whose dtype a document cannot write.
+/// One value of `class` as the editor writes a literal of it: an integer of the classes that are
+/// counted, a float of the floats, each given the class's dtype, a string and a Boolean as they are
+/// written, and a null given the dtype `Null`. `None` for a nested class or a `Struct`, which the
+/// editor writes no literal of, or a class whose dtype a document cannot write.
 #[must_use]
 pub fn one_of(class: Representative) -> Option<Literal> {
     if class.is_nested() || class == Representative::Struct {
@@ -170,16 +170,16 @@ pub fn null_of(class: Representative) -> Option<Literal> {
     })
 }
 
-/// The classes Polars gives a number typed without a dtype where it stands alone: `Int32` for a
-/// whole number it holds, `Int64` for one past it, and `Float64` for a number with a fraction.
+/// The classes Polars gives a numeric literal without an explicit dtype where it stands alone:
+/// `Int32` for an integer it holds, `Int64` for one beyond it, and `Float64` for a float.
 pub const FALLBACKS: [Representative; 3] = [
     Representative::Int32,
     Representative::Int64,
     Representative::Float64,
 ];
 
-/// The class Polars gives `number`, typed without a dtype, where it stands alone, or none for a
-/// value that is no number.
+/// The class Polars gives `number`, a literal without an explicit dtype, where it stands alone, or
+/// `None` for a value that is no number.
 #[must_use]
 pub fn falls_back_to(number: &Written) -> Option<Representative> {
     match number {
@@ -190,7 +190,7 @@ pub fn falls_back_to(number: &Written) -> Option<Representative> {
     }
 }
 
-/// The lowest and the highest value of a class of whole numbers, and none for another class.
+/// The lowest and the highest value of an integer class, and `None` for another class.
 #[must_use]
 pub const fn whole_bounds(class: Representative) -> Option<(i128, u128)> {
     Some(match class {
@@ -208,8 +208,8 @@ pub const fn whole_bounds(class: Representative) -> Option<(i128, u128)> {
     })
 }
 
-/// The decimal text of `text`, a whole number written in decimal, and one more than its magnitude,
-/// which no width of number limits.
+/// The decimal string of `text`, an integer written in decimal, and one more than its magnitude,
+/// which no integer width limits.
 fn one_more(text: &str) -> String {
     let mut digits: Vec<u8> = text.bytes().rev().map(|digit| digit - b'0').collect();
     let mut carry = true;
@@ -233,8 +233,8 @@ fn one_more(text: &str) -> String {
         .collect()
 }
 
-/// The edges of a class of whole numbers as the decimal text of each: its lowest and highest
-/// value, and one past each.
+/// The edges of an integer class as the decimal string of each: its lowest and highest value, and
+/// one beyond each.
 #[must_use]
 pub fn whole_edges_of(class: Representative) -> Vec<String> {
     let Some((lowest, highest)) = whole_bounds(class) else {
@@ -253,8 +253,8 @@ pub fn whole_edges_of(class: Representative) -> Vec<String> {
     ]
 }
 
-/// The largest finite value of a class of floats, and the number of bits of its significand,
-/// with the one it does not store; none for another class.
+/// The largest finite value of a class of floats, and the number of bits of its significand, with
+/// the one it does not store; `None` for another class.
 #[must_use]
 pub const fn float_bounds(class: Representative) -> Option<(f64, u32)> {
     match class {
@@ -265,7 +265,7 @@ pub const fn float_bounds(class: Representative) -> Option<(f64, u32)> {
     }
 }
 
-/// The classes of whole numbers.
+/// The integer classes.
 pub fn whole_classes() -> impl Iterator<Item = Representative> {
     Representative::MEASURED
         .into_iter()
@@ -279,13 +279,13 @@ pub fn float_classes() -> impl Iterator<Item = Representative> {
         .filter(|class| float_bounds(*class).is_some())
 }
 
-/// The edges of every class of whole numbers, as the decimal text of each.
+/// The edges of every integer class, as the decimal string of each.
 fn whole_edges() -> Vec<String> {
     whole_classes().flat_map(whole_edges_of).collect()
 }
 
-/// The limits below which every whole number is a float of each class exactly, `2^bits`, and
-/// the numbers beside them.
+/// The limits below which every integer is a float of each class exactly, `2^bits`, and the numbers
+/// beside them.
 fn exact_limits() -> Vec<i128> {
     let mut numbers = Vec::new();
     for class in float_classes() {
@@ -296,9 +296,9 @@ fn exact_limits() -> Vec<i128> {
     numbers
 }
 
-/// The whole numbers a document writes that sit at an edge: the edges of every class of whole
-/// numbers that an `i64` holds, the limits of exactness of the floats and the numbers beside them,
-/// and the small numbers every rule meets. An edge no `i64` holds is a text of [`edge_texts`].
+/// The integers a document writes that sit at an edge: the edges of every integer class that an
+/// `i64` holds, the limits of exactness of the floats and the numbers beside them, and the small
+/// numbers every rule meets. An edge no `i64` holds is a string of [`edge_texts`].
 #[must_use]
 pub fn edge_integers() -> Choices<Written> {
     let mut numbers: Vec<i64> = vec![-1, 0, 1, 2, 127, 128, 255, 256, 300, 70_000];
@@ -323,8 +323,8 @@ pub fn edge_integers() -> Choices<Written> {
     )
 }
 
-/// The kind of a whole number a quick run keeps one of: its sign and the smallest class of whole
-/// numbers that holds it.
+/// The group of an integer a quick run keeps one of: its sign and the smallest integer class that
+/// holds it.
 #[must_use]
 pub fn kind_of_whole_number(number: i64) -> (i64, &'static str) {
     let classes = [
@@ -342,12 +342,11 @@ pub fn kind_of_whole_number(number: i64) -> (i64, &'static str) {
     (number.signum(), class)
 }
 
-/// The numbers with a fraction a document writes at an edge: zero and minus zero, whole floats,
-/// fractions that round to a whole number either way, the edges of every class of whole numbers as
-/// floats, the limits of exactness of every class of floats and the numbers beside them, the
-/// largest finite value of each class of floats and a number past it, and the smallest numbers
-/// above zero. NaN and the infinities are left out: a document writes a number as JSON, which
-/// holds neither.
+/// The floats a document writes at an edge: zero and negative zero, integral floats, fractions that
+/// round to an integer either way, the edges of every integer class as floats, the limits of
+/// exactness of every class of floats and the numbers beside them, the largest finite value of each
+/// class of floats and a number beyond it, and the smallest numbers above zero. NaN and the
+/// infinities are left out: a document writes a number as JSON, which holds neither.
 #[must_use]
 pub fn edge_floats() -> Choices<Written> {
     let mut numbers: Vec<f64> = vec![
@@ -407,9 +406,9 @@ pub fn edge_floats() -> Choices<Written> {
     )
 }
 
-/// The texts a rule that reads a text may meet: the edges of every class of whole numbers as
-/// text, those no `i64` holds among them, numbers that are not whole, and words that are no number
-/// or are one of another kind.
+/// The strings a rule that reads a string may meet: the edges of every integer class as strings,
+/// those no `i64` holds among them, numbers that are not integers, and words that are no number or
+/// are a value of another dtype.
 #[must_use]
 pub fn edge_texts() -> Choices<Written> {
     let mut texts: Vec<String> = [
@@ -446,7 +445,7 @@ pub fn edge_texts() -> Choices<Written> {
     axis
 }
 
-/// The flags and the null.
+/// The Booleans and the null.
 #[must_use]
 pub fn flags_and_null() -> Choices<Written> {
     Choices::of(
@@ -457,7 +456,7 @@ pub fn flags_and_null() -> Choices<Written> {
     )
 }
 
-/// Every value of every kind a literal is written as, at its edges.
+/// Every value of every value type a literal is written as, at its edges.
 #[must_use]
 pub fn every_value() -> Choices<Written> {
     edge_integers()
@@ -466,15 +465,15 @@ pub fn every_value() -> Choices<Written> {
         .and(flags_and_null())
 }
 
-/// Every value of [`every_value`] at the run's [`Scale`]: a quick run keeps one value in `every`
-/// of each kind, the first of each among them, so that no kind is skipped.
+/// Every value of [`every_value`] at the run's [`Scale`]: a quick run keeps one value in `every` of
+/// each value type, the first of each among them, so that no value type is skipped.
 #[must_use]
 pub fn values_of_run(every: usize) -> Choices<Written> {
     of_run(every_value(), every)
 }
 
 /// The values of `values` at the run's [`Scale`]: a quick run keeps one value in `every` of each
-/// kind, the first of each among them, so that no kind is skipped.
+/// value type, the first of each among them, so that no value type is skipped.
 #[must_use]
 pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
     let seen = std::cell::RefCell::new(std::collections::BTreeMap::<&str, usize>::new());
@@ -498,15 +497,15 @@ pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
     )
 }
 
-/// Every word of [`dtype_words`] at the run's [`Scale`]: a quick run keeps none and one of each
-/// kind of class, each class of moment its own.
+/// Every word of [`dtype_words`] at the run's [`Scale`]: a quick run keeps `none` and one of each
+/// dtype group, each temporal class its own.
 #[must_use]
 pub fn dtype_words_of_run() -> Choices<Option<String>> {
     words_of_run(dtype_words())
 }
 
-/// The dtype words of `words` at the run's [`Scale`]: a quick run keeps none and one of each kind
-/// of class, as [`kind_of_run`](crate::axes::kind_of_run) says.
+/// The dtype words of `words` at the run's [`Scale`]: a quick run keeps `none` and one of each
+/// dtype group, as [`kind_of_run`](crate::axes::kind_of_run) says.
 #[must_use]
 pub fn words_of_run(words: Choices<Option<String>>) -> Choices<Option<String>> {
     words.one_of_each(

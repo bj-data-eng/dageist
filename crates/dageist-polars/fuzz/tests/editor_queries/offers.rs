@@ -51,7 +51,7 @@ fn result_of(verdict: &Verdict) -> Option<String> {
 }
 
 #[test]
-fn dt_date_is_offered_after_a_datetime_and_refused_after_text_with_polars_reason() {
+fn dt_date_is_offered_after_a_datetime_and_refused_after_a_string_with_polars_reason() {
     let offered = verdict("Expr.dt.date", &select_after(Representative::Datetime), &[]);
     assert_eq!(result_of(&offered).as_deref(), Some("Date"), "{offered:?}");
     let refused = verdict("Expr.dt.date", &select_after(Representative::String), &[]);
@@ -64,7 +64,7 @@ fn dt_date_is_offered_after_a_datetime_and_refused_after_text_with_polars_reason
         refusal.reason()
     );
 
-    // Polars, by hand: the schema of `dt.date` on text is a `Date`, and the rows fail.
+    // Polars, by hand: the schema of `dt.date` on a string is a `Date`, and execution fails.
     let text = Frames::new(
         Representative::String,
         Representative::String,
@@ -204,8 +204,8 @@ fn a_repeated_pair_of_key_names_is_refused_by_a_rule_only_in_a_joins_own_keys() 
         );
     }
 
-    // Polars, by hand: the same pair of names twice is refused when the join is
-    // planned, and a name repeated on one side only is not.
+    // Polars, by hand: the same pair of names twice is refused at the join's schema resolution, and
+    // a name repeated on one side only is not.
     let frames = Frames::new(
         Representative::Int64,
         Representative::Int64,
@@ -265,9 +265,8 @@ fn a_key_with_a_single_value_beside_a_column_is_refused_by_a_rule_only_in_a_join
         );
     }
 
-    // Polars, by hand: a key that adds an aggregate to a column is
-    // refused when the join is planned, and one that adds another column to it
-    // is not.
+    // Polars, by hand: a key that adds an aggregate to a column is refused at the join's schema
+    // resolution, and one that adds another column to it is not.
     let frames = Frames::new(
         Representative::Int64,
         Representative::Int64,
@@ -320,7 +319,7 @@ fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
         refusal.source(),
         RefusalSource::Rule(Rule::PivotAggregateGivesOneValue)
     );
-    // A chain that has given one value keeps giving one.
+    // An expression that has given one value keeps giving one.
     let one = verdict("Expr.cum_sum", &pivot(Shape::One), &[]);
     assert!(one.allowance().expect("offered").can_end().is_allowed());
 
@@ -427,8 +426,8 @@ fn a_window_that_joins_after_one_value_is_not_known_to_give_a_list() {
     );
 }
 
-/// What `Expr.over` gives after a whole number at a `select` item, given the
-/// arguments `arguments` and the options `chosen`, with nothing else.
+/// What `Expr.over` gives after an integer at a `select` item, given the arguments `arguments` and
+/// the options `chosen`, with no other argument.
 fn given_window(arguments: &[(&str, Representative)], chosen: &[(&str, &str)]) -> Option<String> {
     let verdict = offer(
         entry("Expr.over"),
@@ -465,9 +464,9 @@ fn polars_window_ordered_by_k(options: SortOptions, mapping: WindowMapping) -> D
 
 #[test]
 fn a_window_ordered_without_a_partition_gives_what_it_gives_with_one() {
-    // Polars gives the window the same dtype, whatever its flags and strategy,
-    // with no `partition_by` as with one: the rows are one group, and `join`
-    // gives each row the list of the group.
+    // Polars gives the window the same dtype, whatever its Boolean parameters and strategy, with no
+    // `partition_by` as with one: the rows are one group, and `join` gives each row the list of the
+    // group.
     let ordered = [("order_by", Representative::Int64)];
     let check = |chosen: &[(&str, &str)],
                  descending: bool,
@@ -528,8 +527,8 @@ fn a_window_ordered_without_a_partition_gives_what_it_gives_with_one() {
 }
 
 #[test]
-fn a_window_with_nothing_to_group_or_order_by_is_refused_by_polars_whatever_its_options() {
-    // Nothing, or only the flags and the strategy, which mean nothing without an
+fn a_window_with_no_partition_or_order_is_refused_by_polars_whatever_its_options() {
+    // No argument, or only the Boolean parameters and the strategy, which have no effect without an
     // order, is no window: Polars refuses it, so there is no dtype to carry.
     for mapping in [
         WindowMapping::GroupsToRows,
@@ -564,7 +563,7 @@ fn a_condition_predicate_that_is_not_boolean_cannot_end_the_predicate() {
             after(dtype),
         )
     };
-    // `first` gives what it follows, so after a whole number it gives one.
+    // `first` gives what it follows, so after an integer it gives one.
     let first = verdict("Expr.first", &predicate(Representative::Int64), &[]);
     let refusal = first
         .allowance()
@@ -593,8 +592,8 @@ fn a_condition_predicate_that_is_not_boolean_cannot_end_the_predicate() {
             .is_allowed()
     );
 
-    // Polars, by hand: a whole number as the predicate of a condition resolves
-    // a schema, and its rows are refused.
+    // Polars, by hand: an integer as the predicate of a condition resolves a schema, and execution
+    // refuses it.
     let frames = Frames::new(
         Representative::Int64,
         Representative::Int64,
@@ -697,9 +696,9 @@ fn filter_after(dtype: Representative) -> OfferPlace {
     OfferPlace::new(Context::step(Outer::Filter), after(dtype))
 }
 
-/// Asserts that `id` is offered after `receiver` in a filter's predicate, as a
-/// method to be continued: it gives `shape`, and the chain may not end there,
-/// since a predicate ends `Boolean`.
+/// Asserts that `id` is offered after `receiver` in a filter's predicate, as a method to be
+/// continued: it gives `shape`, and the expression may not end there, since a predicate ends
+/// `Boolean`.
 fn assert_stands_in_the_middle_of_a_filter_predicate(
     id: &str,
     receiver: Representative,
@@ -740,7 +739,7 @@ fn dt_date_after_a_datetime_may_stand_in_the_middle_of_a_filter_predicate() {
 }
 
 #[test]
-fn cum_sum_after_a_whole_number_may_stand_in_the_middle_of_a_filter_predicate() {
+fn cum_sum_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a running sum compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").cum_sum(false).gt(2)),
@@ -754,7 +753,7 @@ fn cum_sum_after_a_whole_number_may_stand_in_the_middle_of_a_filter_predicate() 
 }
 
 #[test]
-fn sum_after_a_whole_number_may_stand_in_the_middle_of_a_filter_predicate() {
+fn sum_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a total compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").sum().gt(2)),
@@ -768,7 +767,7 @@ fn sum_after_a_whole_number_may_stand_in_the_middle_of_a_filter_predicate() {
 }
 
 #[test]
-fn len_after_a_whole_number_may_stand_in_the_middle_of_a_filter_predicate() {
+fn len_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a count compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").len().gt(0)),
@@ -822,8 +821,8 @@ fn the_methods_that_may_stand_in_a_filter_predicate_are_offered_in_the_values_of
 
 #[test]
 fn a_fill_value_decides_what_a_shift_gives() {
-    // Polars, by hand: a column of whole numbers shifted and filled with text
-    // is text, not the whole numbers it was.
+    // Polars, by hand: an integer column shifted and filled with a string is a `String`, not the
+    // integers it was.
     assert_eq!(
         selected(
             Representative::UInt32,
@@ -839,15 +838,15 @@ fn a_fill_value_decides_what_a_shift_gives() {
         &[("fill_value", Representative::String)],
     );
     assert_eq!(result_of(&filled).as_deref(), Some("String"), "{filled:?}");
-    // With nothing to fill with, the shift gives what it shifts.
+    // With no fill value, the shift gives what it shifts.
     let plain = verdict("Expr.shift", &place, &[]);
     assert_eq!(result_of(&plain).as_deref(), Some("UInt32"), "{plain:?}");
 }
 
 #[test]
 fn two_arguments_that_give_the_same_result_give_it() {
-    // Polars, by hand: a shift by whole numbers of 32 bits and filled with
-    // whole numbers of 64 bits gives the 64 bits of what it shifts.
+    // Polars, by hand: a shift of 32-bit integers filled with 64-bit integers gives the 64 bits of
+    // what it shifts.
     assert_eq!(
         selected(
             Representative::Int64,

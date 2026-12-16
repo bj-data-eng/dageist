@@ -1,8 +1,8 @@
 //! The committed tables are what Polars gives.
 //!
-//! The test runs every combination, as the tables' headers say, and compares
-//! the text with the committed artifacts under `api/catalogue/`. With
-//! `DAGEIST_REFRESH_TABLES` set it writes them instead.
+//! The test runs every combination, as the tables' headers say, and compares the output with the
+//! committed artifacts under `api/catalogue/`. With `DAGEIST_REFRESH_TABLES` set it writes them
+//! instead.
 
 use std::path::PathBuf;
 use std::process::Command;

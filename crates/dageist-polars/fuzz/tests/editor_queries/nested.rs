@@ -11,8 +11,8 @@ use polars::prelude::{DataType, TimeUnit, TimeZone};
 use dageist_catalog::allowed::{Inner, Representative, ResultDtype, dtype_name};
 use dageist_polars::polars_types::from_polars_dtype;
 
-/// The twenty-two scalar dtypes the tables cover, each as Polars writes it: every whole number,
-/// the floats, text, truth, the moments and lengths of time, the dtype of nothing and a decimal.
+/// The twenty-two scalar dtypes the tables cover, each as Polars writes it: every integer dtype,
+/// the floats, `String`, `Boolean`, the temporal dtypes, `Null` and a decimal.
 fn scalars() -> Vec<DataType> {
     vec![
         DataType::Int8,

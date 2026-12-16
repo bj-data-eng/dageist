@@ -1,5 +1,5 @@
-//! Native Arrow blocks use Polars' text for each cell and preserve table metadata, and the same
-//! text is what an editor preview of the same Parquet data returns.
+//! Native Arrow blocks use Polars' string representation of each cell and preserve table metadata,
+//! and the same string is what an editor preview of the same Parquet data returns.
 
 use dageist_editor::document::Document;
 use dageist_engine_contract::{EngineContext, Inputs, RequestContext, StepId, TimeZonePolicy};
@@ -52,7 +52,7 @@ fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
 }
 
 #[test]
-fn a_cell_of_every_dtype_class_reads_as_the_preview_writes_it() {
+fn a_cell_of_every_dtype_class_is_written_in_a_block_as_the_preview_writes_it() {
     let folder = Folder::new("preview");
     write_table(&folder);
     // What the preview works on is what Parquet gives back, so a dtype that
@@ -214,7 +214,7 @@ fn a_null_is_a_missing_cell_whatever_the_dtype() {
 }
 
 #[test]
-fn a_block_of_a_selection_holds_only_the_columns_asked_for_as_text() {
+fn a_block_of_a_selection_holds_only_the_columns_asked_for_as_strings() {
     let folder = Folder::new("selection");
     write_table(&folder);
     let window = Table::load_keys(&folder.path, "key", 4).expect("the window loads");

@@ -20,7 +20,7 @@ fn frame() -> DataFrame {
             .cast(&dtype)
             .unwrap_or_else(|error| panic!("whole numbers cast to {dtype}: {error}"))
     };
-    // A list of one whole number in each row, and an array of two.
+    // A list of one integer in each row, and an array of two.
     let lists = Series::new(
         "l".into(),
         [4_i64, 5, 6, 7, 1, 2, 3].map(|number| Series::new("".into(), [number])),
@@ -136,7 +136,7 @@ fn polars_time(microseconds: i64) -> Expr {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Said {
-    /// Polars runs the step on the rows, or the walk finds nothing refused.
+    /// Polars executes the step, or the walk finds nothing refused.
     Accepts,
     /// It is refused, with the words or the rule that refuse it.
     Refuses(String),
@@ -352,7 +352,7 @@ fn a_count_of_exactly_one_beside_the_rows_is_refused_though_the_engine_that_runs
 }
 
 #[test]
-fn a_range_whose_arguments_are_not_typed_in_has_a_count_that_is_not_known() {
+fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
     // A column's first value is one value, whose number is the data's: `n` holds the number 3.
     let first = |name: &str| field_then(name, vec![call("Expr.first", json!({}))]);
     let cases: Vec<(&str, Value)> = vec![
@@ -543,9 +543,9 @@ fn a_range_of_more_values_than_polars_holds_is_refused_where_the_step_is_walked(
 #[test]
 fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
     // Python Polars 2.2.0 names what a range gives by the first expression it is given, `literal`
-    // where that is a number typed in or none is given, and what `repeat` gives by its value. A join
-    // refuses a pair of names made twice: "joining with repeated key names". A key of a count is
-    // not elementwise, so each key goes on to an aggregate of the values, which is one value.
+    // where that is a numeric literal or none is given, and what `repeat` gives by its value. A
+    // join refuses a pair of names made twice: "joining with repeated key names". A key of a count
+    // is not elementwise, so each key goes on to an aggregate of the values, which is one value.
     let minimum = |start: &Value| on_start(start, vec![call("Expr.arg_min", json!({}))]);
     let first = |name: &str| field_then(name, vec![call("Expr.first", json!({}))]);
     let cases = [
@@ -615,10 +615,10 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
 
 #[test]
 fn a_range_is_always_lazy_and_never_offers_eager() {
-    // Polars' `eager` makes a series where the engine's steps make plans: the flag is in the
-    // signature, which the catalogue holds as Python writes it, and a step that sets it is
-    // refused where it is built. The entries are the catalogue's, so that a function added to it that
-    // has the flag is held too: every function with a keyword-only `eager` that is not offered.
+    // Polars' `eager` makes a series where the engine's steps make plans: the parameter is in the
+    // signature, which the catalogue holds as Python writes it, and a step that sets it is refused
+    // where it is built. The entries are the catalogue's, so that a function added to it that has
+    // the parameter is held too: every function with a keyword-only `eager` that is not offered.
     let ids: Vec<&str> = dageist_catalog::entries()
         .iter()
         .filter(|entry| {
@@ -686,10 +686,10 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
 }
 
 #[test]
-fn an_interval_of_nothing_is_refused_where_polars_gives_no_values_for_the_end_before_the_start() {
-    // Stricter by design: Polars gives no values where the end is before the start, whatever the
-    // interval is, and refuses an interval of nothing or below nothing only where it is not. The
-    // editor is strict where the data decide, so it refuses the interval whatever the bounds are.
+fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_the_start() {
+    // Stricter by design: Polars gives no values where `end` is before `start`, whatever the
+    // interval is, and refuses a zero or negative interval only where it is not. The editor is
+    // strict where the data decide, so it refuses the interval whatever the bounds are.
     let backwards = |first: &str, last: &str| vec![("start", date(first)), ("end", date(last))];
     let with = |mut arguments: Vec<(&'static str, Value)>, interval_text: &str| {
         arguments.push(("interval", interval(interval_text)));
@@ -776,7 +776,7 @@ fn an_interval_of_nothing_is_refused_where_polars_gives_no_values_for_the_end_be
 }
 
 #[test]
-fn a_count_of_exactly_one_is_refused_beside_every_kind_of_place_that_polars_broadcasts_it_to() {
+fn a_count_of_exactly_one_is_refused_as_every_argument_that_polars_broadcasts_it_to() {
     // Stricter by design, as for a select beside the rows: the streaming engine meets a count of one
     // with each of the values of an operand, a fill and an exponent, where Python's in-memory
     // engine refuses it. A count is not one value, and the editor refuses all of them.
@@ -818,11 +818,11 @@ fn a_count_of_exactly_one_is_refused_beside_every_kind_of_place_that_polars_broa
 
 #[test]
 fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one_value() {
-    // Python Polars 2.2.0, in both engines: where both values of a condition are the same one
-    // value, the predicate is met by it, and the condition is as long as the predicate; where they
-    // are the same many values or the same count, a predicate that is not as many refuses it with
-    // "shapes of `self`, `mask` and `other` are not suitable for `zip_with`" or "zip node received
-    // non-equal length inputs".
+    // Python Polars 2.2.0, in the in-memory and the streaming engine: where both values of a
+    // condition are the same one value, the predicate is met by it, and the condition is as long as
+    // the predicate; where they are the same many values or the same count, a predicate that is not
+    // as many refuses it with "shapes of `self`, `mask` and `other` are not suitable for
+    // `zip_with`" or "zip node received non-equal length inputs".
     let when = |predicate: Value, branch: Value| {
         chain(
             call(
@@ -893,7 +893,7 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
 #[test]
 fn a_range_of_times_is_not_asked_of_polars_where_its_bounds_are_not_read() {
     // The walk runs on every edit, so it never makes a range it has not found the length of: bounds
-    // of dtypes that are not read, whole numbers that are unsigned, of 128 bits, and floats, make a
+    // of dtypes that are not read, unsigned integers, integers of 128 bits, and floats, make a
     // range of 25 million nanoseconds a count that is not known, as one of `Int64` is.
     let bound = |dtype: Option<&str>, number: Value| match dtype {
         Some(dtype) => lit(json!({ "value": number, "dtype": { "dtype": dtype } })),
@@ -966,7 +966,7 @@ fn a_repeat_of_a_list_or_an_array_is_taken_as_polars_takes_it() {
 #[test]
 fn a_repeat_of_a_struct_is_refused_as_another_dtype_where_polars_casts_a_struct_of_one_field() {
     // Stricter by design: Polars casts a struct of one field to the dtype of the field, so
-    // `repeat(st.first(), 3, dtype=Int64)` of such a column gives three whole numbers. The tables
+    // `repeat(st.first(), 3, dtype=Int64)` of such a column gives three integers. The tables
     // measure a cast of a struct of two fields, which no dtype takes, and so refuse every struct
     // cast to a dtype: the editor does not know how many fields a column's struct has.
     let value = on_column("st", vec![call("Expr.first", json!({}))]);

@@ -12,14 +12,14 @@
 //!   and the walk allows it;
 //! - Polars refuses it for another reason than the one the grid asks about, which sets it aside.
 //!
-//! Most refusals happen while Polars works out the dtypes, so a cell is judged from the schema
-//! Polars works out of its query, with no row read. A question that asks for [`Depth::Rows`] runs
-//! the rows of the table too, which is where a strict cast of a value, a length and a panic of
-//! Polars show. So does a cell the walk refuses by a rule, which names no stage, or by what the
-//! tables recorded on rows; a cell the walk says Polars refuses at the plan is held to the plan. A
-//! panic of Polars or of the walk is a cell's outcome, and a cell on which Polars panicked is
-//! followed by a question Polars is known to answer, in each engine, so that no cell is judged by
-//! a Polars that a panic broke: see [`panics`].
+//! Most refusals happen at schema resolution, so a cell is judged from the schema Polars resolves
+//! for its query, with no row read. A question that asks for [`Depth::Rows`] executes the query
+//! too, which is where a strict cast of a value, a length and a panic of Polars show. So does a
+//! cell the walk refuses by a rule, which names no stage, or by what the tables recorded at
+//! execution; a cell the walk says Polars refuses at schema resolution is held to schema
+//! resolution. A panic of Polars or of the walk is a cell's outcome, and a cell on which Polars
+//! panicked is followed by a question Polars is known to answer, in each Polars engine, so that no
+//! cell is judged by a Polars that a panic broke: see [`panics`].
 
 use std::time::{Duration, Instant};
 
@@ -201,10 +201,11 @@ impl Case {
 /// How far Polars is asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Depth {
-    /// Only what it says when it works out the schema of the step.
+    /// Only what it says at the schema resolution of the step.
     Plan,
-    /// And, where the schema is worked out, the rows of the table. A cell is asked this far too
-    /// where the walk says Polars refuses it on rows, whatever the depth is.
+    /// And, where the schema resolves, the execution of the step on the rows of the table. A cell
+    /// is asked this far too where the walk says Polars refuses it at execution, whatever the depth
+    /// is.
     Rows,
 }
 
@@ -218,34 +219,36 @@ pub struct Question {
     pub polars_counts: fn(&str) -> bool,
     /// How far each cell asks Polars, unless its case says it needs the rows.
     pub depth: Depth,
-    /// Whether the class the walk gives at each place of a step that both allow is held to the
-    /// dtype Polars gives there: at the start of each expression and after each of its links.
+    /// Whether the class the walk gives at each location of a step that both allow is held to the
+    /// dtype Polars gives there: after the first call of each expression and after each of its
+    /// methods.
     pub dtypes: bool,
     /// Whether the words of what the walk cannot tell of a step are the ones that answer the
     /// question: a walk that refuses nothing and cannot tell a step for them does not allow it, as
     /// one that refuses nothing and tells nothing does.
     pub cannot_tell_counts: fn(&str) -> bool,
-    /// Whether Polars is asked of a table with no rows as well, and a refusal there is its
-    /// refusal: the tables count a combination as allowed only where Polars runs it on the rows of
-    /// a table and on none.
+    /// Whether Polars is asked of a table with no rows as well, and a refusal there is its refusal:
+    /// the tables count a combination as allowed only where Polars executes it on the rows of a
+    /// table and on a table with no rows.
     pub empty_table: bool,
-    /// Whether the class the walk gives is held to the dtype Polars gives where Polars worked out
-    /// the schema of a step the walk allows and then refused or panicked on the rows or on the
-    /// table with no rows: the schema is what Polars said before it read them.
+    /// Whether the class the walk gives is held to the dtype Polars gives where Polars resolved the
+    /// schema of a step the walk allows and then refused or panicked at execution, on the rows or
+    /// on the table with no rows: the schema is what Polars said before it read them.
     pub dtypes_beyond_the_rows: bool,
-    /// The engine Polars runs the rows with: the one it picks for the plan, unless a grid asks for
-    /// a call to be run by one of them, as the grid of a call of no key does.
+    /// The Polars engine that executes the step: the one Polars picks for the query, unless a grid
+    /// asks for a call to be executed by the in-memory or the streaming engine, as the grid of a
+    /// call of no key does.
     pub engine: Engine,
-    /// Whether the names the walk gives the columns of each expression, at its start and after each
-    /// of its links, are held to the names Polars gives them where it works out the schema, in a
-    /// step both allow. A name the walk does not know of the columns a step writes is a step it
+    /// Whether the names the walk gives the columns of each expression, after its first call and
+    /// after each of its methods, are held to the names Polars gives them at schema resolution, in
+    /// a step both allow. A name the walk does not know of the columns a step writes is a step it
     /// cannot tell, for the words `cannot_tell_counts` holds.
     pub names: bool,
-    /// Whether a step both allow, in which the walk gives an item no expression, is held to what Polars
-    /// plans for the item, where the question counts the words of what the walk cannot tell: where Polars
-    /// plans no column for it the walk and Polars agree, or, where the question holds names and another
-    /// name of the step differs, the names differ; and where it plans a column the cell is one the walk
-    /// cannot tell, or one whose names differ.
+    /// Whether a step both allow, in which the walk gives an item no expression, is held to what
+    /// Polars resolves for the item, where the question counts the words of what the walk cannot
+    /// tell: where Polars resolves no column for it the walk and Polars agree, or, where the
+    /// question holds names and another name of the step differs, the names differ; and where it
+    /// resolves a column the cell is one the walk cannot tell, or one whose names differ.
     pub none_held: bool,
 }
 
@@ -270,10 +273,11 @@ impl Question {
         }
     }
 
-    /// The same question, which holds an item the walk gives no expression to what Polars plans for it,
-    /// where it also counts the words of what the walk cannot tell: where Polars plans no column for the
-    /// item the cell agrees, unless the question holds names and another name of the step differs; where
-    /// it plans a column the cell is one the walk cannot tell, or with names one whose names differ.
+    /// The same question, which holds an item the walk gives no expression to what Polars resolves
+    /// for it, where it also counts the words of what the walk cannot tell: where Polars resolves
+    /// no column for the item the cell agrees, unless the question holds names and another name of
+    /// the step differs; where it resolves a column the cell is one the walk cannot tell, or with
+    /// names one whose names differ.
     #[must_use]
     pub const fn holding_none(mut self) -> Self {
         self.none_held = true;
@@ -288,7 +292,7 @@ impl Question {
         self
     }
 
-    /// The same question, which runs the rows with `engine` and not with the one Polars picks.
+    /// The same question, which executes the step with `engine` and not with the one Polars picks.
     #[must_use]
     pub const fn on(mut self, engine: Engine) -> Self {
         self.engine = engine;
@@ -303,9 +307,10 @@ impl Question {
         self
     }
 
-    /// The same question, which holds the class the walk gives to the dtype Polars gives also
-    /// where Polars worked out the schema and then refused or panicked on the rows or on the table
-    /// with no rows. It holds the dtypes only where `dtypes` does, and a step the walk allows.
+    /// The same question, which holds the class the walk gives to the dtype Polars gives also where
+    /// Polars resolved the schema and then refused or panicked at execution, on the rows or on the
+    /// table with no rows. It holds the dtypes only where `dtypes` does, and a step the walk
+    /// allows.
     #[must_use]
     pub const fn with_dtypes_beyond_the_rows(mut self) -> Self {
         self.dtypes = true;
@@ -320,7 +325,7 @@ impl Question {
         self
     }
 
-    /// The same question, which also holds the class the walk gives at each place of a step that
+    /// The same question, which also holds the class the walk gives at each location of a step that
     /// both allow to the dtype Polars gives there.
     #[must_use]
     pub const fn with_dtypes(mut self) -> Self {
@@ -383,8 +388,9 @@ pub enum Outcome {
     /// The walk panicked.
     WalkPanicked(String),
     /// Polars panicked on a step the walk allows: the panic's words, and where it was raised. The
-    /// walk is to refuse a chain that makes Polars panic whatever its values, and does not refuse
-    /// a value that makes an otherwise valid chain panic: a grid names such a value with a line.
+    /// walk is to refuse an expression that makes Polars panic whatever its values, and does not
+    /// refuse a value that makes an otherwise valid expression panic: a grid names such a value
+    /// with a line.
     PolarsPanicked(String),
     Unbuildable(String),
     /// The catalogue refuses to build the step, which the engine refuses before the walk is
@@ -393,11 +399,11 @@ pub enum Outcome {
     BuildRefusesOnly(String),
     /// Polars refused it for another reason than the one the grid asks about.
     SetAside(String),
-    /// Both allow the step, and the class the walk gives at a place is not the dtype Polars gives
-    /// there, in words that name the place.
+    /// Both allow the step, and the class the walk gives at a location is not the dtype Polars
+    /// gives there, in words that name the location.
     DtypeDiffers(String),
     /// Both allow the step, and the names the walk gives the columns of an expression are not the
-    /// names Polars gives them, in words that name the place.
+    /// names Polars gives them, in words that name the location.
     NameDiffers(String),
     /// The engine's worker, which runs the document of the cell as the application does, does not
     /// say what the in-process engine says of it, in words that name what differs.
@@ -560,7 +566,7 @@ impl grid::Outcome for Outcome {
 
 /// What decided a cell: Polars' schema, with no row read.
 const SCHEMA: &str = "the schema";
-/// What decided a cell: the rows of the table, where the schema was worked out.
+/// What decided a cell: the rows of the table, where the schema resolved.
 const ROWS: &str = "the rows";
 /// What a tally counts of a cell in which Polars panicked.
 const POLARS_PANICKED: &str = "Polars panicked";
@@ -608,10 +614,11 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         })
     }));
     let walk_spent = walk_started.elapsed();
-    // A refusal the walk does not say Polars gives at the plan, one the tables recorded on rows or
-    // one of a rule, which names no stage, is held to the rows: a rule may say what Polars refuses
-    // only when it runs them. A refusal the walk says Polars gives at the plan is held to the plan,
-    // so a plan that allows it is a disagreement of stage.
+    // A refusal the walk does not say Polars gives at schema resolution, one the tables recorded at
+    // execution or one of a rule, which names no stage, is held to execution: a rule may say what
+    // Polars refuses only at execution. A refusal the walk says Polars gives at schema resolution
+    // is held to schema resolution, so a schema that resolves where the walk refuses is a
+    // disagreement of stage.
     let (walk_said, walk_said_rows, cannot_tell, walk) = match walked {
         Ok(Ok(walk)) => {
             let rows = walk.refusal().is_some_and(|refusal| {
@@ -696,8 +703,8 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             Some(panic),
         ),
     };
-    // The table with no rows is asked where Polars took the rows of the table, as the tables count
-    // a combination: what it refuses there it refuses.
+    // The table with no rows is asked where Polars executed the step on the rows of the table, as
+    // the tables count a combination: what it refuses there it refuses.
     if question.empty_table && polars.is_none() {
         let empty = case.working.clear();
         match panics::watch(|| match ask::schema_of(step, 0, &empty, connected) {
@@ -713,8 +720,8 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
             }
         }
     }
-    // What the names of the step are where the walk gives an item no expression and Polars plans no column
-    // for it, when the question holds that.
+    // What the names of the step are where the walk gives an item no expression and Polars resolves
+    // no column for it, when the question holds that.
     let none_names = if question.none_held
         && walk_said.is_none()
         && polars.is_none()
@@ -738,9 +745,9 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         None
     };
     let outcome = match (walk_said, polars) {
-        // A chain the walk refuses is refused whatever Polars does of it, and a step the walk cannot
-        // tell is not allowed by it: a panic of Polars on either is no disagreement. Where the walk
-        // allows the step, Polars panicking on it is the cell's outcome.
+        // An expression the walk refuses is refused whatever Polars does of it, and a step the walk
+        // cannot tell is not allowed by it: a panic of Polars on either is no disagreement. Where
+        // the walk allows the step, Polars panicking on it is the cell's outcome.
         (Some(_), Some(_)) if panicked.is_some() => Outcome::BothRefuse,
         (None, Some(_)) if panicked.is_some() && cannot_tell.is_some() => {
             Outcome::CannotTellPolarsRefuses
@@ -758,10 +765,10 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         (None, Some(reason)) if at_build => Outcome::BuildRefusesOnly(reason),
         (_, Some(reason)) if !(question.polars_counts)(&reason) => Outcome::SetAside(reason),
         // A step the walk cannot tell, which Polars allows, still has the names the walk does give
-        // held to Polars': a start of several columns has no dtype in the walk, and names. Where it
-        // gives no names either, that is what it cannot tell first.
-        // Where Polars plans no column for the item the walk gives no expression, the two agree, once the
-        // names of the other expressions of the step, which the walk does give, are held to Polars' too.
+        // held to Polars': a first call of several columns has no dtype in the walk, and names.
+        // Where it gives no names either, that is what it cannot tell first. Where Polars resolves
+        // no column for the item the walk gives no expression, the two agree, once the names of the
+        // other expressions of the step, which the walk does give, are held to Polars' too.
         (None, None) if none_names.is_some() => match none_names {
             Some(Names::Differ(words)) => Outcome::NameDiffers(words),
             _ => Outcome::BothAllow,
@@ -785,7 +792,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
                 Some(Names::NotKnown(words)) if (question.cannot_tell_counts)(&words) => {
                     Outcome::CannotTellPolarsAllows { walk: words }
                 }
-                // What the walk gives no expression and Polars plans no column for is agreed on.
+                // What the walk gives no expression and Polars resolves no column for is agreed on.
                 Some(Names::None) => Outcome::BothAllow,
                 _ => Outcome::CannotTellPolarsAllows {
                     walk: cannot_tell.unwrap_or_default(),
@@ -832,9 +839,9 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
         (Some(walk), None) => Outcome::WalkRefusesOnly { walk },
         (None, Some(polars)) => Outcome::PolarsRefusesOnly { polars },
     };
-    // Where Polars worked out the schema of a step the walk allows and then refused or panicked on
-    // the rows, the dtypes the walk gives are still held to the schema, which is what Polars said
-    // before it read them.
+    // Where Polars resolved the schema of a step the walk allows and then refused or panicked at
+    // execution, the dtypes the walk gives are still held to the schema, which is what Polars said
+    // before it read the rows.
     let outcome = if question.dtypes_beyond_the_rows
         && matches!(
             outcome,
@@ -862,11 +869,12 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
     }
 }
 
-/// Where the dtype the walk gives at the start of the expression a case's step holds itself, of a
-/// case that connects no table, in full, with its unit, its zone, its width and its precision, is
-/// not the dtype Polars plans there, as the tables write it: the words of how. Both are asked of the
-/// case alone and nothing is said of a case the walk refuses or cannot tell, or of a place either
-/// gives no dtype of or gives a dtype with a part it does not know.
+/// Where the dtype the walk gives after the first call of the expression a case's step holds
+/// itself, of a case that connects no table, in full, with its unit, its zone, its width and its
+/// precision, is not the dtype Polars resolves there, as the tables write it: the words of how.
+/// Both are asked of the case alone and no difference is reported for a case the walk refuses or
+/// cannot tell, or for a location either gives no dtype of or gives a dtype with a part it does not
+/// know.
 #[must_use]
 pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
@@ -883,7 +891,7 @@ pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
     if walk.refusal().is_some() || walk.not_known().is_some() {
         return None;
     }
-    // The expression the step holds itself, the one whose place is the shortest: the expressions
+    // The expression the step holds itself, the one whose location is the shortest: the expressions
     // its arguments hold are walked before it and stand deeper.
     let expression = walk
         .expressions()
@@ -917,12 +925,13 @@ pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
     }
 }
 
-/// Where the dtype the walk gives for what the last call of a step's expression gives, in full, with
-/// its unit, its zone, its width and its precision, is not the dtype Polars plans after that call,
-/// as the tables write it: the words of how. Both are asked of the case alone, and nothing is said
-/// of a case the walk refuses or cannot tell, or of a call whose dtype either gives no part of, or
-/// gives a dtype with a part it does not know. What the call follows is not compared: only what the
-/// call itself gives, or the start itself where no call follows it.
+/// Where the dtype the walk gives for what the last call of a step's expression gives, in full,
+/// with its unit, its zone, its width and its precision, is not the dtype Polars resolves after
+/// that call, as the tables write it: the words of how. Both are asked of the case alone, and no
+/// difference is reported for a case the walk refuses or cannot tell, or for a call whose dtype
+/// either gives no part of, or gives a dtype with a part it does not know. What the call follows is
+/// not compared: only what the call itself gives, or the first call itself where no method follows
+/// it.
 #[must_use]
 pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
@@ -962,9 +971,9 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
     end_dtype_difference(&claimed, trace)
 }
 
-/// Where the dtype `claimed` that the walk gives for the end of an expression is not the dtype Polars
-/// planned there, as [`planned_end`] says: the words of how. Nothing is said where Polars planned no
-/// single column.
+/// Where the dtype `claimed` that the walk gives for the end of an expression is not the dtype
+/// Polars resolved there, as [`planned_end`] says: the words of how. No difference is reported
+/// where Polars resolved no single column.
 #[must_use]
 pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String> {
     match planned_end(trace) {
@@ -973,17 +982,17 @@ pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String
     }
 }
 
-/// What Polars planned for the end of an expression: what it has after the last call, or at the
-/// start where no call follows it.
+/// What Polars resolved for the end of an expression: what it has after the last call, or after the
+/// first call where no method follows it.
 #[must_use]
 pub fn planned_end(trace: &ask::Traced) -> &ask::Said {
     trace.links.last().unwrap_or(&trace.start)
 }
 
-/// Where the dtype the walk gives for what the `link`th call after the start of a step's expression
-/// gives, in full, with its unit, its zone, its width and its precision, is not the dtype Polars plans
-/// after that call, as the tables write it: the words of how. Nothing is said of a case the walk
-/// refuses or cannot tell, or of a call either gives no dtype of.
+/// Where the dtype the walk gives for what the `link`th method after the first call of a step's
+/// expression gives, in full, with its unit, its zone, its width and its precision, is not the
+/// dtype Polars resolves after that call, as the tables write it: the words of how. No difference
+/// is reported for a case the walk refuses or cannot tell, or for a call either gives no dtype of.
 #[must_use]
 pub fn exact_link_dtype_difference(case: &Case, link: usize) -> Option<String> {
     let step = &case.document.steps()[0];
@@ -1004,7 +1013,7 @@ pub fn exact_link_dtype_difference(case: &Case, link: usize) -> Option<String> {
         .expressions()
         .iter()
         .min_by_key(|expression| expression.place().path().len())?;
-    // The first of the calls is the start, and the links follow it.
+    // The first of the calls begins the expression, and its methods follow it.
     let claimed = expression
         .calls()
         .get(link + 1)?
@@ -1027,18 +1036,20 @@ pub fn exact_link_dtype_difference(case: &Case, link: usize) -> Option<String> {
     }
 }
 
-/// The words of how the dtype the walk claims, in full, is not the dtype Polars plans, both as the
-/// tables write them, where the claim is open only at the places it writes `?`; none where they agree.
+/// The words of how the dtype the walk claims, in full, is not the dtype Polars resolves, both as
+/// the tables write them, where the claim is open only at the positions where it writes `?`; `None`
+/// where they agree.
 #[must_use]
 pub fn exact_dtype_difference(claimed: &str, planned: &str) -> Option<String> {
     (!agrees_where_open(claimed, planned))
         .then(|| format!("the walk gives {claimed}, Polars plans {planned}"))
 }
 
-/// Whether the dtype Polars plans, written as the tables write it, is what the walk claims, where
-/// the claim is open at the places it writes `?`: a part of the dtype that the walk does not
-/// follow, as the unit, the zone or the precision of the elements of a list, which any text there
-/// agrees with. Everything else of the claim must be the plan's, in the order it is written.
+/// Whether the dtype Polars resolves, written as the tables write it, is what the walk claims,
+/// where the claim is open at the positions where it writes `?`: a part of the dtype that the walk
+/// does not follow, as the time unit, the time zone or the precision of the inner dtype of a list,
+/// which any string there agrees with. Everything else of the claim must be the resolved dtype's,
+/// in the order it is written.
 #[must_use]
 pub fn agrees_where_open(claimed: &str, planned: &str) -> bool {
     let mut pieces = claimed.split('?');
@@ -1053,7 +1064,8 @@ pub fn agrees_where_open(claimed: &str, planned: &str) -> bool {
         return rest.is_empty();
     };
     for piece in middle {
-        // What stands for the `?` is some text, and the piece after it is the next that is found.
+        // What stands for the `?` is any substring, and `piece`, the part after it, is the next
+        // that is found.
         let Some(at) = rest.find(piece).filter(|at| *at > 0) else {
             return false;
         };
@@ -1062,8 +1074,8 @@ pub fn agrees_where_open(claimed: &str, planned: &str) -> bool {
     rest.len() > last.len() && rest.ends_with(last)
 }
 
-/// Whether Polars plans no column for the item of the step the walk gives no expression, the one whose
-/// place is the shortest: the names it gives after its last call are none.
+/// Whether Polars resolves no column for the item of the step the walk gives no expression, the one
+/// whose location is the shortest: it gives an empty list of names after its last call.
 #[must_use]
 pub fn plans_no_column(walk: &dageist_editor::document::Walk, planned: &ask::Planned) -> bool {
     let Some(item) = walk
@@ -1077,7 +1089,7 @@ pub fn plans_no_column(walk: &dageist_editor::document::Walk, planned: &ask::Pla
     item_plans_no_column(item, planned)
 }
 
-/// Whether the names Polars gives the expression after its last call are none.
+/// Whether Polars gives the expression an empty list of names after its last call.
 fn item_plans_no_column(
     item: &dageist_editor::document::WalkedExpression,
     planned: &ask::Planned,
@@ -1099,7 +1111,7 @@ fn item_plans_no_column(
 /// What the names the walk gives are, held to the names Polars gives.
 enum Names {
     Agree,
-    /// The first place where the walk gives names that are not Polars', in words.
+    /// The first location where the walk gives names that are not Polars', in words.
     Differ(String),
     /// The walk gives no names of what the step writes, in words.
     NotKnown(String),
@@ -1107,10 +1119,11 @@ enum Names {
     None,
 }
 
-/// Where the names the walk gives the columns of an expression, at its start and after each link,
-/// are not the names Polars works the schema of that much of it out to give, and whether the walk
-/// knows the names of the columns the step writes, which are those of the expression whose place is
-/// the shortest. A place the walk gives no names of, or Polars gives none of, is not compared.
+/// Where the names the walk gives the columns of an expression, after its first call and after each
+/// method, are not the names Polars gives at the schema resolution of that much of it, and whether
+/// the walk knows the names of the columns the step writes, which are those of the expression whose
+/// location is the shortest. A location the walk gives no names of, or Polars gives no names of, is
+/// not compared.
 fn names_difference(
     walk: &dageist_editor::document::Walk,
     planned: &ask::Planned,
@@ -1180,10 +1193,10 @@ fn names_difference(
     }
 }
 
-/// Where the class the walk gives at the start of an expression or after a link is not the dtype
-/// Polars gives there, as the fuzz harness compares them: the words of the first place that
-/// differs. A place the walk gives no class of, or Polars no dtype of, is not compared, and what the
-/// walk claims is what [`ask::claimed_classes`] says, as the campaign holds it.
+/// Where the class the walk gives after the first call of an expression or after a method is not
+/// the dtype Polars gives there, as the fuzz harness compares them: the words of the first location
+/// that differs. A location the walk gives no class of, or Polars no dtype of, is not compared, and
+/// what the walk claims is what [`ask::claimed_classes`] says, as the campaign holds it.
 fn dtype_difference(
     step: &dageist_editor::document::Step,
     walk: &dageist_editor::document::Walk,

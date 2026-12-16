@@ -1,11 +1,11 @@
 //! What Polars does with a step that the tables refuse, asked of Polars itself.
 //!
 //! The step engine does not run a step whose walk is refused: it reports the walk's words and
-//! neither plans the step nor collects its rows. A target that checks the tables against Polars
-//! needs Polars' own answer to such a step, or it could never find a table that is stricter than
-//! Polars. So the step is built by [`ask_polars`], through the catalogue's own build functions and
-//! without any of the engine's refusals, and run as [`observe`](super::observe) runs a step: its
-//! schema, then its rows on the table with three rows, then on the table with none.
+//! neither resolves the step's schema nor collects its rows. A target that checks the tables
+//! against Polars needs Polars' own answer to such a step, or it could never find a table that is
+//! stricter than Polars. So the step is built by [`ask_polars`], through the catalogue's own build
+//! functions and without any of the engine's refusals, and run as [`observe`](super::observe) runs
+//! a step: its schema, then its rows on the table with three rows, then on the table with none.
 //!
 //! Polars panics on some of what the tables refuse, so every run is made under `catch_unwind`,
 //! and a panic is Polars' answer, as it is for the step engine. A panic on a thread of Polars' own

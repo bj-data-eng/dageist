@@ -1,15 +1,14 @@
 //! What the tables and the named rules say of a case, without running Polars.
 //!
-//! The engine's own walk ([`Step::walk`]) does it: it follows the document as
-//! running it does, asks [`allowed::offer`] of every call at the place the
-//! chain has come to, asks whether every expression a position holds may end
-//! there, and asks [`dageist_catalog::allowed::options`] of the options a step is given. This
-//! reads its answer as a verdict on the case: allowed when nothing is refused.
+//! The engine's own walk ([`Step::walk`]) does it: it follows the document as executing it does,
+//! asks [`allowed::offer`] of every call at the location the expression has come to, asks whether
+//! every expression a position holds may end there, and asks [`dageist_catalog::allowed::options`]
+//! of the options a step is given. This reads its answer as a verdict on the case: allowed when
+//! nothing is refused.
 //!
-//! The tables are measured, so what they cannot say is not guessed: a chain
-//! whose dtype is not known where a method follows it is *undetermined* from
-//! there on, and a case that is only undetermined is compared for what was
-//! predicted before that.
+//! The tables are measured, so what they cannot say is not guessed: an expression whose dtype is
+//! not known where a method follows it is *undetermined* from there on, and a case that is only
+//! undetermined is compared for what was predicted before that.
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Walk, WalkRefusal, WalkedExpression};
@@ -54,8 +53,7 @@ pub struct Refused {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
-    /// Every call may stand where it does, and every chain may end where it
-    /// ends.
+    /// Every call may stand where it does, and every expression may end where it ends.
     Allows,
     /// Something is refused.
     Refuses(Refused),
@@ -63,7 +61,7 @@ pub enum Verdict {
     Undetermined(String),
 }
 
-/// What the tables say an expression has at its start and after each link.
+/// What the tables say an expression has after its first call and after each method.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Traced {
     pub place: Place,
@@ -77,9 +75,8 @@ pub struct Prediction {
     pub expressions: Vec<Traced>,
 }
 
-/// What the walk found the expression to have after its start and each link:
-/// what the next call follows, which is not what a call offered without an
-/// argument's dtype says it gives.
+/// What the walk found the expression to have after its first call and each method: what the next
+/// call follows, which is not what a call offered without an argument's dtype says it gives.
 fn traced(case: &Case, expression: &WalkedExpression) -> Traced {
     let (start, links) = ask_polars::claimed_classes(&case.document.steps()[0], expression);
     Traced {

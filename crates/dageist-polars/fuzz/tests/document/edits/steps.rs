@@ -18,7 +18,7 @@ fn frame<'a>(columns: &'a [String], tables: &'a [String]) -> StepFrame<'a> {
     StepFrame { columns, tables }
 }
 
-/// The place of the step `id`, which is the `index`th.
+/// The location of the step `id`, which is the `index`th.
 pub fn step_at(index: usize, id: &str) -> Place {
     Place::of_step(
         index,
@@ -30,7 +30,7 @@ pub fn parameter(name: &str) -> Segment {
     Segment::Parameter(name.to_owned())
 }
 
-/// The place of a way inside the step `id`, which is the `index`th.
+/// The location of a way inside the step `id`, which is the `index`th.
 pub fn inside(index: usize, id: &str, way: Vec<Segment>) -> Place {
     way.into_iter()
         .fold(step_at(index, id), |place, segment| place.then(segment))
@@ -92,7 +92,7 @@ fn a_step_that_is_added_is_incomplete_where_something_is_still_to_be_picked() {
     let Outcome::Incomplete { place } = report.steps()[0].outcome() else {
         panic!("incomplete, not {:?}", report.steps()[0].outcome());
     };
-    // The field of the equality is the first thing still to be picked.
+    // The column the equality begins with is the first thing still to be picked.
     assert_eq!(
         place,
         &inside(

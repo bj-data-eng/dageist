@@ -52,7 +52,7 @@ fn report(text: &str) -> Report {
         .expect("the table has a schema")
 }
 
-/// The rows of the table the step `s` gives, as text, or the reason it gives none.
+/// The rows of the table the step `s` gives, as strings, or the reason it gives no rows.
 fn rows_through(text: &str, through: &str) -> Result<Vec<Vec<Option<String>>>, RowsError> {
     Document::read(text, TimeZonePolicy::Validate)
         .expect("a document")
@@ -154,7 +154,7 @@ fn head_and_limit_refuse_a_negative_count_as_python_does() {
             gives_no_table(&one(entry, json!({ "n": whole(-1) }))),
             "{entry}"
         );
-        // Python takes the count as the length of a slice, a whole number of the platform, so a
+        // Python takes the count as the length of a slice, an integer of the platform's width, so a
         // count above 32 bits keeps every row; only `tail` takes an index of 32 bits.
         assert_eq!(
             rows(&one(entry, json!({ "n": whole(4_294_967_296) }))),
@@ -275,7 +275,7 @@ fn drop_nans_drops_the_rows_that_hold_a_nan_and_only_looks_at_columns_that_can()
     let without_nan = [&all_rows()[0], &all_rows()[2], &all_rows()[3]]
         .map(Clone::clone)
         .to_vec();
-    // Without a subset, the floating-point columns: `s` is text and is not looked at.
+    // Without a subset, the floating-point columns: `s` is a `String` column and is not looked at.
     assert_eq!(rows(&one("LazyFrame.drop_nans", json!({}))), without_nan);
     assert_eq!(
         rows(&one(
@@ -284,7 +284,7 @@ fn drop_nans_drops_the_rows_that_hold_a_nan_and_only_looks_at_columns_that_can()
         )),
         without_nan
     );
-    // A whole number holds no NaN, so no row is dropped for it.
+    // An integer holds no NaN, so no row is dropped for it.
     assert_eq!(
         rows(&one(
             "LazyFrame.drop_nans",
@@ -311,7 +311,7 @@ fn fill_nan_puts_its_value_where_a_floating_point_column_holds_a_nan() {
     assert_eq!(rows(&filled(json!({ "float": 0.5 }))), with(Some("0.5")));
     // A null fills it with a null, and the dtype stays.
     assert_eq!(rows(&filled(json!({ "flag": null }))), with(None));
-    // Only the floating-point column is looked at: the whole numbers and the text stay.
+    // Only the floating-point column is looked at: the integers and the strings stay.
     assert_eq!(
         schema(&filled(whole(0))),
         [
@@ -320,7 +320,7 @@ fn fill_nan_puts_its_value_where_a_floating_point_column_holds_a_nan() {
             ("s".to_owned(), DataType::String)
         ]
     );
-    // Text makes the column text, and the numbers in it are written as text.
+    // A string makes the column a `String`, and the numbers in it are written as strings.
     let text = filled(json!({ "string": "x" }));
     assert_eq!(schema(&text)[1], ("f".to_owned(), DataType::String));
     assert_eq!(
@@ -524,8 +524,8 @@ fn reverse_of_a_table_without_columns_keeps_its_height() {
 #[test]
 fn the_aggregates_of_a_table_without_columns_give_the_one_row_python_gives() {
     // Python builds each of the ten aggregates of a frame beside a column of its own that it drops,
-    // so a table with no column gives the table of one row and no column, `(1, 0)` in both of its
-    // engines, where the native method gives it as many rows as it had, or none.
+    // so a table with no column gives the table of one row and no column, `(1, 0)` in the in-memory
+    // and the streaming engine, where the native method gives it as many rows as it had, or none.
     let half = chain(
         call("polars.lit", json!({ "value": { "float": 0.5 } })),
         vec![],
@@ -554,12 +554,13 @@ fn the_aggregates_of_a_table_without_columns_give_the_one_row_python_gives() {
     }
 }
 
-/// The step after an aggregate meets the table the aggregate plans, which the engine reports to the
-/// walk: the column `s` of text is still text after a `max`, so a call of numbers is refused of it,
-/// and it is a count of `UInt32` after a `null_count`, which that call takes. Python 2.2.0 plans
-/// the same for `LazyFrame.max()` and `LazyFrame.null_count()` of a table of that text column.
+/// The step after an aggregate meets the schema the aggregate resolves, which the engine reports to
+/// the walk: the `String` column `s` is still a `String` after a `max`, so a numeric method is
+/// refused of it, and it is a count of `UInt32` after a `null_count`, which that method takes.
+/// Python 2.2.0 resolves the same for `LazyFrame.max()` and `LazyFrame.null_count()` of a table of
+/// that `String` column.
 #[test]
-fn a_step_after_an_aggregate_is_judged_on_the_dtypes_the_aggregate_plans() {
+fn a_step_after_an_aggregate_is_judged_on_the_dtypes_the_aggregate_resolves() {
     let then_abs = |aggregate: &str| {
         document(vec![
             step("t", aggregate, json!({})),

@@ -38,8 +38,7 @@ const B_STRUCT: &str = "b_struct";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Case {
-    /// The class of the column `a`, which the chain under test usually starts
-    /// from.
+    /// The class of the column `a`, which the expression under test usually begins with.
     pub receiver: Representative,
     /// The class of the column `b`, which stands for an argument.
     pub argument: Representative,

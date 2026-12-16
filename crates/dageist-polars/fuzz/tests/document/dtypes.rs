@@ -4,8 +4,8 @@ use dageist_engine_contract::{DocumentDtype, DtypeError, TimeZonePolicy};
 use dageist_polars::polars_types::{from_polars_dtype, try_to_polars_dtype};
 use polars::prelude::*;
 
-/// Each spelling with the dtype it names. The spellings are the text Python
-/// Polars prints for the dtype, such as `Datetime(time_unit='us', time_zone=None)`.
+/// Each spelling with the dtype it names. The spellings are the string Python Polars prints for the
+/// dtype, such as `Datetime(time_unit='us', time_zone=None)`.
 fn spellings() -> Vec<(&'static str, DataType)> {
     let paris = TimeZone::opt_try_new(Some("Europe/Paris"))
         .expect("a time zone")

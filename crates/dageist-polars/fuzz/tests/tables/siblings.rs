@@ -1,14 +1,14 @@
 //! The claim that the element dtype of a list or an array does not change what an ordinary
 //! method accepts, held by a run of Polars.
 //!
-//! The tables hold lines for the list of whole numbers, the list of text and the array of whole
-//! numbers, and read any other list or array as the one that stands for it
-//! ([`Representative::sibling`]). That is true of a method only where Polars judges the two alike,
-//! so this runs every combination of every class that is read so, in a process of its own on one
-//! thread as the tables are made, and finds the methods for which Polars judges one differently
-//! from the line that is read for it: it refuses where the line allows, allows where it refuses,
-//! refuses at another stage, or gives another class or another number of values. Those are the
-//! methods that [`SENSITIVE`] names, and no others, and the tables measure them on more classes.
+//! The tables hold lines for the list of integers, the list of strings and the array of integers,
+//! and read any other list or array as the one that stands for it ([`Representative::sibling`]).
+//! That is true of a method only where Polars judges the two alike, so this runs every combination
+//! of every class that is read so, in a process of its own on one thread as the tables are made,
+//! and finds the methods for which Polars judges one differently from the line that is read for it:
+//! it refuses where the line allows, allows where it refuses, refuses at another stage, or gives
+//! another class or another number of values. Those are the methods that [`SENSITIVE`] names, and
+//! no others, and the tables measure them on more classes.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -36,7 +36,7 @@ fn polars_result(produces: Option<&Produces>) -> String {
     )
 }
 
-/// What differs between Polars and the line read for the class that stands for each, or nothing.
+/// What differs between Polars and the line read for the class that stands for each, or `None`.
 fn difference(polars: &Outcome, table: &Outcome) -> Option<String> {
     match (polars, table) {
         (Outcome::Allowed(polars), Outcome::Allowed(table)) => {

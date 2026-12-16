@@ -110,7 +110,7 @@ pub(crate) fn with_gaps() -> Value {
     )
 }
 
-/// Chains `then` after the expression `start` gives.
+/// Follows the expression `start` gives with the methods `then`.
 pub(crate) fn after(start: &Value, then: Vec<Value>) -> Value {
     let mut chained = start.clone();
     chained["expression"]["then"]
@@ -166,8 +166,8 @@ fn a_sort_by_orders_a_column_by_another_and_more_keys_break_its_ties() {
             "Complete", "Complete", "Pending", "Review", "Review", "Intake", "Intake",
         ])
     );
-    // The days, then the time within a day: rows 0 and 3 have none, so 3 is first, then 0, then
-    // the one day of row 6, then rows 4, 1, 2 and 5 by time.
+    // The days, then the time within a day: rows 0 and 3 have 0, so 3 is first, then 0, then the
+    // one day of row 6, then rows 4, 1, 2 and 5 by time.
     let by_two = selecting(method(
         "document_id",
         "Expr.sort_by",
@@ -254,8 +254,8 @@ fn a_change_is_the_part_of_the_value_n_rows_before_that_a_value_has_grown_by() {
 }
 
 #[test]
-fn a_rank_is_the_place_in_order_and_the_method_says_how_ties_share_it() {
-    // The days are 0 twice, 1 once and 2 four times, so the places are 1 and 2, 3, and 4 to 7.
+fn a_rank_is_the_index_in_order_and_the_method_says_how_ties_share_it() {
+    // The days are 0 twice, 1 once and 2 four times, so the ranks are 1 and 2, 3, and 4 to 7.
     let ranks = |arguments: Value| selecting(method("row_days", "Expr.rank", arguments));
     let average = ranks(json!({}));
     assert_eq!(dtype_of(&average), DataType::Float64);
@@ -278,7 +278,7 @@ fn a_rank_is_the_place_in_order_and_the_method_says_how_ties_share_it() {
         texts(&["3", "1", "1", "3", "1", "1", "2"])
     );
     // A random rank of a seed is the same each time it runs. It breaks each tie at random, so every
-    // place is one of those its value shares, and no two rows share a place.
+    // rank is one of those its value shares, and no two rows share a rank.
     let seeded = || {
         ranks(json!({
             "method": word("random"),
@@ -311,7 +311,7 @@ fn a_rank_is_the_place_in_order_and_the_method_says_how_ties_share_it() {
 }
 
 #[test]
-fn an_arg_sort_gives_the_row_each_place_in_order_is_from() {
+fn an_arg_sort_gives_the_row_each_index_in_order_is_from() {
     let by_time = selecting(method("timestamp", "Expr.arg_sort", json!({})));
     assert_eq!(dtype_of(&by_time), DataType::UInt32);
     assert_eq!(cells(&by_time), texts(&["3", "0", "6", "4", "1", "2", "5"]));

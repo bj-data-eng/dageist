@@ -1,11 +1,11 @@
-//! A step that the tables of allowed combinations refuse is not run, whether or not Polars
-//! would plan it: it is reported refused, at the place of the walk's refusal and with its words,
-//! and it is neither planned nor collected, so what Polars panics on in a step the tables refuse
-//! never reaches a caller.
+//! A step that the tables of allowed combinations refuse is not run, whether or not Polars would
+//! resolve its schema: it is reported refused, at the location of the walk's refusal and with its
+//! words, and Polars neither resolves its schema nor collects it, so what Polars panics on in a
+//! step the tables refuse never reaches a caller.
 //!
-//! The steps are those of a campaign of the fuzz target that Polars panicked on, and steps that
-//! Polars plans where a part of them is never evaluated. Each is asked of Polars apart from the
-//! document where the test says Polars allows it.
+//! The steps are those of a campaign of the fuzz target that Polars panicked on, and steps whose
+//! schema Polars resolves where a part of them is never evaluated. Each is asked of Polars apart
+//! from the document where the test says Polars allows it.
 
 use crate::support::{
     RequestContext, call, chain, document, engine_context, field, field_then, fixture_engine, many,
@@ -108,9 +108,9 @@ fn read(step: Value) -> (Document, StepId) {
     (document, id)
 }
 
-/// The document run on `working` as the host runs it, and its rows asked for: the walk's
-/// refusal, and that the step is reported refused at its place and with its words, not counted,
-/// and not given rows, and that neither reaches a panic of Polars'.
+/// The document run on `working` as the host runs it, and its rows asked for: the walk's refusal,
+/// and that the step is reported refused at its location and with its words, not counted, and not
+/// given rows, and that neither reaches a panic of Polars'.
 fn assert_refused_and_not_collected(step: Value, working: &DataFrame) -> WalkRefusal {
     let (document, id) = read(step);
     let collected = catch_unwind(AssertUnwindSafe(|| {
@@ -219,9 +219,9 @@ fn dates() -> Series {
 }
 
 #[test]
-fn a_step_refused_by_a_rule_that_polars_plans_is_refused_and_not_collected() {
+fn a_step_refused_by_a_rule_that_polars_resolves_is_refused_and_not_collected() {
     let working = working(whole_numbers());
-    // Polars plans it: the sort key is one value, which it drops.
+    // Polars resolves its schema: the sort key is one value, which it drops.
     let asked = working
         .clone()
         .lazy()
@@ -241,7 +241,7 @@ fn a_step_refused_by_a_rule_that_polars_plans_is_refused_and_not_collected() {
 }
 
 #[test]
-fn a_step_the_tables_record_polars_refusing_that_polars_plans_is_refused_and_not_collected() {
+fn a_step_the_tables_record_polars_refusing_that_polars_resolves_is_refused_and_not_collected() {
     let working = working(dates());
     let asked = working
         .clone()
@@ -277,9 +277,9 @@ fn a_join(left_on: Vec<Value>, right_on: Vec<Value>, options: Value) -> Value {
 }
 
 #[test]
-fn a_bitwise_and_of_whole_numbers_and_text_in_a_join_key_is_not_run_into_a_panic() {
-    // Polars plans it and panics where it joins the rows, in the thread of its own that builds
-    // the table of keys. The tables record the panic.
+fn a_bitwise_and_of_integers_and_strings_in_a_join_key_is_not_run_into_a_panic() {
+    // Polars resolves its schema and panics where it joins the rows, in the thread of its own that
+    // builds the table of keys. The tables record the panic.
     let key = field_then(
         "rk",
         vec![call(
@@ -293,7 +293,7 @@ fn a_bitwise_and_of_whole_numbers_and_text_in_a_join_key_is_not_run_into_a_panic
             vec![key],
             json!({ "how": { "choice": "right" }, "force_parallel": { "flag": true } }),
         ),
-        // The keys are what Polars gives the other side's key, text.
+        // The keys are what Polars gives the other side's key, strings.
         &working_keyed(whole_numbers(), &DataType::String),
     );
     assert!(matches!(
@@ -303,8 +303,8 @@ fn a_bitwise_and_of_whole_numbers_and_text_in_a_join_key_is_not_run_into_a_panic
 }
 
 #[test]
-fn a_bitwise_and_of_a_count_and_text_in_a_sort_key_is_not_run_into_a_panic() {
-    // Polars plans it and panics in its top-k node, in a thread of its own.
+fn a_bitwise_and_of_a_count_and_a_string_in_a_sort_key_is_not_run_into_a_panic() {
+    // Polars resolves its schema and panics in its top-k node, in a thread of its own.
     let key = field_then(
         "f",
         vec![
@@ -319,8 +319,8 @@ fn a_bitwise_and_of_a_count_and_text_in_a_sort_key_is_not_run_into_a_panic() {
 }
 
 #[test]
-fn a_moment_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
-    // Polars plans it and panics in its time code where the rows are joined.
+fn a_datetime_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
+    // Polars resolves its schema and panics in its time code where the rows are joined.
     let moment = chain(
         call(
             "polars.datetime",
@@ -355,8 +355,8 @@ fn a_moment_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
 
 #[test]
 fn a_comparison_with_the_sum_of_a_null_and_a_list_is_not_run_into_a_panic() {
-    // `a.list.std(0) != null + a` of lists of booleans: Polars plans it and panics in its
-    // arithmetic of lists where the rows are filtered.
+    // `a.list.std(0) != null + a` of lists of booleans: Polars resolves its schema and panics in
+    // its arithmetic of lists where the rows are filtered.
     let predicate = field_then(
         "a",
         vec![
@@ -382,8 +382,8 @@ fn a_comparison_with_the_sum_of_a_null_and_a_list_is_not_run_into_a_panic() {
 
 #[test]
 fn a_running_sum_of_the_first_of_an_array_in_a_pivot_is_not_run_into_a_panic() {
-    // The schema of the aggregate says whole numbers and the rows give wider ones, so that
-    // Polars panics where it builds the lists of a group: the tables record the difference.
+    // The schema of the aggregate says integers and the rows give wider ones, so that Polars panics
+    // where it builds the lists of a group: the tables record the difference.
     let aggregate = chain(
         call("polars.element", json!({})),
         vec![

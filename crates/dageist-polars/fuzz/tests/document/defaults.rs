@@ -1,4 +1,4 @@
-//! Default places carried by native step reports.
+//! The locations of default arguments carried by native step reports.
 
 use crate::support::{RequestContext, document, engine_context, field, fixture_engine, many, step};
 use dageist_editor::document::Document;
@@ -31,7 +31,7 @@ fn flag(value: bool) -> Json {
 }
 
 #[test]
-fn a_step_report_carries_the_places_whether_or_not_the_step_ran() {
+fn a_step_report_carries_the_default_locations_whether_or_not_the_step_ran() {
     let sort = |id: &str, by: &str| {
         step(
             id,
@@ -54,7 +54,7 @@ fn a_step_report_carries_the_places_whether_or_not_the_step_ran() {
         panic!("two steps");
     };
     assert!(first.schema().is_some());
-    // Polars refuses the column the second step names, and its places are still given.
+    // Polars refuses the column the second step names, and its default locations are still given.
     assert!(second.schema().is_none());
     for (index, (reported, id)) in [(first, "first"), (second, "second")]
         .into_iter()
