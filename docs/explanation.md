@@ -4889,7 +4889,7 @@ is always given one.
 ### Grids Settle What A Campaign Does Not Reach
 
 A campaign draws a literal from a few values and a call from many, so a rule that reads a literal's value or
-dtype, or a place that holds every call, is reached only by what the generator happens to write: the
+dtype, or a context that holds every call, is reached only by what the generator happens to write: the
 disagreements of #207 were found by grids built by hand, in three rounds, and not by a campaign. A grid is the
 product of named axes, and Polars judges every cell of it.
 
@@ -4900,26 +4900,26 @@ the cells on every core the host gives, each bounded by a deadline that ends the
 end, the lines that name the cells not agreed on, and the tally. `dageist-polars-fuzz` owns what the grids are
 about: the one judge of a cell, the one table every grid runs on (a column of every class the tables know and of
 every dtype they have no class of, three rows with a null between), the literals at the edges of every class,
-worked out from its bounds and precision, every place an expression stands, and the axes the catalogue and the
+worked out from its bounds and precision, every context an expression stands in, and the axes the catalogue and the
 tables give, from which every grid is built: the entries by what they apply to, the parameters by their role, the
 calls by what the tables say they do after a class, the aggregates, the options of a call and the order of two
 operands. No grid lists a method, a class or a literal by hand, so a class or an entry the catalogue gains is in
-every grid that crosses its kind, and a census test holds that every class, place and parameter is on its axis or
+every grid that crosses its kind, and a census test holds that every class, context and parameter is on its axis or
 named as left out.
 
-A cell is judged from the schema Polars works out of the step on the table's schema, with no row read, and the
-rows of the table are run where a grid asks for them (a strict cast of a value, a length, a panic), where the walk
-says Polars refuses the step on rows, and where the walk refuses a step whose plan Polars allows: a rule may say
-what Polars refuses only when it runs, so such a cell is a disagreement only where the rows run too. The tally says
+A cell is judged from the schema Polars resolves of the step on the table's schema, with no row read, and the
+rows of the table are executed where a grid asks for them (a strict cast of a value, a length, a panic), where the walk
+says Polars refuses the step at execution, and where the walk refuses a step whose plan Polars allows: a rule may say
+what Polars refuses only at execution, so such a cell is a disagreement only where the rows are executed too. The tally says
 how many cells each decided and how many cells a second the grid ran at, a few hundred to ten thousand in a debug
 build. A panic of Polars is the cell's outcome.
 
 Each cell ends as both allow, both refuse, the walk refuses only, Polars refuses only, the walk cannot tell (where a
 grid asks about the words that say a step is not told, and a walk that refuses nothing and cannot tell it is told
 apart from one that allows it) and Polars refuses, which is agreement, or allows, the dtype differs (where a grid
-asks, and both allow the step, the class the walk claims at the start of each expression and after each call is
+asks, and both allow the step, the class the walk claims at the first call of each expression and after each call is
 held to the dtype Polars gives there, as the campaign holds it, which in an aggregate or a predicate of a group by is
-a list of the values of each group), the walk panicked, unbuildable (the case cannot be made, such as a text of a
+a list of the values of each group), the walk panicked, unbuildable (the case cannot be made, such as a string of a
 length that takes longer than a cell may, or a step Polars cannot be asked of), the catalogue refuses only (the
 catalogue cannot build the step, so the step engine refuses it before the walk is asked, and the walk allows it: a
 value that does not cast to the dtype it is given, a count outside the range Python's binding takes), or set aside
@@ -4933,45 +4933,45 @@ The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
 - `literal.rs` holds every rule that reads a literal, which is every expression parameter whose role is not plain,
   and the other expression parameters of the same methods, given every value at the edges of every class with every
   dtype, on either side of a column of every class the tables measure: in a select, where a predicate stands (a
-  filter, a group's `having` and a condition's predicate), where a count or a length is read when the rows run, and
-  beside a date, a moment, a length of time or a time of day. It holds too every whole number typed into a parameter
+  filter, a group's `having` and a condition's predicate), where a count or a length is read at execution, and
+  beside a `Date`, a `Datetime`, a `Duration` or a `Time`. It holds too every integer literal given to a parameter
   of a step or a method, and every part of every function as a join's key.
 - `nulls.rs` holds every comparison with a literal, missing values compared too, as a join's key on both sides.
 - `membership.rs` holds `is_in` of a value of every column of the world in every form of what it looks up in (a
   column of every class and dtype, imploded once and twice, a literal and a null of every class, a literal followed by
   each call that keeps it, a connected list), with `nulls_equal` both ways, as a value and as a join's key, and
-  `implode` of every column with the dtype it gives at each place.
-- `typed_lists.rs` holds `polars.lit` of a list typed in: every sequence of kinds of element, of none to three and the
+  `implode` of every column with the dtype it gives in each context.
+- `typed_lists.rs` holds `polars.lit` of a list literal: every sequence of dtypes of element, of zero to three and the
   first of the longer ones, with every dtype of an element a document writes as a list and as one value; one element
-  at the edges of every class; the texts a date, a moment or a time of day is read from; every place an expression
-  stands; every parameter that takes an expression, in a select and in a window; and a `shift` filled with a list.
+  at the edges of every class; the strings a `Date`, a `Datetime` or a `Time` is parsed from; every context an expression
+  stands in; every parameter that takes an expression, in a select and in a window; and a `shift` filled with a list.
 - `business_days.rs` holds the business-day calls: every class as the receiver of `add_business_days` with each roll,
-  and of `is_business_day`; the number of days in every form; every week mask of the lengths, flags and unset flags
+  and of `is_business_day`; the number of days in every form; every week mask of the lengths, Booleans and unset Booleans
   that decide; the holidays in every form beside every class; the two ends of a count of every class; the two ends of a count
-  as many values as the rows, one value and two values, each beside each; and each call at every place.
+  as many values as the rows, one value and two values, each beside each; and each call in every context.
 - `explode_elements.rs` holds `explode`, `list.explode` and `arr.explode`: every class and dtype of the world, and every
-  list and array nested a level deeper, as the receiver in each form; every setting of the two flags beside every
-  receiver; the tables of empty lists, of arrays of width 0 and of nulls alone; every place an expression stands; a call
-  after each explode, the plain calls that the tables say give one value or keep as many values of whole numbers, and
-  the cuts, the counts, the readers of the elements' dtype and the methods of lists, arrays and structs the grid names;
+  list and array nested a level deeper, as the receiver in each form; every setting of the two Boolean options beside every
+  receiver; the tables of empty lists, of arrays of width 0 and of nulls alone; every context an expression stands in; a call
+  after each explode, the plain calls that the tables say give one value or keep as many values of integers, and
+  the slices, the counts, the readers of the inner dtype and the methods of lists, arrays and structs the grid names;
   and the values an explode gives beside a column, in a select beside a column, in `with_columns`, added to a column, as
   the key of `sort_by`, `top_k_by`, `min_by` and `max_by`, and as the key of a group whose aggregate reads a column,
   with an aggregate and a call that keeps the values after it, as the column and as one value of it; each in each
   engine, on a table of three rows and of none.
 - `seeds.rs` holds the seed of every entry of the catalogue that has a parameter named `seed`: `hash`, `rank` with its
   method `random` and with the one it is left to, `rolling_rank`, `rolling_rank_by`, `shuffle`, `sample` and
-  `list.sample`; the whole numbers on
-  each side of nothing and at the edges of the number a document holds, a number with a fraction and a text, and a seed
-  not set; a column of text, of a whole number and of a float as the receiver; each in each engine, on a table of three
+  `list.sample`; the integers on
+  each side of zero and at the edges of the number a document holds, a float and a string, and a seed
+  not set; a `String` column, an integer column and a float column as the receiver; each in each engine, on a table of three
   rows and of none.
 - `sorted_and_shuffled.rs` holds `set_sorted` and `shuffle` in five grids: every class and dtype of the world as the
-  receiver in each form and a null typed in, every setting of the two flags of `set_sorted` and a seeded and an unseeded
-  `shuffle`, on the world's rows and on rows that are all null; every place an expression stands; a call after each,
+  receiver in each form and a null literal, every setting of the two Boolean options of `set_sorted` and a seeded and an unseeded
+  `shuffle`, on the world's rows and on rows that are all null; every context an expression stands in; a call after each,
   the calls that read an order, `sort`, `unique`, `unique_counts`, `max`, `median`, `quantile`, `rank`, `is_sorted`,
-  `search_sorted`, `index_of`, `top_k`, a cut, and an aggregate and a window, at every place on the world's rows and in
+  `search_sorted`, `index_of`, `top_k`, a slice, and an aggregate and a window, in every context on the world's rows and in
   a select on rows in the order the claim says, on rows that are not in order and on rows of nulls alone; and the key
   of each method of `_by` that Polars reads as sorted, the rolling ones and `ewm_mean_by` and `ewm_sum_by`, called on
-  by each, beside values that hold a null and values that hold none, with every other method of `_by` named on the axis
+  by each, beside values that hold a null and values that hold no null, with every other method of `_by` named on the axis
   of the methods, a guard that fails where one is neither crossed nor named; each in each engine, on a table of three
   rows and of none.
 - `samples.rs` holds `sample` and `list.sample` in five grids: every class and dtype of the world as what they follow, as
@@ -4992,62 +4992,62 @@ The grids are in `crates/dageist-polars/fuzz/tests/grids/`:
   replacement. Each in each engine, on a table of three rows and of none.
 - `reinterpret.rs` holds `reinterpret` in three grids: every class and dtype of the world as what it follows, in the
   column, one value, the first row and a literal, with a call that gives neither `signed` nor a `dtype`, `signed` as
-  none, true and false, each dtype a document writes alone and beside `signed` as none, true and false; every place an
-  expression stands, over a whole number, an unsigned one, a float of 16 and of 64 bits and a decimal, as the column
-  and as one value, with `signed` and four dtypes; and the numbers typed without a dtype, one for each dtype Polars
-  falls back to, with and without a dtype, after what keeps them open, among it a `clip` given a typed bound and a
-  `pow` given a typed exponent, what settles them and what gives them a dtype, at every place but a pivot's aggregate,
+  none, true and false, each dtype a document writes alone and beside `signed` as none, true and false; every context an
+  expression stands in, over a signed integer, an unsigned one, a `Float16`, a `Float64` and a decimal, as the column
+  and as one value, with `signed` and four dtypes; and the numeric literals without an explicit dtype, one for each dtype Polars
+  falls back to, with and without an explicit dtype, after what keeps them open, among it a `clip` given a bound with an explicit dtype and a
+  `pow` given an exponent with an explicit dtype, what settles them and what gives them a dtype, in every context but a pivot's aggregate,
   with `signed` and five dtypes. The last two grids cross a call that gives neither and one that gives both as well.
   For a call that gives neither or both the one refusal of the walk that counts is by
   `reinterpret-takes-signed-or-a-dtype`, and for a number that stays open it is by `open-number-is-not-reinterpreted`,
-  which the walk does not give after a `clip` given a typed bound and a `pow` given a typed exponent
+  which the walk does not give after a `clip` given a bound with an explicit dtype and a `pow` given an exponent with an explicit dtype
   ([#459](https://github.com/bj-data-eng/dageist/issues/459)); each in each engine, on a table of three rows and of
   none.
 - `group.rs` holds [a step that groups](#the-step-that-groups): a key of every class in every form, with
   `maintain_order` unset, true and false; every aggregate, by position and by name, with its dtype; every call that
   does not aggregate, alone and around the first value, which gives a list of its dtype for each group; every
-  finishing call with every setting of its options; a `having` predicate of every class, started from the values,
+  finishing call with every setting of its options; a `having` predicate of every class, beginning with the values,
   the first, a null or a literal of a class and followed by every call, given once and twice; no key or no aggregate;
-  and the chains that do not end in one finishing call, which the document refuses before Polars is asked.
+  and the expressions that do not end in one finishing call, which the document refuses before Polars is asked.
 - `kernels.rs` holds what a group evaluates on the values of each group, in `agg` and in `having`, with a key and with
   none, beside a select of the same as the control: the key of a window in every form, every expression parameter of
   every method with a receiver of the class the method first accepts and an argument that are each a column, an
   aggregate, a literal or a null, and a condition whose predicate the tables refuse.
-- `open.rs` holds a number typed without a dtype, below.
+- `open.rs` holds a numeric literal without an explicit dtype, below.
 
 What the grids leave is named in each test with its reason, as the walk refusing by design what the data decide, a
 limit of the tables measured as columns where a cell gives a literal, a check of a debug build, or a difference to
 settle, which says so.
 
-`grids/open.rs` holds the grids of a number typed without a dtype, which Polars keeps open as `dyn int` or
+`grids/open.rs` holds the grids of a numeric literal without an explicit dtype, which Polars keeps open as `dyn int` or
 `dyn float`. They cross a number, at the edges of the dtypes it falls back to and
 past them, with how it stands (alone, repeated, the values of a condition, one value of it open, a struct's field,
 a struct of its absolute value or of a repeat, the structs or the counts of it as the values of a condition) and the
-calls that follow it, which are every method of the catalogue that is given nothing, by what the tables say it does
+calls that follow it, which are every method of the catalogue that is given no argument, by what the tables say it does
 with a number of each class it falls back to (`axes::does`): it gives back the class it follows, it aggregates and
-gives it back, it gives it back for some, or it changes it. They are crossed as chains of one to three, with every pair
-of the first two kinds, the first of each family of them with every call that changes the class, and every chain of
-three of the first of each family, beside a few given an operand or a value, which are named cases. One grid puts the chains as a join's key, open on either side against the key of the number typed,
-open on both and typed on both: where Polars refuses the key the walk must say that it cannot tell it, in the words of
-an open number in a key, and where Polars takes the key typed on both sides it must tell it; the other puts them in a
-select, a filter and a sort key, open and typed, where none is refused for the number and the dtypes at each place are
+gives it back, it gives it back for some, or it changes it. They are crossed as expressions of one to three methods, with every pair
+of the first two kinds, the first of each family of them with every call that changes the class, and every expression of
+three of the first of each family, beside a few given an operand or a value, which are named cases. One grid puts the expressions as a join's key, open on either side against the key of the number with an explicit dtype,
+open on both and with an explicit dtype on both: where Polars refuses the key the walk must say that it cannot tell it, in the words of
+an open number in a key, and where Polars takes the key with an explicit dtype on both sides it must tell it; the other puts them in a
+select, a filter and a sort key, open and with an explicit dtype, where none is refused for the number and the dtypes at each location are
 Polars'. A key that the walk cannot tell for another reason is not counted as agreeing, and is named where Polars
 refuses it. What the grid of the keys leaves is named in the test: a key that holds a call that is no elementwise one by the
 tables of contexts, which the walk refuses even where an aggregate follows, where Polars takes a key of one value
 whole; two keys that are open numbers, which the walk judges apart where Polars matches them; the fields of the counts
 that a condition of open numbers gives and of a condition of structs, which the walk does not carry; a logarithm,
-whose base the walk reads as an operand it is not given; a sum of two open numbers; and the product of a number with a
-fraction, which Polars plans as `Int64` and runs as `Float64`, a mismatch of its own between the planned and the
-executed dtype that a number typed does not have, so the keys differ in the planned dtype and the tables give the
-dtype of the rows. Polars settles the number that stands alone as a key and
-an aggregate that directly follows the literal that starts a chain, and keeps it open through a call that gives back the
-dtype for every number the call allows, whatever follows it, aggregates included, and through the same calls of a
-`repeat` and of the values of a condition; it settles it through a call that gives a number with a fraction for a whole
-number, as a square root and the mean do. The walk follows that by what starts the chain and by what the tables say the
-call after it gives. Calls that only whole numbers take are crossed with whole numbers alone, in a grid of their own.
-`open.rs` also crosses a column of every whole number class with the comparisons that compare missing values,
-in both orders, with the numbers at the edges, as a join's key and in a select, and holds the dtype at the start
-and after the call to Polars'.
+whose base the walk reads as an operand it is not given; a sum of two open numbers; and the product of a float
+literal, which Polars resolves as `Int64` at schema resolution and executes as `Float64`, a mismatch of its own
+between the dtype of schema resolution and of execution that a literal with an explicit dtype does not have, so the
+keys differ in the resolved dtype and the tables give the dtype of the rows. Polars settles the number that stands
+alone as a key and an aggregate that directly follows the literal an expression begins with, and keeps it open through
+a call that gives back the dtype for every number the call allows, whatever follows it, aggregates included, and
+through the same calls of a `repeat` and of the values of a condition; it settles it through a call that gives a float
+for an integer, as a square root and the mean do. The walk follows that by what the expression begins with and by what
+the tables say the call after it gives. Calls that only integers take are crossed with integers alone, in a grid of
+their own. `open.rs` also crosses a column of every integer class with the comparisons that compare missing values, in
+both orders, with the numbers at the edges, as a join's key and in a select, and holds the dtype at the first call and
+after the call to Polars'.
 
 A grid is cheap to run, so it is a gate of the engine's tests and a campaign is not one for each change: the
 campaigns explore how calls compose, in the background, and a finding becomes a new choice or a new axis of a grid,
