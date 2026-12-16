@@ -6,6 +6,7 @@ use dageist_catalog::KindName;
 use polars::prelude::{Expr, PlSmallStr, PolarsError, as_struct};
 
 use super::builders::functions::lazily;
+use super::builders::reading::name_of;
 use super::{Argument, Arguments, BuildError, backend_error};
 
 type Built = Result<Expr, BuildError>;
@@ -97,8 +98,8 @@ pub(super) fn polars_struct(arguments: &Arguments) -> Built {
     let mut exprs = arguments.expressions("exprs")?;
     for (name, value) in arguments.pairs("named_exprs")? {
         match (name, value) {
-            (Argument::Columns(names), Argument::Expression(expr)) if names.len() == 1 => {
-                exprs.push(expr.alias(names[0].as_str()));
+            (key, Argument::Expression(expr)) => {
+                exprs.push(expr.alias(name_of("named_exprs", &key)?));
             }
             (_, other) => {
                 return Err(Arguments::wrong(

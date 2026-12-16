@@ -270,7 +270,10 @@ pub(super) fn one_character(
 }
 
 /// The name in one key or value of a pairs argument of kind column.
-pub(super) fn name_of(parameter: &'static str, argument: &Argument) -> Result<String, BuildError> {
+pub(in crate::catalog) fn name_of(
+    parameter: &'static str,
+    argument: &Argument,
+) -> Result<String, BuildError> {
     match argument {
         Argument::Columns(names) if names.len() == 1 => Ok(names[0].clone()),
         Argument::Columns(_) => Err(BuildError::WrongKind {
