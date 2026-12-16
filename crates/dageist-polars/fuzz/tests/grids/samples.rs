@@ -1029,7 +1029,7 @@ fn known_of_the_typed_counts(axis: &'static str) -> Vec<Known<Kind>> {
             "the tables measured the count as a string that does not parse as a number, and refuse \
              the numeric string that Polars casts to a count where it accepts one (#229)",
         )
-        .saying("failed in column 'b'")
+        .saying("conversion from `str` to `u32` failed")
         .shared(),
         Known::new(
             Kind::CannotTellPolarsAllows,

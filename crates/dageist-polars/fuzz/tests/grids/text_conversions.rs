@@ -1425,7 +1425,10 @@ fn known_bases() -> Vec<Known<Kind>> {
              is no base, and an integer cast to the Null dtype, which fails, where a null has no \
              value and Polars accepts it as a base (#228)",
         )
-        .saying_one_of(&["called with invalid base", "failed in column 'literal'"]),
+        .saying_one_of(&[
+            "called with invalid base",
+            "conversion from `i64` to `null` failed",
+        ]),
     ]);
     known
 }
