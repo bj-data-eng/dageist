@@ -64,7 +64,7 @@ pub enum Cause {
     },
     /// A step that groups and stops before a call finishes the grouping.
     UnfinishedGrouping {
-        /// How far the chain came, such as `a group by`.
+        /// What the step has reached, such as `` `group_by` ``.
         found: &'static str,
     },
     /// An expression that ends where a condition still lacks its `then`.
