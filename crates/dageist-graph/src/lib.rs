@@ -12,8 +12,8 @@
 //! it makes it and refuses one that names something the graph lacks, fills a
 //! slot from an output of another kind, or would make a node read itself.
 //! What a reference cannot be checked against without data, such as whether
-//! a column exists, is left to whoever works out the schemas, which this
-//! crate knows nothing of. [`Graph::gaps`] says what a node still lacks, and
+//! a column exists, is left to schema resolution, which this crate knows
+//! nothing of. [`Graph::gaps`] says what a node still lacks, and
 //! [`Graph::order`] gives the order nodes are worked out in.
 //!
 //! The [`Layout`] holds where each node's box stands, apart from the graph,

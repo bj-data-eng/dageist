@@ -36,7 +36,7 @@ pub enum Pick {
     Folder,
 }
 
-/// Opens the system's dialog with rfd and gives the path chosen, or nothing when the dialog was
+/// Opens the system's dialog with rfd and gives the path chosen, or `None` when the dialog was
 /// cancelled. A file is picked among the kinds the dialog offers.
 fn pick(pick: Pick) -> Option<PathBuf> {
     let files = || {

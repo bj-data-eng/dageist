@@ -29,7 +29,7 @@ pub struct Size {
 pub struct Frame {
     /// Where it stands.
     pub place: Place,
-    /// Its size, or nothing while it takes the size its content needs.
+    /// Its size, or `None` while it takes the size its content needs.
     pub size: Option<Size>,
 }
 

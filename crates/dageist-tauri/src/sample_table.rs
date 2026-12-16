@@ -5,7 +5,7 @@
 //! its Parquet files one block at a time. These commands hold whichever is
 //! open between calls, report its shape as a serializable view and answer
 //! blocks as the raw bytes of a frame: the number of each row and a report of
-//! the block, written as text here, and then the block's Arrow IPC stream, which
+//! the block, written as strings here, and then the block's Arrow IPC stream, which
 //! the view reads. The frame is in
 //! [the reference](../../../docs/reference.md#the-block-frame).
 //!
@@ -56,7 +56,7 @@ pub struct ColumnView {
     numeric: bool,
 }
 
-/// The figures of the open table, written as text for the view to show as they
+/// The figures of the open table, written as strings for the view to show as they
 /// are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -282,7 +282,7 @@ pub(crate) fn before_next_block_publication(action: impl FnOnce() + 'static) {
 
 /// Returns `length` rows of the table open in `open` starting at `offset`,
 /// limited to `columns`, as the bytes of a frame: the number of each row and a
-/// report of the block, and the block as an Arrow IPC stream of text. A block
+/// report of the block, and the block as an Arrow IPC stream of strings. A block
 /// holds at most [`limits::MAX_BLOCK_ROWS`] rows.
 pub fn table_block_bytes(
     engine: &dyn Engine,
@@ -352,7 +352,7 @@ pub async fn open_sample_result<R: Runtime>(app: AppHandle<R>) -> Result<TableVi
 
 /// Returns `length` rows of the open table starting at `offset`, limited to
 /// `columns`, as the raw bytes of a frame: the number of each row and a report of
-/// the block, and the block as an Arrow IPC stream of text. A block holds at most
+/// the block, and the block as an Arrow IPC stream of strings. A block holds at most
 /// [`limits::MAX_BLOCK_ROWS`] rows.
 #[tauri::command]
 pub async fn table_block<R: Runtime>(

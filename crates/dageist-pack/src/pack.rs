@@ -19,7 +19,7 @@ pub struct Object<'a> {
     pub kind: Kind,
     /// Its bytes, as git stores them before compression.
     pub data: &'a [u8],
-    /// The object it is to be stored against, by its place in the list, which must come before
+    /// The object it is to be stored against, by its index in the list, which must come before
     /// it and be of the same kind. It is stored against it only when the delta is smaller than
     /// the object stored whole and the base is not at the deepest a chain may go.
     pub base: Option<usize>,
@@ -60,14 +60,14 @@ pub struct Written {
 pub enum PackError {
     /// An object's base does not come before it.
     BaseNotBefore {
-        /// The object, by its place in the list.
+        /// The object, by its index in the list.
         object: usize,
         /// The base it names.
         base: usize,
     },
     /// An object's base is of another kind: a delta's object takes its base's kind.
     KindDiffers {
-        /// The object, by its place in the list.
+        /// The object, by its index in the list.
         object: usize,
         /// The base it names.
         base: usize,
@@ -75,7 +75,7 @@ pub enum PackError {
     /// An object is given twice: its bytes and kind are those of an earlier one, and git refuses
     /// a pack that holds an object twice.
     Repeated {
-        /// The later object, by its place in the list.
+        /// The later object, by its index in the list.
         object: usize,
         /// The first object it repeats.
         first: usize,
@@ -84,7 +84,7 @@ pub enum PackError {
     Empty,
     /// The pack would hold more objects than a pack's header can count.
     TooMany(usize),
-    /// Writing the pack or its index failed; the text says why.
+    /// Writing the pack or its index failed; the message says why.
     Write {
         /// What was being done.
         context: &'static str,

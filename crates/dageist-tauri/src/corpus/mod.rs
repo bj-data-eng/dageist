@@ -1,11 +1,12 @@
 //! A corpus of step documents, with the report the host gives for each, written for the view's
 //! tests.
 //!
-//! The view's grid test runs the model for every place the engine allows an entry at, one piece
-//! at a time. This holds whole documents, each made by the engine's own edits and run by the
-//! engine, so that the view can rebuild every piece of every one from the offers the model makes
-//! at its place. See [the explanation](../../../../docs/explanation.md#the-corpus-of-step-documents)
-//! for what it holds and how its coverage is made certain.
+//! The view's grid test runs the model for every context and value the engine allows an entry
+//! after, one call at a time. This holds whole documents, each made by the engine's own edits and
+//! run by the engine, so that the view can rebuild every call of every one from the offers the
+//! model makes at its location. See
+//! [the explanation](../../../../docs/explanation.md#the-corpus-of-step-documents) for what it
+//! holds and how its coverage is made certain.
 //!
 //! The module is part of the host's tests only: `main.rs` compiles it under `cfg(test)`.
 
@@ -43,10 +44,10 @@ pub(crate) struct Part {
     pub documents: Vec<Reported>,
 }
 
-/// Sets the number of every temporary column of Polars that a text names to 0. Polars numbers the
+/// Sets the number of every temporary column of Polars that a string names to 0. Polars numbers the
 /// temporary columns it makes by how many it has made in the process, so a reason that quotes one,
-/// such as the plan a failure on the rows prints, would otherwise differ with what else the process
-/// has run, and the files would differ from one run to the next.
+/// such as the plan a failure at execution prints, would otherwise differ with what else the
+/// process has run, and the files would differ from one run to the next.
 fn steady(value: &mut serde_json::Value) {
     match value {
         serde_json::Value::String(text) => {

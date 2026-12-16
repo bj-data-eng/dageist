@@ -181,7 +181,7 @@ impl Session {
 
     /// Makes `edit` on the graph, which must be at `revision`, and gives the
     /// node it added, if any. A transform it adds starts with no steps; a
-    /// node it removes takes its document and its place in the layout with
+    /// node it removes takes its document and its frame in the layout with
     /// it. A refused edit leaves the session as it was.
     ///
     /// # Errors

@@ -36,7 +36,7 @@ enum ShapeView {
     },
 }
 
-/// The type of a literal typed in.
+/// The type of a literal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum ValueTypeView {
@@ -55,7 +55,7 @@ struct ChoiceView {
     shown: String,
 }
 
-/// The word for none and what it does, as the language file gives them.
+/// The word for `None` and what it does, as the language file gives them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct NoneView {
     shown: String,
@@ -80,13 +80,13 @@ enum KindView {
     },
     Dtype,
     Duration,
-    /// A regular expression. Where the entry has a flag that makes the text plain text, as
-    /// `literal` does, the flag's parameter name.
+    /// A regular expression. Where the entry has a Boolean parameter that makes the pattern a
+    /// literal string, as `literal` does, that parameter's name.
     Pattern {
         #[serde(rename = "plainTextFlag")]
         plain_text_flag: Option<&'static str>,
     },
-    /// A time zone, as Polars reads one. A parameter that may also be given none, as
+    /// A time zone, as Polars reads one. A parameter that may also be given `None`, as
     /// `replace_time_zone`'s is, says so.
     TimeZone {
         none: Option<NoneView>,
@@ -127,13 +127,13 @@ pub(crate) enum DefaultView {
     },
     /// An empty `*` or `**` parameter.
     Empty,
-    /// A default the engine does not read as a value.
+    /// A default the engine does not parse as a value.
     Other,
 }
 
 /// What a parameter holds, in the one shape the view draws every kind of
-/// parameter from. It mirrors `SettingView` in `ui/packages/host/src/contract.ts`. A number or text
-/// comes with the words the engine shows it as.
+/// parameter from. It mirrors `SettingView` in `ui/packages/host/src/contract.ts`. An integer,
+/// a float or a string comes with the words the engine shows it as.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum SettingView {
@@ -151,7 +151,7 @@ pub(crate) enum SettingView {
         value: f64,
         shown: String,
     },
-    /// Text that is typed: a string, a duration or a path.
+    /// A value given as a string: a string, a duration or a path.
     Text {
         value: String,
         shown: String,
@@ -164,11 +164,11 @@ pub(crate) enum SettingView {
     Field {
         column: String,
     },
-    /// An expression that starts from `polars.element` and calls this method.
+    /// An expression whose first call is `polars.element`, followed by this method.
     Element {
         method: &'static str,
     },
-    /// A comparison of a field with something else, by the entry that compares.
+    /// A comparison of a column with something else, by the entry that compares.
     Comparison {
         entry: &'static str,
         field: Box<SettingView>,
@@ -277,7 +277,7 @@ struct ParameterView {
     /// where it must be given, Polars decides or the default is not a value.
     default_setting: Option<SettingView>,
     /// Where the expression the parameter holds stands, when a named position
-    /// holds it. The tables of allowed combinations are asked at that place.
+    /// holds it. The tables of allowed combinations are asked at that position.
     position: Option<PositionView>,
     /// Whether the editor offers the parameter: it lists it among a method's options. One that is
     /// not is in Python's signature and changes nothing here.
@@ -293,7 +293,7 @@ enum AppliesView {
     /// A call on a group by, after `group_by`: `having`, or one that finishes the grouping.
     Grouped,
     Function,
-    /// One link of `when`, `then` and `otherwise`.
+    /// One call of a `when`, `then` and `otherwise` expression.
     Condition,
 }
 
@@ -328,7 +328,7 @@ struct WordsView {
     title: String,
 }
 
-/// A comparison of a field with a value: the entry that makes it, and its sign.
+/// A comparison of a column with a value: the entry that makes it, and its sign.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct ComparisonView {
     entry: &'static str,
@@ -647,9 +647,9 @@ mod tests {
     #[test]
     fn a_parameter_that_does_nothing_for_the_editor_is_not_offered_and_the_others_are() {
         let view = view();
-        // A typed pattern is always refused when it is none, so `strict` changes nothing for
-        // `contains` and `find`, which the editor does not list. For a split it decides what a
-        // separator that is a column of patterns does, so it stays.
+        // A pattern literal is always refused when it is not a valid regular expression, so
+        // `strict` changes nothing for `contains` and `find`, which the editor does not list. For
+        // a split it decides what a separator that is a column of patterns does, so it stays.
         for id in ["Expr.str.contains", "Expr.str.find"] {
             assert_eq!(
                 parameter(&view, id, "strict")["offered"],
@@ -671,7 +671,7 @@ mod tests {
 
     #[test]
     fn shift_serializes_as_its_python_signature_and_the_catalogue_rules_give() {
-        // `Expr.shift(n=1, *, fill_value=None)`: `n` is a whole number or an
+        // `Expr.shift(n=1, *, fill_value=None)`: `n` is an integer or an
         // expression, `fill_value` any expression, both one value and lazy-safe.
         // The words are those of the English file.
         assert_eq!(
@@ -737,7 +737,7 @@ mod tests {
 
     #[test]
     fn a_per_item_parameter_names_the_parameter_it_follows() {
-        // `LazyFrame.sort(by, *more_by, descending=False, ...)`: one flag, or
+        // `LazyFrame.sort(by, *more_by, descending=False, ...)`: one Boolean, or
         // one for each of `by`.
         assert_eq!(
             parameter(&view(), "LazyFrame.sort", "descending"),
@@ -757,9 +757,9 @@ mod tests {
 
     #[test]
     fn the_comparisons_a_test_makes_come_with_the_signs_of_the_language_file() {
-        // Each is an entry of the catalogue that takes what a field is compared with as `other`,
+        // Each is an entry of the catalogue that takes what a column is compared with as `other`,
         // in the order they are offered. The signs are written as on paper: `≠`, `≥` and `≤`
-        // each take one character, while Polars' own text keeps `!=`, `>=` and `<=`.
+        // each take one character, while Polars' own operators keep `!=`, `>=` and `<=`.
         let view = view();
         assert_eq!(
             view["comparisons"],
@@ -857,7 +857,7 @@ mod tests {
     }
 
     #[test]
-    fn a_default_is_read_as_each_type_python_writes() {
+    fn a_default_is_parsed_as_each_type_python_writes() {
         // The kinds that no catalogued parameter has yet, from Python's own spellings.
         let cases = [
             ("7", json!({ "kind": "integer", "value": 7 })),
@@ -880,7 +880,7 @@ mod tests {
     }
 
     #[test]
-    fn the_links_of_a_condition_apply_to_a_condition() {
+    fn the_calls_of_a_condition_apply_to_a_condition() {
         let view = view();
         // `polars.when(*predicates, **constraints)` starts one, `Then.otherwise(statement)`
         // ends it, and both are of the condition family.
@@ -892,7 +892,7 @@ mod tests {
         assert_eq!(statement["default"], json!({ "kind": "required" }));
         assert_eq!(statement["kind"], json!({ "kind": "expression" }));
         assert_eq!(entry(&view, "Then.otherwise")["applies"], "condition");
-        // `polars.element()` is a function of the start family, with no parameter.
+        // `polars.element()` is a function of the `start` family, with no parameter.
         let element = entry(&view, "polars.element");
         assert_eq!(element["applies"], "function");
         assert_eq!(element["family"], "start");

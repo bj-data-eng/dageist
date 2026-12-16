@@ -147,7 +147,7 @@ impl Workspace {
     /// has. Its `.git` and `.dageist` folders at the top are passed by, and so are the files an
     /// operating system writes into a folder a person browses, wherever they are and in the data
     /// too: `.DS_Store`, `._` files, and `Thumbs.db` and `desktop.ini` in any case. A folder of
-    /// one of those names is read as any other. A path to a data file
+    /// one of those names is read like any other. A path to a data file
     /// outside its `data/` folder is read against `root` all the same, and finds no file there
     /// until one is put there. Symbolic links are refused, not followed.
     ///
@@ -247,7 +247,7 @@ impl Workspace {
     }
 
     /// Saves `saved` as a commit with `message`, and makes the files on disk match it. Gives the
-    /// commit's id in hexadecimal, or nothing when `saved` is what the latest commit holds, in
+    /// commit's id in hexadecimal, or `None` when `saved` is what the latest commit holds, in
     /// which case no commit is made.
     ///
     /// # Errors
@@ -928,7 +928,7 @@ impl Workspace {
         Ok(loose)
     }
 
-    /// Removes the loose objects of `ids`, or every loose object when `ids` is nothing.
+    /// Removes the loose objects of `ids`, or every loose object when `ids` is `None`.
     fn remove_loose(&self, ids: Option<&BTreeSet<ObjectId>>) -> Result<(), WorkspaceError> {
         for id in self.loose()? {
             if ids.is_some_and(|ids| !ids.contains(&id)) {
@@ -1001,7 +1001,7 @@ fn ensure_empty(root: &Path) -> Result<(), WorkspaceError> {
 }
 
 /// Refuses the entry at `path` when it is a symbolic link, which a workspace's folder does not
-/// hold: a link would make a file of the workspace one that lies elsewhere.
+/// hold: a symbolic link would make a file of the workspace one that lies elsewhere.
 fn refuse_link(kind: std::fs::FileType, path: &Path) -> Result<(), WorkspaceError> {
     if kind.is_symlink() {
         return Err(WorkspaceError::Io {
@@ -1016,7 +1016,7 @@ fn refuse_link(kind: std::fs::FileType, path: &Path) -> Result<(), WorkspaceErro
 /// paths in it. Its `.git`, `.dageist` and `data` folders at the top hold no file of the format
 /// and are passed by; anywhere else, they are files the format has no place for. A file an
 /// operating system writes there ([`files::written_by_the_system`]) is passed by wherever it is;
-/// a folder of that name is read as any other.
+/// a folder of that name is read like any other.
 fn folder_files(folder: &Path) -> Result<Files, WorkspaceError> {
     let mut found = Files::new();
     let mut folders = vec![(folder.to_path_buf(), String::new())];
@@ -1049,8 +1049,8 @@ fn folder_files(folder: &Path) -> Result<Files, WorkspaceError> {
     Ok(found)
 }
 
-/// Copies every file under `from` to the same place under `to`, but for the files an operating
-/// system writes ([`files::written_by_the_system`]); nothing when `from` is missing.
+/// Copies every file under `from` to the same relative path under `to`, but for the files an
+/// operating system writes ([`files::written_by_the_system`]); nothing when `from` is missing.
 fn copy_tree(from: &Path, to: &Path) -> Result<(), WorkspaceError> {
     if !from.is_dir() {
         return Ok(());

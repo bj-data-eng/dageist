@@ -1,6 +1,6 @@
-//! Figures written as text, for the view to show as they are.
+//! Figures written as strings, for the view to show as they are.
 //!
-//! The view formats no number: a count, a size or a time is text from here,
+//! The view formats no number: a count, a size or a time is a string from here,
 //! written the same way wherever it is shown.
 //!
 //! The figures are English: groups of three digits are separated by commas, a
@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-/// A whole number with a comma between each group of three digits, as in
+/// An integer with a comma between each group of three digits, as in
 /// `2,000,066`.
 pub(crate) fn count(number: usize) -> String {
     let digits = number.to_string();

@@ -366,7 +366,7 @@ mod tests {
     }
 
     #[test]
-    fn a_length_that_is_not_a_number_is_malformed() {
+    fn a_length_that_is_not_an_integer_is_malformed() {
         for length in ["", "-1", "1e3", "0x10", "1 2"] {
             let raw = format!("POST /x HTTP/1.1\r\nContent-Length: {length}\r\n\r\n");
             assert!(

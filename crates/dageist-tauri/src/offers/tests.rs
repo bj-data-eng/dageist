@@ -152,7 +152,8 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
             "{id}: {verdict}"
         );
     }
-    // A start is refused after a value by the shape of an expression, and steps are not offered.
+    // A first call is refused after a value by the shape of an expression, and steps are not
+    // offered.
     assert_eq!(
         offered(&answer, "polars.col")["verdict"]["refusal"]["source"],
         json!({ "by": "structure" })
@@ -179,7 +180,7 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
 }
 
 #[test]
-fn a_function_is_offered_to_hold_a_chain_as_polars_takes_a_value_of_what_the_chain_has() {
+fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_it_has() {
     let asked = |dtype: &str| {
         invoke(
             "wraps_at",
@@ -198,26 +199,27 @@ fn a_function_is_offered_to_hold_a_chain_as_polars_takes_a_value_of_what_the_cha
             "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
         })
     );
-    // The first of several values may be a timestamp, and the chain goes on as one.
+    // The first of several values may be a timestamp, and the expression goes on as one.
     assert_eq!(
         offered(&datetimes, "polars.coalesce")["verdict"]["result"],
         json!("Datetime(us)")
     );
-    // Polars cannot make a moment of a count since 1970 from a timestamp, and says so.
+    // Polars cannot make a `Datetime` of a count since the Unix epoch from a timestamp, and says
+    // so.
     let epoch = &offered(&datetimes, "polars.from_epoch")["verdict"];
     assert_eq!(epoch["kind"], "refused");
     assert_eq!(
         epoch["refusal"]["source"],
         json!({ "by": "polars", "stage": "schema" })
     );
-    // A whole number is a count since 1970, which is a timestamp.
+    // An integer is a count since the Unix epoch, which is a timestamp.
     let counts = asked("Int64");
     assert_eq!(
         offered(&counts, "polars.from_epoch")["verdict"]["result"],
         json!("Datetime(us)")
     );
-    // A column is picked by its name, so it holds no chain; every other entry is a function, and
-    // the methods and steps are not asked of.
+    // A column is picked by its name, so it holds no expression; every other entry is a function,
+    // and the methods and steps are not asked of.
     let column = &offered(&counts, "polars.col")["verdict"]["refusal"];
     assert_eq!(column["source"], json!({ "by": "structure" }));
     assert_eq!(
@@ -235,7 +237,7 @@ fn a_function_is_offered_to_hold_a_chain_as_polars_takes_a_value_of_what_the_cha
 }
 
 #[test]
-fn nothing_holds_a_chain_where_there_is_no_value_yet() {
+fn no_function_holds_an_expression_where_there_is_no_value_yet() {
     for after in [
         json!({ "kind": "start" }),
         json!({ "kind": "condition", "state": "then" }),
@@ -254,7 +256,7 @@ fn nothing_holds_a_chain_where_there_is_no_value_yet() {
 }
 
 #[test]
-fn a_method_that_takes_a_whole_number_by_default_is_offered_with_it() {
+fn a_method_that_takes_an_integer_by_default_is_offered_with_it() {
     let answer = invoke(
         "offers_at",
         json!({
@@ -268,7 +270,7 @@ fn a_method_that_takes_a_whole_number_by_default_is_offered_with_it() {
         offered(&answer, "Expr.shift")["argument"],
         json!({ "parameter": "n", "literal": { "kind": "integer", "value": 1, "shown": "1" } })
     );
-    // `date` takes none, and a refused method is given none.
+    // `date` takes no argument, and a refused method is given none.
     assert_eq!(offered(&answer, "Expr.dt.date")["argument"], Value::Null);
     assert_eq!(offered(&answer, "Expr.sum")["argument"], Value::Null);
 }
@@ -284,7 +286,7 @@ fn a_method_whose_first_parameter_defaults_to_none_is_offered_starting_without_i
     )
     .expect("offers");
     // `strip_chars(characters=None)`, its two sides and `over(partition_by=None)` start with
-    // nothing for the first parameter, which holds what Polars gives it when it is not given.
+    // no argument for the first parameter, which holds what Polars gives it when it is not given.
     for (id, parameter) in [
         ("Expr.str.strip_chars", "characters"),
         ("Expr.str.strip_chars_start", "characters"),
@@ -340,7 +342,7 @@ fn a_method_that_is_added_starts_with_a_slot_for_each_parameter_it_must_be_given
         // The first parameter that is an expression is the argument, drawn where the method is.
         ("Expr.str.head", json!([])),
         ("Expr.str.starts_with", json!([])),
-        // What has a default, or that Python leaves to None, is an option to add.
+        // What has a default, or that Python leaves to `None`, is an option to add.
         ("Expr.str.strip_chars", json!([])),
         ("Expr.str.to_uppercase", json!([])),
         ("Expr.str.pad_start", json!([])),
@@ -350,7 +352,7 @@ fn a_method_that_is_added_starts_with_a_slot_for_each_parameter_it_must_be_given
 }
 
 #[test]
-fn what_may_start_an_expression_depends_on_where_it_stands() {
+fn what_may_begin_an_expression_depends_on_where_it_stands() {
     let at = |outer_name: &str| {
         invoke(
             "offers_at",
@@ -367,8 +369,8 @@ fn what_may_start_an_expression_depends_on_where_it_stands() {
         offered(&select, "polars.element")["verdict"]["refusal"]["source"],
         json!({ "by": "rule", "rule": "element-only-in-pivot-aggregate" })
     );
-    // A function that makes a date, a moment, a length of time, a range or a repeat starts a chain
-    // beside them.
+    // A function that makes a `Date`, a `Datetime`, a `Duration`, a range or a repeat begins an
+    // expression beside them.
     assert_eq!(
         allowed(&select),
         [
@@ -475,7 +477,7 @@ fn what_may_start_an_expression_depends_on_where_it_stands() {
 }
 
 #[test]
-fn a_condition_that_is_not_finished_is_continued_by_the_links_that_follow_it() {
+fn a_condition_that_is_not_finished_is_continued_by_the_methods_that_follow_it() {
     let answer = invoke(
         "offers_at",
         json!({
@@ -505,7 +507,7 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
     )
     .expect_err("a nested position cannot be first");
     assert_eq!(nested_first["kind"], "unknownName");
-    // A place inside a window's key is judged by the position of the step and the innermost one.
+    // A location inside a window's key is judged by the position of the step and the innermost one.
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let inside = offers_view(
@@ -585,7 +587,7 @@ fn judged(answer: &Value) -> Vec<(String, String, String)> {
 }
 
 #[test]
-fn a_field_and_an_input_start_a_predicate_by_their_dtype() {
+fn a_column_and_an_input_begin_a_predicate_by_their_dtype() {
     let answer = invoke(
         "candidate_fits",
         json!({
@@ -678,8 +680,8 @@ fn an_argument_is_judged_by_what_the_method_takes() {
         }),
     )
     .expect("fits");
-    // `offset_by` takes a duration written as text: a field of numbers is no duration, and Polars
-    // says so when it runs rows.
+    // `offset_by` takes a duration string: a numeric column is no duration, and Polars says so at
+    // execution.
     let fits = answer["fits"].as_array().expect("fits");
     let kinds: Vec<&str> = fits
         .iter()
@@ -699,8 +701,8 @@ fn an_argument_is_judged_by_what_the_method_takes() {
 
 #[test]
 fn a_typed_literal_is_no_candidate_of_a_slot_for_the_engine_reads_what_is_typed() {
-    // A number or text typed in is asked of `read_typed`, which reads it and judges what it
-    // reads, so `candidate_fits` takes only what a list holds: fields and connected inputs.
+    // A numeric or string literal is asked of `read_typed`, which parses it and judges what it
+    // parses, so `candidate_fits` takes only what a list holds: columns and connected inputs.
     for literal in [
         json!({ "kind": "integer", "value": 1 }),
         json!({ "kind": "float", "value": 1.5 }),
@@ -719,7 +721,7 @@ fn a_typed_literal_is_no_candidate_of_a_slot_for_the_engine_reads_what_is_typed(
 }
 
 #[test]
-fn a_slot_that_has_no_place_and_a_name_the_catalogue_lacks_are_refused() {
+fn a_request_that_names_no_slot_and_a_name_the_catalogue_lacks_are_refused() {
     let none = invoke(
         "candidate_fits",
         json!({ "start": null, "argument": null, "candidates": [] }),
@@ -755,7 +757,7 @@ fn reading_kinds(answer: &Value) -> Vec<&str> {
 }
 
 #[test]
-fn a_number_typed_into_an_expression_reads_as_a_number_and_as_text_with_the_dtypes_polars_gives() {
+fn a_typed_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_gives() {
     let read = |text: &str| {
         invoke(
             "read_typed",
@@ -763,8 +765,8 @@ fn a_number_typed_into_an_expression_reads_as_a_number_and_as_text_with_the_dtyp
         )
         .expect("readings")
     };
-    // A whole number is the narrowest integer it fits, a number with a fraction a float, and
-    // the text the typed text itself; nothing is judged where no slot is given.
+    // An integer is the narrowest integer dtype it fits, a number with a decimal point a float,
+    // and the string the typed string itself; nothing is judged where no slot is given.
     assert_eq!(
         read("12"),
         json!({ "readings": [
@@ -778,7 +780,7 @@ fn a_number_typed_into_an_expression_reads_as_a_number_and_as_text_with_the_dtyp
         json!({ "kind": "float", "value": 1.0, "shown": "1.0" })
     );
     assert_eq!(fraction["readings"][0]["dtype"], "Float64");
-    // What is no number is text alone, and nothing typed is nothing.
+    // What is no number is a string alone, and an empty string parses as nothing.
     assert_eq!(
         read("abc"),
         json!({ "readings": [
@@ -815,19 +817,19 @@ fn a_typed_number_is_shown_as_python_writes_it() {
         ("0.0001", "0.0001"),
         ("0.00001", "1e-05"),
         ("-0.0", "-0.0"),
-        // Past the largest whole number a JSON number carries, the nearest number with a fraction.
+        // Past the largest integer a JSON number carries exactly, the nearest float.
         ("9007199254740993", "9007199254740992.0"),
     ] {
         assert_eq!(shown(expression(), text), words, "{text}");
     }
-    // A slot that takes a number with a fraction reads a whole number as one.
+    // A slot that takes a float parses an integer as one.
     let float_slot = json!({ "kind": "value", "type": "float" });
     assert_eq!(shown(float_slot.clone(), "7"), "7.0");
     assert_eq!(shown(float_slot, "0.5"), "0.5");
 }
 
 #[test]
-fn a_typed_text_is_shown_as_it_is_without_quotation_marks() {
+fn a_typed_string_is_shown_as_it_is_without_quotation_marks() {
     let answer = invoke(
         "read_typed",
         json!({ "text": " a \"b\" ", "typed": { "kind": "value", "type": "string" }, "start": null, "argument": null }),
@@ -840,7 +842,7 @@ fn a_typed_text_is_shown_as_it_is_without_quotation_marks() {
 }
 
 #[test]
-fn a_typed_text_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
+fn a_typed_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
     let answer = invoke(
         "read_typed",
         json!({
@@ -858,8 +860,8 @@ fn a_typed_text_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
         }),
     )
     .expect("readings");
-    // `offset_by` takes a duration written as text: the number is refused by Polars when it runs
-    // rows, and the text is allowed.
+    // `offset_by` takes a duration string: the number is refused by Polars at execution, and the
+    // string is allowed.
     assert_eq!(reading_kinds(&answer), ["read", "read"]);
     let number = &answer["readings"][0]["fit"];
     assert_eq!(number["kind"], "judged");
@@ -875,7 +877,7 @@ fn a_typed_text_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
 }
 
 #[test]
-fn a_typed_text_reads_as_the_slot_it_is_typed_into_takes_it() {
+fn a_typed_string_parses_as_the_slot_it_is_typed_into_takes_it() {
     let read = |typed: Value, text: &str| {
         invoke(
             "read_typed",
@@ -884,7 +886,7 @@ fn a_typed_text_reads_as_the_slot_it_is_typed_into_takes_it() {
         .expect("readings")
     };
     let value = |value_type: &str| json!({ "kind": "value", "type": value_type });
-    // A whole number slot reads a whole number, and says why a number with a fraction is not.
+    // An integer slot parses an integer, and says why a float is not one.
     assert_eq!(
         read(value("integer"), "7")["readings"][0]["literal"],
         json!({ "kind": "integer", "value": 7, "shown": "7" })
@@ -893,12 +895,12 @@ fn a_typed_text_reads_as_the_slot_it_is_typed_into_takes_it() {
         read(value("integer"), "7.5")["readings"],
         json!([{ "kind": "unread", "reason": "not an integer" }])
     );
-    // A number slot reads a whole number as a number with a fraction.
+    // A float slot parses an integer as a float.
     assert_eq!(
         read(value("float"), "7")["readings"][0],
         json!({ "kind": "read", "literal": { "kind": "float", "value": 7.0, "shown": "7.0" }, "dtype": "Float64", "fit": null })
     );
-    // Text is text, though it is a number; a path has no dtype.
+    // A string slot parses a string, though it is a number; a path has no dtype.
     assert_eq!(
         read(value("string"), "7")["readings"],
         json!([{ "kind": "read", "literal": { "kind": "text", "value": "7", "shown": "7" }, "dtype": "String", "fit": null }])
@@ -913,7 +915,7 @@ fn a_typed_text_reads_as_the_slot_it_is_typed_into_takes_it() {
         read(json!({ "kind": "pattern" }), "(Comp")["readings"],
         json!([{ "kind": "read", "literal": { "kind": "text", "value": "(Comp", "shown": "(Comp" }, "dtype": null, "fit": null }])
     );
-    // A date is read as Polars reads one and carried as the day, a duration as Polars reads a
+    // A date is parsed as Polars parses one and carried as the day, a duration as Polars parses a
     // duration string and carried as typed.
     assert_eq!(
         read(value("date"), "10-03-2026")["readings"],
@@ -941,7 +943,7 @@ fn a_typed_text_reads_as_the_slot_it_is_typed_into_takes_it() {
 }
 
 #[test]
-fn a_typed_text_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_kind() {
+fn a_typed_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_kind() {
     let place = json!({
         "positions": [{ "kind": "outer", "name": "select" }],
         "after": { "kind": "value", "dtype": "Int64", "shape": "many" }
@@ -970,7 +972,7 @@ fn a_typed_text_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_k
     )
     .expect_err("no position");
     assert_eq!(refused["kind"], "unknownName");
-    // A kind that takes no typed text, and a type that is no type, are not arguments at all.
+    // A kind that takes no typed string, and a type that is no type, are not arguments at all.
     for typed in [
         json!({ "kind": "flag" }),
         json!({ "kind": "value", "type": "boolean" }),
@@ -1024,7 +1026,7 @@ fn the_options_of_a_cross_join_refuse_every_validation_with_polars_reason() {
     // The option chosen is judged against the others: `how` itself offers its words.
     assert!(option("how")["words"][0]["refusal"].is_null());
     assert_eq!(option("how")["default"], "inner");
-    // A flag is true or false, and `unset` is the default of one that Polars decides.
+    // A Boolean option is `true` or `false`, and `unset` is the default of one that Polars decides.
     assert_eq!(option("nulls_equal")["default"], "false");
     assert_eq!(option("coalesce")["default"], "unset");
     let flag_words: Vec<&str> = option("coalesce")["words"]
@@ -1180,7 +1182,7 @@ fn an_entry_that_has_no_options_has_none_and_an_unknown_one_is_refused() {
     }
 }
 
-/// The contexts a place can stand in, each as the positions that hold it.
+/// The contexts an expression can stand in, each as the positions that hold it.
 fn contexts() -> Vec<(Context, Vec<PositionRequest>)> {
     Context::all()
         .into_iter()
@@ -1199,7 +1201,7 @@ fn contexts() -> Vec<(Context, Vec<PositionRequest>)> {
 }
 
 /// What an expression may have where a call would follow it, of every kind:
-/// nothing, a value of each class of dtype and each shape, and a condition at
+/// no value yet, a value of each class of dtype and each shape, and a condition at
 /// each state it comes to.
 fn afters() -> Vec<After> {
     let mut afters = vec![After::Start];
@@ -1234,7 +1236,7 @@ fn after_request(after: After) -> AfterRequest {
     }
 }
 
-/// Every call the engine allows at every place of every kind, as the offers
+/// Every call the engine allows in every context after every value, as the offers
 /// command answers them: for each context and each of what an expression may
 /// have, words of 32 bits that hold one bit for each entry that stands in an
 /// expression, in the order of `entries`, set when that entry may stand there. A
@@ -1286,12 +1288,12 @@ fn grid() -> Value {
 }
 
 #[test]
-fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may_stand() {
+fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_that_may_stand() {
     let grid = grid();
     let contexts = grid["contexts"].as_array().expect("contexts").len();
     let afters = grid["afters"].as_array().expect("afters").len();
     // Nine positions of a step, each alone and with each of four positions inside an expression;
-    // nothing, sixty-seven classes of dtypes in three shapes, and four states of a condition.
+    // no value yet, sixty-seven classes of dtypes in three shapes, and four states of a condition.
     assert_eq!((contexts, afters), (45, 206));
     let rows = grid["allowed"].as_array().expect("rows");
     assert_eq!(rows.len(), contexts);
@@ -1299,8 +1301,8 @@ fn the_grid_holds_a_cell_for_every_place_and_sets_a_bit_for_every_entry_that_may
         rows.iter()
             .all(|row| row.as_array().expect("a row").len() == afters)
     );
-    // A select start is `col`, `lit` and `when`, and the functions that make a moment or meet
-    // expressions, and nothing else.
+    // A select's first call is `col`, `lit` and `when`, and the functions that make a `Datetime` or
+    // meet expressions, and nothing else.
     let entries = grid["entries"].as_array().expect("entries");
     let at = |id: &str| {
         entries
@@ -1516,7 +1518,8 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            // A flag, which a slot that takes a number or text reads as a flag and as text.
+            // A Boolean, which a slot that takes a number or a string parses as a Boolean and as a
+            // string.
             "typed-flag.json",
             json_of(
                 &read_view("True", TypedRequest::Expression, None, None, questions)
@@ -1597,7 +1600,7 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            // The numbers and the text the editor's starting steps hold, typed as a value is.
+            // The numbers and the strings the editor's starting steps hold, typed as a literal is.
             "typed-sample-values.json",
             json_of(
                 &[

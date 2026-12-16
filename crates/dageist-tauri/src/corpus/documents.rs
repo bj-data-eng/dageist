@@ -1,6 +1,6 @@
-//! Making documents by the engine's own edits, as the editor makes them: a step with a place
-//! that holds an expression, the start of a chain and its methods, and what the arguments of a
-//! method start with.
+//! Making documents by the engine's own edits, as the editor makes them: a step with a position
+//! that holds an expression, the first call of an expression and its methods, and what the
+//! arguments of a method begin with.
 
 use dageist_catalog::Shape as ParameterShape;
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative};
@@ -14,7 +14,7 @@ use dageist_engine_contract::{Call, Expression, Place, Segment, Start, StepId, V
 use super::arguments::{settle, with_required};
 use super::source::{ON_COLUMNS, OTHER, column_of, right_column_of};
 
-/// A document with one place that holds an expression with nothing picked yet.
+/// A document with one location that holds an expression still to be picked.
 #[derive(Debug, Clone)]
 pub(super) struct Hosted {
     pub document: Document,
@@ -39,7 +39,7 @@ pub(super) fn field(name: &str) -> Value {
     Value::Expression(field_expression(name).expect("a field"))
 }
 
-/// An expression with nothing picked, as an argument.
+/// An expression still to be picked, as an argument.
 pub(super) fn hole() -> Value {
     Value::Expression(Expression::hole())
 }
@@ -56,7 +56,7 @@ pub(super) fn one_step(id: &str, given: Vec<(&str, Value)>) -> Document {
     Document::new(vec![step]).expect("one step")
 }
 
-/// The place of the only step of a document made by [`one_step`], of `id`.
+/// The location of the only step of a document made by [`one_step`], of `id`.
 pub(super) fn the_step(id: &str) -> Place {
     Place::of_step(0, Some(step_id(id)))
 }
@@ -71,7 +71,7 @@ pub(super) fn field_name(outer: Outer, class: Representative) -> String {
     }
 }
 
-/// The document that holds an expression with nothing picked in the position `outer` of a step.
+/// The document that holds an expression still to be picked in the position `outer` of a step.
 /// `values` is the class of the column a pivot groups, which is what its aggregate is given.
 pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
     let text = column_of(Representative::String);
@@ -151,7 +151,7 @@ fn added_group() -> Document {
     super::steps::added("LazyFrame.group_by")
 }
 
-/// A step `id` whose parameter `parameter` is a list of one expression with nothing picked, given
+/// A step `id` whose parameter `parameter` is a list of one expression still to be picked, given
 /// `others` as well.
 fn hosted_in_list(id: &str, parameter: &str, others: Vec<(&str, Value)>) -> Hosted {
     let mut given = others;
@@ -163,7 +163,7 @@ fn hosted_in_list(id: &str, parameter: &str, others: Vec<(&str, Value)>) -> Host
     Hosted { document, at }
 }
 
-/// The document that holds an expression with nothing picked in `context`: in the position of a
+/// The document that holds an expression still to be picked in `context`: in the position of a
 /// step it stands in, and inside the method or the condition of another expression where the
 /// context has a nested position.
 pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
@@ -171,7 +171,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
     let Some(nested) = context.nested() else {
         return outer;
     };
-    // The expression that holds the nested one starts from what the outer position starts from.
+    // The expression that holds the nested one begins with what the outer position begins with.
     let base = start_for(context.outer(), values);
     let Hosted { document, at } = outer;
     match nested {
@@ -243,17 +243,17 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
     }
 }
 
-/// Where a chain starts.
+/// What an expression begins with.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum StartPlan {
-    /// A field of the table in `outer`.
+    /// A column of the table in `outer`.
     Field(Outer, Representative),
-    /// A function that starts a chain, by its entry.
+    /// A function that begins an expression, by its entry.
     Function(&'static str),
 }
 
-/// What an expression that holds another in `outer` starts from: a pivot's aggregate starts from
-/// `element`, and anything else from the field of `class`.
+/// What an expression that holds another in `outer` begins with: a pivot's aggregate begins with
+/// `element`, and anything else with the column of `class`.
 fn start_for(outer: Outer, class: Representative) -> StartPlan {
     if outer == Outer::PivotAggregate {
         StartPlan::Function("polars.element")
@@ -262,12 +262,12 @@ fn start_for(outer: Outer, class: Representative) -> StartPlan {
     }
 }
 
-/// The start a chain of the class `class` in `outer` begins with.
+/// What an expression of the class `class` in `outer` begins with.
 pub(super) fn source_of(outer: Outer, class: Representative) -> StartPlan {
     start_for(outer, class)
 }
 
-/// The document with the expression at `at` made to start from `start`, a function given what it
+/// The document with the expression at `at` made to begin with `start`, a function given what it
 /// must be given.
 pub(super) fn with_start(document: &Document, at: &Place, start: &StartPlan) -> Document {
     match start {
@@ -282,7 +282,7 @@ pub(super) fn with_start(document: &Document, at: &Place, start: &StartPlan) -> 
                 .start_with(at, id)
                 .unwrap_or_else(|error| panic!("{id} does not start the expression: {error}"));
             let call = at.clone().then(Segment::Start);
-            // The outer position of the expression is where the arguments of the start stand.
+            // The outer position of the expression is where the arguments of its first call stand.
             let outer = context_of(&started, at.step_index().unwrap_or_default(), at.path())
                 .map_or(Outer::Select, |context| context.outer());
             let given = with_required(&started, &call, outer);
@@ -292,7 +292,7 @@ pub(super) fn with_start(document: &Document, at: &Place, start: &StartPlan) -> 
 }
 
 /// The call a way through `step` starts from, and the way inside it: the call of a step that groups
-/// that the way's first segment names as a link, or the step's own.
+/// that the way's first segment names as a `Link`, or the step's own.
 fn entry_of<'a, 'b>(
     step: &'a dageist_editor::document::Step,
     way: &'b [Segment],
@@ -303,7 +303,7 @@ fn entry_of<'a, 'b>(
     }
 }
 
-/// What a place in `document` holds.
+/// What a location in `document` holds.
 pub(super) enum Held<'a> {
     Call(&'a Call),
     Value(&'a Value),
@@ -344,7 +344,7 @@ pub(super) fn call_at<'a>(document: &'a Document, place: &Place) -> &'a Call {
     }
 }
 
-/// The document with the method `id` added as the `at`th link of the expression at `expression`,
+/// The document with the method `id` added as the `at`th method of the expression at `expression`,
 /// where it stands at `standing`, given what it must be given, and each argument of it that is
 /// still to be picked given what the walk allows it with.
 pub(super) fn with_link(
@@ -383,9 +383,9 @@ pub(super) fn context_of(document: &Document, step: usize, way: &[Segment]) -> O
     Context::from_positions(&positions)
 }
 
-/// The document with every hole left in it filled, so that the report is of a step with nothing
-/// still to be picked: a field of the class the position of the hole takes. A position that needs
-/// a `Boolean` is given one, a pivot's aggregate starts from `element`.
+/// The document with every hole left in it filled, so that the report is of a step with no
+/// argument still to be picked: a column of the class the position of the hole takes. A position
+/// that needs a `Boolean` is given one, a pivot's aggregate begins with `element`.
 pub(super) fn filled(document: &Document) -> Document {
     let mut document = document.clone();
     loop {
@@ -398,7 +398,7 @@ pub(super) fn filled(document: &Document) -> Document {
             return document;
         };
         let step = &document.steps()[index];
-        // The place of the expression is the way without its last segment, the start.
+        // The location of the expression is the way without its last segment, `Start`.
         let way = &path[..path.len() - 1];
         let expression = way.iter().fold(
             Place::of_step(index, Some(step.id().clone())),

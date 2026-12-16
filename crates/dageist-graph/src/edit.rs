@@ -38,7 +38,7 @@ pub enum Edit {
     SetFile {
         /// The source or output.
         node: NodeId,
-        /// The file, or nothing to clear it.
+        /// The file, or `None` to clear it.
         file: Option<File>,
     },
     /// Fills a slot of a node from an output.
@@ -88,7 +88,7 @@ pub enum Edit {
         node: NodeId,
         /// The value's name.
         name: ParameterName,
-        /// Its dtype and text.
+        /// Its dtype and its value, as the string `text`.
         parameter: Parameter,
     },
     /// Removes one value of a Parameters node, and clears every reference to

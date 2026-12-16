@@ -2,7 +2,7 @@
 //!
 //! The view polls this command at a steady interval while it shows the figures, and stops when
 //! nothing does. Each answer reads the machine and the worker afresh, so the host keeps no state
-//! between two answers. The figures are written here, as text, so that the view formats none.
+//! between two answers. The figures are written here, as strings, so that the view formats none.
 //!
 //! The reading never waits behind a query: the machine's memory and the worker's size come from
 //! the system, and the worker's own count is asked of it as a probe that is answered beside the
@@ -57,7 +57,7 @@ pub struct EngineView {
 }
 
 impl MemoryView {
-    /// The memory of `reading`, written as text.
+    /// The memory of `reading`, written as strings.
     fn of(reading: &MemoryReading) -> Self {
         let machine = &reading.machine.value;
         Self {
@@ -89,8 +89,8 @@ fn text(bytes: Bytes) -> String {
     figures::size(usize::try_from(bytes.get()).unwrap_or(usize::MAX))
 }
 
-/// `part` of `whole`, in whole percent, rounded down and never above 100. Of no memory at all,
-/// none is in use.
+/// `part` of `whole`, in whole percent, rounded down and never above 100. Of a whole of zero, the
+/// share is 0.
 fn percent(part: Bytes, whole: Bytes) -> u8 {
     if whole.get() == 0 {
         return 0;
@@ -194,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn the_memory_is_written_as_text_with_the_machines_share_in_whole_percent() {
+    fn the_memory_is_written_as_strings_with_the_machines_share_in_whole_percent() {
         let views = views();
         assert_eq!(
             views["holding"],
@@ -227,7 +227,7 @@ mod tests {
     }
 
     #[test]
-    fn a_share_is_rounded_down_and_never_above_a_hundred_or_below_none() {
+    fn a_share_is_rounded_down_and_never_above_a_hundred_or_below_zero() {
         let whole = Bytes::new(3);
         assert_eq!(percent(Bytes::new(1), whole), 33);
         assert_eq!(percent(Bytes::new(3), whole), 100);

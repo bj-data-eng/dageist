@@ -97,7 +97,7 @@ impl<T, K> Default for PreparationQueue<T, K> {
 impl<T: Clone + Eq, K: PartialEq> PreparationQueue<T, K> {
     /// Record a relevant accepted save and supersede any earlier reservation for this target.
     ///
-    /// At the pending limit, already queued targets keep their places. A newly affected target
+    /// At the pending limit, already queued targets keep their positions. A newly affected target
     /// can still prepare through the ordinary foreground path.
     pub(super) fn schedule(&mut self, target: T, saved_at: Instant) {
         if matches!(self.worker, Worker::Retired) {

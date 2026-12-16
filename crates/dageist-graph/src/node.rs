@@ -117,12 +117,12 @@ impl Reference {
 pub struct Input {
     /// What the input takes.
     pub kind: InputKind,
-    /// What feeds it, or nothing while it is not connected.
+    /// What feeds it, or `None` while it is not connected.
     pub from: Option<Reference>,
 }
 
-/// One value of a Parameters node, as the engine reads it: the text is read as
-/// the dtype, and the graph does not check either.
+/// One value of a Parameters node, as the engine reads it: `text` is parsed as
+/// `dtype`, and the graph does not check either.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parameter {
     /// The dtype, as Polars names it, such as `Int64` or `Date`.
@@ -131,7 +131,7 @@ pub struct Parameter {
     pub text: String,
 }
 
-/// A place on a node that a reference can fill.
+/// A position on a node that a reference can fill.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Slot {
     /// The table a transform's steps start from.
@@ -147,13 +147,13 @@ pub enum Slot {
 pub enum Body {
     /// A source: the file it reads, once it is chosen.
     Source {
-        /// The file, or nothing until one is chosen.
+        /// The file, or `None` until one is chosen.
         file: Option<File>,
     },
     /// A transform: the table its steps start from and its named inputs. Its
     /// steps are a step document held beside the graph.
     Transform {
-        /// The table the steps start from, or nothing while it is not
+        /// The table the steps start from, or `None` while it is not
         /// connected.
         start: Option<Reference>,
         /// The other inputs, by the names the steps use.
@@ -161,9 +161,9 @@ pub enum Body {
     },
     /// An output: the table it writes and the file it writes it to.
     Output {
-        /// The table, or nothing while it is not connected.
+        /// The table, or `None` while it is not connected.
         written: Option<Reference>,
-        /// The file, or nothing until one is chosen.
+        /// The file, or `None` until one is chosen.
         file: Option<File>,
     },
     /// A Parameters node: its values, by name.

@@ -78,7 +78,7 @@ fn bridge(folder: &SampleFolder, port: u16) -> Bridge {
     )
 }
 
-/// What came back: the status, the head's text and the body.
+/// What came back: the status, the head as a string and the body.
 struct Reply {
     status: u16,
     head: String,
@@ -349,7 +349,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
 }
 
 #[test]
-fn a_date_reading_has_the_dates_display_dtype_and_the_text_literals_fit() {
+fn a_date_reading_has_the_dates_display_dtype_and_the_string_literals_fit() {
     let folder = SampleFolder::new("date-reading");
     let bridge = bridge(&folder, PORT);
     let reply = call(
@@ -383,7 +383,8 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
     assert_eq!(reply.status, 422);
     assert_eq!(reply.json()["kind"], "unknownName");
 
-    // A name the catalogue lacks in the slot a text is typed into is refused by the command.
+    // A name the catalogue lacks, in the argument a typed string is read for, is refused by the
+    // command.
     let reply = call(
         &bridge,
         "read_typed",
@@ -451,7 +452,7 @@ fn a_step_the_document_lacks_is_refused_with_its_kind() {
     assert!(reply.message().contains("there is no step"));
 }
 
-/// The place of the step `index`, called `id`, as an edit names it.
+/// The location of the step at index `index`, with the id `id`, as an edit names it.
 fn step_place(index: usize, id: &str) -> Value {
     json!({ "stepIndex": index, "stepId": id, "path": [] })
 }
@@ -540,7 +541,7 @@ fn an_edit_made_against_another_revision_is_a_422_that_is_stale_and_changes_noth
 }
 
 #[test]
-fn a_place_that_names_no_step_is_a_400() {
+fn a_location_that_names_no_step_is_a_400() {
     let folder = SampleFolder::new("noplace");
     let bridge = bridge(&folder, PORT);
 

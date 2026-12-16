@@ -61,7 +61,7 @@ pub(crate) type Files = BTreeMap<String, Vec<u8>>;
 // -- The shapes of the files -----------------------------------------------------------------
 
 /// Reads an optional value that must be written, as `null` when it is absent, so that a file
-/// missing it is refused rather than read as having nothing.
+/// missing it is refused rather than read as `None`.
 fn written<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,
@@ -70,8 +70,8 @@ where
     Option::<T>::deserialize(deserializer)
 }
 
-/// Reads an object as a map, refusing a key written twice, which JSON readers would otherwise
-/// read as the last of its values.
+/// Reads an object as a map, refusing a key written twice, for which JSON readers would
+/// otherwise keep the last of its values.
 fn unique<'de, D, V>(deserializer: D) -> Result<BTreeMap<String, V>, D::Error>
 where
     D: Deserializer<'de>,

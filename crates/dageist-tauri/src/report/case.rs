@@ -1,5 +1,5 @@
 //! The case of a refusal: what the refused call was applied to, found in the document at the
-//! refusal's place, with its dtype.
+//! refusal's location, with its dtype.
 //!
 //! The case of a method refused in the middle of an expression is the expression before it and the
 //! dtype that method follows; of an expression that may not end where it does, the whole
@@ -32,7 +32,7 @@ pub(crate) struct CaseView {
     pub(crate) dtype: Option<String>,
 }
 
-/// What the way to a place has reached.
+/// What the way to a location has reached.
 #[derive(Clone, Copy)]
 enum Held<'a> {
     Step(&'a Step),
@@ -44,8 +44,8 @@ enum Held<'a> {
     Column(&'a str),
 }
 
-/// Where the way to a place last went into an expression: the expression, its place, and whether
-/// the way went to what it begins with or to one of its methods.
+/// Where the way to a location last went into an expression: the expression, its location, and
+/// whether the way went to what it begins with or to one of its methods.
 struct Inside<'a> {
     expression: &'a Expression,
     place: Place,
@@ -55,7 +55,7 @@ struct Inside<'a> {
 }
 
 /// What the way to `place` in `document` reaches, the expression it last went into and the last
-/// parameter it named; `None` where the document holds no such place.
+/// parameter it named; `None` where the document holds no such location.
 fn follow<'a>(
     document: &'a Document,
     place: &'a Place,
@@ -358,7 +358,7 @@ mod tests {
         ]
     }
 
-    /// The place of the item `item` of the list of column names the step `explodes` is given.
+    /// The location of the item `item` of the list of column names the step `explodes` is given.
     fn exploded(index: usize, item: usize) -> Place {
         Place::of_step(index, Some(StepId::new("explodes").expect("a name")))
             .then(Segment::Parameter("columns".to_owned()))
@@ -428,7 +428,7 @@ mod tests {
     }
 
     #[test]
-    fn a_place_that_holds_no_expression_is_named_by_its_parameter() {
+    fn a_location_that_holds_no_expression_is_named_by_its_parameter() {
         let adding = document(&adds("total", &column("amount", &[])));
         let report = report(&adding);
         let place = at(vec![
@@ -556,7 +556,7 @@ mod tests {
     }
 
     #[test]
-    fn the_step_itself_and_a_place_the_document_lacks_have_no_case() {
+    fn the_step_itself_and_a_location_the_document_lacks_have_no_case() {
         let adding = document(&adds("total", &column("amount", &[method("Expr.abs")])));
         let report = report(&adding);
         let step = &report.steps()[0];
