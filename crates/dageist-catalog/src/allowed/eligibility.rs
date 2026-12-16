@@ -52,7 +52,8 @@ pub fn rule_refusal(rule: Rule) -> Refusal {
     )
 }
 
-/// A refusal by `rule` that adds what Polars says of the case, in its words.
+/// A refusal by `rule` that adds a clause to its statement: what the case line does not show, as a
+/// parameter, a value or a dtype that was given, in dageist's words or Polars' own error.
 pub fn rule_refusal_because(rule: Rule, said: &impl fmt::Display) -> Refusal {
     Refusal::new(
         RefusalSource::Rule(rule),
