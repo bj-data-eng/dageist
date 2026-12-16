@@ -43,9 +43,9 @@ fn is_the_expression_it_follows(link: &Call) -> bool {
         }
 }
 
-/// Whether the calls of `expression` before the link `at` leave its start as it was, for Polars
-/// does not make a node of a call that is the expression it follows, and simplifies a not of a
-/// not away: the link `at` is then the first it meets after the start.
+/// Whether the calls of `expression` before the method `at` leave its first call as it was, for
+/// Polars does not make a node of a call that is the expression it follows, and simplifies a not of
+/// a not away: the method `at` is then the first it meets after the first call.
 pub(super) fn follows_the_start(expression: &Expression, at: usize) -> bool {
     let mut nots = 0_usize;
     for link in &expression.links()[..at] {
@@ -58,7 +58,7 @@ pub(super) fn follows_the_start(expression: &Expression, at: usize) -> bool {
     nots.is_multiple_of(2)
 }
 
-/// The calls of an expression: its start, then its links.
+/// The calls of an expression: its first call, then its methods.
 fn calls_of(expression: &Expression) -> impl Iterator<Item = &Call> {
     std::iter::once(expression.start())
         .filter_map(|start| match start {
@@ -69,7 +69,7 @@ fn calls_of(expression: &Expression) -> impl Iterator<Item = &Call> {
 }
 
 /// Whether an expression holds, at any depth, a comparison with a null literal:
-/// one given it, or one that follows it at the start. Polars folds it into a
+/// one given it, or one that follows it at the first call. Polars folds it into a
 /// null.
 fn folds_a_null(expression: &Expression) -> bool {
     let from_a_null = starts_from_a_null(expression);
@@ -94,7 +94,7 @@ fn folds_a_null_before(expression: &Expression, upto: usize) -> bool {
 
 /// Whether the comparison `at` of an expression is one that a null reaches:
 /// Polars folds it into a null. It is reached where it is given a null or what
-/// folds into one, follows a fold, or starts from a null. What Polars folds
+/// folds into one, follows a fold, or begins with a null. What Polars folds
 /// depends on dtypes, so any fold that can reach a comparison counts.
 fn is_reached_by_a_null(expression: &Expression, at: usize) -> bool {
     is_a_comparison(&expression.links()[at])
@@ -107,15 +107,15 @@ fn is_reached_by_a_null(expression: &Expression, at: usize) -> bool {
             || folds_a_null_before(expression, at))
 }
 
-/// Whether `link` gives the least or the greatest value a dtype holds, which Polars plans as a
-/// literal of that dtype: the value it follows is read for its dtype alone.
+/// Whether `link` gives the least or the greatest value a dtype holds, which Polars resolves to a
+/// literal of that dtype at schema resolution: the value it follows is read for its dtype alone.
 fn is_a_bound(link: &Call) -> bool {
     matches!(link.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
 }
 
 /// Whether an expression holds an aggregate that Polars evaluates. See
 /// [`holds_what_polars_evaluates`]. Where a join's key is judged elementwise a subtraction with a
-/// null drops nothing: the key `k != f.len() - null` is not elementwise.
+/// null drops no aggregate: the key `k != f.len() - null` is not elementwise.
 fn holds_an_aggregate(expression: &Expression) -> bool {
     holds_what_polars_evaluates(expression, &is_one_value)
 }
@@ -162,8 +162,8 @@ pub(super) fn holds_what_polars_evaluates(
     };
     let links = expression.links();
     let Some(first) = (0..links.len()).find(|at| is_reached_by_a_null(expression, *at)) else {
-        // What gives the least or the greatest value of a dtype is a literal where Polars plans it,
-        // and drops what it follows: it is no aggregate, and nothing before it is evaluated.
+        // What gives the least or the greatest value of a dtype is a literal at schema resolution,
+        // and drops what it follows: it is no aggregate, and no call before it is evaluated.
         return match links.iter().rposition(is_a_bound) {
             Some(bound) => links[bound + 1..].iter().any(evaluated),
             None => start.into_iter().chain(links).any(evaluated),
@@ -181,7 +181,7 @@ pub(super) fn holds_what_polars_evaluates(
                 && wholly_single(expression, *at, true)
         })
         .unwrap_or(first);
-    // What the first comparison follows is the start and the links before it,
+    // What the first comparison follows is the first call and the methods before it,
     // dropped as a whole where they are one value or literals alone.
     let followed = !wholly_single(expression, first, true)
         && start.into_iter().chain(&links[..first]).any(evaluated);
@@ -203,7 +203,7 @@ pub(super) fn holds_what_polars_evaluates(
     followed || after
 }
 
-/// Whether an expression reads a column: it starts from one, or a call in it is
+/// Whether an expression reads a column: it begins with one, or a call in it is
 /// given an expression that does.
 pub(super) fn reads_a_column(expression: &Expression) -> bool {
     let calls = std::iter::once(expression.start())
@@ -252,8 +252,8 @@ pub(super) fn keeps_a_null(link: &Call) -> bool {
     )
 }
 
-/// Whether an expression starts from a function that makes a moment of parts, one of which is a
-/// null literal: the moment is a null.
+/// Whether an expression begins with a function that makes a `Datetime` of parts, one of which is a
+/// null literal: the `Datetime` is a null.
 pub(super) fn starts_from_a_moment_with_a_null_part(expression: &Expression) -> bool {
     matches!(
         expression.start(),
@@ -263,7 +263,7 @@ pub(super) fn starts_from_a_moment_with_a_null_part(expression: &Expression) -> 
     )
 }
 
-/// Whether an expression starts from a null literal.
+/// Whether an expression begins with a null literal.
 pub(super) fn starts_from_a_null(expression: &Expression) -> bool {
     matches!(
         expression.start(),
@@ -465,14 +465,14 @@ pub(super) fn with_null_columns_as_literals(
 
 /// Whether an expression holds, at any depth, an interval that Polars may decide while it coerces
 /// the types: one with a null bound of a dtype, which it decides for some dtypes of what it bounds
-/// and not for others, or with a negative whole number as a bound, which it decides at once where
+/// and not for others, or with a negative integer as a bound, which it decides at once where
 /// what it bounds is unsigned, as a count is, and keeps where it is not. What it leaves of a
 /// decided interval is a constant, which is one value where what is bounded is, and a constant
 /// repeated to the length of what is bounded where that is many values. The document does not
 /// decide which dtype it is, so the key that holds one is judged to be one value that is taken
 /// whole, and a limit of the fuzz tests holds the rest. A comparison of missing values with a
-/// number that some dtype cannot hold is found as the walk follows the chain, which knows what is
-/// compared.
+/// number that some dtype cannot hold is found as the walk follows the expression, which knows what
+/// is compared.
 fn holds_a_comparison_that_polars_may_fold(expression: &Expression) -> bool {
     calls_of(expression).any(|call| {
         (call.entry_id() == "Expr.is_between"

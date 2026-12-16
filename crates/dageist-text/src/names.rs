@@ -1,10 +1,10 @@
-//! How the text names what the catalogue names: entries, inputs and steps.
+//! How the text form names what the catalogue names: entries, inputs and steps.
 //!
 //! An entry's identifier is Python Polars' qualified name. A step `LazyFrame.sort` is written
 //! `.sort(...)` on `lf`; a function `polars.col` is `pl.col(...)`; a method `Expr.str.contains` is
-//! `.str.contains(...)`, and a link of a condition, `When.then`, is `.then(...)`. dageist's own
-//! functions are named as a Polars plugin names its own: `dageist.<name>` is written
-//! `dg.<name>(...)`, and a method in their namespace, `Expr.dg.<name>`, `.dg.<name>(...)`.
+//! `.str.contains(...)`, and a method of a `pl.when` expression, `When.then`, is `.then(...)`.
+//! dageist's own functions are named as a Polars plugin names its own: `dageist.<name>` is
+//! written `dg.<name>(...)`, and a method in their namespace, `Expr.dg.<name>`, `.dg.<name>(...)`.
 
 use std::collections::{HashMap, HashSet};
 
@@ -16,17 +16,17 @@ pub(crate) fn entry_of(call: &Call) -> &'static Entry {
     entry(call.entry_id()).expect("a validated document call has a catalogue entry")
 }
 
-/// The table the steps run on, which the text starts from.
+/// The table the steps run on, which the text form begins with.
 pub(crate) const FRAME: &str = "lf";
 
-/// What the text writes before Polars' functions.
+/// What the text form writes before Polars' functions.
 pub(crate) const POLARS: &str = "pl";
 
-/// What the text writes before dageist's own functions.
+/// What the text form writes before dageist's own functions.
 pub(crate) const DAGEIST: &str = "dg";
 
-/// Whether `name` can stand bare for an input or a table: a Python name that is none of the
-/// text's own names and no word of Python's.
+/// Whether `name` can stand bare for an input or a table: a Python identifier that is none of the
+/// text form's own names and no Python keyword.
 pub(crate) fn is_free(name: &str) -> bool {
     let mut characters = name.chars();
     let starts = characters
@@ -38,14 +38,14 @@ pub(crate) fn is_free(name: &str) -> bool {
         && ![FRAME, POLARS, DAGEIST].contains(&name)
 }
 
-/// Where a name is looked up: what the text puts before it.
+/// Where a name is looked up: what the text form puts before it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Owner<'a> {
     /// A step, after `lf`.
     Frame,
     /// A function, after `pl` or `dg`, which is `polars` or `dageist` in the catalogue.
     Function(&'static str),
-    /// A method, after what gives the Python class: `Expr`, or a stage of a condition.
+    /// A method, after what gives the Python class: `Expr`, or a class of `pl.when` such as `Then`.
     Method(&'a str),
     /// A call on a group by, after a step that groups: `LazyGroupBy`.
     Grouped,
@@ -98,7 +98,7 @@ pub(crate) fn resolve(owner: Owner<'_>, path: &str) -> Result<&'static Entry, Op
     Err(found)
 }
 
-/// How the text writes `entry`: what stands before it, if anything, and the names of its
+/// How the text form writes `entry`: what stands before it, if anything, and the names of its
 /// attributes. A step and a method have nothing before them; they follow what they are called
 /// on.
 pub(crate) fn written(entry: &Entry) -> (Option<&'static str>, Vec<&'static str>) {
@@ -112,8 +112,8 @@ pub(crate) fn written(entry: &Entry) -> (Option<&'static str>, Vec<&'static str>
     (before, rest.split('.').collect())
 }
 
-/// The Python class a call of `entry` gives, which owns the methods that may follow it: a
-/// condition's stage, or `Expr`.
+/// The Python class a call of `entry` gives, which owns the methods that may follow it: a class
+/// of `pl.when` such as `Then`, or `Expr`.
 pub(crate) fn class_given(entry: &Entry) -> &'static str {
     match entry.id().as_str() {
         "polars.when" => "When",
@@ -124,16 +124,16 @@ pub(crate) fn class_given(entry: &Entry) -> &'static str {
     }
 }
 
-/// The name a step of `entry` is given when the text names it not: the entry's own name, as the
-/// step editor names a new step.
+/// The name a step of `entry` is given when the text form does not name it: the entry's own name,
+/// as the step editor names a new step.
 pub(crate) fn stem(entry: &Entry) -> &'static str {
     let id = entry.id().as_str();
     id.rsplit('.').next().unwrap_or(id)
 }
 
-/// The names of steps whose names the text does not give, made as the step editor makes the name
-/// of a step added at the end: the stem, then the stem with `_2`, `_3` and on, the first that no
-/// step has. A name the text gives is taken before any is made.
+/// The names of steps whose names the text form does not give, made as the step editor makes the
+/// name of a step added at the end: the stem, then the stem with `_2`, `_3` and on, the first that
+/// no step has. A name the text form gives is taken before any is made.
 pub(crate) fn default_names(stems: &[&str], given: &[Option<&str>]) -> Vec<String> {
     let mut taken: HashSet<String> = given
         .iter()
@@ -167,7 +167,7 @@ pub(crate) fn default_names(stems: &[&str], given: &[Option<&str>]) -> Vec<Strin
         .collect()
 }
 
-/// The text after `step:` in a comment, if the comment is a step's name. Spaces around it are
+/// What follows `step:` in a comment, if the comment is a step's name. Spaces around it are
 /// not part of it.
 pub(crate) fn step_comment(text: &str) -> Option<&str> {
     text.trim().strip_prefix("step:").map(str::trim)

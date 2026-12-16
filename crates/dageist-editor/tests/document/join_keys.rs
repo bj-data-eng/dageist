@@ -73,7 +73,7 @@ fn item(parameter: &str, at: usize) -> Vec<Segment> {
     vec![Segment::Parameter(parameter.to_owned()), Segment::Item(at)]
 }
 
-/// The place and the source of what the walk refuses.
+/// The `Place` and the source of what the walk refuses.
 fn refused(walk: &Walk) -> Option<(Vec<Segment>, RefusalSource)> {
     walk.refusal()
         .map(|refusal| (refusal.place().path().to_vec(), refusal.refusal().source()))
@@ -125,8 +125,8 @@ fn a_name_repeated_on_one_side_only_is_not_refused() {
 }
 
 #[test]
-fn a_key_is_named_by_the_column_its_chain_starts_from_whatever_follows_it() {
-    // Each chain below is named `k` on the left and `rk` on the right, as Polars
+fn a_key_is_named_by_the_column_its_expression_begins_with_whatever_follows_it() {
+    // Each expression below is named `k` on the left and `rk` on the right, as Polars
     // names it, so pairing it with the plain column makes the same pair twice.
     let chains = [
         field_then("k", vec![call("Expr.is_null", json!({}))]),
@@ -149,7 +149,7 @@ fn a_key_is_named_by_the_column_its_chain_starts_from_whatever_follows_it() {
     }
 }
 
-/// The same chain read against the other table: `k` is `rk`, `a` is `ra`, `g` is `rg`.
+/// The same expression read against the other table: `k` is `rk`, `a` is `ra`, `g` is `rg`.
 fn renamed(expression: &Value) -> Value {
     let text = expression
         .to_string()
@@ -229,8 +229,8 @@ fn keys_given_as_on_are_paired_with_themselves() {
 
 #[test]
 fn on_is_judged_against_the_other_table_too() {
-    // A sum of whole numbers is allowed, and a sum of text is refused: `x` is a
-    // whole number on the left and text on the right.
+    // A sum of integers is allowed, and a sum of strings is refused: `x` is a
+    // integer on the left and a string on the right.
     let left = schema([("x", Dtype::Int64)]);
     let other = schema([("x", Dtype::String)]);
     let walked = join_of(
@@ -319,7 +319,7 @@ fn columns(names: &[&str]) -> Value {
     )
 }
 
-/// An expression that starts from what the editor has not picked yet.
+/// An expression that begins with what the editor has not picked yet.
 fn hole() -> Value {
     chain(json!({ "hole": null }), vec![])
 }
@@ -584,10 +584,10 @@ fn key_that_gives(value: Value) -> Value {
 }
 
 #[test]
-fn the_bound_of_a_dtype_beside_a_column_is_no_aggregate_of_a_key_as_polars_plans_it() {
-    // Python Polars 2.2.0 plans `lower_bound` and `upper_bound` as a literal of the dtype and drops
-    // the value they follow, so a join may key on one beside a column, where an aggregate that
-    // another call gives, as `min_by`, is not elementwise.
+fn the_bound_of_a_dtype_beside_a_column_is_no_aggregate_of_a_key_at_schema_resolution() {
+    // Python Polars 2.2.0 resolves `lower_bound` and `upper_bound` to a literal of the dtype at
+    // schema resolution and drops the value they follow, so a join may key on one beside a column,
+    // where an aggregate that another call gives, as `min_by`, is not elementwise.
     for bound in ["Expr.lower_bound", "Expr.upper_bound"] {
         for follows in [
             field_then("a", vec![call(bound, json!({}))]),
@@ -634,7 +634,7 @@ fn min_by_of_a_column_beside_a_column_is_an_aggregate_of_a_key_as_polars_takes_i
 }
 
 #[test]
-fn a_key_that_meets_expressions_is_named_by_the_first_of_them() {
+fn a_key_that_is_a_sum_is_named_by_the_first_of_its_columns() {
     // Polars names the sum of `k` and `a` `k`, so pairing it with the plain column `k` makes the
     // pair of `k` and `rk` twice, as `k.first()` does.
     let sum = |first: &str, second: &str| {
@@ -674,10 +674,11 @@ fn a_key_that_meets_expressions_is_named_by_the_first_of_them() {
 
 #[test]
 fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
-    // Python Polars 2.2.0: on a left table of `n` and `m` and a right table of `n`, `a`, `b`, `c`, `d` and
-    // `e`, `coalesce(nth(5, strict=False), n)` plans `n` on the left, where the place is not held, and `e` on
-    // the right, and `join(on=[that key, n])` is taken. The walk names each side for what the key gives on
-    // that table, and does not refuse the join for a pair of names that the two tables do not make.
+    // Python Polars 2.2.0: on a left table of `n` and `m` and a right table of `n`, `a`, `b`, `c`,
+    // `d` and `e`, `coalesce(nth(5, strict=False), n)` resolves to `n` on the left, where the index
+    // is not held, and `e` on the right, and `join(on=[that key, n])` is taken. The walk names each
+    // side for what the key gives on that table, and does not refuse the join for a pair of names
+    // that the two tables do not make.
     let key = || {
         chain(
             call(
@@ -756,11 +757,13 @@ fn coalesce_of(first: Value) -> Value {
 
 #[test]
 fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_table() {
-    // Python Polars 2.2.0: `when(f).then(when(f).then(coalesce(n.fill_null(nth()), m)).otherwise(m))
-    // .otherwise(m)` plans the name `m`, so that on two tables of `n`, `m` and `f` the join on that key
-    // beside `n` is taken. And on a left table of `n`, `m` and `f` and a right table of `n`, `m`, `f`, `a`,
-    // `b` and `c`, the key with `n + nth(5, strict=False)` for `n.fill_null(nth())` plans `m` on the left
-    // and `n` on the right, and the join on that key beside `m` is taken.
+    // Python Polars 2.2.0:
+    // `when(f).then(when(f).then(coalesce(n.fill_null(nth()), m)).otherwise(m)).otherwise(m)`
+    // resolves to the name `m`, so that on two tables of `n`, `m` and `f` the join on that key
+    // beside `n` is taken. And on a left table of `n`, `m` and `f` and a right table of `n`, `m`,
+    // `f`, `a`, `b` and `c`, the key with `n + nth(5, strict=False)` for `n.fill_null(nth())`
+    // resolves to `m` on the left and `n` on the right, and the join on that key beside `m` is
+    // taken.
     let nothing = |at: i64| {
         chain(
             call(
@@ -827,9 +830,11 @@ fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_ta
 
 #[test]
 fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named_for_it() {
-    // Python Polars 2.2.0: `when(f).then(when(f).then(coalesce(n.fill_null(nth()), m))).otherwise(m)` plans
-    // the name `m`, and the join on that key beside `n` is taken, where the key with `n + nth(5,
-    // strict=False)` plans `m` on a table of `n`, `m` and `f` and `n` on one that has a sixth column.
+    // Python Polars 2.2.0:
+    // `when(f).then(when(f).then(coalesce(n.fill_null(nth()), m))).otherwise(m)` resolves to the
+    // name `m`, and the join on that key beside `n` is taken, where the key with
+    // `n + nth(5, strict=False)` resolves to `m` on a table of `n`, `m` and `f` and `n` on one that
+    // has a sixth column.
     let nothing = |at: i64| {
         chain(
             call(

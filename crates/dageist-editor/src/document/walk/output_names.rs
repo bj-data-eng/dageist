@@ -17,13 +17,13 @@ use dageist_engine_contract::{
 };
 
 /// Whether the parameter `parameter` of `step` holds a list of keys, whose items
-/// are each a place.
+/// each hold a key.
 fn left_is_many(step: &Call, parameter: &str) -> bool {
     matches!(step.argument(parameter), Some(Value::Many(_)))
 }
 
 /// What the names of an expression are read against: the questions the engine answers, and the
-/// table whose columns a start that reads it by place picks, where it is known.
+/// table whose columns a function that selects them by index picks, where it is known.
 #[derive(Clone, Copy)]
 pub(super) struct Reading<'a> {
     pub(super) questions: QuestionContext<'a>,
@@ -38,7 +38,7 @@ pub(super) struct Reading<'a> {
 /// The output name Polars gives a join's key: the column the expression reads
 /// first, whatever methods follow it, `literal` for a literal, and for a
 /// condition the name of the first value it gives, then what the name methods
-/// do to it. `None` where it is not known: a start that expands to several
+/// do to it. `None` where it is not known: a first call that expands to several
 /// columns or names them by a pattern, an input, a hole. A key is never given
 /// a name by an alias, which Polars refuses in a join's key.
 fn key_name(key: &Expression, reading: Reading<'_>) -> Result<Option<String>, EngineError> {
@@ -63,7 +63,7 @@ pub(super) enum Root {
     /// The first node is a `col` that names several columns, which Polars expands: each keeps its own.
     Several(Vec<String>),
     /// The expression reads columns the walk cannot name the first of: a pattern, a connected list
-    /// or a start not chosen yet.
+    /// or a first call not chosen yet.
     Unknown,
     /// The expression reads no column at all, so that `name.keep` has no name to keep.
     Absent,
@@ -92,7 +92,7 @@ impl Root {
 /// (`polars.list`, which is not `concat_list`: `as_list` in `polars-plan/src/dsl/functions/concat.rs`
 /// makes it), `ConcatExpr` (`concat` of expressions), `RowEncode`, `fold`, `reduce` and their
 /// cumulative forms, which the catalogue leaves out; a batch that catalogues one adds it here, with a
-/// start in the grid of the names that holds it.
+/// first call in the grid of the names that holds it.
 pub(super) fn flattens_its_inputs(entry: &str) -> bool {
     matches!(
         entry,
@@ -177,7 +177,7 @@ pub(super) fn picks_by_a_pattern(start: &Start) -> bool {
         if call.entry_id() == "polars.col" && named_by_col(call).is_none())
 }
 
-/// The first column the start of an expression reads and the first `links` calls after it, the
+/// The first column the first call of an expression reads and the first `links` calls after it, the
 /// expression as `name.keep` finds it where it stands after them: what a later call is given is no
 /// part of it, for `lit(1).name.keep().add(col("a"))` keeps the name of no column.
 pub(super) fn root_through(expression: &Expression, links: usize, reading: Reading<'_>) -> Root {
@@ -248,8 +248,8 @@ pub(super) fn root_through(expression: &Expression, links: usize, reading: Readi
                             Root::Named(names.remove(0))
                         }
                         Some(Picked::Columns(names)) if names.len() > 1 => Root::Several(names),
-                        // A place the table does not hold is refused, and where no column is picked
-                        // Polars makes no expression, so no `keep` is asked of any column.
+                        // An index the table does not hold is refused, and where no column is
+                        // picked Polars makes no expression, so no `keep` is asked of any column.
                         _ => Root::Unknown,
                     }
                 }
@@ -316,7 +316,7 @@ fn root_in_value(value: &Value, parameter: &str, reading: Reading<'_>) -> Root {
     }
 }
 
-/// The text a call is given for the parameter `parameter`.
+/// The string a call is given for the parameter `parameter`.
 fn text<'a>(link: &'a Call, parameter: &str) -> Option<&'a str> {
     match link.argument(parameter) {
         Some(Value::String(text)) => Some(text),
@@ -324,8 +324,8 @@ fn text<'a>(link: &'a Call, parameter: &str) -> Option<&'a str> {
     }
 }
 
-/// Whether a pattern reads as the text it is, in a regular expression and a replacement as well: it
-/// holds no character a regular expression gives a meaning to, and the value holds no `$`.
+/// Whether a pattern reads as the string it is, in a regular expression and a replacement as well:
+/// it holds no character a regular expression gives a meaning to, and the value holds no `$`.
 fn is_plain(pattern: &str, value: &str) -> bool {
     pattern
         .chars()
@@ -469,7 +469,7 @@ fn first_expression<'a>(start: &'a Call, reading: Reading<'_>) -> Option<&'a Exp
 }
 
 /// Whether the expression gives no expression: the walk found that it does, as the arguments it
-/// leaves out are found, or it starts from a call that picks no column of the table.
+/// leaves out are found, or it begins with a call that picks no column of the table.
 fn gives_no_expression(expression: &Expression, reading: Reading<'_>) -> bool {
     reading
         .gave_none
@@ -484,7 +484,7 @@ fn gives_no_expression(expression: &Expression, reading: Reading<'_>) -> bool {
         )
 }
 
-/// The name that the start of an expression gives it, which `links` tell where a condition's
+/// The name that the first call of an expression gives it, which `links` tell where a condition's
 /// first value is one of them.
 pub(super) fn start_name(
     start: &Start,
@@ -516,7 +516,7 @@ pub(super) fn start_name(
         }),
         "polars.ones" => Some("ones".to_owned()),
         "polars.zeros" => Some("zeros".to_owned()),
-        // The column a place picks is named as it is, where it is one and the table is known.
+        // The column an index picks is named as it is, where it is one and the table is known.
         "polars.first" | "polars.last" | "polars.nth" => {
             match picked(start, reading.schema, reading.pivot) {
                 Some(Picked::Columns(mut names)) if names.len() == 1 => Some(names.remove(0)),
@@ -531,8 +531,8 @@ pub(super) fn start_name(
             Some(Value::Expression(column)) => key_name(column, reading)?,
             _ => None,
         },
-        // A moment and a length of time are named as the first of the parts they are made of,
-        // which is `literal` for one that is a number typed in, unless every part is one: Polars
+        // A `Datetime` and a `Duration` are named as the first of the parts they are made of,
+        // which is `literal` for one that is a numeric literal, unless every part is one: Polars
         // then folds the call into a literal where it can, and names it `datetime` or `duration`,
         // or leaves it as a call where it cannot, which depends on the values.
         "polars.datetime" => {
@@ -584,7 +584,8 @@ pub(super) fn start_name(
         },
         // The count of the rows is named for what it is.
         "polars.len" => Some("len".to_owned()),
-        // A text written from values is named as the first of them, `literal` where it is given none.
+        // A string written from values is named as the first of them, `literal` where it is given
+        // none.
         "polars.format" => match start.argument("args") {
             // The list holds expressions only, as the check of the call's arguments says, so what
             // is not the first of them is no item at all.
@@ -596,7 +597,7 @@ pub(super) fn start_name(
             },
             _ => Some("literal".to_owned()),
         },
-        // The places where a condition holds are named as the condition is.
+        // The indices where a condition holds are named as the condition is.
         "polars.arg_where" => match start.argument("condition") {
             Some(Value::Expression(condition)) => key_name(condition, reading)?,
             _ => None,
@@ -613,7 +614,7 @@ pub(super) fn start_name(
             Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
         },
-        // The days between two dates are named as the start is.
+        // The days between two dates are named as the `start` argument is.
         "polars.business_day_count" => match start.argument("start") {
             Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
@@ -630,9 +631,9 @@ pub(super) fn start_name(
     })
 }
 
-/// The output name of a function that makes a moment or a length of time of `parts`, which is the
-/// name of the first part it is given, `literal` for one that is a number typed in or is not given.
-/// Where `may_fold` and every part is a number typed in and nothing more, Polars makes a literal
+/// The output name of a function that makes a `Datetime` or a `Duration` of `parts`, which is the
+/// name of the first part it is given, `literal` for one that is a numeric literal or is not given.
+/// Where `may_fold` and every part is a numeric literal alone, Polars makes a literal
 /// of the call where the values fit, which it names otherwise, so the name is not known.
 fn first_part_name(
     start: &Call,
@@ -641,7 +642,7 @@ fn first_part_name(
     may_fold: bool,
     reading: Reading<'_>,
 ) -> Result<Option<String>, EngineError> {
-    // A flag is taken for foldable here and not by the join-key check. An unknown name only
+    // A Boolean is taken for foldable here and not by the join-key check. An unknown name only
     // leaves the duplicate-name check silent, where assuming a fold there can refuse a key.
     if may_fold
         && all_parts_fold(start, parts, |call| {
@@ -830,8 +831,8 @@ impl Walker<'_> {
     }
 
     /// The names the item `expression` of a select writes, where they are known: the name it is
-    /// given by a pair, or the one its start and the fields it reads give it, or the names of the
-    /// fields an unnest ends it with.
+    /// given by a pair, or the one its first call and the fields it reads give it, or the names of
+    /// the fields an unnest ends it with.
     pub(super) fn names_written(
         &self,
         expression: &Expression,

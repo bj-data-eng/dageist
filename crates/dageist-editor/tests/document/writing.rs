@@ -7,9 +7,9 @@ use serde_json::Value as Json;
 
 use dageist_test_support::corpus::timing_steps;
 
-/// A document in the text `write` gives: compact, each object's fields in the
+/// A document in the JSON `write` gives: compact, each object's fields in the
 /// order of the format, each call's arguments in the order given. It has an
-/// argument of each kind a parameter of the catalogue takes.
+/// argument of each type a parameter of the catalogue takes.
 const CANONICAL: &str = concat!(
     r#"{"version":1,"steps":["#,
     r#"{"id":"columns","call":{"entry":"LazyFrame.with_columns","arguments":{"named_exprs":{"pairs":["#,
@@ -44,7 +44,7 @@ fn what_is_written_reads_back_as_the_same_document() {
 }
 
 #[test]
-fn text_in_another_field_order_is_written_as_the_same_json() {
+fn json_in_another_field_order_is_written_as_the_same_json() {
     let shuffled = r#"{"steps":[{"call":{"arguments":{"exprs":{"many":[]}},"entry":"LazyFrame.select"},"id":"a"}],"version":1}"#;
     let document = Document::read(shuffled, TimeZonePolicy::Validate).expect("a document");
     let (written, original): (Json, Json) = (
@@ -116,7 +116,7 @@ fn a_float_that_needs_all_seventeen_digits_reads_back_exactly() {
 }
 
 #[test]
-fn a_pattern_is_written_and_read_as_a_kind_of_its_own_and_one_that_is_no_regular_expression_is_read()
+fn a_pattern_is_written_and_read_as_a_type_of_its_own_and_one_that_is_no_regular_expression_is_read()
  {
     let step = |pattern: &str| {
         format!(
@@ -128,14 +128,14 @@ fn a_pattern_is_written_and_read_as_a_kind_of_its_own_and_one_that_is_no_regular
             pattern = pattern
         )
     };
-    // A pattern is text, written as it is typed, and a half-typed one is a document still: the
-    // step is refused where it is built, with the reason, not where it is read.
+    // A pattern is a string, written as it is entered, and a half-entered one is a document still:
+    // the step is refused where it is built, with the reason, not where it is read.
     for typed in [r#""\\d+""#, r#""(Comp""#] {
         let text = step(&format!(r#"{{"pattern":{typed}}}"#));
         let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
         assert_eq!(document.write(), text);
     }
-    // A pattern is no string: an argument of the one kind is refused where the other is taken.
+    // A pattern is no string: an argument of the one type is refused where the other is taken.
     let as_a_string = step(r#"{"string":"a"}"#);
     assert!(Document::read(&as_a_string, TimeZonePolicy::Validate).is_err());
     let not_text = step(r#"{"pattern":1}"#);
@@ -181,7 +181,7 @@ fn a_document_is_written_indented_for_a_file_and_reads_back_the_same() {
     let again = Document::read(&indented, TimeZonePolicy::Validate).expect("the indented text");
     assert_eq!(again, document);
     assert_eq!(again.write_indented(), indented);
-    // The document with every kind of argument reads back the same from its indented text.
+    // The document with every type of argument reads back the same from its indented JSON.
     let every = Document::read(CANONICAL, TimeZonePolicy::Validate).expect("a document");
     let read = Document::read(&every.write_indented(), TimeZonePolicy::Validate)
         .expect("the indented text");

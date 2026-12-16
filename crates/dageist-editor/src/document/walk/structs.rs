@@ -1,4 +1,4 @@
-//! The fields of the structs and the widths of the arrays that a chain holds.
+//! The fields of the structs and the widths of the arrays that an expression holds.
 
 use super::{FieldsAt, Operand, Standing, Walker};
 use crate::allowed::Fields;
@@ -6,8 +6,8 @@ use dageist_catalog::allowed::{Opaque, Representative};
 use dageist_engine_contract::{Call, Dtype, Expression, Segment, Start, Value};
 
 /// One value a call of `polars.struct` makes a struct of: the name it writes, its class, the fields
-/// it holds where it is a struct, whether it is a number typed without a dtype, and the width it has
-/// where it is an array whose width is known.
+/// it holds where it is a struct, whether it is a numeric literal without an explicit dtype, and
+/// the width it has where it is an array whose width is known.
 pub(super) struct StructInput {
     pub(super) name: Option<String>,
     pub(super) class: Option<Representative>,
@@ -46,9 +46,9 @@ pub(super) fn struct_inputs(start: &Call) -> Vec<(Option<String>, &Expression)> 
     inputs
 }
 
-/// The width of the array the chain gives after a call that follows one of the width `before`: the
-/// same where the call gives an array, as sorting and reversing one does, and none where it gives
-/// anything else.
+/// The width of the array the expression gives after a call that follows one of the width `before`:
+/// the same where the call gives an array, as sorting and reversing one does, and none where it
+/// gives anything else.
 pub(super) fn width_after(before: Option<usize>, standing: &Standing) -> Option<usize> {
     let result = standing.verdict()?.allowance()?.result()?;
     matches!(result.class(), Some(Representative::Array(_)))
@@ -70,8 +70,8 @@ impl Walker<'_> {
         FieldsAt(at)
     }
 
-    /// The fields of the struct the chain has after a call whose standing is `standing`, where the
-    /// call gave a struct and the tables and the rules know its fields.
+    /// The fields of the struct the expression has after a call whose standing is `standing`, where
+    /// the call gave a struct and the tables and the rules know its fields.
     pub(super) fn fields_after(&mut self, standing: &Standing) -> Option<FieldsAt> {
         let fields = standing.verdict()?.allowance()?.fields()?.clone();
         Some(self.hold(fields))
@@ -157,10 +157,10 @@ impl Walker<'_> {
             .map(|at| self.fieldsets[at.0].clone())
     }
 
-    /// Why what a function that meets its expressions gives is not known of `arguments`, where
-    /// the pairs of the tables do not say it: three expressions or more of different classes,
-    /// which Polars meets by the supertypes of one after another and casts each to the last, and
-    /// arrays or structs whose width or fields are not all one that is known, which the tables
+    /// Why what a function that finds the supertype of its expressions gives is not known of
+    /// `arguments`, where the pairs of the tables do not say it: three expressions or more of
+    /// different classes, whose supertype Polars finds one after another, casting each to the last,
+    /// and arrays or structs whose width or fields are not all one that is known, which the tables
     /// write as one.
     pub(super) fn meeting_not_known(
         &self,
@@ -168,8 +168,8 @@ impl Walker<'_> {
         arguments: &[(String, Operand)],
     ) -> Option<&'static str> {
         // The values gathered into an array are of one dtype, an array holding it or not, and arrays
-        // of any widths are gathered into one as wide as all of them: the class that decides what
-        // they meet in is the element's.
+        // of any widths are gathered into one as wide as all of them: the class that decides their
+        // supertype is the element's.
         let gathering = function == "polars.concat_arr";
         let classes: Vec<Representative> = arguments
             .iter()
@@ -214,7 +214,8 @@ impl Walker<'_> {
         None
     }
 
-    /// The precision and the scale of the decimal a start gives, where its arguments decide them.
+    /// The precision and the scale of the decimal a first call gives, where its arguments decide
+    /// them.
     pub(super) fn start_decimal(&self, start: &Call) -> Option<(usize, usize)> {
         match self.start_dtype(start)?.as_ref() {
             Dtype::Decimal(precision, scale) => Some((*precision, *scale)),
@@ -222,8 +223,8 @@ impl Walker<'_> {
         }
     }
 
-    /// The dtype of no class of the tables a start gives, where its arguments decide it: the column
-    /// of a binary, a categorical or an enum.
+    /// The dtype of no class of the tables a first call gives, where its arguments decide it: the
+    /// column of a binary, a categorical or an enum.
     pub(super) fn start_opaque(&self, start: &Call) -> Option<Opaque> {
         Opaque::of(self.start_dtype(start)?.as_ref())
     }
@@ -248,7 +249,7 @@ impl Walker<'_> {
             .flatten()
     }
 
-    /// The width of the array a start gives, where its arguments decide it.
+    /// The width of the array a first call gives, where its arguments decide it.
     pub(super) fn start_width(&self, start: &Call) -> Option<usize> {
         match self.start_dtype(start)?.as_ref() {
             Dtype::Array(_, width) => Some(*width),

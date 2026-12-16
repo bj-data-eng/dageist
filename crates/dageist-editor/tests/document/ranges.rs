@@ -1,5 +1,5 @@
 //! What the walk asks the engine of a range or a repeat: the arguments a call types in, as the
-//! request the engine is asked, and nothing for an argument the rows decide. The engine's answer
+//! request the engine is asked, and no value for an argument the rows decide. The engine's answer
 //! to a request is held to Polars in the harness; here the engine is a fake that records each
 //! request, so the editor's projection of the authored call is held on its own.
 
@@ -16,7 +16,7 @@ use crate::support::{
 };
 
 /// The requests the walk of `select(expression)` asks of an engine that counts every range as
-/// three values, on a table of one column, `a`, of whole numbers.
+/// three values, on a table of one column, `a`, of integers.
 fn asked(expression: Value) -> Vec<RangeRequest> {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3)));
@@ -43,7 +43,7 @@ fn start(entry: &str, arguments: Value) -> Value {
     chain(call(entry, arguments), vec![])
 }
 
-/// A whole number typed in, as the engine is asked of it.
+/// An integer literal, as the engine is asked of it.
 const fn typed(number: i64) -> RangeBound<i64> {
     RangeBound::Constant(number)
 }
@@ -99,7 +99,7 @@ fn moment_in(year: i64, month: i64, day: i64, hour: i64) -> Box<TemporalConstant
 }
 
 #[test]
-fn an_integer_range_asks_the_bounds_the_step_and_the_dtype_that_are_typed_in() {
+fn an_integer_range_asks_the_bounds_the_step_and_the_dtype_that_are_literals() {
     let range = start(
         "polars.int_range",
         json!({
@@ -149,7 +149,7 @@ fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column
 }
 
 #[test]
-fn a_whole_number_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_typed_in() {
+fn an_integer_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_a_literal() {
     let cast = chain(
         call(
             "polars.lit",
@@ -244,7 +244,7 @@ fn a_date_range_asks_its_dates_interval_and_closure_as_authored() {
 }
 
 #[test]
-fn a_datetime_range_asks_its_moments_and_its_tick_unit_as_authored() {
+fn a_datetime_range_asks_its_datetimes_and_its_tick_unit_as_authored() {
     let range = start(
         "polars.datetime_range",
         json!({
@@ -272,7 +272,7 @@ fn a_datetime_range_asks_its_moments_and_its_tick_unit_as_authored() {
 }
 
 #[test]
-fn a_time_range_asks_its_times_of_day_and_one_bound_of_a_column_is_dynamic() {
+fn a_time_range_asks_its_times_and_one_bound_of_a_column_is_dynamic() {
     let time = |hour| start("polars.time", json!({ "hour": whole(hour) }));
     let range = start(
         "polars.time_range",
@@ -296,7 +296,7 @@ fn a_call_that_is_not_a_range_asks_no_range_question() {
     assert_eq!(asked(literal), []);
 }
 
-/// A moment on 2024-03-01 that also says `parts`, such as its tick unit, zone or ambiguity.
+/// A `Datetime` on 2024-03-01 that also says `parts`, such as its tick unit, zone or ambiguity.
 fn moment_made_of(parts: Value) -> Value {
     let mut arguments = json!({ "year": whole(2024), "month": whole(3), "day": whole(1) });
     for (name, value) in parts.as_object().expect("a map of arguments") {
@@ -305,7 +305,7 @@ fn moment_made_of(parts: Value) -> Value {
     start("polars.datetime", arguments)
 }
 
-/// The moment of 2024-03-01 as the request holds it, with what the author said of it.
+/// The `Datetime` of 2024-03-01 as the request holds it, with what the author said of it.
 fn plain_moment(
     time_unit: Option<TimeUnit>,
     time_zone: Option<&str>,
@@ -320,7 +320,7 @@ fn plain_moment(
     })
 }
 
-/// The start of a range of datetimes, as the request asks it.
+/// The first bound of a range of datetimes, as the request asks it.
 fn start_bound_of(request: &RangeRequest) -> &RangeBound<Box<TemporalConstant>> {
     match request {
         RangeRequest::Datetime { range, .. } => &range.start,
@@ -329,7 +329,7 @@ fn start_bound_of(request: &RangeRequest) -> &RangeBound<Box<TemporalConstant>> 
 }
 
 #[test]
-fn a_moment_asks_its_tick_unit_zone_and_ambiguity_as_authored() {
+fn a_datetime_asks_its_tick_unit_zone_and_ambiguity_as_authored() {
     for (word, unit) in [
         ("ns", TimeUnit::Nanoseconds),
         ("us", TimeUnit::Microseconds),

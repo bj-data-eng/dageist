@@ -129,7 +129,7 @@ fn a_date_of_one_row_that_a_part_widens_is_no_input_of_a_window() {
 }
 
 #[test]
-fn moments_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_a_fill() {
+fn datetimes_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_a_fill() {
     // 02:00 in Berlin and in UTC are not the same dtype to Polars, which finds no dtype the two have
     // in common, so it refuses to compare, subtract or fill them, as it does for any two dtypes that
     // have none.
@@ -171,7 +171,7 @@ fn moments_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_a_
             walked.refusal().reason()
         );
     }
-    // The same zone is the same dtype, however the moment came to be in it.
+    // The same zone is the same dtype, however the `Datetime` came to be in it.
     let mut links = berlin();
     links.push(call(
         "Expr.le",
@@ -181,7 +181,7 @@ fn moments_in_different_zones_are_no_operands_of_a_comparison_a_difference_or_a_
     assert_eq!(walk.refusal(), None);
 }
 
-/// The moment 1 microsecond after the start of 1970 in `zone`, a literal that has the zone.
+/// The `Datetime` 1 microsecond after the Unix epoch in `zone`, a literal that has the zone.
 fn moment_in(zone: &str) -> Value {
     chain(
         call(
@@ -220,8 +220,9 @@ fn refused_for_the_zones(walk: &Walk, id: &str, zones: &[&str]) {
 
 #[test]
 fn a_replacement_is_judged_by_its_new_values_and_its_default_and_not_by_the_value_it_follows() {
-    // `replace_strict` of a moment in UTC by moments in Berlin gives moments in Berlin, whatever zone
-    // the value it follows is in; its default is met with the new values and must share their zone.
+    // `replace_strict` of a `Datetime` in UTC by `Datetime` values in Berlin gives `Datetime`
+    // values in Berlin, whatever zone the value it follows is in; its default is cast to a
+    // supertype with the new values and must share their zone.
     let replace = |new: Value, default: Value| {
         let mut links = in_utc();
         links.push(call(
@@ -237,7 +238,7 @@ fn a_replacement_is_judged_by_its_new_values_and_its_default_and_not_by_the_valu
 }
 
 #[test]
-fn the_values_of_a_condition_and_a_fill_value_are_moments_in_one_zone() {
+fn the_values_of_a_condition_and_a_fill_value_are_datetimes_in_one_zone() {
     let berlin = || {
         let mut links = in_utc();
         links.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));
@@ -262,7 +263,8 @@ fn the_values_of_a_condition_and_a_fill_value_are_moments_in_one_zone() {
     let walk = walked(&condition(berlin(), utc()));
     refused_for_the_zones(&walk, "otherwise", &["Europe/Berlin", "UTC"]);
     assert_eq!(walked(&condition(utc(), utc())).refusal(), None);
-    // A fill of a shift is one of the values, and Polars cannot place a moment of another zone in it.
+    // A fill of a shift is one of the values, and Polars cannot place a `Datetime` of another zone
+    // in it.
     let mut links = berlin_links();
     links.push(call(
         "Expr.shift",
@@ -273,10 +275,10 @@ fn the_values_of_a_condition_and_a_fill_value_are_moments_in_one_zone() {
 }
 
 #[test]
-fn the_values_of_a_chained_condition_are_moments_in_one_zone_whether_or_not_it_has_an_otherwise() {
-    // Polars meets the values of a condition where it works out the schema, so a `then` of a chain
-    // that has another zone than the values before it is refused, with an `otherwise` after it or
-    // not.
+fn the_values_of_a_chained_condition_are_datetimes_in_one_zone_with_or_without_an_otherwise() {
+    // Polars casts the values of a condition to their supertype at schema resolution, so a `then`
+    // of an expression that has another zone than the values before it is refused, with an
+    // `otherwise` after it or not.
     let berlin = || {
         let mut links = in_utc();
         links.push(in_zone("Expr.dt.convert_time_zone", Some("Europe/Berlin")));

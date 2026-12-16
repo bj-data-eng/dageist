@@ -1,6 +1,6 @@
 //! The rules that refuse the week mask of a business-day call that Python or Polars refuse
-//! whatever the dates are: a mask that is not seven flags, one with a flag left unset, and one
-//! with no day on. The grid of the adapter's harness holds the rules to Polars; these are the
+//! whatever the dates are: a mask that is not seven Booleans, one with a Boolean left unset, and
+//! one with no day on. The grid of the adapter's harness holds the rules to Polars; these are the
 //! walk's own answers to the document.
 
 use dageist_editor::document::{Document, Walk};
@@ -81,7 +81,7 @@ fn a_week_mask_with_no_day_on_is_refused_by_its_rule() {
 }
 
 #[test]
-fn a_week_mask_of_another_length_or_with_an_unset_flag_is_refused_by_its_rule() {
+fn a_week_mask_of_another_length_or_with_an_unset_boolean_is_refused_by_its_rule() {
     for length in [0, 1, 6, 8] {
         assert_eq!(
             the_rule_of(&counted_by(&vec![Some(true); length])),
@@ -99,7 +99,7 @@ fn a_week_mask_of_another_length_or_with_an_unset_flag_is_refused_by_its_rule() 
 }
 
 #[test]
-fn a_week_mask_of_seven_flags_with_a_day_on_is_taken() {
+fn a_week_mask_of_seven_booleans_with_a_day_on_is_taken() {
     let monday_to_friday: Vec<Option<bool>> = (0..7).map(|day| Some(day < 5)).collect();
     assert_eq!(counted_by(&monday_to_friday).refusal(), None);
     assert_eq!(counted_between(&monday_to_friday).refusal(), None);

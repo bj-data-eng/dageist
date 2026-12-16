@@ -1,4 +1,4 @@
-//! Writing a step document as text that reads back as the same document.
+//! Writing a step document in the text form, which reads back as the same document.
 
 use dageist_catalog::{Entry, Parameter, Shape, Variadic};
 use dageist_editor::document::{Document, Step};
@@ -8,7 +8,7 @@ use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, 
 use crate::error::WriteError;
 use crate::names::{self, FRAME};
 
-/// The document as text: a chain on `lf` with a step to a line, laid out by
+/// The document in the text form: method calls on `lf` with a step to a line, laid out by
 /// [`dageist_syntax::print`].
 ///
 /// A step is written without its name where reading gives it that name, as the step editor names
@@ -16,8 +16,8 @@ use crate::names::{self, FRAME};
 /// otherwise. Each call's arguments are written in the order the document holds them: the first,
 /// and those Python needs, by position as long as every one before them is, a starred parameter's
 /// items by position or after `*`, and the rest by name. A list of one for a parameter of many is
-/// written as its item, and an expression that is `pl.lit` of a number, `True` or `False` alone is
-/// written bare.
+/// written as its item, and an expression that is `pl.lit` of a numeric literal, `True` or `False`
+/// alone is written bare.
 ///
 /// Reading the text gives a document equal to this one, with one exception: Python reads no `*`
 /// after a `**`, so where a call holds a starred parameter's items after pairs that are written as
@@ -26,8 +26,8 @@ use crate::names::{self, FRAME};
 ///
 /// # Errors
 ///
-/// When an input or a table is named by what is no Python name, or by `lf`, `pl`, `dg` or a word
-/// of Python's own, which the text cannot hold bare.
+/// When an input or a table is named by what is no Python identifier, or by `lf`, `pl`, `dg` or a
+/// Python keyword, which the text form cannot hold as a bare name.
 pub fn write(document: &Document) -> Result<String, WriteError> {
     let steps = document.steps();
     let named = named_steps(steps);
@@ -84,8 +84,8 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
 ///
 /// # Errors
 ///
-/// When the expression starts from an input named by what is no Python name, or by `lf`, `pl`,
-/// `dg` or a word of Python's own, which the text cannot hold bare.
+/// When the expression begins with an input named by what is no Python identifier, or by `lf`,
+/// `pl`, `dg` or a Python keyword, which the text form cannot hold as a bare name.
 pub fn write_expression(expression: &Expression, place: &Place) -> Result<String, WriteError> {
     let written = self::expression(expression, place)?;
     Ok(dageist_syntax::print_line(&written)
@@ -129,7 +129,7 @@ fn step_name(name: &str) -> String {
     }
 }
 
-/// The text of a scalar, as the engine writes it, read as a tree.
+/// A scalar as source text, as the engine writes it, parsed as a tree.
 fn python(value: &Value) -> Expr {
     let text = dageist_editor::document::value_python(value)
         .expect("a value that is no list, pairs or expression has Python's words");
@@ -360,8 +360,8 @@ fn free(name: &str, place: &Place) -> Result<Expr, WriteError> {
     }
 }
 
-/// An expression: a number, `True` or `False` alone where it is `pl.lit` of one and nothing more,
-/// and otherwise its start and its links.
+/// An expression: a numeric literal, `True` or `False` alone where it is `pl.lit` of one with no
+/// method after it, and otherwise what it begins with and its methods.
 fn expression(expression: &Expression, place: &Place) -> Result<Expr, WriteError> {
     if let Some(bare) = bare_literal(expression) {
         return Ok(python(bare));
@@ -388,11 +388,11 @@ fn expression(expression: &Expression, place: &Place) -> Result<Expr, WriteError
     Ok(Expr::chain(head, links))
 }
 
-/// The number, `True` or `False` an expression is, where it is `pl.lit` of it alone, which Python
-/// Polars reads the same when it is written bare in a select and in most places, and not where the
-/// method reads the Python type of what it is given: `fill_null` picks the columns it fills by it and
-/// `unique` refuses a bare number as a key, so `lf.fill_null(pl.lit(0))` and `lf.unique(pl.lit(5))`
-/// are not written as Python reads them (issue #408).
+/// The numeric literal, `True` or `False` an expression is, where it is `pl.lit` of it alone,
+/// which Python Polars takes the same when it is written bare in a `select` and in most contexts,
+/// and not where the method reads the Python type of its argument: `fill_null` picks the columns
+/// it fills by it and `unique` refuses a bare integer as a key, so `lf.fill_null(pl.lit(0))` and
+/// `lf.unique(pl.lit(5))` are not written as Python reads them (issue #408).
 fn bare_literal(expression: &Expression) -> Option<&Value> {
     let Start::Call(call) = expression.start() else {
         return None;

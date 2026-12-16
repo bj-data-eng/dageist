@@ -1,50 +1,50 @@
-//! What a text typed into a slot reads as: a number, a flag, a list, a date, a
-//! duration or text, as the engine reads it, with the dtype Polars gives the result.
+//! What a string entered for an argument reads as: a number, a Boolean, a list, a date, a
+//! duration or a string, as the engine reads it, with the dtype Polars gives the result.
 //!
-//! A step document holds a typed value as one of its kinds of argument, so what
-//! the editor needs from the engine is which of them the text it was given is.
-//! A text is read as each place that takes a typed value would read it:
+//! A step document holds a typed value as one of its types of argument, so what the editor
+//! needs from the engine is which of them the string it was given is. A string is read as each
+//! parameter that takes a typed value would read it:
 //!
 //! - **A number** as the document's own JSON reader reads one, so what it reads
-//!   here is what the document holds once it is written: a whole number an
+//!   here is what the document holds once it is written: an integer an
 //!   `i64` holds is an [`Integer`](Literal::Integer), a number written with a
-//!   fraction or an exponent is a [`Float`](Literal::Float), and `01`, `.5` and
-//!   `+1` are no numbers. A whole number beyond [`LARGEST_WHOLE_NUMBER`] is read
-//!   as the number with a fraction it is nearest to: a host writes a number as
+//!   decimal point or an exponent is a [`Float`](Literal::Float), and `01`, `.5` and
+//!   `+1` are no numbers. An integer beyond [`LARGEST_WHOLE_NUMBER`] is read
+//!   as the float it is nearest to: a host writes a number as
 //!   JSON, which does not carry it exactly past that, and the document is not
 //!   to read back another number than the one that was read. A parameter that
-//!   takes a number with a fraction reads a whole number as one.
-//! - **A flag** as Python writes one, `True` or `False`, with white space around it left out: the
-//!   text form of a step document reads no other word as one. It is a `Boolean`.
-//! - **A list** as Python writes a list of numbers, texts and flags, one deep: square brackets
-//!   around items apart by commas, each a number as above, a text between double or single
-//!   quotation marks, or a flag. It has the dtype Python gives a list of its items, `List` of
-//!   the dtype that types them, and is refused, with Python's words, where Python cannot read
-//!   its items as one dtype. A text that is no such list is read as text only. Only a slot that
-//!   takes a list reads one: an expression, and the value of `lit`.
-//! - **A date** as Polars reads a text as a date when it is given no format:
+//!   takes a float reads an integer as a float.
+//! - **A Boolean** as Python writes one, `True` or `False`, with white space around it left out:
+//!   the text form of a step document reads no other word as one. It is a `Boolean`.
+//! - **A list** as Python writes a list of numbers, strings and Booleans, one deep: square
+//!   brackets around items apart by commas, each a number as above, a string between double or
+//!   single quotation marks, or a Boolean. It has the dtype Python gives a list of its items,
+//!   `List` of the dtype that types them, and is refused, with Python's words, where Python
+//!   cannot read its items as one dtype. A string that is no such list is read as a string only.
+//!   Only an expression and the `value` of `lit` read one.
+//! - **A date** as Polars parses a string as a date when it is given no format:
 //!   `str.to_date` infers it from a fixed list of patterns, and so does this.
-//!   The document holds no date, so the date is carried as the ISO text of the
-//!   day Polars read.
-//! - **A duration** as Polars reads a duration string: the text given to
-//!   `dt.offset_by`, whole amounts of units one after another,
-//!   such as `1mo` or `2d12h`. A text typed into an expression that takes a
-//!   duration is a `String` literal like any other, which Polars reads when it
-//!   runs rows; only a slot that takes a duration itself reads the text as one.
+//!   The document holds no date, so the date is carried as the ISO 8601 string of the
+//!   day Polars parsed.
+//! - **A duration** as Polars parses a duration string: the string given to
+//!   `dt.offset_by`, integer amounts of units one after another,
+//!   such as `1mo` or `2d12h`. A string entered for an expression that takes a
+//!   duration is a `String` literal like any other, which Polars parses at
+//!   execution; only a parameter that takes a duration itself reads the string as one.
 //!   A duration whose months, weeks, days and nanoseconds do not fit an `i64` of
 //!   nanoseconds, in the length Polars gives it and in the longest it may be, is
-//!   refused in every build, for Polars converts them unchecked.
-//! - **A pattern** as it is typed, with no dtype: it is not a value of any dtype, but the
-//!   regular expression a method looks for. Whether it is one, which depends on the flag that may
-//!   make it plain text, is for the step to say where it is built, with the reason, at the
-//!   pattern's place.
-//! - **A time zone** as it is typed, with no dtype: it is the name of a zone and not a value of
-//!   any dtype. Whether Polars reads it is for the step to say where it is built, with the
-//!   reason, at the parameter.
-//! - **Text** as it is, with the dtype `String`, or none where the text is a
+//!   refused in every build, for Polars converts them to nanoseconds without an overflow check.
+//! - **A pattern** as it is entered, with no dtype: it is not a value of any dtype, but the
+//!   regular expression a method searches for. Whether it is one, which depends on the Boolean
+//!   parameter that may make it a literal string, is for the step to say where it is built, with
+//!   the reason, at the pattern's location.
+//! - **A time zone** as it is entered, with no dtype: it is the name of a time zone and not a
+//!   value of any dtype. Whether Polars reads it is for the step to say where it is built, with
+//!   the reason, at the parameter.
+//! - **A string** as it is, with the dtype `String`, or no dtype where the string is a
 //!   path, which is not a value of any dtype.
 //!
-//! Nothing typed reads as nothing.
+//! An empty string reads as no value.
 
 use std::fmt;
 
@@ -56,16 +56,16 @@ use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, Ques
 use super::literal::Literal;
 use dageist_catalog::allowed::Representative;
 
-/// The largest whole number read as a whole number: the largest that a JSON
-/// number carries exactly, because it is also the largest that an `f64` holds
-/// with every whole number below it.
+/// The largest integer read as an integer: the largest that a JSON number
+/// carries exactly, because it is also the largest that an `f64` holds with
+/// every integer below it.
 pub const LARGEST_WHOLE_NUMBER: i64 = (1 << 53) - 1;
 
-/// What a text is typed into: a place that takes a typed value.
+/// What a string is entered for: a parameter or an expression that takes a typed value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Typed {
-    /// An expression, where a typed value stands as a chain of one literal: a
-    /// number or text.
+    /// An expression, where a typed value stands as an expression of one
+    /// literal: a numeric or string literal.
     Expression,
     /// A parameter that takes a literal of a type.
     Value(ValueType),
@@ -79,7 +79,7 @@ pub enum Typed {
     Path,
 }
 
-/// A text as the slot it was typed into reads it.
+/// A string as the parameter or expression it was entered for reads it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Read {
     literal: Literal,
@@ -87,7 +87,7 @@ pub struct Read {
 }
 
 impl Read {
-    /// The literal the document holds for the text.
+    /// The literal the document holds for the string.
     #[must_use]
     pub const fn literal(&self) -> &Literal {
         &self.literal
@@ -116,26 +116,26 @@ impl Read {
     }
 }
 
-/// Why a text is not read as what it was typed into.
+/// Why a string is not read as what it was entered for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unread {
-    /// It is not a number.
+    /// It is not numeric.
     NotANumber,
-    /// It is a whole number written with a leading zero, such as `01`.
+    /// It is an integer written with a leading zero, such as `01`.
     LeadingZero,
     /// It is a number no `f64` holds.
     OutOfRange,
     /// It is a list whose items Python cannot read as one dtype, for this reason.
     NotAListOfOneDtype(String),
-    /// It is a number with a fraction or an exponent, where a whole number is
+    /// It is a number with a decimal point or an exponent, where an integer is
     /// wanted.
     NotAWholeNumber,
-    /// It is a whole number past [`LARGEST_WHOLE_NUMBER`], where a whole number
-    /// is wanted.
+    /// It is an integer beyond [`LARGEST_WHOLE_NUMBER`], where an integer is
+    /// wanted.
     TooLargeForAWholeNumber,
-    /// Polars reads it as no date, for this reason.
+    /// Polars parses it as no date, for this reason.
     NotADate(String),
-    /// Polars reads it as no duration, for this reason.
+    /// Polars parses it as no duration, for this reason.
     NotADuration(String),
 }
 
@@ -167,13 +167,14 @@ impl fmt::Display for Unread {
 
 impl std::error::Error for Unread {}
 
-/// What `text` reads as where it is typed into `typed`: each way the slot reads
-/// it, in the order it offers them, a [`Read`] or why it is not that. The text
-/// is read as it is typed, white space included, except that a number may have
-/// white space around it. Nothing is read of an empty text.
+/// What `text` reads as where it is entered for `typed`: each way the parameter
+/// or expression reads it, in the order it offers them, a [`Read`] or why it is
+/// not that. The string is read as it is entered, white space included, except
+/// that a number may have white space around it. No value is read of an empty
+/// string.
 ///
-/// A slot that takes a number or text reads a text that is a number as one
-/// first and as text after; a slot that takes one kind of value reads it as that.
+/// An expression that takes a numeric or string literal reads a string that is a number as a
+/// number first and as a string after; a parameter that takes one type of value reads it as that.
 ///
 /// # Errors
 ///
@@ -236,8 +237,8 @@ fn read_number_as_literal(
     }
 }
 
-/// Whether the whole number `value`, either side of zero, is no larger than [`LARGEST_WHOLE_NUMBER`].
-/// The distance from zero is taken unsigned, so that the smallest `i64` is not negated.
+/// Whether the integer `value`, either side of zero, is no larger than [`LARGEST_WHOLE_NUMBER`].
+/// The absolute value is taken unsigned, so that the smallest `i64` is not negated.
 const fn is_exact(value: i64) -> bool {
     value.unsigned_abs() <= LARGEST_WHOLE_NUMBER.unsigned_abs()
 }
@@ -251,8 +252,8 @@ fn written(text: &str) -> Result<WrittenNumber, Unread> {
     })
 }
 
-/// The number `text` is: a whole number where it is written as one that can be
-/// written exactly, and otherwise a number with a fraction.
+/// The number `text` is: an integer where it is written as one that can be
+/// written exactly, and otherwise a float.
 fn number(text: &str) -> Result<Literal, Unread> {
     Ok(match written(text)? {
         WrittenNumber::Integer(value) if is_exact(value) => Literal::Integer(value),
@@ -261,7 +262,7 @@ fn number(text: &str) -> Result<Literal, Unread> {
     })
 }
 
-/// The whole number `text` is, which a number with a fraction or too large is not.
+/// The integer `text` is, which a float or an integer too large is not.
 fn whole_number(text: &str) -> Result<Literal, Unread> {
     match written(text)? {
         WrittenNumber::Integer(value) if is_exact(value) => Ok(Literal::Integer(value)),
@@ -270,7 +271,7 @@ fn whole_number(text: &str) -> Result<Literal, Unread> {
     }
 }
 
-/// The number with a fraction `text` is, which a whole number is as well.
+/// The float `text` is, which an integer is as well.
 fn float_number(text: &str) -> Result<Literal, Unread> {
     let value = match written(text)? {
         WrittenNumber::Integer(value) => value as f64,
@@ -279,7 +280,7 @@ fn float_number(text: &str) -> Result<Literal, Unread> {
     Ok(Literal::Float(value))
 }
 
-/// The flag `text` is, `True` or `False` as Python writes one.
+/// The Boolean `text` is, `True` or `False` as Python writes one.
 fn flag(text: &str) -> Option<Literal> {
     match text.trim() {
         "True" => Some(Literal::Flag(true)),
@@ -288,8 +289,8 @@ fn flag(text: &str) -> Option<Literal> {
     }
 }
 
-/// The reading of a list typed in: the list with the dtype Python gives its items, or why Python
-/// does not read them as one.
+/// The reading of a list literal: the list with the dtype Python gives its items, or why Python
+/// does not read them as one dtype.
 fn list_reading(
     list: Literal,
     questions: QuestionContext<'_>,
@@ -303,7 +304,7 @@ fn list_reading(
     }
 }
 
-/// The list `text` is, written as Python writes a list of numbers, texts and flags, or `None`
+/// The list `text` is, written as Python writes a list of numbers, strings and Booleans, or `None`
 /// where it is no such list.
 fn list(text: &str) -> Option<Literal> {
     let inner = text.trim().strip_prefix('[')?.strip_suffix(']')?;
@@ -323,7 +324,8 @@ fn list(text: &str) -> Option<Literal> {
     Some(Literal::List(items))
 }
 
-/// The first item of `text`, a number, a flag or a text between quotation marks, and what follows it.
+/// The first item of `text`, a number, a Boolean or a string between quotation marks, and what
+/// follows it.
 fn list_item(text: &str) -> Option<(Literal, &str)> {
     let first = text.chars().next()?;
     if first == '"' || first == '\'' {
@@ -335,7 +337,7 @@ fn list_item(text: &str) -> Option<(Literal, &str)> {
     Some((item, after))
 }
 
-/// The text between the quotation marks `quote` that `text` begins with, as Python reads it, and
+/// The string between the quotation marks `quote` that `text` begins with, as Python reads it, and
 /// what follows it.
 fn quoted(text: &str, quote: char) -> Option<(Literal, &str)> {
     let mut read = String::new();
@@ -360,7 +362,7 @@ fn quoted(text: &str, quote: char) -> Option<(Literal, &str)> {
     None
 }
 
-/// The date Polars reads `text` as, with no format given.
+/// The date Polars parses `text` as, with no format given.
 fn date(text: &str, questions: QuestionContext<'_>) -> Result<Result<Read, Unread>, EngineError> {
     match questions.engine.read_date(questions.request, text) {
         Ok(written) => Ok(Ok(Read {
@@ -372,7 +374,7 @@ fn date(text: &str, questions: QuestionContext<'_>) -> Result<Result<Read, Unrea
     }
 }
 
-/// The duration Polars reads `text` as.
+/// The duration Polars parses `text` as.
 fn duration(
     text: &str,
     questions: QuestionContext<'_>,

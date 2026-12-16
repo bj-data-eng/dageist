@@ -1,6 +1,6 @@
 //! What the walk says of the names an expression is written under: `alias` and the methods of `name`
-//! follow the name along a chain, and the walk says no name where it cannot tell. The independent
-//! Polars plan for these cases is in the `output_names` grid of the engine's harness.
+//! follow the name along an expression, and the walk says no name where it cannot tell. The
+//! independent Polars plan for these cases is in the `output_names` grid of the engine's harness.
 
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::polars::RangeCount;
@@ -80,7 +80,7 @@ fn replace(pattern: &str, value: &str, literal: Option<bool>) -> Value {
     call("Expr.name.replace", arguments)
 }
 
-/// The names the first item of a select is written under at its start and after each call.
+/// The names the first item of a select is written under at its first call and after each call.
 fn names_of(links: Vec<Value>) -> Vec<Option<String>> {
     let walk = selecting(vec![field_then("Ab", links)]);
     assert_eq!(rule_of(&walk), None);
@@ -91,7 +91,7 @@ fn names_of(links: Vec<Value>) -> Vec<Option<String>> {
         .collect()
 }
 
-/// The walked expression that is the first item of a select, whose place is the shortest: the
+/// The walked expression that is the first item of a select, whose `Place` is the shortest: the
 /// expressions it holds as arguments are walked beside it.
 fn first_item(walk: &Walk) -> &WalkedExpression {
     walk.expressions()
@@ -138,7 +138,7 @@ fn a_call_that_is_no_name_method_keeps_the_name() {
 }
 
 #[test]
-fn the_text_of_a_name_is_cut_and_cased_as_polars_does_it() {
+fn the_string_of_a_name_is_stripped_and_cased_as_polars_does_it() {
     let strip_prefix =
         |word: &str| call("Expr.name.strip_prefix", json!({ "prefix": string(word) }));
     let strip_suffix =
@@ -150,7 +150,7 @@ fn the_text_of_a_name_is_cut_and_cased_as_polars_does_it() {
     );
     assert_eq!(names_of(vec![strip_suffix("b")])[1], Some("A".to_owned()));
     assert_eq!(names_of(vec![strip_suffix("Ab")])[1], Some(String::new()));
-    // The text is taken off once, where the name holds it more than once.
+    // The string is taken off once, where the name holds it more than once.
     assert_eq!(
         names_of(vec![alias("aab"), strip_prefix("a")])[2],
         Some("ab".to_owned())
@@ -170,11 +170,12 @@ fn the_text_of_a_name_is_cut_and_cased_as_polars_does_it() {
 }
 
 #[test]
-fn replace_gives_the_name_where_the_pattern_reads_as_the_text_it_is_and_none_where_it_does_not() {
+fn replace_gives_the_name_where_the_pattern_reads_as_the_string_it_is_and_none_where_it_does_not() {
     let after = |call: Value| names_of(vec![call])[1].clone();
     assert_eq!(after(replace("b", "x", None)), Some("Ax".to_owned()));
     assert_eq!(after(replace("", "-", None)), Some("-A-b-".to_owned()));
-    // A dollar sign in the value names a group, which the walk does not read, unless the pattern is text.
+    // A dollar sign in the value names a group, which the walk does not read, unless the pattern is
+    // a literal string.
     assert_eq!(after(replace("A", "$1", None)), None);
     assert_eq!(
         after(replace("A", "$1x", Some(true))),
@@ -337,7 +338,8 @@ fn the_names_a_select_writes_are_the_names_the_last_call_gives_them() {
     );
 }
 
-/// The names of the first item of a select at its start and after each call, as the walk gives them.
+/// The names of the first item of a select at its first call and after each call, as the walk gives
+/// them.
 fn all_names(start: Value, links: Vec<Value>) -> Vec<Option<Vec<String>>> {
     let walk = selecting(vec![chain(start, links)]);
     assert_eq!(rule_of(&walk), None);
@@ -349,7 +351,7 @@ fn listed(words: &[&str]) -> Option<Vec<String>> {
 }
 
 #[test]
-fn a_start_that_names_several_columns_gives_each_the_name_a_call_gives_it() {
+fn a_function_that_names_several_columns_gives_each_the_name_a_call_gives_it() {
     let two_names = || call("polars.col", json!({ "name": { "columns": ["Ab", "k"] } }));
     let more_names = || {
         call(
@@ -479,7 +481,7 @@ fn concat_of(other: Value) -> Value {
 }
 
 #[test]
-fn keep_after_a_link_that_makes_one_function_of_its_columns_goes_back_to_the_first() {
+fn keep_after_a_method_that_makes_one_function_of_its_columns_goes_back_to_the_first() {
     // Polars: `col("a", "k").list.concat(col("m")).name.keep()` writes `a`.
     assert_eq!(
         kept(two_columns_call(), vec![concat_of(field("Ab"))]),
@@ -494,7 +496,7 @@ fn keep_after_a_link_that_makes_one_function_of_its_columns_goes_back_to_the_fir
         ),
         Ok(listed(&["Ab"]))
     );
-    // A condition whose value is several columns, then the link.
+    // A condition whose value is several columns, then the method.
     assert_eq!(
         kept(
             when_k_is_positive(),

@@ -2,19 +2,19 @@
 //! Polars: where each expression in it stands, what each call of it follows,
 //! whether each call may stand there and whether the expression may end.
 //!
-//! The walk follows the document as running it does: the arguments of a call
-//! first, each expression start by link, the way it is placed in the named
-//! positions that hold it. Every call of an expression is asked of
-//! [`allowed::offer`], at the place the chain has come to, with the dtypes of
+//! The walk follows the document as execution does: the arguments of a call
+//! first, each expression from its first call method by method, the way it is
+//! placed in the named positions that hold it. Every call of an expression is asked of
+//! [`allowed::offer`], at the `OfferPlace` the expression has come to, with the dtypes of
 //! the arguments chosen for its expression parameters, the options it is given,
-//! and, for a start, the dtype of the column or literal it reads. Every
+//! and, for the first call, the dtype of the column or literal it reads. Every
 //! expression that a position holds is asked whether it may end there, and a
 //! join's key whether it holds an aggregate beside a column, or a column compared
 //! with a null. A join's keys are also asked whether they pair the same two output
 //! names twice, which Polars refuses, and `on` is walked against both tables, as
 //! Polars reads it. The options a step is given are asked of [`dageist_catalog::allowed::options`].
 //!
-//! The tables are measured, so what they cannot say is not guessed: a chain
+//! The tables are measured, so what they cannot say is not guessed: an expression
 //! whose dtype is not known where a method follows it is not asked from there
 //! on, and the walk says it cannot tell.
 
@@ -66,7 +66,7 @@ impl Standing {
         }
     }
 
-    /// What the call follows: nothing for a start, otherwise the value or the
+    /// What the call follows: no value for the first call, otherwise the value or the
     /// condition before it. `None` where that is not known, because the dtype
     /// of what comes before it is not.
     #[must_use]
@@ -77,7 +77,7 @@ impl Standing {
     /// Whether the call may stand there and what it gives, as [`allowed::offer`]
     /// answered. `None` where it was not asked. Where the dtype of an argument
     /// was not known it was asked with the arguments that were, so what it says
-    /// the call gives is not what the chain has; the places say that.
+    /// the call gives is not what the expression has; the `OfferPlace` values say that.
     #[must_use]
     pub const fn verdict(&self) -> Option<&Verdict> {
         self.verdict.as_ref()
@@ -101,10 +101,11 @@ pub struct WalkedExpression {
 }
 
 impl WalkedExpression {
-    /// Whether the walk gives the expression no expression: it starts from what picks no column, it is an
-    /// unnest of a struct of no field, it is a call given what gives none that the call does not leave
-    /// out, it starts from a function that flattens its inputs and is given only what gives none, or it
-    /// follows one of these. An expression at a position no context names is not told, and is false.
+    /// Whether the walk gives the expression no expression: it begins with what picks no column, it
+    /// is an unnest of a struct of no field, it is a call given what gives none that the call does
+    /// not leave out, it begins with a function that flattens its inputs and is given only what
+    /// gives none, or it follows one of these. An expression at a position no context names is not
+    /// told, and is false.
     #[must_use]
     pub const fn gives_no_expression(&self) -> bool {
         self.gives_none
@@ -124,13 +125,13 @@ impl WalkedExpression {
         self.context
     }
 
-    /// The start of the expression, then each of its links.
+    /// The first call of the expression, then each of its methods.
     #[must_use]
     pub fn calls(&self) -> &[Standing] {
         &self.calls
     }
 
-    /// The places the links stand in, in order, and after them the place a link
+    /// The `OfferPlace` of each method, in order, and after them the one a method
     /// added at the end would stand in. `None` where the context or what comes
     /// before is not known. They are what [`allowed::offers`] is asked at.
     #[must_use]
@@ -153,10 +154,10 @@ impl WalkedExpression {
         &self.fields
     }
 
-    /// The names of the columns the expression gives at its start and after each of its links, in
-    /// the order of [`calls`](Self::calls), each as the walk found them, one for each column the
-    /// expression gives, and none where it does not know them: a pattern, which picks columns the
-    /// walk does not read, or a name that no call before decided.
+    /// The names of the columns the expression gives at its first call and after each of its
+    /// methods, in the order of [`calls`](Self::calls), each as the walk found them, one for each
+    /// column the expression gives, and none where it does not know them: a pattern, which picks
+    /// columns the walk does not read, or a name that no call before decided.
     #[must_use]
     pub fn names(&self) -> &[Option<Vec<String>>] {
         &self.names
@@ -179,7 +180,7 @@ impl WalkedExpression {
 
     /// How many values the expression gives, where that is neither one value nor as many as the
     /// table has rows: what the arguments fix of it, such as `head(2)` of a column giving at most
-    /// two values, and where they fix nothing, that the count is not known. `None` where the
+    /// two values, and where they fix no count, that the count is not known. `None` where the
     /// expression gives one value or as many as the rows, or where the walk could not say what it
     /// gives.
     #[must_use]
@@ -244,7 +245,7 @@ impl Walk {
 
     /// The first thing refused: a call that may not stand, an expression that
     /// may not end, or an option Polars refuses. A step that holds one is not
-    /// run: it is refused at its place and with its words.
+    /// run: it is refused at its `Place` and with its words.
     #[must_use]
     pub const fn refusal(&self) -> Option<&WalkRefusal> {
         self.refusal.as_ref()
@@ -259,7 +260,7 @@ impl Walk {
 
 impl Step {
     /// What the tables of allowed combinations say of the step as the
-    /// `index`th of a document, when it starts from a table with the schema
+    /// `index`th of a document, when it begins with a table with the schema
     /// `source`. `inputs` are what its `table` arguments name.
     ///
     /// # Errors
@@ -307,7 +308,7 @@ impl Step {
             not_known: None,
         };
         let given = walker.arguments(self.call(), false)?;
-        // The calls on a group by follow the call that groups, each in the place of its link.
+        // The calls on a group by follow the call that groups, each at the index of its call.
         for (at, link) in self.links().iter().enumerate() {
             walker.path = vec![Segment::Link(at)];
             walker.arguments(link, false)?;
@@ -336,7 +337,7 @@ impl Step {
 
 /// What a value that a method took of one value is to Polars. It is one value that no row of a group
 /// takes as the value of the group, which a window refuses, and one that Polars cannot tell is one
-/// before the rows run, which the parameters that must be a scalar refuse. The two are carried by
+/// before execution, which the parameters that must be a scalar refuse. The two are carried by
 /// what a call reads, and not by the same parameters of it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Taken {
@@ -385,18 +386,18 @@ impl Taken {
 #[derive(Clone, Copy)]
 struct Operand {
     dtype: Option<Representative>,
-    /// Whether it is a number typed without a dtype and alone, which adapts to
+    /// Whether it is a numeric literal without an explicit dtype and alone, which adapts to
     /// the operand it is used with.
     loose: Option<Loose>,
-    /// Whether it is a number that Polars keeps open, as `dyn int` or `dyn float`: a number typed
-    /// without a dtype, alone or through the calls that give back the dtype they follow, `repeat`
-    /// of one, and a condition whose values are all open. Polars settles it where it ends a
-    /// select, a filter or a sort, and does not match it with the typed dtype of the other table's
-    /// key where it ends a join's key.
+    /// Whether it is a number that Polars keeps open, as `dyn int` or `dyn float`: a numeric
+    /// literal without an explicit dtype, alone or through the calls that give back the dtype they
+    /// follow, `repeat` of one, and a condition whose values are all open. Polars settles it where
+    /// it ends a select, a filter or a sort, and does not match it with the typed dtype of the
+    /// other table's key where it ends a join's key.
     open: bool,
-    /// Whether it is a number that Polars keeps open as a call that meets it does, which a
-    /// cumulative sum and a fill of nulls settle and an aggregate gives a dtype to, as
-    /// [`ForLookup::Open`] says.
+    /// Whether it is a number that Polars keeps open as a function that finds the supertype of it
+    /// and other expressions does, which a cumulative sum and a fill of nulls settle and an
+    /// aggregate gives a dtype to, as [`ForLookup::Open`] says.
     open_as_met: bool,
     /// Whether it is the values of such a number gathered into one list, or such a list through
     /// the calls that keep a list, which `is_in` looks a value up in: Polars makes the set to look
@@ -410,8 +411,8 @@ struct Operand {
     /// fix it.
     count: Count,
     /// Where it is one value that a method took of one value, or one that meets such a value (the
-    /// first none or one of it, which no row of a group takes as the value of the group): which a
-    /// window refuses and which a parameter read as one value refuses.
+    /// first zero or one values of it, which no row of a group takes as the value of the group):
+    /// which a window refuses and which a parameter read as one value refuses.
     taken: Taken,
     /// Whether the expression was walked to its end: a refused or unwalked one
     /// has no shape either.
@@ -420,16 +421,17 @@ struct Operand {
     /// expression for all its values, whose predicate Polars drops where it optimizes the plan
     /// and not where a call that is no elementwise one follows it.
     reliable: bool,
-    /// The time zone it is a moment in, where the chain knows it.
+    /// The time zone it is a `Datetime` in, where the expression knows it.
     zone: Option<Zone>,
-    /// The unit it is counted in, where it is a moment or a length of time and the chain knows it.
+    /// The unit it is counted in, where it is a `Datetime` or a `Duration` and the expression knows
+    /// it.
     unit: Option<TimeUnit>,
-    /// The width of the array it is, where the chain knows it.
+    /// The width of the array it is, where the expression knows it.
     width: Option<usize>,
     /// The precision and the scale of the decimal it is, where it is one that a call gave as it
     /// is, which no call that follows it keeps.
     decimal: Option<(usize, usize)>,
-    /// The fields of the struct it is, where the chain knows them.
+    /// The fields of the struct it is, where the expression knows them.
     fields: Option<FieldsAt>,
     /// The dtype it is in full, where it is a column read, a typed value or a call that gathers
     /// expressions into a list or an array as it is, which no call that follows it keeps.
@@ -437,98 +439,103 @@ struct Operand {
     /// The dtype of no class of the tables it is, where it is a column of one, or one value of it
     /// that the calls that give back the dtype they follow took: a binary, a categorical or an enum.
     opaque: Option<Opaque>,
-    /// The name it is written under, where the chain knows it.
+    /// The name it is written under, where the expression knows it.
     name: Option<NameAt>,
     /// Whether it is what gives no expression: what picks no column, an unnest of a struct of no field, a
-    /// call given what gives none that is not left out, a function that starts an expression, flattens its
-    /// inputs and is given only what gives none, and what follows any of them. What stands at a position
-    /// no context names is not told, and is false.
+    /// call given what gives none that is not left out, a function that begins an expression,
+    /// flattens its inputs and is given only what gives none, and what follows any of them. What
+    /// stands at a position no context names is not told, and is false.
     gives_none: bool,
 }
 
-/// The dtype in full that the walk holds once, by its place in the list, as it holds a name: what an
-/// operand carries is this handle, which can be copied.
+/// The dtype in full that the walk holds once, by its index in the list, as it holds a name: what
+/// an operand carries is this handle, which can be copied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct FullAt(usize);
 
-/// The name an expression is written under that the walk holds, by its place in the list.
+/// The name an expression is written under that the walk holds, by its index in the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct NameAt(usize);
 
-/// The fields of a struct that the walk holds once, by their place in the list, as it holds a time
-/// zone by its name: what an operand and a link carry is this handle, which can be copied.
+/// The fields of a struct that the walk holds once, by their index in the list, as it holds a time
+/// zone by its name: what an operand and a method carry is this handle, which can be copied.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct FieldsAt(usize);
 
-/// The time zone of a moment: none, or a name that the walk holds once, by its place in the list.
+/// The time zone of a `Datetime`: none, or a name that the walk holds once, by its index in the
+/// list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Zone {
-    /// A moment that has none.
+    /// A `Datetime` that has none.
     Naive,
-    /// A moment in the zone the walker named at that place.
+    /// A `Datetime` in the zone the walker named at that index.
     Named(usize),
 }
 
-/// The class of one value of a condition, and whether it is a number typed
-/// without a dtype, which adapts to the numbers beside it.
+/// The class of one value of a condition, and whether it is a numeric literal
+/// without an explicit dtype, which adapts to the numbers beside it.
 type Valued = (Option<Representative>, Option<Loose>);
 
-/// What surrounds a link of an expression besides the chain before it.
+/// What surrounds a method of an expression besides the expression before it.
 #[derive(Clone, Copy)]
 struct Around<'a> {
-    /// Whether the values of the condition the link is part of are one expression.
+    /// Whether the values of the condition the method is part of are one expression.
     branches_are_one: bool,
-    /// What the chain starts from, when that is a number typed without a dtype and the
-    /// link follows it.
+    /// What the expression begins with, when that is a numeric literal without an explicit dtype
+    /// and the method follows it.
     receiver_loose: Option<Loose>,
-    /// Whether the value the link follows is a number that Polars keeps open, as the number typed
-    /// without a dtype that starts the chain, or what the calls before the link keep of it.
+    /// Whether the value the method follows is a number that Polars keeps open, as the numeric
+    /// literal without an explicit dtype that begins the expression, or what the calls before the
+    /// method keep of it.
     follows_open: bool,
-    /// Whether the value the link follows is a number that Polars keeps open as a call meets it,
-    /// which a cumulative sum settles and a call that meets numbers typed without a dtype keeps
-    /// open, as [`ForLookup::Open`] says.
+    /// Whether the value the method follows is a number that Polars keeps open as a function that
+    /// finds the supertype of it does, which a cumulative sum settles and a function that finds the
+    /// supertype of numeric literals without an explicit dtype keeps open, as [`ForLookup::Open`]
+    /// says.
     follows_open_as_met: bool,
-    /// Whether the value the link follows is a number that Polars keeps without a dtype as it plans
-    /// the call: the number that starts the chain or the values of a condition that are such numbers,
-    /// through the calls that keep it open, until a cumulative sum or a call that settles it.
+    /// Whether the value the method follows is a numeric literal that Polars keeps without an
+    /// explicit dtype at the schema resolution of the call: the literal that begins the expression
+    /// or the values of a condition that are such literals, through the calls that keep it open,
+    /// until a cumulative sum or a call that settles it.
     follows_an_untyped_number: bool,
-    /// The unit the moment or the length of time the link follows is counted in, where it is known.
+    /// The unit the `Datetime` or the `Duration` the method follows is counted in, where it is
+    /// known.
     unit: Option<TimeUnit>,
-    /// The width of the array the link follows, where it is known.
+    /// The width of the array the method follows, where it is known.
     width: Option<usize>,
-    /// The precision and the scale of the decimal the link follows, where it is known: the dtype of
-    /// the column or the call that starts the chain, for the link that follows it directly, and none
-    /// after a call, which no call that follows keeps.
+    /// The precision and the scale of the decimal the method follows, where it is known: the dtype
+    /// of the column or the call that begins the expression, for the method that follows it
+    /// directly, and none after a call, which no call that follows keeps.
     decimal: Option<(usize, usize)>,
-    /// Whether the value the link follows is one that a part widened: a value of one row that a method
-    /// met with each of the many values of a part, which a window refuses.
+    /// Whether the value the method follows is one that a part widened: a value of one row that a
+    /// method met with each of the many values of a part, which a window refuses.
     widened: bool,
-    /// The zone of the moment the link follows, where it is known.
+    /// The zone of the `Datetime` the method follows, where it is known.
     zone: Option<Zone>,
-    /// The fields of the struct the link follows, where they are known.
+    /// The fields of the struct the method follows, where they are known.
     fields: Option<FieldsAt>,
-    /// The dtype of no class of the tables that the link follows, where it is a column read as it is:
-    /// a binary, a categorical or an enum.
+    /// The dtype of no class of the tables that the method follows, where it is a column read as it
+    /// is: a binary, a categorical or an enum.
     opaque: Option<Opaque>,
-    /// Whether the chain the link is part of starts from a connected list.
+    /// Whether the expression the method is part of begins with a connected list.
     from_a_list: bool,
-    /// The name the value the link follows is written under, where the chain knows it.
+    /// The name the value the method follows is written under, where the expression knows it.
     output_name: Option<&'a str>,
-    /// The value the link gives is a null: the chain starts from a null literal, and the link and
-    /// each before it keep a null.
+    /// The value the method gives is a null: the expression begins with a null literal, and the
+    /// method and each before it keep a null.
     null_kept: bool,
-    /// Whether the value the link follows is made of literals alone.
+    /// Whether the value the method follows is made of literals alone.
     literal: bool,
-    /// Whether the chain the link is part of stands alone where it is held, as what `agg` or
+    /// Whether the expression the method is part of stands alone where it is held, as what `agg` or
     /// `having` is given, and is no operand of another call.
     alone: bool,
-    /// Whether the link after it is an aggregate, which takes one value of what it gives.
+    /// Whether the method after it is an aggregate, which takes one value of what it gives.
     meets_an_aggregate: bool,
-    /// Whether the expression the link is part of reads no column, which `name.keep` needs.
+    /// Whether the expression the method is part of reads no column, which `name.keep` needs.
     reads_no_column: bool,
 }
 
-/// What a chain has so far.
+/// What an expression has so far.
 #[derive(Clone)]
 enum Cur {
     Value {
@@ -548,7 +555,8 @@ enum Cur {
         /// Where a predicate or a value so far is one that a method took of one value: which a
         /// window refuses and which a parameter read as one value refuses.
         taken: Taken,
-        /// The zone of each value, where it is a moment whose zone is known, in the order of `values`.
+        /// The zone of each value, where it is a `Datetime` whose zone is known, in the order of
+        /// `values`.
         zones: Vec<Option<Zone>>,
         /// The width of each value, where it is an array whose width is known, in the order of `values`.
         widths: Vec<Option<usize>>,
@@ -565,7 +573,7 @@ enum Cur {
         /// refused one has no shape, so the condition has none.
         known: bool,
     },
-    /// Refused: nothing more is asked of it.
+    /// Refused: no more is asked of it.
     Dead,
 }
 
@@ -602,8 +610,8 @@ struct Walker<'a> {
     /// what Polars does and which a limit of the fuzz tests covers, or is not known.
     undecided_folds: usize,
     /// How many comparisons of missing values of a column the walk met that Polars decides for no
-    /// value of the column, and that end a chain of values for each row: what each leaves is a
-    /// constant repeated to the length of the column, wherever it stands in a key.
+    /// value of the column, and that end with values for each row: what each leaves is
+    /// a constant repeated to the length of the column, wherever it stands in a key.
     repeated_comparisons: usize,
     /// How many unnests stood in a join's key, whose columns are written by how many keys the other
     /// table expands to.
@@ -620,7 +628,8 @@ struct Walker<'a> {
     /// The items of a select, where each is, and what it gives: the values of the items are met
     /// by one another in the table the select gives.
     selected: Vec<(Place, Shape, Count)>,
-    /// Where an expression is a chain from a connected list that still gives a count of its values.
+    /// Where an expression begins with a connected list that still gives a count of its
+    /// values.
     of_lists: Vec<Place>,
 }
 

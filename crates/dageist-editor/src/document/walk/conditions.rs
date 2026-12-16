@@ -51,11 +51,11 @@ pub(super) fn structs_of_other_fields(values: &[Valued], structs: &[Option<Field
 }
 
 /// The class every value of a condition has, when they have the same one. A
-/// number typed without a dtype adapts to the values beside it that are typed,
-/// as Polars gives it: a whole number to whole numbers and numbers with a
-/// fraction it fits, and a number with a fraction only to numbers with a
-/// fraction. Among such numbers alone it has no class. A condition of values
-/// of different dtypes has the supertype, which the tables do not give.
+/// numeric literal without an explicit dtype adapts to the values beside it
+/// that have a dtype, as Polars gives it: an integer to integers and floats it
+/// fits, and a float only to floats. Among such numbers alone it has no class.
+/// A condition of values of different dtypes has the supertype, which the
+/// tables do not give.
 pub(super) fn unify(values: &[Valued]) -> Option<Representative> {
     let classes: Option<Vec<(Representative, Option<Loose>)>> = values
         .iter()
@@ -66,8 +66,8 @@ pub(super) fn unify(values: &[Valued]) -> Option<Representative> {
         .iter()
         .find(|(_, loose)| loose.is_none())
         .map(|(class, _)| *class);
-    // Numbers typed without a dtype alone have none to give: Polars cannot resolve them where
-    // it runs, in a sort key, for one.
+    // Numeric literals without an explicit dtype alone have none to give: Polars cannot resolve
+    // them at execution, in a sort key, for one.
     let first = first_strict?;
     let same = |(class, loose): &(Representative, Option<Loose>)| match loose {
         None => *class == first,

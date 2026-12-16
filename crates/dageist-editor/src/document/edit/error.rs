@@ -8,7 +8,7 @@ use dageist_engine_contract::{EngineError, Refusal};
 use super::super::error::{Cause, DocumentRefusal, Place, Segment};
 use dageist_engine_contract::{StepId, Value};
 
-/// An edit that was refused, the place it was made at and why. The document the
+/// An edit that was refused, the `Place` it was made at and why. The document the
 /// edit was made on is unchanged.
 #[derive(Debug)]
 pub struct EditError(Box<Failed>);
@@ -24,14 +24,14 @@ impl EditError {
         Self(Box::new(Failed { place, problem }))
     }
 
-    /// The error for a part of a document the model refused, at the place the
+    /// The error for a part of a document the model refused, at the `Place` the
     /// refusal gives.
     pub(super) fn of_refusal(refusal: DocumentRefusal) -> Self {
         let (place, cause) = refusal.into_parts();
         Self::new(place, EditProblem::Refused(cause))
     }
 
-    /// Where the edit was refused: the place it names, or the part of it where
+    /// Where the edit was refused: the `Place` it names, or the part of it where
     /// the way down into the document failed, or the argument the model
     /// refused.
     #[must_use]
@@ -61,45 +61,45 @@ impl std::error::Error for EditError {
 /// Why an edit was refused.
 #[derive(Debug)]
 pub enum EditProblem {
-    /// The place names a step the document does not have: its number is past
-    /// the last step, or the place is in no step.
+    /// The `Place` names a step the document does not have: its number is beyond
+    /// the last step, or the `Place` is in no step.
     NoStep {
         /// How many steps the document has.
         steps: usize,
     },
-    /// The place names a step by an identifier the step at its number does not
-    /// have, so the place is out of date: the document changed since it was
-    /// made. A place is not out of date to the check where the step now at its
+    /// The `Place` names a step by an identifier the step at its number does not
+    /// have, so the `Place` is out of date: the document changed since it was
+    /// made. A `Place` is not out of date to the check where the step now at its
     /// number has the same identifier, or where it names no identifier; see
     /// [`Document`](super::super::Document) for what it does not guard against.
     StepChanged {
         /// The identifier of the step that is there now.
         found: StepId,
     },
-    /// Nothing is at the place: a parameter that is not given, or an item,
-    /// entry or link past the end.
+    /// No part is at the `Place`: a parameter that is not given, or an item,
+    /// entry or method out of bounds.
     Nothing,
-    /// The last segment of the place names a part that what is there does not
+    /// The last segment of the `Place` names a part that what is there does not
     /// have, such as an item of an argument that is not a list.
     DoesNotFit {
         /// What is there.
         found: Thing,
     },
-    /// The place names another kind of thing than the edit works on, such as a
-    /// parameter where the edit needs a link.
+    /// The `Place` names another type of part than the edit works on, such as a
+    /// parameter where the edit needs a method.
     WrongPlace {
         /// What the edit needs.
         needs: Wanted,
-        /// What the place names.
+        /// What the `Place` names.
         found: Thing,
     },
     /// A parameter that does not hold a value for each item of another, where
     /// the edit sets the value for an item.
     NotPerItem,
     /// A parameter that holds a value for each item of another, and has no
-    /// default to give the items that have none of their own.
+    /// default to give the items that have no value of their own.
     NoDefault,
-    /// A position past the end of what the edit puts something into, or moves
+    /// An index out of bounds of what the edit puts something into, or moves
     /// something within.
     OutOfRange {
         /// The position that was asked for.
@@ -109,44 +109,45 @@ pub enum EditProblem {
     },
     /// An identifier that is no entry of the catalogue.
     UnknownEntry(String),
-    /// An entry that is a method of a lazy frame but starts no step: the
-    /// engine says nothing of what a new step of it holds.
+    /// An entry that is a method of a lazy frame but cannot be added as a step:
+    /// the engine holds no initial settings for a new step of it.
     NoStart {
         /// The entry's identifier.
         entry: &'static str,
     },
-    /// A function that takes no expression a chain could be the first value of: it cannot be
-    /// made to start a chain that is put inside it.
+    /// A function that takes no expression that another expression could be the first value of:
+    /// it cannot wrap an expression.
     TakesNoChain {
         /// The entry's identifier.
         entry: &'static str,
     },
     /// An expression that is no group of conditions where an edit needs one: a group is a call of
-    /// `polars.any_horizontal` or `polars.all_horizontal` and nothing after it, or an entry that
+    /// `polars.any_horizontal` or `polars.all_horizontal` and no method after it, or an entry that
     /// cannot make one.
     NotAGroup {
-        /// The entry's identifier, or `None` for an expression that starts with no call.
+        /// The entry's identifier, or `None` for an expression that begins with no call.
         entry: Option<&'static str>,
     },
-    /// An expression that is no condition where an edit needs one: a condition starts from
+    /// An expression that is no condition where an edit needs one: a condition begins with
     /// `polars.when`.
     NotACondition {
-        /// The entry's identifier of the call it starts from, or `None` where it starts with none.
+        /// The entry's identifier of the call it begins with, or `None` where it begins with no
+        /// call.
         entry: Option<&'static str>,
     },
     /// A parameter that cannot be added as an option, because Polars refuses
-    /// every value it could start with beside the options already set.
+    /// every value it could be set to beside the options already set.
     CannotAdd(Refusal),
-    /// A parameter that starts with nothing the document can hold, such as
-    /// text still to be typed: give it its value with `set_argument`.
+    /// A parameter whose initial value is no value the document can hold, such as
+    /// a string still to be entered: give it its value with `set_argument`.
     NeedsValue {
         /// The parameter, by Python's name.
         parameter: &'static str,
     },
     /// The model refuses what the edit would make, as it refuses it when it
-    /// reads it: arguments of the wrong kind, an unknown parameter, links out
+    /// reads it: arguments of the wrong type, an unknown parameter, methods out
     /// of order, a repeated step identifier, a step nested too deep. The
-    /// error's place is where.
+    /// error's `Place` is where.
     Refused(Cause),
     /// The engine could not answer a question needed to make the edit.
     Engine(EngineError),
@@ -280,7 +281,7 @@ pub enum ValueKind {
 }
 
 impl ValueKind {
-    /// The kind of `value`.
+    /// The type of `value`.
     #[must_use]
     pub const fn of(value: &Value) -> Self {
         match value {
@@ -326,12 +327,12 @@ impl ValueKind {
     }
 }
 
-/// What a place names, for an error that says what was there.
+/// What a `Place` names, for an error that says what was there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Thing {
-    /// A step: the place has no way into it.
+    /// A step: the `Place` has no way into it.
     Step,
-    /// A call: the step's own, or the start or a link of an expression.
+    /// A call: the step's own, or the first call or a method of an expression.
     Call,
     /// The argument of a parameter.
     Parameter,
@@ -341,13 +342,13 @@ pub enum Thing {
     Key,
     /// The value of an entry of pairs.
     EntryValue,
-    /// The start of an expression.
+    /// The first call of an expression.
     Start,
-    /// A link of an expression, or a call after `group_by` in a step that groups.
+    /// A method of an expression, or a call after `group_by` in a step that groups.
     Link,
-    /// An expression that starts with no call: a hole, or a connected input.
+    /// An expression that begins with no call: a hole, or a connected input.
     ExpressionWithoutCall,
-    /// An argument, or a part of one, of this kind.
+    /// An argument, or a part of one, of this type.
     Value(ValueKind),
 }
 
@@ -365,7 +366,7 @@ impl Thing {
         }
     }
 
-    /// What `value` is, as a thing a place names.
+    /// What `value` is, as a part a `Place` names.
     pub(super) const fn of_value(value: &Value) -> Self {
         Self::Value(ValueKind::of(value))
     }
@@ -388,10 +389,10 @@ impl fmt::Display for Thing {
     }
 }
 
-/// What an edit needs the place it is made at to name.
+/// What an edit needs the `Place` it is made at to name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Wanted {
-    /// A call: the step's own, or the start or a link of an expression.
+    /// A call: the step's own, or the first call or a method of an expression.
     Call,
     /// The argument of a parameter, or a part of one: an item, or the key or
     /// value of an entry.
@@ -402,7 +403,7 @@ pub enum Wanted {
     Item,
     /// The key or the value of an entry of pairs.
     EntryPart,
-    /// A link of an expression.
+    /// A method of an expression.
     Link,
     /// A call after `group_by` in a step that groups.
     GroupCall,

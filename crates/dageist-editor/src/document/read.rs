@@ -1,10 +1,10 @@
 //! Reading a document from JSON, strictly.
 //!
 //! The reader refuses what it does not know instead of guessing: a field the
-//! document has no place for, a version other than [`VERSION`], an entry the
+//! document does not define, a version other than [`VERSION`], an entry the
 //! catalogue lacks, a call standing where it cannot, arguments the catalogue
-//! refuses and a condition whose links are out of order. Each refusal names
-//! its place down to the link of an expression.
+//! refuses and a `pl.when` expression whose methods are out of order. Each
+//! refusal names its `Place` down to the method of an expression.
 
 use dageist_catalog::{KindName, entry};
 
@@ -17,9 +17,9 @@ use dageist_engine_contract::{DocumentDtype, TimeZonePolicy};
 
 impl Document {
     /// Reads a document from JSON text, with the time zones of its dtypes read under `policy`,
-    /// which is the policy the engine that runs the document resolves them under.
+    /// which is the policy the engine that executes the document resolves them under.
     ///
-    /// The text is an object of the fields `version`, which is 1, and `steps`.
+    /// The JSON is an object of the fields `version`, which is 1, and `steps`.
     /// A step is `{ "id": …, "call": … }`, and, for a step that groups, whose call is
     /// `group_by`, `{ "id": …, "call": …, "then": [<call>, …] }` with the calls on the group by that
     /// follow it, the last of which finishes the grouping. A call is
@@ -31,10 +31,10 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the text is not JSON by RFC 8259, repeats a field, nests arrays
+    /// When the source text is not JSON by RFC 8259, repeats a field, nests arrays
     /// and objects deeper than [`MAX_NESTING`](super::MAX_NESTING), or is not
     /// a document in every respect above. A syntax error names its line and
-    /// column; a refusal names its place.
+    /// column; a refusal names its `Place`.
     pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Self, ReadError> {
         let json = Json::parse(text).map_err(ReadError::Syntax)?;
         read_document(&json, policy).map_err(ReadError::Refused)
@@ -280,7 +280,7 @@ fn read_expression(json: &Json, policy: TimeZonePolicy) -> Result<Expression, Do
     checked_expression(start, links)
 }
 
-/// A start is a call, `{ "input": "<name>" }`, or `{ "hole": null }`.
+/// A `Start` is a call, `{ "input": "<name>" }`, or `{ "hole": null }`.
 fn read_start(json: &Json, policy: TimeZonePolicy) -> Result<Start, DocumentRefusal> {
     if let Json::Object(fields) = json
         && find(fields, "hole").is_some()

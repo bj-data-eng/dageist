@@ -1,27 +1,28 @@
-//! The columns a start picks by their place in the table: the first, the last, and those at the
-//! places `nth` counts, which Polars reads against the schema of the table the expression is planned
-//! on.
+//! The columns a function picks by their index in the table: the first, the last, and those at the
+//! indices `nth` counts, which Polars reads against the schema of the table the expression is
+//! resolved against.
 
 use dageist_engine_contract::{Call, Schema, Value};
 
-/// What a start that reads the table by place picks.
+/// What a function that selects columns by index picks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Picked {
-    /// These columns, in the order the places are written. A column two places pick is named twice,
-    /// which Polars refuses.
+    /// These columns, in the order the indices are written. A column two indices pick is named
+    /// twice, which Polars refuses.
     Columns(Vec<String>),
-    /// No column, for this reason: Polars refuses a place the table does not hold, whatever the rows.
+    /// No column, for this reason: Polars refuses an index the table does not hold, whatever the
+    /// rows.
     Refused(String),
     /// In a pivot's aggregate, the values the pivot aggregates: Polars takes `first()` and `nth(0)`,
     /// `strict` set or not, there as it takes `element()`.
     Element,
-    /// In a pivot's aggregate, a column read by its place or by its name, which Polars refuses.
+    /// In a pivot's aggregate, a column selected by its index or by its name, which Polars refuses.
     ReadsAColumn,
     /// The columns are not known: the table is not, or a name is a pattern.
     Unknown,
 }
 
-/// Whether `entry` reads the table by place: `first`, `last` and `nth`.
+/// Whether `entry` selects columns by index: `first`, `last` and `nth`.
 pub(super) fn is_by_place(entry: &str) -> bool {
     matches!(entry, "polars.first" | "polars.last" | "polars.nth")
 }
@@ -55,10 +56,10 @@ fn at(place: i64, width: usize) -> Option<usize> {
     }
 }
 
-/// What the start `start` picks of the table `schema`, where it is `first`, `last` or `nth`, and
-/// `None` where it is another start. `in_a_pivot` says that it stands in a pivot's aggregate, where
-/// Polars takes `first()` and `nth(0)`, `strict` set or not, as it takes `element()`, the values of
-/// a group, and refuses every other form of these starts.
+/// What the function `start` picks of the table `schema`, where it is `first`, `last` or `nth`, and
+/// `None` where it is another function. `in_a_pivot` says that it stands in a pivot's aggregate,
+/// where Polars takes `first()` and `nth(0)`, `strict` set or not, as it takes `element()`, the
+/// values of a group, and refuses every other form of these functions.
 pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) -> Option<Picked> {
     if in_a_pivot && is_by_place(start.entry_id()) {
         let element = match start.entry_id() {
@@ -98,7 +99,7 @@ pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) ->
                 -1
             }]
         }
-        // The places are whole numbers, as admission holds them to be.
+        // The indices are integers, as admission holds them to be.
         "polars.nth" => match start.argument("indices") {
             Some(Value::Many(items)) => items
                 .iter()
@@ -131,8 +132,8 @@ pub(super) fn picked(start: &Call, schema: Option<&Schema>, in_a_pivot: bool) ->
     Some(Picked::Columns(columns))
 }
 
-/// Whether the start reads the first or the last value of the columns it names, which is one value
-/// for each and not the column.
+/// Whether the first call reads the first or the last value of the columns it names, which is one
+/// value for each and not the column.
 pub(super) fn is_a_value_of_named_columns(start: &Call) -> bool {
     matches!(start.entry_id(), "polars.first" | "polars.last") && !names_given(start).is_empty()
 }
@@ -179,7 +180,7 @@ mod tests {
     }
 
     #[test]
-    fn a_place_counts_from_the_front_and_from_the_back() {
+    fn an_index_counts_from_the_front_and_from_the_back() {
         let table = table();
         for (place, name) in [
             (0, "a"),
@@ -202,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn a_place_the_table_lacks_is_refused_where_strict_and_left_out_where_it_is_not() {
+    fn an_index_the_table_lacks_is_refused_where_strict_and_left_out_where_it_is_not() {
         let table = table();
         for place in [3, -4, i64::MAX, i64::MIN] {
             let refused = picked(&nth(&[0, place], None), Some(&table), false);
@@ -222,7 +223,7 @@ mod tests {
                 ["b"]
             );
         }
-        // The first place that fails is the one said, in the order written.
+        // The first index that fails is the one said, in the order written.
         assert_eq!(
             picked(&nth(&[7, 9], None), Some(&table), false),
             Some(Picked::Refused(
@@ -288,7 +289,7 @@ mod tests {
     }
 
     #[test]
-    fn a_pivots_aggregate_reads_first_and_the_zeroth_place_as_the_element_and_no_other_column() {
+    fn a_pivots_aggregate_reads_first_and_the_zeroth_index_as_the_element_and_no_other_column() {
         let table = table();
         assert_eq!(
             picked(&call("polars.first", vec![]), Some(&table), true),

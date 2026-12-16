@@ -7,12 +7,12 @@ use dageist_engine_contract::Dtype;
 
 impl Walker<'_> {
     /// What Polars says of the holidays among `arguments`, where `entry` takes them and they are
-    /// not a list of dates, in its words, or none where they are one or the walk does not know what
-    /// they are: Polars refuses any other dtype when it works out the schema, a number typed
-    /// without a dtype, a null and a dtype with no class of the tables among them, whatever the
-    /// rows and whatever the call follows, where the tables, which hold the dtypes of the
-    /// receiver and of the holidays together, say nothing of a receiver that is a number typed
-    /// without a dtype.
+    /// not a list of dates, in its words, or `None` where they are one or the walk does not know
+    /// what they are: Polars refuses any other dtype at schema resolution, a numeric literal
+    /// without an explicit dtype, a null and a dtype with no class of the tables among them,
+    /// whatever the rows and whatever the call follows, where the tables, which hold the dtypes of
+    /// the receiver and of the holidays together, do not cover a receiver that is a numeric literal
+    /// without an explicit dtype.
     pub(super) fn holidays_refused(
         &self,
         entry: &Entry,

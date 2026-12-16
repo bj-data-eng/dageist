@@ -65,7 +65,7 @@ fn on(column: &str, method: &str, argument: &str, other: Value) -> Value {
     )
 }
 
-/// The name of the rule that refuses the expression, none where the walk does not.
+/// The name of the rule that refuses the expression, `None` where the walk does not.
 fn refused_by(expression: Value) -> Option<String> {
     let walk = walked(expression);
     walk.refusal()
@@ -76,7 +76,7 @@ fn refused_by(expression: Value) -> Option<String> {
 }
 
 #[test]
-fn arrays_of_two_widths_are_not_multiplied_by_their_places() {
+fn arrays_of_two_widths_have_no_dot_product() {
     assert_eq!(
         refused_by(on("two", "Expr.arr.dot", "other", field("three"))).as_deref(),
         Some("arrays-meet-at-one-width")
@@ -98,7 +98,7 @@ fn arrays_of_two_widths_are_not_joined_into_lists() {
         refused_by(on("two", "Expr.list.concat", "other", other("also_two"))),
         None
     );
-    // An array of nulls that is joined is a null for each place, whatever its width.
+    // An array of nulls that is joined is a null for each element, whatever its width.
     assert_eq!(
         refused_by(on("two", "Expr.list.concat", "other", other("nulls_three"))),
         None
@@ -116,7 +116,7 @@ fn arrays_of_two_widths_are_not_joined_into_lists() {
 
 #[test]
 fn an_array_of_nulls_that_concat_follows_is_the_width_it_is() {
-    // Polars refuses it beside an array of another width when the rows run: only an array of nulls
+    // Polars refuses it beside an array of another width at execution: only an array of nulls
     // given as an operand is free of the width.
     let other = |name: &str| many(vec![field(name)]);
     assert_eq!(
@@ -136,7 +136,7 @@ const SETS: [&str; 4] = [
     "Expr.list.set_symmetric_difference",
 ];
 
-/// A null as the dtype `List(Int64)` gives it: typed in, as a literal given the dtype.
+/// A null as the dtype `List(Int64)` gives it: a literal given the dtype.
 fn a_typed_null() -> Value {
     call(
         "polars.lit",
@@ -159,8 +159,8 @@ fn a_cast_null() -> Value {
 fn a_set_beside_a_null_is_allowed_wherever_it_stands() {
     // Polars means to accept a set beside a null, and panics where the null is one value met by many
     // lists, which is a Polars bug (#292) the worker reports and the grid `list-set-nulls` names: the
-    // walk allows a null typed in, with a dtype or none, or cast, as the other list of each of the
-    // four sets, whatever the place and whatever follows.
+    // walk allows a null literal, with a dtype or without one, or cast, as the other list of each
+    // of the four sets, whatever the position and whatever follows.
     let nulls = [
         ("untyped", chain(a_null(), Vec::new())),
         ("typed", chain(a_typed_null(), Vec::new())),
@@ -261,7 +261,7 @@ fn a_set_of_a_list_of_nulls_is_not_met_by_nulls() {
 }
 
 #[test]
-fn a_set_of_two_lists_of_moments_gives_a_list_of_moments_whose_unit_the_walk_does_not_claim() {
+fn a_set_of_two_lists_of_datetimes_gives_a_list_of_datetimes_whose_unit_the_walk_does_not_claim() {
     let walk = walked(on(
         "moments",
         "Expr.list.set_union",
@@ -288,7 +288,7 @@ fn a_set_of_two_lists_of_moments_gives_a_list_of_moments_whose_unit_the_walk_doe
 }
 
 #[test]
-fn a_list_beside_a_list_of_whole_numbers_keeps_the_dtype_the_tables_measured() {
+fn a_list_beside_a_list_of_integers_keeps_the_dtype_the_tables_measured() {
     let walk = walked(on("whole", "Expr.list.set_union", "other", field("whole")));
     let result = walk
         .expressions()
@@ -305,8 +305,8 @@ fn a_list_beside_a_list_of_whole_numbers_keeps_the_dtype_the_tables_measured() {
 }
 
 #[test]
-fn a_column_that_is_no_list_is_not_given_for_the_places_of_gather() {
-    // Polars refuses a column of whole numbers where it takes a list of places, when it works out
+fn a_column_that_is_no_list_is_not_given_for_the_indices_of_gather() {
+    // Polars refuses a column of integers where it takes a list of indices, when it works out
     // the schema, and the tables hold that: no rule of the engine's is needed.
     assert_eq!(
         refused_by(on("whole", "Expr.list.gather", "indices", field("number"))).as_deref(),
@@ -327,7 +327,7 @@ fn typed_in_without_a_dtype() -> Value {
 }
 
 #[test]
-fn a_number_typed_in_is_no_list_of_places_no_array_and_no_value_beside_an_array() {
+fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array() {
     let rule = Some("flat-number-is-no-list");
     assert_eq!(
         refused_by(on(
@@ -397,9 +397,9 @@ fn a_number_typed_in_is_no_list_of_places_no_array_and_no_value_beside_an_array(
 #[test]
 fn a_list_of_structs_that_implode_makes_is_not_walked_as_a_list_of_numbers() {
     // A struct, imploded, is a list of structs, which Polars has no kernel of a set for, and panics
-    // on with a table of three rows in both engines where it names a typed error for the bare
-    // struct (#237, #292). The walk gives a list of structs no class, so no rule of the dtypes can
-    // refuse it: the walk allows it.
+    // on with a table of three rows in the in-memory and the streaming engine where it names a
+    // typed error for the bare struct (#237, #292). The walk gives a list of structs no class, so
+    // no rule of the dtypes can refuse it: the walk allows it.
     let imploded = |start: Value| chain(start, vec![call("Expr.implode", json!({}))]);
     let a_struct =
         |expression: Value| call("polars.struct", json!({ "exprs": many(vec![expression]) }));

@@ -1,4 +1,4 @@
-//! A number, text, flag or list typed in, and the dtype Polars gives it.
+//! A numeric, string, Boolean or list literal, and the dtype Polars gives it.
 
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::{EngineError, LiteralValue};
@@ -7,18 +7,18 @@ use crate::document::{value_from_literal, value_python};
 use dageist_catalog::allowed::{ListElement, Representative, typed_list_dtype};
 use dageist_catalog::{Kind, ValueType};
 
-/// A number, text, flag or list typed in, as a document writes it.
+/// A numeric, string, Boolean or list literal, as a document writes it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Literal {
-    /// A whole number.
+    /// An integer.
     Integer(i64),
-    /// A number with a fraction, or too large for a whole number.
+    /// A float, or an integer too large for an `i64`.
     Float(f64),
-    /// Text.
+    /// A string.
     String(String),
-    /// A flag, `True` or `False`.
+    /// A Boolean, `True` or `False`.
     Flag(bool),
-    /// A list of numbers, texts and flags, one deep: no item of it is a list. The dtype of the
+    /// A list of numbers, strings and Booleans, one deep: no item of it is a list. The dtype of the
     /// list is the one Python gives its items, which [`class`](Self::class) works out.
     List(Vec<Literal>),
 }
@@ -27,16 +27,16 @@ impl Literal {
     /// The literal as the editor shows it, which is the words the engine writes it with
     /// elsewhere:
     ///
-    /// - a whole number as its digits;
-    /// - a number with a fraction as Python writes it, so that a whole one keeps its
-    ///   fraction, `1.0`, and is not taken for a whole number, and one below 1e-4 or from
-    ///   1e16 on is written with an exponent, `1e+20`, as a summary writes it;
-    /// - text as it is, with no quotation marks and nothing escaped. The editor draws text
-    ///   between quotation marks of its own, and a summary, which has no such drawing,
-    ///   writes it as a Python string;
-    /// - a flag as Python writes it, `True` or `False`;
+    /// - an integer as its digits;
+    /// - a float as Python writes it, so that an integral one keeps its decimal point,
+    ///   `1.0`, and is not taken for an integer, and one below 1e-4 or from 1e16 on is
+    ///   written with an exponent, `1e+20`, as a summary writes it;
+    /// - a string as it is, with no quotation marks and no character escaped. The editor
+    ///   draws a string between quotation marks of its own, and a summary, which has no
+    ///   such drawing, writes it as a Python string literal;
+    /// - a Boolean as Python writes it, `True` or `False`;
     /// - a list in square brackets, each item written as a summary writes it, so that a
-    ///   text in a list is quoted and escaped, which the editor draws no quotation marks for.
+    ///   string in a list is quoted and escaped, which the editor draws no quotation marks for.
     #[must_use]
     pub fn shown(&self) -> String {
         match self {
@@ -71,8 +71,8 @@ impl Literal {
         questions: QuestionContext<'_>,
     ) -> Result<Option<Representative>, EngineError> {
         let value = match self {
-            // A flag is a Boolean and a list the one Python types its items as, which the walk
-            // reads as they are typed, without asking Polars.
+            // A Boolean literal is a `Boolean` and a list the one Python types its items as, which
+            // the walk reads as they are written, without asking Polars.
             Self::Flag(_) => {
                 questions.request.check()?;
                 return Ok(Some(Representative::Boolean));

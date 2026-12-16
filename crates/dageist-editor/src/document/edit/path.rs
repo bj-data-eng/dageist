@@ -1,11 +1,11 @@
-//! Following a place down through a step, and rebuilding what lies on the way.
+//! Following a `Place` down through a step, and rebuilding what lies on the way.
 //!
-//! Nothing here changes a document: each call, expression and step on the way
-//! to the place is made again with its constructor, so that what an edit
-//! builds is checked as it is built. A place is followed one segment at a
+//! No function here changes a document: each call, expression and step on the way
+//! to the `Place` is made again with its constructor, so that what an edit
+//! builds is checked as it is built. A `Place` is followed one segment at a
 //! time. A parameter segment goes from a call to the argument it was given; an
-//! item, key or value segment goes into a list or pairs; the start and link
-//! segments go from an expression to a call of it.
+//! item, key or value segment goes into a list or pairs; the `Segment::Start`
+//! and `Segment::Link` segments go from an expression to a call of it.
 
 use super::super::defaults::{items_of, key_offset};
 use super::super::error::{DocumentRefusal, Place, Segment};
@@ -15,7 +15,7 @@ use super::starting::default_value;
 use dageist_catalog::Shape;
 use dageist_engine_contract::{Call, Start, Value};
 
-/// An edit that could not be made, before it is given the place it was made
+/// An edit that could not be made, before it is given the `Place` it was made
 /// at.
 #[derive(Debug)]
 pub(super) struct Fault {
@@ -69,7 +69,7 @@ impl Fault {
         self
     }
 
-    /// The error for an edit at `place`: the place as far as the edit followed
+    /// The error for an edit at `place`: the `Place` as far as the edit followed
     /// it, then the way inside that the model's refusal gives.
     pub(super) fn at(self, place: &Place) -> EditError {
         let mut here = Place::of_step(
@@ -88,10 +88,10 @@ impl Fault {
 
 /// What an edit does where the way ends: to the call there, or to the value.
 pub(super) enum Leaf<'a> {
-    /// The place ends at a call: the step's own, the start of an expression or
-    /// one of its links. The edit makes the call again.
+    /// The `Place` ends at a call: the step's own, the first call of an expression or
+    /// one of its methods. The edit makes the call again.
     Call(&'a dyn Fn(&Call) -> Result<Call, Fault>),
-    /// The place ends at an argument, or a part of one. The edit makes it
+    /// The `Place` ends at an argument, or a part of one. The edit makes it
     /// again.
     Value(&'a dyn Fn(&Value) -> Result<Value, Fault>),
 }
@@ -100,21 +100,21 @@ pub(super) enum Leaf<'a> {
 /// that is `None`, as [`with_given_alone`] does, and the values that a parameter holds
 /// for each key kept with their keys when this changes how many keys `parameter` holds.
 ///
-/// A list of whole numbers typed in as `polars.lit` alone, given to a parameter that takes
+/// An integer list literal as `polars.lit` alone, given to a parameter that takes
 /// such a list itself, as the indices of a gather do, is held as that list: the parameter
 /// takes the list and refuses the literal, which is a list as a value is.
 ///
 /// The values lie in the order of the keys, which are those of the parameter the values
 /// are for and then those of the starred parameter after it. Where `parameter` is one of
-/// the two, the values of its keys are the stretch of them that starts where its keys
+/// the two, the values of its keys are the stretch of them that begins where its keys
 /// do: a new key holds the parameter's default, those of keys that are gone go, and the
 /// values of the keys of the other stay where they were. One value for every key stays
 /// as it is.
 ///
 /// A list of values that does not have as many values as there are keys is not made right:
 /// the stretch of the keys that changed is taken as far as the list goes, and what lies
-/// beyond it stays, a stray value included. A list that ends before the stretch starts is
-/// left as it is, and nothing is made up for it.
+/// beyond it stays, a stray value included. A list that ends before the stretch begins is
+/// left as it is, and no value is made up for it.
 pub(super) fn with_given(
     call: &Call,
     parameter: &str,
@@ -154,7 +154,7 @@ pub(super) fn with_given(
 
 /// `call` with the argument for `parameter` set to `value`, or taken away when
 /// that is `None`. A new argument goes where the entry's parameters put it,
-/// among the ones already given. Nothing else changes.
+/// among the ones already given. No other argument changes.
 pub(super) fn with_given_alone(
     call: &Call,
     parameter: &str,
@@ -195,7 +195,7 @@ pub(super) fn with_given_alone(
 }
 
 /// `call` made again with `leaf` applied where `path` ends. `at` is how many
-/// segments of the place were followed to come to `call`.
+/// segments of the `Place` were followed to come to `call`.
 pub(super) fn rebuild_call(
     call: &Call,
     path: &[Segment],
@@ -223,7 +223,7 @@ pub(super) fn rebuild_call(
 }
 
 /// `value` made again with `leaf` applied where `path` ends. `at` is how many
-/// segments of the place were followed to come to `value`.
+/// segments of the `Place` were followed to come to `value`.
 pub(super) fn rebuild_value(
     value: &Value,
     path: &[Segment],
@@ -303,7 +303,7 @@ pub(super) fn rebuild_value(
     }
 }
 
-/// `value` as `parameter` of `call` holds it: the list of whole numbers itself where `value` is
+/// `value` as `parameter` of `call` holds it: the list of integers itself where `value` is
 /// `polars.lit` of one alone and the parameter takes such a list, and `value` otherwise.
 fn held_as_the_list(call: &Call, parameter: &str, value: Value) -> Value {
     let takes_the_list = admitted_entry(call)

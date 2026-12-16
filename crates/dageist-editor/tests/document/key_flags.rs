@@ -1,7 +1,8 @@
-//! The rule that refuses the flags a call is given for each key when they do not pair with the
-//! keys: a list of another length, and a list with a flag that is not set. Python refuses both
+//! The rule that refuses the Booleans a call is given for each key when they do not pair with the
+//! keys: a list of another length, and a list with a Boolean that is not set. Python refuses both
 //! before it asks Polars. The grids of the adapter's harness hold the rule to Polars; these are the
-//! walk's own answers to the document, for each of the seven entries that take flags for each key.
+//! walk's own answers to the document, for each of the seven entries that take Booleans for each
+//! key.
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Document, Walk};
@@ -44,7 +45,7 @@ fn flags(items: &[Option<bool>]) -> Value {
     many(items.iter().map(|flag| json!({ "flag": flag })).collect())
 }
 
-/// The walk of the entry `id` with the keys `a` and `b` and the flags `given` for the parameter
+/// The walk of the entry `id` with the keys `a` and `b` and the Booleans `given` for the parameter
 /// `parameter`, each as the entry takes them.
 fn walk_of(id: &str, parameter: &str, given: Value) -> Walk {
     let keys = many(vec![field("a"), field("b")]);
@@ -91,7 +92,7 @@ fn selected(expression: Value) -> Walk {
     )]))
 }
 
-/// Each entry with the parameter that holds its flags for each key.
+/// Each entry with the parameter that holds its Booleans for each key.
 const ENTRIES: [(&str, &str); 9] = [
     ("Expr.top_k_by", "reverse"),
     ("Expr.bottom_k_by", "reverse"),
@@ -105,7 +106,7 @@ const ENTRIES: [(&str, &str); 9] = [
 ];
 
 #[test]
-fn a_list_of_flags_that_is_not_one_for_each_key_is_refused_by_its_rule() {
+fn a_list_of_booleans_that_is_not_one_for_each_key_is_refused_by_its_rule() {
     for (id, parameter) in ENTRIES {
         for length in [0, 1, 3] {
             let walk = walk_of(id, parameter, flags(&vec![Some(true); length]));
@@ -119,7 +120,7 @@ fn a_list_of_flags_that_is_not_one_for_each_key_is_refused_by_its_rule() {
 }
 
 #[test]
-fn a_flag_of_the_list_that_is_not_set_is_refused_by_the_same_rule() {
+fn a_boolean_of_the_list_that_is_not_set_is_refused_by_the_same_rule() {
     for (id, parameter) in ENTRIES {
         let walk = walk_of(id, parameter, flags(&[Some(true), None]));
         assert_eq!(
@@ -131,7 +132,7 @@ fn a_flag_of_the_list_that_is_not_set_is_refused_by_the_same_rule() {
 }
 
 #[test]
-fn one_flag_or_a_flag_for_each_key_is_taken() {
+fn one_boolean_or_a_boolean_for_each_key_is_taken() {
     for (id, parameter) in ENTRIES {
         for given in [
             json!({ "flag": true }),
@@ -174,8 +175,8 @@ fn a_ranking_given_no_key_is_taken_as_a_step_given_none_is() {
     }
 }
 
-/// The dtype in full that the walk claims for the call that follows `before` others after the start
-/// of the expression of the select, and the class of what it gives.
+/// The dtype in full that the walk claims for the call that follows `before` others after the first
+/// call of the expression of the select, and the class of what it gives.
 fn claimed_after(walk: &Walk, before: usize) -> (Option<Dtype>, Option<Representative>) {
     let expression = walk
         .expressions()
@@ -193,12 +194,12 @@ fn claimed_after(walk: &Walk, before: usize) -> (Option<Dtype>, Option<Represent
 }
 
 #[test]
-fn a_ranking_claims_the_moment_of_its_column_with_the_unit_and_the_zone_the_column_has() {
-    // Python Polars 2.2.0, `top_k_by(["b"], 1)` and `bottom_k_by(["b"], 1)` plan the dtype of the
-    // column in the unit and the zone it has: `Datetime('us', 'Asia/Tokyo')` of a column in Tokyo,
-    // `Datetime('ms', 'UTC')`, `Datetime('ns', None)`, and a list of moments in Tokyo
-    // `List(Datetime('us', 'Asia/Tokyo'))`, of which the walk knows the class and no zone. The
-    // tables measured the moments in microseconds and in UTC alone.
+fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_column_has() {
+    // Python Polars 2.2.0, `top_k_by(["b"], 1)` and `bottom_k_by(["b"], 1)` resolve the dtype of
+    // the column in the unit and the zone it has: `Datetime('us', 'Asia/Tokyo')` of a column in
+    // Tokyo, `Datetime('ms', 'UTC')`, `Datetime('ns', None)`, and a list of `Datetime` values in
+    // Tokyo `List(Datetime('us', 'Asia/Tokyo'))`, of which the walk knows the class and no zone.
+    // The tables measured the `Datetime` values in microseconds and in UTC alone.
     let tokyo = || Some("Asia/Tokyo".to_owned());
     let table = schema([
         ("b", Dtype::Int64),
@@ -253,9 +254,9 @@ fn a_ranking_claims_the_moment_of_its_column_with_the_unit_and_the_zone_the_colu
             assert_eq!(dtype, claimed, "{id} {column}");
             assert!(class.is_some(), "{id} {column}");
         }
-        // The first of a list of moments in Tokyo is a moment in a zone that the chain does not
-        // follow: Python plans `Datetime('us', 'Asia/Tokyo')`, and the walk claims the class alone,
-        // not the zone the tables measured.
+        // The first of a list of `Datetime` values in Tokyo is a `Datetime` in a zone that the
+        // expression does not follow: Python resolves `Datetime('us', 'Asia/Tokyo')`, and the walk
+        // claims the class alone, not the zone the tables measured.
         let (dtype, class) = claimed_after(
             &ranked("tokyo_list", vec![call("Expr.list.first", json!({}))]),
             1,

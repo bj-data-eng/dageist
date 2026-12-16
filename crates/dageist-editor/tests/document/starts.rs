@@ -1,7 +1,7 @@
-//! What the walk says of the six starts that name the column they give or read the table by place:
-//! `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth`. The dtype, the name and the number
-//! of values each gives, and the refusals that are its own, are what Python Polars 2.2.0 gives; the
-//! engine-fuzz grid `named_and_placed` holds the same starts to Polars cell by cell.
+//! What the walk says of the six functions that name the column they give or select columns by
+//! index: `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth`. The dtype, the name and
+//! the number of values each gives, and the refusals that are its own, are what Python Polars 2.2.0
+//! gives; the engine-fuzz grid `named_and_placed` holds the same functions to Polars cell by cell.
 
 use crate::support::{
     FixtureEngine, RequestContext, call, chain, document, field, many, schema, step, whole,
@@ -15,7 +15,7 @@ use dageist_engine_contract::{
 };
 use serde_json::{Value, json};
 
-/// `pl.DataFrame({"a": [..], "b": [..], "c": [..], "m": [..]})`, whose columns the places count.
+/// `pl.DataFrame({"a": [..], "b": [..], "c": [..], "m": [..]})`, whose columns the indices count.
 fn source() -> Schema {
     schema([
         ("a", Dtype::Int64),
@@ -29,8 +29,8 @@ fn source() -> Schema {
     ])
 }
 
-/// An engine that counts a repeat as the engine does: the number typed in, or no count where it is
-/// below nothing.
+/// An engine that counts a repeat as the engine does: the numeric literal, or no count where it is
+/// negative.
 fn counting() -> FixtureEngine {
     FixtureEngine::with_range(|request| match request {
         RangeRequest::Repeat {
@@ -205,7 +205,7 @@ fn name_keep_after_an_index_is_refused_for_it_reads_no_column() {
 #[test]
 fn an_index_a_column_of_ones_and_one_of_zeros_are_no_key_of_a_join() {
     // Python Polars 2.2.0: "'alias' is not allowed in a join key, use 'with_columns' first", for
-    // each of the three is made with an alias; a start that reads the table by place is not.
+    // each of the three is made with an alias; a function that selects columns by index is not.
     let left = schema([("a", Dtype::Int64), ("k", Dtype::Int64)]);
     let right = schema([("ra", Dtype::Int64), ("rk", Dtype::Int64)]);
     for (start, rule) in [
@@ -328,7 +328,7 @@ fn a_dtype_python_has_no_one_or_zero_of_is_refused_by_its_rule() {
 
 #[test]
 fn the_count_of_ones_and_zeros_is_read_as_the_count_of_a_repeat() {
-    // A count below nothing, a column and more than one value are refused as `repeat`'s are.
+    // A negative count, a column and more than one value are refused as `repeat`'s are.
     let below = selecting(made("polars.ones", whole(-1), None));
     assert_eq!(rule_of(&below), Some("range-is-valid"));
     let rows = selecting(made("polars.zeros", field("a"), None));
@@ -355,7 +355,7 @@ fn first_and_last_are_the_first_and_the_last_column_of_the_table() {
 }
 
 #[test]
-fn nth_gives_the_dtype_of_the_column_at_each_place_counted_from_either_end() {
+fn nth_gives_the_dtype_of_the_column_at_each_index_counted_from_either_end() {
     for (place, name, dtype) in [
         (0, "a", Dtype::Int64),
         (1, "b", Dtype::String),
@@ -381,13 +381,13 @@ fn nth_gives_the_dtype_of_the_column_at_each_place_counted_from_either_end() {
 }
 
 #[test]
-fn several_columns_are_named_in_the_order_the_places_are_written_and_have_no_dtype() {
+fn several_columns_are_named_in_the_order_the_indices_are_written_and_have_no_dtype() {
     // Python Polars 2.2.0: `pl.nth(-1, 0)` is `s` then `a`.
     let walk = selecting(nth(&[-1, 0], None));
     assert_eq!(rule_of(&walk), None);
     assert_eq!(names_of(&walk), [named(&["s", "a"])]);
     assert_eq!(dtype_given(&walk), None);
-    // No column, and a place the table lacks that is left out where `strict` is false.
+    // No column, and an index the table lacks that is left out where `strict` is false.
     // No column makes no expression: it has no names, and no dtype.
     let none = selecting(nth(&[], None));
     assert_eq!(names_of(&none), [named(&[])]);
@@ -398,7 +398,7 @@ fn several_columns_are_named_in_the_order_the_places_are_written_and_have_no_dty
 }
 
 #[test]
-fn a_place_the_table_lacks_is_refused_where_strict_and_a_table_of_no_column_has_no_first() {
+fn an_index_the_table_lacks_is_refused_where_strict_and_a_table_of_no_column_has_no_first() {
     // Python Polars 2.2.0: "cannot get the 5-th column when schema has 5 columns".
     for places in [
         vec![5],
@@ -459,7 +459,7 @@ fn given_names_first_and_last_are_one_value_of_each_column() {
 }
 
 #[test]
-fn name_keep_after_a_place_keeps_the_name_of_the_column_it_picks() {
+fn name_keep_after_an_index_keeps_the_name_of_the_column_it_picks() {
     let walk = selecting_then(nth(&[1], None), vec![call("Expr.name.keep", json!({}))]);
     assert_eq!(rule_of(&walk), None);
     assert_eq!(names_of(&walk), [named(&["b"]), named(&["b"])]);
@@ -475,10 +475,11 @@ fn name_keep_after_a_place_keeps_the_name_of_the_column_it_picks() {
 
 #[test]
 fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_its_inputs() {
-    // Python Polars 2.2.0: `when(nth()).then(a).otherwise(a)`, and the same with a place that `strict` set
-    // to false leaves out, plans no column. Where the condition is given more than one predicate, or a
-    // constraint beside one, Python joins them with `all_horizontal`, which leaves out a predicate that
-    // picks no column, so the condition gives its value, also where every predicate picks none.
+    // Python Polars 2.2.0: `when(nth()).then(a).otherwise(a)`, and the same with an index that
+    // `strict` set to false leaves out, resolves to no column. Where the condition is given more
+    // than one predicate, or a constraint beside one, Python joins them with `all_horizontal`,
+    // which leaves out a predicate that picks no column, so the condition gives its value, also
+    // where every predicate picks none.
     let gives = |walk: &Walk| {
         walk.expressions().iter().any(|walked| {
             walked.place().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
@@ -603,9 +604,10 @@ fn number(name: &str) -> Value {
 
 #[test]
 fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression() {
-    // Python Polars 2.2.0: each of these plans one column, named for the first input that gives an
-    // expression, which is `m` in all but `coalesce(nth(), n)` and `concat_str(nth(), n, m)`, where it is
-    // `n`, whether the input left out is a start of no column or a call given one, nested or not.
+    // Python Polars 2.2.0: each of these resolves to one column, named for the first input that
+    // gives an expression, which is `m` in all but `coalesce(nth(), n)` and
+    // `concat_str(nth(), n, m)`, where it is `n`, whether the input left out is a function of no
+    // column or a call given one, nested or not.
     let nothing = || chain(nth(&[], None), vec![]);
     let given_none = |link: Value| {
         chain(
@@ -711,11 +713,12 @@ fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression
 
 #[test]
 fn a_struct_pairs_what_it_is_given_with_its_inputs_where_one_is_left_out() {
-    // Python Polars 2.2.0: `struct(nth(), a=n)` plans `{'a': Struct({'a': Int64})}`; `struct(nth(), a=n, b=m)`
-    // plans the name `a` and the fields `a` and `b`, so that `.struct.field('b')` after it plans `{'b':
-    // Int64}`; `struct(a=nth(), b=n)` plans `{'b': Struct({'b': Int64})}`; `struct(nth(), a=n, n=m)` is taken.
-    // The tables hold no line for a struct given a named input (#211), so the walk refuses each by its
-    // structure; what it says of the names and of the fields is what these hold.
+    // Python Polars 2.2.0: `struct(nth(), a=n)` resolves to `{'a': Struct({'a': Int64})}`;
+    // `struct(nth(), a=n, b=m)` resolves to the name `a` and the fields `a` and `b`, so that
+    // `.struct.field('b')` after it resolves to `{'b': Int64}`; `struct(a=nth(), b=n)` resolves to
+    // `{'b': Struct({'b': Int64})}`; `struct(nth(), a=n, n=m)` is taken. The tables hold no line
+    // for a struct given a named input (#211), so the walk refuses each by its structure; what it
+    // says of the names and of the fields is what these hold.
     let nothing = || chain(nth(&[], None), vec![]);
     let named_inputs = |pairs: Vec<(&str, Value)>| {
         let pairs: Vec<Value> = pairs
@@ -786,9 +789,10 @@ fn a_struct_pairs_what_it_is_given_with_its_inputs_where_one_is_left_out() {
 fn a_constraint_beside_a_predicate_that_is_left_out_is_read_as_a_constraint() {
     // Python Polars 2.2.0 (`n.filter(nth(), n=1)`, and the same with `lit(1, Int64)`): the predicate that
     // picks no column is left out, the constraint stays one, and Polars takes it, filtering by `n == 1`.
-    // The walk holds no context for a constraint's value, so it cannot tell the number typed in with no
-    // dtype, and refuses a typed one by the structure of the tables (#179), where a constraint read as
-    // the predicate it stands beside would be refused by the rule that a predicate gives a Boolean.
+    // The walk holds no context for a constraint's value, so it cannot tell the numeric literal
+    // with no explicit dtype, and refuses one with a dtype by the structure of the tables (#179),
+    // where a constraint read as the predicate it stands beside would be refused by the rule that a
+    // predicate gives a Boolean.
     let nothing = || chain(nth(&[], None), vec![]);
     let filtered = |value: Value| {
         chain(
@@ -965,8 +969,8 @@ fn a_condition_is_named_for_its_first_value_as_that_value_is_walked_whatever_fol
 
 #[test]
 fn a_struct_made_of_a_condition_with_no_otherwise_has_the_name_of_the_condition_for_a_field() {
-    // Python Polars 2.2.0: `struct(when(f).then(n), m)` plans `{'n': Struct({'n', 'm'})}`, and
-    // `struct(when(f).then(n), n)` is refused for the field `n` that it has twice.
+    // Python Polars 2.2.0: `struct(when(f).then(n), m)` resolves to `{'n': Struct({'n', 'm'})}`,
+    // and `struct(when(f).then(n), n)` is refused for the field `n` that it has twice.
     let schema = schema([
         ("n", Dtype::Int64),
         ("m", Dtype::Int64),

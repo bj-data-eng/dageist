@@ -47,7 +47,7 @@ fn walked(select: Value) -> Walk {
         .expect("the scripted editor questions are answered")
 }
 
-/// The rule that refused the document, or none where it is allowed.
+/// The rule that refused the document, or `None` where it is allowed.
 fn refused_by(walk: &Walk) -> Option<String> {
     walk.refusal()
         .map(|refusal| match refusal.refusal().source() {
@@ -97,7 +97,7 @@ fn business_day_count(holidays: Value) -> Walk {
     ))
 }
 
-/// The walk of a number typed without a dtype, as the receiver of `is_business_day`.
+/// The walk of a numeric literal without an explicit dtype, as the receiver of `is_business_day`.
 fn is_business_day_of_a_number(holidays: Value) -> Walk {
     walked(chain(
         call("polars.lit", json!({ "value": { "integer": 1 } })),

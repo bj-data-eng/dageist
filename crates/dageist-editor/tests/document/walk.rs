@@ -1,5 +1,5 @@
 //! What the tables of allowed combinations say of a step: the context each
-//! expression stands in, what each link follows, and what is refused.
+//! expression stands in, what each method follows, and what is refused.
 //!
 //! Every expected value is worked out by hand from the table below, whose
 //! columns are `a` (`Int64`), `b` (`String`), `f` (`Boolean`) and `k`
@@ -28,7 +28,7 @@ fn source() -> Schema {
     ])
 }
 
-/// A table another table joins: `ra` is text, `rk` whole numbers.
+/// A table another table joins: `ra` is a string, `rk` integers.
 fn inputs() -> Inputs {
     let mut inputs = Inputs::new();
     inputs
@@ -107,7 +107,7 @@ fn item(name: &str, at: usize) -> Vec<Segment> {
 }
 
 #[test]
-fn each_link_of_a_select_item_follows_the_value_before_it() {
+fn each_method_of_a_select_item_follows_the_value_before_it() {
     let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![field_then(
@@ -121,7 +121,7 @@ fn each_link_of_a_select_item_follows_the_value_before_it() {
     let item = expression_at(&walk, &item("exprs", 0));
     assert_eq!(item.context(), Some(Context::step(Outer::Select)));
     let select = Context::step(Outer::Select);
-    // A running sum of whole numbers is whole numbers, one for each row, and a
+    // A running sum of integers is integers, one for each row, and a
     // test for a null is a Boolean, one for each row.
     assert_eq!(
         item.places(),
@@ -218,7 +218,7 @@ fn a_window_that_joins_gives_a_list() {
     );
 }
 
-/// The place the walk finds after the window given `arguments`, which follows
+/// The `OfferPlace` the walk finds after the window given `arguments`, which follows
 /// `a` in a `select`.
 fn after_window(arguments: Value) -> Option<OfferPlace> {
     let walk = walk_of(
@@ -282,7 +282,7 @@ fn a_window_ordered_without_a_partition_gives_the_walk_its_dtype() {
 
 #[test]
 fn a_window_given_neither_partition_by_nor_order_by_gives_the_walk_no_dtype() {
-    // Polars refuses a window given neither key, bare or with only flags, a
+    // Polars refuses a window given neither key, bare or with only Boolean options, a
     // strategy, or `more_exprs`, which extends a `partition_by` it does not have,
     // so there is no dtype to know after it.
     for arguments in [
@@ -319,7 +319,7 @@ fn a_condition_follows_where_it_has_come_to_and_gives_the_dtype_of_its_values() 
         vec![
             at(select, After::Condition(ConditionState::When)),
             at(select, After::Condition(ConditionState::Then)),
-            // Whole numbers either way, and a value for each row.
+            // Integers either way, and a value for each row.
             at(select, after(Representative::Int64, Shape::Many)),
         ]
     );
@@ -339,7 +339,7 @@ fn a_column_of_the_other_table_is_read_against_that_table_in_a_right_key() {
     let right = expression_at(&walk, &item("right_on", 0));
     assert_eq!(left.context(), Some(Context::step(Outer::JoinLeft)));
     assert_eq!(right.context(), Some(Context::step(Outer::JoinRight)));
-    // Both are text, which the left table's `b` and the other's `ra` are.
+    // Both are strings, which the left table's `b` and the other's `ra` are.
     assert_eq!(
         left.places(),
         vec![at(
@@ -400,7 +400,7 @@ fn a_column_that_is_not_boolean_is_refused_as_a_filters_predicate_by_a_rule() {
 }
 
 #[test]
-fn a_start_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() {
+fn a_function_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() {
     // `col("f", "a")` expands to one expression for each column, whatever the
     // first is: Polars refuses it as a predicate though `f` is a Boolean.
     let several = |first: &str, more: Vec<&str>| {
@@ -485,8 +485,8 @@ fn a_start_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() {
 
 #[test]
 fn element_has_no_dtype_where_a_pivot_takes_values_from_several_columns() {
-    // The group holds `a` and `b`, a whole number and text: `element().sum()` is
-    // refused by Polars for the text, whatever the first column is.
+    // The group holds `a` and `b`, an integer and a string: `element().sum()` is
+    // refused by Polars for the string, whatever the first column is.
     let pivot = |values: Vec<&str>| {
         walk_of(
             "LazyFrame.pivot",
@@ -504,15 +504,15 @@ fn element_has_no_dtype_where_a_pivot_takes_values_from_several_columns() {
     let aggregate = |walk: &Walk| expression_at(walk, &[parameter("aggregate_function")]).places();
     let several = pivot(vec!["a", "b"]);
     assert_eq!(aggregate(&several), vec![None, None]);
-    // One column is as before: a group of whole numbers, summed to one.
+    // One column is as before: a group of integers, summed to one.
     let one = pivot(vec!["a"]);
     let places = aggregate(&one);
     assert!(places.iter().all(Option::is_some), "{places:?}");
 }
 
 #[test]
-fn an_untyped_whole_number_is_the_dtype_polars_gives_it_and_is_no_predicate() {
-    // `lit(1)` is an `Int32` by itself, which Polars refuses as a filter predicate when it runs.
+fn an_integer_literal_without_an_explicit_dtype_is_the_dtype_polars_gives_it_and_is_no_predicate() {
+    // `lit(1)` is an `Int32` by itself, which Polars refuses as a filter predicate at execution.
     let walk = walk_of(
         "LazyFrame.filter",
         json!({ "predicates": many(vec![chain(
@@ -563,7 +563,7 @@ fn an_untyped_number_is_asked_of_the_tables_as_the_dtype_polars_gives_it() {
 
 #[test]
 fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_it() {
-    // `when(f).then(a).otherwise(0)`: the number adapts to the whole numbers `a` holds, so the
+    // `when(f).then(a).otherwise(0)`: the number adapts to the integers `a` holds, so the
     // condition gives `Int64`, as Polars gives it.
     let condition = chain(
         call(
@@ -858,7 +858,7 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
 fn a_comparison_with_a_null_drops_what_it_follows_where_that_is_one_value() {
     // `(k - (k != null)).len() <= null` is a null that Polars folds before it meets the
     // comparison of the column with a null inside the subtraction, so the key is allowed; a
-    // comparison with a null after what is not one value drops nothing, and its column is met.
+    // comparison with a null after what is not one value drops no value, and its column is met.
     let rule = Some(RefusalSource::Rule(Rule::KeyIsElementwise));
     let in_a_condition = |predicate: Value| {
         chain(
@@ -901,7 +901,7 @@ fn a_comparison_with_a_null_drops_what_it_follows_where_that_is_one_value() {
 #[test]
 fn a_join_key_that_compares_nothing_of_a_column_with_a_null_is_not_refused() {
     let keys = [
-        // A null, a comparison of two literals, a column with a whole number.
+        // A null, a comparison of two literals, a column with an integer.
         null(),
         chain(
             call("polars.lit", json!({ "value": { "integer": 1 } })),
@@ -1309,7 +1309,7 @@ fn a_comparison_with_a_null_that_follows_one_value_drops_a_null_compared_before_
 #[test]
 fn a_comparison_with_a_null_drops_a_null_compared_before_it_only_where_it_follows_one_value() {
     // Without the `.last()` the comparison follows `null > h`, which is more than one value, so
-    // nothing is dropped, and with the `.last()` but no comparison with a null after it nothing
+    // no value is dropped, and with the `.last()` but no comparison with a null after it no value
     // drops it either.
     let rule = Some(RefusalSource::Rule(Rule::KeyIsElementwise));
     let keys = [
@@ -1398,7 +1398,7 @@ fn a_column_compared_with_the_null_that_a_dropping_comparison_gives_is_left_to_a
 
 #[test]
 fn a_call_refused_without_the_dtype_of_an_argument_says_so() {
-    // `b.sub(1)` takes text and a number that is given no dtype, which the walk
+    // `b.sub(1)` takes a string and a number that is given no dtype, which the walk
     // cannot say the dtype of: the subtraction is refused for any dtype the
     // number might take, and the reason is Polars' for one of them. `b.sub(a)`
     // is refused with every dtype known.
@@ -1550,7 +1550,7 @@ fn the_values_of_a_condition_need_be_boolean_in_a_filter_only_where_it_ends_the_
             all,
         )
     };
-    // Text is no predicate where the condition is the predicate.
+    // A string is no predicate where the condition is the predicate.
     let ends = walk_of(
         "LazyFrame.filter",
         json!({ "predicates": many(vec![condition(vec![])]) }),
@@ -1606,8 +1606,8 @@ fn a_join_key_that_holds_a_single_value_beside_a_column_is_refused_by_a_rule() {
 }
 
 #[test]
-fn a_call_that_may_not_stand_where_it_does_is_the_first_refusal_and_stops_its_chain() {
-    // A text has no running sum.
+fn a_call_that_may_not_stand_where_it_does_is_the_first_refusal_and_stops_its_expression() {
+    // A string has no running sum.
     let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![field_then(
@@ -1626,21 +1626,21 @@ fn a_call_that_may_not_stand_where_it_does_is_the_first_refusal_and_stops_its_ch
     );
     let item = expression_at(&walk, &item("exprs", 0));
     assert!(item.calls()[1].verdict().is_some_and(|v| !v.is_allowed()));
-    // Nothing is asked after a refused call.
+    // No question is asked after a refused call.
     assert!(item.calls()[2].verdict().is_none());
     assert_eq!(item.places()[1..], [None, None]);
 }
 
-/// The expression argument that starts from the connected input `name` and
+/// The expression argument that begins with the connected input `name` and
 /// continues with `then`.
 fn from_input(name: &str, then: Vec<Value>) -> Value {
     chain(json!({ "input": name }), then)
 }
 
 #[test]
-fn a_chain_that_starts_from_a_connected_value_is_walked_as_a_literal_of_its_dtype() {
+fn an_expression_that_begins_with_a_connected_value_is_walked_as_a_literal_of_its_dtype() {
     // A connected value is run as a literal of its dtype, so what is true of
-    // `lit` of a whole number is true of it: one value, and a test for a null
+    // `lit` of an integer is true of it: one value, and a test for a null
     // of one value is a Boolean, one value.
     let walk = walk_of(
         "LazyFrame.select",
@@ -1704,7 +1704,7 @@ fn a_connected_list_is_refused_where_the_rows_of_the_table_are_needed() {
         said.contains("A connected list") && said.contains("a column of another table"),
         "{said}"
     );
-    // The same of a chain that goes on from the list and still gives a count of its values.
+    // The same of an expression that goes on from the list and still gives a count of its values.
     let sorted = adding_day(from_input("holidays", vec![call("Expr.sort", json!({}))]));
     let said = sorted.refusal().expect("a refusal").refusal().reason();
     assert!(said.contains("a column of another table"), "{said}");
@@ -1795,8 +1795,8 @@ fn a_connected_list_that_meets_the_rows_is_refused_in_words_that_say_whose_value
 
 #[test]
 fn a_refusal_of_a_connected_list_that_is_not_about_counts_does_not_say_whose_values_it_has() {
-    // A list of whole numbers is no predicate: the rule that a filter takes a Boolean says so, and a
-    // count has nothing to do with it.
+    // A list of integers is no predicate: the rule that a filter takes a Boolean says so, and a
+    // count has no part in it.
     let predicate = walk_of(
         "LazyFrame.filter",
         json!({ "predicates": many(vec![from_input("holidays", vec![])]) }),
@@ -1862,7 +1862,7 @@ fn uses_that_take_a_count_of_values_stay_allowed_for_a_connected_list() {
 }
 
 #[test]
-fn a_connected_input_is_held_to_what_a_place_needs_of_the_dtype_it_gives() {
+fn a_connected_input_is_held_to_what_a_context_needs_of_the_dtype_it_gives() {
     // A filter's predicate is a Boolean, which a rule decides from the dtype.
     let predicate = |name: &str| {
         walk_of(
@@ -1907,7 +1907,7 @@ fn and_and_or_given_no_operand_are_refused_after_a_float_as_they_are_with_one() 
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let context = engine_context(&request);
     // Polars lets them through with none, but a step always gives one, so they are judged with
-    // one: after a float no operand suits, and after a whole number or a Boolean one does.
+    // one: after a float no operand suits, and after an integer or a Boolean one does.
     let table = schema([
         ("x", Dtype::Float64),
         ("a", Dtype::Int64),

@@ -59,7 +59,7 @@ fn a_step_that_the_document_does_not_have_is_refused() {
 #[test]
 fn a_place_made_for_another_document_is_refused_and_names_the_step_that_is_there() {
     let document = document();
-    // The step at that number is `second`, so the place is out of date.
+    // The step at that number is `second`, so the `Place` is out of date.
     assert_refused(
         document.remove_step(&step_at(1, "first")),
         &step_at(1, "first"),
@@ -68,7 +68,7 @@ fn a_place_made_for_another_document_is_refused_and_names_the_step_that_is_there
 }
 
 #[test]
-fn a_place_with_nothing_at_its_end_is_refused_at_the_segment_that_has_none() {
+fn a_place_with_no_part_at_its_end_is_refused_at_the_segment_that_has_none() {
     let document = document();
     let past = inside(1, "second", vec![parameter("columns"), Segment::Item(4)]);
     assert_refused(
@@ -83,7 +83,7 @@ fn a_place_with_nothing_at_its_end_is_refused_at_the_segment_that_has_none() {
     assert_refused(document.clear_argument(&not_given), &not_given, |problem| {
         matches!(problem, EditProblem::Nothing)
     });
-    // The way stops at the first segment that has nothing there.
+    // The way stops at the first segment that has no part there.
     let deeper = inside(2, "third", vec![parameter("validate"), Segment::Item(0)]);
     assert_refused(
         document.set_argument(&deeper, Value::Integer(1)),
@@ -128,11 +128,11 @@ fn a_segment_that_what_is_there_does_not_have_is_refused_and_says_what_is_there(
 }
 
 #[test]
-fn a_place_that_names_another_kind_of_thing_than_the_edit_needs_is_refused() {
+fn a_place_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
-    // An argument cannot be set at the start of an expression, which is no argument.
+    // An argument cannot be set at the first call of an expression, which is no argument.
     let start = inside(
         0,
         "first",
@@ -143,7 +143,7 @@ fn a_place_that_names_another_kind_of_thing_than_the_edit_needs_is_refused() {
         &start,
         |problem| matches!(problem, EditProblem::WrongPlace { .. }),
     );
-    // A step is no argument, and no link.
+    // A step is no argument, and no method.
     assert_refused(
         document.clear_argument(&step_at(0, "first")),
         &step_at(0, "first"),
@@ -154,7 +154,7 @@ fn a_place_that_names_another_kind_of_thing_than_the_edit_needs_is_refused() {
         &step_at(0, "first"),
         |problem| matches!(problem, EditProblem::WrongPlace { .. }),
     );
-    // A choice holds no expression to put a link in.
+    // A choice holds no expression to put a method in.
     let how = inside(2, "third", vec![parameter("how")]);
     assert_refused(
         document.insert_link(&how, 0, "Expr.abs", None, questions),
@@ -186,7 +186,7 @@ fn a_place_that_names_another_kind_of_thing_than_the_edit_needs_is_refused() {
 }
 
 #[test]
-fn a_position_past_the_end_is_refused_for_the_list_it_was_asked_in() {
+fn a_position_out_of_bounds_is_refused_for_the_list_it_was_asked_in() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
@@ -334,7 +334,7 @@ fn sort_by_two_keys() -> Document {
 #[test]
 fn a_per_key_value_is_refused_for_a_parameter_that_holds_none_for_each_key() {
     let document = sort_by_two_keys();
-    // `maintain_order` is one flag for the whole sort.
+    // `maintain_order` is one Boolean for the whole sort.
     assert_refused(
         document.set_for_item(
             &step_at(0, "order"),
@@ -380,7 +380,7 @@ fn a_per_key_value_is_refused_for_a_parameter_the_entry_does_not_have() {
 }
 
 #[test]
-fn a_link_is_not_moved_past_the_last_and_an_entry_is_not_put_past_the_end() {
+fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds() {
     let document = read(vec![
         step(
             "calc",
@@ -468,7 +468,7 @@ fn a_refusal_of_a_place_with_the_largest_index_can_be_shown() {
 
 #[test]
 fn a_place_with_no_identifier_is_checked_against_the_step_number_alone() {
-    // The documentation says so: such a place names whichever step is at its number.
+    // The documentation says so: such a `Place` names whichever step is at its number.
     let document = document();
     let edited = document
         .remove_step(&dageist_engine_contract::Place::of_step(1, None))
@@ -484,7 +484,7 @@ fn a_place_with_no_identifier_is_checked_against_the_step_number_alone() {
 #[test]
 fn a_place_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_identifier() {
     // The documentation says so: a name is free again once its step is gone, so the identifier
-    // check passes for a place made for the step before, and a host keeps a revision of the
+    // check passes for a `Place` made for the step before, and a host keeps a revision of the
     // document to tell the two documents apart.
     let columns = vec!["a".to_owned()];
     let frame = StepFrame {
@@ -504,7 +504,8 @@ fn a_place_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_ide
     // The new step has the identifier the old one had.
     assert_eq!(again.steps()[0].id().as_str(), "sort");
     assert_ne!(again.steps()[0], sorted.steps()[0]);
-    // The place for the old step is not refused: it clears an argument the new step does not have.
+    // The `Place` for the old step is not refused: it clears an argument the new step does not
+    // have.
     let error = refused(again.clear_argument(&old_place));
     assert!(matches!(error.problem(), EditProblem::Nothing));
     // ... and it edits the new step where the way leads somewhere in it.

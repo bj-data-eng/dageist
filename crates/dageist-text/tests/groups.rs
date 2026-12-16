@@ -1,9 +1,9 @@
-//! A step that groups as text: `.group_by(…)` and the calls on the group by that follow it, as
-//! Polars writes them, `.group_by(…).having(…).agg(…)`, written from a document and read back as
-//! the same one, and an ill-formed chain refused as the document refuses it.
+//! A step that groups in the text form: `.group_by(…)` and the calls on the group by that follow
+//! it, as Polars writes them, `.group_by(…).having(…).agg(…)`, written from a document and read
+//! back as the same one, and an ill-formed sequence of calls refused as the document refuses it.
 //!
 //! The documents are written out as the engine reads them, by hand, not made by the reader; the
-//! expected texts are written by hand from the form the crate documents.
+//! expected strings are written by hand from the form the crate documents.
 
 use dageist_editor::document::{Cause, Document};
 use dageist_engine_contract::TimeZonePolicy;
@@ -14,7 +14,7 @@ fn call(entry: &str, arguments: &str) -> String {
     format!(r#"{{"entry":"{entry}","arguments":{{{arguments}}}}}"#)
 }
 
-/// An expression that starts from `start` and goes on with `then`.
+/// An expression that begins with `start` and continues with the methods `then`.
 fn chain(start: &str, then: &[String]) -> String {
     format!(
         r#"{{"expression":{{"start":{start},"then":[{}]}}}}"#,
@@ -73,20 +73,20 @@ fn by_k() -> String {
     format!(r#""by":{}"#, many(&[column("k", &[])]))
 }
 
-/// The text a chain of calls on `lf` is written as: one call to a line within brackets, where
-/// there is more than one, as the notation lays a chain out.
+/// The text form of the method calls `calls` on `lf`: one call to a line within brackets, where
+/// there is more than one, as the notation lays them out.
 fn laid_out(calls: &[&str]) -> String {
     let lines: Vec<String> = calls.iter().map(|call| format!("    .{call}")).collect();
     format!("(\n    lf\n{}\n)\n", lines.join("\n"))
 }
 
-/// The same chain on one line, which reads as the same document.
+/// The same calls on one line, which read as the same document.
 fn on_one_line(calls: &[&str]) -> String {
     format!("lf.{}", calls.join("."))
 }
 
-/// Checks that `held` is written as the chain of `calls` and read back from it, laid out and on
-/// one line, as the same document.
+/// Checks that `held` is written as the method calls `calls` and read back from them, laid out
+/// and on one line, as the same document.
 fn written_as(held: &Document, calls: &[&str]) {
     assert_eq!(write(held).expect("written"), laid_out(calls));
     assert_eq!(

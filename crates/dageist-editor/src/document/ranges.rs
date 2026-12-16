@@ -14,12 +14,12 @@ use dageist_engine_contract::{Call, Start, Value};
 /// What the arguments of a range or a repeat say of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Made {
-    /// The arguments that are typed in fix the number of values.
+    /// The literal arguments fix the number of values.
     Counts(Count),
     /// No arguments make it: Polars refuses it whatever the rows are, for this reason.
     Refused(String),
-    /// A moment made in nanoseconds that nanoseconds do not hold, or of a part the rows decide,
-    /// which Polars panics on: the rule of such a moment says it.
+    /// A `Datetime` made in nanoseconds that nanoseconds do not hold, or of a component the rows
+    /// decide, which Polars panics on: the rule of such a `Datetime` says it.
     NanosecondMomentNotHeld(String),
 }
 
@@ -83,7 +83,8 @@ fn project_bound<T>(
     }
 }
 
-/// The whole number an expression is where it is one typed in with no dtype and nothing after it.
+/// The integer an expression is where it is an integer literal without an explicit dtype and
+/// no method after it.
 fn typed_whole(value: &Value) -> Option<i64> {
     let Value::Expression(expression) = value else {
         return None;

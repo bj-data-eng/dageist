@@ -1,7 +1,7 @@
 //! Every edit gives a document that the reader reads back as the same
-//! document. The first tests make each start of the catalogue; the last makes
+//! document. The first tests add each function of the catalogue; the last makes
 //! many edits one after another, chosen by a generator with a fixed seed, over
-//! every place the documents it makes have, and checks each document that an
+//! every `Place` the documents it makes have, and checks each document that an
 //! edit gives: that it reads back, and that the edit did what it is for.
 
 use crate::support::fixture_engine;
@@ -32,7 +32,7 @@ fn assert_reads_back(document: &Document, after: &str) {
 }
 
 #[test]
-fn a_new_step_of_every_entry_that_starts_one_reads_back_as_itself() {
+fn a_new_step_of_every_entry_that_can_be_added_reads_back_as_itself() {
     let (columns, tables) = (columns(), tables());
     let frame = StepFrame {
         columns: &columns,
@@ -52,7 +52,7 @@ fn a_new_step_of_every_entry_that_starts_one_reads_back_as_itself() {
             .add_step(0, id, &frame)
             .unwrap_or_else(|error| panic!("{id}: {error}"));
         assert_reads_back(&document, id);
-        // Swapping a step for each of them gives the same step as adding one, in the same place.
+        // Swapping a step for each of them gives the same step as adding one, in the same position.
         let swapped = document
             .swap_step(&step_at(0, document.steps()[0].id().as_str()), id, &frame)
             .unwrap_or_else(|error| panic!("{id}: {error}"));
@@ -63,7 +63,7 @@ fn a_new_step_of_every_entry_that_starts_one_reads_back_as_itself() {
 }
 
 #[test]
-fn a_link_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself() {
+fn a_call_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let base = Document::read(
@@ -93,19 +93,19 @@ fn a_link_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself
     }
 }
 
-/// What a document holds, by place.
+/// What a document holds, by `Place`.
 #[derive(Default)]
 struct Places {
     /// Each call, with its entry.
     calls: Vec<(Place, &'static Entry)>,
-    /// Each expression, with how many links it has.
+    /// Each expression, with how many methods it has.
     expressions: Vec<(Place, usize)>,
     lists: Vec<Place>,
     /// Each pairs, with how many entries it has.
     pairs: Vec<(Place, usize)>,
     /// Each argument, and each item, key and value inside one.
     values: Vec<Place>,
-    /// Each link, as the expression's place, where it is and how many links there are.
+    /// Each method, as the expression's `Place`, where it is and how many methods there are.
     links: Vec<(Place, usize, usize)>,
 }
 
@@ -170,14 +170,14 @@ fn value_places(value: &Value, place: &Place, places: &mut Places) {
     }
 }
 
-/// What is at a place of a document.
+/// What is at a `Place` of a document.
 enum Node<'a> {
     Call(&'a Call),
     Value(&'a Value),
 }
 
-/// Follows `place` through `document` by the meaning of its segments, as nothing of the engine's
-/// edits does.
+/// Follows `place` through `document` by the meaning of its segments, as no function of the
+/// engine's edits does.
 fn node_at<'a>(document: &'a Document, place: &Place) -> Option<Node<'a>> {
     let mut node = Node::Call(document.steps().get(place.step_index()?)?.call());
     for segment in place.path() {
@@ -217,7 +217,7 @@ fn expression_at<'a>(document: &'a Document, place: &Place) -> Option<&'a Expres
     }
 }
 
-/// The entries of the links of the expression at `place`, in order.
+/// The entries of the methods of the expression at `place`, in order.
 fn links_of<'a>(document: &'a Document, place: &Place) -> Vec<&'a str> {
     expression_at(document, place)
         .map(|expression| {
@@ -241,7 +241,7 @@ fn items_of(document: &Document, place: &Place) -> Vec<Value> {
 type Json = serde_json::Value;
 
 /// Follows `place` through the JSON of a document by what the document format says each segment
-/// is, as nothing of the engine's edits does.
+/// is, as no function of the engine's edits does.
 fn json_node<'a>(json: &'a mut Json, place: &Place) -> Option<&'a mut Json> {
     let mut node = json
         .get_mut("steps")?
@@ -279,7 +279,7 @@ fn array_in<'a>(node: &'a mut Json, keys: &[&str]) -> Option<&'a mut Vec<Json>> 
     node.as_array_mut()
 }
 
-/// The place of the call or value that holds the one at `place`.
+/// The `Place` of the call or value that holds the one at `place`.
 fn parent_of(place: &Place) -> Place {
     let path = place.path();
     let kept = path.len().saturating_sub(1);
@@ -452,7 +452,7 @@ fn attempt(result: Result<Document, EditError>, effect: impl Fn(&Document) + 'st
     }
 }
 
-/// An argument for `parameter` that its kind takes, or `None` where there is none to make.
+/// An argument for `parameter` that its `Kind` takes, or `None` where there is none to make.
 fn value_for(parameter: &dageist_catalog::Parameter) -> Option<Value> {
     let one = match parameter.kind() {
         Kind::Expression(_) => Value::Expression(Expression::hole()),
@@ -477,11 +477,11 @@ fn value_for(parameter: &dageist_catalog::Parameter) -> Option<Value> {
     })
 }
 
-/// How many kinds of edit `edit_of_kind` makes.
+/// How many types of edit `edit_of_kind` makes.
 const KINDS: usize = 23;
 
-/// One edit of the kind `kind`, with what it is made on chosen by `dice`, made on `document`, or
-/// `None` where there was nothing to choose it from.
+/// One edit of the type `kind`, with what it is made on chosen by `dice`, made on `document`, or
+/// `None` where there was no part to choose it from.
 fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Attempt> {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
@@ -860,7 +860,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
     }
 }
 
-/// One edit of a kind chosen by `dice`, and which kind it is.
+/// One edit of a type chosen by `dice`, and which type it is.
 fn some_edit(dice: &mut Dice, document: &Document) -> (usize, Option<Attempt>) {
     let kind = dice.below(KINDS);
     (kind, edit_of_kind(dice, document, kind))
@@ -881,7 +881,7 @@ fn every_document_a_run_of_chosen_edits_gives_reads_back_as_itself_and_is_what_t
         for round in 0..200 {
             let (kind, made) = some_edit(&mut dice, &document);
             let Some(attempt) = made else {
-                // Nothing to edit yet: begin with a step.
+                // No part to edit yet: begin with a step.
                 let (columns, tables) = (columns(), tables());
                 let frame = StepFrame {
                     columns: &columns,
@@ -908,7 +908,7 @@ fn every_document_a_run_of_chosen_edits_gives_reads_back_as_itself_and_is_what_t
         accepted > 1_000,
         "{accepted} edits were made, {refused} refused"
     );
-    // Every kind of edit was made, and checked, at least a few times.
+    // Every type of edit was made, and checked, at least a few times.
     assert!(
         accepted_of.iter().all(|made| *made >= 5),
         "edits made of each kind: {accepted_of:?}"

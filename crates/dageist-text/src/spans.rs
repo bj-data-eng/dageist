@@ -1,5 +1,6 @@
-//! Where each part of a call that was read stands in the text, so that a refusal whose place the
-//! engine names, down to an item, an entry or a link, is given the span of that part.
+//! Where each part of a call that was read stands in the source text, so that a refusal whose
+//! location the engine names, down to an item, an entry or a method, is given the span of that
+//! part.
 
 use dageist_engine_contract::Segment;
 use dageist_syntax::Span;
@@ -18,7 +19,7 @@ pub(crate) struct ValueSpans {
     pub parts: Parts,
 }
 
-/// The parts of an argument that a place can name.
+/// The parts of an argument that a `Place` can name.
 #[derive(Debug, Clone)]
 pub(crate) enum Parts {
     None,
@@ -27,14 +28,14 @@ pub(crate) enum Parts {
     Expression(ExpressionSpans),
 }
 
-/// The spans of an expression: its start, a call or one word, and its links.
+/// The spans of an expression: what it begins with, a call or one name, and its methods.
 #[derive(Debug, Clone)]
 pub(crate) struct ExpressionSpans {
     pub start: Start,
     pub links: Vec<CallSpans>,
 }
 
-/// The span of an expression's start.
+/// The span of what an expression begins with.
 #[derive(Debug, Clone)]
 pub(crate) enum Start {
     Call(CallSpans),

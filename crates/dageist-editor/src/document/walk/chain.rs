@@ -1,4 +1,4 @@
-//! Walking an expression: its start, then each link after it.
+//! Walking an expression: its first call, then each method after it.
 
 use super::arguments::option_words;
 use super::by_place::{Picked, is_a_value_of_named_columns, is_by_place, picked};
@@ -56,8 +56,8 @@ use dageist_engine_contract::{
 use std::borrow::Cow;
 
 impl Walker<'_> {
-    /// Whether `expression` starts from a call that picks no column of the table, as `nth()` does
-    /// and a place that `strict` set to false leaves out does: Polars makes no expression of it.
+    /// Whether `expression` begins with a call that picks no column of the table, as `nth()` does
+    /// and an index that `strict` set to false leaves out does: Polars makes no expression of it.
     fn starts_from_no_column(&self, expression: &Expression) -> bool {
         matches!(
             expression.start(),
@@ -135,15 +135,16 @@ impl Walker<'_> {
             name: None,
             gives_none: false,
         };
-        // Whether the chain starts from a connected list, which the words of a refusal then say.
+        // Whether the expression begins with a connected list, which the words of a refusal then
+        // say.
         let from_a_list =
             matches!(expression.start(), Start::Input(name) if self.is_input_list(name));
         let mut calls: Vec<Standing> = Vec::new();
         let mut last_end: Option<Ending> = None;
         let mut cur = Cur::Dead;
         let mut start_given: Option<String> = None;
-        // What a function that meets its expressions gives, which is not what the start itself
-        // says: the dtype they meet in, and the unit, the zone and the width that dtype has where
+        // What a function that finds the supertype of its expressions gives, which is not what the
+        // first call itself says: that supertype, and the unit, the zone and the width it has where
         // the expressions agree on one.
         let mut start_met: Option<Met> = None;
         let mut start_arguments: Vec<(String, Operand)> = Vec::new();
@@ -155,7 +156,8 @@ impl Walker<'_> {
             }
             Start::Input(_) | Start::Hole => {}
         }
-        // Whether the start is a call given what gives no expression that it does not leave out.
+        // Whether the first call is a call given what gives no expression that it does not leave
+        // out.
         let start_given_none = matches!(
             expression.start(),
             Start::Call(start) if gives_none_given(start, &start_arguments, false)
@@ -188,8 +190,8 @@ impl Walker<'_> {
                 let entry = admitted_entry(start);
                 let takes_expressions = takes_expressions(entry);
                 let counted_by_arguments = Counting::of(entry, &[]) == Some(Counting::TheArguments);
-                // The two ends of a range of moments are in one time zone, as the two ends of a
-                // linear space are: Polars finds no dtype that two zones have in common.
+                // The two ends of a range of `Datetime` values are in one time zone, as the two
+                // ends of a linear space are: Polars finds no dtype that two zones have in common.
                 let clash = if matches!(
                     start.entry_id(),
                     "polars.datetime_range" | "polars.linear_space"
@@ -218,11 +220,11 @@ impl Walker<'_> {
                 self.blind_to_a_missing_column(start);
                 // A function that takes expressions is judged for what it is given, and gives as
                 // many values as its widest argument.
-                // A number typed in without a dtype, alone or through the calls that keep it open, is
-                // not told by the tables, which hold the dtypes
-                // of columns: Polars keeps it open beside what it meets, and meets a moment with it
-                // in none, so what it meets is left not known where the function meets its
-                // expressions (#227).
+                // A numeric literal without an explicit dtype, alone or through the calls that keep
+                // it open, is not told by the tables, which hold the dtypes of columns: Polars
+                // keeps it open beside the expressions it is combined with, and finds no supertype
+                // of it and a `Datetime`, so the supertype is left not known where the function
+                // finds the supertype of its expressions (#227).
                 let kept_open = |operand: &Operand| meets(start.entry_id()) && operand.open;
                 let given: Vec<(&str, Representative)> = start_arguments
                     .iter()
@@ -323,7 +325,7 @@ impl Walker<'_> {
                         self.questions,
                     )?,
                 };
-                // A list typed in is typed as Python's constructor of a series types it, which
+                // A list literal is typed as Python's constructor of a series types it, which
                 // refuses what it cannot read as one dtype before Polars is asked.
                 if let Some(Err((rule, said))) = typed_list_of(start) {
                     verdict = Verdict::Refused(rule_refusal_because(rule, &said));
@@ -340,7 +342,7 @@ impl Walker<'_> {
                     ));
                 }
                 // A template is read where the call is built, whatever it is given and the rows
-                // hold: a place for each expression and no other brace.
+                // hold: a placeholder for each expression and no other brace.
                 if verdict.is_allowed()
                     && start.entry_id() == "polars.format"
                     && let Some(Value::String(template)) = start.argument("f_string")
@@ -357,8 +359,8 @@ impl Walker<'_> {
                     }
                 }
                 // The values gathered into an array are of one dtype to the unit and the precision,
-                // which the classes of the tables do not say apart, and none is a number typed
-                // without a dtype.
+                // which the classes of the tables do not say apart, and none is a numeric literal
+                // without an explicit dtype.
                 if verdict.is_allowed()
                     && start.entry_id() == "polars.concat_arr"
                     && (gathers_other_dtypes(&start_arguments)
@@ -400,7 +402,7 @@ impl Walker<'_> {
                         )
                     });
                 // What it gives is a count where the values it gathers are, or the values that hold, and
-                // the places of the tables that a count may stand in are asked of that.
+                // the contexts of the tables that a count may stand in are asked of that.
                 if let Verdict::Allowed(allowance) = &verdict {
                     let counted = matches!(met_in_count, Some((Shape::Counted, _)))
                         || held_by_condition.is_some();
@@ -413,9 +415,9 @@ impl Walker<'_> {
                         )?;
                     }
                 }
-                // The tables measured what a call that meets its expressions gives on one dtype of
-                // a class, and the unit, the zone and the precision of what it is given decide it
-                // in full.
+                // The tables measured what a function that finds the supertype of its expressions
+                // gives on one dtype of a class, and the unit, the zone and the precision of what
+                // it is given decide it in full.
                 let exact = match &verdict {
                     Verdict::Allowed(allowance) if meets(start.entry_id()) => self
                         .gathered_dtype(start.entry_id(), &start_arguments)
@@ -444,7 +446,7 @@ impl Walker<'_> {
                     verdict = Verdict::Allowed(allowance.clone().with_result_dtype(exact));
                 }
                 // A range or a repeat reads each argument it takes as one value, and refuses what
-                // no arguments typed in make a range of.
+                // no literal arguments make a range of.
                 let made = if counted_by_arguments {
                     made_by(start, entry, self.questions)?
                 } else {
@@ -471,8 +473,8 @@ impl Walker<'_> {
                     }
                 }
                 // The first or the last value of the columns named is what Python makes it: `col` of
-                // them followed by `first` or `last`, so the call it is made of stands where the start
-                // does, which the tables of the call after a column say.
+                // them followed by `first` or `last`, so the call it is made of stands where the
+                // first call does, which the tables of the call after a column say.
                 if verdict.is_allowed()
                     && is_a_value_of_named_columns(start)
                     && let Some(class) = class
@@ -497,9 +499,9 @@ impl Walker<'_> {
                 {
                     verdict = Verdict::Refused(refusal);
                 }
-                // What these starts give is the dtype of the column the table holds, or the one the
-                // call is given, in full: the unit, the zone, the precision and the elements of a list
-                // or an array that the class of the tables does not say.
+                // What these functions give is the dtype of the column the table holds, or the one
+                // the call is given, in full: the unit, the zone, the precision and the elements of
+                // a list or an array that the class of the tables does not say.
                 if let Verdict::Allowed(allowance) = &verdict
                     && matches!(
                         start.entry_id(),
@@ -518,8 +520,8 @@ impl Walker<'_> {
                             .with_result_dtype(ResultDtype::of_dtype(exact.into_owned())),
                     );
                 }
-                // A column read by its place that the table does not hold, and a dtype that Python has
-                // no one or zero of, are refused whatever the rows.
+                // A column selected by its index that the table does not hold, and a dtype that
+                // Python has no one or zero of, are refused whatever the rows.
                 if !refused_by_a_rule(&verdict)
                     && let Some(Picked::Refused(said)) =
                         picked(start, self.read_against(), self.in_a_pivot_aggregate())
@@ -654,7 +656,7 @@ impl Walker<'_> {
                 self.path.pop();
             }
             Start::Hole => {
-                // Nothing is picked, so nothing is asked of what follows.
+                // No function is picked, so no question is asked of what follows.
                 calls.push(Standing::not_asked());
                 cur = Cur::Value {
                     dtype: None,
@@ -687,8 +689,8 @@ impl Walker<'_> {
         // Where both values are the same one value Polars may drop the predicate, which is then
         // met by it. Where they are the same rows or the same count it does not, and a predicate
         // that is not as many refuses the condition as it would two values that differ.
-        // Where a group evaluates the chain it keeps the predicate, and what it gives is the rows
-        // of the group, a list for each group.
+        // Where a group evaluates the expression it keeps the predicate, and what it gives is the
+        // rows of the group, a list for each group.
         let by_group = matches!(context.outer(), Outer::Aggregate | Outer::Having);
         let mut branches_are_one = !by_group
             && statements.len() > 1
@@ -731,18 +733,19 @@ impl Walker<'_> {
             _ => None,
         };
         held_fields.push(fields);
-        // The name the chain is written under: its start's, then what a field read or an unnest
-        // says. A struct is named as the first value it is made of, as the walk found it.
+        // The name the expression is written under: its first call's, then what a field read or an
+        // unnest says. A struct is named as the first value it is made of, as the walk found it.
         let mut name: Option<String> = match expression.start() {
             Start::Call(start) if start.entry_id() == "polars.struct" => start_given,
             start => start_name(start, expression.links(), self.reading())?,
         };
-        // The names the chain gives at its start and after each link, in the order of its calls.
-        // A `col` that names several columns gives the name of each, where a pattern gives names the
-        // walk does not read, and what follows a pattern gives as many columns as it does.
+        // The names the expression gives at its first call and after each method, in the order of
+        // its calls. A `col` that names several columns gives the name of each, where a pattern
+        // gives names the walk does not read, and what follows a pattern gives as many columns as
+        // it does.
         let mut listed: Option<Vec<String>> = match expression.start() {
             Start::Call(start) if start.entry_id() == "polars.col" => named_by_col(start),
-            // The columns a place picks are named as the table names them, where it is known.
+            // The columns an index picks are named as the table names them, where it is known.
             Start::Call(start) if is_by_place(start.entry_id()) => {
                 match picked(start, self.read_against(), self.in_a_pivot_aggregate()) {
                     Some(Picked::Columns(names)) => Some(names),
@@ -760,15 +763,16 @@ impl Walker<'_> {
         }
         let mut held_names: Vec<Option<Vec<String>>> = vec![listed.clone()];
         let mut folds_to_a_repeat = false;
-        // Whether the start picks no column, or is a call given what gives no expression that it does
-        // not leave out.
+        // Whether the first call picks no column, or is a call given what gives no expression that
+        // it does not leave out.
         let start_gives_none = self.starts_from_no_column(expression) || start_given_none;
         let mut gives_no_expression = start_gives_none;
         // Whether what an earlier call was given gives no expression, which makes what follows none
         // as well.
         let mut arguments_gave_none = false;
-        // Whether the value the chain has so far is a null: a null literal, a moment made with a
-        // null part, and a condition whose values are all nulls are, and what keeps a null keeps it.
+        // Whether the value the expression has so far is a null: a null literal, a `Datetime` made
+        // with a null part, and a condition whose values are all nulls are, and what keeps a null
+        // keeps it.
         let mut null_so_far = starts_from_a_null(expression)
             || starts_from_a_moment_with_a_null_part(expression)
             || (matches!(expression.start(), Start::Call(start)
@@ -777,8 +781,9 @@ impl Walker<'_> {
                 && statements.iter().all(|statement| {
                     starts_from_a_null(statement) && statement.links().iter().all(keeps_a_null)
                 }));
-        // Whether the value the chain has so far is a number that Polars keeps open: a number typed
-        // without a dtype, or `repeat` of one, and what the calls that keep it so leave of it.
+        // Whether the value the expression has so far is a number that Polars keeps open: a numeric
+        // literal without an explicit dtype, or `repeat` of one, and what the calls that keep it so
+        // leave of it.
         let mut open = match expression.start() {
             Start::Call(start) => {
                 loose_number(start).is_some()
@@ -790,25 +795,26 @@ impl Walker<'_> {
             }
             _ => false,
         };
-        // Whether each value of the condition the chain holds is a number that Polars keeps open.
+        // Whether each value of the condition the expression holds is a number that Polars keeps
+        // open.
         let mut values_open: Vec<bool> = Vec::new();
-        // What the chain is to a lookup: a number that Polars keeps open, or the list that gathers
-        // such numbers.
+        // What the expression is to a lookup: a number that Polars keeps open, or the list that
+        // gathers such numbers.
         let mut for_lookup = if open {
             ForLookup::Open
         } else {
             ForLookup::Typed
         };
-        // Whether the value the chain has so far is a number that Polars plans without a dtype,
-        // where it plans a call that asks for the dtype: it starts as a number typed without one or
-        // as the values of a condition that are such numbers. It stays one through the calls that
-        // keep it open, until a call settles it or a cumulative sum gives it the dtype it falls
-        // back to.
+        // Whether the value the expression has so far is a number that Polars resolves without a
+        // dtype, where it resolves a call that asks for the dtype: it begins as a numeric literal
+        // without one or as the values of a condition that are such numbers. It stays one through
+        // the calls that keep it open, until a call settles it or a cumulative sum gives it the
+        // dtype it falls back to.
         let mut untyped_number = open;
         for (at, link) in expression.links().iter().enumerate() {
             self.path.push(Segment::Link(at));
-            // What follows a start, or a call given an expression, that gives no expression is none
-            // either.
+            // What follows a first call, or a call given an expression, that gives no expression is
+            // none either.
             if start_gives_none || arguments_gave_none {
                 calls.push(Standing::not_asked());
                 held_fields.push(None);
@@ -845,8 +851,8 @@ impl Walker<'_> {
                 Cur::Value { dtype, .. } => *dtype,
                 _ => None,
             };
-            // The first link follows the start, which is a number typed without a dtype when
-            // it is one.
+            // The first method follows the first call, which is a numeric literal without an
+            // explicit dtype when it is one.
             let receiver_loose = match expression.start() {
                 Start::Call(start) if at == 0 => loose_number(start),
                 _ => None,
@@ -866,14 +872,15 @@ impl Walker<'_> {
                 Cur::Value { shape, .. } => Some(*shape),
                 _ => None,
             };
-            // Polars decides some comparisons of missing values of a column of whole numbers while it
-            // coerces the types, for no value of the column is the number: one with a number that has a
-            // fraction, or with a whole number that the dtype of the column cannot hold. What it
-            // leaves is a constant repeated to the length of the column, which a join refuses as not
-            // elementwise, for `repeat` is no elementwise call and the length is an aggregate. Whether
-            // the key is one is for what ends the chain to say: a key that is one value, as the count
-            // or the sum of the comparison is, is taken whole. Where the dtype of the column is not
-            // known the chain says so, and the walk does not judge the key.
+            // Polars decides some comparisons of missing values of a column of integers while it
+            // coerces the types, for no value of the column is the number: one with a float with a
+            // non-zero fractional part, or with an integer that the dtype of the column cannot
+            // hold. What it leaves is a constant repeated to the length of the column, which a join
+            // refuses as not elementwise, for `repeat` is no elementwise call and the length is an
+            // aggregate. Whether the key is one is for what ends the expression to say: a key that
+            // is one value, as the count or the sum of the comparison is, is taken whole. Where the
+            // dtype of the column is not known the expression says so, and the walk does not judge
+            // the key.
             match fold_of_a_missing_comparison(expression, at, &cur, &arguments, self.questions)? {
                 Fold::Repeats => folds_to_a_repeat = true,
                 Fold::Undecided => self.undecided_folds += 1,
@@ -890,7 +897,7 @@ impl Walker<'_> {
             // The column whose name `name.keep` keeps: the first the expression reads up to this call.
             let root = root_through(expression, at + 1, self.reading());
             let entry = admitted_entry(link);
-            // The difference of one value is a null, as nothing comes before it.
+            // The difference of one value is a null, as no value comes before it.
             let null_kept = (null_so_far
                 && (keeps_a_null(link) || entry.applies() == Applies::Condition))
                 || (link.entry_id() == "Expr.diff" && receiver_shape == Some(Shape::One));
@@ -929,7 +936,7 @@ impl Walker<'_> {
                     reads_no_column: root == Root::Absent,
                 },
             )?;
-            // An aggregate that directly follows the literal that starts the chain is a value
+            // An aggregate that directly follows the literal that begins the expression is a value
             // Polars settles as it folds the literal, as it settles the number that stands alone
             // as a key. An aggregate after a call that kept the number open keeps it open, as what
             // gathers the values of a repeat or of a condition does.
@@ -994,7 +1001,7 @@ impl Walker<'_> {
                 .or_else(|| width_after(width, &standing));
             zone = self.zone_after(entry, zone, &standing);
             // A condition is named for its first value as that value is walked, where the walk gives the
-            // value a name; where it gives none the name taken at the start stands.
+            // value a name; where it gives none the name taken at the first call stands.
             if link.entry_id() == "When.then"
                 && matches!(expression.start(), Start::Call(start) if start.entry_id() == "polars.when")
                 && !gives_no_expression
@@ -1039,15 +1046,15 @@ impl Walker<'_> {
             calls.push(standing);
             self.path.pop();
         }
-        // A condition that has no `otherwise` and holds a number typed without a dtype has no
-        // dtype to give it: Polars cannot resolve the number, and refuses where it runs.
+        // A condition that has no `otherwise` and holds a numeric literal without an explicit dtype
+        // has no dtype to give it: Polars cannot resolve the number, and refuses at execution.
         if let Cur::Condition { values, .. } = &cur
             && values.iter().any(|(_, loose)| loose.is_some())
         {
             last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
         }
-        // A chain that goes on from a connected list and still gives a count of its values is the
-        // values of another table, which the words of a refusal of it say.
+        // An expression that goes on from a connected list and still gives a count of its values is
+        // the values of another table, which the words of a refusal of it say.
         let of_a_list = from_a_list
             && matches!(
                 &cur,
@@ -1063,9 +1070,9 @@ impl Walker<'_> {
         if self.keyed_unnests > keyed_before && !matches!(last_end, Some(Ending::Refused(_))) {
             last_end = Some(Ending::NotKnown(Unknown::AnUnnestAsAKey));
         }
-        // What a comparison that Polars decides leaves, where the chain goes on to end with a value
-        // for each row, is as many constants as the column has values, which a key that holds one,
-        // at any depth, is not elementwise for.
+        // What a comparison that Polars decides leaves, where the expression goes on to end with a
+        // value for each row, is as many constants as the column has values, which a key that holds
+        // one, at any depth, is not elementwise for.
         if folds_to_a_repeat
             && matches!(
                 &cur,
@@ -1087,9 +1094,9 @@ impl Walker<'_> {
             if asked {
                 ending = last_end;
             }
-            // Polars keeps a number typed without a dtype open through the calls that keep it so,
-            // as `dyn float` in the dtype of a join's key, which it does not match with the dtype
-            // the other table's key resolves to: such a key is not told.
+            // Polars keeps a numeric literal without an explicit dtype open through the calls that
+            // keep it so, as `dyn float` in the dtype of a join's key, which it does not match with
+            // the dtype the other table's key resolves to: such a key is not told.
             if open
                 && !expression.links().is_empty()
                 && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
@@ -1173,8 +1180,8 @@ impl Walker<'_> {
             } => Some(*count),
             _ => None,
         };
-        // What gives no expression is no column, so it is named by nothing it writes, an alias after
-        // what gives none included.
+        // What gives no expression is no column, so it is named by no column it writes, an alias
+        // after what gives none included.
         if gives_no_expression {
             name = None;
         }
@@ -1229,7 +1236,7 @@ impl Walker<'_> {
         if gives_no_expression {
             self.gave_no_expression += 1;
             // What holds it leaves it out or gives none itself, so what it did not know does not
-            // matter, and it is told where nothing holds it.
+            // matter, and it is told where no expression holds it.
             self.not_known = not_known_at_the_start;
             if self.expression_depth == 1 && !self.none_is_left_out {
                 self.blind("`struct.unnest` of a `Struct` with no fields, or a function that selects no column, gives no expression");
@@ -1341,9 +1348,9 @@ impl Walker<'_> {
         Ok(operand)
     }
 
-    /// Asks the tables about a chain that starts from the connected input
+    /// Asks the tables about an expression that begins with the connected input
     /// `name`, which the run makes a literal of its dtype. `cur` and `last_end`
-    /// are what the chain has afterwards, as for any other start.
+    /// are what the expression has afterwards, as for any other first call.
     fn input_start(
         &mut self,
         name: &str,
@@ -1393,7 +1400,7 @@ impl Walker<'_> {
     }
 
     /// Asks whether `link` may stand after what `cur` has, and gives what the
-    /// chain has after it.
+    /// expression has after it.
     pub(super) fn link(
         &mut self,
         link: &Call,
@@ -1425,8 +1432,8 @@ impl Walker<'_> {
         let floats = floats(link, entry);
         let read_as = read_as(link, entry);
         let constants = constants(link, entry);
-        // What the link follows is the values of another table where the chain started from a
-        // connected list and still gives a count of its values.
+        // What the method follows is the values of another table where the expression began with
+        // a connected list and still gives a count of its values.
         let receiver_listed = from_a_list
             && matches!(
                 &cur,
@@ -1448,23 +1455,23 @@ impl Walker<'_> {
                 },
             ));
         }
-        // Moments in two zones that a method is given to compare, subtract, fill or bind by one
-        // another have no dtype in common.
+        // `Datetime` values in two zones that a method is given to compare, subtract, fill or bind
+        // by one another have no dtype in common.
         let clash = self
             .zone_clash(entry, arguments, zone)
             .or_else(|| self.condition_zone_clash(entry, &cur, arguments));
         let clash_of_zones = clash
             .as_ref()
             .map(|(first, second)| (first.as_str(), second.as_str()));
-        // The zone of the moment the call follows, which a length of time given to it is read in.
+        // The zone of the `Datetime` the call follows, which a `Duration` given to it is read in.
         let zone_name = match zone {
             Some(Zone::Named(at)) => Some(self.zones[at].clone()),
             _ => None,
         };
-        // A number typed without a dtype that a method takes another operand beside adapts to
-        // it, as the dtype of that operand where it fits it, or keeps the dtype it has alone, as
-        // the base of a power does. Where there is no such operand the tables, measured with typed
-        // columns, cannot say what it follows.
+        // A numeric literal without an explicit dtype that a method takes another operand beside
+        // adapts to it, as the dtype of that operand where it fits it, or keeps the dtype it has
+        // alone, as the base of a power does. Where there is no such operand the tables, measured
+        // with typed columns, cannot say what it follows.
         let cur = match (cur, receiver_loose) {
             (
                 Cur::Value {
@@ -1519,7 +1526,7 @@ impl Walker<'_> {
                     taken,
                 }
             }
-            // A number typed without a dtype that is cast has the dtype it is cast to.
+            // A numeric literal without an explicit dtype that is cast has the dtype it is cast to.
             (
                 Cur::Value {
                     shape,
@@ -1547,9 +1554,9 @@ impl Walker<'_> {
                 count,
                 taken,
             } => {
-                // A number typed without a dtype that the call follows has none beside a date, a
-                // moment, a length of time or a time of day it is given, where no dtype it could
-                // take lets the call stand: Polars refuses it as it refuses it given to them.
+                // A numeric literal without an explicit dtype that the call follows has none beside
+                // a date, a `Datetime`, a `Duration` or a `Time` it is given, where no dtype it
+                // could take lets the call stand: Polars refuses it as it refuses it given to them.
                 let refused = receiver_loose
                     .and_then(|number| {
                         arguments
@@ -1607,9 +1614,9 @@ impl Walker<'_> {
             },
             Cur::Condition { state, .. } => After::Condition(*state),
         };
-        // A number typed without a dtype that a method takes as an operand adapts to what it
-        // follows. Its dtype is that of what the method follows where it fits it, and otherwise
-        // not known to the tables, unless it counts rows.
+        // A numeric literal without an explicit dtype that a method takes as an operand adapts to
+        // what it follows. Its dtype is that of what the method follows where it fits it, and
+        // otherwise not known to the tables, unless it counts rows.
         let receiver = match &cur {
             Cur::Value { dtype, .. } if receiver_loose.is_none() => *dtype,
             _ => None,
@@ -1679,7 +1686,7 @@ impl Walker<'_> {
         let replacement_lists = replacement_lists_refused(link, entry);
         let time_zones = time_zones(link, entry);
         let place = OfferPlace::new(context, after);
-        // Two arguments that meet in the supertype of their dtypes are judged each apart, so
+        // Two arguments that are cast to the supertype of their dtypes are judged each apart, so
         // where their dtypes differ, whether Polars finds a supertype is not known, and what
         // the tables say of either beside a companion of the dtype of the other is not
         // what Polars says of the two.
@@ -1703,8 +1710,8 @@ impl Walker<'_> {
             })
             .flatten()
             .collect();
-        // A null literal of another dtype than what it fills is folded away by Polars where it
-        // runs the rows, which then give the dtype of what it fills, where its plan gives the
+        // A null literal of another dtype than what it fills is folded away by Polars at
+        // execution, which then gives the dtype of what it fills, where schema resolution gives the
         // supertype of the two, so what the call gives is not known.
         let fills_with_a_null_of_another_dtype = entry.id().as_str() == "Expr.fill_null"
             && matches!(link.argument("value"), Some(Value::Expression(filler)) if is_a_null(filler))
@@ -1748,7 +1755,7 @@ impl Walker<'_> {
             ));
             *last_end = None;
             // The call is still offered, for a refusal is a refusal whatever
-            // the argument, but nothing is said of what it gives.
+            // the argument, but no dtype is said of what it gives.
             let judged: Vec<(&str, Representative)> = given
                 .iter()
                 .filter(|(name, _)| !meeting.contains(name))
@@ -1808,9 +1815,9 @@ impl Walker<'_> {
                     .with_zone_clash(clash_of_zones),
                 self.questions,
             )?;
-            // A number typed without a dtype that adapts to what the call follows has none beside
-            // what is no number, so where no dtype it could take lets the call stand, Polars
-            // refuses it whatever the number is.
+            // A numeric literal without an explicit dtype that adapts to what the call follows has
+            // none beside what is no number, so where no dtype it could take lets the call stand,
+            // Polars refuses it whatever the number is.
             let refused_for_a_number = match (&verdict, missing.as_slice()) {
                 (Verdict::Allowed(_), [name]) if operand_adapts(entry, name) => resolved
                     .iter()
@@ -1917,7 +1924,7 @@ impl Walker<'_> {
             statement.and_then(|operand| operand.dtype),
             statement.and_then(|operand| operand.loose),
         );
-        // Whether the predicates and the value this link is given give one
+        // Whether the predicates and the value this method is given give one
         // value.
         let given_known = arguments
             .iter()
@@ -1997,9 +2004,9 @@ impl Walker<'_> {
             None => chosen,
         };
         let verdict = allowed::offer(entry, &place, &chosen, self.questions)?;
-        // A call that meets two lists gives a list whose elements have the unit, the zone or the
-        // precision of what it meets, which the class the tables measured does not say: the class
-        // is all that is known of it.
+        // A call that finds the supertype of two lists gives a list whose inner dtype has the unit,
+        // the zone or the precision of that supertype, which the class the tables measured does not
+        // say: the class is all that is known of it.
         let verdict = match verdict {
             Verdict::Allowed(allowance) if is_a_meeting_of_lists(entry.id().as_str()) => {
                 let class_alone = allowance.result().and_then(|result| {
@@ -2037,13 +2044,15 @@ impl Walker<'_> {
             }
             Verdict::Allowed(allowance) => allowance,
         };
-        // Arrays that meet and give an array, or that one is looked up in, or that are joined into a
-        // list or multiplied, are of one width, which is known: Polars refuses a sum of arrays of two
-        // widths or to look one up in the other, and gives a list where it fills one with the other.
-        // What an array is partitioned or sorted by does not meet it.
-        // An array of nothing but nulls that `concat` joins as an operand is a null for each of its
-        // places, whatever its width, which Polars takes beside an array of any width. As the array
-        // the call follows it is the width it is: Polars refuses it beside an array of another.
+        // Arrays that are cast to a supertype and give an array, or that one is looked up in, or
+        // that are joined into a list or multiplied, are of one width, which is known: Polars
+        // refuses a sum of arrays of two widths or to look one up in the other, and gives a list
+        // where it fills one with the other. What an array is partitioned or sorted by is not cast
+        // to a supertype with it.
+        // An array of only nulls that `concat` joins as an operand is a null for each of its
+        // elements, whatever its width, which Polars takes beside an array of any width. As the
+        // array the call follows it is the width it is: Polars refuses it beside an array of
+        // another.
         let joins_nulls = |dtype: Option<Representative>| {
             entry.id().as_str() == "Expr.list.concat"
                 && dtype == Some(Representative::Array(Inner::Null))
@@ -2098,8 +2107,8 @@ impl Walker<'_> {
             }
         }
         // An append that is told not to upcast joins columns of one dtype, which the class, the unit,
-        // the width and the precision the walk follows say apart, and a number typed without a dtype
-        // is none of them.
+        // the width and the precision the walk follows say apart, and a numeric literal without an
+        // explicit dtype is none of them.
         if entry.id().as_str() == "Expr.append"
             && matches!(link.argument("upcast"), Some(Value::Flag(Some(false))))
             && let Cur::Value { dtype, .. } = &cur
@@ -2139,7 +2148,8 @@ impl Walker<'_> {
         *last_end = Some(allowance.can_end().clone());
         // How many values the call gives is what the shape of the call and the counts of what it
         // follows and is given make of it, which the tables, measured with columns, do not say. Where
-        // it is not the shape that was offered, the chain may end where it does by the one it is.
+        // it is not the shape that was offered, the expression may end where it does by the one it
+        // is.
         let receiver = match &cur {
             Cur::Value { shape, count, .. } => (*shape, *count),
             _ => (Shape::Many, Count::NotKnown),
@@ -2344,8 +2354,8 @@ impl Walker<'_> {
                         values.push(statement_class);
                         widths.push(statement.and_then(|operand| operand.width));
                         structs.push(self.fields_of(statement.as_ref()));
-                        // Structs of other fields that are the values of a condition meet as
-                        // Polars casts them, which it refuses or not by what the fields are.
+                        // Structs of other fields that are the values of a condition are cast to
+                        // their supertype, which Polars refuses or not by what the fields are.
                         if structs_of_other_fields(&values, &structs) {
                             known = false;
                             *last_end = Some(Ending::NotKnown(Unknown::StructsOfOtherFieldsMeet));
@@ -2378,8 +2388,8 @@ impl Walker<'_> {
                             // and the values give the shape.
                             (Shape::Many, Count::NotKnown)
                         };
-                        // What the condition gives is not the shape that its last link was offered
-                        // with: a count may not end where the rows do.
+                        // What the condition gives is not the shape that its last method was
+                        // offered with: a count may not end where the rows do.
                         if shape != allowance.shape() {
                             let again = allowed::offer(
                                 entry,
@@ -2392,9 +2402,9 @@ impl Walker<'_> {
                             }
                             standing.verdict = Some(again);
                         }
-                        // Numbers typed without a dtype that have no typed value beside them
-                        // have none to give, and Polars cannot always resolve them where it
-                        // runs, so whether the expression may end here is not known.
+                        // Numeric literals without an explicit dtype that have no typed value
+                        // beside them have none to give, and Polars cannot always resolve them
+                        // at execution, so whether the expression may end here is not known.
                         if dtype.is_none() && values.iter().any(|(_, loose)| loose.is_some()) {
                             *last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
                         }
@@ -2450,7 +2460,7 @@ impl Walker<'_> {
     }
 }
 
-/// Whether a function that starts an expression from expressions gives one value whatever it is
+/// Whether a function that begins an expression from expressions gives one value whatever it is
 /// given: a correlation or a covariance of two columns is one number.
 fn gives_one_value(function: &str) -> bool {
     matches!(function, "polars.corr" | "polars.cov")
@@ -2465,8 +2475,8 @@ fn holds_an_array(dtype: &Dtype) -> bool {
     }
 }
 
-/// Whether the method joins two lists, or meets their elements as sets, and gives a list of what it
-/// meets: `list.concat` and the four set methods of lists.
+/// Whether the method joins two lists, or treats their elements as sets, and gives a list whose
+/// inner dtype is the supertype of theirs: `list.concat` and the four set methods of lists.
 fn is_a_meeting_of_lists(entry: &str) -> bool {
     matches!(
         entry,
@@ -2478,7 +2488,7 @@ fn is_a_meeting_of_lists(entry: &str) -> bool {
     )
 }
 
-/// Whether a function that starts an expression from two expressions meets them in a count: they
+/// Whether a function that begins an expression from two expressions meets them in a count: they
 /// are as many values as one another, or one of them is one value.
 fn meets_in_count(function: &str) -> bool {
     matches!(
@@ -2503,7 +2513,7 @@ fn ranks_every_row(function: &str) -> bool {
 }
 
 /// Whether a function gives the one dtype whatever it is given, which its table line says: the
-/// positions of rows, a text, and the number of business days between two dates.
+/// positions of rows, a string, and the number of business days between two dates.
 fn gives_one_dtype(function: &str) -> bool {
     matches!(
         function,
@@ -2512,16 +2522,16 @@ fn gives_one_dtype(function: &str) -> bool {
 }
 
 /// Whether two of the values a call gathers are known to be of other dtypes than one another, by what
-/// the class does not say: a unit, a precision, or a number typed without a dtype beside what is not
-/// one of the same kind, which no dtype is.
+/// the class does not say: a unit, a precision, or a numeric literal without an explicit dtype
+/// beside what is not one of the same type, which no dtype is.
 fn gathers_other_dtypes(arguments: &[(String, Operand)]) -> bool {
     let known: Vec<&Operand> = arguments
         .iter()
         .map(|(_, operand)| operand)
         .filter(|operand| operand.known)
         .collect();
-    // A number typed in without a dtype is of no dtype that another value has, and is of the dtype
-    // of another such number only where it is of the same kind.
+    // A numeric literal without an explicit dtype is of no dtype that another value has, and is of
+    // the dtype of another such number only where it is of the same type.
     known.iter().enumerate().any(|(at, first)| {
         first.open
             && known.iter().enumerate().any(|(other, second)| {
@@ -2539,9 +2549,9 @@ fn gathers_other_dtypes(arguments: &[(String, Operand)]) -> bool {
 
 /// Whether `other` is known to be of another dtype than the value that is followed, which is of the
 /// class `dtype` and counted in `unit`, of `width`, of the precision and the scale `decimal`: the
-/// classes differ, a part of the dtype that both have differs, or `other` is a number typed without
-/// a dtype, which no dtype is. The zones of two moments are not asked: `moments-share-a-zone`
-/// refuses two that differ before this is.
+/// classes differ, a part of the dtype that both have differs, or `other` is a numeric literal
+/// without an explicit dtype, which no dtype is. The zones of two `Datetime` values are not asked:
+/// `moments-share-a-zone` refuses two that differ before this is.
 fn is_of_another_dtype(
     dtype: Option<Representative>,
     (unit, width, decimal): (Option<TimeUnit>, Option<usize>, Option<(usize, usize)>),
@@ -2590,19 +2600,19 @@ fn refused_by_a_rule(verdict: &Verdict) -> bool {
     )
 }
 
-/// What gives no expression: a start that picks no column, an unnest of a struct of no field, a call
-/// given one of them as an argument, and what follows any of these. Polars makes a call again for each
-/// column an input expands into, so an input of no column makes none of it, where no other input
-/// expands to several columns. Where Polars takes the columns of all a call's inputs as its inputs it
-/// leaves such an input out instead, and the walk does so for the arguments of the functions that
-/// flatten their inputs, where an argument, or the receiver of `list.concat`, gives an expression, and
-/// for the predicates and the constraints of a condition or a filter where they are more than one,
-/// which Python joins with `all_horizontal`. One predicate alone, with no constraint, is the condition
-/// itself, and one that gives no expression makes the call give none. A function that starts an
-/// expression, flattens its inputs and is given only inputs that give none gives none for the walk
-/// too, where Polars answers function by function. Polars flattens the keys of a window's order where
-/// they are more than one, and the receiver of `list.concat`, as well, and there the walk still gives
-/// none (#419).
+/// What gives no expression: a function that picks no column, an unnest of a struct of no field, a
+/// call given one of them as an argument, and what follows any of these. Polars makes a call again
+/// for each column an input expands into, so an input of no column makes none of it, where no other
+/// input expands to several columns. Where Polars takes the columns of all a call's inputs as its
+/// inputs it leaves such an input out instead, and the walk does so for the arguments of the
+/// functions that flatten their inputs, where an argument, or the receiver of `list.concat`, gives
+/// an expression, and for the predicates and the constraints of a condition or a filter where they
+/// are more than one, which Python joins with `all_horizontal`. One predicate alone, with no
+/// constraint, is the condition itself, and one that gives no expression makes the call give none.
+/// A function that begins an expression, flattens its inputs and is given only inputs that give
+/// none gives none for the walk too, where Polars answers function by function. Polars flattens the
+/// keys of a window's order where they are more than one, and the receiver of `list.concat`, as
+/// well, and there the walk still gives none (#419).
 fn gives_none_given(call: &Call, operands: &[(String, Operand)], is_link: bool) -> bool {
     let joined = |name: &str| matches!(name, "predicates" | "constraints");
     let none_beside_the_joined = operands

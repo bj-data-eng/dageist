@@ -47,8 +47,8 @@ impl Walker<'_> {
         }
         // The holidays are a list of dates, whatever the call follows, which Polars finds when it
         // works out the schema: the tables say it of the dtypes the receiver and the holidays are,
-        // and nothing of a receiver that is a number typed without a dtype. A week mask Python
-        // refuses is refused first, before it asks Polars.
+        // and not of a receiver that is a numeric literal without an explicit dtype. A week
+        // mask Python refuses is refused first, before it asks Polars.
         if week_mask_refused(link, entry).is_none()
             && let Some(said) = self.holidays_refused(entry, arguments)
         {
@@ -57,8 +57,9 @@ impl Walker<'_> {
                 &said,
             )));
         }
-        // A number typed without a dtype is no list of places, no array to multiply by and no value
-        // of a supertype with an array, which Polars finds when it works out the schema.
+        // A numeric literal without an explicit dtype is no list of indices, no array to multiply
+        // by and no value of a supertype with an array, which Polars finds when it works out the
+        // schema.
         if let Some(said) =
             self.flat_number_refused(entry, cur, follows_an_untyped_number, arguments)
         {
@@ -69,15 +70,16 @@ impl Walker<'_> {
         if widened && entry.id().as_str() == "Expr.over" {
             return Ok(Some(rule_refusal(Rule::WindowInputIsNotWidened)));
         }
-        // Polars cannot extract the length that cuts a value from a number below nothing, whatever
+        // Polars cannot extract the length that slices a value from a negative number, whatever
         // the value and its dtype are, so it is said first.
         if let Some(said) = cut_below_nothing(link, self.questions)?
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
             return Ok(Some(refusal));
         }
-        // The number of values `extend_constant` adds is read as an unsigned whole number, which
-        // Polars refuses a number typed in that is none for, and panics on where it streams.
+        // The number of values `extend_constant` adds is read as an unsigned integer, which
+        // Polars refuses a numeric literal that is no such integer for, and panics on where it
+        // streams.
         if let Some(said) = extension_count_unreadable(link, self.questions)?
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
@@ -138,11 +140,12 @@ impl Walker<'_> {
         {
             return Ok(Some(refusal));
         }
-        // A value that `is_in` looks up in a list gathered from numbers typed without a dtype, which
-        // is made of literals alone or reads a whole number other than an `Int32`: Polars makes the
-        // set to look in as a series of the open dtype, and panics where the value is made of
-        // literals, and where it is the other, which is the dtype the open numbers fall back to, as
-        // a group by or a window evaluates it, in the engine that runs it in memory.
+        // A value that `is_in` looks up in a list gathered from numeric literals without an
+        // explicit dtype, which is made of literals alone or reads an integer other than an
+        // `Int32`: Polars makes the set to look in as a series of the open dtype, and panics where
+        // the value is made of literals, and where it is the other, which is the dtype the open
+        // numbers fall back to, as a group by or a window evaluates it, in the engine that runs it
+        // in memory.
         if ((matches!(*cur, Cur::Value { .. }) && receiver_is_literal)
             || reads_another_whole_number(cur))
             && link.entry_id() == "Expr.is_in"
@@ -153,14 +156,14 @@ impl Walker<'_> {
             return Ok(Some(rule_refusal(Rule::LookupListIsTyped)));
         }
         // The least or the greatest value of a number that Polars keeps open: the open dtype has no
-        // bound to say, and Polars refuses it when it plans the step.
+        // bound to say, and Polars refuses it at schema resolution.
         if follows_an_untyped_number
             && matches!(link.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
         {
             return Ok(Some(rule_refusal(Rule::BoundNeedsADtype)));
         }
-        // A number that Polars keeps open, reinterpreted: Polars refuses it for a `dtype` when it
-        // plans the step, and for `signed` where the rows evaluate it, as the dtype it plans is the
+        // A number that Polars keeps open, reinterpreted: Polars refuses it for a `dtype` at schema
+        // resolution, and for `signed` at execution, as the dtype it resolves is the
         // one the number falls back to and the rows are made of the open one. The tables read such
         // a number as the dtype it falls back to and would say it is allowed.
         if follows_an_untyped_number && link.entry_id() == "Expr.reinterpret" {
@@ -179,11 +182,12 @@ impl Walker<'_> {
         {
             return Ok(Some(rule_refusal(Rule::OpenNumberIsNotFloorDividedByANull)));
         }
-        // A date, a moment, a length of time or a time of day shifted with a fill that is a number
-        // typed without a dtype: Polars plans the shift as the dtype of what it shifts and builds the
-        // fill as another, and panics in some places, in its streaming engine, where it reads the
-        // values it built. The walk requires the fill to have a dtype wherever the shift stands, so
-        // that it need not follow the values to the place that reads them.
+        // A date, a `Datetime`, a `Duration` or a `Time` shifted with a fill that is a numeric
+        // literal without an explicit dtype: Polars resolves the shift as the dtype of what it
+        // shifts and builds the fill as another, and panics in some contexts, in its streaming
+        // engine, where it reads the values it built. The walk requires the fill to have a dtype
+        // wherever the shift stands, so that it need not follow the values to the context that
+        // reads them.
         if matches!(
             cur,
             Cur::Value {
@@ -214,13 +218,13 @@ impl Walker<'_> {
             ));
         }
         // A shift filled with a value that has no dtype in common with what it shifts: a list, an array,
-        // a struct, a binary, a categorical or an enum filled with a number written without a dtype, a
-        // binary, a categorical or an enum filled with a value of another dtype than a text, the dtype
-        // Null and its own, or a value of one of those dtypes filling another. Polars' development
-        // branch refuses such a pair when it plans the shift, all but a struct filled with a number
-        // written without a dtype, an upcast it marks to raise an error in 3.0; Polars 2.2.0 does not
-        // refuse them when it plans them, and refuses some, panics on some and gives a column for
-        // others when it runs them.
+        // a struct, a binary, a categorical or an enum filled with a numeric literal without an
+        // explicit dtype, a binary, a categorical or an enum filled with a value of another dtype
+        // than a string, the dtype Null and its own, or a value of one of those dtypes filling
+        // another. Polars' development branch refuses such a pair at the schema resolution of the
+        // shift, all but a struct filled with a numeric literal without an explicit dtype, an
+        // upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse them at schema
+        // resolution, and refuses some, panics on some and gives a column for others at execution.
         if link.entry_id() == "Expr.shift"
             && let Some((_, fill)) = arguments.iter().find(|(name, _)| name == "fill_value")
             && let Some(shifted) = receiver_opaque.map(Shifted::Opaque).or(match cur {
@@ -244,7 +248,7 @@ impl Walker<'_> {
         }
         // A literal clipped by a struct: Polars reads the struct as the bound of the number it clips
         // through a kernel that borrows the number's series from it, and panics, where it refuses
-        // the clip of a text, a flag or a null as no dtype it takes.
+        // the clip of a string, a Boolean or a null as no dtype it takes.
         if matches!(*cur, Cur::Value { .. })
             && receiver_is_literal
             && link.entry_id() == "Expr.clip"
@@ -259,9 +263,10 @@ impl Walker<'_> {
                 &format!("`{name}`"),
             )));
         }
-        // A struct filled with a number typed without a dtype, as a key of a group by: Polars fills
-        // it with a struct of the number, and its streaming engine panics where the filled struct
-        // is a key of the groups, or refuses the cast of the number to a text field of the struct.
+        // A struct filled with a numeric literal without an explicit dtype, as a key of a group by:
+        // Polars fills it with a struct of the number, and its streaming engine panics where the
+        // filled struct is a key of the groups, or refuses the cast of the number to a string field
+        // of the struct.
         if matches!(
             cur,
             Cur::Value {

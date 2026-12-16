@@ -1,5 +1,5 @@
-//! The zones and units of moments and lengths of time that a chain holds, and what the
-//! functions that make them give.
+//! The zones and units of `Datetime` values and `Duration` values that an expression holds, and
+//! what the functions that make them give.
 
 use super::literals::{is_a_number_of_a_dtype, is_a_text_of_a_number};
 use super::{Cur, Operand, Standing, Walker, Zone};
@@ -11,16 +11,17 @@ use dageist_engine_contract::{
 };
 use std::borrow::Cow;
 
-/// What a function that meets its expressions gives: the class they meet in, and the unit, the zone
-/// and the width that class has where the expressions that are of it agree on one, which the pairs
-/// of the dtype table do not say, as they hold one example of a class.
+/// What a function that finds the supertype of its expressions gives: the class of their supertype,
+/// and the unit, the zone and the width that class has where the expressions that are of it agree
+/// on one, which the pairs of the dtype table do not say, as they hold one example of a class.
 pub(super) struct Met {
-    /// The class they meet in.
+    /// The class of their supertype.
     pub(super) class: Representative,
-    /// The unit of a moment or a length of time: the coarsest of the expressions that are of the
-    /// class, as Polars meets them, where all of them have one that is known.
+    /// The unit of a `Datetime` or a `Duration`: the coarsest of the expressions that are of the
+    /// class, as Polars finds their supertype, where all of them have one that is known.
     pub(super) unit: Option<TimeUnit>,
-    /// The zone of a moment, where it is naive or the moments among them are in one zone.
+    /// The zone of a `Datetime`, where it is naive or the `Datetime` values among them are in one
+    /// zone.
     pub(super) zone: Option<Zone>,
     /// The width of an array, where the arrays among them share one.
     pub(super) width: Option<usize>,
@@ -48,19 +49,19 @@ fn coarsest(units: impl Iterator<Item = Option<TimeUnit>>) -> Option<TimeUnit> {
     found
 }
 
-/// How a function that gathers expressions wraps what it meets.
+/// How a function that gathers expressions wraps their supertype.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Wrapped {
-    /// It gives what it meets.
+    /// It gives their supertype.
     Not,
-    /// It gives a list of what it meets.
+    /// It gives a list whose inner dtype is their supertype.
     InAList,
-    /// It gives an array of what it meets.
+    /// It gives an array whose inner dtype is their supertype.
     InAnArray,
 }
 
 impl Met {
-    /// What `arguments` meet in, where the table says it as `result`.
+    /// The supertype of `arguments`, where the table says it as `result`.
     pub(super) fn of(
         function: &str,
         result: Option<&ResultDtype>,
@@ -76,9 +77,10 @@ impl Met {
             basis,
             Representative::Datetime | Representative::DatetimeZoned | Representative::Duration
         );
-        // What is gathered into a list or an array is met by the dtypes of its values, which the
-        // walk follows where every one of them is the element: a value that is itself a list or
-        // an array has a unit, a zone and a precision it does not carry.
+        // The inner dtype of what is gathered into a list or an array is the supertype of the
+        // dtypes of its values, which the walk follows where every one of them is the inner dtype:
+        // a value that is itself a list or an array has a unit, a zone and a precision it does not
+        // carry.
         let followed = wrapped == Wrapped::Not
             || arguments
                 .iter()
@@ -108,8 +110,9 @@ impl Met {
         })
     }
 
-    /// How `function` wraps what it meets, and the class that its unit, zone and precision are
-    /// read of: the element of a list or an array that is gathered, and the class itself otherwise.
+    /// How `function` wraps the supertype of its expressions, and the class that its unit, zone and
+    /// precision are read of: the inner dtype of a list or an array that is gathered, and the class
+    /// itself otherwise.
     fn wrapping(function: &str, class: Representative) -> (Wrapped, Representative) {
         match (function, class) {
             ("polars.concat_list", Representative::List(inner)) => {
@@ -237,8 +240,8 @@ impl Met {
         }
     }
 
-    /// The decimal of the elements of a list or an array of decimals, which Polars gathers of
-    /// the decimal they all are, or, of a list, meets as it meets decimals.
+    /// The decimal of the inner dtype of a list or an array of decimals, which Polars gathers of
+    /// the decimal they all are, or, of a list, finds as it finds the supertype of decimals.
     fn decimal_of_a_list(function: &str, arguments: &[(String, Operand)]) -> Option<Dtype> {
         if function == "polars.concat_list" {
             return Self::decimal("polars.coalesce", arguments);
@@ -288,7 +291,7 @@ fn time_unit_word(call: &Call, parameter: &str) -> Option<String> {
     }
 }
 
-/// The dtype a function that makes a date, a time, a moment or a length of time gives, where its
+/// The dtype a function that makes a date, a time, a `Datetime` or a `Duration` gives, where its
 /// arguments decide it: the unit and the zone it is given, which Python reads as it builds it,
 /// and the unit a count since 1970 is read in. A zone is read under `policy`.
 pub(super) fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
@@ -298,7 +301,7 @@ pub(super) fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> 
     let unit = |word: &str| TimeUnit::from_ascii(word).unwrap_or(TimeUnit::Microseconds);
     match start.entry_id() {
         "polars.date" => Some(Dtype::Date),
-        // The count of the table's rows is a count of one dtype, and so is the place of each row.
+        // The count of the table's rows is a count of one dtype, and so is the index of each row.
         "polars.len" | "polars.row_index" => Some(Dtype::UInt32),
         // The one or the zero is made the dtype given, `Float64` where there is none.
         "polars.ones" | "polars.zeros" => Some(match start.argument("dtype") {
@@ -325,8 +328,9 @@ pub(super) fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> 
         }),
         "polars.date_range" => Some(Dtype::Date),
         "polars.time_range" => Some(Dtype::Time),
-        // The unit and the zone of moments that a range makes are those of its bounds unless it
-        // is told: they are known here where the call tells them, and by the bounds otherwise.
+        // The unit and the zone of `Datetime` values that a range makes are those of its bounds
+        // unless it is told: they are known here where the call tells them, and by the bounds
+        // otherwise.
         "polars.datetime_range" => {
             let interval = match start.argument("interval") {
                 Some(Value::Duration(text)) => text.as_str(),
@@ -352,7 +356,7 @@ pub(super) fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> 
     }
 }
 
-/// The parts a moment is made of, which `polars.datetime` folds into a literal where all are.
+/// The parts a `Datetime` is made of, which `polars.datetime` folds into a literal where all are.
 pub(super) const PARTS_OF_A_MOMENT: [&str; 7] = [
     "year",
     "month",
@@ -363,7 +367,7 @@ pub(super) const PARTS_OF_A_MOMENT: [&str; 7] = [
     "microsecond",
 ];
 
-/// The parts a length of time is made of, which `polars.duration` folds into a literal where all
+/// The parts a `Duration` is made of, which `polars.duration` folds into a literal where all
 /// are.
 pub(super) const PARTS_OF_A_LENGTH: [&str; 8] = [
     "weeks",
@@ -399,10 +403,10 @@ pub(super) fn all_parts_fold(
     Ok(true)
 }
 
-/// Whether Polars folds the call into a literal, which it names by an alias: a moment, with no
-/// zone, or a length of time whose every part is a number typed in, given or left to the number 0.
-/// The values may stop it, which the document does not decide: a month of 13 is no moment, and
-/// Polars then keeps the call and refuses it when the rows run.
+/// Whether Polars folds the call into a literal, which it names by an alias: a `Datetime`, with no
+/// zone, or a `Duration` whose every part is a numeric literal, given or left to the number 0.
+/// The values may stop it, which the document does not decide: a month of 13 is no `Datetime`, and
+/// Polars then keeps the call and refuses it at execution.
 pub(super) fn is_folded_into_a_literal(
     start: &Call,
     questions: QuestionContext<'_>,
@@ -428,7 +432,8 @@ pub(super) fn is_folded_into_a_literal(
 }
 
 /// Why the two bounds of a linear space are of dtypes that have none in common, where both are known:
-/// numbers meet in a float, and moments, times of day and lengths of time only in their own dtype.
+/// the supertype of two numbers is a float, and a `Datetime`, a `Time` or a `Duration` has one only
+/// with its own dtype.
 pub(super) fn incompatible_bounds(start: &Call, arguments: &[(String, Operand)]) -> Option<String> {
     use Representative as R;
     if start.entry_id() != "polars.linear_space" {
@@ -440,7 +445,8 @@ pub(super) fn incompatible_bounds(start: &Call, arguments: &[(String, Operand)])
             .find(|(given, _)| given == name)
             .and_then(|(_, operand)| operand.dtype)
     };
-    // A number typed without a dtype takes the dtype of the number beside it, and is no other.
+    // A numeric literal without an explicit dtype takes the dtype of the number beside it, and is
+    // no other.
     let loose = |name: &str| {
         arguments
             .iter()
@@ -481,9 +487,9 @@ pub(super) fn incompatible_bounds(start: &Call, arguments: &[(String, Operand)])
 }
 
 /// The class of what a range or a repeat gives where it is the arguments that decide it: the dtype
-/// a repeat is given or the dtype of its value, the number or the moment a linear space is made of,
-/// and the moments of a range of moments, in the zone they are given, read under `policy`, or that
-/// their bounds have.
+/// a repeat is given or the dtype of its value, the number or the `Datetime` a linear space is made
+/// of, and the `Datetime` values of a range of `Datetime` values, in the zone they are given, read
+/// under `policy`, or that their bounds have.
 pub(super) fn range_class(
     start: &Call,
     arguments: &[(String, Operand)],
@@ -496,7 +502,7 @@ pub(super) fn range_class(
             .find(|(given, _)| given == name)
             .and_then(|(_, operand)| operand.dtype)
     };
-    // A number typed without a dtype takes the one it is met with.
+    // A numeric literal without an explicit dtype takes the dtype of the expression beside it.
     let is_a_number = |name: &str| {
         arguments.iter().any(|(given, operand)| {
             given == name
@@ -559,7 +565,7 @@ pub(super) fn range_class(
     }
 }
 
-/// The unit a moment or a length of time of the dtype is counted in.
+/// The unit a `Datetime` or a `Duration` of the dtype is counted in.
 const fn unit_of(dtype: &Dtype) -> Option<TimeUnit> {
     match dtype {
         Dtype::Datetime(unit, _) | Dtype::Duration(unit) => Some(*unit),
@@ -567,9 +573,9 @@ const fn unit_of(dtype: &Dtype) -> Option<TimeUnit> {
     }
 }
 
-/// The unit the chain is counted in after `link`, which follows a value counted in `before`: what a
-/// method that is given a unit says it gives, and the unit it follows for
-/// the others, where they give a moment or a length of time.
+/// The unit the expression is counted in after `link`, which follows a value counted in `before`:
+/// what a method that is given a unit says it gives, and the unit it follows for the others, where
+/// they give a `Datetime` or a `Duration`.
 pub(super) fn unit_after(
     entry: &Entry,
     before: Option<TimeUnit>,
@@ -582,7 +588,8 @@ pub(super) fn unit_after(
     ) {
         return None;
     }
-    // A call that is given a unit, or that reads text as a moment, counts it in a unit of its own.
+    // A call that is given a unit, or that parses a string as a `Datetime`, counts it in a unit of
+    // its own.
     if reads_text_as_a_time(entry.id().as_str())
         || entry
             .parameters()
@@ -595,9 +602,9 @@ pub(super) fn unit_after(
 }
 
 impl Walker<'_> {
-    /// The names of the zones of two of the moments that a function meets in a supertype are in, where
-    /// both are known and they differ: Polars finds no dtype that the moments of two zones have in
-    /// common.
+    /// The names of the zones of two of the `Datetime` values that a function casts to their
+    /// supertype, where both are known and they differ: Polars finds no supertype of the `Datetime`
+    /// values of two zones.
     pub(super) fn meeting_clash(
         &self,
         arguments: &[(String, Operand)],
@@ -614,8 +621,8 @@ impl Walker<'_> {
         Some((self.zones[first].clone(), self.zones[*other].clone()))
     }
 
-    /// The names of the two zones of the bounds `start` and `end` of a range, where both are moments,
-    /// their zones are known and they differ.
+    /// The names of the two zones of the bounds `start` and `end` of a range, where both are
+    /// `Datetime` values, their zones are known and they differ.
     pub(super) fn bounds_clash(&self, arguments: &[(String, Operand)]) -> Option<(String, String)> {
         const NONE: &str = "no time zone";
         let zone_of = |name: &str| {
@@ -635,7 +642,7 @@ impl Walker<'_> {
         }
     }
 
-    /// The zone of the moment a start gives, where its arguments decide it.
+    /// The zone of the `Datetime` a first call gives, where its arguments decide it.
     pub(super) fn start_zone(&mut self, start: &Call) -> Option<Zone> {
         let zone = match self.start_dtype(start)? {
             Cow::Owned(Dtype::Datetime(_, zone)) => zone,
@@ -648,9 +655,9 @@ impl Walker<'_> {
         })
     }
 
-    /// The names of the two zones of a moment a method follows and an operand it is given as one the
-    /// moment is compared with, subtracted by, filled with or bound by, where both are known and
-    /// they differ.
+    /// The names of the two zones of a `Datetime` a method follows and an operand it is given as
+    /// one the `Datetime` is compared with, subtracted by, filled with or bound by, where both are
+    /// known and they differ.
     pub(super) fn zone_clash(
         &self,
         entry: &Entry,
@@ -671,10 +678,10 @@ impl Walker<'_> {
         };
         entry.parameters().iter().find_map(|parameter| {
             let own = zone_of(parameter.name())?;
-            // An operand is met with the value it follows, as a comparison, a difference, a fill and
-            // the bounds of an interval are; a parameter that shares a dtype with another is met with
-            // that one, as the default of a replacement is with its new values, and the value it
-            // follows is no matter.
+            // An operand is cast to a supertype with the value it follows, as a comparison, a
+            // difference, a fill and the bounds of an interval are; a parameter that shares a dtype
+            // with another is cast to a supertype with that one, as the default of a replacement is
+            // with its new values, and the value it follows is no matter.
             if matches!(parameter.role(), Role::Operand | Role::Filler)
                 && let Some(clash) = differ(receiver, Some(own))
             {
@@ -685,10 +692,10 @@ impl Walker<'_> {
         })
     }
 
-    /// The names of two zones of the values a condition has when this link gives it a value after
-    /// the first, where both are known and they differ: Polars finds no dtype that the moments of
-    /// two zones have in common, and meets the values where it works out the schema, so a `then` of
-    /// a chain is refused as an `otherwise` is, and a condition that has none is refused too.
+    /// The names of two zones of the values a condition has when this method gives it a value after
+    /// the first, where both are known and they differ: Polars finds no supertype of `Datetime`
+    /// values of two zones, and looks for one at schema resolution, so a `then` of an expression
+    /// is refused as an `otherwise` is, and a condition that has none is refused too.
     pub(super) fn condition_zone_clash(
         &self,
         entry: &Entry,
@@ -735,9 +742,9 @@ impl Walker<'_> {
         Zone::Named(at)
     }
 
-    /// The zone of the chain after `link`, which follows a moment in `before`: the zone a method that
-    /// is given one gives, as the call says it, and the zone it follows for the others, where they
-    /// give a moment.
+    /// The zone of the expression after `link`, which follows a `Datetime` in `before`: the zone a
+    /// method that is given one gives, as the call says it, and the zone it follows for the others,
+    /// where they give a `Datetime`.
     pub(super) fn zone_after(
         &mut self,
         entry: &Entry,
@@ -766,8 +773,8 @@ impl Walker<'_> {
         }
     }
 
-    /// The unit the moment or the length of time a start gives is counted in, where its arguments
-    /// decide it.
+    /// The unit the `Datetime` or the `Duration` a first call gives is counted in, where its
+    /// arguments decide it.
     pub(super) fn start_unit(&self, start: &Call) -> Option<TimeUnit> {
         unit_of(self.start_dtype(start)?.as_ref())
     }

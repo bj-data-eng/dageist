@@ -1,4 +1,5 @@
-//! Literals and the numbers typed without a dtype, which adapt to what they meet.
+//! Literals and the numeric literals without an explicit dtype, which take the dtype of the
+//! expression beside them.
 
 use super::{Cur, Operand, Standing};
 use crate::allowed;
@@ -11,8 +12,8 @@ use dageist_catalog::{Applies, Entry, Kind, Role};
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::{Call, DocumentDtype, Dtype, EngineError, Scalar, Value};
 
-/// Whether the literal is a text of a number given no dtype, which Polars reads as the number it
-/// is where a part of a moment is given one.
+/// Whether the literal is a string of a number given no dtype, which Polars reads as the number it
+/// is where a part of a `Datetime` is given one.
 pub(super) fn is_a_text_of_a_number(call: &Call) -> bool {
     call.argument("dtype").is_none()
         && matches!(call.argument("value"), Some(Value::String(text))
@@ -20,8 +21,8 @@ pub(super) fn is_a_text_of_a_number(call: &Call) -> bool {
 }
 
 /// Whether the literal is a number given a dtype of numbers, as the step engine makes it: the value
-/// cast strictly to the dtype, so a float or a text of a number given a dtype of whole numbers is
-/// the whole number it casts to, which Polars folds as it does a number typed in.
+/// cast strictly to the dtype, so a float or a string of a number given a dtype of integers is
+/// the integer it casts to, which Polars folds as it does a numeric literal.
 pub(super) fn is_a_number_of_a_dtype(
     call: &Call,
     questions: QuestionContext<'_>,
@@ -67,9 +68,9 @@ pub(super) fn cast_literal(
     }
 }
 
-/// Whether the chain has a value that a part widened after `link`: the link met a receiver of one
-/// value with each of the many values a part gives, where the part is not met so in a window, or the
-/// value was widened before and is still many.
+/// Whether the expression has a value that a part widened after `link`: the method met a receiver
+/// of one value with each of the many values a part gives, where the part is not met so in a
+/// window, or the value was widened before and is still many.
 pub(super) fn widens(
     entry: &Entry,
     arguments: &[(String, Operand)],
@@ -94,7 +95,7 @@ pub(super) fn widens(
     widens_here || (before && many)
 }
 
-/// The dtype of a list typed in, `polars.lit` of a list, or the rule that refuses it with Python's
+/// The dtype of a list literal, `polars.lit` of a list, or the rule that refuses it with Python's
 /// words, where `call` is one: the dtype it is given, or the one its elements type it with.
 pub(super) fn typed_list_of(
     call: &Call,
@@ -124,7 +125,7 @@ pub(super) fn typed_list_of(
 }
 
 /// The class a literal has, when its dtype is known without another operand:
-/// one it was given, or text, a flag, or a null, which have one.
+/// one it was given, or a string, a Boolean, or a null, which have one.
 pub(super) fn literal_class(
     call: &Call,
     questions: QuestionContext<'_>,
@@ -139,14 +140,14 @@ pub(super) fn literal_class(
         Some(Value::String(_)) => Some(Representative::String),
         Some(Value::Flag(Some(_))) => Some(Representative::Boolean),
         Some(Value::Flag(None)) => Some(Representative::Null),
-        // A number typed without a dtype has the one Polars gives it by itself.
+        // A numeric literal without an explicit dtype has the one Polars gives it by itself.
         Some(Value::Integer(number)) => Literal::Integer(*number).class(questions)?,
         Some(Value::Float(number)) => Literal::Float(*number).class(questions)?,
         _ => None,
     })
 }
 
-/// What `call` is when it is a number typed without a dtype.
+/// What `call` is when it is a numeric literal without an explicit dtype.
 pub(super) fn loose_number(call: &Call) -> Option<Loose> {
     if call.entry_id() != "polars.lit" || call.argument("dtype").is_some() {
         return None;
@@ -159,15 +160,15 @@ pub(super) fn loose_number(call: &Call) -> Option<Loose> {
 }
 
 /// Whether the value after `link` is a number that Polars keeps open, given whether the value it
-/// follows was, the class that value has, what the link was given and what the tables said of it.
+/// follows was, the class that value has, what the method was given and what the tables said of it.
 ///
 /// A call keeps the number open where the tables give back the dtype it follows: Polars keeps the
-/// open number through a call as it keeps its dtype, and a call that turns a whole number into a
-/// number with a fraction settles it, as one that turns it into text does. An operand the number
-/// adapts to settles it where that is typed, and leaves it open where it is open too. The last
-/// value of a condition is open where every value of the condition is. A field read from a struct
-/// that holds an open number is open, which the call's own words say where it stands in a key; what
-/// else follows such a struct, as the text it is encoded as does, is not.
+/// open number through a call as it keeps its dtype, and a call that turns an integer into a
+/// float settles it, as one that turns it into a string does. An operand the
+/// number adapts to settles it where that is typed, and leaves it open where it is open too. The
+/// last value of a condition is open where every value of the condition is. A field read from a
+/// struct that holds an open number is open, which the call's own words say where it stands in a
+/// key; what else follows such a struct, as the string it is encoded as does, is not.
 pub(super) fn open_after(
     entry: &'static Entry,
     arguments: &[(String, Operand)],
@@ -205,8 +206,8 @@ pub(super) fn open_after(
     // keeps the number open.
     let keeps_the_dtype =
         keeps_the_class(result, receiver) && gives_back_every_number(entry, questions)?;
-    // A logarithm gives a float for a whole number, which settles it, and gives back the float a
-    // number with a fraction is, which Polars keeps open, whatever its base is: the tables say it
+    // A logarithm gives a float for an integer, which settles it, and gives back the float a
+    // float literal is, which Polars keeps open, whatever its base is: the tables say it
     // for every number, so they cannot say it for this one.
     let keeps_a_fraction_open = matches!(entry.id().as_str(), "Expr.log" | "Expr.log10")
         && matches!(
@@ -219,16 +220,16 @@ pub(super) fn open_after(
     Ok((keeps_the_dtype || keeps_a_fraction_open) && !settled_by_a_typed_operand)
 }
 
-/// What a chain is to a lookup in a set that is made of it, as its links go on.
+/// What an expression is to a lookup in a set that is made of it, as its methods go on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ForLookup {
     /// A typed value, or one that Polars settles: a set made of it is typed.
     Typed,
     /// A number that Polars keeps open, through the calls that keep it open and through a call that
-    /// meets numbers that are open too, which [`open_after`] does not follow, for it gives such a
-    /// call no dtype. A cumulative sum settles it, for it is made on the dtype the number falls
-    /// back to, so that this is not [`open_after`]'s answer; so does `fill_null`, which gives the
-    /// supertype of the number and what it fills with.
+    /// finds the supertype of numbers that are open too, which [`open_after`] does not follow, for
+    /// it gives such a call no dtype. A cumulative sum settles it, for it is made on the dtype the
+    /// number falls back to, so that this is not [`open_after`]'s answer; so does `fill_null`,
+    /// which gives the supertype of the number and what it fills with.
     Open,
     /// The values of such numbers gathered into a list, kept through the calls that give a list
     /// back: `is_in` looks a value up in it as a set of the open dtype, which Polars cannot make.
@@ -248,11 +249,11 @@ pub(super) fn keeps_the_class(
     }
 }
 
-/// Whether the tables say that `entry`, given nothing, gives back the dtype of each number a number
-/// typed without a dtype may fall back to that it allows, and allows one: a call that does keeps the
-/// open number open, as the absolute value and the largest do, and one that gives a number with a
-/// fraction for a whole number, or for any, as a square root and the mean do, settles it to the dtype
-/// it gives.
+/// Whether the tables say that `entry`, given no argument, gives back the dtype of each number a
+/// numeric literal without an explicit dtype may fall back to that it allows, and allows one: a
+/// call that does keeps the open number open, as the absolute value and the largest do, and one
+/// that gives a float for an integer, or for any, as a square root and the mean do, settles it to
+/// the dtype it gives.
 fn gives_back_every_number(
     entry: &'static Entry,
     questions: QuestionContext<'_>,
@@ -282,8 +283,8 @@ fn gives_back_every_number(
     Ok(allowed_for_one)
 }
 
-/// Whether a method takes an operand besides what it follows, which a number
-/// typed without a dtype adapts to or keeps its dtype beside: arithmetic,
+/// Whether a method takes an operand besides what it follows, which a numeric
+/// literal without an explicit dtype adapts to or keeps its dtype beside: arithmetic,
 /// comparisons, a fill value, an exponent.
 pub(super) fn takes_an_operand(entry: &Entry) -> bool {
     entry.applies() == Applies::Expression
@@ -292,9 +293,9 @@ pub(super) fn takes_an_operand(entry: &Entry) -> bool {
         })
 }
 
-/// Whether the argument `name` of `entry` meets the value the method follows, as an operand, a value
-/// that fills it or the collection it is looked up in does, and not as a key that groups or orders
-/// it.
+/// Whether the argument `name` of `entry` is cast to a supertype with the value the method follows,
+/// as an operand, a value that fills it or the collection it is looked up in is, and not as a key
+/// that groups or orders it.
 pub(super) fn meets_the_receiver(entry: &Entry, name: &str) -> bool {
     entry.id().as_str() == "Expr.is_in"
         || entry

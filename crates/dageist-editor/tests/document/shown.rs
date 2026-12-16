@@ -1,4 +1,4 @@
-//! How a typed number or text is shown to the editor. Every expected text is
+//! How a numeric or string literal is shown to the editor. Every expected string is
 //! worked out by hand from how Python writes its values, not read from what the
 //! engine gives.
 
@@ -23,16 +23,16 @@ fn a_number_is_shown_as_python_writes_it() {
     ] {
         assert_eq!(Literal::Float(number).shown(), words, "{number:e}");
     }
-    // A whole number is its digits.
+    // An integer is its digits.
     for number in [0, 7, -3, i64::MAX, i64::MIN] {
         assert_eq!(Literal::Integer(number).shown(), number.to_string());
     }
 }
 
 #[test]
-fn text_is_shown_as_it_is_with_nothing_quoted_or_escaped() {
-    // The editor draws the quotation marks of a block that holds text, so nothing is added or
-    // escaped, and the white space it was typed with stays.
+fn a_string_is_shown_as_it_is_with_no_character_quoted_or_escaped() {
+    // The editor draws the quotation marks of a block that holds a string, so no character is added
+    // or escaped, and the white space it was typed with stays.
     for typed in ["within", " a b ", "say \"hi\"\n\\ é\t", "", "1.0"] {
         assert_eq!(Literal::String(typed.to_owned()).shown(), typed);
     }

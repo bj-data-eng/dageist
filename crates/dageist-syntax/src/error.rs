@@ -1,15 +1,15 @@
-//! Why a text was not read, and where.
+//! Why source text was not parsed, and where.
 
 use std::fmt;
 
 use crate::span::Span;
 
 /// How deep brackets may be nested inside each other: the brackets of calls, lists, dicts and
-/// grouping. A text nested deeper is refused, so that reading, and whatever walks the tree, never
-/// recurses further.
+/// grouping. Source text nested deeper is refused, so that parsing, and whatever walks the tree,
+/// never recurses further.
 pub const MAX_DEPTH: usize = 128;
 
-/// A text that was not read: where, and why.
+/// Source text that was not parsed: where, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyntaxError {
     span: Span,
@@ -21,7 +21,7 @@ impl SyntaxError {
         Self { span, problem }
     }
 
-    /// The stretch of the text that is refused.
+    /// The span of the source text that is refused.
     #[must_use]
     pub const fn span(&self) -> Span {
         self.span
@@ -42,11 +42,12 @@ impl fmt::Display for SyntaxError {
 
 impl std::error::Error for SyntaxError {}
 
-/// Why a text was not read. The notation is a subset of Python's expressions: names, literals,
-/// lists, dicts, attributes and calls. What Python has beyond them is refused by what it is.
+/// Why source text was not parsed. The notation is a subset of Python's expressions: names,
+/// literals, lists, dicts, attributes and calls. What Python has beyond them is refused by what
+/// it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SyntaxProblem {
-    /// The text holds no expression.
+    /// The source text holds no expression.
     Empty,
     /// A character that no token starts with.
     UnexpectedCharacter(char),
@@ -58,10 +59,10 @@ pub enum SyntaxProblem {
     StringPrefix(String),
     /// An escape no string holds, as written.
     BadEscape(String),
-    /// A number not written in decimal, as written: `0x1f`, `1j`, `01`.
+    /// A numeric literal not written in decimal, as written: `0x1f`, `1j`, `01`.
     BadNumber(String),
-    /// A word of Python's own that the notation does not have, such as `lambda`, `import`, `for`
-    /// or `if`.
+    /// A Python keyword that the notation does not have, such as `lambda`, `import`, `for` or
+    /// `if`.
     Keyword(String),
     /// An assignment, `=`, `:=` or one such as `+=`.
     Assignment,
@@ -82,10 +83,10 @@ pub enum SyntaxProblem {
     },
     /// A bracket that is not closed.
     Unclosed(char),
-    /// An argument by position after an argument by name or a `**`, or a `*` after a `**`, which
+    /// A positional argument after a keyword argument or a `**`, or a `*` after a `**`, which
     /// Python refuses.
     PositionalAfterKeyword,
-    /// An argument by name given twice in one call, which Python refuses.
+    /// A keyword argument given twice in one call, which Python refuses.
     RepeatedKeyword(String),
     /// Brackets nested more than [`MAX_DEPTH`] deep.
     TooDeep,

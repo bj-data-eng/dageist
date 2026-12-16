@@ -1,4 +1,4 @@
-//! Changing what an expression starts from, and putting links into it, taking
+//! Changing what an expression begins with, and putting methods into it, taking
 //! them away, moving them and swapping them.
 
 use crate::support::{
@@ -22,17 +22,17 @@ fn select(item: Json) -> Json {
     )
 }
 
-/// The place of the one expression of `calc`.
+/// The `Place` of the one expression of `calc`.
 fn item() -> dageist_engine_contract::Place {
     inside(0, "calc", vec![parameter("exprs"), Segment::Item(0)])
 }
 
-/// The place of the link `at` of the one expression of `calc`.
+/// The `Place` of the method `at` of the one expression of `calc`.
 fn link(at: usize) -> dageist_engine_contract::Place {
     item().then(Segment::Link(at))
 }
 
-/// Where a link added after a column of whole numbers in a select would stand.
+/// Where a method added after a column of integers in a select would stand.
 fn after_whole_numbers() -> OfferPlace {
     OfferPlace::new(
         Context::step(Outer::Select),
@@ -50,7 +50,7 @@ fn started_test() -> Json {
     )
 }
 
-/// The start and links a condition begins as, when nothing is picked.
+/// The first call and methods a condition is added as, when no part is picked.
 fn started_condition() -> (Json, Vec<Json>) {
     (
         call(
@@ -65,7 +65,7 @@ fn started_condition() -> (Json, Vec<Json>) {
 }
 
 #[test]
-fn the_start_of_an_expression_is_changed_and_its_links_stay() {
+fn the_first_call_of_an_expression_is_changed_and_its_methods_stay() {
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.abs", json!({}))],
@@ -108,7 +108,7 @@ fn starting_from_when_makes_the_condition_with_a_test_and_a_then_and_an_otherwis
 }
 
 #[test]
-fn starting_from_element_makes_a_start_with_no_arguments() {
+fn beginning_with_element_makes_a_first_call_with_no_arguments() {
     let document = read(vec![select(field("a"))]);
     let edited = document
         .start_with(&item(), "polars.element")
@@ -120,7 +120,7 @@ fn starting_from_element_makes_a_start_with_no_arguments() {
 }
 
 #[test]
-fn starting_from_another_function_keeps_the_methods_and_drops_the_links_of_a_condition() {
+fn beginning_with_another_function_keeps_its_methods_and_drops_those_of_a_condition() {
     let (start, mut links) = started_condition();
     links.push(call("Expr.abs", json!({})));
     let document = read(vec![select(chain(start, links))]);
@@ -137,7 +137,7 @@ fn starting_from_another_function_keeps_the_methods_and_drops_the_links_of_a_con
 }
 
 #[test]
-fn a_method_is_no_start_of_an_expression() {
+fn a_method_is_no_first_call_of_an_expression() {
     let error = refused(read(vec![select(hole())]).start_with(&item(), "Expr.abs"));
     assert!(matches!(
         error.problem(),
@@ -150,7 +150,7 @@ fn a_method_is_no_start_of_an_expression() {
 }
 
 #[test]
-fn a_link_added_where_the_tables_allow_polars_default_is_given_it() {
+fn a_method_added_where_the_tables_allow_polars_default_is_given_it() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = read(vec![select(field("a"))]);
@@ -174,7 +174,7 @@ fn a_link_added_where_the_tables_allow_polars_default_is_given_it() {
 }
 
 #[test]
-fn a_link_added_where_nothing_is_known_of_the_place_has_a_hole_for_its_argument() {
+fn a_method_added_where_no_context_is_known_has_a_hole_for_its_argument() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
@@ -226,13 +226,14 @@ fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
 }
 
 #[test]
-fn what_a_method_must_be_given_besides_its_argument_starts_as_a_hole_or_is_left_out() {
+fn what_a_method_must_be_given_besides_its_argument_is_added_as_a_hole_or_is_left_out() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
         .insert_link(&item(), 0, "Expr.str.replace", None, questions)
         .expect("added");
-    // The pattern is typed in, so there is none yet; what replaces a match is an expression.
+    // The pattern is a literal, so there is no expression yet; what replaces a match is an
+    // expression.
     assert_steps(
         &edited,
         vec![select(field_then(
@@ -243,7 +244,7 @@ fn what_a_method_must_be_given_besides_its_argument_starts_as_a_hole_or_is_left_
 }
 
 #[test]
-fn a_link_is_put_in_the_middle_of_a_chain() {
+fn a_method_is_put_in_the_middle_of_an_expression() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = read(vec![select(field_then(
@@ -287,7 +288,7 @@ fn swapping_a_comparison_keeps_what_it_compares_with() {
         .swap_link(&place, "Expr.le", None, questions)
         .expect("swapped");
     assert_steps(&edited, vec![compare("Expr.le", whole(3))]);
-    // A comparison with nothing picked to compare with starts again.
+    // A comparison with no value picked to compare with is added again.
     let unpicked = read(vec![compare("Expr.gt", hole())])
         .swap_link(&place, "Expr.lt", None, questions)
         .expect("swapped");
@@ -321,7 +322,7 @@ fn swapping_a_method_keeps_the_options_the_new_method_has_too() {
 }
 
 #[test]
-fn a_link_is_taken_away_and_moved() {
+fn a_method_is_taken_away_and_moved() {
     let document = read(vec![select(field_then(
         "a",
         vec![
@@ -356,7 +357,7 @@ fn a_link_is_taken_away_and_moved() {
 }
 
 #[test]
-fn a_link_of_a_condition_that_would_stand_out_of_order_is_refused_where_it_would_stand() {
+fn a_method_of_a_condition_that_would_stand_out_of_order_is_refused_where_it_would_stand() {
     let (start, links) = started_condition();
     let document = read(vec![select(chain(start, links))]);
     let error = refused(document.remove_link(&link(0)));
@@ -387,7 +388,7 @@ fn a_method_cannot_come_before_the_then_of_a_condition_it_follows() {
 }
 
 #[test]
-fn a_hole_start_that_is_set_to_a_function_call_that_is_no_start_is_refused() {
+fn a_hole_that_is_set_to_a_function_call_that_cannot_begin_an_expression_is_refused() {
     let document = read(vec![select(hole())]);
     let call_of_abs =
         checked_call(dageist_catalog::entry("Expr.abs").expect("abs"), []).expect("a call");
@@ -403,7 +404,7 @@ fn a_hole_start_that_is_set_to_a_function_call_that_is_no_start_is_refused() {
 }
 
 #[test]
-fn the_field_a_test_reads_is_the_start_of_its_expression() {
+fn the_column_a_test_reads_is_the_first_call_of_its_expression() {
     let document = read(vec![step(
         "calc",
         "LazyFrame.filter",
@@ -464,10 +465,10 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
 }
 
 #[test]
-fn the_start_that_reads_a_field_is_the_start_of_the_expression_that_reads_it() {
+fn the_first_call_that_reads_a_column_is_the_first_call_of_the_expression_that_reads_it() {
     let start = field_start("a").expect("a");
     assert_eq!(field_expression("a").expect("a").start(), &start);
-    // Both take the name as text, owned or borrowed, as `Expression::input` does.
+    // Both take the name as a string, owned or borrowed, as `Expression::input` does.
     assert_eq!(
         field_expression(String::from("a")).expect("a"),
         field_expression("a").expect("a")
@@ -483,8 +484,8 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
         "a",
         vec![call("Expr.abs", json!({}))],
     ))]);
-    // Nothing is carried from a method that takes no argument, so the new one starts as one added
-    // there does: `shift` shifts by one row unless it is asked otherwise.
+    // No argument is carried from a method that takes no argument, so the new one is set as one
+    // added there does: `shift` shifts by one row unless it is asked otherwise.
     let edited = document
         .swap_link(
             &link(0),
@@ -500,7 +501,7 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
             vec![call("Expr.shift", json!({ "n": whole(1) }))],
         ))],
     );
-    // Where nothing is known of the place, the argument is a hole.
+    // Where no context is known of the position, the argument is a hole.
     let unknown = document
         .swap_link(&link(0), "Expr.shift", None, questions)
         .expect("swapped");
@@ -513,13 +514,13 @@ fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_p
     );
 }
 
-/// The place of the start of the one expression of `calc`.
+/// The `Place` of the first call of the one expression of `calc`.
 fn start() -> dageist_engine_contract::Place {
     item().then(Segment::Start)
 }
 
 #[test]
-fn wrapping_a_chain_makes_it_the_first_value_and_the_methods_after_it_follow() {
+fn wrapping_an_expression_makes_it_the_first_value_and_the_methods_after_it_follow() {
     let document = read(vec![select(field_then(
         "a",
         vec![
@@ -531,7 +532,8 @@ fn wrapping_a_chain_makes_it_the_first_value_and_the_methods_after_it_follow() {
     let edited = document
         .wrap_chain(&link(1), "polars.coalesce")
         .expect("wrapped");
-    // The chain up to and including `is_null` is the first value; `not_` stays after the function.
+    // The expression up to and including `is_null` is the first value; `not_` stays after the
+    // function.
     assert_steps(
         &edited,
         vec![select(chain(
@@ -548,7 +550,7 @@ fn wrapping_a_chain_makes_it_the_first_value_and_the_methods_after_it_follow() {
 }
 
 #[test]
-fn wrapping_the_start_makes_the_start_alone_the_first_value() {
+fn wrapping_the_first_call_makes_the_first_call_alone_the_first_value() {
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.abs", json!({}))],
@@ -566,7 +568,7 @@ fn wrapping_the_start_makes_the_start_alone_the_first_value() {
 }
 
 #[test]
-fn wrapping_a_chain_in_a_function_that_takes_only_a_list_makes_it_the_one_item_of_the_list() {
+fn wrapping_an_expression_in_a_function_that_takes_only_a_list_makes_it_the_one_item_of_the_list() {
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.is_null", json!({}))],
@@ -590,7 +592,7 @@ fn wrapping_a_chain_in_a_function_that_takes_only_a_list_makes_it_the_one_item_o
 }
 
 #[test]
-fn wrapping_a_chain_in_a_function_of_named_parts_puts_it_in_the_first_part_and_leaves_holes() {
+fn wrapping_an_expression_in_a_function_of_named_parts_puts_it_in_the_first_and_leaves_holes() {
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.abs", json!({}))],
@@ -610,8 +612,8 @@ fn wrapping_a_chain_in_a_function_of_named_parts_puts_it_in_the_first_part_and_l
             vec![],
         ))],
     );
-    // The part that takes the chain is the first the function takes, and the options it has stay
-    // as Polars has them, not given.
+    // The part that takes the expression is the first the function takes, and the options it has
+    // stay as Polars has them, not given.
     let epoch = document
         .wrap_chain(&link(0), "polars.from_epoch")
         .expect("from_epoch");
@@ -628,7 +630,7 @@ fn wrapping_a_chain_in_a_function_of_named_parts_puts_it_in_the_first_part_and_l
 }
 
 #[test]
-fn wrapping_a_chain_in_when_makes_it_the_test_and_leaves_the_then_and_the_otherwise_to_pick() {
+fn wrapping_an_expression_in_when_makes_it_the_test_and_leaves_then_and_otherwise_to_pick() {
     let document = read(vec![select(field_then(
         "a",
         vec![
@@ -657,13 +659,13 @@ fn wrapping_a_chain_in_when_makes_it_the_test_and_leaves_the_then_and_the_otherw
 }
 
 #[test]
-fn a_chain_inside_a_part_is_wrapped_and_the_wrapped_chain_wraps_again() {
+fn an_expression_inside_a_part_is_wrapped_and_the_wrapped_expression_wraps_again() {
     let inner = field_then("a", vec![call("Expr.abs", json!({}))]);
     let document = read(vec![select(chain(
         call("polars.coalesce", json!({ "exprs": inner })),
         vec![],
     ))]);
-    // The first value of the `coalesce`, which is a chain of its own.
+    // The first value of the `coalesce`, which is an expression of its own.
     let first = item().then(Segment::Start).then(parameter("exprs"));
     let edited = document
         .wrap_chain(&first.clone().then(Segment::Link(0)), "polars.from_epoch")
@@ -682,7 +684,7 @@ fn a_chain_inside_a_part_is_wrapped_and_the_wrapped_chain_wraps_again() {
             vec![],
         ))],
     );
-    // Wrapping the whole chain of the step again puts the `coalesce` inside another.
+    // Wrapping the whole expression of the step again puts the `coalesce` inside another.
     let again = edited
         .wrap_chain(&start(), "polars.concat_str")
         .expect("wrapped again");
@@ -702,7 +704,7 @@ fn a_chain_inside_a_part_is_wrapped_and_the_wrapped_chain_wraps_again() {
 }
 
 #[test]
-fn a_function_that_takes_no_expression_cannot_hold_a_chain() {
+fn a_function_that_takes_no_expression_cannot_wrap_an_expression() {
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.abs", json!({}))],
@@ -718,7 +720,7 @@ fn a_function_that_takes_no_expression_cannot_hold_a_chain() {
 }
 
 #[test]
-fn a_method_is_no_function_to_wrap_a_chain_in() {
+fn a_method_is_no_function_to_wrap_an_expression_in() {
     let document = read(vec![select(field("a"))]);
     let error = refused(document.wrap_chain(&start(), "Expr.abs"));
     assert!(matches!(
@@ -734,7 +736,7 @@ fn a_method_is_no_function_to_wrap_a_chain_in() {
 }
 
 #[test]
-fn only_a_link_or_a_start_is_wrapped_and_a_link_that_is_not_there_is_nothing() {
+fn only_a_method_or_a_first_call_is_wrapped_and_a_method_that_is_not_there_is_no_part() {
     let document = read(vec![select(field_then(
         "a",
         vec![call("Expr.abs", json!({}))],
@@ -747,13 +749,13 @@ fn only_a_link_or_a_start_is_wrapped_and_a_link_that_is_not_there_is_nothing() {
 }
 
 #[test]
-fn a_condition_cut_before_its_otherwise_is_no_chain_to_wrap() {
+fn a_condition_without_its_otherwise_is_no_expression_to_wrap() {
     let (start_call, links) = started_condition();
     let document = read(vec![select(chain(start_call, links))]);
     // The `then` alone leaves the condition without its `otherwise`.
     let error = refused(document.wrap_chain(&link(0), "polars.coalesce"));
     assert!(matches!(error.problem(), EditProblem::Refused(_)));
-    // The whole condition is a chain, and wraps.
+    // The whole condition is an expression, and wraps.
     let whole = document
         .wrap_chain(&link(1), "polars.coalesce")
         .expect("wrapped");

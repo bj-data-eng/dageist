@@ -1,4 +1,4 @@
-//! The rule that refuses a text padded with zeros to more characters than Polars writes: it
+//! The rule that refuses a string padded with zeros to more characters than Polars writes: it
 //! panics on a padding wider than a format holds, in every build. The grid of the adapter's harness
 //! holds the rule to Polars; these are the walk's own answers to the document.
 
@@ -13,7 +13,7 @@ use crate::support::{
 
 const RULE: &str = "zfill-width-fits";
 
-/// The widest a text is padded with zeros to that the engine takes.
+/// The widest a string is padded with zeros to that the engine takes.
 const MOST_ZFILL: i64 = 65_535;
 
 fn walked_document(written: &str) -> Walk {
@@ -53,7 +53,7 @@ fn zero_padded(length: Value) -> Walk {
 }
 
 #[test]
-fn a_text_padded_with_zeros_past_the_width_polars_writes_is_refused_by_the_rule() {
+fn a_string_padded_with_zeros_past_the_width_polars_writes_is_refused_by_the_rule() {
     for length in [MOST_ZFILL + 1, 70_000, i64::from(i32::MAX)] {
         let walk = zero_padded(whole(length));
         assert_eq!(the_rule_of(&walk), RULE, "{length}");
@@ -71,7 +71,7 @@ fn a_text_padded_with_zeros_past_the_width_polars_writes_is_refused_by_the_rule(
 }
 
 #[test]
-fn a_text_padded_with_zeros_to_the_width_polars_writes_or_less_is_taken() {
+fn a_string_padded_with_zeros_to_the_width_polars_writes_or_less_is_taken() {
     for length in [0, 1, MOST_ZFILL - 1, MOST_ZFILL] {
         assert_eq!(zero_padded(whole(length)).refusal(), None, "{length}");
     }

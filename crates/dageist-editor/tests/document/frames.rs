@@ -1,4 +1,4 @@
-//! What the walk decides about the column kinds a frame operation examines.
+//! What the walk decides about the column dtypes a frame operation examines.
 
 use dageist_editor::document::Document;
 use dageist_engine_contract::{
@@ -53,7 +53,7 @@ fn the_walk_refuses_a_column_drop_nans_looks_at_where_a_test_for_a_nan_is_refuse
             json!({ "subset": columns(names) }),
         ))
     };
-    // `is_nan` of text is refused when the rows run, which the tables say of it as Python Polars
+    // `is_nan` of a string is refused at execution, which the tables say of it as Python Polars
     // does of the step: `is_nan operation not supported for dtype str`.
     let walk = looking_at(&["a", "s"]);
     let refusal = walk.refusal().expect("a text column is refused");
@@ -66,7 +66,7 @@ fn the_walk_refuses_a_column_drop_nans_looks_at_where_a_test_for_a_nan_is_refuse
         refusal.refusal().reason(),
         "`is_nan` operation not supported for dtype `str`"
     );
-    // A whole number and a float hold no NaN, or may, and are accepted, as is a table of no name.
+    // An integer and a float hold no NaN, or may, and are accepted, as is a table of no name.
     assert!(looking_at(&["a", "f"]).refusal().is_none());
     assert!(
         walked(&one("LazyFrame.drop_nans", json!({})))
@@ -93,12 +93,12 @@ fn quantile(share: Value) -> String {
 }
 
 /// Polars reads the share of `quantile` once for each column it computes a quantile of, and for
-/// none where every column is a flag, text, a null or nested.
+/// none where every column is a Boolean, a string, a null or nested.
 #[test]
 fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes() {
     let number = share(json!({ "float": 0.5 }));
     assert!(walked(&quantile(number.clone())).refusal().is_none());
-    // A text is no share, for the whole number and the float that Polars computes a quantile of.
+    // A string is no share, for the integer and the float that Polars computes a quantile of.
     let walk = walked(&quantile(share(json!({ "string": "x" }))));
     let refusal = walk.refusal().expect("a text share is refused");
     assert_eq!(refusal.place().to_string(), "step \"s\", quantile");
@@ -167,7 +167,7 @@ fn literal(value: Value, word: Option<&str>) -> Value {
 
 /// Whether the walk of `LazyFrame.fill_null` of `value`, with `matches_supertype` as given, asks the
 /// tables of `Expr.fill_null` of the column of `dtype`, which a refusal at the step shows where the
-/// tables refuse the value beside the dtype: a date has no supertype with a flag, and a list is
+/// tables refuse the value beside the dtype: a date has no supertype with a Boolean, and a list is
 /// filled with no number.
 fn fills(value: Value, supertype: Option<bool>, dtype: Dtype) -> bool {
     let mut given = json!({ "value": value });
@@ -184,10 +184,10 @@ fn fills(value: Value, supertype: Option<bool>, dtype: Dtype) -> bool {
     }
 }
 
-/// Python fills the columns of the dtypes that the Python type of a number or a flag written alone
-/// lists, and every column where the value is an expression or a strategy is given: so a number
-/// written alone is asked of no list and a flag of no date, and the same value given a dtype, which
-/// Python reads as an expression, is asked of the column and refused beside it.
+/// Python fills the columns of the dtypes that the Python type of a number or a Boolean written
+/// alone lists, and every column where the value is an expression or a strategy is given: so a
+/// number written alone is asked of no list and a Boolean of no date, and the same value given a
+/// dtype, which Python reads as an expression, is asked of the column and refused beside it.
 #[test]
 fn the_walk_asks_a_fill_of_the_columns_python_fills() {
     let list = || Dtype::List(Box::new(Dtype::Int64));
@@ -249,7 +249,7 @@ fn the_walk_asks_a_fill_of_the_columns_python_fills() {
     assert!(by("mean", &dates).refusal().is_none());
 }
 
-/// The rule a refusal of the step comes from, and the place it is at.
+/// The rule a refusal of the step comes from, and the `Place` it is at.
 fn rule_of(walk: &dageist_editor::document::Walk) -> Option<(String, String)> {
     walk.refusal().map(|found| {
         let name = match found.refusal().source() {
@@ -334,7 +334,7 @@ fn a_fill_null_is_given_a_value_or_a_strategy_and_a_limit_only_beside_a_directio
 }
 
 #[test]
-fn a_shift_of_a_nested_or_unclassified_column_is_filled_with_text_or_nothing() {
+fn a_shift_of_a_nested_or_unclassified_column_refuses_a_numeric_fill() {
     let nested = [
         ("a list", Dtype::List(Box::new(Dtype::Int64))),
         ("an array", Dtype::Array(Box::new(Dtype::Int64), 2)),
@@ -360,7 +360,8 @@ fn a_shift_of_a_nested_or_unclassified_column_is_filled_with_text_or_nothing() {
         .map(|found| found.0)
     };
     let refused = Some("shift-fill-meets-the-shifted-dtype".to_owned());
-    // A number typed without a dtype is no dtype of its own, and is the rule's for every one of them.
+    // A numeric literal without an explicit dtype is no dtype of its own, and is the rule's for
+    // every one of them.
     for (label, source) in nested
         .iter()
         .map(|(label, source)| (*label, source))
@@ -402,7 +403,8 @@ fn a_shift_of_a_nested_or_unclassified_column_is_filled_with_text_or_nothing() {
         );
         assert!(walk.refusal().is_some(), "{label} filled with an Int64");
     }
-    // A text is a fill a binary, a categorical and an enum take, and a number is one a number takes.
+    // A string is a fill a binary, a categorical and an enum take, and a number is one a number
+    // takes.
     assert_eq!(
         rule(opaque[0].1.clone(), literal(json!({ "string": "x" }), None)),
         None
@@ -441,7 +443,7 @@ fn a_unique_is_refused_a_list_of_no_key_and_nothing_else() {
 }
 
 #[test]
-fn a_unique_is_refused_a_key_that_is_a_number_or_a_flag_written_alone() {
+fn a_unique_is_refused_a_key_that_is_a_number_or_a_boolean_written_alone() {
     let keyed = |key: Value| {
         walked(&one(
             "LazyFrame.unique",
@@ -495,8 +497,8 @@ fn a_clear_holds_a_count_and_no_expression() {
     );
 }
 
-/// The rule a refusal comes from and the place it is at, as `rule_of` reads them, for a step of the
-/// table of `source`.
+/// The rule a refusal comes from and the `Place` it is at, as `rule_of` reads them, for a step of
+/// the table of `source`.
 fn rule_over(text: &str, source: &dageist_engine_contract::Schema) -> Option<(String, String)> {
     rule_of(&walked_over(text, source))
 }
@@ -519,14 +521,15 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
     ]);
     let cast =
         |dtypes: Value| walked_over(&one("LazyFrame.cast", json!({ "dtypes": dtypes })), &table);
-    // A whole number and a text cast to a float and a date to text, as the method of an expression does.
+    // An integer and a string cast to a float and a date to a string, as the method of an
+    // expression does.
     let fine = cast(pairs_of(&[("a", "Float64"), ("d", "String")]));
     assert!(
         fine.refusal().is_none(),
         "{:?}",
         fine.refusal().map(|found| found.refusal().to_string())
     );
-    // A date cast to a flag is refused, at the pair that holds it, whatever the pair before it.
+    // A date cast to a Boolean is refused, at the pair that holds it, whatever the pair before it.
     let walk = cast(pairs_of(&[("a", "Float64"), ("d", "Boolean")]));
     let refusal = walk.refusal().expect("a date is not cast to a flag");
     assert_eq!(
@@ -573,7 +576,7 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
     }
     // A column the table does not have is no pair the walk judges, as it checks no name of a step.
     assert!(cast(pairs_of(&[("nope", "Boolean")])).refusal().is_none());
-    // No pair casts nothing.
+    // An empty list of pairs casts no column and is not refused.
     assert!(cast(json!({ "pairs": [] })).refusal().is_none());
 }
 
@@ -726,8 +729,8 @@ fn an_unpivot_is_refused_a_name_that_is_a_column_or_the_name_of_the_other() {
     );
 }
 
-/// The values of an unpivot are what the tables say of the columns it turns into rows, met as the
-/// values of a `coalesce` are.
+/// The values of an unpivot are what the tables say of the columns it turns into rows, cast to
+/// their supertype as the values of a `coalesce` are.
 #[test]
 fn an_unpivot_is_judged_by_what_its_columns_are_together() {
     let table = schema([
@@ -758,13 +761,14 @@ fn an_unpivot_is_judged_by_what_its_columns_are_together() {
     assert_eq!(refusal.place().to_string(), "step \"s\", on");
 }
 
-/// Where the tables give the dtype two unequal columns meet in, an unpivot of them is known, with or
-/// without a column after them: the walk marks the step not known only where the tables cannot say what
-/// the two meet in. The expectations are what Python Polars 2.2.0 plans for the same dtypes (`unpivot`
-/// of columns of no rows): the dtype of the values of each is exact, a float, the moment that a date
-/// meets, the decimal of the wider precision and scale, and a whole number of 128 bits.
+/// Where the tables give the supertype of two unequal columns, an unpivot of them is known, with or
+/// without a column after them: the walk marks the step not known only where the tables cannot say
+/// their supertype. The expectations are what Python Polars 2.2.0 resolves for the same dtypes at
+/// schema resolution (`unpivot` of columns of no rows): the dtype of the values of each is exact, a
+/// float, the `Datetime` that is the supertype of a date and a `Datetime`, the decimal of the wider
+/// precision and scale, and an integer of 128 bits.
 #[test]
-fn an_unpivot_of_unequal_columns_the_tables_meet_is_known_wherever_it_stands() {
+fn an_unpivot_of_unequal_columns_with_a_known_supertype_is_known_wherever_it_stands() {
     let table = schema([
         ("k", Dtype::Int64),
         ("i", Dtype::Int64),
@@ -836,7 +840,7 @@ fn an_explode_is_refused_no_column_and_reads_a_name_written_twice_as_one() {
         None
     );
     assert_eq!(explode(json!({ "columns": columns(&["l", "l"]) })), None);
-    // The second place a column is named is the one that is not refused when the first is.
+    // The second position a column is named at is the one that is not refused when the first is.
     assert_eq!(
         explode(json!({ "columns": columns(&["k", "k"]) })),
         Some((
@@ -896,9 +900,9 @@ fn an_unnest_reads_a_name_written_twice_as_one_and_a_list_of_none_as_none() {
     assert_eq!(unnest(json!({ "columns": columns(&["^s$", "t"]) })), None);
 }
 
-/// The values of an unpivot meet by the supertype Polars finds one pair after another, starting from
-/// the dtype Null, and fails to find one for a binary, a categorical and an enum beside a dtype of
-/// another kind, which it panics on instead of refusing.
+/// The values of an unpivot are cast to the supertype Polars finds one pair after another, starting
+/// from the dtype Null, and fails to find one for a binary, a categorical and an enum beside a
+/// dtype of another dtype, which it panics on instead of refusing.
 #[test]
 fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds_no_supertype() {
     let opaque = |name: &str, display: &str| Dtype::Unclassified {
@@ -927,7 +931,7 @@ fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds
     };
     let rule = |on: &[&str]| rule_of(&unpivot(on)).map(|found| found.0);
     let refused = Some("unpivot-values-share-a-dtype".to_owned());
-    // A binary beside a whole number, a date, a categorical or an enum.
+    // A binary beside an integer, a date, a categorical or an enum.
     for on in [
         ["b", "a"],
         ["a", "b"],
@@ -944,8 +948,8 @@ fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds
         assert_eq!(rule(&on), None, "{on:?}");
     }
     assert_eq!(rule(&["b"]), None);
-    // A text beside a categorical or an enum meets as a text, and beside a binary as a binary, which
-    // a number after them has none with, whichever of the two comes first.
+    // The supertype of a string and a categorical or an enum is a string, and of a string and a
+    // binary a binary, which has none with a number after them, whichever of the two comes first.
     assert_eq!(rule(&["c", "s"]), None);
     assert_eq!(rule(&["e", "s"]), None);
     assert_eq!(rule(&["b", "s"]), None);
@@ -976,11 +980,12 @@ fn an_unpivot_of_a_binary_a_categorical_or_an_enum_is_refused_where_polars_finds
     assert!(walk.refusal().is_none());
 }
 
-/// Polars finds the dtype of the values of an unpivot by taking each column's dtype, in the order the
-/// step names them, with what it found for the columns before it, whatever their number: three columns
-/// that every two have a dtype in common may have none all three, and the order decides some, which the
-/// walk follows by folding the pairs through what the tables say of two columns met. The expectations
-/// are what Python Polars 2.2.0 plans for the same dtypes (`unpivot` of columns of no rows).
+/// Polars finds the dtype of the values of an unpivot by taking each column's dtype, in the order
+/// the step names them, with what it found for the columns before it, whatever their number: three
+/// columns of which every two have a supertype may have none for all three, and the order decides
+/// some, which the walk follows by folding the pairs through the supertype the tables give of two
+/// columns. The expectations are what Python Polars 2.2.0 resolves for the same dtypes at schema
+/// resolution (`unpivot` of columns of no rows).
 #[test]
 fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtypes_to_none() {
     let opaque = |name: &str, display: &str| Dtype::Unclassified {
@@ -1022,8 +1027,8 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
         .refusal()
         .is_some()
     };
-    // No dtype in common for three, though every two have one: whole numbers of each signedness
-    // meet as a whole number of 128 bits, which has none with a date or a moment.
+    // No supertype for three, though every two have one: the supertype of integers of each
+    // signedness is an integer of 128 bits, which has none with a date or a `Datetime`.
     for on in [["i", "u", "d"], ["u", "i", "t"]] {
         assert!(refuses(&on), "{on:?}");
     }
@@ -1031,17 +1036,17 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
     for on in [["d", "u", "i"], ["i", "d", "u"]] {
         assert!(!refuses(&on), "{on:?}");
     }
-    // A list in any place among three, and in the fourth place.
+    // A list in any position among three, and in the fourth position.
     for on in [["i", "i2", "l"], ["i", "l", "i2"], ["l", "i", "i2"]] {
         assert!(refuses(&on), "{on:?}");
     }
-    // A text plans as the dtype of the value but cannot take a list when the rows run.
+    // A string resolves as the dtype of the value but cannot take a list at execution.
     assert!(refuses(&["s", "s", "l"]));
     assert!(refuses(&["l", "l", "i"]));
     assert!(refuses(&["i", "i2", "i", "l"]));
     assert!(refuses(&["a2", "a2", "i"]));
-    // Two zones beside each other, or with a date or the same zone between them, and a moment with
-    // no zone beside one with.
+    // Two zones beside each other, or with a date or the same zone between them, and a `Datetime`
+    // with no zone beside one with.
     for on in [
         ["z1", "z1", "z2"],
         ["z1", "d", "z2"],
@@ -1050,7 +1055,7 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
     ] {
         assert!(refuses(&on), "{on:?}");
     }
-    // What has a dtype in common with the dtype the others found, as a text has with anything.
+    // What has a dtype in common with the dtype the others found, as a string has with anything.
     for on in [
         ["f", "i", "u"],
         ["i", "i2", "i"],
@@ -1061,8 +1066,9 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
     ] {
         assert!(!refuses(&on), "{on:?}");
     }
-    // A binary, a categorical and an enum meet a text, the dtype Null and their own dtype, whatever
-    // comes before them, and what a text met is the dtype of the text for the rest.
+    // A binary, a categorical and an enum have a supertype with a string, the dtype Null and their
+    // own dtype, whatever comes before them, and their supertype with a string is what the fold
+    // holds for the rest.
     for on in [["i", "b", "s"], ["b", "s", "c"], ["n", "i", "b"]] {
         assert!(refuses(&on), "{on:?}");
     }
@@ -1070,12 +1076,13 @@ fn an_unpivot_of_any_number_of_columns_is_refused_where_polars_folds_their_dtype
     assert!(!refuses(&["i", "s", "s", "b", "s"]));
 }
 
-/// What two arrays of other widths, or two structs of other fields, meet in is not known to the tables,
-/// so an unpivot of them is neither refused nor allowed as known: the walk says the step is not known,
-/// with the words the coalesce of the same two gives, wherever they stand among the columns, and a
-/// column after them is not judged against a dtype the walk does not have. Polars 2.2.0 plans the
-/// arrays and panics at the plan of the structs of fields that have no dtype in common, with a date or
-/// a whole number after either, and of a whole number and a decimal with a date after them.
+/// The supertype of two arrays of other widths, or two structs of other fields, is not known to the
+/// tables, so an unpivot of them is neither refused nor allowed as known: the walk says the step is
+/// not known, with the words the coalesce of the same two gives, wherever they stand among the
+/// columns, and a column after them is not judged against a dtype the walk does not have. Polars
+/// 2.2.0 resolves the schema of the arrays and panics at schema resolution of the structs of fields
+/// that have no dtype in common, with a date or an integer after either, and of an integer and a
+/// decimal with a date after them.
 #[test]
 fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known() {
     let table = schema([
@@ -1106,9 +1113,9 @@ fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known(
         (vec!["a2", "a3", "i"], "width"),
         (vec!["s1", "s2"], "fields"),
         (vec!["s1", "s2", "i"], "fields"),
-        // A whole number beside a decimal meets in a decimal of a precision the tables do not say:
-        // Polars gives 38 digits for a number of 64 bits and the decimal's own for one of 8, and
-        // plans no dtype for it and a date after it.
+        // The supertype of an integer and a decimal is a decimal of a precision the tables do not
+        // say: Polars gives 38 digits for an integer of 64 bits and the decimal's own for one of 8,
+        // and resolves no dtype for it and a date after it.
         (vec!["i", "m"], "`unpivot` combines"),
         (vec!["i", "m", "d"], "`unpivot` combines"),
     ] {
@@ -1120,15 +1127,15 @@ fn an_unpivot_of_arrays_of_other_widths_or_structs_of_other_fields_is_not_known(
             walk.not_known()
         );
     }
-    // The same width and the same fields meet in themselves, which the walk knows.
+    // The same width and the same fields are their own supertype, which the walk knows.
     for on in [vec!["a2", "a2", "a2"], vec!["s1", "s1", "s1"]] {
         let walk = unpivoted(&on);
         assert_eq!(walk.refusal(), None, "{on:?}");
         assert_eq!(walk.not_known(), None, "{on:?}");
     }
-    // A struct beside a number is refused whatever its fields: Polars 2.2.0 meets a number and a
-    // struct of one field as the struct, which the tables, measured on a struct of two, do not say,
-    // so the walk is stricter there by design.
+    // A struct beside a number is refused whatever its fields: in Polars 2.2.0 the supertype of a
+    // number and a struct of one field is the struct, which the tables, measured on a struct of
+    // two, do not say, so the walk is stricter there by design.
     for on in [vec!["i", "s1"], vec!["s1", "i"]] {
         assert!(unpivoted(&on).refusal().is_some(), "{on:?}");
     }
@@ -1152,10 +1159,10 @@ fn a_cast_is_judged_as_strict_or_not_as_it_is_given() {
     assert!(cast(Some(false)).refusal().is_none());
 }
 
-/// The indices of a gather are whole numbers: the walk refuses the class of any other column at the
-/// parameter that holds them, and takes a whole number of every width and a list typed in.
+/// The indices of a gather are integers: the walk refuses the class of any other column at the
+/// parameter that holds them, and takes an integer of every width and a list literal.
 #[test]
-fn a_gather_is_refused_indices_that_are_no_whole_number() {
+fn a_gather_is_refused_indices_that_are_no_integer() {
     let table = schema([
         ("i8", Dtype::Int8),
         ("i64", Dtype::Int64),
@@ -1190,7 +1197,8 @@ fn a_gather_is_refused_indices_that_are_no_whole_number() {
             "{other}"
         );
     }
-    // A number with a fraction typed in is a float, which Polars takes no more than a column of one.
+    // A float literal is a float, which Polars takes no more than a column
+    // of one.
     assert_eq!(
         gather(chain(
             call("polars.lit", json!({ "value": { "float": 1.5 } })),

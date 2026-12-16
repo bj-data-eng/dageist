@@ -66,10 +66,10 @@ fn sampled(receiver: &str, entry: &str, arguments: Value) -> Value {
     chain(column(receiver), vec![call(entry, arguments)])
 }
 
-/// The receiver each entry follows: a column of whole numbers and a column of lists.
+/// The receiver each entry follows: a column of integers and a column of lists.
 const ENTRIES: [(&str, &str); 2] = [("Expr.sample", "n"), ("Expr.list.sample", "l")];
 
-/// The name of the rule the walk refused a step by, and where, or none where it allows it.
+/// The name of the rule the walk refused a step by, and where, or `None` where it allows it.
 fn the_rule_of(walk: &Walk) -> Option<(String, String)> {
     let refusal = walk.refusal()?;
     let rule = match refusal.refusal().source() {
@@ -104,8 +104,7 @@ fn a_call_given_both_n_and_a_fraction_is_refused_at_the_fraction_in_pythons_word
 }
 
 #[test]
-fn a_null_typed_in_is_given_and_a_call_given_one_of_the_two_or_neither_is_not_refused_by_the_rule()
-{
+fn a_null_literal_is_given_and_a_call_given_one_of_the_two_or_neither_is_not_refused_by_the_rule() {
     for (entry, receiver) in ENTRIES {
         let typed_null = number(json!({ "flag": null }));
         let walk = walked(vec![sampled(
@@ -129,7 +128,7 @@ fn a_null_typed_in_is_given_and_a_call_given_one_of_the_two_or_neither_is_not_re
 }
 
 #[test]
-fn a_call_that_gives_both_and_a_seed_below_nothing_is_refused_for_giving_both() {
+fn a_call_that_gives_both_and_a_negative_seed_is_refused_for_giving_both() {
     for (entry, receiver) in ENTRIES {
         let walk = walked(vec![sampled(
             receiver,
@@ -180,7 +179,7 @@ fn a_sample_reads_its_count_as_one_value_and_the_sample_of_a_list_may_be_given_a
 }
 
 #[test]
-fn the_count_of_a_sample_meets_the_count_of_a_cut_and_of_another_sample_where_it_is_known() {
+fn the_count_of_a_sample_meets_the_count_of_a_slice_and_of_another_sample_where_it_is_known() {
     let two = || sampled("n", "Expr.sample", json!({ "n": whole(2) }));
     let three = || sampled("n", "Expr.sample", json!({ "n": whole(3) }));
     assert_eq!(the_rule_of(&walked(vec![two(), two()])), None);
@@ -435,8 +434,8 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
                 refused.path
             );
         }
-        // In the key of a join, the key of a window is refused whatever it follows, at the start
-        // of the key, with Polars' words for a join key that is not elementwise.
+        // In the key of a join, the key of a window is refused whatever it follows, at the first
+        // call of the key, with Polars' words for a join key that is not elementwise.
         for place in ["join_left > over.partition_by", "join_left > over.order_by"] {
             let argument = place.trim_start_matches("join_left > over.");
             for (form, links) in [

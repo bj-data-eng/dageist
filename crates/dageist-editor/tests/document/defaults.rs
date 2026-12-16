@@ -12,8 +12,8 @@ fn read(steps: Vec<Json>) -> Document {
     Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document")
 }
 
-/// The places of the arguments at their defaults in the first step, each as the words of the
-/// way from the step: a parameter by its name, a link, an item and so on.
+/// The `Place`s of the arguments at their defaults in the first step, each as the words of the
+/// way from the step: a parameter by its name, a method, an item and so on.
 fn defaulted(steps: Vec<Json>) -> Vec<String> {
     let document = read(steps);
     let places = document.steps()[0].at_default(0);
@@ -61,7 +61,7 @@ fn join_with(extra: Json) -> Json {
 }
 
 #[test]
-fn a_flag_a_choice_and_text_are_at_the_default_when_they_equal_it() {
+fn a_boolean_a_choice_and_a_string_are_at_the_default_when_they_equal_it() {
     let join =
         |extra: Json, parameter: &str| is_default("LazyFrame.join", join_with(extra), parameter);
     assert!(join(
@@ -72,7 +72,7 @@ fn a_flag_a_choice_and_text_are_at_the_default_when_they_equal_it() {
         json!({ "allow_parallel": flag(false) }),
         "allow_parallel"
     ));
-    // Polars decides where the default is `None`, which a flag left unset is.
+    // Polars decides where the default is `None`, which a Boolean left unset is.
     assert!(join(json!({ "coalesce": { "flag": null } }), "coalesce"));
     assert!(!join(json!({ "coalesce": flag(true) }), "coalesce"));
     assert!(!join(
@@ -90,7 +90,7 @@ fn a_flag_a_choice_and_text_are_at_the_default_when_they_equal_it() {
 
 #[test]
 fn a_list_and_pairs_are_at_the_default_when_they_are_empty_and_the_default_is_empty() {
-    // `select(*exprs)` and `with_columns(**named_exprs)` default to nothing.
+    // `select(*exprs)` and `with_columns(**named_exprs)` default to no expression.
     assert!(is_default(
         "LazyFrame.select",
         json!({ "exprs": many(Vec::new()) }),
@@ -121,7 +121,7 @@ fn a_list_and_pairs_are_at_the_default_when_they_are_empty_and_the_default_is_em
 }
 
 #[test]
-fn a_single_flag_for_every_key_is_at_the_default_when_it_equals_it() {
+fn a_single_boolean_for_every_key_is_at_the_default_when_it_equals_it() {
     let sort = |descending: Json| {
         is_default(
             "LazyFrame.sort",
@@ -166,7 +166,7 @@ fn a_step_names_the_arguments_that_are_at_their_default() {
 }
 
 #[test]
-fn the_calls_inside_an_expression_name_theirs_at_the_place_of_their_link() {
+fn the_calls_inside_an_expression_name_theirs_at_the_position_of_their_method() {
     let shifted = step(
         "s",
         "LazyFrame.with_columns",
@@ -239,8 +239,8 @@ fn a_list_for_each_item_is_at_the_default_only_when_it_has_one_value_for_each_it
 
 #[test]
 fn a_number_is_the_default_of_an_expression_only_as_the_count_it_is_the_default_of() {
-    // `shift(n=1)` counts rows: a whole number is that count. A number with a fraction, a
-    // text and a number given to any other parameter are not what it holds by default.
+    // `shift(n=1)` counts rows: an integer is that count. A float, a string and a number given to
+    // any other parameter are not what it holds by default.
     let shifted = |n: Json| {
         defaulted(vec![step(
             "s",

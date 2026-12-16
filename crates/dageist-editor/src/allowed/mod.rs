@@ -2,22 +2,21 @@
 //! Polars and kept as tables.
 //!
 //! Polars' schema resolution does not refuse every invalid combination:
-//! `dt.date` of a `String` column has a schema, and fails only when rows are
-//! read. So the tables are built by running each combination on a few rows of
+//! `dt.date` of a `String` column has a schema, and fails only at execution.
+//! So the tables are built by executing each combination on a few rows of
 //! the dtype, including a null, and on an empty table, and a combination is
-//! allowed only when the schema and both runs succeed. There are three, each a
-//! text artifact under `api/catalogue/`, one combination to a line, sorted:
+//! allowed only when the schema and both executions succeed. There are three,
+//! each a text file under `api/catalogue/`, one combination to a line, sorted:
 //!
 //! - the **dtype table**: each expression method on a receiver of each
 //!   [representative dtype](dageist_catalog::allowed::Representative), and, for each expression
 //!   parameter, with an argument of each of them;
-//! - the **context table**: each entry in each [context](dageist_catalog::allowed::Context), a place
-//!   that holds an expression, up to two levels deep, twice: with the chain
-//!   going on from the entry, which says whether it may stand there, and with
-//!   the chain ending at it, which says whether it may end an expression
-//!   there;
-//! - the **option table**: each entry with each pair of its options, the flags
-//!   and the words of a choice.
+//! - the **context table**: each entry in each [context](dageist_catalog::allowed::Context), up
+//!   to two levels deep, twice: with the expression continuing after the
+//!   entry, which says whether it may stand there, and with the expression
+//!   ending at it, which says whether it may end an expression there;
+//! - the **option table**: each entry with each pair of its options, the
+//!   Booleans and the words of a choice.
 //!
 //! Some rules are not Polars' to hold, and are named in [`Rule`](dageist_engine_contract::Rule) and applied
 //! beside the tables. [`offers`] and [`offer`] answer, from the committed
@@ -29,8 +28,9 @@
 //! or a column compared with a null, and [`rule_forbids_a_repeated_pair_of_key_names`](dageist_catalog::allowed::rule_forbids_a_repeated_pair_of_key_names)
 //! for a join's key that makes a pair of output names again.
 //!
-//! [`read_typed`] answers what a text typed into a slot is: a number, a flag, a list of
-//! them and text, a date or a duration, as the engine reads it, with the dtype Polars gives it.
+//! [`read_typed`] answers what a string entered for an argument is: a number, a Boolean, a list
+//! of them and strings, a date or a duration, as the engine reads it, with the dtype Polars gives
+//! it.
 
 mod candidates;
 mod fields;

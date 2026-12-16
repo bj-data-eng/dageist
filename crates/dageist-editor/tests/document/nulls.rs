@@ -124,8 +124,8 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
 
 #[test]
 fn a_new_value_and_a_default_of_other_dtypes_are_not_known_to_have_a_supertype() {
-    // `new` is whole numbers and the default is text; each is judged apart, so whether Polars
-    // finds a dtype for both is not said, and nothing is refused.
+    // `new` is integers and the default is a string; each is judged apart, so whether Polars
+    // finds a dtype for both is not said, and no call is refused.
     let replace = call(
         "Expr.replace_strict",
         json!({ "old": field("a"), "new": field("a"), "default": field("b") }),
@@ -140,9 +140,9 @@ fn a_new_value_and_a_default_of_other_dtypes_are_not_known_to_have_a_supertype()
 
 #[test]
 fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype() {
-    // The receiver and both bounds meet in one dtype, so a bound of another dtype than the other
-    // is not judged beside the receiver alone: a whole number and a truth value find none beside a
-    // decimal, where each finds one beside it apart. Nothing is refused, and what follows is not
+    // The receiver and both bounds have one supertype, so a bound of another dtype than the other
+    // is not judged beside the receiver alone: an integer and a truth value find none beside a
+    // decimal, where each finds one beside it apart. No call is refused, and what follows is not
     // known.
     let interval = call(
         "Expr.is_between",
@@ -168,10 +168,10 @@ fn the_bounds_of_an_interval_of_other_dtypes_are_not_known_to_have_a_supertype()
 }
 
 #[test]
-fn a_test_of_closeness_given_a_number_without_a_dtype_beside_a_date_does_not_say_what_it_gives() {
-    // Polars refuses a date and a number typed without a dtype as ambiguous for this test, where
-    // it takes a typed number, so what the test gives of them is not said, as it is beside a
-    // number, which the number adapts to.
+fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_unsaid_dtype() {
+    // Polars refuses a date and a numeric literal without an explicit dtype as ambiguous for this
+    // test, where it takes a typed number, so what the test gives of them is not said, as it is
+    // beside a number, which the number adapts to.
     let close = call("Expr.is_close", json!({ "other": whole(1) }));
     let as_a_date = call("Expr.cast", json!({ "dtype": dtype("Date") }));
     let after_a_date = walk_of(
@@ -220,7 +220,7 @@ fn a_cast_gives_the_dtype_it_is_told_and_the_walk_follows_it() {
         )]),
     );
     let places = walked.expressions()[0].places();
-    // After the cast the chain has the dtype it was told, and a test for a null follows it.
+    // After the cast the expression has the dtype it was told, and a test for a null follows it.
     assert_eq!(
         places[1],
         Some(OfferPlace::new(
@@ -236,7 +236,7 @@ fn a_cast_gives_the_dtype_it_is_told_and_the_walk_follows_it() {
 
 #[test]
 fn a_cast_to_a_dtype_the_tables_do_not_cover_leaves_what_follows_not_known() {
-    // A list of lists is no representative dtype, so nothing is said of what a cast to it gives.
+    // A list of lists is no representative dtype, so no dtype is said of what a cast to it gives.
     let cast = call(
         "Expr.cast",
         json!({ "dtype": dtype("List(List(Float64))") }),
@@ -252,7 +252,7 @@ fn a_cast_to_a_dtype_the_tables_do_not_cover_leaves_what_follows_not_known() {
     assert!(walked.not_known().is_some());
 }
 
-/// A column of arrays of three given `call` with an argument that is a number typed in without a
+/// A column of arrays of three given `call` with an argument that is a numeric literal without a
 /// dtype and cast to `target`.
 fn arrays_given_a_cast_number(entry: &str, name: &str, target: &str, options: Value) -> Walk {
     let number = chain(
@@ -269,9 +269,9 @@ fn arrays_given_a_cast_number(entry: &str, name: &str, target: &str, options: Va
 }
 
 #[test]
-fn a_number_typed_in_without_a_dtype_that_is_cast_has_the_dtype_it_is_cast_to() {
-    // Python Polars 2.2.0: `pl.lit(2).cast(pl.Int8)` is an Int8, so the cut it gives is judged where
-    // the number alone has no dtype the walk tells.
+fn a_numeric_literal_without_an_explicit_dtype_that_is_cast_has_the_dtype_it_is_cast_to() {
+    // Python Polars 2.2.0: `pl.lit(2).cast(pl.Int8)` is an Int8, so the slice it gives is judged
+    // where the number alone has no dtype the walk tells.
     let walked = arrays_given_a_cast_number(
         "Expr.arr.head",
         "n",
@@ -283,8 +283,7 @@ fn a_number_typed_in_without_a_dtype_that_is_cast_has_the_dtype_it_is_cast_to() 
 }
 
 #[test]
-fn a_number_typed_in_without_a_dtype_that_is_cast_to_a_dtype_the_tables_do_not_cover_is_not_known()
-{
+fn a_numeric_literal_without_an_explicit_dtype_cast_to_a_dtype_the_tables_lack_is_not_known() {
     // A list of lists is no representative dtype, so the dtype of the cast number is not told, and
     // the walk does not say what an array holding it gives.
     let walked = arrays_given_a_cast_number(
@@ -330,8 +329,8 @@ fn a_missing_comparison_of_a_column_whose_dtype_is_not_known_is_not_judged_in_a_
 
 #[test]
 fn a_null_literal_of_another_dtype_given_to_a_fill_leaves_what_it_gives_not_known() {
-    // Polars gives the supertype of the two in its plan, and the dtype of what it fills in the
-    // rows where the null is folded away, for a list, so the walk does not say which.
+    // Polars gives the supertype of the two at schema resolution, and the dtype of what it fills
+    // at execution, where the null is folded away, for a list, so the walk does not say which.
     let filler = chain(
         json!({
             "entry": "polars.lit",

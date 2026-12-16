@@ -13,7 +13,7 @@ fn columns() -> Vec<String> {
 }
 
 #[test]
-fn a_new_group_by_starts_with_a_key_still_to_be_picked_and_the_call_that_finishes_it() {
+fn a_new_group_by_is_added_with_a_key_still_to_be_picked_and_the_call_that_finishes_it() {
     let columns = columns();
     let document = read(vec![])
         .add_step(
@@ -42,7 +42,7 @@ fn a_new_group_by_starts_with_a_key_still_to_be_picked_and_the_call_that_finishe
 }
 
 #[test]
-fn an_option_of_a_call_after_group_by_is_set_at_the_place_of_that_call() {
+fn an_option_of_a_call_after_group_by_is_set_at_the_position_of_that_call() {
     let document = read(vec![grouping(
         "g",
         json!({ "by": many(vec![field("k")]) }),
@@ -79,7 +79,7 @@ fn by_k() -> Value {
 }
 
 #[test]
-fn a_having_is_added_before_the_call_that_finishes_the_grouping_and_starts_with_a_test() {
+fn a_having_is_added_before_the_call_that_finishes_the_grouping_and_is_added_with_a_test() {
     let document = read(vec![grouping(
         "g",
         by_k(),
@@ -88,7 +88,7 @@ fn a_having_is_added_before_the_call_that_finishes_the_grouping_and_starts_with_
     let edited = document
         .insert_group_call(&step_at(0, "g"), 0, "LazyGroupBy.having")
         .expect("a having");
-    // An equality of a field and a value, each still to be picked, as a new filter starts.
+    // An equality of a column and a value, each still to be picked, as a new filter is added.
     let test = chain(
         json!({ "hole": null }),
         vec![call("Expr.eq", json!({ "other": hole() }))],
@@ -120,7 +120,7 @@ fn the_call_that_finishes_the_grouping_is_swapped_for_another_and_keeps_what_fit
         )],
     )]);
     let call_place = inside(0, "g", vec![Segment::Link(0)]);
-    // `last` has the flag too, so it keeps the choice.
+    // `last` has the Boolean too, so it keeps the choice.
     let edited = document
         .swap_group_call(&call_place, "LazyGroupBy.last")
         .expect("a swap");
@@ -147,7 +147,7 @@ fn the_call_that_finishes_the_grouping_is_swapped_for_another_and_keeps_what_fit
             vec![call("LazyGroupBy.sum", json!({}))],
         )],
     );
-    // A quantile must be given its share, which it starts with.
+    // A quantile must be given its share, which it is added with.
     let edited = document
         .swap_group_call(&call_place, "LazyGroupBy.quantile")
         .expect("a swap");
@@ -196,7 +196,7 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
         error.to_string().contains("a finished `group_by`"),
         "{error}"
     );
-    // Past the end, and a call that is no call of a group by.
+    // Out of bounds, and a call that is no call of a group by.
     let error = refused(document.insert_group_call(&step_at(0, "g"), 3, "LazyGroupBy.sum"));
     assert!(matches!(
         error.problem(),
@@ -207,7 +207,7 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
         matches!(error.problem(), EditProblem::NoStart { .. }),
         "{error}"
     );
-    // What is not a call of a step is no place of one.
+    // What is not a call of a step is no `Place` of one.
     let error = refused(document.remove_group_call(&inside(0, "g", vec![parameter("by")])));
     assert!(
         matches!(error.problem(), EditProblem::WrongPlace { .. }),

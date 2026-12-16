@@ -1,7 +1,7 @@
 //! JSON as the document reads and writes it, by RFC 8259.
 //!
 //! The reader keeps the order of an object's keys, refuses a repeated key and
-//! reads a number from its exact text, so a float comes back as the `f64` it
+//! reads a number from its exact digits, so a float comes back as the `f64` it
 //! was written from. `serde_json` cannot be asked for that here: its exact
 //! float reading is a feature that would also change how Polars is built.
 
@@ -12,14 +12,14 @@ use dageist_catalog::KindName;
 
 use super::MAX_NESTING;
 
-/// One JSON number, as its text says it is.
+/// One JSON number, as its digits say it is.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Number {
-    /// A whole number written without fraction or exponent, that an `i64` holds.
+    /// An integer written without fractional part or exponent, that an `i64` holds.
     Integer(i64),
-    /// A number written with a fraction or an exponent. It is finite.
+    /// A number written with a fractional part or an exponent. It is finite.
     Float(f64),
-    /// A whole number no `i64` holds, as it was written.
+    /// An integer no `i64` holds, as it was written.
     Large(String),
 }
 
@@ -50,12 +50,12 @@ impl Json {
         }
     }
 
-    /// A whole number.
+    /// An integer.
     pub(super) const fn integer(value: i64) -> Self {
         Self::Number(Number::Integer(value))
     }
 
-    /// A number written with a fraction or an exponent; `None` unless finite.
+    /// A number written with a fractional part or an exponent; `None` unless finite.
     pub(super) fn float(value: f64) -> Option<Self> {
         value
             .is_finite()
@@ -139,7 +139,7 @@ impl Json {
                 let _ = write!(text, "{value}");
             }
             // The shortest digits that read back as the same `f64`; always with a
-            // fraction or an exponent, and finite, so never `inf` or `NaN`.
+            // fractional part or an exponent, and finite, so never `inf` or `NaN`.
             Self::Number(Number::Float(value)) => {
                 let _ = write!(text, "{value:?}");
             }
@@ -192,27 +192,27 @@ fn write_string(value: &str, text: &mut String) {
     text.push('"');
 }
 
-/// A number as the document reads it from its text: a whole number an `i64`
-/// holds, a number written with a fraction or an exponent, or a whole number no
-/// `i64` holds.
+/// A number as the document reads it from its digits: an integer an `i64`
+/// holds, a number written with a fractional part or an exponent, or an integer
+/// no `i64` holds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum WrittenNumber {
-    /// A whole number written without fraction or exponent, that an `i64` holds.
+    /// An integer written without fractional part or exponent, that an `i64` holds.
     Integer(i64),
-    /// A number written with a fraction or an exponent. It is finite.
+    /// A number written with a fractional part or an exponent. It is finite.
     Float(f64),
-    /// A whole number no `i64` holds; its nearest `f64`.
+    /// An integer no `i64` holds; its nearest `f64`.
     Large(f64),
 }
 
-/// Why text is not a number as the document writes one.
+/// Why a string is not numeric as the document writes a number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NotWritten {
-    /// A whole number written with a leading zero, such as `01`.
+    /// An integer written with a leading zero, such as `01`.
     LeadingZero,
     /// A number too large for an `f64`.
     OutOfRange,
-    /// Anything else: text that is not a number, or more than a number.
+    /// Anything else: a string that is not numeric, or more than a number.
     NotANumber,
 }
 
@@ -245,14 +245,14 @@ pub(crate) fn read_number(text: &str) -> Result<WrittenNumber, NotWritten> {
     }
 }
 
-/// What is wrong with text that is not JSON.
+/// What is wrong with source text that is not JSON.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SyntaxProblem {
-    /// The text ends where more is needed.
+    /// The source text ends where more is needed.
     EndOfText,
     /// A character that cannot stand here.
     Unexpected(char),
-    /// A value is complete, and more text follows it.
+    /// A value is complete, and more source text follows it.
     TrailingText(char),
     /// A control character, `U+0000` to `U+001F`, inside a string; JSON
     /// writes it as an escape.
@@ -263,7 +263,7 @@ pub enum SyntaxProblem {
     InvalidUnicodeEscape,
     /// A `\u` escape of half a surrogate pair, with no other half beside it.
     LoneSurrogate,
-    /// A whole number written with a leading zero, such as `01`.
+    /// An integer written with a leading zero, such as `01`.
     LeadingZero,
     /// A number too large for an `f64`, which has no infinity in JSON.
     NumberOutOfRange,
@@ -304,9 +304,9 @@ impl fmt::Display for SyntaxProblem {
     }
 }
 
-/// Text that is not JSON, and where it goes wrong.
+/// Source text that is not JSON, and where it goes wrong.
 ///
-/// The place is the first character that is wrong, or the end of the text;
+/// The position is the first character that is wrong, or the end of the source text;
 /// for a repeated key, the key's opening quote; for a number out of range or
 /// with a leading zero, the number's first character. The line and the column
 /// count from 1: a line ends at `\n`, and the column counts characters, not
@@ -361,7 +361,7 @@ impl fmt::Display for SyntaxError {
 
 impl std::error::Error for SyntaxError {}
 
-/// A strict RFC 8259 reader over text, by recursive descent no deeper than
+/// A strict RFC 8259 reader over source text, by recursive descent no deeper than
 /// [`MAX_NESTING`].
 struct Reader<'a> {
     text: &'a str,
@@ -378,7 +378,7 @@ impl Reader<'_> {
         self.text.as_bytes().get(self.at).copied()
     }
 
-    /// Fails at the next character, or at the end of the text.
+    /// Fails at the next character, or at the end of the source text.
     fn fail(&self, problem: SyntaxProblem) -> SyntaxError {
         SyntaxError::at(self.text, self.at, problem)
     }
@@ -387,7 +387,7 @@ impl Reader<'_> {
         SyntaxError::at(self.text, offset, problem)
     }
 
-    /// Fails because the next character is not what the text needs here.
+    /// Fails because the next character is not what the source text needs here.
     fn unexpected(&self) -> SyntaxError {
         self.fail(
             self.peek()

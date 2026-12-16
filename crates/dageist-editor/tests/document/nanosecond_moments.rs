@@ -1,4 +1,4 @@
-//! The rule a moment in nanoseconds that nanoseconds cannot hold is refused by, where the walk
+//! The rule a `Datetime` in nanoseconds that nanoseconds cannot hold is refused by, where the walk
 //! judges a call of `polars.datetime` and where the engine answers that a range's bound is one.
 //! The refusals are the rule `nanosecond-moment-is-held`, not a reason without a rule, so that
 //! the view names the rule.
@@ -14,7 +14,7 @@ use crate::support::{
 
 const RULE: &str = "nanosecond-moment-is-held";
 
-/// The walk of `select(expression)` on a table of one column, `a`, of whole numbers, by an engine
+/// The walk of `select(expression)` on a table of one column, `a`, of integers, by an engine
 /// that answers a question of a range with `reply`.
 fn walked(expression: Value, reply: fn(&RangeRequest) -> Result<RangeCount, RangeError>) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
@@ -65,7 +65,7 @@ fn moment_in_nanoseconds(year: Value) -> Value {
 }
 
 #[test]
-fn a_moment_in_nanoseconds_of_a_year_they_do_not_hold_or_a_column_is_refused_by_the_rule() {
+fn a_datetime_in_nanoseconds_of_a_year_they_do_not_hold_or_a_column_is_refused_by_the_rule() {
     // 2300 is past 2262, the last year nanoseconds hold, and a column may hold any year.
     for (probe, year) in [("2300", whole(2300)), ("a column", field("a"))] {
         let walk = walked(moment_in_nanoseconds(year), nothing_asked);
@@ -105,7 +105,7 @@ fn range_of_moments(unit: &str) -> Value {
 }
 
 #[test]
-fn a_range_the_engine_says_has_a_moment_nanoseconds_do_not_hold_is_refused_by_the_rule() {
+fn a_range_the_engine_says_has_a_datetime_nanoseconds_do_not_hold_is_refused_by_the_rule() {
     let walk = walked(range_of_moments("ns"), |_| {
         Err(RangeError::NanosecondMoment(
             "2300-01-01 is out of bounds for time unit `ns`".to_owned(),

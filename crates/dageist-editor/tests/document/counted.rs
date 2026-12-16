@@ -1,6 +1,6 @@
 //! What the walk says of the methods that take some of the values they follow, and of the others
-//! whose count of values the data or the arguments decide: how many values a chain gives, where
-//! each place takes such a count, and what it is met with.
+//! whose count of values the data or the arguments decide: how many values an expression gives,
+//! where each context takes such a count, and what it is met with.
 //!
 //! The table is the walk tests' own, whose columns are `a` (`Int64`), `b` (`String`), `f`
 //! (`Boolean`) and `k` (`Int64`). Every expected value is worked out by hand from what Python
@@ -38,7 +38,7 @@ fn source() -> Schema {
     ])
 }
 
-/// A table of two columns of a dtype that is no list or array, each the other's kind: a column of
+/// A table of two columns of a dtype that is no list or array, each the other's dtype: a column of
 /// the dtype `Null` and one of a struct, for the cases the table of `source` has no pair for.
 fn pairs() -> Schema {
     let record = |name: &str| Dtype::Struct(vec![Field::new(name, Dtype::Int64)]);
@@ -50,7 +50,7 @@ fn pairs() -> Schema {
     ])
 }
 
-/// A table another table joins: `rk` holds whole numbers.
+/// A table another table joins: `rk` holds integers.
 fn inputs() -> Inputs {
     let mut inputs = Inputs::new();
     inputs
@@ -252,7 +252,7 @@ fn a_method_that_takes_some_of_the_values_gives_a_count_the_arguments_state() {
     for (name, calls, count) in cases {
         let walk = select_of(vec![on("a", calls)]);
         let expression = item(&walk, 0);
-        // The places of the values and the number of the distinct ones are whole numbers of 32 bits.
+        // The indices of the values and the number of the distinct ones are integers of 32 bits.
         let dtype = if matches!(name, "arg_unique" | "unique_counts") {
             Representative::UInt32
         } else {
@@ -280,7 +280,7 @@ fn a_difference_gives_as_many_values_as_the_rows_unless_it_drops_the_first() {
 }
 
 #[test]
-fn a_chain_that_goes_on_to_an_aggregate_is_one_value_whatever_count_its_first_method_gives() {
+fn an_expression_that_goes_on_to_an_aggregate_is_one_value_whatever_count_its_first_method_gives() {
     for (name, calls) in [
         ("head", vec![head(2), call("Expr.sum", json!({}))]),
         (
@@ -317,9 +317,9 @@ fn a_chain_that_goes_on_to_an_aggregate_is_one_value_whatever_count_its_first_me
 
 #[test]
 fn what_a_method_takes_of_one_value_is_one_value_only_where_it_keeps_the_value() {
-    // Python Polars 2.2.0, of the sum of `a`, one value: the first `n` of it, or from a place, or
-    // every nth from a place, or the top `k`, leave the value where the count and the place leave
-    // one, and none where they leave none, which a select refuses beside a column. What is
+    // Python Polars 2.2.0, of the sum of `a`, one value: the first `n` of it, or from an offset, or
+    // every nth from an offset, or the top `k`, leave the value where the count and the offset
+    // leave one, and none where they leave none, which a select refuses beside a column. What is
     // different or most common in one value is that value, and a difference that drops the first
     // value of one value drops it.
     let sum = || call("Expr.sum", json!({}));
@@ -607,7 +607,7 @@ fn the_values_where_a_condition_holds_are_a_count_even_of_one_value() {
 }
 
 #[test]
-fn a_count_may_stand_in_a_select_beside_nothing_that_is_the_rows() {
+fn a_count_may_stand_in_a_select_beside_no_expression_that_is_the_rows() {
     let alone = select_of(vec![on("a", vec![head(2)])]);
     assert_eq!(alone.refusal(), None);
     let with_one = select_of(vec![
@@ -853,8 +853,8 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
 
 #[test]
 fn what_a_method_takes_of_one_value_ends_where_one_value_does() {
-    // The first of one value is that value, and the places of the values that differ in one value
-    // are the place of that one: a sort key takes one value, which a count it is not.
+    // The first of one value is that value, and the indices of the values that differ in one value
+    // are the index of that one: a sort key takes one value, which a count it is not.
     let literal = || call("polars.lit", json!({ "value": { "integer": 1 } }));
     for method in [call("Expr.arg_unique", json!({})), head(2)] {
         let walk = walk_of(
@@ -937,7 +937,7 @@ fn a_replacement_of_one_value_is_not_given_a_count_of_more_than_one_to_meet_it()
 }
 
 #[test]
-fn a_search_gives_a_place_for_each_value_it_looks_for() {
+fn a_search_gives_an_index_for_each_value_it_looks_for() {
     // The sorted values of `a` are searched for one value, for the rows, and for a count.
     let typed = chain(
         call(
@@ -1187,9 +1187,9 @@ fn a_method_that_is_not_told_how_many_takes_what_python_takes_of_the_rows() {
 
 #[test]
 fn the_least_and_the_greatest_value_a_dtype_holds_are_one_value_of_the_dtype() {
-    // Python Polars 2.2.0 plans `lower_bound` and `upper_bound` as a literal of the dtype, which is
-    // one value whatever the rows are: `pl.select(pl.col("a").upper_bound())` of three rows gives
-    // one row.
+    // Python Polars 2.2.0 resolves `lower_bound` and `upper_bound` to a literal of the dtype at
+    // schema resolution, which is one value whatever the rows are:
+    // `pl.select(pl.col("a").upper_bound())` of three rows gives one row.
     for bound in ["lower_bound", "upper_bound"] {
         let walk = select_of(vec![on(
             "a",
@@ -1204,17 +1204,17 @@ fn the_least_and_the_greatest_value_a_dtype_holds_are_one_value_of_the_dtype() {
     }
 }
 
-/// A number typed in without a dtype, as the call that starts a chain.
+/// A numeric literal without an explicit dtype, as the call that begins an expression.
 fn untyped(number: Value) -> Value {
     call("polars.lit", json!({ "value": number }))
 }
 
-/// A number typed in without a dtype, as an expression that is an argument.
+/// A numeric literal without an explicit dtype, as an expression that is an argument.
 fn untyped_argument(number: Value) -> Value {
     chain(untyped(number), Vec::new())
 }
 
-/// The walk of a select of one chain, which starts with `start` and goes on with `links`.
+/// The walk of a select of one expression, which begins with `start` and goes on with `links`.
 fn walk_of_chain(start: Value, links: Vec<Value>) -> Walk {
     select_of(vec![chain(start, links)])
 }
@@ -1243,13 +1243,14 @@ fn refused_by_the_bound_rule(walk: &Walk) -> bool {
     })
 }
 
-/// Polars 2.2.0 keeps a number typed in without a dtype as `dyn int` or `dyn float` as it plans a call
-/// that asks for the dtype, and cannot name the least or the greatest value of it: "cannot determine
-/// lower bound for dtype `dyn int`", at the schema, in both engines and on a table of no rows. It does
-/// the same through the calls that keep the number open and through a condition whose values are such
-/// numbers, which the walk's tracker of an untyped number follows: `abs` keeps it open.
+/// Polars 2.2.0 keeps a numeric literal without an explicit dtype as `dyn int` or `dyn float` at
+/// schema resolution of a call that asks for the dtype, and cannot name the least or the greatest
+/// value of it: "cannot determine lower bound for dtype `dyn int`", at the schema, in the in-memory
+/// and the streaming engine and on a table of no rows. It does the same through the calls that keep
+/// the number open and through a condition whose values are such numbers, which the walk's tracker
+/// of an untyped number follows: `abs` keeps it open.
 #[test]
-fn the_bound_of_a_number_typed_without_a_dtype_is_refused_by_its_own_rule() {
+fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_own_rule() {
     let numbers = [json!({ "integer": 1 }), json!({ "float": 1.5 })];
     for bound_id in ["lower_bound", "upper_bound"] {
         for number in &numbers {
@@ -1391,9 +1392,9 @@ const COLUMN_EXPLODES: [&str; 2] = ["Expr.explode", "Expr.list.explode"];
 
 /// `explode`, `list.explode` and `arr.explode` give a value for each element of what they follow, which is a
 /// count the data decide whether the receiver is the column, one value of it or the first rows of
-/// it, and whatever flags they are given: a list of two and an empty list give two values and none
-/// or, with `empty_as_null`, one null, and a null list gives one null or, without `keep_nulls`,
-/// none, so no count the walk could say is more than a count not known.
+/// it, and whatever Boolean options they are given: a list of two and an empty list give two values
+/// and none or, with `empty_as_null`, one null, and a null list gives one null or, without
+/// `keep_nulls`, none, so no count the walk could say is more than a count not known.
 #[test]
 fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_and_are_given() {
     let explode = |id: &str, arguments: Value| call(id, arguments);
@@ -1484,7 +1485,7 @@ fn the_elements_of_lists_are_refused_where_the_rows_are_needed_and_taken_as_one_
 
 /// A join's key that gives the elements of what it follows is not elementwise, as Polars refuses
 /// with "all join key expressions must be elementwise", whatever the rows: by the tables where
-/// they have a line for what the key starts from, and by the rule `key-is-elementwise` where they
+/// they have a line for what the key begins with, and by the rule `key-is-elementwise` where they
 /// have none, a list of lists; an aggregate of the elements of a list or an array of an element
 /// dtype the tables have is one value and is taken.
 #[test]
@@ -1527,7 +1528,7 @@ fn a_join_key_that_gives_the_elements_of_what_it_follows_is_not_elementwise() {
             "{id} of a column the tables have no class of"
         );
         // What the key gives is not a dtype the walk knows, so it cannot tell whether the sum of
-        // it holds, and says nothing against it (#237): Polars refuses the sum of lists.
+        // it holds, and refuses no part of it (#237): Polars refuses the sum of lists.
         assert_eq!(
             join(on(
                 unclassed_column,
@@ -1552,10 +1553,10 @@ fn a_join_key_that_gives_the_elements_of_what_it_follows_is_not_elementwise() {
 /// `list.explode` is the native explode of the expression, which Polars takes after a list, after
 /// an array and after a column that is neither, and the tables measure all three, so the walk takes
 /// each, as it takes `struct.json_encode` after a column that is no struct; `arr.explode` is a
-/// function of the arrays, which Polars refuses of every other dtype when it plans the step. After a
+/// function of the arrays, which Polars refuses of every other dtype at schema resolution. After a
 /// list or an array `list.explode` gives the elements, a count not known; after a column that is no
-/// list or array Polars gives the column as it is, whatever the flags, so the walk gives what it
-/// follows: as many values, or one value, in the shape it has.
+/// list or array Polars gives the column as it is, whatever the Boolean options, so the walk gives
+/// what it follows: as many values, or one value, in the shape it has.
 fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_arrays_only(
     id: &str,
 ) {
@@ -1608,8 +1609,8 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
             }
         }
     }
-    // One value of such a column, and a number typed in, stay one value, of the dtype they have: a
-    // whole number typed without a dtype is a 32-bit one.
+    // One value of such a column, and a numeric literal, stay one value, of the dtype they have: an
+    // integer literal without an explicit dtype is a 32-bit one.
     let literal = call("polars.lit", json!({ "value": { "integer": 1 } }));
     for (what, dtype, walk) in [
         (

@@ -191,7 +191,8 @@ impl Walker<'_> {
     /// Asks whether the share a frame's `quantile` is given may stand: one value, and a number, as
     /// the table of `Expr.quantile` says for each column Polars computes a quantile of. Polars
     /// reads the share once for each such column and refuses it with that method's words, and
-    /// reads it for none where every column is text, a flag or of a dtype it plans as a null.
+    /// reads it for none where every column is a string, a Boolean or of a dtype it resolves to
+    /// `Null` at schema resolution.
     pub(super) fn quantile_share(
         &mut self,
         found: &[(String, Operand)],
@@ -217,8 +218,8 @@ impl Walker<'_> {
         let shares = [("quantile", share)];
         let float = [("quantile", Representative::Float64)];
         // The columns Polars computes a quantile of: those the method of an expression takes,
-        // but a flag, which the step leaves a null, and a column of the dtype Null, which it
-        // plans as one.
+        // but a Boolean, which the step leaves a null, and a column of the dtype Null, which it
+        // resolves to one at schema resolution.
         let mut places = Vec::new();
         for field in self.source.iter() {
             let Some(class) = Representative::of(field.dtype()) else {
@@ -280,10 +281,10 @@ impl Walker<'_> {
     /// Walks the method of an expression that Python runs over the columns of the table for `shift` and
     /// `fill_null`: a select of `col(name).method(...)` of each column it picks, with the arguments the
     /// step is given. Python's `shift` takes every column, and its `fill_null` the columns of the dtypes
-    /// that the Python type of its value lists where that is a number or a flag written alone, and every
-    /// column where it is any other expression or a strategy. What the tables say of the method for the
-    /// dtype of each column, and what the walk of a chain says of the arguments it meets there, is
-    /// said of the step, at the argument that is refused.
+    /// that the Python type of its value lists where that is a number or a Boolean written alone,
+    /// and every column where it is any other expression or a strategy. What the tables say of the
+    /// method for the dtype of each column, and what the walk of an expression says of the
+    /// arguments it meets there, is said of the step, at the argument that is refused.
     pub(super) fn run_over_columns(&mut self) -> Result<(), EngineError> {
         let (method, parameters): (&str, &[&str]) = match self.step.entry_id() {
             "LazyFrame.shift" => ("Expr.shift", &["n", "fill_value"]),
@@ -299,8 +300,8 @@ impl Walker<'_> {
         );
         let mut names = Vec::new();
         for field in self.source.iter() {
-            // A dtype that has no class is none of the numbers, the flag and the dtype Null that
-            // Python lists, so a number or a flag written bare does not fill it.
+            // A dtype that has no class is none of the numbers, the Boolean and the dtype Null that
+            // Python lists, so a number or a Boolean written bare does not fill it.
             let picked = match (scalar, Representative::of(field.dtype())) {
                 (None, _) => true,
                 (Some(scalar), Some(class)) => fill::fills(class, Some(scalar), supertype),
@@ -380,7 +381,7 @@ impl Walker<'_> {
         self.path.clear();
     }
 
-    /// The column read by name, as the expression the walk of a select starts from.
+    /// The column read by name, as the expression the walk of a select begins with.
     fn column_expression(name: &str) -> Expression {
         Expression::from_parts(
             Start::Call(Call::from_parts(
@@ -488,9 +489,9 @@ impl Walker<'_> {
         }
     }
 
-    /// The indices of a gather are whole numbers, which Polars checks of the dtype the indices give when
-    /// it plans the step: a list of whole numbers typed in is a series of 64-bit whole numbers, and an
-    /// expression is judged by the class its chain ends in, where the walk knows it.
+    /// The indices of a gather are integers, which Polars checks of the dtype the indices give when
+    /// it resolves the schema of the step: an integer list literal is a series of 64-bit integers,
+    /// and an expression is judged by the class its expression ends in, where the walk knows it.
     pub(super) fn gather_indices(&mut self) {
         if self.step.entry_id() != "LazyFrame.gather" {
             return;
@@ -651,14 +652,15 @@ impl Walker<'_> {
         }
     }
 
-    /// An unpivot names the two columns it adds, which no column of the table has, and gives the values
-    /// the dtype Polars finds for the columns it turns into rows together. Polars takes the dtype of
-    /// each column, in the order the step names them, with the dtype it found for the columns before it,
-    /// from the dtype Null, whatever their number, and the walk does the same: the rule of their dtypes
-    /// says what a binary, a categorical, an enum and the dtype Null meet, which the tables have no
-    /// class of, and the tables say what two others meet, as `polars.coalesce` of two columns of them.
-    /// A name that is a pattern in `on`, or in `index` where `on` is left to every column but it, picks
-    /// columns the walk does not read, which leaves the columns turned into rows unknown.
+    /// An unpivot names the two columns it adds, which no column of the table has, and gives the
+    /// values the dtype Polars finds for the columns it turns into rows together. Polars takes the
+    /// dtype of each column, in the order the step names them, with the dtype it found for the
+    /// columns before it, from the dtype Null, whatever their number, and the walk does the same:
+    /// the rule of their dtypes gives the supertype of a binary, a categorical, an enum and the
+    /// dtype Null, which the tables have no class of, and the tables give the supertype of two
+    /// others, as `polars.coalesce` of two columns of them. A name that is a pattern in `on`, or in
+    /// `index` where `on` is left to every column but it, picks columns the walk does not read,
+    /// which leaves the columns turned into rows unknown.
     fn unpivot_columns(&mut self) -> Result<(), EngineError> {
         let text = |step: &Call, parameter: &str| match step.argument(parameter) {
             Some(Value::String(text)) => Some(text.clone()),
@@ -749,9 +751,9 @@ impl Walker<'_> {
         Ok(())
     }
 
-    /// The dtype that `held` and `next` meet in as the tables say of `polars.coalesce` of two columns
-    /// of them, as exact as the tables follow it. `None` where the walk refuses them, which it does at
-    /// `place`, or cannot say what they meet in, which marks the step not known and ends the walk of
+    /// The supertype of `held` and `next` as the tables say of `polars.coalesce` of two columns of
+    /// them, as exact as the tables follow it. `None` where the walk refuses them, which it does at
+    /// `place`, or cannot say their supertype, which marks the step not known and ends the walk of
     /// the columns: what is not known is not guessed.
     fn meet_as_coalesce(
         &mut self,
@@ -790,9 +792,9 @@ impl Walker<'_> {
             .and_then(Allowance::result)
             .and_then(ResultDtype::dtype)
             .cloned();
-        // Where the tables cannot tell what the two meet in, the step is not known, in the words the
-        // coalesce of the two gives, and the columns after them are not judged against a dtype the
-        // walk does not have.
+        // Where the tables cannot tell the supertype of the two, the step is not known, in the
+        // words the coalesce of the two gives, and the columns after them are not judged against a
+        // dtype the walk does not have.
         let words = match (walk.not_known(), &met) {
             (Some(words), _) => Some(words.to_owned()),
             (None, None) => {
@@ -808,8 +810,8 @@ impl Walker<'_> {
     }
 
     /// Asks whether the columns that `drop_nans` is told to look at may each be tested for a NaN,
-    /// which is what Polars makes of them: it refuses a column that `is_nan` refuses, such as text,
-    /// when the rows run, with that method's words. The tables say which dtypes those are. The
+    /// which is what Polars makes of them: it refuses a column that `is_nan` refuses, such as a
+    /// string, at execution, with that method's words. The tables say which dtypes those are. The
     /// columns it looks at when it is told none are the floating-point ones, which it accepts.
     pub(super) fn nan_test_columns(&mut self) -> Result<(), EngineError> {
         if self.step.entry_id() != "LazyFrame.drop_nans" {

@@ -1,12 +1,12 @@
-//! The tree the text reads as: expressions, the chains of attributes and calls that follow them,
-//! and the arguments of a call, each with its span.
+//! The tree that source text parses to: expressions, the [`Chain`]s of attributes and calls that
+//! follow them, and the arguments of a call, each with its span.
 
 use crate::span::Span;
 
-/// A text read whole: its one expression, and the comments that stand before no attribute.
+/// Source text parsed whole: its one expression, and the comments that stand before no attribute.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Source {
-    /// The expression the text holds.
+    /// The expression the source text holds.
     pub expression: Expr,
     /// The comments that stand before something other than an attribute's dot, in the order
     /// they stand. A comment before a dot is the attribute's, in [`Link::Attribute`].
@@ -33,7 +33,7 @@ impl Comment {
     }
 }
 
-/// An expression, with the stretch of the text it was read from.
+/// An expression, with the span of the source text it was parsed from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Expr {
     /// Where the expression stands.
@@ -47,7 +47,7 @@ pub struct Expr {
 pub enum ExprKind {
     /// A bare name, such as `lf` or `limit`.
     Name(String),
-    /// A number, text, `True`, `False` or `None`.
+    /// A numeric literal, a string, `True`, `False` or `None`.
     Literal(Literal),
     /// `...`.
     Ellipsis,
@@ -71,13 +71,14 @@ pub struct Literal {
 /// What a literal stands for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LiteralValue {
-    /// A whole number in decimal digits, with a `-` before them when it is negative and without
+    /// An integer in decimal digits, with a `-` before them when it is negative and without
     /// the underscores it was written with. How large it may be is for the reader of the tree.
     Integer(String),
-    /// A number with a fraction or an exponent, as Rust and Python both read it: digits, a point
-    /// and an exponent, with a `-` before them when it is negative and without underscores.
+    /// A float, with a decimal point or an exponent, as Rust and Python both parse it: digits, a
+    /// decimal point and an exponent, with a `-` before them when it is negative and without
+    /// underscores.
     Float(String),
-    /// Text, with its escapes read.
+    /// A string, with its escapes resolved.
     String(String),
     /// `True`.
     True,
@@ -91,14 +92,14 @@ pub enum LiteralValue {
 /// head `pl`, then `.col`, `("a")`, `.abs` and `()`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Chain {
-    /// What the chain starts with. It is never a chain itself: a chain in brackets that is
-    /// followed by more is read as one chain.
+    /// The expression the `Chain` begins with. It is never a `Chain` itself: a `Chain` in brackets
+    /// that is followed by more attributes or calls is parsed as one `Chain`.
     pub head: Box<Expr>,
     /// What follows the head, in order. There is at least one.
     pub links: Vec<Link>,
 }
 
-/// One attribute or call of a chain.
+/// One attribute or call of a [`Chain`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum Link {
     /// `.name`.
@@ -199,8 +200,8 @@ impl Expr {
         Self::new(ExprKind::Name(name.into()))
     }
 
-    /// `head` followed by `links`, made in code. A head that is a chain is continued, and no links
-    /// leave the head as it is.
+    /// `head` followed by `links`, made in code. A head that is a `Chain` is continued, and an
+    /// empty `links` leaves the head as it is.
     #[must_use]
     pub fn chain(head: Self, links: Vec<Link>) -> Self {
         if links.is_empty() {

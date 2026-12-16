@@ -1,11 +1,11 @@
-//! What a struct holds, and what the calls that read, name and make structs say of it.
+//! What a `Struct` holds, and what the calls that read, name and make structs say of it.
 //!
 //! The tables hold one class for every struct, [`Representative::Struct`], measured on a struct of
 //! two fields, so what depends on the fields is not the tables': it is worked out here from the
-//! fields the walk carries, the way an array's width and a moment's zone are carried beside the
-//! class. A struct's fields are the names in order and the dtype of each, as far as they are
-//! known; a field whose dtype no class of the tables covers has no class. Where the walk lost the
-//! fields it carries none, and says so, as it does for any dtype it does not know.
+//! fields the walk carries, the way an `Array`'s width and a `Datetime`'s time zone are carried
+//! beside the class. A struct's fields are the names in order and the dtype of each, as far as
+//! they are known; a field whose dtype no class of the tables covers has no class. Where the walk
+//! lost the fields it carries none, and says so, as it does for any dtype it does not know.
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name, unknown_dtype};
@@ -15,31 +15,32 @@ use dageist_engine_contract::{Dtype, EngineError, Rule, TimeUnit};
 use super::offers::chosen::Chosen;
 
 /// How many fields a struct the walk makes holds at most: a call that makes more, as `splitn`
-/// does of a number far beyond any text, gives a struct whose fields are not carried.
+/// does of an `n` far beyond any string's length, gives a struct whose fields are not carried.
 const MOST_FIELDS: usize = 4096;
 
 /// One field of a struct: its name, and its dtype as far as it is known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Field {
     name: String,
-    /// The dtype, none where it is not known. A field that is a struct holds the dtype made of its
-    /// fields, in which a dtype that is not known stands as the one the tables write `?`.
+    /// The dtype, `None` where it is not known. A field that is a struct holds the dtype made of
+    /// its fields, in which a dtype that is not known stands as the one the tables write `?`.
     dtype: Option<Dtype>,
     /// What a field that is a struct holds, where that is known.
     fields: Option<Fields>,
-    /// Whether the field was made of a number typed without a dtype, which Polars keeps open: what
-    /// reads the field and meets another number gives the dtype of that number, not the one the
-    /// struct is written with.
+    /// Whether the field was made of a numeric literal without an explicit dtype, which Polars
+    /// keeps open: what reads the field and is combined with another number gives the dtype of
+    /// that number, not the one the struct is written with.
     loose: bool,
-    /// The width of the array the field is, where it is one whose width is known.
+    /// The width of the `Array` the field is, where it is one whose width is known.
     width: Option<usize>,
 }
 
 impl Field {
-    /// The dtype of the field as a result, none where it is not known.
+    /// The dtype of the field as a result, `None` where it is not known.
     fn result_dtype(&self) -> Option<ResultDtype> {
         let result = ResultDtype::of_dtype(self.dtype.clone()?);
-        // A number left open meets another as that one's dtype, which the tables do not say.
+        // A numeric literal left open is combined with another number as that one's dtype, which
+        // the tables do not say.
         Some(if self.loose {
             result.without_class()
         } else {
@@ -62,8 +63,8 @@ impl Field {
         }
     }
 
-    /// The field `name` of a class the walk knows, or of none where it does not: of the dtype the
-    /// tables measured the class on.
+    /// The field `name` of a class the walk knows, or of no dtype where it does not: of the dtype
+    /// the tables measured the class on.
     #[must_use]
     pub fn of_class(name: impl Into<String>, class: Option<Representative>) -> Self {
         Self {
@@ -75,8 +76,8 @@ impl Field {
         }
     }
 
-    /// The field as the struct stores it: the dtype Polars keeps its values as, inside a list, an
-    /// array and a struct too, and none where the walk does not say it.
+    /// The field as the struct stores it: the physical dtype Polars keeps its values as, inside a
+    /// `List`, an `Array` and a `Struct` too, and `None` where the walk does not say it.
     fn physical(&self) -> Self {
         let dtype = self.dtype.as_ref().and_then(physical_dtype);
         Self {
@@ -91,12 +92,12 @@ impl Field {
         }
     }
 
-    /// Whether the field was made of a number typed without a dtype, which stays open.
+    /// Whether the field was made of a numeric literal without an explicit dtype, which stays open.
     pub(super) const fn is_loose(&self) -> bool {
         self.loose
     }
 
-    /// The width of the array the field is, where it is known.
+    /// The width of the `Array` the field is, where it is known.
     #[must_use]
     pub const fn width(&self) -> Option<usize> {
         self.width
@@ -108,13 +109,13 @@ impl Field {
         &self.name
     }
 
-    /// The class of the field's dtype, none where the tables cover none.
+    /// The class of the field's dtype, `None` where the tables cover none.
     #[must_use]
     pub fn class(&self) -> Option<Representative> {
         self.dtype.as_ref().and_then(Representative::of)
     }
 
-    /// The field's dtype, none where it is not known.
+    /// The field's dtype, `None` where it is not known.
     #[must_use]
     pub const fn dtype(&self) -> Option<&Dtype> {
         self.dtype.as_ref()
@@ -128,7 +129,8 @@ impl Field {
             .map_or_else(|| dtype_name(&unknown_dtype()), dtype_name)
     }
 
-    /// The same field, which is an array of the width `width` where it is one the tables measured.
+    /// The same field, which is an `Array` of the width `width` where it is one the tables
+    /// measured.
     fn at_width(mut self, width: usize) -> Self {
         self.width = Some(width);
         self.dtype = self
@@ -154,11 +156,11 @@ impl Field {
     }
 }
 
-/// The dtype Polars stores the values of `dtype` as: a whole number of 32 bits for a date, of 64
-/// bits for a moment, a length of time and a time of day, of 128 bits for a decimal, and the same
-/// inside a list, an array and a struct. A categorical and an enum are stored as a number whose
-/// width the tables have no class for (#237), which the walk does not say; every other dtype is
-/// stored as it is.
+/// The physical dtype Polars stores the values of `dtype` as: an `Int32` for a `Date`, an `Int64`
+/// for a `Datetime`, a `Duration` and a `Time`, an `Int128` for a `Decimal`, and the same inside a
+/// `List`, an `Array` and a `Struct`. A `Categorical` and an `Enum` are stored as an unsigned
+/// integer whose width the tables have no class for (#237), which the walk does not say; every
+/// other dtype is stored as it is.
 fn physical_dtype(dtype: &Dtype) -> Option<Dtype> {
     Some(match dtype {
         Dtype::Date => Dtype::Int32,
@@ -248,7 +250,7 @@ impl Fields {
         self.0.len()
     }
 
-    /// Whether there is none.
+    /// Whether there is no field.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -260,7 +262,7 @@ impl Fields {
         self.0.iter().find(|field| field.name == name)
     }
 
-    /// Whether a field was made of a number typed without a dtype, which stays open.
+    /// Whether a field was made of a numeric literal without an explicit dtype, which stays open.
     pub(crate) fn has_a_loose_field(&self) -> bool {
         self.0.iter().any(|field| {
             field.is_loose() || field.fields.as_ref().is_some_and(Fields::has_a_loose_field)
@@ -345,19 +347,20 @@ impl<'a> Input<'a> {
         }
     }
 
-    /// The same input, which is an array of the width `width` where that is known.
+    /// The same input, which is an `Array` of the width `width` where that is known.
     #[must_use]
     pub const fn with_width(mut self, width: Option<usize>) -> Self {
         self.width = width;
         self
     }
 
-    /// Whether the input is a number typed without a dtype, or a struct that holds one.
+    /// Whether the input is a numeric literal without an explicit dtype, or a struct that holds
+    /// one.
     pub(super) fn is_loose(&self) -> bool {
         self.loose || self.fields.is_some_and(Fields::has_a_loose_field)
     }
 
-    /// The same input, which is a number typed without a dtype where `loose`.
+    /// The same input, which is a numeric literal without an explicit dtype where `loose`.
     #[must_use]
     pub const fn loose_if(mut self, loose: bool) -> Self {
         self.loose = loose;
@@ -368,19 +371,20 @@ impl<'a> Input<'a> {
 /// What a call gives of a struct.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Gives {
-    /// The call decides nothing of fields: it gives what the tables say, and keeps the fields of the
+    /// The call decides no field: it gives what the tables say, and keeps the fields of the
     /// struct it follows where it gives one.
     Nothing,
     /// A struct, whose fields are known or not.
     Struct(Option<Fields>),
-    /// One value, the field of a struct that was read, or none where the walk does not know it.
+    /// One value, the field of a struct that was read, or `None` where the walk does not know it.
     Field(Option<Field>),
     /// One column for each field, which an unnest writes.
     Columns(Option<Fields>),
     /// A struct the call gives, whose dtype the call does not yet say: the pattern that names the
     /// fields of `extract_groups` is not given.
     Unknown,
-    /// A call that reads, drops or renames fields of a struct whose fields the chain does not know:
+    /// A call that reads, drops or renames fields of a struct whose fields the expression does not
+    /// know:
     /// whether Polars refuses the names it is given depends on them, so the walk cannot say, and
     /// neither can it say what the call gives.
     Undecided,
@@ -389,7 +393,8 @@ pub(super) enum Gives {
 /// The refusal of a call: the rule and what it says of the case.
 pub(super) type Said = (Rule, String);
 
-/// The names an option names, as the walk gives them: the texts the call is given for the parameter.
+/// The names an option names, as the walk gives them: the strings the call is given for the
+/// parameter.
 fn given<'a>(chosen: &Chosen<'a>, parameter: &str) -> Vec<&'a str> {
     chosen
         .names
@@ -399,7 +404,7 @@ fn given<'a>(chosen: &Chosen<'a>, parameter: &str) -> Vec<&'a str> {
         .collect()
 }
 
-/// The word a flag is set to, if it is set.
+/// The word a Boolean option is set to, if it is set.
 fn word<'a>(chosen: &Chosen<'a>, parameter: &str) -> Option<&'a str> {
     chosen
         .options
@@ -408,7 +413,7 @@ fn word<'a>(chosen: &Chosen<'a>, parameter: &str) -> Option<&'a str> {
         .map(|(_, word)| *word)
 }
 
-/// The whole number a call is given for `parameter`.
+/// The integer a call is given for `parameter`.
 fn number(chosen: &Chosen<'_>, parameter: &str) -> Option<i64> {
     chosen
         .numbers
@@ -417,7 +422,7 @@ fn number(chosen: &Chosen<'_>, parameter: &str) -> Option<i64> {
         .map(|(_, number)| *number)
 }
 
-/// Fields `field_0` and on, each of text, `count` of them.
+/// Fields `field_0` and on, each a `String`, `count` of them.
 fn text_fields(count: i64) -> Option<Fields> {
     let count = usize::try_from(count)
         .ok()
@@ -428,8 +433,8 @@ fn text_fields(count: i64) -> Option<Fields> {
     Fields::new(fields).ok()
 }
 
-/// Fields that a list or an array is made, named `names`, each of the class `class`: no two names
-/// are alike, which Polars accepts and the rule `to-struct-names-are-distinct` refuses.
+/// Fields that a `List` or an `Array` is made, named `names`, each of the class `class`: no two
+/// names are alike, which Polars accepts and the rule `to-struct-names-are-distinct` refuses.
 fn named_fields(names: &[&str], class: Option<Representative>) -> Result<Fields, Said> {
     let fields = names
         .iter()
@@ -596,7 +601,7 @@ pub(super) fn gives(
             match made.map(Fields::new) {
                 Some(Ok(fields)) => Ok(Gives::Struct(Some(fields))),
                 Some(Err(error)) => Err(repeated(error.name())),
-                // A value whose name the chain does not know, as the columns an unnest writes,
+                // A value whose name the expression does not know, as the columns an unnest writes,
                 // may be named as another is, which Polars refuses; two whose names are known and
                 // alike are refused whatever it is named.
                 None => {
@@ -629,7 +634,7 @@ pub(super) fn gives(
                 .map(|inner| inner.class());
             let names = given(chosen, "fields");
             if names.is_empty() {
-                // Named after their places, which the width of the array says.
+                // Named after their indices, which the width of the `Array` says.
                 let Some(width) = chosen.width.filter(|width| *width <= MOST_FIELDS) else {
                     return Ok(Gives::Struct(None));
                 };
@@ -638,8 +643,8 @@ pub(super) fn gives(
                     .collect();
                 return Ok(Gives::Struct(Fields::new(fields).ok()));
             }
-            // Names are counted against the width of the array, which Polars knows and the walk may
-            // not: they are no more judged than the fields they would name are known.
+            // Names are counted against the width of the `Array`, which Polars knows and the walk
+            // may not: they are no more judged than the fields they would name are known.
             let Some(width) = chosen.width else {
                 return Ok(Gives::Undecided);
             };
@@ -668,8 +673,8 @@ pub(super) fn gives(
                     "count"
                 },
             );
-            // The values keep what the receiver is: a number left open, the fields of a struct, with
-            // a number left open in it, and the width of an array.
+            // The values keep what the receiver is: a numeric literal left open, the fields of a
+            // struct, with a numeric literal left open in it, and the width of an `Array`.
             let mut values = Field::of_class(name, receiver);
             values.loose = chosen.follows_an_open_number;
             if receiver == Some(Representative::Struct)
@@ -714,8 +719,9 @@ pub(super) fn gives(
 }
 
 /// The field `name` that holds the value a call follows, of the dtype it has where the walk knows
-/// it in full: a unit and a zone are known only where the chain says them, so a moment, a length of
-/// time, a decimal, and a list or an array of them, are of no dtype the walk claims where it does not.
+/// it in full: a time unit and a time zone are known only where the expression says them, so a
+/// `Datetime`, a `Duration`, a `Decimal`, and a `List` or an `Array` of them, are of no dtype the
+/// walk claims where it does not.
 fn value_field(name: &str, receiver: Option<Representative>, chosen: &Chosen<'_>) -> Field {
     let mut value = match receiver {
         Some(Representative::Datetime) if chosen.unit.is_some() => Field::of_dtype(
@@ -735,7 +741,7 @@ fn value_field(name: &str, receiver: Option<Representative>, chosen: &Chosen<'_>
         other => Field::of_class(name, other),
     };
     if receiver == Some(Representative::Struct) {
-        // The fields of a struct are the chain's, and none where it lost them.
+        // The fields of a struct are the expression's, and `None` where it lost them.
         value.dtype = chosen.fields.map(Fields::dtype);
         value.fields = chosen.fields.cloned();
     }
@@ -763,15 +769,16 @@ pub(super) fn pattern_gives(
                 .collect();
             Ok(Gives::Struct(Fields::new(fields).ok()))
         }
-        // The separate pattern check reports a semantic refusal at its existing place.
+        // The separate pattern check reports a semantic refusal at its existing location.
         Err(QueryError::Rejected(_)) => Ok(Gives::Struct(None)),
         Err(QueryError::Engine(error)) => Err(error),
     }
 }
 
-/// Why Polars always refuses a call of arithmetic that follows a struct, or is given one, from what
-/// the walk carries: the five calls it does not do on a struct at all, and the operators on a struct
-/// that has a field that is no number. `None` for the rest, which it does irregularly, field by field.
+/// Why Polars always refuses an arithmetic call that follows a struct, or is given one, from what
+/// the walk carries: the five calls it does not do on a struct at all, and the operators on a
+/// struct that has a field that is not numeric. `None` for the rest, which it does irregularly,
+/// field by field.
 pub(super) fn arithmetic_refused(
     entry: &Entry,
     receiver: Option<Representative>,
@@ -802,11 +809,13 @@ pub(super) fn arithmetic_refused(
         }
         _ => return None,
     };
-    // A struct that meets a struct is done field by field, and a sum with a text is one Polars does.
+    // A struct combined with a struct is done field by field, and a sum with a string is one Polars
+    // does.
     if struct_receiver && struct_argument {
         return None;
     }
-    // A list, typed in or not, is met by no operator of a struct, whatever its fields and values.
+    // A list, a list literal or not, is combined by no operator with a struct, whatever its fields
+    // and values.
     if struct_receiver
         && chosen
             .arguments
@@ -815,8 +824,8 @@ pub(super) fn arithmetic_refused(
     {
         return Some(format!("`{symbol}` of a `Struct` and a `List`"));
     }
-    // Only a number meeting it is a case Polars refuses always: a text, a null and the rest are
-    // met field by field, which it does irregularly.
+    // Only a number combined with it is a case Polars refuses always: a string, a null and the
+    // rest are combined field by field, which it does irregularly.
     let is_a_number = |class: &Representative| {
         matches!(
             class,
@@ -894,12 +903,12 @@ impl Gives {
         })
     }
 
-    /// Whether the call reads a field made of a number typed without a dtype.
+    /// Whether the call reads a field made of a numeric literal without an explicit dtype.
     pub(super) fn reads_a_loose_field(&self) -> bool {
         matches!(self, Self::Field(Some(field)) if field.is_loose())
     }
 
-    /// The width of the array a field read holds, where it is known.
+    /// The width of the `Array` a field read holds, where it is known.
     pub(super) fn width(&self) -> Option<usize> {
         match self {
             Self::Field(Some(field)) => field.width,
@@ -907,8 +916,8 @@ impl Gives {
         }
     }
 
-    /// Whether the call reads or renames fields that the chain does not know, so that what Polars
-    /// says of it cannot be said.
+    /// Whether the call reads or renames fields that the expression does not know, so that what
+    /// Polars says of it cannot be said.
     pub(super) const fn is_undecided(&self) -> bool {
         matches!(self, Self::Undecided)
     }

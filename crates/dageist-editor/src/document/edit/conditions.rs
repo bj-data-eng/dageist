@@ -4,10 +4,10 @@
 //! list of conditions of its own: any one of them is enough, or all of them are needed. It
 //! stands as an item of a list of conditions, as a filter's `predicates` or a `when`'s, and
 //! its own list is its `exprs`. A case of a condition is a `when` and a `then` after the
-//! first; the first case is the `when` that starts the expression.
+//! first; the first case is the `when` that begins the expression.
 //!
-//! The place of a list is the way to the argument of its parameter, and the place of an item
-//! that of the list and one more segment. The place of a group, or of a condition, is that of
+//! The `Place` of a list is the way to the argument of its parameter, and the `Place` of an item
+//! that of the list and one more segment. The `Place` of a group, or of a condition, is that of
 //! the expression that holds it.
 
 use dageist_engine_contract::{Call, Expression, Start, Value};
@@ -30,16 +30,16 @@ const GROUPS: [&str; 2] = ["polars.any_horizontal", "polars.all_horizontal"];
 /// The parameter of a group that holds its conditions.
 const CONDITIONS: &str = "exprs";
 
-/// The call that starts a condition.
+/// The call that begins a condition.
 const WHEN: &str = "polars.when";
 
-/// The links that give the value of a case.
+/// The methods that give the value of a case.
 const THENS: [&str; 2] = ["When.then", "ChainedWhen.then"];
 
-/// The links that start a further case.
+/// The methods that begin a further case.
 const FURTHER_WHENS: [&str; 2] = ["Then.when", "ChainedThen.when"];
 
-/// The links that end a condition with the value of the cases that did not hold.
+/// The methods that end a condition with the value of the cases that did not hold.
 const OTHERWISES: [&str; 2] = ["Then.otherwise", "ChainedThen.otherwise"];
 
 impl Document {
@@ -50,7 +50,7 @@ impl Document {
     /// # Errors
     ///
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
-    /// ([`EditProblem::NotAGroup`]) or cannot start an expression, or the group cannot be made
+    /// ([`EditProblem::NotAGroup`]) or cannot begin an expression, or the group cannot be made
     /// ([`EditProblem::Refused`]), or as [`insert_item`](Self::insert_item).
     pub fn insert_group(&self, list: &Place, at: usize, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
@@ -65,8 +65,8 @@ impl Document {
     /// # Errors
     ///
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
-    /// ([`EditProblem::NotAGroup`]) or cannot start an expression, or the group cannot be made
-    /// ([`EditProblem::Refused`]); when the place names no argument ([`EditProblem::Nothing`]) or
+    /// ([`EditProblem::NotAGroup`]) or cannot begin an expression, or the group cannot be made
+    /// ([`EditProblem::Refused`]); when the `Place` names no argument ([`EditProblem::Nothing`]) or
     /// no list ([`EditProblem::WrongPlace`]), or the list holds no item to group
     /// ([`EditProblem::Nothing`]). Whether the items are conditions is the walk's to judge, as for
     /// any other edit.
@@ -91,7 +91,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the place names no item of a list, or the item is no group
+    /// When the `Place` names no item of a list, or the item is no group
     /// ([`EditProblem::NotAGroup`]), or one that has methods after it.
     pub fn ungroup_item(&self, item: &Place) -> Result<Self, EditError> {
         let (list, last) = split(item)?;
@@ -129,7 +129,7 @@ impl Document {
     /// # Errors
     ///
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group or
-    /// cannot start an expression ([`EditProblem::NotAGroup`], [`EditProblem::Refused`]), or the
+    /// cannot begin an expression ([`EditProblem::NotAGroup`], [`EditProblem::Refused`]), or the
     /// expression is no group or one that has methods after it ([`EditProblem::NotAGroup`]).
     pub fn swap_group(&self, group: &Place, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, group)?;
@@ -140,17 +140,17 @@ impl Document {
     }
 
     /// The document with a further case put into the condition at `condition`, an expression
-    /// that starts from `polars.when`, as the `at`th of its further cases, counted from the case
+    /// that begins with `polars.when`, as the `at`th of its further cases, counted from the case
     /// after the first. `at` is the number of further cases to add it at the end, before the
     /// `otherwise`. The case is a test, as [`insert_test`](Self::insert_test) makes one, and a
-    /// value still to be given. The links of the condition are named again for where they now
+    /// value still to be given. The methods of the condition are named again for where they now
     /// stand: a first further case follows `then` with `Then.when`, any other with
     /// `ChainedThen.when`, and the `otherwise` is that of the last case.
     ///
     /// # Errors
     ///
-    /// When the place names no expression, the expression is no condition
-    /// ([`EditProblem::NotACondition`]), `at` is past the end, or the model refuses the result.
+    /// When the `Place` names no expression, the expression is no condition
+    /// ([`EditProblem::NotACondition`]), `at` is out of bounds, or the model refuses the result.
     pub fn insert_case(&self, condition: &Place, at: usize) -> Result<Self, EditError> {
         let test = started_test().map_err(|fault| fault.at(condition))?;
         self.with_expression(condition, condition.path().len(), &|held| {
@@ -181,12 +181,12 @@ impl Document {
     }
 
     /// The document without the `at`th further case of the condition at `condition`, counted
-    /// from the case after the first: its test and its value. The links that follow are named
+    /// from the case after the first: its test and its value. The methods that follow are named
     /// again for where they now stand, as [`insert_case`](Self::insert_case) names them.
     ///
     /// # Errors
     ///
-    /// When the place names no expression, the expression is no condition
+    /// When the `Place` names no expression, the expression is no condition
     /// ([`EditProblem::NotACondition`]), or it has no such further case
     /// ([`EditProblem::OutOfRange`]).
     pub fn remove_case(&self, condition: &Place, at: usize) -> Result<Self, EditError> {
@@ -200,7 +200,7 @@ impl Document {
                 }));
             };
             let mut links = held.links().to_vec();
-            // The `when` of the case is the link just before its `then`.
+            // The `when` of the case is the method just before its `then`.
             links.drain(then - 1..=then);
             checked_expression(held.start().clone(), named_for_place(&links)?)
                 .map_err(Fault::refused)
@@ -265,7 +265,7 @@ fn grouped(entry: &'static Entry, conditions: Vec<Value>) -> Result<Value, Fault
     grouped_expression(entry, conditions).map(Value::Expression)
 }
 
-/// The conditions a group holds, when `expression` is a group and nothing else: a call of a
+/// The conditions a group holds, when `expression` is a group alone: a call of a
 /// function that makes one, and no method after it.
 fn conditions_of(expression: &Expression) -> Result<&[Value], Fault> {
     let Start::Call(call) = expression.start() else {
@@ -282,7 +282,7 @@ fn conditions_of(expression: &Expression) -> Result<&[Value], Fault> {
     }
 }
 
-/// Where the `then` of each case of the condition `expression` is among its links.
+/// Where the `then` of each case of the condition `expression` is among its methods.
 fn thens_of(expression: &Expression) -> Result<Vec<usize>, Fault> {
     let entry = match expression.start() {
         Start::Call(call) => Some(admitted_entry(call).id().as_str()),
@@ -300,7 +300,7 @@ fn thens_of(expression: &Expression) -> Result<Vec<usize>, Fault> {
         .collect())
 }
 
-/// What the condition has had so far, as the links name the next one.
+/// What the condition has had so far, as the methods name the next one.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Stage {
     /// The first test has no value yet.
@@ -315,10 +315,10 @@ enum Stage {
     Ended,
 }
 
-/// `links` with each link of the condition named for where it stands: the first `then` as
+/// `links` with each method of the condition named for where it stands: the first `then` as
 /// `When.then`, a `when` after the first case as `Then.when` and after a further one as
 /// `ChainedThen.when`, a `then` of a further case as `ChainedWhen.then`, and the `otherwise` as
-/// that of the case before it. What a link holds is kept.
+/// that of the case before it. What a method holds is kept.
 fn named_for_place(links: &[Call]) -> Result<Vec<Call>, Fault> {
     let mut stage = Stage::When;
     let mut made = Vec::with_capacity(links.len());

@@ -2,9 +2,9 @@
 //! for each, whether Polars accepts it and what it gives.
 //!
 //! Running reads no data. A step is built in Polars, its result schema comes
-//! from `collect_schema`, and the dtype after each link of an expression comes
-//! from building the expression up to that link against the schema the step
-//! starts from. The one exception is a step that needs a collect: building it
+//! from `collect_schema`, and the dtype after each method of an expression comes
+//! from building the expression up to that method against the schema the step
+//! begins from. The one exception is a step that needs a collect: building it
 //! collects there, as the step editor's settled choice is.
 
 use std::fmt;
@@ -39,7 +39,7 @@ pub enum Outcome {
     /// The step holds a hole, where the editor has not picked something yet,
     /// so it was walked up to it and not built. A step after it is not run.
     Incomplete {
-        /// The start of the expression that is a hole.
+        /// The `Place` of the expression that is a hole.
         place: Place,
     },
     /// A step before it was refused, so it was not run.
@@ -86,7 +86,7 @@ impl StepReport {
     /// The dtypes of every expression in the step's arguments, including the
     /// expressions inside other expressions' arguments, as far as they could
     /// be built. Empty for a step that was not run, and for one the walk
-    /// refuses, which is not planned: the walk says what each expression is.
+    /// refuses, whose schema is not resolved: the walk says what each expression is.
     #[must_use]
     pub fn expressions(&self) -> &[ExpressionDtypes] {
         &self.expressions
@@ -100,7 +100,7 @@ impl StepReport {
         &self.walk
     }
 
-    /// The places of the arguments in the step that are what their parameter
+    /// The `Place` of each argument in the step that is what its parameter
     /// holds when it is not given: see [`Step::at_default`]. Whether the step
     /// was run does not change them.
     #[must_use]
@@ -125,7 +125,7 @@ impl StepReport {
 
     /// How many rows the step kept of those it received, and the first values
     /// of what it added, where the run held rows: [`Document::run_on`]. A run
-    /// that reads no data counts none.
+    /// that reads no data counts no rows.
     #[must_use]
     pub const fn rows(&self) -> &StepRows {
         &self.rows
@@ -165,7 +165,7 @@ impl Report {
 
     /// The output plan attached to this report.
     ///
-    /// Planning attaches the table the last step gives, or the starting
+    /// A run attaches the table the last step gives, or the starting
     /// table for an empty document. A refusal or incomplete step has no
     /// output. [`Self::with_output`] can detach an output from its observations.
     #[must_use]
@@ -195,11 +195,11 @@ pub enum RowsError {
     /// This step, up to the one asked for, was refused.
     Refused(StepRefusal),
     /// This step, up to the one asked for, holds something still to be picked,
-    /// at this place.
+    /// at this `Place`.
     Incomplete(Place),
     /// The engine rejected collecting the rows.
     Collecting(EngineError),
-    /// An editor question failed while planning the requested rows.
+    /// An editor question failed while building the plan of the requested rows.
     Engine(EngineError),
 }
 
@@ -235,7 +235,7 @@ impl std::error::Error for RowsError {
 /// Failure of a document run before its report could be completed.
 #[derive(Debug)]
 pub enum RunError {
-    /// The engine rejected planning the document or reading an input schema.
+    /// The engine rejected building the plan of the document or reading an input schema.
     Planning(EngineError),
     /// An editor question failed at the engine boundary.
     Engine(EngineError),
@@ -266,7 +266,7 @@ impl From<EngineError> for RunError {
 }
 
 impl Document {
-    /// Plans the document on a frame and reports what each step gives.
+    /// Resolves the schema of the document's steps on a frame and reports what each step gives.
     ///
     /// # Errors
     ///
@@ -285,7 +285,8 @@ impl Document {
             })
     }
 
-    /// Plans the document on a frame, returning no report on a cooperative stop.
+    /// Resolves the schema of the document's steps on a frame, returning no report on a
+    /// cooperative stop.
     ///
     /// # Errors
     ///
@@ -304,7 +305,8 @@ impl Document {
         Ok((!stop()).then_some(report))
     }
 
-    /// Plans the document and counts each accepted step once on the held working rows.
+    /// Resolves the schema of the document's steps and counts each accepted step once on the
+    /// held working rows.
     ///
     /// # Errors
     ///

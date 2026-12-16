@@ -1,13 +1,13 @@
-//! Fuzzes the notation's reader and printer through the fuzz framework's property runner. Each
-//! case is a text built from the notation's grammar, with spaces, lines and comments put between
-//! its tokens inside brackets, and one case in four has a piece of the notation or of the Python
-//! around it put in somewhere, so that many cases read and the rest are refused in many ways.
-//! The checked properties:
+//! Fuzzes the notation's parser and printer through the fuzz framework's property runner. Each
+//! case is source text built from the notation's grammar, with spaces, lines and comments put
+//! between its tokens inside brackets, and one case in four has a fragment of the notation or of
+//! the Python around it inserted somewhere, so that many cases parse and the rest are refused in
+//! many ways. The checked properties:
 //!
-//! - **Refusals lie within the text:** a text that is refused is refused at a stretch of it whose
-//!   lines and columns agree with its byte offsets, counted here apart from the reader.
-//! - **Printing is a fixed point:** a text that reads prints as text that reads, and printing what
-//!   that reads gives the same text again.
+//! - **Refusals lie within the text:** source text that is refused is refused at a span of it
+//!   whose lines and columns agree with its byte offsets, counted here apart from the parser.
+//! - **Printing is a fixed point:** source text that parses prints as source text that parses,
+//!   and printing what that parses gives the same source text again.
 
 use dageist_fuzz::engine::{PropertyConfig, run_property};
 use dageist_fuzz::generation::property;
@@ -22,8 +22,8 @@ const TARGET: &str = "dageist-syntax::notation";
 const WITHIN: &str = "dageist-syntax::refusals-lie-within-the-text";
 const FIXED: &str = "dageist-syntax::printing-is-a-fixed-point";
 
-/// Pieces put into a text to break it: the notation's tokens, some of Python's that it refuses,
-/// and lines and comments.
+/// Fragments inserted into source text to break it: the notation's tokens, some of Python's that
+/// it refuses, and lines and comments.
 const PIECES: [&str; 32] = [
     ".",
     "(",
@@ -183,8 +183,8 @@ fn arguments(draw: &mut Draw<'_>, depth: usize, text: &mut String) {
     text.push(')');
 }
 
-/// Makes a text from generation entropy: an expression from the grammar, in brackets or not, and
-/// for one case in four a piece put in at a place the entropy picks.
+/// Makes source text from generation entropy: an expression from the grammar, in brackets or not,
+/// and for one case in four a fragment inserted at an offset the entropy picks.
 fn generate(entropy: &[u8]) -> String {
     let mut draw = Draw(entropy.iter());
     let bracketed = draw.next().is_multiple_of(2);
@@ -239,8 +239,8 @@ fn failure(name: &str, detail: String) -> Result<CaseOutcome> {
     )
 }
 
-/// The place `offset` bytes into `text`, counting lines and characters as the reader is meant to:
-/// a line ends at `\n`, at `\r\n` and at a `\r` alone.
+/// The position `offset` bytes into `text`, counting lines and characters as the parser is
+/// meant to: a line ends at `\n`, at `\r\n` and at a `\r` alone.
 fn place(text: &str, offset: usize) -> Option<Position> {
     let before = text.get(..offset)?;
     let (mut line, mut column) = (1, 1);

@@ -1,4 +1,4 @@
-//! Candidates for a slot against Polars' documented behavior: the dtype a typed
+//! Candidates for a `Slot` against Polars' documented behavior: the dtype a
 //! literal has is the one Polars gives it, and a candidate fits where the
 //! tables allow its dtype.
 
@@ -24,15 +24,15 @@ fn select() -> Context {
     Context::step(Outer::Select)
 }
 
-/// The slot of the argument `parameter` of `id` after a value of `receiver`, in a select.
+/// The `Slot` of the argument `parameter` of `id` after a value of `receiver`, in a select.
 fn argument(id: &str, parameter: &'static str, receiver: Representative) -> Slot<'static> {
     let place = OfferPlace::new(select(), after(receiver));
     Slot::new(None, Some(ArgumentSlot::new(entry(id), parameter, place))).expect("a slot")
 }
 
 #[test]
-fn a_typed_literal_fits_where_the_dtype_polars_gives_it_does() {
-    // `dt.offset_by` takes a duration written as text: a number is no duration.
+fn a_literal_fits_where_the_dtype_polars_gives_it_does() {
+    // `dt.offset_by` takes a duration written as a string: a number is no duration.
     let by = argument("Expr.dt.offset_by", "by", Representative::Datetime);
     let text = fit(&Candidate::Literal(Literal::String("1d".to_owned())), &by).expect("a class");
     assert_eq!(text.dtype(), Representative::String);
@@ -45,7 +45,7 @@ fn a_typed_literal_fits_where_the_dtype_polars_gives_it_does() {
             "{number:?}: {refusal:?}"
         );
     }
-    // `sub` takes a number after a float: 1.5 is a Float64, and text is no number.
+    // `sub` takes a number after a float: 1.5 is a Float64, and a string is no number.
     let other = argument("Expr.sub", "other", Representative::Float64);
     let fraction = fit(&Candidate::Literal(Literal::Float(1.5)), &other).expect("a class");
     assert_eq!(fraction.dtype(), Representative::Float64);
@@ -59,7 +59,7 @@ fn a_typed_literal_fits_where_the_dtype_polars_gives_it_does() {
 }
 
 #[test]
-fn a_field_and_an_input_fit_by_the_class_of_their_dtype() {
+fn a_column_and_an_input_fit_by_the_class_of_their_dtype() {
     let by = argument("Expr.dt.offset_by", "by", Representative::Datetime);
     let input = |dtype| Candidate::Input {
         dtype,
@@ -77,9 +77,9 @@ fn a_field_and_an_input_fit_by_the_class_of_their_dtype() {
 }
 
 #[test]
-fn a_candidate_as_a_start_is_judged_by_the_context_it_stands_in() {
+fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_stands_in() {
     let filter = Slot::new(Some(Context::step(Outer::Filter)), None).expect("a slot");
-    // A field is offered as the start of a predicate, and may end it only if it is a Boolean.
+    // A column is offered as what a predicate begins with, and may end it only if it is a Boolean.
     let number = fit(&Candidate::Field(Representative::Int64), &filter).expect("a class");
     let allowance = number.verdict().allowance().expect("it may stand");
     let refusal = allowance
@@ -122,7 +122,7 @@ fn a_candidate_as_a_start_is_judged_by_the_context_it_stands_in() {
 #[test]
 fn a_candidate_that_stands_and_is_an_argument_must_fit_both() {
     // `over`'s `partition_by` is an argument of `over` and an expression in a
-    // context of its own. A key may be a field of any dtype there.
+    // context of its own. A key may be a column of any dtype there.
     let place = OfferPlace::new(select(), after(Representative::Int64));
     let key = Slot::new(
         Some(Context::inside(
@@ -137,7 +137,7 @@ fn a_candidate_that_stands_and_is_an_argument_must_fit_both() {
 }
 
 #[test]
-fn a_candidate_with_no_class_cannot_be_judged_and_no_slot_has_no_place() {
+fn a_candidate_with_no_class_cannot_be_judged_and_a_slot_needs_a_context_or_an_argument() {
     let rows = argument("Expr.shift", "n", Representative::Int64);
     assert_eq!(
         fit(&Candidate::Literal(Literal::Float(f64::NAN)), &rows).map(|found| found.dtype()),
@@ -152,9 +152,9 @@ fn a_candidate_with_no_class_cannot_be_judged_and_no_slot_has_no_place() {
 }
 
 #[test]
-fn a_method_starts_with_polars_default_when_the_tables_allow_it() {
+fn a_method_is_added_with_polars_default_when_the_tables_allow_it() {
     let place = OfferPlace::new(select(), after(Representative::Int64));
-    // `shift(n=1)`: one row, a whole number.
+    // `shift(n=1)`: one row, an integer.
     let shift = default_argument(entry("Expr.shift"), &place).expect("a default");
     assert_eq!(shift.parameter(), "n");
     assert_eq!(shift.literal(), &Literal::Integer(1));
@@ -187,12 +187,12 @@ fn the_options_of_an_entry_come_with_their_default_and_the_words_it_may_be_set_t
             .flat_map(|option| option.words())
             .all(|word| word.refusal().is_none())
     );
-    // An entry with no flag or choice has none.
+    // An entry with no Boolean or choice parameter has no option.
     assert!(option_offers(entry("Expr.is_null"), &[]).is_empty());
 }
 
 #[test]
-fn a_flag_that_changes_nothing_here_is_in_the_signature_and_is_not_offered() {
+fn a_boolean_without_effect_on_a_pattern_literal_is_in_the_signature_and_is_not_offered() {
     use dageist_catalog::Kind;
     let parameter_names = |id: &str| -> Vec<&'static str> {
         entry(id)
@@ -208,8 +208,8 @@ fn a_flag_that_changes_nothing_here_is_in_the_signature_and_is_not_offered() {
             .map(|option| option.parameter())
             .collect()
     };
-    // Python takes `strict` of `contains` and `find`, and a typed pattern that is none is refused
-    // whatever it says, so the engine says nothing of what it may be set to.
+    // Python takes `strict` of `contains` and `find`, and a pattern literal that is no regular
+    // expression is refused whatever it says, so the engine says nothing of what it may be set to.
     for id in ["Expr.str.contains", "Expr.str.find"] {
         assert_eq!(parameter_names(id), ["literal", "strict"], "{id}");
         assert_eq!(offered(id), ["literal"], "{id}");
@@ -268,7 +268,7 @@ fn a_word_is_refused_for_the_reason_polars_gives_beside_the_options_already_chos
 }
 
 #[test]
-fn an_option_starts_with_the_first_word_that_differs_from_its_default_and_polars_allows() {
+fn an_option_is_set_to_the_first_word_that_differs_from_its_default_and_polars_allows() {
     let starters = |id: &str, chosen: &[(&str, &str)]| -> Vec<(String, Option<String>)> {
         option_offers(entry(id), chosen)
             .iter()
@@ -287,7 +287,7 @@ fn an_option_starts_with_the_first_word_that_differs_from_its_default_and_polars
             .unwrap_or_else(|| panic!("{id} has the option {name}"))
             .1
     };
-    // A flag starts as the opposite of its default; a choice with the first of its other words.
+    // A Boolean is set to the opposite of its default; a choice to the first of its other words.
     // Python writes `descending=False`, `nulls_last=False` and
     // `mapping_strategy="group_to_rows"` for `over`, and lists `join` after it.
     assert_eq!(
@@ -369,9 +369,10 @@ fn a_comparison_with_a_number_gives_a_boolean_whether_or_not_the_number_fits() {
 
 #[test]
 fn a_candidate_that_stands_and_is_an_argument_has_the_verdict_of_the_argument_where_both_allow() {
-    // `shift`'s `n` after a column of whole numbers is an argument, and in a select it is also an
-    // expression that starts. A `1.0` typed there is allowed by both, and the call it is given to
-    // gives one value for each row, where an expression that is a literal alone is one value.
+    // `shift`'s `n` after an integer column is an argument, and in a select it is also the
+    // beginning of an expression. A `1.0` literal there is allowed by both, and the call it is
+    // given to gives one value for each row, where an expression that is a literal alone is one
+    // value.
     let place = OfferPlace::new(select(), after(Representative::Int64));
     let as_argument = ArgumentSlot::new(entry("Expr.shift"), "n", place);
     let candidate = Candidate::Literal(Literal::Float(1.0));
@@ -393,16 +394,17 @@ fn a_candidate_that_stands_and_is_an_argument_has_the_verdict_of_the_argument_wh
 
 #[test]
 fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() {
-    // Text is no number for `sub`, which refuses it as an argument; a start refuses what the
-    // rule of a filter's predicate refuses to end, which is not a refusal to stand.
+    // A string is no number for `sub`, which refuses it as an argument; the beginning of an
+    // expression refuses what the rule of a filter's predicate refuses to end, which is not a
+    // refusal to stand.
     let place = OfferPlace::new(select(), after(Representative::Float64));
     let as_argument = ArgumentSlot::new(entry("Expr.sub"), "other", place);
     let text = Candidate::Literal(Literal::String("x".to_owned()));
     let by_argument = Slot::new(Some(select()), Some(as_argument)).expect("a slot");
     let found = fit(&text, &by_argument).expect("a class");
     assert!(found.verdict().refusal().is_some(), "{found:?}");
-    // A start that refuses: `element` stands only in a pivot's aggregate, and Polars refuses a
-    // column in it; an input there is refused by the start, whatever the argument says.
+    // A function that refuses: `element` stands only in a pivot's aggregation, and Polars refuses a
+    // column in it; an input there is refused by the function, whatever the argument says.
     let pivot = Context::step(Outer::PivotAggregate);
     let by_start = Slot::new(Some(pivot), None).expect("a slot");
     let column = fit(&Candidate::Field(Representative::Int64), &by_start).expect("a class");
@@ -414,11 +416,11 @@ fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() 
 }
 
 #[test]
-fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_starts_may() {
-    // `shift`'s `n` stands in a select, where the call it is given to may end a chain, and the
-    // `1.0` given to it is also the start of the expression in a filter's predicate, which may
-    // not end as a number. Whether the candidate's own chain may end is the start's to say, and
-    // what the call gives is the argument's.
+fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_begins_may() {
+    // `shift`'s `n` stands in a select, where the call it is given to may end an expression, and
+    // the `1.0` given to it also begins the expression in a filter's predicate, which may not end
+    // as a number. Whether the candidate's own expression may end is that expression's to say,
+    // and what the call gives is the argument's.
     let place = OfferPlace::new(select(), after(Representative::Int64));
     let as_argument = ArgumentSlot::new(entry("Expr.shift"), "n", place);
     let candidate = Candidate::Literal(Literal::Float(1.0));
@@ -434,7 +436,7 @@ fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_start
     let argument_only = allowance_in(Slot::new(None, Some(as_argument)).expect("a slot"));
     let start_only = allowance_in(Slot::new(filter, None).expect("a slot"));
     let both = allowance_in(Slot::new(filter, Some(as_argument)).expect("a slot"));
-    // The call may end a chain, and the number may not end a predicate.
+    // The call may end an expression, and the number may not end a predicate.
     assert!(argument_only.can_end().is_allowed());
     let refusal = start_only
         .can_end()
@@ -444,7 +446,8 @@ fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_start
         refusal.source(),
         RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
     );
-    // Both: what the call gives is the argument's, and whether the chain may end is the start's.
+    // Both: what the call gives is the argument's, and whether the expression may end is that
+    // expression's.
     assert_eq!(both.shape(), argument_only.shape());
     assert_eq!(both.result(), argument_only.result());
     assert_eq!(both.can_end(), start_only.can_end());
@@ -453,7 +456,7 @@ fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_start
 #[test]
 fn a_candidate_fits_the_operand_of_and_and_or_only_where_some_operand_suits_the_receiver() {
     // What they follow decides whether a candidate given as the operand fits: none fits after a
-    // float, text or a date, and a Boolean or a whole number fits after its own dtype. This is
+    // float, a string or a date, and a Boolean or an integer fits after its own dtype. This is
     // the dtype table's verdict on the operand given; judging a step that gives none as one that
     // does is the offers' (`and_and_or_are_offered_only_where_some_operand_is_allowed`).
     for id in ["Expr.and_", "Expr.or_"] {
@@ -484,23 +487,23 @@ fn a_candidate_fits_the_operand_of_and_and_or_only_where_some_operand_suits_the_
 }
 
 #[test]
-fn a_flag_has_the_class_boolean_and_a_list_has_the_class_python_types_it_as() {
+fn a_boolean_literal_has_the_class_boolean_and_a_list_has_the_class_python_types_it_as() {
     let other = argument("Expr.is_in", "other", Representative::Int64);
     let ints = Literal::List(vec![Literal::Integer(1), Literal::Integer(2)]);
     let found = fit(&Candidate::Literal(ints.clone()), &other).expect("a class");
     assert_eq!(found.dtype().name(), "List(Int64)");
     assert!(found.verdict().is_allowed(), "{found:?}");
-    // A list is what `is_in` looks up, and the text it is not.
+    // A list is what `is_in` looks up, and the string it is not.
     let text = fit(
         &Candidate::Literal(Literal::String("[1, 2]".to_owned())),
         &other,
     )
     .expect("a class");
     assert!(!text.verdict().is_allowed(), "{text:?}");
-    // Python reads no one dtype in a list of whole numbers and text, so it has no class to judge.
+    // Python reads no one dtype in a list of integers and strings, so it has no class to judge.
     let mixed = Literal::List(vec![Literal::Integer(1), Literal::String("a".to_owned())]);
     assert!(fit(&Candidate::Literal(mixed), &other).is_none());
-    // A flag is a Boolean, which `and_` takes after a Boolean.
+    // A Boolean literal is a `Boolean`, which `and_` takes after a Boolean.
     let and = argument("Expr.and_", "others", Representative::Boolean);
     let flag = fit(&Candidate::Literal(Literal::Flag(true)), &and).expect("a class");
     assert_eq!(flag.dtype(), Representative::Boolean);

@@ -1,4 +1,4 @@
-//! A document nests arrays and objects at most `MAX_NESTING` deep: text nested
+//! A document nests arrays and objects at most `MAX_NESTING` deep: source text nested
 //! deeper is refused on reading, steps that would be written nested deeper are
 //! refused on construction, and so whatever is written can be read back.
 
@@ -11,7 +11,7 @@ use dageist_engine_contract::{Call, Expression, Start, StepId, TimeZonePolicy, V
 /// One level of nesting an expression is built from.
 #[derive(Clone, Copy, Debug)]
 enum Level {
-    /// A link `Expr.dt.offset_by(by=<expression>)`.
+    /// A method `Expr.dt.offset_by(by=<expression>)`.
     Link,
     /// A condition `polars.when(<expression>).then("y").otherwise("n")`.
     Condition,
@@ -128,7 +128,7 @@ fn the_limit_is_what_the_documentation_says() {
 }
 
 #[test]
-fn text_nested_up_to_the_limit_is_read_and_deeper_is_refused_at_the_bracket() {
+fn source_nested_up_to_the_limit_is_read_and_deeper_is_refused_at_the_bracket() {
     let prefix = r#"{"version":1,"steps":"#;
     for open in [
         MAX_NESTING - 2,
@@ -141,7 +141,7 @@ fn text_nested_up_to_the_limit_is_read_and_deeper_is_refused_at_the_bracket() {
         assert_eq!(deepest, open + 1, "the document's object is one more");
         let result = Document::read(&text, TimeZonePolicy::Validate);
         if deepest <= MAX_NESTING {
-            // Nested arrays are no steps, but the text is read as JSON.
+            // Nested arrays are no steps, but the source text is read as JSON.
             assert!(matches!(result, Err(ReadError::Refused(_))), "{deepest}");
         } else {
             let Err(ReadError::Syntax(error)) = result else {
@@ -209,7 +209,7 @@ fn a_document_reads_and_is_made_exactly_when_it_nests_within_the_limit() {
                 let made = made.expect("a document within the limit");
                 let read = read.expect("text within the limit");
                 assert_eq!(made, read, "{links} links, {conditions} conditions");
-                // What can be written reads back: written is the text, and it is within the limit.
+                // What can be written reads back: written is the JSON, and it is within the limit.
                 assert_eq!(made.write(), text);
                 accepted.push(deepest);
             } else {
@@ -232,7 +232,7 @@ fn a_document_reads_and_is_made_exactly_when_it_nests_within_the_limit() {
 
 #[test]
 fn a_step_built_far_deeper_than_the_limit_is_refused_without_exhausting_the_stack() {
-    // Six hundred links is several times the limit, deep enough that building
+    // Six hundred methods is several times the limit, deep enough that building
     // the step's whole JSON before measuring it overflows a test thread's
     // stack, while building and dropping the step itself does not.
     let levels = vec![Level::Link; 600];
@@ -240,8 +240,8 @@ fn a_step_built_far_deeper_than_the_limit_is_refused_without_exhausting_the_stac
     assert!(matches!(refusal.cause(), Cause::TooDeep), "{refusal}");
 }
 
-/// The JSON of a document of one step that groups by nothing and holds that expression as the
-/// aggregate of its `agg`, which the step holds as a link after its own call.
+/// The JSON of a document of one step that groups by no key and holds that expression as the
+/// aggregate of its `agg`, which the step holds as a method after its own call.
 fn grouped_text(levels: &[Level]) -> String {
     format!(
         r#"{{"version":1,"steps":[{{"id":"a","call":{{"entry":"LazyFrame.group_by","arguments":{{}}}},"then":[{{"entry":"LazyGroupBy.agg","arguments":{{"aggs":{{"many":[{}]}}}}}}]}}]}}"#,

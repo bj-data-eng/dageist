@@ -28,7 +28,7 @@ fn literal(text: &str) -> LiteralValue {
 }
 
 #[test]
-fn a_chain_reads_as_its_head_then_attributes_and_calls() {
+fn an_expression_parses_as_its_head_then_attributes_and_calls() {
     let read = chain("pl.col(\"a\").str.contains(r\"\\d+\", literal=True)");
     assert_eq!(read.head.kind, ExprKind::Name("pl".to_owned()));
     let names: Vec<String> = read
@@ -91,7 +91,7 @@ fn each_node_names_its_line_and_columns() {
 }
 
 #[test]
-fn numbers_read_as_python_reads_them() {
+fn numeric_literals_parse_as_python_parses_them() {
     assert_eq!(literal("1_000"), LiteralValue::Integer("1000".to_owned()));
     assert_eq!(literal("-7"), LiteralValue::Integer("-7".to_owned()));
     assert_eq!(literal("- 7"), LiteralValue::Integer("-7".to_owned()));
@@ -217,7 +217,7 @@ fn python_beyond_the_notation_is_refused_by_what_it_is() {
 }
 
 #[test]
-fn a_malformed_text_is_refused_where_it_goes_wrong() {
+fn malformed_source_is_refused_where_it_goes_wrong() {
     assert_eq!(
         refused("   \n# only a comment\n"),
         (SyntaxProblem::Empty, (3, 1), (3, 1))
@@ -298,7 +298,7 @@ fn brackets_nested_past_the_limit_are_refused_and_up_to_it_read() {
 }
 
 #[test]
-fn a_long_chain_reads_without_nesting_the_tree() {
+fn many_attributes_and_calls_parse_without_nesting_the_tree() {
     let text = format!("x{}", ".abs()".repeat(50_000));
     assert_eq!(chain(&text).links.len(), 100_000);
 }
@@ -342,7 +342,7 @@ fn a_short_expression_prints_on_one_line() {
 }
 
 #[test]
-fn a_chain_of_two_calls_prints_a_call_to_a_line_in_brackets() {
+fn two_method_calls_print_a_call_to_a_line_in_brackets() {
     let source = parse("lf.sort(\"a\").head(5)").expect("reads");
     assert_eq!(
         print(&source.expression),
@@ -361,7 +361,7 @@ fn a_call_too_long_for_a_line_prints_an_argument_to_a_line() {
 }
 
 #[test]
-fn a_nested_chain_too_long_for_its_line_prints_a_call_to_a_line() {
+fn a_nested_expression_too_long_for_its_line_prints_a_call_to_a_line() {
     let text = "lf.with_columns(pl.col(\"ordered_at_with_a_long_name\").shift(1).over(pl.col(\"customer_id_with_a_long_name\")).alias(\"previous_order\"))";
     let source = parse(text).expect("reads");
     assert_eq!(
@@ -414,7 +414,7 @@ fn an_attributes_comment_prints_on_its_own_line_before_the_dot() {
 }
 
 #[test]
-fn a_number_at_the_head_of_a_chain_prints_in_brackets() {
+fn a_numeric_literal_before_a_method_prints_in_brackets() {
     let source = parse("(1).abs()").expect("reads");
     let text = print(&source.expression);
     assert_eq!(text, "(1).abs()\n");
@@ -435,7 +435,7 @@ fn an_ellipsis_followed_by_a_method_prints_as_it_reads() {
 }
 
 #[test]
-fn an_outermost_chain_broken_after_one_call_prints_in_brackets() {
+fn an_outermost_expression_broken_after_one_call_prints_in_brackets() {
     let long = "x".repeat(80);
     let source = parse(&format!("lf.f({long:?}).y")).expect("reads");
     let text = print(&source.expression);

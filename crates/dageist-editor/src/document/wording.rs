@@ -1,6 +1,6 @@
-//! How the engine writes a typed value and the names in a step's summary: a
-//! number as Python writes it, so that a whole float keeps its fraction; text
-//! quoted and escaped; a flag as `True`, `False` or `None`; a dtype as the
+//! How the engine writes a literal and the names in a step's summary: a
+//! number as Python writes it, so that an integral float keeps its fractional
+//! part; a string quoted and escaped; a Boolean as `True`, `False` or `None`; a dtype as the
 //! attribute of `pl` that Python Polars names it by.
 //!
 //! These are the words of [`Step::summary`](super::Step::summary), of
@@ -48,7 +48,7 @@ pub fn value_python(value: &Value) -> Option<String> {
     })
 }
 
-/// The name of the column `expression` is, when it is a field and nothing more.
+/// The name of the column `expression` is, when it is a column alone.
 pub(super) fn field_alone(expression: &Expression) -> Option<&str> {
     let Start::Call(start) = expression.start() else {
         return None;

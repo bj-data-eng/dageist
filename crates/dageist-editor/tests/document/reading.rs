@@ -1,5 +1,5 @@
 //! Reading is strict: each thing the reader does not accept is refused, with
-//! the place of it in the document and the reason.
+//! the `Place` of it in the document and the reason.
 
 use dageist_catalog::{Applies, entry};
 use dageist_editor::document::{
@@ -50,7 +50,7 @@ fn add_x(expression: Json) -> Json {
 }
 
 #[test]
-fn text_that_is_not_json_is_a_syntax_error() {
+fn source_that_is_not_json_is_a_syntax_error() {
     assert!(matches!(
         Document::read("{", TimeZonePolicy::Validate),
         Err(ReadError::Syntax(_))
@@ -75,7 +75,7 @@ fn a_repeated_field_is_a_syntax_error_not_a_last_one_wins() {
         error.problem(),
         &SyntaxProblem::DuplicateKey("version".to_owned())
     );
-    // The place is the second `"version"`, which opens at column 14.
+    // The position is the second `"version"`, which opens at column 14.
     assert_eq!((error.line(), error.column()), (1, 14));
 
     let twice = r#"{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[]},"exprs":{"many":[]}}}}"#;
@@ -173,7 +173,7 @@ fn an_unknown_field_is_refused_where_it_is() {
 }
 
 #[test]
-fn an_unknown_field_of_a_call_an_expression_or_a_start_is_refused() {
+fn an_unknown_field_of_a_call_an_expression_or_a_first_call_is_refused() {
     let in_call =
         json!({ "id": "s", "call": { "entry": "LazyFrame.select", "arguments": {}, "x": 1 } });
     let refusal = refused_steps(vec![in_call]);
@@ -260,7 +260,7 @@ fn an_entry_the_catalogue_lacks_is_refused() {
         );
         assert_place(&refusal, 0, Some("s"), &[]);
     }
-    // Inside an expression too, at the link.
+    // Inside an expression too, at the method.
     let refusal = refused_steps(vec![add_x(field_then(
         "a",
         vec![call("Expr.nope", json!({}))],
@@ -291,8 +291,8 @@ fn a_step_must_call_a_method_of_a_lazy_frame() {
 }
 
 #[test]
-fn an_expression_must_start_with_a_function_or_a_when() {
-    // A frame step and an expression method cannot start a chain.
+fn an_expression_must_begin_with_a_function_or_a_when() {
+    // A frame step and an expression method cannot begin an expression.
     for name in ["LazyFrame.sort", "Expr.shift", "Then.otherwise"] {
         let start = call(name, json!({}));
         let refusal = refused_steps(vec![sort_by(many(vec![chain(start, vec![])]))]);
@@ -310,7 +310,7 @@ fn an_expression_must_start_with_a_function_or_a_when() {
 }
 
 #[test]
-fn a_function_or_a_step_cannot_follow_the_start_of_an_expression() {
+fn a_function_or_a_step_cannot_follow_the_first_call_of_an_expression() {
     for name in ["polars.col", "polars.when", "LazyFrame.filter"] {
         let refusal = refused_steps(vec![sort_by(many(vec![field_then(
             "a",
@@ -356,7 +356,7 @@ fn statement(value: Json) -> Json {
 }
 
 #[test]
-fn condition_links_out_of_order_are_refused_at_the_link() {
+fn condition_methods_out_of_order_are_refused_at_the_method() {
     let by = [parameter("by"), Segment::Item(0)];
     let at = |link: usize| [by.to_vec(), vec![Segment::Link(link)]].concat();
     let then = || call("When.then", statement(text("x")));
@@ -393,7 +393,7 @@ fn condition_links_out_of_order_are_refused_at_the_link() {
     );
     assert_place(&refusal, 0, Some("s"), &at(1));
 
-    // a link after the condition has ended
+    // a method after the condition has ended
     let refusal = refused_steps(vec![when_then(vec![then(), otherwise(), again()])]);
     assert!(
         matches!(
@@ -563,7 +563,7 @@ fn a_wrong_item_of_a_list_is_found_by_its_index() {
 
 #[test]
 fn a_wrong_key_or_value_of_pairs_is_found_by_its_entry() {
-    // The value of the second entry is text where an expression is wanted.
+    // The value of the second entry is a string where an expression is wanted.
     let pairs = json!({ "pairs": [
         [{ "columns": ["a"] }, field("a")],
         [{ "columns": ["b"] }, { "string": "x" }],
@@ -601,7 +601,7 @@ fn a_wrong_key_or_value_of_pairs_is_found_by_its_entry() {
         &[parameter("named_exprs"), Segment::Key(0)],
     );
 
-    // The new names of a rename are text.
+    // The new names of a rename are strings.
     let pairs = json!({ "pairs": [[{ "columns": ["a"] }, { "string": "b" }], [{ "columns": ["c"] }, { "integer": 1 }]] });
     let refusal = refused_steps(vec![step(
         "s",
@@ -617,9 +617,9 @@ fn a_wrong_key_or_value_of_pairs_is_found_by_its_entry() {
 }
 
 #[test]
-fn an_argument_wrong_inside_an_expression_is_found_through_the_links() {
-    // shift's `n` is an expression, not a bare number: the second link of the
-    // third item's chain.
+fn an_argument_wrong_inside_an_expression_is_found_through_the_methods() {
+    // shift's `n` is an expression, not a bare number: the second method of the
+    // third item's expression.
     let wrong = field_then(
         "a",
         vec![
@@ -648,7 +648,7 @@ fn an_argument_wrong_inside_an_expression_is_found_through_the_links() {
         ],
     );
 
-    // And through the start of a chain inside a pair's value.
+    // And through the first call of an expression inside a pair's value.
     let start = call("polars.col", json!({ "name": { "string": "a" } }));
     let refusal = refused_steps(vec![add_x(chain(start, vec![]))]);
     assert_place(
@@ -731,7 +731,7 @@ fn the_value_of_an_argument_must_be_of_its_json_type() {
         );
         assert_place(&refusal, 0, Some("s"), &[parameter("by"), Segment::Item(0)]);
     }
-    // A column name that is not text is found by its index.
+    // A column name that is not a string is found by its index.
     let refusal = refused_steps(vec![step(
         "s",
         "LazyFrame.pivot",

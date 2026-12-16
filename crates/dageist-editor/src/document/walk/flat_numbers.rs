@@ -1,4 +1,5 @@
-//! A number typed without a dtype where Polars takes a list or an array of another expression.
+//! A numeric literal without an explicit dtype where Polars takes a list or an array of another
+//! expression.
 
 use super::{Cur, Operand, Walker};
 use dageist_catalog::Entry;
@@ -6,12 +7,12 @@ use dageist_catalog::allowed::Representative;
 
 impl Walker<'_> {
     /// The parameter among `arguments` given an integer or float literal without an explicit dtype
-    /// where `entry` takes a `List` or an `Array` there, as the clause of the refusal, or none where
-    /// the call is none of those: `indices` of `list.gather` is a `List` of integers, `other` of
-    /// `arr.dot` is an `Array`, and `list.concat` joins an `Array` only to a value with a supertype
-    /// with it, which such a literal lacks. Polars refuses these at schema resolution, whether the
-    /// table has rows or not; the tables, measured with the dtypes of the values, say nothing of a
-    /// literal that has none.
+    /// where `entry` takes a `List` or an `Array` there, as the clause of the refusal, or `None`
+    /// where the call is none of those: `indices` of `list.gather` is a `List` of integers, `other`
+    /// of `arr.dot` is an `Array`, and `list.concat` joins an `Array` only to a value with a
+    /// supertype with it, which such a literal lacks. Polars refuses these at schema resolution,
+    /// whether the table has rows or not; the tables, measured with the dtypes of the values, do
+    /// not cover a literal without an explicit dtype.
     pub(super) fn flat_number_refused(
         &self,
         entry: &Entry,

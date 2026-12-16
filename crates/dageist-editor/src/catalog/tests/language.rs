@@ -312,7 +312,7 @@ fn a_language_file_with_a_fault_is_refused_with_where_it_is() {
     );
 }
 
-/// One phrase for each word, with something in every place.
+/// One phrase for each word, with something in every placeholder.
 fn one_phrase_of_each() -> Vec<SummaryPhrase<'static>> {
     vec![
         SummaryPhrase::NoFields,
@@ -348,7 +348,7 @@ fn one_phrase_of_each() -> Vec<SummaryPhrase<'static>> {
 }
 
 #[test]
-fn every_summary_word_has_a_phrase_that_fills_exactly_its_places() {
+fn every_summary_word_has_a_phrase_that_fills_exactly_its_placeholders() {
     let words = english();
     let phrases = one_phrase_of_each();
     let said: BTreeSet<&str> = phrases.iter().map(|phrase| phrase.word().key()).collect();
@@ -388,7 +388,7 @@ fn every_summary_word_has_a_phrase_that_fills_exactly_its_places() {
 }
 
 #[test]
-fn each_place_is_filled_once_whatever_it_is_filled_with() {
+fn each_placeholder_is_filled_once_whatever_it_is_filled_with() {
     let words = english();
     assert_eq!(
         words.say(SummaryPhrase::Compared {

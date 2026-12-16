@@ -39,7 +39,7 @@ fn selecting(expression: Value) -> String {
     )])
 }
 
-/// A moment of numbers typed in, in the zone `zone`.
+/// A `Datetime` of numeric literals, in the zone `zone`.
 fn moment_in(zone: &str) -> Value {
     call(
         "polars.datetime",
@@ -80,9 +80,9 @@ fn a_zone_outside_the_database_is_refused_under_validation_and_kept_under_the_by
 }
 
 #[test]
-fn a_moment_made_in_a_zone_outside_the_database_has_that_zone_only_under_the_bypass() {
-    // Two moments in two zones are no operands of a comparison. The walk knows the zone a
-    // moment is made in only where it resolves it, so the clash is found where the bypass keeps
+fn a_datetime_made_in_a_zone_outside_the_database_has_that_zone_only_under_the_bypass() {
+    // Two `Datetime` values in two zones are no operands of a comparison. The walk knows the zone a
+    // `Datetime` is made in only where it resolves it, so the clash is found where the bypass keeps
     // the name, and the name is refused where validation does.
     let compared = selecting(chain(
         moment_in(UNKNOWN),

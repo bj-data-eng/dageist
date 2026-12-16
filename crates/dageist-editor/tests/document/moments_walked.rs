@@ -46,7 +46,7 @@ fn walk_of(function: &str, arguments: Value) -> Walk {
         .expect("the fixture supplies schema and questions")
 }
 
-/// The select item the function starts, which the walk reports after the arguments it holds.
+/// The select item the function begins, which the walk reports after the arguments it holds.
 fn selected(walk: &Walk) -> &WalkedExpression {
     walk.expressions()
         .iter()
@@ -56,7 +56,7 @@ fn selected(walk: &Walk) -> &WalkedExpression {
         .expect("the select item")
 }
 
-/// Where a link added after the function would stand: what the function gives.
+/// Where a method added after the function would stand: what the function gives.
 fn gives(walk: &Walk) -> Option<OfferPlace> {
     selected(walk).places().last().copied().flatten()
 }
@@ -69,8 +69,8 @@ fn select_after(dtype: Representative, shape: Shape) -> Option<OfferPlace> {
 }
 
 #[test]
-fn what_a_function_is_given_in_text_is_refused_where_and_at_the_stage_polars_refuses_it() {
-    // `duration` takes numbers: Polars refuses the text when it works out the schema.
+fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars_refuses_it() {
+    // `duration` takes numbers: Polars refuses the string at schema resolution.
     let text = walk_of("polars.duration", json!({ "days": field("b") }));
     let refusal = text.refusal().expect("text is no number of days");
     assert_eq!(
@@ -88,8 +88,8 @@ fn what_a_function_is_given_in_text_is_refused_where_and_at_the_stage_polars_ref
     let number = walk_of("polars.duration", json!({ "days": field("a") }));
     assert_eq!(number.refusal(), None);
     assert_eq!(selected(&number).ending(), Some(&Ending::Allowed));
-    // `from_epoch` of text multiplies it for seconds, which Polars refuses when it works out the
-    // schema, and casts it to a date for days, which it refuses only when it runs the rows.
+    // `from_epoch` of a string multiplies it for seconds, which Polars refuses when it works out
+    // the schema, and casts it to a date for days, which it refuses only at execution.
     for (unit, stage) in [(None, Stage::Schema), (Some("d"), Stage::Rows)] {
         let mut arguments = json!({ "column": field("b") });
         if let Some(unit) = unit {
@@ -144,7 +144,7 @@ fn what_a_function_gives_is_one_value_of_one_value_parts_and_a_value_for_each_ro
 }
 
 #[test]
-fn a_moment_made_with_a_zone_is_in_it_and_a_count_of_days_is_a_date() {
+fn a_datetime_made_with_a_zone_is_in_it_and_a_count_of_days_is_a_date() {
     let zoned = walk_of(
         "polars.datetime",
         json!({
@@ -173,13 +173,13 @@ fn a_moment_made_with_a_zone_is_in_it_and_a_count_of_days_is_a_date() {
     );
 }
 
-/// The start `function` given `arguments`, as an expression.
+/// The function `function` given `arguments`, as an expression.
 fn made_by(function: &str, arguments: Value) -> Value {
     chain(call(function, arguments), vec![])
 }
 
 /// The walk of `LazyFrame.join(other, left_on=[key], right_on=[rk])`, which a table `other` of
-/// whole numbers `rk` is joined to.
+/// integers `rk` is joined to.
 fn join_walk(key: Value) -> Walk {
     join_keys_walk(vec![key], vec![field("rk")])
 }
@@ -219,7 +219,7 @@ fn join_keys_walk(left: Vec<Value>, right: Vec<Value>) -> Walk {
 
 #[test]
 fn a_key_of_a_function_given_an_aggregate_alone_is_elementwise_and_beside_a_column_is_not() {
-    // Polars joins on a length of time of a sum: the sum is one value and no column is beside it.
+    // Polars joins on a `Duration` of a sum: the sum is one value and no column is beside it.
     let alone = join_walk(made_by(
         "polars.duration",
         json!({ "days": field_then("a", vec![call("Expr.sum", json!({}))]) }),
@@ -255,7 +255,7 @@ fn a_boolean_is_a_part_of_a_date_because_true_is_one_and_what_the_rows_hold_is_t
 }
 
 #[test]
-fn a_moment_and_a_length_of_time_are_named_as_their_first_part_for_the_keys_of_a_join() {
+fn a_datetime_and_a_duration_are_named_as_their_first_part_for_the_keys_of_a_join() {
     // Polars names a function that is made of parts by the first of them, so two keys made of
     // `rk` are both named `rk`, and a join that pairs `a` with it twice repeats a pair of names.
     let moment = || {
@@ -270,7 +270,7 @@ fn a_moment_and_a_length_of_time_are_named_as_their_first_part_for_the_keys_of_a
         refusal.refusal().source(),
         RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated)
     );
-    // A length of time is named by its weeks, which are the number 0 and so `literal` where none
+    // A `Duration` is named by its weeks, which are the number 0 and so `literal` where none
     // are given, whatever else is.
     let length = || made_by("polars.duration", json!({ "days": field("rk") }));
     let walk = join_keys_walk(vec![field("a"), field("a")], vec![length(), length()]);
@@ -282,7 +282,7 @@ fn a_moment_and_a_length_of_time_are_named_as_their_first_part_for_the_keys_of_a
 }
 
 #[test]
-fn a_moment_or_a_length_of_time_of_numbers_typed_in_is_no_join_key_because_polars_aliases_it() {
+fn a_datetime_or_a_duration_of_numeric_literals_is_no_join_key_because_polars_aliases_it() {
     // Polars makes a literal of the call and names it by an alias, which a join's key may not hold.
     let folded = [
         ("polars.duration", json!({})),
@@ -397,9 +397,9 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
 }
 
 #[test]
-fn a_length_of_days_and_hours_is_refused_for_a_moment_in_a_zone_that_is_not_utc() {
-    // Polars cuts a moment in UTC by two days and a half, and refuses a moment in any other zone,
-    // for a day there is not always 24 hours, so a length of days cannot be mixed with hours.
+fn a_duration_of_days_and_hours_is_refused_for_a_datetime_in_a_zone_that_is_not_utc() {
+    // Polars cuts a `Datetime` in UTC by two days and a half, and refuses a `Datetime` in any other
+    // zone, for a day there is not always 24 hours, so a length of days cannot be mixed with hours.
     for zone in ["Europe/Berlin", "Australia/Lord_Howe", "Asia/Kolkata"] {
         let walk = truncated_in(zone, "2d12h");
         let refusal = walk.refusal().unwrap_or_else(|| panic!("{zone}"));
@@ -420,7 +420,7 @@ fn a_length_of_days_and_hours_is_refused_for_a_moment_in_a_zone_that_is_not_utc(
 }
 
 #[test]
-fn a_folded_length_of_time_is_no_part_of_a_join_key_either() {
+fn a_folded_duration_is_no_part_of_a_join_key_either() {
     // Polars refuses an alias anywhere in a key, so a condition that gives the folded call as a
     // value is refused as the call alone is.
     let folded = || made_by("polars.duration", json!({}));
@@ -443,7 +443,7 @@ fn a_folded_length_of_time_is_no_part_of_a_join_key_either() {
 }
 
 #[test]
-fn a_length_of_time_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold_it() {
+fn a_duration_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold_it() {
     // A null is no number to make a literal of, so the call stays a call and is named by its first
     // part, which is `literal` where the weeks are not given: two such keys repeat the name.
     let length = || {

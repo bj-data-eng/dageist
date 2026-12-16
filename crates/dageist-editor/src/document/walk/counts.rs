@@ -20,9 +20,9 @@ use dageist_engine_contract::{
 };
 
 impl Walker<'_> {
-    /// Asks whether the table is cut by numbers Polars cannot cut it by: every 0th row, and a slice
-    /// that is given a length whose place and length together run past the last row number that
-    /// Polars counts, which is a whole number of 63 bits. A slice given no length runs to the end.
+    /// Asks whether the table is sliced by numbers Polars cannot slice it by: every 0th row, and a
+    /// slice that is given a length whose offset and length together run past the last row number
+    /// that Polars counts, which is an integer of 63 bits. A slice given no length runs to the end.
     pub(super) fn cut_by_a_number(&mut self) {
         let (parameter, said) = match self.step.entry_id() {
             "LazyFrame.gather_every" => match self.step.argument("n") {
@@ -36,7 +36,7 @@ impl Walker<'_> {
                 let Some(Value::Integer(offset)) = self.step.argument("offset") else {
                     return;
                 };
-                // A slice given no length runs to the end of the table, whatever its place is.
+                // A slice given no length runs to the end of the table, whatever its offset is.
                 let Some(Value::Integer(length)) = self.step.argument("length") else {
                     return;
                 };
@@ -171,12 +171,13 @@ impl Walker<'_> {
             Ok(met)
         };
         if let Some(counting) = Counting::of(entry, &words) {
-            // Polars gives a column that is no list or array as it is, whatever the flags, so the
-            // values of it that `explode` and `list.explode` give are the values it follows, as many and in the
-            // shape they have: the table's rows stay the table's rows, and one value stays one. After a
-            // list or an array they are the elements, which no count says. The walk asks this of a
-            // receiver whose class it knows: after one of no class (#237) it goes blind before the
-            // call, and keeps the receiver's own shape and count.
+            // Polars gives a column that is no list or array as it is, whatever the Boolean
+            // options, so the values of it that `explode` and `list.explode` give are the values it
+            // follows, as many and in the shape they have: the table's rows stay the table's rows,
+            // and one value stays one. After a list or an array they are the elements, which no
+            // count says. The walk asks this of a receiver whose class it knows: after one of no
+            // class (#237) it goes blind before the call, and keeps the receiver's own shape and
+            // count.
             if counting == Counting::TheElements && !receiver_dtype.is_nested() {
                 return Ok(receiver);
             }
@@ -189,7 +190,7 @@ impl Walker<'_> {
                     })
                 } else {
                     match whole_number(link, parameter) {
-                        // Nothing is added: what it follows is what it gives.
+                        // No value is added: what it follows is what it gives.
                         Some(0) => return Ok(receiver),
                         Some(times) => u64::try_from(times).map_or(Count::NotKnown, Count::Exactly),
                         None => Count::NotKnown,
@@ -283,7 +284,7 @@ impl Walker<'_> {
 }
 
 /// How many values a column holds of the shape and the count it is known to have: one value is one,
-/// a count is what it is, and the table's rows are not a number the walk knows.
+/// a count is what it is, and the table's rows are not a count the walk knows.
 fn values_held(held: (Shape, Count)) -> Count {
     match held {
         (Shape::One, _) => Count::Exactly(1),
@@ -341,11 +342,11 @@ pub(super) fn taken_after(
 
 /// Whether a value that a method took of one value, given to the parameter `name` of `entry`, makes
 /// what the call gives one that a window refuses. It does wherever the call reads the value, as a part
-/// of a moment, a bound, a fill, a statistic's share or a strict replacement's default, and whether or
-/// not Polars meets it with each of the values the call follows. It does not where the call only
-/// looks up in it or by it: the keys of a sort order the values and are no part of them, and what a
-/// replacement lists is a table of values it looks up. The lists `is_in` looks up in are met row by
-/// row with the values it follows, so they are carried where they are known to be lists.
+/// of a `Datetime`, a bound, a fill, a statistic's share or a strict replacement's default, and
+/// whether or not Polars meets it with each of the values the call follows. It does not where the
+/// call only looks up in it or by it: the keys of a sort order the values and are no part of them,
+/// and what a replacement lists is a table of values it looks up. The lists `is_in` looks up in are
+/// met row by row with the values it follows, so they are carried where they are known to be lists.
 fn carries_to_a_window(entry: &Entry, name: &str, operand: &Operand) -> bool {
     match (entry.id().as_str(), name) {
         // The keys of a sort order the values, and the key of a call that picks a value by it, or
@@ -360,7 +361,7 @@ fn carries_to_a_window(entry: &Entry, name: &str, operand: &Operand) -> bool {
 }
 
 /// Whether a value that a method took of one value, given to the parameter `name` of `entry`, makes
-/// what the call gives one that Polars cannot tell is one before the rows run. It does for every
+/// what the call gives one that Polars cannot tell is one before execution. It does for every
 /// parameter, the keys of a sort included, but not for what a replacement lists, the lists `is_in`
 /// looks up in, which Polars looks up in and does not ask whether they are a scalar, nor the key
 /// that `min_by` and `max_by` pick by and the values `dot` multiplies, which are no part of the one
@@ -410,8 +411,8 @@ fn meets_receiver(entry: &Entry, name: &str, operand: &Operand) -> bool {
 
 /// Whether the operand `name` of `entry` is met with each value of the value the method follows, as
 /// the catalogue says of the parameter, except where the dtype of the operand decides it: `is_in` meets
-/// a list or an array row by row with the values it follows, and is given nothing else but what its
-/// rule refuses, so an operand that is not known to be one is not met.
+/// a list or an array row by row with the values it follows, and is given no other operand but what
+/// its rule refuses, so an operand that is not known to be one is not met.
 fn is_met_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bool {
     if entry.id().as_str() == "Expr.is_in" && name == "other" {
         return operand.dtype.is_some_and(Representative::is_nested);
@@ -419,12 +420,12 @@ fn is_met_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bool {
     broadcasts(entry, name)
 }
 
-/// Why a method that cuts the values it follows may not cut them by what it is given, where it is a
-/// number typed in that Polars cannot cut by: below nothing for how many values the first, the last
-/// and `limit` keep and for the length of a slice, and for every place and count one with a
-/// fraction, which Polars refuses as no whole number, whatever its value is. The number is read as
-/// the step engine makes it, so a float or a text given the dtype of whole numbers is the whole
-/// number it casts to.
+/// Why a method that slices the values it follows may not slice them by what it is given, where it
+/// is a numeric literal that Polars cannot slice by: negative for how many values the first, the
+/// last and `limit` keep and for the length of a slice, and for every offset and count a float with
+/// a non-zero fractional part, which Polars refuses as no integer, whatever its value is. The
+/// number is read as the step engine makes it, so a float or a string given the dtype of integers
+/// is the integer it casts to.
 pub(super) fn cut_below_nothing(
     link: &Call,
     questions: QuestionContext<'_>,
@@ -463,12 +464,12 @@ pub(super) fn cut_below_nothing(
     Ok(None)
 }
 
-/// Why `extend_constant` may not be told to add the values it is told to, where the number of them is
-/// typed in: Polars reads it as a whole number from nothing up, as it casts it to an unsigned whole
-/// number of 64 bits, and refuses one that is null, below nothing, no number, or a text that is no
-/// such whole number, whatever the values and the dtype of the column are. A float is cut toward
-/// nothing, so that a number above minus one is read as nothing, and one from 2^64 up is cast to
-/// null. Its streaming engine panics where its in-memory engine refuses.
+/// Why `extend_constant` may not be told to add the values it is told to, where the number of them
+/// is a literal: Polars reads it as a non-negative integer, as it casts it to an unsigned integer
+/// of 64 bits, and refuses one that is null, negative, no number, or a string that is no such
+/// integer, whatever the values and the dtype of the column are. A float is truncated toward zero,
+/// so that a negative float above -1 is read as `0`, and one from 2^64 up is cast to null. Its
+/// streaming engine panics where its in-memory engine refuses.
 pub(super) fn extension_count_unreadable(
     link: &Call,
     questions: QuestionContext<'_>,
@@ -514,7 +515,7 @@ fn below_nothing(number: i128) -> String {
 }
 
 fn float_unreadable(number: f64) -> Option<String> {
-    // The whole numbers of 64 bits from nothing up end below 2^64, which a float is cast to null at.
+    // The non-negative integers of 64 bits end below 2^64, which a float is cast to null at.
     (!(number > -1.0 && number < 18_446_744_073_709_551_616.0)).then(|| {
         format!(
             "n {number} is no number of values: Polars reads the number extend_constant adds as an unsigned whole number of 64 bits, and cuts a fraction toward nothing"
@@ -562,11 +563,11 @@ fn half_value(bits: u16) -> f64 {
     }
 }
 
-/// A number typed in that a cut reads.
+/// A numeric literal that a slice reads.
 enum CutNumber {
-    /// A whole number, as written or as a dtype of whole numbers makes it.
+    /// An integer, as written or as a dtype of integers makes it.
     Whole(i128),
-    /// A number with a fraction typed without a dtype, which Polars does not read as a whole number.
+    /// A float literal without an explicit dtype, which Polars does not read as an integer.
     Fraction,
 }
 
@@ -599,7 +600,7 @@ fn cut_number(
     })
 }
 
-/// A whole number the call is given for `parameter`, typed in, where it is one.
+/// An integer literal the call is given for `parameter`, where it is one.
 fn whole_number(link: &Call, parameter: &str) -> Option<i64> {
     match link.argument(parameter)? {
         Value::Integer(number) => Some(*number),
@@ -646,7 +647,7 @@ fn sampled_integer(link: &Call) -> Option<i64> {
     whole_number(link, "n")
 }
 
-/// How many values a method that takes some of the values it follows gives, from the whole numbers
+/// How many values a method that takes some of the values it follows gives, from the integers
 /// it is given and, where it follows a count, what that is.
 fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
     let held = held.unwrap_or(Count::NotKnown);
@@ -703,7 +704,7 @@ fn counted_by(link: &Call, counting: Counting, held: Option<Count>) -> Count {
                 _ => at_most(None),
             }
         }
-        // The different values, the most common and their places and counts of one value are that
+        // The different values, the most common and their indices and counts of one value are that
         // value.
         Counting::TheData if held == Count::Exactly(1) => held,
         Counting::TheRuns if held == Count::Exactly(1) => held,
@@ -766,7 +767,7 @@ pub(super) fn broadcast(
             link.argument("mapping_strategy"),
             Some(Value::Choice(word)) if word == "explode"
         );
-        // With nothing to partition by the table is one group, so the window gives one value;
+        // With no column to partition by the table is one group, so the window gives one value;
         // with a partition it gives one for each group, as many as the rows decide.
         let partitions = ["partition_by", "more_exprs"].iter().any(|name| {
             matches!(link.argument(name), Some(Value::Many(items)) if !items.is_empty())
@@ -785,9 +786,10 @@ pub(super) fn broadcast(
         };
     }
     // Polars meets a receiver of one value with each value of an operand of many, whatever the
-    // parameter is: a fact about the method, which the catalogue holds apart from how a number
-    // typed without a dtype adapts. What a replacement lists is a table of values, which gives no
-    // more values than what it follows, and a shift takes one value only: neither broadcasts.
+    // parameter is: a fact about the method, which the catalogue holds apart from how a numeric
+    // literal without an explicit dtype adapts. What a replacement lists is a table of values,
+    // which gives no more values than what it follows, and a shift takes one value only: neither
+    // broadcasts.
     let given_many = arguments.iter().any(|(name, operand)| {
         operand.shape == Shape::Many && is_met_by_its_dtype(entry, name, operand)
     });
@@ -989,8 +991,8 @@ pub(in crate::document) const ONE_VALUE: [&str; 44] = [
     "Expr.get",
     "Expr.lower_bound",
     "Expr.upper_bound",
-    // The functions that start an expression and give one value: of two expressions, and of the rows
-    // of the table.
+    // The functions that begin an expression and give one value: of two expressions, and of the
+    // rows of the table.
     "polars.corr",
     "polars.cov",
     "polars.len",
@@ -1023,8 +1025,8 @@ pub(super) fn imploded(values: Operand) -> Operand {
     }
 }
 
-/// Whether the start of `expression` and its first `upto` links are made of literals alone: a
-/// literal, or a function of literals, that no aggregate, no count of values and no column is
+/// Whether the first call of `expression` and its first `upto` methods are made of literals alone:
+/// a literal, or a function of literals, that no aggregate, no count of values and no column is
 /// part of.
 pub(super) fn is_made_of_literals(expression: &Expression, upto: usize) -> bool {
     let links = &expression.links()[..upto.min(expression.links().len())];
@@ -1173,9 +1175,9 @@ pub(super) fn is_counting(call: &Call) -> bool {
     Counting::of(entry, &words).is_some()
 }
 
-/// Whether the first `upto` links of `expression` give one value and nothing
+/// Whether the first `upto` methods of `expression` give one value and no call
 /// beside them does not: an aggregate among them with only single values after
-/// it; with `literals`, a start made of literals too; or a condition whose parts
+/// it; with `literals`, a first call made of literals too; or a condition whose parts
 /// are single.
 pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool) -> bool {
     let links = &expression.links()[..upto.min(expression.links().len())];
@@ -1211,7 +1213,8 @@ pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool
         }
         // A correlation and a covariance are one value whatever their two expressions are.
         Start::Call(start) if is_one_value(start) => links.iter().all(single),
-        // A function that makes a moment of what it is given is one value where each of them is.
+        // A function that makes a `Datetime` of what it is given is one value where each of them
+        // is.
         Start::Call(start) if takes_expressions(admitted_entry(start)) => {
             single(start) && links.iter().all(single)
         }
@@ -1219,8 +1222,8 @@ pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool
     }
 }
 
-/// Whether `start` is a function that starts an expression and takes expressions, as the ones
-/// that make a date, a moment or a length of time do: it gives as many values as its widest
+/// Whether `start` is a function that begins an expression and takes expressions, as the ones
+/// that make a date, a `Datetime` or a `Duration` do: it gives as many values as its widest
 /// argument.
 pub(super) fn takes_expressions(entry: &Entry) -> bool {
     entry.applies() == Applies::Function

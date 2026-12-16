@@ -1,4 +1,4 @@
-//! What the tables and the offers say of the nulls, checks and conversions, against what Polars
+//! What the tables and the offers say of the nulls, checks and casts, against what Polars
 //! does when its own API is called straight, which is the oracle of each test.
 
 use super::local::offer;
@@ -49,14 +49,14 @@ fn a_fill_is_offered_with_a_strategy_and_no_value_and_with_a_value_and_no_strate
         Some("Int64"),
         "{by_strategy:?}"
     );
-    // Nothing chosen is judged for some value that fits.
+    // No choice made is judged for some value that fits.
     assert!(offer(entry("Expr.fill_null"), &place, &Chosen::default()).is_allowed());
 }
 
 #[test]
 fn a_strategy_that_some_dtype_runs_is_not_refused_when_no_dtype_is_asked_of() {
     // The options alone name no dtype: a strategy is refused only when Polars refuses it on all
-    // of them, and `mean` runs on numbers.
+    // of them, and `mean` executes on numbers.
     assert!(options(entry("Expr.fill_null"), &[("strategy", "mean")]).is_ok());
     assert!(options(entry("Expr.fill_null"), &[("strategy", "forward")]).is_ok());
 }
@@ -64,7 +64,7 @@ fn a_strategy_that_some_dtype_runs_is_not_refused_when_no_dtype_is_asked_of() {
 #[test]
 fn a_cast_given_no_dtype_gives_no_dtype_and_is_not_known_to_end_a_predicate() {
     // The dtype table measured a cast to the dtype it follows; what a cast gives is what it is
-    // told, so until it is told nothing is said of it.
+    // told, so until it is told no dtype is said of it.
     let place = at(
         Context::step(Outer::Filter),
         Representative::Int64,
@@ -95,9 +95,9 @@ fn a_cast_given_no_dtype_gives_no_dtype_and_is_not_known_to_end_a_predicate() {
 }
 
 #[test]
-fn a_conversion_to_a_dtype_no_class_stands_for_gives_no_dtype() {
+fn a_strict_replacement_to_a_dtype_no_class_stands_for_gives_no_dtype() {
     // What a strict replacement gives is the dtype it is told to return, where a class is the
-    // dtype's: a word that is no class is a dtype the walk holds nothing of, so it says nothing
+    // dtype's: a word that is no class is a dtype the walk holds no class of, so it says no dtype
     // of the result.
     let place = at(
         Context::step(Outer::Select),

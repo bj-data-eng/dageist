@@ -1,4 +1,4 @@
-//! Writing a document as JSON: the text [`Document::read`] reads back as the
+//! Writing a document as JSON: the JSON [`Document::read`] reads back as the
 //! same document.
 
 use super::VERSION;
@@ -11,8 +11,8 @@ impl Document {
     /// order [`Document::read`] describes them and each call's arguments in
     /// the order they were given.
     ///
-    /// Reading the text gives a document equal to this one, and writing that
-    /// gives the same text.
+    /// Reading the JSON gives a document equal to this one, and writing that
+    /// gives the same JSON.
     #[must_use]
     pub fn write(&self) -> String {
         self.json().to_text()
@@ -22,7 +22,7 @@ impl Document {
     /// [`Document::write`] in the same order, each on a line of its own, and a new line at the
     /// end. A change to one argument changes the lines that hold it, so the file diffs cleanly.
     ///
-    /// Reading the text gives a document equal to this one, and writing that gives the same text.
+    /// Reading the JSON gives a document equal to this one, and writing that gives the same JSON.
     #[must_use]
     pub fn write_indented(&self) -> String {
         let mut text = self.json().to_indented_text();
@@ -87,7 +87,7 @@ fn call_depth(call: &Call, limit: usize) -> Option<usize> {
     })
 }
 
-/// An expression's object, holding its start and the array of its links.
+/// An expression's object, holding its `start` and the array of its methods.
 fn expression_depth(expression: &Expression, limit: usize) -> Option<usize> {
     nested(limit, |left| {
         let start = match expression.start() {
@@ -99,7 +99,7 @@ fn expression_depth(expression: &Expression, limit: usize) -> Option<usize> {
     })
 }
 
-/// A value's object, holding its kind and what it holds.
+/// A value's object, holding its type and what it holds.
 fn value_depth(value: &Value, limit: usize) -> Option<usize> {
     nested(limit, |left| match value {
         Value::Expression(inner) => expression_depth(inner, left),
@@ -125,7 +125,7 @@ fn step(step: &Step) -> Json {
         entry("id", Json::String(step.id().as_str().to_owned())),
         entry("call", call(step.call())),
     ];
-    // Only a step that groups has links after its call.
+    // Only a step that groups has calls after its first call.
     if !step.links().is_empty() {
         fields.push(entry(
             "then",

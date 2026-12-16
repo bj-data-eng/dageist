@@ -1,4 +1,4 @@
-//! Reading the tokens as a tree.
+//! Parsing the tokens as a tree.
 
 use crate::error::{MAX_DEPTH, SyntaxError, SyntaxProblem};
 use crate::lex::{Token, TokenKind, tokens};
@@ -16,19 +16,20 @@ pub const KEYWORDS: [&str; 35] = [
     "with", "yield",
 ];
 
-/// Reads `text` as one expression.
+/// Parses `text` as one expression.
 ///
-/// The notation is a subset of Python's expressions: bare names, numbers in decimal, strings in
-/// single or double quotes (raw ones too), `True`, `False`, `None`, `...`, lists, dicts,
-/// attributes and calls, with arguments by position, by name, `*` and `**`. A `-` may stand
-/// before a number. Brackets group, and a line ends the expression only outside brackets or after
-/// a `\`. Comments are kept: one before an attribute's dot is the attribute's, and any other is
-/// in [`Source::comments`].
+/// The notation is a subset of Python's expressions: bare names, decimal numeric literals,
+/// strings in single or double quotes (raw ones too), `True`, `False`, `None`, `...`, lists,
+/// dicts, attributes and calls, with positional and keyword arguments, `*` and `**`. A `-` may
+/// stand before a numeric literal. Brackets group, and a line ends the expression only outside
+/// brackets or after a `\`. Comments are kept: one before an attribute's dot is the attribute's,
+/// and any other is in [`Source::comments`].
 ///
 /// # Errors
 ///
-/// When the text is not one expression of the notation: the error says where, and why, naming
-/// what Python has that the notation does not, such as an assignment, a lambda or an operator.
+/// When the source text is not one expression of the notation: the error says where, and why,
+/// naming what Python has that the notation does not, such as an assignment, a lambda or an
+/// operator.
 pub fn parse(text: &str) -> Result<Source, SyntaxError> {
     let tokens = tokens(text)?;
     let mut parser = Parser {
@@ -190,7 +191,7 @@ impl Parser {
         }
         let span = head.span.to(end);
         let (head, links) = match head.kind {
-            // A chain in brackets that is followed by more is one chain.
+            // A `Chain` in brackets that is followed by more attributes or calls is one `Chain`.
             ExprKind::Chain(mut chain) => {
                 chain.links.extend(links);
                 (chain.head, chain.links)
@@ -390,8 +391,8 @@ impl Parser {
         let opener = self.bump().span;
         self.enter(opener)?;
         let mut arguments = Vec::new();
-        // As Python reads arguments: none by position after one by name or a `**`, and no `*`
-        // after a `**`.
+        // As Python parses arguments: no positional argument after a keyword argument or a `**`,
+        // and no `*` after a `**`.
         let mut by_name = false;
         let mut spread_pairs = false;
         let close = loop {
@@ -477,7 +478,7 @@ const fn opening(bracket: char) -> char {
     }
 }
 
-/// The digits of a number with a `-` before them, or without it where they had one.
+/// The digits of a numeric literal with a `-` before them, or without it where they had one.
 fn negated(digits: &str) -> String {
     digits
         .strip_prefix('-')

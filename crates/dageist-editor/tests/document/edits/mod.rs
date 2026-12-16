@@ -1,4 +1,4 @@
-//! Editing a step document through its public interface. Each test starts from
+//! Editing a step document through its public interface. Each test begins with
 //! a document written by hand, makes an edit, and compares the document it gives
 //! with the JSON the document format says that edit makes.
 
@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 pub use crate::support::hole;
 use crate::support::{document, field, step};
 
-/// The document the text of `steps` reads as.
+/// The document the JSON of `steps` reads as.
 pub fn read(steps: Vec<Value>) -> Document {
     Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document")
 }
@@ -39,7 +39,7 @@ pub fn assert_steps(edited: &Document, steps: Vec<Value>) {
     );
 }
 
-/// The place of the step `id`, which is the `index`th.
+/// The `Place` of the step `id`, which is the `index`th.
 pub fn step_at(index: usize, id: &str) -> Place {
     Place::of_step(
         index,
@@ -51,7 +51,7 @@ pub fn parameter(name: &str) -> Segment {
     Segment::Parameter(name.to_owned())
 }
 
-/// The place of a way inside the step `id`, which is the `index`th.
+/// The `Place` of a way inside the step `id`, which is the `index`th.
 pub fn inside(index: usize, id: &str, way: Vec<Segment>) -> Place {
     way.into_iter()
         .fold(step_at(index, id), |place, segment| place.then(segment))

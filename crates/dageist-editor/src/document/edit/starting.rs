@@ -1,11 +1,11 @@
-//! What the engine starts new parts of a document with: a step, a link of an
+//! The initial settings of the new parts of a document: a step, a method of an
 //! expression, an option, a test of a condition.
 //!
-//! The catalogue says what each starts with, as [`Setting`]s: Polars'
+//! The catalogue says what each is added with, as [`Setting`]s: Polars'
 //! defaults and the editor's first choices of a value. This turns them into
 //! the values a document holds. Where a setting is still to be given, an
-//! expression has a hole, which the report says is incomplete; any other kind
-//! of argument has no value that stands for nothing, so it is left out, and the
+//! expression has a hole, which the report says is incomplete; any other type
+//! of argument has no value that stands for a missing one, so it is left out, and the
 //! report says it must be given.
 
 use crate::allowed::{self, OfferPlace};
@@ -26,8 +26,8 @@ use dageist_engine_contract::{Call, Expression, Start, Value};
 /// What `kind` takes of an expression, for a setting that stands for one.
 const ANY_EXPRESSION: Kind = Kind::Expression(&[]);
 
-/// The value a setting is for the parameter `parameter` of kind `kind`, or
-/// `None` where it stands for nothing a document holds.
+/// The value a setting is for the parameter `parameter` of `Kind` `kind`, or
+/// `None` where it stands for no value a document holds.
 fn value_of(
     setting: &Setting,
     parameter: &'static str,
@@ -119,14 +119,14 @@ fn wrong_kind(parameter: &'static str, expected: &'static str) -> DocumentRefusa
 }
 
 /// The argument a setting is for `parameter`, in the shape the parameter holds
-/// it, or `None` where it stands for nothing a document holds.
+/// it, or `None` where it stands for no value a document holds.
 fn parameter_value(
     setting: &Setting,
     parameter: &'static Parameter,
 ) -> Result<Option<Value>, DocumentRefusal> {
     let value = value_of(setting, parameter.name(), parameter.kind())?;
     Ok(match (parameter.shape(), setting, value) {
-        // A parameter that holds a list starts with a list of one still to be given.
+        // A parameter that holds a list is added with a list of one still to be given.
         (Shape::Many, Setting::ToGive, Some(value)) => Some(Value::Many(vec![value])),
         // Anything else that is not a list is the one item of one.
         (Shape::Many, Setting::List(_), value) => value,
@@ -135,14 +135,14 @@ fn parameter_value(
     })
 }
 
-/// The call a new step of `entry` starts as, on `frame`.
+/// The call a new step of `entry` is added as, on `frame`.
 pub(super) fn step_call(entry: &'static Entry, frame: &StepFrame<'_>) -> Result<Call, Fault> {
     let start = started(entry, frame)?;
     call_of(entry, start.arguments())
 }
 
-/// The calls a new step of `entry` starts with after its call, on `frame`: none, except for a step
-/// that groups, which starts with the call that finishes the grouping.
+/// The calls a new step of `entry` is added with after its call, on `frame`: no call, except for
+/// a step that groups, which is added with the call that finishes the grouping.
 pub(super) fn step_links(entry: &'static Entry, frame: &StepFrame<'_>) -> Result<Vec<Call>, Fault> {
     started(entry, frame)?
         .links()
@@ -154,9 +154,9 @@ pub(super) fn step_links(entry: &'static Entry, frame: &StepFrame<'_>) -> Result
         .collect()
 }
 
-/// The call a new call of a group by, `entry`, starts as, or the call `from` becomes when it is
+/// The call a new call of a group by, `entry`, is added as, or the call `from` becomes when it is
 /// swapped for `entry`: what `from` had is kept for the parameters `entry` has of the same name,
-/// kind and shape, and every other parameter starts as the catalogue says.
+/// `Kind` and shape, and every other parameter is set as the catalogue says.
 pub(super) fn group_call(entry: &'static Entry, from: Option<&Call>) -> Result<Call, Fault> {
     let start = catalog::start_link(entry).ok_or_else(|| {
         Fault::here(EditProblem::NoStart {
@@ -196,7 +196,7 @@ fn started(entry: &'static Entry, frame: &StepFrame<'_>) -> Result<StepStart, Fa
     })
 }
 
-/// The call of `entry` that starts with `settings`.
+/// The call of `entry` with the initial `settings`.
 fn call_of(entry: &'static Entry, settings: &[(&'static str, Setting)]) -> Result<Call, Fault> {
     let mut given = Vec::new();
     for (name, setting) in settings {
@@ -214,7 +214,7 @@ fn call_of(entry: &'static Entry, settings: &[(&'static str, Setting)]) -> Resul
     checked_call(entry, given).map_err(Fault::refused)
 }
 
-/// A new test of a condition: a comparison of a field and a value, each still
+/// A new test of a condition: a comparison of a column and a value, each still
 /// to be given.
 pub(super) fn started_test() -> Result<Value, Fault> {
     value_of(&Setting::started_test(), "predicates", ANY_EXPRESSION)
@@ -233,7 +233,7 @@ fn unfilled(parameter: &Parameter) -> Value {
     }
 }
 
-/// Whether `value` holds nothing but what is still to be picked.
+/// Whether `value` holds only what is still to be picked.
 fn is_unpicked(value: &Value) -> bool {
     match value {
         Value::Expression(expression) => {
@@ -267,16 +267,16 @@ fn argument_parameter(entry: &Entry) -> Option<&'static Parameter> {
         .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
 }
 
-/// The call of the method `entry` as a link added where `standing` says it
-/// stands, or as the link `from` becomes when it is swapped for `entry`.
+/// The call of the method `entry` as a method added where `standing` says it
+/// stands, or as the method `from` becomes when it is swapped for `entry`.
 ///
 /// The first parameter, when it takes an expression, is given: what `from`
 /// had for its own, when that was picked; otherwise the default the tables
-/// allow there, a number or text; otherwise nothing, where Polars is left to
-/// its default; otherwise a hole. The options `from` had are kept for the
-/// parameters `entry` has of the same name, kind and shape. A parameter the
-/// method must be given and that is no argument is a slot, which starts as a
-/// hole for an expression and is left out otherwise.
+/// allow there, a number or a string; otherwise no argument, where Polars is
+/// left to its default; otherwise a hole. The options `from` had are kept for
+/// the parameters `entry` has of the same name, `Kind` and shape. A parameter
+/// the method must be given and that is no argument is added as a hole for an
+/// expression and is left out otherwise.
 pub(super) fn link_call(
     entry: &'static Entry,
     standing: Option<&OfferPlace>,
@@ -362,9 +362,9 @@ pub(super) fn link_call(
     checked_call(entry, given).map_err(Fault::refused)
 }
 
-/// The call of the function `entry` as the start of an expression, and the
-/// links that complete what it starts: none, except for `polars.when`, which
-/// is a condition and starts with a test, and is completed by a `then` and an
+/// The call of the function `entry` as the first call of an expression, and the
+/// methods that complete what it begins: no method, except for `polars.when`,
+/// which is a condition and is added with a test, and is completed by a `then` and an
 /// `otherwise` that are still to be picked.
 pub(super) fn start_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fault> {
     let mut given: Vec<(&'static str, Value)> = Vec::new();
@@ -394,11 +394,11 @@ pub(super) fn start_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fa
     Ok((start, links))
 }
 
-/// The call of the function `entry` as the start of an expression that holds `chain` as its first
-/// value, and the links that complete what it starts, as [`start_calls`] gives them. The chain is
-/// the one item of the list the first parameter that takes an expression holds, or its one value;
-/// the other parameters the function must be given start as holes. `None` where the function has
-/// no such parameter.
+/// The call of the function `entry` as the first call of an expression that holds `chain` as its
+/// first value, and the methods that complete what it begins, as [`start_calls`] gives them.
+/// `chain` is the one item of the list the first parameter that takes an expression holds, or its
+/// one value; the other parameters the function must be given are added as holes. `None` where
+/// the function has no such parameter.
 pub(super) fn wrapping_calls(
     entry: &'static Entry,
     chain: Expression,
@@ -411,10 +411,10 @@ pub(super) fn wrapping_calls(
     Ok(Some((with_given(&start, first.name(), Some(held))?, links)))
 }
 
-/// What the option `parameter` of `call` starts with when it is added.
+/// What the option `parameter` of `call` is set to when it is added.
 pub(super) fn option_start(call: &Call, parameter: &'static Parameter) -> Result<Value, Fault> {
     if matches!(parameter.kind(), Kind::Flag | Kind::Choice(_)) {
-        // Which word it may start with depends on the options already set.
+        // Which word it may be set to depends on the options already set.
         let chosen: Vec<(&str, String)> = call
             .arguments()
             .iter()
