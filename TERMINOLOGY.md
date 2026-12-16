@@ -55,6 +55,7 @@ refusals and errors, documentation, comments, test names and identifiers.
 | truncate; round; bitwise | cut, bit by bit |
 | out of bounds; `null_on_oob` | past the end |
 | regular expression, pattern; format string | a text that matches, a text of the form |
+| placeholder (`{}` in `f_string` of `pl.format`) | place, for a `{}` of a template |
 | Unix epoch | the start of 1970 |
 | schema resolution (`collect_schema`); execution (`collect`) | plans the step, runs the rows |
 | the in-memory engine, the streaming engine (Polars') | both its engines |
