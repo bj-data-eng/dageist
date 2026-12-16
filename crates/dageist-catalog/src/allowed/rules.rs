@@ -797,27 +797,25 @@ fn is_made_with_an_alias(entry: &str) -> bool {
     )
 }
 
-/// The rule that forbids `entry` to follow a value of the dtype `receiver`, with the expression it
-/// is refused for, if one does: Polars panics at execution on `arr.min`, `arr.max` and `reverse` of
-/// an `Array` of any inner dtype but integers and floats, on `list.mean` of a `List` of `Float16`,
-/// and on the rolling mean, median, quantile, standard deviation and variance of a `Struct`.
+/// The rule that forbids `entry` to follow a value of the dtype `receiver`, if one does: Polars
+/// panics at execution on `arr.min`, `arr.max` and `reverse` of an `Array` of any inner dtype but
+/// integers and floats, on `list.mean` of a `List` of `Float16`, and on the rolling mean, median,
+/// quantile, standard deviation and variance of a `Struct`.
+///
+/// The refusal is the rule alone: the dtype at fault is the receiver's, which the case line shows
+/// with the method.
 ///
 /// The tables never run what a rule refuses, and a document is refused before Polars is asked.
 #[must_use]
-pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Rule, String)> {
-    let said = match (entry, receiver) {
+pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<Rule> {
+    match (entry, receiver) {
         ("Expr.arr.min" | "Expr.arr.max" | "Expr.reverse", Dtype::Array(element, _))
             if !is_integer_or_float(element) =>
         {
-            let what = match entry {
-                "Expr.arr.min" => "`arr.min`",
-                "Expr.arr.max" => "`arr.max`",
-                _ => "`reverse`",
-            };
-            format!("{what} of an `Array` of `{}`", dtype_name(element))
+            Some(Rule::ElementDtypeIsImplemented)
         }
         ("Expr.list.mean", Dtype::List(element)) if **element == Dtype::Float16 => {
-            format!("`list.mean` of a `List` of `{}`", dtype_name(element))
+            Some(Rule::ElementDtypeIsImplemented)
         }
         (
             "Expr.rolling_mean"
@@ -831,15 +829,9 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<(Rule, String)>
             | "Expr.rolling_var"
             | "Expr.rolling_var_by",
             Dtype::Struct(_),
-        ) => {
-            return Some((
-                Rule::RollingValuesAreNotAStruct,
-                format!("expression of dtype `{}`", dtype_name(receiver)),
-            ));
-        }
-        _ => return None,
-    };
-    Some((Rule::ElementDtypeIsImplemented, said))
+        ) => Some(Rule::RollingValuesAreNotAStruct),
+        _ => None,
+    }
 }
 
 /// The rule that forbids `entry` the integers it is given, if one does, with the words that say

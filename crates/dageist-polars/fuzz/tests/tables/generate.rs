@@ -17,8 +17,8 @@ use dageist_catalog::allowed::table::{
     Reason, Shape, later_expressions_of, measured_classes, meets, subject_of,
 };
 use dageist_catalog::allowed::{
-    Context, Nested, Outer, forbids_argument, forbids_conversion, forbids_receiver, governing,
-    rule_needs_boolean_end,
+    Context, Nested, Outer, forbids_argument_of_classes, forbids_conversion, forbids_receiver,
+    governing, rule_needs_boolean_end,
 };
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_catalog::{
@@ -758,17 +758,21 @@ fn refused_by_a_rule(
 ) -> Option<Outcome> {
     // The first expression of a function that meets its expressions is judged beside one of its own
     // dtype, as a pair.
-    let receiver = receiver
-        .or_else(|| {
-            meets(entry)
-                .then(|| arguments.first().map(|(_, argument)| *argument))
-                .flatten()
-        })?
-        .example_dtype();
-    let (rule, said) = forbids_receiver(entry, &receiver).or_else(|| {
-        arguments.iter().find_map(|(parameter, argument)| {
-            forbids_argument(entry, parameter, &receiver, &argument.example_dtype())
-        })
+    let receiver = receiver.or_else(|| {
+        meets(entry)
+            .then(|| arguments.first().map(|(_, argument)| *argument))
+            .flatten()
+    })?;
+    // A receiver Polars panics on is the rule alone: the line's own combination is the case.
+    if let Some(rule) = forbids_receiver(entry, &receiver.example_dtype()) {
+        return Some(Outcome::Refused(Reason {
+            stage: Stage::Rows,
+            text: rule.name().to_owned(),
+        }));
+    }
+    // An argument is named by its class, which the line is of.
+    let (rule, said) = arguments.iter().find_map(|(parameter, argument)| {
+        forbids_argument_of_classes(entry, parameter, receiver, *argument)
     })?;
     Some(Outcome::Refused(Reason {
         stage: Stage::Rows,

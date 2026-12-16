@@ -145,12 +145,11 @@ pub(super) fn by_rules(
         // The inner dtype at fault is the receiver's, which the case shows.
         return Some(rule_refusal(rule));
     }
-    // What Polars panics on is refused before it is asked, in words that say what the inner dtype
-    // lacks.
+    // What Polars panics on is refused before it is asked, by the rule alone: the method and the
+    // dtype of the receiver at fault are the case, which the case line shows.
     if let After::Value { dtype, .. } = place.after
-        && let Some((rule, _)) = forbids_receiver(id, &dtype.example_dtype())
+        && let Some(rule) = forbids_receiver(id, &dtype.example_dtype())
     {
-        // The dtype at fault is the receiver's, which the case shows.
         return Some(rule_refusal(rule));
     }
     // What Polars deprecates in an argument is refused before it is asked, in the words of its rule:

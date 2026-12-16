@@ -29,7 +29,11 @@ fn count_statement(context: impl fmt::Display) -> String {
 #[must_use]
 pub fn recorded_refusal(reason: &Reason) -> Refusal {
     // A line of the tables that a rule wrote, because the tables never run what it refuses,
-    // is the rule's refusal: its name begins the text, and what follows says what is the matter.
+    // is the rule's refusal: its name is the text where the rule is raised alone, and begins it
+    // where what follows says what is the matter.
+    if let Some(rule) = Rule::from_name(&reason.text) {
+        return rule_refusal(rule);
+    }
     if let Some((name, said)) = reason.text.split_once(CLAUSE_AFTER)
         && let Some(rule) = Rule::from_name(name)
     {
@@ -249,7 +253,7 @@ pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
 /// The rule that forbids it, alone: the dtype at fault is the receiver's, which the case shows.
 pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &Dtype) -> Result<(), Refusal> {
     match rules::forbids_receiver(entry.id().as_str(), receiver) {
-        Some((rule, _)) => Err(rule_refusal(rule)),
+        Some(rule) => Err(rule_refusal(rule)),
         None => Ok(()),
     }
 }
@@ -1382,13 +1386,20 @@ mod tests {
             )
             .chain(tables.options.outcomes())
             .chain(tables.counts.values());
-        let mut seen = (0, 0, 0);
+        let mut seen = (0, 0, 0, 0);
         for outcome in recorded {
             let Outcome::Refused(reason) = outcome else {
                 continue;
             };
             let refusal = recorded_refusal(reason);
             let expected = match reason.text.split_once(": ") {
+                // A rule raised alone is its name and nothing else.
+                _ if Rule::from_name(&reason.text).is_some() => {
+                    seen.3 += 1;
+                    let rule = Rule::from_name(&reason.text).expect("a rule");
+                    assert_eq!(refusal.source(), RefusalSource::Rule(rule));
+                    rule_parts(rule, None)
+                }
                 Some((name, clause)) if Rule::from_name(name).is_some() => {
                     seen.0 += 1;
                     let rule = Rule::from_name(name).expect("a rule");
@@ -1406,7 +1417,10 @@ mod tests {
             };
             assert_eq!(parts_of(&refusal), expected, "{}", reason.text);
         }
-        assert!(seen.0 > 0 && seen.1 > 0 && seen.2 > 0, "{seen:?}");
+        assert!(
+            seen.0 > 0 && seen.1 > 0 && seen.2 > 0 && seen.3 > 0,
+            "{seen:?}"
+        );
     }
 
     #[test]
@@ -1499,6 +1513,25 @@ mod tests {
             );
             assert_eq!(said.reason(), text);
         }
+    }
+
+    #[test]
+    fn a_line_of_the_tables_that_is_a_rules_name_alone_is_the_rule_raised_alone() {
+        let refusal = recorded_refusal(&Reason {
+            stage: Stage::Rows,
+            text: "place-is-not-a-struct".to_owned(),
+        });
+        assert_eq!(refusal, rule_refusal(Rule::PlaceIsNotAStruct));
+        // A rule's name and its clause are a rule's reason with that clause, and a name that is
+        // no rule's is Polars'.
+        let refusal = recorded_refusal(&Reason {
+            stage: Stage::Rows,
+            text: "place-is-not-a-struct: `index` `Struct`".to_owned(),
+        });
+        assert_eq!(
+            refusal,
+            rule_refusal_because(Rule::PlaceIsNotAStruct, &"`index` `Struct`")
+        );
     }
 
     #[test]
