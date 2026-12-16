@@ -7653,50 +7653,50 @@ Expr.is_empty | UInt64 | ignore_nulls=false | allowed Boolean one
 Expr.is_empty | UInt64 | ignore_nulls=true | allowed Boolean one
 Expr.is_empty | UInt8 | ignore_nulls=false | allowed Boolean one
 Expr.is_empty | UInt8 | ignore_nulls=true | allowed Boolean one
-Expr.is_in | Array(Boolean, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Boolean, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Boolean, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Boolean, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Date, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Date, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Date, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Date, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Datetime(us), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Datetime(us), 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Datetime(us), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Datetime(us), 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Datetime(us, UTC), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Datetime(us, UTC), 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Datetime(us, UTC), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Datetime(us, UTC), 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Decimal(10, 2), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Decimal(10, 2), 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Decimal(10, 2), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Decimal(10, 2), 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Duration(us), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Duration(us), 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Duration(us), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Duration(us), 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Float16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Float16, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Float16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Float16, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Float32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Float32, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Float32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Float32, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Float64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Float64, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Float64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Float64, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Int128, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int128, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Int128, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int128, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Int16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int16, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Int16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int16, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Int32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int32, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Int32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int32, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Int64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int64, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Int64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int64, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Int8, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int8, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Int8, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int8, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Null, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Null, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Null, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Null, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(String, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(String, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(String, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(String, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Time, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Time, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(Time, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Time, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(UInt128, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt128, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(UInt128, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt128, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(UInt16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt16, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(UInt16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt16, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(UInt32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt32, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(UInt32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt32, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(UInt64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt64, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(UInt64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt64, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(UInt8, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt8, 2)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | Array(UInt8, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt8, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Boolean, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Boolean)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Boolean, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Boolean)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Date, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Date)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Date, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Date)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Datetime(us), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Datetime)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Datetime(us), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Datetime)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Datetime(us, UTC), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Datetime)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Datetime(us, UTC), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Datetime)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Decimal(10, 2), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Decimal)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Decimal(10, 2), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Decimal)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Duration(us), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Duration)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Duration(us), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Duration)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Float16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Float16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Float32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Float32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Float64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Float64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int128, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int128)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int128, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int128)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int8, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int8)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int8, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int8)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Null, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Null)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Null, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Null)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(String, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(String)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(String, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(String)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Time, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Time)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Time, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Time)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt128, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt128)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt128, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt128)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt8, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt8)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt8, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt8)`, a form deprecated in pola-rs/polars#22149
 Expr.is_in | Boolean | nulls_equal=false | allowed Boolean many
 Expr.is_in | Boolean | nulls_equal=true | allowed Boolean many
 Expr.is_in | Date | nulls_equal=false | allowed Boolean many
@@ -7729,14 +7729,14 @@ Expr.is_in | List(Boolean) | nulls_equal=false | refused rows: is-in-takes-a-lis
 Expr.is_in | List(Boolean) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Boolean)`, a form deprecated in pola-rs/polars#22149
 Expr.is_in | List(Date) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Date)`, a form deprecated in pola-rs/polars#22149
 Expr.is_in | List(Date) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Date)`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | List(Datetime(us)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Datetime(us))`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | List(Datetime(us)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Datetime(us))`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | List(Datetime(us, UTC)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Datetime(us, UTC))`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | List(Datetime(us, UTC)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Datetime(us, UTC))`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | List(Decimal(10, 2)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Decimal(10, 2))`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | List(Decimal(10, 2)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Decimal(10, 2))`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | List(Duration(us)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Duration(us))`, a form deprecated in pola-rs/polars#22149
-Expr.is_in | List(Duration(us)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Duration(us))`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Datetime(us)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Datetime)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Datetime(us)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Datetime)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Datetime(us, UTC)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Datetime)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Datetime(us, UTC)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Datetime)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Decimal(10, 2)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Decimal)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Decimal(10, 2)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Decimal)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Duration(us)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Duration)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Duration(us)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Duration)`, a form deprecated in pola-rs/polars#22149
 Expr.is_in | List(Float16) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Float16)`, a form deprecated in pola-rs/polars#22149
 Expr.is_in | List(Float16) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Float16)`, a form deprecated in pola-rs/polars#22149
 Expr.is_in | List(Float32) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Float32)`, a form deprecated in pola-rs/polars#22149
@@ -11732,8 +11732,8 @@ Expr.rolling_mean | Null | center=false | refused rows: the schema says Null and
 Expr.rolling_mean | Null | center=true | refused rows: the schema says Null and the rows give Float64
 Expr.rolling_mean | String | center=false | refused rows: the schema says String and the rows give Float64
 Expr.rolling_mean | String | center=true | refused rows: the schema says String and the rows give Float64
-Expr.rolling_mean | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_mean | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_mean | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_mean | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct
 Expr.rolling_mean | Time | center=false | allowed Time many
 Expr.rolling_mean | Time | center=true | allowed Time many
 Expr.rolling_mean | UInt128 | center=false | allowed Float64 many
@@ -11822,10 +11822,10 @@ Expr.rolling_mean_by | String | closed=both | refused rows: unsupported data typ
 Expr.rolling_mean_by | String | closed=left | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_mean_by | String | closed=none | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_mean_by | String | closed=right | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct
 Expr.rolling_mean_by | Time | closed=both | allowed Time many
 Expr.rolling_mean_by | Time | closed=left | allowed Time many
 Expr.rolling_mean_by | Time | closed=none | allowed Time many
@@ -11888,8 +11888,8 @@ Expr.rolling_median | Null | center=false | refused rows: the schema says Null a
 Expr.rolling_median | Null | center=true | refused rows: the schema says Null and the rows give Float64
 Expr.rolling_median | String | center=false | refused rows: the schema says String and the rows give Float64
 Expr.rolling_median | String | center=true | refused rows: the schema says String and the rows give Float64
-Expr.rolling_median | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_median | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_median | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_median | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct
 Expr.rolling_median | Time | center=false | allowed Time many
 Expr.rolling_median | Time | center=true | allowed Time many
 Expr.rolling_median | UInt128 | center=false | allowed Float64 many
@@ -11978,10 +11978,10 @@ Expr.rolling_median_by | String | closed=both | refused rows: unsupported data t
 Expr.rolling_median_by | String | closed=left | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_median_by | String | closed=none | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_median_by | String | closed=right | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct
 Expr.rolling_median_by | Time | closed=both | allowed Time many
 Expr.rolling_median_by | Time | closed=left | allowed Time many
 Expr.rolling_median_by | Time | closed=none | allowed Time many
@@ -12390,18 +12390,18 @@ Expr.rolling_quantile | String | interpolation=midpoint, center=false | refused 
 Expr.rolling_quantile | String | interpolation=midpoint, center=true | refused rows: the schema says String and the rows give Float64
 Expr.rolling_quantile | String | interpolation=nearest, center=false | refused rows: the schema says String and the rows give Float64
 Expr.rolling_quantile | String | interpolation=nearest, center=true | refused rows: the schema says String and the rows give Float64
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=equiprobable, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=equiprobable, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=higher, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=higher, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=linear, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=linear, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=lower, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=lower, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=midpoint, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=midpoint, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=nearest, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=nearest, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=equiprobable, center=false | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=equiprobable, center=true | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=higher, center=false | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=higher, center=true | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=linear, center=false | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=linear, center=true | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=lower, center=false | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=lower, center=true | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=midpoint, center=false | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=midpoint, center=true | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=nearest, center=false | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=nearest, center=true | refused rows: rolling-values-are-not-a-struct
 Expr.rolling_quantile | Time | interpolation=equiprobable, center=false | allowed Time many
 Expr.rolling_quantile | Time | interpolation=equiprobable, center=true | allowed Time many
 Expr.rolling_quantile | Time | interpolation=higher, center=false | allowed Time many
@@ -12930,30 +12930,30 @@ Expr.rolling_quantile_by | String | interpolation=nearest, closed=both | refused
 Expr.rolling_quantile_by | String | interpolation=nearest, closed=left | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_quantile_by | String | interpolation=nearest, closed=none | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_quantile_by | String | interpolation=nearest, closed=right | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=both | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=left | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=none | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=right | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=both | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=left | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=none | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=right | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=both | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=left | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=none | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=right | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=both | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=left | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=none | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=right | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=both | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=left | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=none | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=right | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=both | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=left | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=none | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=right | refused rows: rolling-values-are-not-a-struct
 Expr.rolling_quantile_by | Time | interpolation=equiprobable, closed=both | allowed Time many
 Expr.rolling_quantile_by | Time | interpolation=equiprobable, closed=left | allowed Time many
 Expr.rolling_quantile_by | Time | interpolation=equiprobable, closed=none | allowed Time many
@@ -14038,8 +14038,8 @@ Expr.rolling_std | Null | center=false | refused rows: the schema says Null and 
 Expr.rolling_std | Null | center=true | refused rows: the schema says Null and the rows give Float64
 Expr.rolling_std | String | center=false | refused rows: the schema says String and the rows give Float64
 Expr.rolling_std | String | center=true | refused rows: the schema says String and the rows give Float64
-Expr.rolling_std | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_std | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_std | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_std | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct
 Expr.rolling_std | Time | center=false | refused rows: the schema says Time and the rows give Float64
 Expr.rolling_std | Time | center=true | refused rows: the schema says Time and the rows give Float64
 Expr.rolling_std | UInt128 | center=false | allowed Float64 many
@@ -14164,10 +14164,10 @@ Expr.rolling_std_by | String | closed=both | refused rows: unsupported data type
 Expr.rolling_std_by | String | closed=left | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_std_by | String | closed=none | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_std_by | String | closed=right | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct
 Expr.rolling_std_by | Time | closed=both | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
 Expr.rolling_std_by | Time | closed=left | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
 Expr.rolling_std_by | Time | closed=none | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
@@ -14404,8 +14404,8 @@ Expr.rolling_var | Null | center=false | refused rows: the schema says Null and 
 Expr.rolling_var | Null | center=true | refused rows: the schema says Null and the rows give Float64
 Expr.rolling_var | String | center=false | refused rows: the schema says String and the rows give Float64
 Expr.rolling_var | String | center=true | refused rows: the schema says String and the rows give Float64
-Expr.rolling_var | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_var | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_var | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_var | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct
 Expr.rolling_var | Time | center=false | refused rows: the schema says Time and the rows give Float64
 Expr.rolling_var | Time | center=true | refused rows: the schema says Time and the rows give Float64
 Expr.rolling_var | UInt128 | center=false | allowed Float64 many
@@ -14530,10 +14530,10 @@ Expr.rolling_var_by | String | closed=both | refused rows: unsupported data type
 Expr.rolling_var_by | String | closed=left | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_var_by | String | closed=none | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_var_by | String | closed=right | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
-Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct
+Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct
 Expr.rolling_var_by | Time | closed=both | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
 Expr.rolling_var_by | Time | closed=left | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
 Expr.rolling_var_by | Time | closed=none | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
