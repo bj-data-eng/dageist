@@ -44,7 +44,9 @@ fn is_a_number_typed_in(expression: &Expr) -> bool {
 }
 
 /// A slice of an array, as a list or, where `as_array` is set, as an array, which Polars takes
-/// the offset and the length of from the expressions as they are written.
+/// the offset and the length of from the expressions as they are written. An offset or a length
+/// that Polars cannot read so is Polars' own refusal, which names which of the two it is, and is
+/// located at the call.
 fn cut(
     arguments: &Arguments,
     offset: &Expr,
@@ -64,11 +66,7 @@ fn cut(
             }
         }
     }
-    cut(as_array).map_err(|error| BuildError::WrongKind {
-        parameter: parameters.0.into(),
-        expected: format!("{} that Polars slices the `Array` by", KindName::Integer).into(),
-        found: error.to_string().into(),
-    })
+    cut(as_array).map_err(backend_error)
 }
 
 /// `concat`, which Python builds as `concat_list([self, *other])`.

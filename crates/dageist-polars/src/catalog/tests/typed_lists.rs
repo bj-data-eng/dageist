@@ -2,7 +2,10 @@
 //! values it holds. The expected values are what Python Polars 2.2.0 gives of `pl.lit` of the same
 //! list, written here by hand.
 
-use polars::prelude::{DataType, IntoLazy, TimeUnit, TimeZone, df};
+use std::error::Error;
+
+use dageist_engine_contract::BuildError;
+use polars::prelude::{DataType, IntoLazy, PolarsError, TimeUnit, TimeZone, df};
 
 use crate::catalog::{Argument, Arguments};
 
@@ -114,11 +117,9 @@ fn a_dtype_that_is_not_of_a_list_is_refused_and_so_is_a_value_it_cannot_hold() {
     assert!(function("polars.lit", &too_big).is_err());
     let mixed = listed(vec![Argument::Flag(Some(true)), Argument::Float(1.0)], None);
     let refused = function("polars.lit", &mixed).expect_err("a float after a flag");
-    assert!(
-        refused
-            .to_string()
-            .contains("unexpected value while building Series"),
-        "{refused}"
+    assert_eq!(
+        refused.to_string(),
+        "unexpected value while building Series of type Boolean; found value of type Float64: 1.0\n\nThis error occurred with the following context stack:\n\t[1] while constructing Series 'literal'\n"
     );
 }
 
@@ -341,6 +342,31 @@ fn a_duration_is_integers_of_its_time_unit_and_no_string_is_parsed_as_one() {
 }
 
 #[test]
+fn a_string_in_a_list_literal_of_durations_is_refused_by_what_the_literal_takes() {
+    for (unit, said) in [
+        (
+            TimeUnit::Milliseconds,
+            "a list literal with the inner dtype `Duration(time_unit='ms')` takes integers, not strings",
+        ),
+        (
+            TimeUnit::Microseconds,
+            "a list literal with the inner dtype `Duration(time_unit='us')` takes integers, not strings",
+        ),
+        (
+            TimeUnit::Nanoseconds,
+            "a list literal with the inner dtype `Duration(time_unit='ns')` takes integers, not strings",
+        ),
+    ] {
+        let given = listed(
+            vec![text("x"), nothing()],
+            Some(DataType::List(Box::new(DataType::Duration(unit)))),
+        );
+        let refused = function("polars.lit", &given).expect_err("a string as a length of time");
+        assert_eq!(refused.to_string(), said);
+    }
+}
+
+#[test]
 fn booleans_and_strings_are_held_only_by_their_own_dtype() {
     let flags = elements(vec![flag(true), nothing()], DataType::Boolean);
     assert_eq!(
@@ -406,9 +432,11 @@ fn an_element_python_cannot_read_is_named_by_the_type_found() {
 }
 
 #[test]
-fn a_null_beside_elements_of_more_than_one_type_is_refused_whatever_their_order() {
+fn a_null_beside_elements_of_more_than_one_dtype_is_refused_as_polars_refuses_it() {
     // Python names the dtype it gives the list, the first of `String`, `Float64` and `Int64` that
-    // one of the elements has, and the first element of another dtype.
+    // one of the elements has, and the first element of another dtype. Polars raises it as a
+    // mismatch of the schema; the text is Polars' message for the list, without the context
+    // Polars attaches to an error it raises while it builds a `Series`.
     for (items, said) in [
         (
             vec![Argument::Flag(Some(true)), whole(1), nothing()],
@@ -422,10 +450,37 @@ fn a_null_beside_elements_of_more_than_one_type_is_refused_whatever_their_order(
             vec![whole(1), nothing(), text("a")],
             "unexpected value while building Series of type String; found value of type Int64: 1",
         ),
+        (
+            vec![text("a"), nothing(), Argument::Float(1.5)],
+            "unexpected value while building Series of type String; found value of type Float64: 1.5",
+        ),
+        (
+            vec![text("a"), nothing(), Argument::Flag(Some(true))],
+            "unexpected value while building Series of type String; found value of type Boolean: true",
+        ),
+        (
+            vec![Argument::Float(1.5), nothing(), Argument::Flag(Some(true))],
+            "unexpected value while building Series of type Float64; found value of type Boolean: true",
+        ),
+        (
+            vec![whole(1), Argument::Float(1.5), nothing(), text("a")],
+            "unexpected value while building Series of type String; found value of type Int64: 1",
+        ),
     ] {
         let refused =
-            function("polars.lit", &listed(items, None)).expect_err("a null beside two types");
-        assert!(refused.to_string().contains(said), "{said}: {refused}");
+            function("polars.lit", &listed(items, None)).expect_err("a null beside two dtypes");
+        let BuildError::Rejected(rejected) = &refused else {
+            panic!("not Polars' error: {refused:?}");
+        };
+        assert_eq!(rejected.to_string(), said);
+        let source = rejected
+            .source()
+            .and_then(|source| source.downcast_ref::<PolarsError>())
+            .expect("the error of Polars");
+        assert!(
+            matches!(source, PolarsError::SchemaMismatch(_)),
+            "{said}: {source:?}"
+        );
     }
     // Without the null the same elements are read as one dtype where Python reads them so.
     let (dtype, _) = selected(&listed(vec![whole(1), flag(true)], None));

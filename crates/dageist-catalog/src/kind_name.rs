@@ -11,12 +11,16 @@ pub enum KindName {
     Expression,
     /// The names of columns.
     ColumnNames,
+    /// The name of one column.
+    ColumnName,
     /// The name of a field of a `Struct`.
     FieldName,
     /// An integer.
     Integer,
     /// A float.
     Float,
+    /// An integer or a float, where an integer is the float it equals.
+    IntegerOrFloat,
     /// A string.
     String,
     /// A Boolean.
@@ -41,6 +45,12 @@ pub enum KindName {
     Dict,
     /// A list.
     List,
+    /// A list of Booleans.
+    ListOfBooleans,
+    /// A list of integers.
+    ListOfIntegers,
+    /// A list of strings.
+    ListOfStrings,
     /// A literal of its own dtype: an integer, a float, a string or a Boolean.
     Literal,
     /// A [`Self::Literal`], or a list literal of them.
@@ -51,12 +61,14 @@ pub enum KindName {
 
 impl KindName {
     /// Every kind, in the order above.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 25] = [
         Self::Expression,
         Self::ColumnNames,
+        Self::ColumnName,
         Self::FieldName,
         Self::Integer,
         Self::Float,
+        Self::IntegerOrFloat,
         Self::String,
         Self::Boolean,
         Self::Date,
@@ -69,6 +81,9 @@ impl KindName {
         Self::Path,
         Self::Dict,
         Self::List,
+        Self::ListOfBooleans,
+        Self::ListOfIntegers,
+        Self::ListOfStrings,
         Self::Literal,
         Self::LiteralOrList,
         Self::ColumnDtypes,
@@ -81,9 +96,11 @@ impl KindName {
         match self {
             Self::Expression => "an expression",
             Self::ColumnNames => "column names",
+            Self::ColumnName => "one column name",
             Self::FieldName => "a `Struct` field name",
             Self::Integer => "an integer",
             Self::Float => "a float",
+            Self::IntegerOrFloat => "an integer or a float",
             Self::String => "a string",
             Self::Boolean => "a Boolean",
             Self::Date => "a `Date`",
@@ -96,6 +113,9 @@ impl KindName {
             Self::Path => "a path",
             Self::Dict => "a dict",
             Self::List => "a list",
+            Self::ListOfBooleans => "a list of Booleans",
+            Self::ListOfIntegers => "a list of integers",
+            Self::ListOfStrings => "a list of strings",
             Self::Literal => "an integer, float, string or Boolean literal",
             Self::LiteralOrList => {
                 "an integer, float, string or Boolean literal, or a list literal of them"
@@ -133,5 +153,15 @@ mod tests {
         assert_eq!(KindName::DurationString.name(), "a duration string");
         assert_eq!(KindName::RegularExpression.name(), "a regular expression");
         assert_eq!(KindName::Dict.to_string(), "a dict");
+    }
+
+    #[test]
+    fn a_column_name_a_list_of_one_kind_and_an_integer_or_a_float_have_their_own_names() {
+        assert_eq!(KindName::ColumnName.name(), "one column name");
+        assert_eq!(KindName::ListOfBooleans.name(), "a list of Booleans");
+        assert_eq!(KindName::ListOfIntegers.name(), "a list of integers");
+        assert_eq!(KindName::ListOfStrings.name(), "a list of strings");
+        assert_eq!(KindName::IntegerOrFloat.name(), "an integer or a float");
+        assert_eq!(KindName::ListOfStrings.to_string(), "a list of strings");
     }
 }

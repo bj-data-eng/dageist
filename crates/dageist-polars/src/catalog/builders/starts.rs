@@ -171,7 +171,11 @@ pub(super) fn polars_nth(arguments: &Arguments) -> Result<Expr, BuildError> {
             })
             .collect::<Result<Vec<_>, _>>()?,
         Some(other) => {
-            return Err(Arguments::wrong("indices", KindName::List.name(), other));
+            return Err(Arguments::wrong(
+                "indices",
+                KindName::ListOfIntegers.name(),
+                other,
+            ));
         }
     };
     Ok(Selector::ByIndex {

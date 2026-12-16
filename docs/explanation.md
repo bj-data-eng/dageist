@@ -1718,9 +1718,10 @@ holds that to the released Python, element by element:
   the number of days, of the time unit or of nanoseconds, and a number too wide for `Float32` or `Float16` is infinite,
   each as Python makes it.
 - Python casts a string given to `Duration` to null, silently, where the engine refuses it by the same rule: it is
-  stricter by design, and the words of that refusal are the engine's own, as are those for a float or a mix of strings
-  and numbers given to `Date`, `Datetime`, `Time` or `Duration`, where Python's differ. A document holds no `Array`
-  dtype, so none is given to a list; the grids leave it out of the axis and say so.
+  stricter by design. No cell of a grid names the difference, since the walk and the engine both refuse; a test in
+  `typed_lists.rs` holds those cells as cells both refuse. The words of that refusal are the engine's own, as are those
+  for a float or a mix of strings and numbers given to `Date`, `Datetime`, `Time` or `Duration`, where Python's
+  differ. A document holds no `Array` dtype, so none is given to a list; the grids leave it out of the axis and say so.
 
 The three rules are held by the grids of `typed_lists.rs` over every sequence of element dtypes, every value at the
 edges of the classes, the strings a `Datetime` is parsed from, every context and every parameter that takes an
