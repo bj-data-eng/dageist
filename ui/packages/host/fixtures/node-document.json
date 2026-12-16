@@ -1114,7 +1114,7 @@
             {
               "parameter": "maintain_order",
               "value": {
-                "kind": "flag",
+                "kind": "boolean",
                 "value": true
               }
             },
