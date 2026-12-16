@@ -454,7 +454,7 @@ pub(super) fn cut_below_nothing(
                     "values cannot be cut by {parameter} {number}: Polars cannot extract a length below nothing from them"
                 )));
             }
-            CutNumber::Fraction => {
+            CutNumber::Float => {
                 return Ok(Some(format!(
                     "values cannot be cut by {parameter} given as a number with a fraction: Polars needs it to be integral"
                 )));
@@ -569,7 +569,7 @@ enum CutNumber {
     /// An integer, as written or as a dtype of integers makes it.
     Integer(i128),
     /// A float literal without an explicit dtype, which Polars does not read as an integer.
-    Fraction,
+    Float,
 }
 
 /// The number the call is given for `parameter` where it is a literal alone, and what it is.
@@ -593,7 +593,7 @@ fn cut_number(
     };
     Ok(match (literal.argument("dtype"), value) {
         (None, Value::Integer(number)) => Some(CutNumber::Integer(i128::from(*number))),
-        (None, Value::Float(_)) => Some(CutNumber::Fraction),
+        (None, Value::Float(_)) => Some(CutNumber::Float),
         (Some(Value::Dtype(dtype)), value) => cast_literal(value, dtype, questions)?
             .and_then(|scalar| integer_value(scalar.value()))
             .map(CutNumber::Integer),

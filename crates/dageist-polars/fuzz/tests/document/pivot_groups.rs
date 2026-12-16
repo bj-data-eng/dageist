@@ -31,7 +31,7 @@ use serde_json::{Value, json};
 #[derive(Debug, Clone, PartialEq)]
 enum Cell {
     Integer(i64),
-    Fraction(f64),
+    Float(f64),
     Text(String),
     Missing,
 }
@@ -118,7 +118,7 @@ fn cells_of(rows: &DataFrame) -> Vec<Vec<Cell>> {
                 .map(|column| match column.get(row).expect("a cell") {
                     AnyValue::Int64(integer) => Cell::Integer(integer),
                     AnyValue::UInt32(integer) => Cell::Integer(i64::from(integer)),
-                    AnyValue::Float64(fraction) => Cell::Fraction(fraction),
+                    AnyValue::Float64(float) => Cell::Float(float),
                     AnyValue::String(text) => Cell::Text(text.to_owned()),
                     AnyValue::Null => Cell::Missing,
                     other => panic!("a cell of a kind no expectation names: {other:?}"),
@@ -133,9 +133,7 @@ fn same(found: &[Vec<Cell>], expected: &[Vec<Cell>]) -> bool {
         && found.iter().zip(expected).all(|(found, expected)| {
             found.len() == expected.len()
                 && found.iter().zip(expected).all(|pair| match pair {
-                    (Cell::Fraction(found), Cell::Fraction(expected)) => {
-                        (found - expected).abs() < 1e-9
-                    }
+                    (Cell::Float(found), Cell::Float(expected)) => (found - expected).abs() < 1e-9,
                     (found, expected) => found == expected,
                 })
         })
@@ -277,10 +275,10 @@ fn the_skew_of_the_means_of_arrays_sorted_in_a_pivot_is_the_skew_of_each_group()
         let expected = vec![
             vec![
                 Cell::Integer(1),
-                Cell::Fraction(0.578_740_245_002_337),
+                Cell::Float(0.578_740_245_002_337),
                 Cell::Missing,
             ],
-            vec![Cell::Integer(2), Cell::Missing, Cell::Fraction(0.0)],
+            vec![Cell::Integer(2), Cell::Missing, Cell::Float(0.0)],
         ];
         let found = ran(&pivot(values, links(), maintain_order), &working(values));
         assert!(
@@ -295,8 +293,8 @@ fn the_sum_of_the_means_of_arrays_sorted_in_a_pivot_is_the_sum_of_each_group() {
     let links = vec![link("Expr.arr.mean"), link("Expr.sum"), link("Expr.sort")];
     let found = ran(&pivot("w", links, true), &working("w"));
     let expected = vec![
-        vec![Cell::Integer(1), Cell::Fraction(19.0), Cell::Fraction(0.0)],
-        vec![Cell::Integer(2), Cell::Fraction(0.0), Cell::Fraction(14.0)],
+        vec![Cell::Integer(1), Cell::Float(19.0), Cell::Float(0.0)],
+        vec![Cell::Integer(2), Cell::Float(0.0), Cell::Float(14.0)],
     ];
     assert!(
         found.as_ref().is_ok_and(|found| same(found, &expected)),

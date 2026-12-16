@@ -514,8 +514,8 @@ fn extend_constant_reads_the_first_value_of_a_count_of_a_column_as_polars_does()
         6,
         "a count of none adds nothing"
     );
-    let a_fraction = (col("i").cast(DataType::Float64) * lit(1.5_f64)).first();
-    assert_eq!(selected(table(), extended(a_fraction)).height(), 7);
+    let a_float = (col("i").cast(DataType::Float64) * lit(1.5_f64)).first();
+    assert_eq!(selected(table(), extended(a_float)).height(), 7);
     let a_text = col("i").cast(DataType::String).first();
     assert_eq!(selected(table(), extended(a_text)).height(), 7);
     let before_nothing = (col("i").cast(DataType::Float64) * lit(-0.5_f64)).first();

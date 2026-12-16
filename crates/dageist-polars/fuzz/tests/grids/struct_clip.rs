@@ -11,7 +11,7 @@
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, fraction, integer_literal, named,
+    call, chain, column, column_call, float_literal, integer_literal, named,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -98,7 +98,7 @@ fn literal_values() -> Choices<Value> {
         "literal",
         [
             ("an open whole number", integer_literal(5)),
-            ("an open number with a fraction", fraction(0.5)),
+            ("an open number with a fraction", float_literal(0.5)),
             ("an Int32 typed in", typed(Representative::Int32)),
             ("an Int64 typed in", typed(Representative::Int64)),
             ("a Float64 typed in", typed(Representative::Float64)),

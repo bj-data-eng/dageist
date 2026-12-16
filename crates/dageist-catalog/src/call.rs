@@ -813,7 +813,7 @@ fn typed_number(expression: &Expression) -> Option<Part> {
     }
     match call.argument("value")? {
         Value::Integer(number) => Some(Part::Integer(*number)),
-        Value::Float(number) => Some(Part::Fraction(*number)),
+        Value::Float(number) => Some(Part::Float(*number)),
         _ => None,
     }
 }

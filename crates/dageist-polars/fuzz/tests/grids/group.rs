@@ -29,7 +29,8 @@ use dageist_fuzz::grid::{Choices, Grid, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::axes;
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, fraction, integer, integer_literal, many, named, text, then,
+    call, chain, column, column_then, float_literal, integer, integer_literal, many, named, text,
+    then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -1221,7 +1222,7 @@ fn predicates() -> Choices<Predicate> {
                 null_list(),
                 [call(
                     "Expr.approx_quantile",
-                    json!({ "quantile": fraction(0.5) }),
+                    json!({ "quantile": float_literal(0.5) }),
                 )],
             )
         }),

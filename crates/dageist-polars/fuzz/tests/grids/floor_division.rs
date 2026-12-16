@@ -11,7 +11,9 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};
-use dageist_polars_fuzz::doc::{call, column, column_then, fraction, integer_literal, named, then};
+use dageist_polars_fuzz::doc::{
+    call, column, column_then, float_literal, integer_literal, named, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 
@@ -102,7 +104,7 @@ fn receivers() -> Choices<Value> {
     let mut axis = Choices::new("receiver");
     for (label, number) in [
         ("an open whole number", integer_literal(1)),
-        ("an open number with a fraction", fraction(2.5)),
+        ("an open number with a fraction", float_literal(2.5)),
     ] {
         // A call alone, the expressions of two or more methods reaching other kernels than the
         // division.

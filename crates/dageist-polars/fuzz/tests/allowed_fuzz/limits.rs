@@ -10338,8 +10338,7 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_comparison_of_one_value_with_a_number_that_has_a_fraction_is_excused_and_a_column_is_not()
-     {
+    fn a_missing_comparison_of_one_value_with_a_float_is_excused_and_a_column_is_not() {
         let reason = "all join key expressions must be elementwise.";
         let refused_for = |key: Expression| {
             polars_refuses(
@@ -10350,7 +10349,7 @@ mod tests {
                 Vec::new(),
             )
         };
-        let fraction = || chain(call("polars.lit", vec![("value", Value::Float(1.5))]), &[]);
+        let float_literal = || chain(call("polars.lit", vec![("value", Value::Float(1.5))]), &[]);
         let minus_a_column = || {
             call(
                 "Expr.sub",
@@ -10365,7 +10364,7 @@ mod tests {
                     column("rb"),
                     vec![
                         call("Expr.max", Vec::new()),
-                        compared_with(entry, fraction()),
+                        compared_with(entry, float_literal()),
                         minus_a_column(),
                     ]
                 )),
@@ -10376,7 +10375,7 @@ mod tests {
             assert_eq!(
                 refused_for(chain_of(
                     column("rb"),
-                    vec![compared_with(entry, fraction()), minus_a_column()]
+                    vec![compared_with(entry, float_literal()), minus_a_column()]
                 )),
                 vec![],
                 "{entry} of a column"

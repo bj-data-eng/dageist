@@ -188,11 +188,11 @@ fn truncdiv_rounds_the_quotient_toward_zero_where_floordiv_rounds_it_down() {
         integers(&selected(&frame, floored), "out"),
         [Some(-4), Some(3), Some(3), Some(0)]
     );
-    let fractions = df!("x" => [-7.5_f64, 7.5, -0.5]).unwrap();
+    let float_frame = df!("x" => [-7.5_f64, 7.5, -0.5]).unwrap();
     let by_two = given("other", expression_arg(lit(2.0_f64)));
     let truncated = method("Expr.truncdiv", col("x"), &by_two).unwrap();
     assert_eq!(
-        floats(&selected(&fractions, truncated), "out"),
+        floats(&selected(&float_frame, truncated), "out"),
         [Some(-3.0), Some(3.0), Some(-0.0)]
     );
 }

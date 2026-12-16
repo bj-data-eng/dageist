@@ -13,7 +13,7 @@
 use dageist_catalog::allowed::Context;
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, chain, column, column_then, fraction, integer_literal};
+use dageist_polars_fuzz::doc::{call, chain, column, column_then, float_literal, integer_literal};
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::places::places;
 use dageist_polars_fuzz::world::World;
@@ -54,7 +54,7 @@ enum Width {
     /// An integer.
     Integer(i64),
     /// A float, which Polars truncates to an integer.
-    Fraction(f64),
+    Float(f64),
     /// A null.
     Null,
 }
@@ -64,7 +64,7 @@ impl Width {
     fn asked(self) -> Option<i64> {
         match self {
             Self::Integer(width) => Some(width),
-            Self::Fraction(_) | Self::Null => Some(0),
+            Self::Float(_) | Self::Null => Some(0),
         }
     }
 }
@@ -96,9 +96,9 @@ fn widths() -> Choices<Width> {
             ("one", Width::Integer(1)),
             ("under the most", Width::Integer(MOST - 1)),
             ("the most", Width::Integer(MOST)),
-            ("a half past the most", Width::Fraction(65_535.5)),
+            ("a half past the most", Width::Float(65_535.5)),
             ("one past the most", Width::Integer(MOST + 1)),
-            ("a half past one past the most", Width::Fraction(65_536.5)),
+            ("a half past one past the most", Width::Float(65_536.5)),
             ("two past the most", Width::Integer(MOST + 2)),
             ("a hundred thousand", Width::Integer(100_000)),
             ("2^32", Width::Integer(1 << 32)),
@@ -143,13 +143,13 @@ fn width_json(width: Width, source: Source) -> Value {
     match (source, width) {
         (Source::Rows, _) => column("w"),
         (Source::Typed, Width::Integer(width)) => integer_literal(width),
-        (Source::Typed, Width::Fraction(width)) => fraction(width),
+        (Source::Typed, Width::Float(width)) => float_literal(width),
         (Source::Typed, Width::Null) => null(),
         (Source::Sum, Width::Integer(width)) => chain(
             call("polars.lit", json!({ "value": { "integer": width - 1 } })),
             vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
         ),
-        (Source::Sum, Width::Fraction(width)) => chain(
+        (Source::Sum, Width::Float(width)) => chain(
             call("polars.lit", json!({ "value": { "float": width - 1.0 } })),
             vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
         ),
@@ -168,10 +168,10 @@ fn width_native(width: Width, source: Source, prefix: &str) -> Expr {
     match (source, width) {
         (Source::Rows, _) => col(format!("{prefix}w")),
         (Source::Typed, Width::Integer(width)) => lit(width),
-        (Source::Typed, Width::Fraction(width)) => lit(width),
+        (Source::Typed, Width::Float(width)) => lit(width),
         (Source::Typed, Width::Null) => lit(NULL).cast(DataType::Int64),
         (Source::Sum, Width::Integer(width)) => lit(width - 1) + lit(1),
-        (Source::Sum, Width::Fraction(width)) => lit(width - 1.0) + lit(1),
+        (Source::Sum, Width::Float(width)) => lit(width - 1.0) + lit(1),
         (Source::Sum, Width::Null) => lit(NULL).cast(DataType::Int64) + lit(1),
     }
 }
@@ -202,7 +202,7 @@ fn made(width: Width, source: Source, text: Text) -> Made {
 fn widths_held(width: Width) -> Series {
     match width {
         Width::Integer(width) => Series::new("w".into(), [width; 3]),
-        Width::Fraction(width) => Series::new("w".into(), [width; 3]),
+        Width::Float(width) => Series::new("w".into(), [width; 3]),
         Width::Null => Series::new("w".into(), [None::<i64>; 3]),
     }
 }

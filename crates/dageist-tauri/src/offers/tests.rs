@@ -774,12 +774,12 @@ fn a_typed_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_give
             { "kind": "read", "literal": { "kind": "text", "value": "12", "shown": "12" }, "dtype": "String", "fit": null },
         ] })
     );
-    let fraction = read("1.0");
+    let float_reading = read("1.0");
     assert_eq!(
-        fraction["readings"][0]["literal"],
+        float_reading["readings"][0]["literal"],
         json!({ "kind": "float", "value": 1.0, "shown": "1.0" })
     );
-    assert_eq!(fraction["readings"][0]["dtype"], "Float64");
+    assert_eq!(float_reading["readings"][0]["dtype"], "Float64");
     // What is no number is a string alone, and an empty string parses as nothing.
     assert_eq!(
         read("abc"),

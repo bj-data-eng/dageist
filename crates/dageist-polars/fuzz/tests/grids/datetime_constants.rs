@@ -17,7 +17,7 @@ use dageist_engine_contract::{LiteralValue, RequestContext, TimeUnit};
 use dageist_fuzz::grid::{
     Choices, Judged, Kind as GridKind, Known, Outcome as GridOutcome, Pattern, Verdicts,
 };
-use dageist_polars_fuzz::doc::{call, chain, column, fraction, integer_literal, many};
+use dageist_polars_fuzz::doc::{call, chain, column, float_literal, integer_literal, many};
 use dageist_polars_fuzz::fixture_engine;
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::parity;
@@ -32,7 +32,7 @@ use super::support;
 #[derive(Clone, Copy)]
 enum Num {
     Integer(i64),
-    Fraction(f64),
+    Float(f64),
 }
 
 /// The parts of a datetime: a year, a month, a day, an hour, a minute, a second and a microsecond.
@@ -133,9 +133,9 @@ fn moments() -> Choices<Moment> {
             "1970-01-01 and 4294968 microseconds",
             integer_parts([1970, 1, 1, 0, 0, 0, 4_294_968]),
         ),
-        ("year 2300.0", with_year(Num::Fraction(2300.0))),
-        ("year 2262.9", with_year(Num::Fraction(2262.9))),
-        ("year 1676.5", with_year(Num::Fraction(1676.5))),
+        ("year 2300.0", with_year(Num::Float(2300.0))),
+        ("year 2262.9", with_year(Num::Float(2262.9))),
+        ("year 1676.5", with_year(Num::Float(1676.5))),
     ];
     Choices::of(
         "moment",
@@ -187,7 +187,7 @@ fn places_of() -> Choices<Place> {
 fn made_moment(point: &Point) -> Value {
     let part = |value: Num| match value {
         Num::Integer(number) => integer_literal(number),
-        Num::Fraction(number) => fraction(number),
+        Num::Float(number) => float_literal(number),
     };
     let (year, rest) = match point.moment.expect("a moment") {
         Moment::Constants(parts) => (part(parts[0]), parts),
@@ -319,7 +319,7 @@ fn a_datetime_literal_is_refused_before_polars_converts_it_where_nanoseconds_can
 fn polars_part(part: Num) -> polars::prelude::Expr {
     match part {
         Num::Integer(number) => lit(number),
-        Num::Fraction(number) => lit(number),
+        Num::Float(number) => lit(number),
     }
 }
 
@@ -401,7 +401,7 @@ fn nanosecond_range(parts: Parts) -> RangeRequest {
         Box::new(TemporalConstant::Literal {
             value: match value {
                 Num::Integer(number) => LiteralValue::Integer(number),
-                Num::Fraction(number) => LiteralValue::float(number).expect("a finite number"),
+                Num::Float(number) => LiteralValue::float(number).expect("a finite number"),
             },
             dtype: None,
             allow_object: false,

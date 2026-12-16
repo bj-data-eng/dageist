@@ -57,7 +57,7 @@ pub fn integer_literal(number: i64) -> Value {
 
 /// The expression argument `polars.lit(number)`, a float literal without an explicit dtype.
 #[must_use]
-pub fn fraction(number: f64) -> Value {
+pub fn float_literal(number: f64) -> Value {
     chain(
         call("polars.lit", json!({ "value": { "float": number } })),
         Vec::new(),
@@ -397,7 +397,7 @@ mod tests {
     fn what_a_count_writes_is_read_without_polars_only_where_it_calls_a_literal_alone() {
         assert!(calls_only_literals(&integer_literal(5)));
         assert!(calls_only_literals(&integer(5)));
-        assert!(calls_only_literals(&fraction(1e19)));
+        assert!(calls_only_literals(&float_literal(1e19)));
         assert!(!calls_only_literals(&column("a")));
         assert!(!calls_only_literals(&then(
             integer_literal(5),

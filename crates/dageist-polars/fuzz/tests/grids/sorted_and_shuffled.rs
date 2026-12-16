@@ -593,7 +593,7 @@ fn afters() -> Choices<After> {
             "Expr.quantile(0.5)",
             vec![call(
                 "Expr.quantile",
-                json!({ "quantile": doc::fraction(0.5) }),
+                json!({ "quantile": doc::float_literal(0.5) }),
             )],
         ),
         (

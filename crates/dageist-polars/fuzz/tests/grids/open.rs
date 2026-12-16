@@ -46,7 +46,7 @@ use serde_json::{Value, json};
 /// The literals a grid writes at the edges of every class, restricted to integers for the methods
 /// that only integers take. A quick run keeps one of each group present: an integer `Int32` holds,
 /// one out of its range, a float `Float32` holds and one out of its range.
-fn numbers(integer: bool) -> Choices<Written> {
+fn numbers(integers_only: bool) -> Choices<Written> {
     let mut numbers = literals::edge_integers()
         .and(literals::edge_floats())
         .named("number");
@@ -66,7 +66,7 @@ fn numbers(integer: bool) -> Choices<Written> {
     }
     numbers
         .keep_unless(|_, written| {
-            (integer && !matches!(written, Written::Integer(_)))
+            (integers_only && !matches!(written, Written::Integer(_)))
                 .then(|| "a method only integers take is crossed with integers".to_owned())
         })
         .one_of_each(
@@ -382,7 +382,7 @@ fn integer_calls() -> Vec<(String, Vec<Value>)> {
 /// The expressions a grid puts in its contexts, each by its form and its methods. A repeated
 /// literal stands in a key only: Polars takes its length for the rows of the other table, which the
 /// walk cannot.
-fn chains(repeated: bool, integer: bool) -> Choices<Chain> {
+fn chains(repeated: bool, integers_only: bool) -> Choices<Chain> {
     let mut axis = Choices::new("chain");
     let mut add = |form: Form, label: &str, calls: Vec<Value>, family: Option<Family>| {
         axis = std::mem::replace(&mut axis, Choices::new("chain")).with(
@@ -390,7 +390,7 @@ fn chains(repeated: bool, integer: bool) -> Choices<Chain> {
             (Chain { form, calls }, family),
         );
     };
-    if integer {
+    if integers_only {
         // What only integers take, which a float literal makes both refuse, so it is crossed with
         // integers alone.
         for form in [Form::Alone, Form::BothValues, Form::OneValue] {
@@ -599,12 +599,17 @@ fn case_of(point: &Point) -> Result<Case, String> {
     )
 }
 
-fn grid(name: &'static str, repeated: bool, integer: bool, places: Choices<Place>) -> Grid<Point> {
+fn grid(
+    name: &'static str,
+    repeated: bool,
+    integers_only: bool,
+    places: Choices<Place>,
+) -> Grid<Point> {
     Grid::<Point>::new(name)
-        .axis(numbers(integer), |point, written| {
+        .axis(numbers(integers_only), |point, written| {
             point.number = Some(written.clone());
         })
-        .axis(chains(repeated, integer), |point, chain| {
+        .axis(chains(repeated, integers_only), |point, chain| {
             point.chain = Some(chain.clone());
         })
         .axis(places, |point, place| point.place = Some(*place))

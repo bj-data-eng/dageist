@@ -209,7 +209,7 @@ pub(super) fn open_after(
     // A logarithm gives a float for an integer, which settles it, and gives back the float a
     // float literal is, which Polars keeps open, whatever its base is: the tables say it
     // for every number, so they cannot say it for this one.
-    let keeps_a_fraction_open = matches!(entry.id().as_str(), "Expr.log" | "Expr.log10")
+    let keeps_a_float_open = matches!(entry.id().as_str(), "Expr.log" | "Expr.log10")
         && matches!(
             receiver,
             Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
@@ -217,7 +217,7 @@ pub(super) fn open_after(
     let settled_by_a_typed_operand = arguments.iter().any(|(name, operand)| {
         operand_adapts(entry, name) && !(operand.open || operand.loose.is_some())
     });
-    Ok((keeps_the_dtype || keeps_a_fraction_open) && !settled_by_a_typed_operand)
+    Ok((keeps_the_dtype || keeps_a_float_open) && !settled_by_a_typed_operand)
 }
 
 /// What an expression is to a lookup in a set that is made of it, as its methods go on.

@@ -448,7 +448,7 @@ fn native_worker_refuses_a_datetime_out_of_range_for_nanoseconds_and_keeps_answe
 /// is a string, which it casts, panics in nanoseconds as an integer does.
 #[test]
 fn native_worker_refuses_a_nanosecond_datetime_of_a_float_or_a_string_and_keeps_answering() {
-    let spill = SpillRoot::new("panicking-fractions");
+    let spill = SpillRoot::new("panicking-floats");
     let worker = launch_worker(&spill, dageist_catalog::compatibility_digest());
     let request = RequestContext::new(Instant::now() + Duration::from_secs(120));
     let ready = worker

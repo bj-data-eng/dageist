@@ -485,11 +485,11 @@ mod tests {
             assert!(held(integer_literal(17)), "{entry}");
             assert!(held(integer_literal(4_294_967_295)), "{entry}");
             assert!(held(integer_literal(-17)), "{entry}");
-            assert!(held(doc::fraction(1e300)), "{entry}");
+            assert!(held(doc::float_literal(1e300)), "{entry}");
             assert!(!held(integer_literal(16)), "{entry}");
             assert!(!held(integer_literal(-1)), "{entry}");
-            assert!(!held(doc::fraction(-1.0)), "{entry}");
-            assert!(!held(doc::fraction(16.0)), "{entry}");
+            assert!(!held(doc::float_literal(-1.0)), "{entry}");
+            assert!(!held(doc::float_literal(16.0)), "{entry}");
         }
     }
 
@@ -499,8 +499,8 @@ mod tests {
             for arguments in [
                 json!({ "n": integer_literal(4_294_967_295) }),
                 json!({ "n": integer_literal(1_001) }),
-                json!({ "fraction": doc::fraction(3.5) }),
-                json!({ "fraction": doc::fraction(1e300) }),
+                json!({ "fraction": doc::float_literal(3.5) }),
+                json!({ "fraction": doc::float_literal(1e300) }),
                 json!({ "n": integer_literal(1_001), "with_replacement": doc::flag(false) }),
                 json!({ "n": doc::text("abc") }),
                 json!({ "n": then_cast(integer_literal(1_000)) }),
@@ -698,7 +698,7 @@ mod tests {
         let both = |n: i64, fraction: f64| {
             asked_with_replacement(
                 "Expr.sample",
-                json!({ "n": integer_literal(n), "fraction": doc::fraction(fraction) }),
+                json!({ "n": integer_literal(n), "fraction": doc::float_literal(fraction) }),
             )
         };
         assert!(!both(16, 3.0));
@@ -711,10 +711,10 @@ mod tests {
         for entry in SAMPLES {
             let held =
                 |fraction: Value| asked_with_replacement(entry, json!({ "fraction": fraction }));
-            assert!(held(doc::fraction(3.5)), "{entry}");
-            assert!(!held(doc::fraction(3.0)), "{entry}");
-            assert!(!held(doc::fraction(-1.0)), "{entry}");
-            assert!(!held(doc::fraction(0.5)), "{entry}");
+            assert!(held(doc::float_literal(3.5)), "{entry}");
+            assert!(!held(doc::float_literal(3.0)), "{entry}");
+            assert!(!held(doc::float_literal(-1.0)), "{entry}");
+            assert!(!held(doc::float_literal(0.5)), "{entry}");
             assert!(held(integer_literal(4)), "{entry}");
             assert!(!held(integer_literal(3)), "{entry}");
         }
@@ -959,7 +959,7 @@ mod tests {
         for entry in SAMPLES {
             for arguments in [
                 replacing(json!({ "n": integer_literal(1_001) })),
-                replacing(json!({ "fraction": doc::fraction(3.5) })),
+                replacing(json!({ "fraction": doc::float_literal(3.5) })),
             ] {
                 let made = Case::of_step(entry, arguments, three(), Connections::new());
                 assert_eq!(

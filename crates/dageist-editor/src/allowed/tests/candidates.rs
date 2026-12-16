@@ -47,9 +47,9 @@ fn a_literal_fits_where_the_dtype_polars_gives_it_does() {
     }
     // `sub` takes a number after a float: 1.5 is a Float64, and a string is no number.
     let other = argument("Expr.sub", "other", Representative::Float64);
-    let fraction = fit(&Candidate::Literal(Literal::Float(1.5)), &other).expect("a class");
-    assert_eq!(fraction.dtype(), Representative::Float64);
-    assert!(fraction.verdict().is_allowed(), "{fraction:?}");
+    let float = fit(&Candidate::Literal(Literal::Float(1.5)), &other).expect("a class");
+    assert_eq!(float.dtype(), Representative::Float64);
+    assert!(float.verdict().is_allowed(), "{float:?}");
     assert!(
         !fit(&Candidate::Literal(Literal::String("x".to_owned())), &other)
             .expect("a class")

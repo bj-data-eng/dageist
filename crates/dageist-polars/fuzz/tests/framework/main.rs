@@ -11,7 +11,9 @@ use dageist_catalog::{Applies, Kind, Role};
 use dageist_engine_contract::EngineError;
 use dageist_fuzz::grid::{Choices, Kind as _, Outcome as _};
 use dageist_polars_fuzz::axes::{self, Effect};
-use dageist_polars_fuzz::doc::{call, chain, column_then, fraction, integer_literal, many, then};
+use dageist_polars_fuzz::doc::{
+    call, chain, column_then, float_literal, integer_literal, many, then,
+};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 use dageist_polars_fuzz::parity;
@@ -647,7 +649,7 @@ fn a_step_that_panics_polars() -> Result<Case, String> {
     Case::of_step(
         "LazyFrame.select",
         json!({ "exprs": many(vec![then(
-            fraction(2.5),
+            float_literal(2.5),
             vec![call("Expr.floordiv", json!({ "other": column_then(&column.name, vec![]) }))],
         )]) }),
         World::get().of(&["Boolean"]),

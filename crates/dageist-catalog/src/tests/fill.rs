@@ -34,7 +34,7 @@ fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_bare_value()
     );
     assert_eq!(
         bare_scalar(&literal(Value::Float(1.5), None)),
-        Some(Scalar::Fraction)
+        Some(Scalar::Float)
     );
     assert_eq!(
         bare_scalar(&literal(Value::Flag(Some(true)), None)),
@@ -96,7 +96,7 @@ fn a_bare_value_fills_the_columns_of_its_python_type_and_the_dtype_null() {
         classes.sort();
         classes
     };
-    for scalar in [Scalar::Integer, Scalar::Fraction] {
+    for scalar in [Scalar::Integer, Scalar::Float] {
         assert_eq!(
             sorted(filled_classes(scalar, true)),
             with(numbers.to_vec()),
@@ -108,7 +108,7 @@ fn a_bare_value_fills_the_columns_of_its_python_type_and_the_dtype_null() {
         with(vec![R::Int64])
     );
     assert_eq!(
-        sorted(filled_classes(Scalar::Fraction, false)),
+        sorted(filled_classes(Scalar::Float, false)),
         with(vec![R::Float64])
     );
     for supertype in [true, false] {

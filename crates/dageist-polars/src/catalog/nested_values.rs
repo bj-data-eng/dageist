@@ -186,7 +186,7 @@ pub(super) fn list_sample(expr: Expr, arguments: &Arguments) -> Built {
             expr.list()
                 .sample_n(n, drawn.with_replacement, drawn.shuffle, drawn.seed)
         }
-        Size::Fraction(fraction) => {
+        Size::Float(fraction) => {
             expr.list()
                 .sample_fraction(fraction, drawn.with_replacement, drawn.shuffle, drawn.seed)
         }

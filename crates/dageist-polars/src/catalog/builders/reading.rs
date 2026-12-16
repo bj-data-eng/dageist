@@ -48,7 +48,7 @@ pub(in crate::catalog) struct Sampling {
 /// The size of a sample: a count, or a fraction.
 pub(in crate::catalog) enum Size {
     Count(Expr),
-    Fraction(Expr),
+    Float(Expr),
 }
 
 /// As Python's `sample` takes its arguments: `n` or a `fraction`, and not both, in Python's words,
@@ -63,7 +63,7 @@ pub(in crate::catalog) fn sampling(arguments: &Arguments) -> Result<Sampling, Bu
     let shuffle = optional_flag(arguments, "shuffle")?;
     let seed = optional_seed(arguments)?;
     let size = match fraction {
-        Some(fraction) => Size::Fraction(fraction),
+        Some(fraction) => Size::Float(fraction),
         None => Size::Count(n.unwrap_or_else(|| lit(1))),
     };
     Ok(Sampling {

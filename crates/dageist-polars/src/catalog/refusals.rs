@@ -889,7 +889,7 @@ mod tests {
     }
 
     #[test]
-    fn a_duration_of_1_a_float32_fraction_and_a_null_literal_are_built() {
+    fn a_duration_of_1_a_float32_and_a_null_literal_are_built() {
         use polars::prelude::{LiteralValue, Null};
         let one = Expr::Literal(LiteralValue::Scalar(polars::prelude::Scalar::new(
             polars::prelude::DataType::Duration(polars::prelude::TimeUnit::Microseconds),

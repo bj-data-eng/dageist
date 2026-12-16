@@ -11,8 +11,8 @@ use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars::polars_types::from_polars_schema;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
-    call, chain, choice, column, column_then, document, dtype, fraction, integer_literal, many,
-    step, then,
+    call, chain, choice, column, column_then, document, dtype, float_literal, integer_literal,
+    many, step, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome};
 use dageist_polars_fuzz::parity;
@@ -848,14 +848,14 @@ fn count_cases() -> Vec<Trial> {
             ),
             join(
                 format!("count {entry} 1.5 folds to a scalar beside a column"),
-                count_compared_with(entry, fraction(1.5)),
+                count_compared_with(entry, float_literal(1.5)),
                 ALLOW,
             ),
         ]);
     }
     trials.push(join(
         "count greater than a fraction keeps the aggregate beside a column",
-        count_compared_with("Expr.gt", fraction(1.5)),
+        count_compared_with("Expr.gt", float_literal(1.5)),
         KEY_RULE,
     ));
     trials
@@ -866,7 +866,7 @@ fn counts_in_join_keys_fold_only_for_the_missing_comparisons_that_decide_them() 
     judge_named("legacy-null-count-comparisons", count_cases(), &[], 11);
 }
 
-fn fraction_cases() -> Vec<Trial> {
+fn float_cases() -> Vec<Trial> {
     let mut trials = Vec::new();
     let value = |number, word| literal_of(json!({ "float": number }), word);
     let half = value(1.5, None);
@@ -903,7 +903,7 @@ fn fraction_cases() -> Vec<Trial> {
                 format!("{method} with a column first, then summed"),
                 column_then(
                     "k",
-                    vec![compare(method, fraction(1.5)), bare_call("Expr.sum")],
+                    vec![compare(method, float_literal(1.5)), bare_call("Expr.sum")],
                 ),
                 ALLOW,
             ),
@@ -924,7 +924,7 @@ fn fraction_cases() -> Vec<Trial> {
                 "k",
                 vec![
                     bare_call("Expr.len"),
-                    compare("Expr.ne_missing", fraction(1.5)),
+                    compare("Expr.ne_missing", float_literal(1.5)),
                     cast("Int64"),
                 ],
             ),
@@ -955,12 +955,7 @@ fn fraction_cases() -> Vec<Trial> {
 
 #[test]
 fn a_float_beside_integers_has_the_original_join_and_select_controls() {
-    judge_named(
-        "legacy-null-fraction-comparisons",
-        fraction_cases(),
-        &[],
-        27,
-    );
+    judge_named("legacy-null-float-comparisons", float_cases(), &[], 27);
 }
 
 #[derive(Clone)]
@@ -1252,7 +1247,7 @@ fn cast_controls() -> Vec<Trial> {
             join_x(
                 &DataType::Int8,
                 format!("{method} on Int8 and a whole float"),
-                compared_after(Vec::new(), method, fraction(2.0)),
+                compared_after(Vec::new(), method, float_literal(2.0)),
                 ALLOW,
             ),
             join_x(
@@ -1389,7 +1384,7 @@ fn nested_comparisons() -> Vec<Trial> {
                 DataType::Int8,
                 integer_literal(300),
             ),
-            ("a fraction", DataType::Int64, fraction(1.5)),
+            ("a fraction", DataType::Int64, float_literal(1.5)),
         ] {
             let comparison = column_then("x", vec![compare(method, number)]);
             trials.extend([
@@ -1418,7 +1413,7 @@ fn nested_comparisons() -> Vec<Trial> {
                 vec![
                     compare(
                         "Expr.eq_missing",
-                        column_then("x", vec![compare(method, fraction(1.5))]),
+                        column_then("x", vec![compare(method, float_literal(1.5))]),
                     ),
                     bare_call("Expr.null_count"),
                     cast("Int64"),

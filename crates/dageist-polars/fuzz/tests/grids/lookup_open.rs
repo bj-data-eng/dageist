@@ -13,7 +13,7 @@ use dageist_catalog::allowed::{Context, Inner, Representative};
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern, Scale};
 use dageist_polars_fuzz::axes::{self, Does, Effect};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_then, dtype, fraction, integer_literal, many, text, then,
+    call, chain, column, column_then, dtype, float_literal, integer_literal, many, text, then,
 };
 use dageist_polars_fuzz::literals;
 use dageist_polars_fuzz::places::places;
@@ -129,7 +129,7 @@ fn values() -> Choices<Value> {
                     [call("Expr.cast", json!({ "dtype": dtype("Int32") }))],
                 ),
             ),
-            ("a fraction typed in", fraction(1.5)),
+            ("a fraction typed in", float_literal(1.5)),
             (
                 "a sum of two whole numbers typed in",
                 then(integer_literal(1), [add(integer_literal(1))]),
@@ -280,7 +280,7 @@ fn lists() -> Choices<Value> {
             ),
             (
                 "a fraction repeated, gathered",
-                gathered(repeat(fraction(1.5), None)),
+                gathered(repeat(float_literal(1.5), None)),
             ),
             (
                 "a text repeated, gathered",

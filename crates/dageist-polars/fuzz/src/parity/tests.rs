@@ -917,7 +917,7 @@ fn the_worker_is_not_asked_of_a_sample_with_replacement_past_what_is_asked() {
     for entry in ["Expr.sample", "Expr.list.sample"] {
         for size in [
             ("n", integer_literal(1_001)),
-            ("fraction", crate::doc::fraction(3.5)),
+            ("fraction", crate::doc::float_literal(3.5)),
         ] {
             let arguments = json!({ size.0: size.1, "with_replacement": flag(true) });
             let text = crate::doc::document(vec![crate::doc::step(

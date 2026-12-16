@@ -15,7 +15,7 @@ pub enum Scalar {
     /// An integer, Python's `int`.
     Integer,
     /// A float, Python's `float`.
-    Fraction,
+    Float,
     /// `True` or `False`, Python's `bool`, which Python tells from an `int` first.
     Flag,
 }
@@ -47,7 +47,7 @@ pub fn bare_scalar(expression: &Expression) -> Option<Scalar> {
     }
     match literal.argument("value")? {
         Value::Integer(_) => Some(Scalar::Integer),
-        Value::Float(_) => Some(Scalar::Fraction),
+        Value::Float(_) => Some(Scalar::Float),
         Value::Flag(Some(_)) => Some(Scalar::Flag),
         _ => None,
     }
@@ -83,7 +83,7 @@ pub const fn fills(class: Representative, scalar: Option<Scalar>, supertype: boo
                 | R::Decimal
         ),
         Scalar::Integer => matches!(class, R::Int64),
-        Scalar::Fraction => matches!(class, R::Float64),
+        Scalar::Float => matches!(class, R::Float64),
     }
 }
 
@@ -102,7 +102,7 @@ impl Scalar {
     pub const fn python_type(self) -> &'static str {
         match self {
             Self::Integer => "int",
-            Self::Fraction => "float",
+            Self::Float => "float",
             Self::Flag => "bool",
         }
     }

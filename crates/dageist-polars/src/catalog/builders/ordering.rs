@@ -64,7 +64,7 @@ pub(super) fn sample(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErr
     let drawn = sampling(arguments)?;
     Ok(match drawn.size {
         Size::Count(n) => expr.sample_n(n, drawn.with_replacement, drawn.shuffle, drawn.seed),
-        Size::Fraction(fraction) => {
+        Size::Float(fraction) => {
             expr.sample_frac(fraction, drawn.with_replacement, drawn.shuffle, drawn.seed)
         }
     })

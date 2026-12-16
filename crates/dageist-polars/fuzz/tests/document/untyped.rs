@@ -27,7 +27,7 @@ fn source() -> DataFrame {
     .expect("the table")
 }
 
-fn fraction(number: f64) -> Value {
+fn float_literal(number: f64) -> Value {
     chain(
         call("polars.lit", json!({ "value": { "float": number } })),
         vec![],
@@ -125,12 +125,12 @@ fn a_number_that_fits_the_column_it_is_used_with_gives_what_polars_gives() {
             Representative::UInt8,
         ),
         (
-            on_a_column("u8", sub(fraction(1.5))),
+            on_a_column("u8", sub(float_literal(1.5))),
             col("u8") - lit(1.5),
             Representative::Float64,
         ),
         (
-            on_a_column("f32", sub(fraction(1.5))),
+            on_a_column("f32", sub(float_literal(1.5))),
             col("f32") - lit(1.5),
             Representative::Float32,
         ),
@@ -252,11 +252,16 @@ fn walked_in(entry: &str, parameter: &str, item: Value) -> Option<Representative
 }
 
 #[test]
-fn an_integer_raised_to_a_fraction_is_not_known_where_it_ends_or_is_a_key_and_a_float_it_fits_is() {
+fn an_integer_raised_to_a_float_is_not_known_where_it_ends_or_is_a_key_and_a_float_it_fits_is() {
     // Polars gives `i8 ** 1.5` the unresolved dtype of the number, which a select resolves to a
     // `Float64` where it ends and a sort key or a join's key does not: it refuses them for it.
     // The walk says none of them, for a call after it or an operand that meets it adapts it.
-    let power = || on_a_column("i8", call("Expr.pow", json!({ "exponent": fraction(1.5) })));
+    let power = || {
+        on_a_column(
+            "i8",
+            call("Expr.pow", json!({ "exponent": float_literal(1.5) })),
+        )
+    };
     assert_eq!(
         polars(col("i8").pow(lit(1.5))),
         Some(Representative::Float64)
@@ -266,7 +271,7 @@ fn an_integer_raised_to_a_fraction_is_not_known_where_it_ends_or_is_a_key_and_a_
     // A float it fits is no unresolved number: `f32 ** 1.5` is a `Float32` everywhere.
     let float = on_a_column(
         "f32",
-        call("Expr.pow", json!({ "exponent": fraction(1.5) })),
+        call("Expr.pow", json!({ "exponent": float_literal(1.5) })),
     );
     assert_eq!(
         walked_in("LazyFrame.sort", "by", float),
@@ -275,13 +280,13 @@ fn an_integer_raised_to_a_fraction_is_not_known_where_it_ends_or_is_a_key_and_a_
 }
 
 #[test]
-fn an_integer_raised_to_a_fraction_adapts_to_what_it_meets_and_is_not_said_to_be_a_float64() {
+fn an_integer_raised_to_a_float_adapts_to_what_it_meets_and_is_not_said_to_be_a_float64() {
     // The unresolved float that `i8 ** 1.5` is adapts to the operand it meets as the number does:
     // `f32 / (i8 ** 1.5)` is a `Float32`, so the dtype of the power is not a `Float64` the walk
     // may say, and it says none.
     let power = field_then(
         "i8",
-        vec![call("Expr.pow", json!({ "exponent": fraction(1.5) }))],
+        vec![call("Expr.pow", json!({ "exponent": float_literal(1.5) }))],
     );
     let item = on_a_column("f32", call("Expr.truediv", json!({ "other": power })));
     let expression = col("f32").true_div(col("i8").pow(lit(1.5)));
@@ -317,11 +322,11 @@ fn a_boolean_floor_divided_by_a_float_is_refused_as_polars_refuses_it() {
     };
     let runs = |expression: Expr| source().lazy().select([expression]).collect().is_ok();
     assert!(!runs(col("f").floor_div(lit(1.5))));
-    assert!(refused("Expr.floordiv", fraction(1.5)));
+    assert!(refused("Expr.floordiv", float_literal(1.5)));
     assert!(runs(col("f").floor_div(lit(1))));
     assert!(!refused("Expr.floordiv", integer_literal(1)));
     assert!(runs(col("f") * lit(1.5)));
-    assert!(!refused("Expr.mul", fraction(1.5)));
+    assert!(!refused("Expr.mul", float_literal(1.5)));
 }
 
 #[test]
@@ -338,7 +343,7 @@ fn a_comparison_with_a_number_is_a_boolean_whatever_dtype_the_number_takes() {
             col("u8").gt(lit(300)),
         ),
         (
-            on_a_column("u8", compare("Expr.lt", fraction(1.5))),
+            on_a_column("u8", compare("Expr.lt", float_literal(1.5))),
             col("u8").lt(lit(1.5)),
         ),
         (
@@ -476,7 +481,7 @@ fn a_number_among_the_values_of_a_condition_adapts_only_to_what_it_fits() {
     // A float literal does not adapt down to integers, and 1000 is no `Int8`.
     let cases = [
         (
-            condition("a", fraction(1.5)),
+            condition("a", float_literal(1.5)),
             when(col("f")).then(col("a")).otherwise(lit(1.5)),
         ),
         (

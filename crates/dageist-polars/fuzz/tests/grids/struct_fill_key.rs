@@ -10,7 +10,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
-use dageist_polars_fuzz::doc::{call, column, column_then, fraction, integer_literal, then};
+use dageist_polars_fuzz::doc::{call, column, column_then, float_literal, integer_literal, then};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 
@@ -91,7 +91,7 @@ fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
         ("an open whole number", integer_literal(1)),
-        ("an open number with a fraction", fraction(0.5)),
+        ("an open number with a fraction", float_literal(0.5)),
     ] {
         // A method alone, the expressions of two or more methods reaching other kernels than the
         // fill.

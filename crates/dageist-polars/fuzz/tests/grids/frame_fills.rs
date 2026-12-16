@@ -140,13 +140,13 @@ enum Filler {
     /// An integer literal without an explicit dtype, Python's `int`.
     IntegerWithoutDtype,
     /// A float literal without an explicit dtype, Python's `float`.
-    Fraction,
+    FloatWithoutDtype,
     /// A Boolean literal without an explicit dtype, Python's `bool`.
     Flag,
     /// An integer given the dtype `Int64`.
     Int64,
     /// A float given the dtype `Float64`.
-    TypedFraction,
+    Float64,
     /// A Boolean given the dtype `Boolean`.
     TypedFlag,
 }
@@ -154,20 +154,20 @@ enum Filler {
 impl Filler {
     const ALL: [Self; 6] = [
         Self::IntegerWithoutDtype,
-        Self::Fraction,
+        Self::FloatWithoutDtype,
         Self::Flag,
         Self::Int64,
-        Self::TypedFraction,
+        Self::Float64,
         Self::TypedFlag,
     ];
 
     fn label(self) -> &'static str {
         match self {
             Self::IntegerWithoutDtype => "a whole number",
-            Self::Fraction => "a number with a fraction",
+            Self::FloatWithoutDtype => "a number with a fraction",
             Self::Flag => "a flag",
             Self::Int64 => "a whole number as Int64",
-            Self::TypedFraction => "a number with a fraction as Float64",
+            Self::Float64 => "a number with a fraction as Float64",
             Self::TypedFlag => "a flag as Boolean",
         }
     }
@@ -176,10 +176,10 @@ impl Filler {
     fn written(self) -> (Written, Option<&'static str>) {
         match self {
             Self::IntegerWithoutDtype => (Written::Integer(1), None),
-            Self::Fraction => (Written::Float(1.5), None),
+            Self::FloatWithoutDtype => (Written::Float(1.5), None),
             Self::Flag => (Written::Flag(true), None),
             Self::Int64 => (Written::Integer(1), Some("Int64")),
-            Self::TypedFraction => (Written::Float(1.5), Some("Float64")),
+            Self::Float64 => (Written::Float(1.5), Some("Float64")),
             Self::TypedFlag => (Written::Flag(true), Some("Boolean")),
         }
     }
@@ -194,7 +194,7 @@ impl Filler {
     const fn is_python_scalar(self) -> bool {
         matches!(
             self,
-            Self::IntegerWithoutDtype | Self::Fraction | Self::Flag
+            Self::IntegerWithoutDtype | Self::FloatWithoutDtype | Self::Flag
         )
     }
 
@@ -203,10 +203,10 @@ impl Filler {
     fn native(self) -> polars::prelude::Expr {
         match self {
             Self::IntegerWithoutDtype => lit(1_i64),
-            Self::Fraction => lit(1.5_f64),
+            Self::FloatWithoutDtype => lit(1.5_f64),
             Self::Flag => lit(true),
             Self::Int64 => lit(Scalar::new(DataType::Int64, AnyValue::Int64(1))),
-            Self::TypedFraction => lit(Scalar::new(DataType::Float64, AnyValue::Float64(1.5))),
+            Self::Float64 => lit(Scalar::new(DataType::Float64, AnyValue::Float64(1.5))),
             Self::TypedFlag => lit(Scalar::new(DataType::Boolean, AnyValue::Boolean(true))),
         }
     }

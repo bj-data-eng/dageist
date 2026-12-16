@@ -294,8 +294,8 @@ fn moment_part(expression: &Expr) -> MomentPart {
         return MomentPart::Rows;
     };
     match value.to_any_value() {
-        Some(AnyValue::Float32(number)) => MomentPart::Fraction(f64::from(number)),
-        Some(AnyValue::Float64(number)) => MomentPart::Fraction(number),
+        Some(AnyValue::Float32(number)) => MomentPart::Float(f64::from(number)),
+        Some(AnyValue::Float64(number)) => MomentPart::Float(number),
         Some(
             number @ (AnyValue::Int8(_)
             | AnyValue::Int16(_)
@@ -307,7 +307,7 @@ fn moment_part(expression: &Expr) -> MomentPart {
             | AnyValue::UInt64(_)),
         ) => number
             .extract::<i64>()
-            .map_or(MomentPart::Fraction(f64::INFINITY), MomentPart::Integer),
+            .map_or(MomentPart::Float(f64::INFINITY), MomentPart::Integer),
         _ => MomentPart::Rows,
     }
 }

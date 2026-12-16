@@ -6,7 +6,7 @@ use dageist_editor::document::Document;
 use dageist_engine_contract::TimeZonePolicy;
 use dageist_polars_fuzz::ask::{self, Connected};
 use dageist_polars_fuzz::doc::{
-    self, call, chain, column_call, document, fraction, integer_literal, many, step,
+    self, call, chain, column_call, document, float_literal, integer_literal, many, step,
 };
 use polars::prelude::{DataFrame, Engine, IntoSeries, ListChunked, NamedFrom, Series};
 use serde_json::{Value, json};
@@ -64,7 +64,10 @@ fn table_for(entry: &str) -> DataFrame {
 /// is past 3. They are no bound of the guard, which holds far less; they are small so that, were the
 /// guard not wired, Polars would draw that many values and no more.
 fn sizes_past_what_is_asked() -> [(&'static str, Value); 2] {
-    [("n", integer_literal(1_001)), ("fraction", fraction(3.5))]
+    [
+        ("n", integer_literal(1_001)),
+        ("fraction", float_literal(3.5)),
+    ]
 }
 
 #[test]

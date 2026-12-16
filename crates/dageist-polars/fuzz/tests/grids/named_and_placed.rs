@@ -871,7 +871,7 @@ fn counts() -> Choices<Value> {
         )
         .with(
             "a number with a fraction",
-            dageist_polars_fuzz::doc::fraction(2.5),
+            dageist_polars_fuzz::doc::float_literal(2.5),
         )
         .with("a text", dageist_polars_fuzz::doc::text("2"))
         .with(

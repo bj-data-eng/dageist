@@ -430,7 +430,7 @@ fn moment_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
             value: LiteralValue::Float(number),
             dtype: None,
             ..
-        } => MomentPart::Fraction(number.get()),
+        } => MomentPart::Float(number.get()),
         _ => MomentPart::Rows,
     };
     let clock =

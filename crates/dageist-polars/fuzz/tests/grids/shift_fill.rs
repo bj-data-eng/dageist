@@ -12,7 +12,7 @@
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, fraction, integer_literal, named, then,
+    call, chain, column, column_call, float_literal, integer_literal, named, then,
 };
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals;
@@ -77,7 +77,7 @@ pub(super) fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
         ("an open whole number", integer_literal(1)),
-        ("an open number with a fraction", fraction(0.5)),
+        ("an open number with a fraction", float_literal(0.5)),
     ] {
         for (calls, links) in open::calls()
             .into_iter()

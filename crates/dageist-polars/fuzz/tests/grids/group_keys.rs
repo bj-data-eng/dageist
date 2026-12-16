@@ -26,8 +26,8 @@ use dageist_catalog::{Counting, Entry};
 use dageist_editor::document::Document;
 use dageist_fuzz::grid::{Choices, Judged, Known, Pattern};
 use dageist_polars_fuzz::doc::{
-    call, chain, choice, column, column_then, document, dtype, fraction, grouping, integer_literal,
-    many, named, pattern, text,
+    call, chain, choice, column, column_then, document, dtype, float_literal, grouping,
+    integer_literal, many, named, pattern, text,
 };
 use polars::prelude::{Expr, IntoLazy, col, len, lit};
 use serde_json::{Value, json};
@@ -733,7 +733,7 @@ fn shapes() -> Vec<Shape> {
             "the log of a literal",
             one(),
             "Expr.log",
-            json!({ "base": fraction(2.0) }),
+            json!({ "base": float_literal(2.0) }),
         ),
         (
             "a literal shifted",
