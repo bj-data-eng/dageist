@@ -2918,7 +2918,7 @@ mod tests {
             "`abs` operation not supported for dtype `null`"
         ));
         let duration = Source::Rule("duration-is-valid");
-        let length = "A duration must be a valid duration string, such as `1d` or `2h30m`, in bounds and accepted by its method; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit. Correct it.: `window_size` must be strictly positive";
+        let length = "A duration must be a valid duration string, such as `1d` or `2h30m`, in bounds and accepted by its method; `every` of `dt.round` on a naive or UTC `Datetime` must be a literal not 0 in the time unit. Correct it. `window_size` must be strictly positive";
         assert!(same_reason(
             &duration,
             length,

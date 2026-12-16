@@ -34,7 +34,7 @@ pub fn recorded_refusal(reason: &Reason) -> Refusal {
     if let Some(rule) = Rule::from_name(&reason.text) {
         return rule_refusal(rule);
     }
-    if let Some((name, said)) = reason.text.split_once(CLAUSE_AFTER)
+    if let Some((name, said)) = reason.text.split_once(TABLE_NAME_BEFORE_CLAUSE)
         && let Some(rule) = Rule::from_name(name)
     {
         return rule_refusal_because(rule, &said);
@@ -55,13 +55,24 @@ pub fn rule_refusal(rule: Rule) -> Refusal {
 pub fn rule_refusal_because(rule: Rule, said: &impl fmt::Display) -> Refusal {
     Refusal::new(
         RefusalSource::Rule(rule),
-        format!("{}{CLAUSE_AFTER}{said}", rules::rule_statement(rule)),
+        format!(
+            "{}{STATEMENT_BEFORE_CLAUSE}{said}",
+            rules::rule_statement(rule)
+        ),
     )
 }
 
-/// What stands between a rule's statement and its clause, and between dageist's words and Polars'
-/// error in a reason that holds both.
-const CLAUSE_AFTER: &str = ": ";
+/// What stands between a rule's statement and its clause in a reason. A statement ends in a full
+/// stop, so the clause follows it as the next words, with no punctuation of its own.
+const STATEMENT_BEFORE_CLAUSE: &str = " ";
+
+/// What stands between a rule's name and its clause in a line of the tables, which the `tables`
+/// target of `dageist-polars-fuzz` writes: the format of the tables, not of a reason.
+const TABLE_NAME_BEFORE_CLAUSE: &str = ": ";
+
+/// What stands after dageist's own words that end in no full stop, the count of a refusal and the
+/// list of a connected list, before the refusal or the error of Polars that they introduce.
+const AFTER_WORDS: &str = ": ";
 
 /// How the reason begins that the tables record where the schema Polars works out for a call is
 /// not the dtype its rows give: dageist's own words, which name the two dtypes, as the `tables`
@@ -126,7 +137,7 @@ pub fn reason_parts(refusal: &Refusal) -> ReasonParts {
     let reason = refusal.reason();
     let (listed, rest) = match reason
         .strip_prefix(CONNECTED_LIST_WORDS)
-        .and_then(|rest| rest.strip_prefix(CLAUSE_AFTER))
+        .and_then(|rest| rest.strip_prefix(AFTER_WORDS))
     {
         Some(rest) => (Some(CONNECTED_LIST_WORDS), rest),
         None => (None, reason),
@@ -148,7 +159,7 @@ fn rule_reason_parts(rule: Rule, listed: Option<&str>, rest: &str) -> ReasonPart
     };
     let clause = if after.is_empty() {
         None
-    } else if let Some(clause) = after.strip_prefix(CLAUSE_AFTER) {
+    } else if let Some(clause) = after.strip_prefix(STATEMENT_BEFORE_CLAUSE) {
         Some(clause)
     } else {
         return ReasonParts::default();
@@ -158,7 +169,7 @@ fn rule_reason_parts(rule: Rule, listed: Option<&str>, rest: &str) -> ReasonPart
         clause => (clause, None),
     };
     let detail = match (listed, own) {
-        (Some(listed), Some(own)) => Some(format!("{listed}{CLAUSE_AFTER}{own}")),
+        (Some(listed), Some(own)) => Some(format!("{listed}{AFTER_WORDS}{own}")),
         (listed, own) => listed.or(own).map(str::to_owned),
     };
     ReasonParts {
@@ -182,7 +193,7 @@ fn polars_reason_parts(listed: Option<&str>, rest: &str) -> ReasonParts {
             let words = count_statement(context);
             if let Some(error) = rest
                 .strip_prefix(words.as_str())
-                .and_then(|after| after.strip_prefix(CLAUSE_AFTER))
+                .and_then(|after| after.strip_prefix(AFTER_WORDS))
             {
                 return ReasonParts {
                     statement: Some(words),
@@ -221,7 +232,7 @@ pub fn count_refusal(context: Context, shape: Shape) -> Option<Refusal> {
     };
     Some(Refusal::backend(
         reason.stage,
-        format!("{}{CLAUSE_AFTER}{}", count_statement(context), reason.text),
+        format!("{}{AFTER_WORDS}{}", count_statement(context), reason.text),
     ))
 }
 
@@ -515,7 +526,7 @@ pub fn refusal_of_a_connected_list(refusal: &Refusal) -> Refusal {
     }
     Refusal::new(
         refusal.source(),
-        format!("{CONNECTED_LIST_WORDS}{CLAUSE_AFTER}{}", refusal.reason()),
+        format!("{CONNECTED_LIST_WORDS}{AFTER_WORDS}{}", refusal.reason()),
     )
 }
 
@@ -1515,6 +1526,61 @@ mod tests {
             );
             assert_eq!(said.reason(), text);
         }
+    }
+
+    #[test]
+    fn a_rule_statement_ends_in_a_full_stop_so_that_a_clause_follows_it_with_no_doubled_punctuation()
+     {
+        for rule in Rule::ALL {
+            assert!(
+                rules::rule_statement(rule).ends_with('.'),
+                "{rule:?}: {}",
+                rules::rule_statement(rule)
+            );
+        }
+        assert!(
+            !rule_refusal_because(Rule::PlaceIsNotAStruct, &"`index` `Struct`")
+                .reason()
+                .contains(".:")
+        );
+    }
+
+    #[test]
+    fn a_reason_is_the_statement_then_the_clause_and_splits_back_into_them() {
+        let refusal = rule_refusal_because(Rule::PlaceIsNotAStruct, &"`index` `Struct`");
+        assert_eq!(
+            refusal.reason(),
+            "`list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field(\"i\")` does, or an integer column. `index` `Struct`"
+        );
+        assert_eq!(
+            parts_of(&refusal),
+            (
+                Some(
+                    "`list.get` and `arr.get` do not take a `Struct` as `index`. Give a field as `index`, as `struct.field(\"i\")` does, or an integer column."
+                        .to_owned()
+                ),
+                Some("`index` `Struct`".to_owned()),
+                None,
+            )
+        );
+        // The words of a connected list and of a count, which end in no full stop, keep the colon.
+        let listed = refusal_of_a_connected_list(&rule_refusal_because(
+            Rule::ValuesMeetInCount,
+            &"`statement`",
+        ));
+        assert!(
+            listed.reason().starts_with(
+                "A connected list is a column of another table, of a length of its own and not the height of the step's table: "
+            ),
+            "{}",
+            listed.reason()
+        );
+        assert_eq!(
+            parts_of(&listed).1.as_deref(),
+            Some(
+                "A connected list is a column of another table, of a length of its own and not the height of the step's table: `statement`"
+            )
+        );
     }
 
     #[test]
