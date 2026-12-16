@@ -3,8 +3,8 @@
 /// A kind of argument a parameter takes, or a value a document holds, as a message names it.
 ///
 /// Every message that names a kind reads its name here, so each kind has one name: the
-/// catalogue's argument checks, the dtype of a list literal, the step editor's refusals of an edit
-/// and the Polars adapter's builders.
+/// catalogue's argument checks, the dtype of a list literal and the step editor's refusals of an
+/// edit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum KindName {
     /// An expression.
