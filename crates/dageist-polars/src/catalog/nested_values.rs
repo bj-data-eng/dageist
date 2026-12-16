@@ -65,7 +65,7 @@ fn cut(
     }
     cut(as_array).map_err(|error| BuildError::WrongKind {
         parameter: parameters.0.into(),
-        expected: "a value that Polars slices the `Array` by".into(),
+        expected: format!("{} that Polars slices the `Array` by", KindName::Integer).into(),
         found: error.to_string().into(),
     })
 }
