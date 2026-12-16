@@ -3030,8 +3030,8 @@
                           "by": "rule",
                           "rule": "condition-predicate-is-boolean"
                         },
-                        "reason": "a condition's predicate must be Boolean",
-                        "statement": "a condition's predicate must be Boolean",
+                        "reason": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+                        "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
                         "detail": null,
                         "polars": null
                       }
@@ -3101,8 +3101,8 @@
                           "by": "rule",
                           "rule": "condition-predicate-is-boolean"
                         },
-                        "reason": "a condition's predicate must be Boolean",
-                        "statement": "a condition's predicate must be Boolean",
+                        "reason": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+                        "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
                         "detail": null,
                         "polars": null
                       }
@@ -4032,8 +4032,8 @@
                           "by": "rule",
                           "rule": "condition-predicate-is-boolean"
                         },
-                        "reason": "a condition's predicate must be Boolean",
-                        "statement": "a condition's predicate must be Boolean",
+                        "reason": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+                        "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
                         "detail": null,
                         "polars": null
                       }
@@ -4103,8 +4103,8 @@
                           "by": "rule",
                           "rule": "condition-predicate-is-boolean"
                         },
-                        "reason": "a condition's predicate must be Boolean",
-                        "statement": "a condition's predicate must be Boolean",
+                        "reason": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+                        "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
                         "detail": null,
                         "polars": null
                       }
@@ -4868,8 +4868,8 @@
                           "by": "rule",
                           "rule": "condition-predicate-is-boolean"
                         },
-                        "reason": "a condition's predicate must be Boolean",
-                        "statement": "a condition's predicate must be Boolean",
+                        "reason": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+                        "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
                         "detail": null,
                         "polars": null
                       }
@@ -4939,8 +4939,8 @@
                           "by": "rule",
                           "rule": "condition-predicate-is-boolean"
                         },
-                        "reason": "a condition's predicate must be Boolean",
-                        "statement": "a condition's predicate must be Boolean",
+                        "reason": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+                        "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
                         "detail": null,
                         "polars": null
                       }
@@ -4964,8 +4964,8 @@
                           "by": "rule",
                           "rule": "condition-predicate-is-boolean"
                         },
-                        "reason": "a condition's predicate must be Boolean",
-                        "statement": "a condition's predicate must be Boolean",
+                        "reason": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+                        "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
                         "detail": null,
                         "polars": null
                       }
@@ -5150,8 +5150,8 @@
                           "by": "rule",
                           "rule": "condition-predicate-is-boolean"
                         },
-                        "reason": "a condition's predicate must be Boolean",
-                        "statement": "a condition's predicate must be Boolean",
+                        "reason": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+                        "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
                         "detail": null,
                         "polars": null
                       }
@@ -5229,8 +5229,8 @@
                           "by": "rule",
                           "rule": "condition-predicate-is-boolean"
                         },
-                        "reason": "a condition's predicate must be Boolean",
-                        "statement": "a condition's predicate must be Boolean",
+                        "reason": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+                        "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
                         "detail": null,
                         "polars": null
                       }
@@ -5972,8 +5972,8 @@
                           "by": "rule",
                           "rule": "pivot-aggregate-gives-one-value"
                         },
-                        "reason": "a pivot's aggregate must give one value for each group",
-                        "statement": "a pivot's aggregate must give one value for each group",
+                        "reason": "A `pivot` aggregate must be one value per group. Use an aggregation such as `sum` or `first`.",
+                        "statement": "A `pivot` aggregate must be one value per group. Use an aggregation such as `sum` or `first`.",
                         "detail": null,
                         "polars": null
                       }

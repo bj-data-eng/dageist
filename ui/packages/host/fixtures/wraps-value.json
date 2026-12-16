@@ -106,7 +106,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "polars.col takes no expression to put a chain in",
+          "reason": "`polars.col` takes no expression to pass the expression to",
           "statement": null,
           "detail": null,
           "polars": null
@@ -252,7 +252,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "polars.element takes no expression to put a chain in",
+          "reason": "`polars.element` takes no expression to pass the expression to",
           "statement": null,
           "detail": null,
           "polars": null
@@ -267,7 +267,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "polars.first takes no expression to put a chain in",
+          "reason": "`polars.first` takes no expression to pass the expression to",
           "statement": null,
           "detail": null,
           "polars": null
@@ -315,7 +315,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "polars.last takes no expression to put a chain in",
+          "reason": "`polars.last` takes no expression to pass the expression to",
           "statement": null,
           "detail": null,
           "polars": null
@@ -330,7 +330,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "polars.len takes no expression to put a chain in",
+          "reason": "`polars.len` takes no expression to pass the expression to",
           "statement": null,
           "detail": null,
           "polars": null
@@ -356,7 +356,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "polars.lit takes no expression to put a chain in",
+          "reason": "`polars.lit` takes no expression to pass the expression to",
           "statement": null,
           "detail": null,
           "polars": null
@@ -404,7 +404,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "polars.nth takes no expression to put a chain in",
+          "reason": "`polars.nth` takes no expression to pass the expression to",
           "statement": null,
           "detail": null,
           "polars": null
@@ -463,7 +463,7 @@
           "source": {
             "by": "structure"
           },
-          "reason": "polars.row_index takes no expression to put a chain in",
+          "reason": "`polars.row_index` takes no expression to pass the expression to",
           "statement": null,
           "detail": null,
           "polars": null
@@ -523,8 +523,8 @@
             "by": "rule",
             "rule": "condition-predicate-is-boolean"
           },
-          "reason": "a condition's predicate must be Boolean",
-          "statement": "a condition's predicate must be Boolean",
+          "reason": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
+          "statement": "The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.",
           "detail": null,
           "polars": null
         }

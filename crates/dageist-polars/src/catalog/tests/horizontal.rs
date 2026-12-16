@@ -417,5 +417,10 @@ fn coalesce_is_refused_when_it_is_told_to_be_eager() {
     assert!(function("polars.coalesce", &lazy).is_ok());
     let eager = lazy.with("eager", flag(true));
     let refused = function("polars.coalesce", &eager).expect_err("an eager coalesce is refused");
-    assert!(refused.to_string().contains("always lazy"), "{refused}");
+    assert!(
+        refused
+            .to_string()
+            .contains("`eager=True` makes a Python Polars `Series`"),
+        "{refused}"
+    );
 }

@@ -407,14 +407,25 @@ fn an_element_python_cannot_read_is_named_by_the_type_found() {
 
 #[test]
 fn a_null_beside_elements_of_more_than_one_type_is_refused_whatever_their_order() {
-    for items in [
-        vec![Argument::Flag(Some(true)), whole(1), nothing()],
-        vec![nothing(), whole(1), Argument::Float(1.5)],
-        vec![whole(1), nothing(), text("a")],
+    // Python names the dtype it gives the list, the first of `String`, `Float64` and `Int64` that
+    // one of the elements has, and the first element of another dtype.
+    for (items, said) in [
+        (
+            vec![Argument::Flag(Some(true)), whole(1), nothing()],
+            "unexpected value while building Series of type Int64; found value of type Boolean: true",
+        ),
+        (
+            vec![nothing(), whole(1), Argument::Float(1.5)],
+            "unexpected value while building Series of type Float64; found value of type Int64: 1",
+        ),
+        (
+            vec![whole(1), nothing(), text("a")],
+            "unexpected value while building Series of type String; found value of type Int64: 1",
+        ),
     ] {
         let refused =
-            function("polars.lit", &listed(items, None)).expect_err("a null beside two kinds");
-        assert!(refused.to_string().contains("beside a null"), "{refused}");
+            function("polars.lit", &listed(items, None)).expect_err("a null beside two types");
+        assert!(refused.to_string().contains(said), "{said}: {refused}");
     }
     // Without the null the same elements are read as one dtype where Python reads them so.
     let (dtype, _) = selected(&listed(vec![whole(1), flag(true)], None));

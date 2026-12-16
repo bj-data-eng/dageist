@@ -1126,7 +1126,7 @@ fn an_unnest_of_a_struct_with_no_field_is_refused_in_a_filter_as_polars_does() {
     assert_refused_by(
         &found,
         "one-column-is-needed",
-        &["none"],
+        &["`struct.unnest` of a `Struct` of zero or several fields"],
         "a filter of an unnest of a struct with no field",
     );
 }
