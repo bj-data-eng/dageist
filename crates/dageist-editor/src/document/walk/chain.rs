@@ -464,7 +464,9 @@ impl Walker<'_> {
                             }
                             let said = match &made {
                                 Some(Made::Refused(said)) => Some(said.clone()),
-                                _ => incompatible_bounds(start, &start_arguments),
+                                _ => incompatible_bounds(start, &start_arguments, &|operand| {
+                                    self.dtype_given(operand)
+                                }),
                             }?;
                             rule_forbids_a_range_that_cannot_be_made(&said).err()
                         });
