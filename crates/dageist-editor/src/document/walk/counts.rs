@@ -11,7 +11,7 @@ use crate::allowed;
 use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{
     Count, Inner, Outer, Representative, Shape, broadcasts, refusal_of_a_connected_list,
-    rule_forbids_a_range_that_cannot_be_made, rule_refusal,
+    rule_forbids_a_range_that_cannot_be_made, rule_refusal, rule_refusal_because,
 };
 use dageist_catalog::{Applies, AsManyAs, Counting, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
@@ -164,8 +164,9 @@ impl Walker<'_> {
                 if !(given.known && given.reliable && meets_receiver(entry, name, given)) {
                     continue;
                 }
-                met = meet(met, (given.shape, given.count))
-                    .ok_or_else(|| rule_refusal(Rule::ValuesMeetInCount))?;
+                met = meet(met, (given.shape, given.count)).ok_or_else(|| {
+                    rule_refusal_because(Rule::ValuesMeetInCount, &format!("`{name}`"))
+                })?;
             }
             Ok(met)
         };
@@ -246,6 +247,10 @@ impl Walker<'_> {
                 Some(Value::Choice(word)) if word == "explode" => {
                     Ok((Shape::Counted, Count::NotKnown))
                 }
+                Some(Value::Choice(word)) => Err(rule_refusal_because(
+                    Rule::WindowInputIsNotCounted,
+                    &format!("`mapping_strategy=\"{word}\"`"),
+                )),
                 _ => Err(rule_refusal(Rule::WindowInputIsNotCounted)),
             };
         }
@@ -829,8 +834,9 @@ pub(super) fn gives_other_numbers_of_values(
 }
 
 /// The first parameter of `entry` that Polars reads as one value and is given another, with what it
-/// was given: the rows, a count of values, or, for a parameter that must be a scalar, one value that a
-/// method took of one value. An expression that was not walked to its end is not judged.
+/// was given: "an expression as long as the table", "an expression whose length depends on the data"
+/// or, for a parameter that must be a scalar, "a value selected by a method such as `head` or
+/// `filter`". An expression that was not walked to its end is not judged.
 pub(super) fn given_other_than_one_value<'a>(
     entry: &'a Entry,
     arguments: &[(String, Operand)],
@@ -843,10 +849,10 @@ pub(super) fn given_other_than_one_value<'a>(
             .map(|(_, operand)| operand)
             .filter(|operand| operand.known && operand.reliable)?;
         let given = match operand.shape {
-            Shape::Many => "the rows",
-            Shape::Counted => "a count of values",
+            Shape::Many => "an expression as long as the table",
+            Shape::Counted => "an expression whose length depends on the data",
             Shape::One if operand.taken.scalar && how == dageist_catalog::OneValue::Scalar => {
-                "one value that a method took of one value"
+                "a value selected by a method such as `head` or `filter`"
             }
             Shape::One => return None,
         };
@@ -1110,8 +1116,8 @@ fn beside_a_literal(entry: &str, parameter: &str) -> Option<Beside> {
 }
 
 /// The first parameter of `entry` that a literal receiver is given values beside, in what a group by
-/// evaluates in `outer`, standing alone or not, which Polars refuses, with what it was given: the
-/// values of the group, or one value that an aggregate gave.
+/// evaluates in `outer`, standing alone or not, which Polars refuses, with what it was given:
+/// `the values of the group`, or `an aggregation`.
 pub(super) fn given_values_beside_a_literal<'a>(
     entry: &Entry,
     arguments: &'a [(String, Operand)],
@@ -1139,7 +1145,7 @@ pub(super) fn given_values_beside_a_literal<'a>(
                 if !operand.literal
                     && ((refused.one_in_having && having) || (refused.one_in_agg && !having)) =>
             {
-                Some((name.as_str(), "one value that an aggregate gave"))
+                Some((name.as_str(), "an aggregation"))
             }
             _ => None,
         }

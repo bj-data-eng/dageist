@@ -341,7 +341,7 @@ pub(super) fn judge(
                 .and_then(nanosecond_refusal)
                 .or_else(|| {
                     chosen.moment.is_none().then(|| {
-                        "a moment made in nanoseconds of parts the walk cannot read is refused"
+                        "a part is not an integer or float literal without an explicit dtype"
                             .to_owned()
                     })
                 });
@@ -597,11 +597,7 @@ pub(super) fn judge(
     {
         return refuse(rule_refusal_because(
             Rule::FilterPredicateIsBoolean,
-            &format!(
-                "the field {:?} is a predicate of the filter and is {}, not Boolean",
-                field.name(),
-                field.shown()
-            ),
+            &format!("field `{}` is `{}`", field.name(), field.shown()),
         ));
     }
     let skipped = unnested_key || unnested_nothing || unnested_among_predicates;
@@ -699,7 +695,22 @@ pub(super) fn judge(
                 && chosen.among_others == 0
                 && *rule == Rule::HavingCastsToBoolean)
         }) {
-        Ending::Refused(rule_refusal(rule))
+        // The dtype judged is the case's; what the case does not show is how many predicates
+        // stand beside a `having` predicate, which the rule reads.
+        Ending::Refused(
+            if rule == Rule::HavingCastsToBoolean && chosen.among_others > 0 {
+                rule_refusal_because(
+                    rule,
+                    &format!(
+                        "beside {} other predicate{}",
+                        chosen.among_others,
+                        if chosen.among_others == 1 { "" } else { "s" }
+                    ),
+                )
+            } else {
+                rule_refusal(rule)
+            },
+        )
     } else if let Some(refusal) = count_refusal(place.context, shape) {
         Ending::Refused(refusal)
     } else if let Some(read) = &read {

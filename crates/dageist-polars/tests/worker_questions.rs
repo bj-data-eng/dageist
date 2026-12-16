@@ -296,7 +296,7 @@ fn native_worker_refuses_a_range_interval_polars_panics_on_and_keeps_answering()
         );
         assert_eq!(
             error,
-            RangeError::Polars("the duration is too large for Polars to hold".to_owned()),
+            RangeError::Polars("the duration is out of bounds for a `Duration`".to_owned()),
             "{interval}"
         );
     }
@@ -408,7 +408,7 @@ fn native_worker_refuses_a_moment_nanoseconds_cannot_hold_and_keeps_answering() 
             panic!("{probe}: a refusal of the rule of nanosecond moments, not {error:?}");
         };
         assert!(
-            words.contains("is outside the moments nanoseconds hold"),
+            words.contains("is out of bounds for time unit `ns`"),
             "{probe}: {words}"
         );
     }

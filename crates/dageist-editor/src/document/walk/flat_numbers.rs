@@ -5,13 +5,13 @@ use dageist_catalog::Entry;
 use dageist_catalog::allowed::Representative;
 
 impl Walker<'_> {
-    /// What Polars says of a number typed without a dtype among `arguments`, where `entry` takes a
-    /// list or an array of another expression and the number is given in its place, in its words, or
-    /// none where the call is none of those: the places `list.gather` takes are a list of whole
-    /// numbers, the other array of `arr.dot` is an array, and `list.concat` joins a number to an array
-    /// only as a value of a supertype with it, which a number typed without a dtype has none of.
-    /// Polars refuses these when it works out the schema, whatever the rows; the tables, measured with
-    /// the dtypes of the values, say nothing of a number that has none.
+    /// The parameter among `arguments` given an integer or float literal without an explicit dtype
+    /// where `entry` takes a `List` or an `Array` there, as the clause of the refusal, or none where
+    /// the call is none of those: `indices` of `list.gather` is a `List` of integers, `other` of
+    /// `arr.dot` is an `Array`, and `list.concat` joins an `Array` only to a value with a supertype
+    /// with it, which such a literal lacks. Polars refuses these at schema resolution, whether the
+    /// table has rows or not; the tables, measured with the dtypes of the values, say nothing of a
+    /// literal that has none.
     pub(super) fn flat_number_refused(
         &self,
         entry: &Entry,
@@ -26,15 +26,11 @@ impl Walker<'_> {
                 name == "other" && matches!(operand.dtype, Some(Representative::Array(_)))
             })
         {
-            return Some(
-                "Expr.list.concat joins an array only to a value that has a supertype with it, \
-                 not a number typed without a dtype"
-                    .to_owned(),
-            );
+            return Some("`other` `Array`".to_owned());
         }
-        let (parameter, wanted) = match entry.id().as_str() {
-            "Expr.list.gather" => ("indices", "a list of whole numbers for the places"),
-            "Expr.arr.dot" => ("other", "an array to multiply by"),
+        let parameter = match entry.id().as_str() {
+            "Expr.list.gather" => "indices",
+            "Expr.arr.dot" => "other",
             "Expr.list.concat"
                 if matches!(
                     cur,
@@ -44,18 +40,13 @@ impl Walker<'_> {
                     }
                 ) =>
             {
-                ("other", "a value that has a supertype with the array")
+                "other"
             }
             _ => return None,
         };
         arguments
             .iter()
             .any(|(name, operand)| name == parameter && operand.open)
-            .then(|| {
-                format!(
-                    "{} takes {wanted}, not a number typed without a dtype",
-                    entry.id().as_str()
-                )
-            })
+            .then(|| format!("`{parameter}`"))
     }
 }

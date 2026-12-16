@@ -450,9 +450,9 @@ fn a_pattern_polars_cannot_compile_is_refused_by_a_rule_in_polars_words_and_befo
             "{id}"
         );
         assert!(
-            refusal
-                .reason()
-                .starts_with("a pattern must be a valid regular expression: "),
+            refusal.reason().starts_with(
+                "A pattern must be a valid regular expression, such as `[0-9]+`. Correct it.: "
+            ),
             "{refusal}"
         );
         assert!(refusal.reason().contains("unclosed group"), "{refusal}");

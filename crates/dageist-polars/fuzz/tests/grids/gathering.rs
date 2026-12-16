@@ -1613,12 +1613,12 @@ fn counts_and_places() -> Vec<Known<Kind>> {
             "Polars' `format` reads a place that holds a number, a name or a specification, as \
              `{0}`, `{name}`, `{:.2f}` and `{:}`, and runs it, and the catalogue does not offer \
              it: the template writes `{}` for each expression and doubles a brace to write it, so \
-             a place with anything between its braces is refused as one that is not offered, \
+             a placeholder other than `{}` is refused in the words that say so, \
              where a brace that opens or closes nothing and a count of places that differs from \
              the expressions are refused in the words that name them; Polars refuses a place \
              that holds other text too (`{ }`, `{a b}`), which the cells where both refuse hold",
         )
-        .saying("is not offered"),
+        .saying("a placeholder other than `{}`"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()

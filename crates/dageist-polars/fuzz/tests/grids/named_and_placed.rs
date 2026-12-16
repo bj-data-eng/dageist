@@ -2923,7 +2923,7 @@ fn known_pivot() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("after", ["nothing", "keep"]),
-            "a pivot's aggregate must give one value for each group, which the walk holds by \
+            "a `pivot` aggregate must be one value per group, which the walk holds by \
              `pivot-aggregate-gives-one-value`, where Polars gives a list of the values of a group: \
              stricter by design",
         )

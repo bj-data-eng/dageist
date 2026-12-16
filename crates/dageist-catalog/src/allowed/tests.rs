@@ -862,22 +862,38 @@ fn a_template_is_a_place_for_each_expression_and_no_other_brace() {
         );
     }
     for (template, arguments, said) in [
-        ("{}{}", 1, "2 `{}` places and the call is given 1"),
-        ("{}", 2, "1 `{}` places and the call is given 2"),
-        ("{}", 0, "1 `{}` places and the call is given 0"),
-        ("no place", 1, "0 `{}` places and the call is given 1"),
+        (
+            "{}{}",
+            1,
+            "`f_string` has 2 `{}` placeholders and `args` has 1 expressions",
+        ),
+        (
+            "{}",
+            2,
+            "`f_string` has 1 `{}` placeholders and `args` has 2 expressions",
+        ),
+        (
+            "{}",
+            0,
+            "`f_string` has 1 `{}` placeholders and `args` has 0 expressions",
+        ),
+        (
+            "no place",
+            1,
+            "`f_string` has 0 `{}` placeholders and `args` has 1 expressions",
+        ),
         ("{", 0, "never closed"),
         ("a { b", 1, "never closed"),
         ("}", 0, "never opened"),
         ("{}}", 1, "never opened"),
-        ("{0}", 1, "anything between its braces"),
-        ("{name}", 1, "anything between its braces"),
-        ("{:>5}", 1, "anything between its braces"),
-        ("{:}", 1, "anything between its braces"),
-        ("{0:>8}", 1, "anything between its braces"),
-        ("{ }", 1, "anything between its braces"),
-        ("{ 0}", 1, "anything between its braces"),
-        ("{a b}", 1, "anything between its braces"),
+        ("{0}", 1, "a placeholder other than `{}`"),
+        ("{name}", 1, "a placeholder other than `{}`"),
+        ("{:>5}", 1, "a placeholder other than `{}`"),
+        ("{:}", 1, "a placeholder other than `{}`"),
+        ("{0:>8}", 1, "a placeholder other than `{}`"),
+        ("{ }", 1, "a placeholder other than `{}`"),
+        ("{ 0}", 1, "a placeholder other than `{}`"),
+        ("{a b}", 1, "a placeholder other than `{}`"),
     ] {
         let refused = format_refusal(template, arguments)
             .unwrap_or_else(|| panic!("{template:?} of {arguments} expressions is refused"));
@@ -885,11 +901,11 @@ fn a_template_is_a_place_for_each_expression_and_no_other_brace() {
             refused.contains(said),
             "{template:?} of {arguments} expressions: {refused}"
         );
-        // A place with anything between its braces is not offered, whether Polars runs it or refuses
-        // it as well, and what Polars itself refuses in the template is named for what it is.
+        // A placeholder other than `{}` is named so, whether Polars runs it or refuses it as well,
+        // and what Polars itself refuses in the template is named for what it is.
         assert_eq!(
-            refused.contains("not offered"),
-            said.contains("between its braces"),
+            refused.contains("a placeholder other than `{}`"),
+            said.contains("other than `{}`"),
             "{template:?} of {arguments} expressions: {refused}"
         );
     }

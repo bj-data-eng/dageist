@@ -227,10 +227,12 @@ describe('the calls the engine offers at the beginning of an expression', () => 
       ['start', 42],
     ]);
     const start = families.find((family) => family.key === 'start')?.offers ?? [];
-    // `element` stands only in a pivot's aggregate, by a rule the engine holds.
+    // `element` is allowed only in a `pivot` aggregate, by a rule the engine holds.
     const element = start.find((offer) => offer.name === 'element');
     expect(element?.stoppedBy).toBe('engine');
-    expect(element?.reason).toBe("`polars.element` stands only in a pivot's aggregate");
+    expect(element?.reason).toBe(
+      '`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.',
+    );
     expect(start.find((offer) => offer.name === 'col')).toMatchObject({ reason: null });
   });
 
@@ -272,7 +274,8 @@ describe('the calls the engine offers at the beginning of an expression', () => 
     const named = (name: string) => rows.find((row) => row.name === name);
     expect(named('element')).toMatchObject({
       stoppedBy: 'engine',
-      reason: "`polars.element` stands only in a pivot's aggregate",
+      reason:
+        '`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.',
     });
     expect(named('coalesce')).toMatchObject({ stoppedBy: null, reason: null });
     expect(named('when')).toMatchObject({ stoppedBy: null, reason: null });
@@ -334,7 +337,8 @@ describe('the functions the engine says may hold an expression of integers', () 
     // An integer is no test of a condition, by the rule the engine names.
     expect(named('when')).toMatchObject({
       stoppedBy: 'engine',
-      reason: "a condition's predicate must be Boolean",
+      reason:
+        'The predicate of `when` must be `Boolean`. Cast it to `Boolean`, or compare it with a value.',
     });
   });
 
@@ -550,7 +554,11 @@ describe('how the engine parsed typed input', () => {
       expect(reading).toMatchObject({
         kind: 'read',
         reason: null,
-        ends: { kind: 'refused', reason: "a filter's predicate must be Boolean" },
+        ends: {
+          kind: 'refused',
+          reason:
+            'A `filter` predicate must be `Boolean`. Cast it to `Boolean`, or compare it with a value.',
+        },
       });
     }
   });

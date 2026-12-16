@@ -87,7 +87,15 @@ impl Walker<'_> {
         // that of no row of it, where the aggregate of one value is the value of the group, unless
         // the window joins the values of a group or explodes them.
         // A call that ranks the rows of the group by such a value is refused by it whatever the window
-        // makes of the values, as the key of the ranking is one value where the group has many.
+        // makes of the values, as the key of the ranking is one value where the group has many, so
+        // its refusal names no `mapping_strategy`.
+        let ranked = matches!(
+            cur,
+            Cur::Value {
+                taken: Taken { ranked: true, .. },
+                ..
+            }
+        );
         if entry.id().as_str() == "Expr.over"
             && (matches!(
                 cur,
@@ -99,15 +107,15 @@ impl Walker<'_> {
             ) && !matches!(
                 link.argument("mapping_strategy"),
                 Some(Value::Choice(word)) if word == "join" || word == "explode"
-            ) || matches!(
-                cur,
-                Cur::Value {
-                    taken: Taken { ranked: true, .. },
-                    ..
-                }
-            ))
+            ) || ranked)
         {
-            return Ok(Some(rule_refusal(Rule::WindowInputIsNotCounted)));
+            return Ok(Some(match link.argument("mapping_strategy") {
+                Some(Value::Choice(word)) if !ranked => rule_refusal_because(
+                    Rule::WindowInputIsNotCounted,
+                    &format!("`mapping_strategy=\"{word}\"`"),
+                ),
+                _ => rule_refusal(Rule::WindowInputIsNotCounted),
+            }));
         }
         // A group evaluates what maps a literal, and what replaces the values of one, with kernels
         // that take no values beside it, as the aggregate of a pivot does for the values of each
@@ -193,7 +201,17 @@ impl Walker<'_> {
                 .iter()
                 .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
         {
-            return Ok(Some(rule_refusal(Rule::MomentIsNotShiftedInAnOpenNumber)));
+            // The clause is the literal as written, where it is one; the shifted dtype is the
+            // case's.
+            return Ok(Some(
+                match link.argument("fill_value").and_then(number_written) {
+                    Some(written) => rule_refusal_because(
+                        Rule::MomentIsNotShiftedInAnOpenNumber,
+                        &format!("`fill_value={written}`"),
+                    ),
+                    None => rule_refusal(Rule::MomentIsNotShiftedInAnOpenNumber),
+                },
+            ));
         }
         // A shift filled with a value that has no dtype in common with what it shifts: a list, an array,
         // a struct, a binary, a categorical or an enum filled with a number written without a dtype, a
@@ -230,13 +248,16 @@ impl Walker<'_> {
         if matches!(*cur, Cur::Value { .. })
             && receiver_is_literal
             && link.entry_id() == "Expr.clip"
-            && arguments.iter().any(|(name, operand)| {
+            && let Some((name, _)) = arguments.iter().find(|(name, operand)| {
                 matches!(name.as_str(), "lower_bound" | "upper_bound")
                     && operand.known
                     && operand.dtype == Some(Representative::Struct)
             })
         {
-            return Ok(Some(rule_refusal(Rule::StructIsNoBoundOfALiteral)));
+            return Ok(Some(rule_refusal_because(
+                Rule::StructIsNoBoundOfALiteral,
+                &format!("`{name}`"),
+            )));
         }
         // A struct filled with a number typed without a dtype, as a key of a group by: Polars fills
         // it with a struct of the number, and its streaming engine panics where the filled struct
@@ -257,5 +278,26 @@ impl Walker<'_> {
             return Ok(Some(rule_refusal(Rule::StructKeyIsNotFilledWithANumber)));
         }
         Ok(None)
+    }
+}
+
+/// An integer or float literal as the text form writes it, where `value` is one, given alone or
+/// as `pl.lit` of one with no links.
+fn number_written(value: &Value) -> Option<String> {
+    let value = match value {
+        Value::Expression(expression) => match expression.start() {
+            dageist_engine_contract::Start::Call(start)
+                if start.entry_id() == "polars.lit" && expression.links().is_empty() =>
+            {
+                start.argument("value")?
+            }
+            _ => return None,
+        },
+        value => value,
+    };
+    match value {
+        Value::Integer(number) => Some(number.to_string()),
+        Value::Float(number) => Some(format!("{number:?}")),
+        _ => None,
     }
 }

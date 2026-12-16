@@ -98,10 +98,7 @@ pub fn nanosecond_refusal(parts: &Parts) -> Option<String> {
     let known = [year, month, day, hour, minute, second, microsecond];
     if known.iter().any(Option::is_none) {
         return Some(
-            "a moment made in nanoseconds of a part that the rows decide is refused: Polars \
-             panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which \
-             the document cannot tell"
-                .to_owned(),
+            "a part is not an integer or float literal without an explicit dtype".to_owned(),
         );
     }
     // A part that is null makes a null, and no panic.
@@ -139,8 +136,8 @@ pub fn nanosecond_refusal(parts: &Parts) -> Option<String> {
         return None;
     }
     Some(format!(
-        "the moment {year}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}.{nanoseconds:09} \
-         is outside the moments nanoseconds hold, {HELD}"
+        "{year}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}.{nanoseconds:09} is out of \
+         bounds for time unit `ns`, which holds values {HELD}"
     ))
 }
 
@@ -233,7 +230,10 @@ mod tests {
         let mut rows = at(2024, 1, 1, [0, 0, 0, 0]);
         rows.year = Part::Rows;
         let words = nanosecond_refusal(&rows).expect("a refusal");
-        assert!(words.contains("part that the rows decide"), "{words}");
+        assert_eq!(
+            words,
+            "a part is not an integer or float literal without an explicit dtype"
+        );
     }
 
     #[test]
@@ -241,8 +241,8 @@ mod tests {
         assert_eq!(
             nanosecond_refusal(&at(2263, 1, 1, [0, 0, 0, 0])).as_deref(),
             Some(
-                "the moment 2263-01-01 00:00:00.000000000 is outside the moments nanoseconds hold, \
-                 from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807"
+                "2263-01-01 00:00:00.000000000 is out of bounds for time unit `ns`, which holds \
+                 values from 1677-09-21 00:12:43.145224192 to 2262-04-11 23:47:16.854775807"
             )
         );
     }

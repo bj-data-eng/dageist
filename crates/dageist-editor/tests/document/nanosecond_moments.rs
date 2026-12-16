@@ -108,7 +108,7 @@ fn range_of_moments(unit: &str) -> Value {
 fn a_range_the_engine_says_has_a_moment_nanoseconds_do_not_hold_is_refused_by_the_rule() {
     let walk = walked(range_of_moments("ns"), |_| {
         Err(RangeError::NanosecondMoment(
-            "the moment 2300-01-01 is outside the moments nanoseconds hold".to_owned(),
+            "2300-01-01 is out of bounds for time unit `ns`".to_owned(),
         ))
     });
     assert_eq!(the_rule_of(&walk), RULE);

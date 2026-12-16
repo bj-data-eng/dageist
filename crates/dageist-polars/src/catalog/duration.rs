@@ -62,7 +62,7 @@ pub fn check_duration(text: &str, using: DurationUse, on: &DataType) -> Result<(
 }
 
 /// The words the engine refuses a duration that Polars cannot hold with.
-pub(crate) const TOO_LARGE: &str = "the duration is too large for Polars to hold";
+pub(crate) const TOO_LARGE: &str = "the duration is out of bounds for a `Duration`";
 
 /// The unit of the moment, where Polars' round of it by `text` divides by the length in that unit
 /// and the length is none. A moment with no time zone, or in UTC, is rounded by integer arithmetic

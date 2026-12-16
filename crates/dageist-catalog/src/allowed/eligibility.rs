@@ -239,10 +239,10 @@ pub fn default_word(parameter: &catalog::Parameter) -> Option<String> {
 /// document that holds it is refused before Polars is asked.
 ///
 /// # Errors
-/// The rule that forbids it, with what the element lacks.
+/// The rule that forbids it, alone: the dtype at fault is the receiver's, which the case shows.
 pub fn rule_forbids_a_receiver(entry: &Entry, receiver: &Dtype) -> Result<(), Refusal> {
     match rules::forbids_receiver(entry.id().as_str(), receiver) {
-        Some((rule, said)) => Err(rule_refusal_because(rule, &said)),
+        Some((rule, _)) => Err(rule_refusal(rule)),
         None => Ok(()),
     }
 }
@@ -263,12 +263,8 @@ pub fn refuse_a_receiver_not_judged(
 ) -> Result<(), Refusal> {
     let id = entry.id().as_str();
     let depends_on_the_element = SENSITIVE.contains(&id) || is_of_nested_dtypes(id);
-    let not_measured = || {
-        rule_refusal_because(
-            Rule::ElementDtypeIsMeasured,
-            &format!("{id} is not measured on {}", dtype_name(receiver)),
-        )
-    };
+    // The method and the receiver's dtype are the case, so the rule is raised alone.
+    let not_measured = || rule_refusal(Rule::ElementDtypeIsMeasured);
     let Some(class) = Representative::of(receiver) else {
         // A list or an array of what has no class: of lists, of arrays, of structs.
         return if depends_on_the_element && matches!(receiver, Dtype::List(_) | Dtype::Array(..)) {
@@ -307,7 +303,7 @@ pub fn refuse_an_argument_not_judged(
     if unjudged {
         Err(rule_refusal_because(
             Rule::ElementDtypeIsMeasured,
-            &format!("{id} is not measured on {}", dtype_name(argument)),
+            &format!("`{id}` given `{}`", dtype_name(argument)),
         ))
     } else {
         Ok(())
@@ -342,7 +338,7 @@ pub fn rule_forbids_a_key_known_not_elementwise(context: Context) -> Result<(), 
 
 /// The refusal of a literal that a method of a group maps or replaces the values of, given values
 /// beside it, which the caller has found: `given` says what the parameter was given, as `the values
-/// of the group` or `one value that an aggregate gave`.
+/// of the group` or `an aggregation`.
 ///
 /// # Errors
 ///
@@ -353,7 +349,7 @@ pub fn rule_forbids_a_literal_beside_values_in_a_group(
 ) -> Result<(), Refusal> {
     Err(rule_refusal_because(
         Rule::LiteralBesideValuesInAGroup,
-        &format!("{parameter} was given {given}"),
+        &format!("`{parameter}` is given {given}"),
     ))
 }
 
@@ -370,8 +366,9 @@ pub fn rule_forbids_a_folded_function_in_a_join_key(context: Context) -> Result<
 }
 
 /// The refusal of a parameter that Polars reads as one value and is given another, which the caller
-/// has found: `given` says what it was given, as `the rows`, `a count of values` or `one value that
-/// a method took of one value`.
+/// has found: `given` says what it was given, as "an expression as long as the table", "an
+/// expression whose length depends on the data" or "a value selected by a method such as `head`
+/// or `filter`".
 ///
 /// # Errors
 ///
@@ -382,7 +379,7 @@ pub fn rule_forbids_a_parameter_given_more_than_one_value(
 ) -> Result<(), Refusal> {
     Err(rule_refusal_because(
         Rule::ParameterTakesOneValue,
-        &format!("{parameter} was given {given}"),
+        &format!("`{parameter}` is given {given}"),
     ))
 }
 
@@ -554,7 +551,7 @@ pub fn rule_forbids_a_name_kept_of_no_column() -> Result<(), Refusal> {
 pub fn rule_forbids_a_name_written_twice(name: &str) -> Result<(), Refusal> {
     Err(rule_refusal_because(
         Rule::WrittenNamesAreDistinct,
-        &format!("two items write the name {name:?}"),
+        &format!("column `{name}`"),
     ))
 }
 
@@ -567,7 +564,7 @@ pub fn rule_forbids_a_name_written_twice(name: &str) -> Result<(), Refusal> {
 pub fn rule_forbids_a_grouped_name_given_twice(name: &str) -> Result<(), Refusal> {
     Err(rule_refusal_because(
         Rule::GroupedNamesAreDistinct,
-        &format!("two columns are named {name:?}"),
+        &format!("column `{name}`"),
     ))
 }
 
@@ -891,10 +888,7 @@ pub fn on_receiver(
     if let Some(class) = receiver
         && read_as(id, class).is_none()
     {
-        return Err(rule_refusal_because(
-            Rule::ElementDtypeIsMeasured,
-            &format!("{id} is not measured on {class}"),
-        ));
+        return Err(rule_refusal(Rule::ElementDtypeIsMeasured));
     }
     // What two expressions meet in is what the pair says: the lines of one alone say nothing of a
     // pair, which Polars may refuse where each runs alone.
@@ -924,17 +918,20 @@ pub fn on_receiver(
         // answer depends on the element is refused after a class it is not measured on: Polars is
         // not asked of it, and may panic.
         match tables.dtype(id, parameter, receiver, argument) {
-            Looked::NotJudged => {
-                let unmeasured = [receiver, argument]
-                    .into_iter()
-                    .flatten()
-                    .find(|class| read_as(id, *class).is_none())
-                    .map_or_else(String::new, |class| class.to_string());
-                Err(rule_refusal_because(
-                    Rule::ElementDtypeIsMeasured,
-                    &format!("{id} is not measured on {unmeasured}"),
-                ))
-            }
+            // The argument's dtype is not the case's, so it is named; the receiver's is the
+            // case's, so the rule is raised alone.
+            Looked::NotJudged => match (parameter, argument) {
+                (Some(parameter), Some(argument))
+                    if receiver.is_none_or(|receiver| read_as(id, receiver).is_some())
+                        && read_as(id, argument).is_none() =>
+                {
+                    Err(rule_refusal_because(
+                        Rule::ElementDtypeIsMeasured,
+                        &format!("`{parameter}` `{argument}`"),
+                    ))
+                }
+                _ => Err(rule_refusal(Rule::ElementDtypeIsMeasured)),
+            },
             Looked::Missing => Err(missing()),
             Looked::Line(Outcome::Refused(reason)) => Err(recorded_refusal(&reason)),
             Looked::Line(Outcome::Allowed(produces)) => Ok(ReceiverFit::of(produces.as_ref())),
@@ -1101,14 +1098,16 @@ fn meet(
         .ok_or_else(|| Refusal::structure(format!("{id} has no parameter {name}")))?;
     match tables.dtype(id, Some(parameter), Some(met), Some(class)) {
         Looked::NotJudged => {
-            let unmeasured = [met, class]
+            let unmeasured = [(arguments[0].0, met), (name, class)]
                 .into_iter()
-                .find(|class| read_as(id, *class).is_none())
-                .map_or_else(String::new, |class| class.to_string());
-            Err(rule_refusal_because(
-                Rule::ElementDtypeIsMeasured,
-                &format!("{id} is not measured on {unmeasured}"),
-            ))
+                .find(|(_, class)| read_as(id, *class).is_none());
+            Err(match unmeasured {
+                Some((name, class)) => rule_refusal_because(
+                    Rule::ElementDtypeIsMeasured,
+                    &format!("`{name}` `{class}`"),
+                ),
+                None => rule_refusal(Rule::ElementDtypeIsMeasured),
+            })
         }
         Looked::Missing => Err(Refusal::structure(format!(
             "the tables hold nothing for {id} on {met} beside {class}"
@@ -1459,18 +1458,16 @@ mod tests {
         // The tables never run what a rule refuses, and write its name and what is the matter.
         let written = Reason {
             stage: Stage::Rows,
-            text:
-                "is-in-takes-a-list: Int64 is looked up in Int64, which is nested as the value is"
-                    .to_owned(),
+            text: "is-in-takes-a-list: `other` `Int64`".to_owned(),
         };
         let refusal = recorded_refusal(&written);
         assert_eq!(refusal.source(), RefusalSource::Rule(Rule::IsInTakesAList));
         assert!(
-            refusal.reason().contains("Int64 is looked up in Int64"),
+            refusal.reason().contains("`other` `Int64`"),
             "{}",
             refusal.reason()
         );
-        assert!(refusal.reason().contains("implode"), "{}", refusal.reason());
+        assert!(refusal.reason().contains("Implode"), "{}", refusal.reason());
         // What Polars said keeps its stage, even where its words hold a colon.
         for text in [
             "'is_in' cannot check for Int64 values in Int64 data",

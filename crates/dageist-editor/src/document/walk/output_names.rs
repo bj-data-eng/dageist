@@ -9,6 +9,7 @@ use super::{Standing, WalkRefusal, Walker};
 use crate::allowed::{Ending, Fields};
 use dageist_catalog::allowed::{
     Context, Outer, rule_forbids_a_name_written_twice, rule_forbids_a_repeated_pair_of_key_names,
+    rule_refusal_because,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
@@ -794,6 +795,13 @@ impl Walker<'_> {
             let context = Context::step(Outer::JoinLeft);
             let Err(refusal) = rule_forbids_a_repeated_pair_of_key_names(context) else {
                 return;
+            };
+            // The case is the left key; the pair it repeats names the right one too.
+            let refusal = match refusal.source() {
+                dageist_engine_contract::RefusalSource::Rule(rule) => {
+                    rule_refusal_because(rule, &format!("`{}` and `{}`", pair.0, pair.1))
+                }
+                _ => refusal,
             };
             let mut path = vec![Segment::Parameter(left_parameter.to_owned())];
             if left_is_many(self.step, left_parameter) {

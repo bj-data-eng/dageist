@@ -97,6 +97,19 @@ fn a_join_that_pairs_the_same_two_names_twice_is_refused_at_the_key_that_repeats
 }
 
 #[test]
+fn the_refusal_of_a_repeated_pair_names_both_key_names_of_the_pair() {
+    // The case is the left key; the clause names the pair it repeats, the right name included.
+    let walked = join_of(
+        left(),
+        right(),
+        keys(vec![field("k"), first("k")], vec![field("rk"), first("rk")]),
+    );
+    let refusal = walked.refusal().expect("the pair is repeated").refusal();
+    let parts = dageist_catalog::allowed::reason_parts(refusal);
+    assert_eq!(parts.detail(), Some("`k` and `rk`"), "{refusal}");
+}
+
+#[test]
 fn a_name_repeated_on_one_side_only_is_not_refused() {
     // Polars refuses a pair made twice, not a name on one side: `k` twice on the
     // left is paired with `rk` and with `ra`, and `rk` twice on the right with `k`

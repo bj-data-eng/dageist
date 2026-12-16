@@ -82,7 +82,10 @@ pub(super) fn by_rules(
     }
     // A width Polars cannot write the zeros of is refused before it is asked: it panics on it.
     if let Some(asked) = chosen.zfill_too_wide {
-        return Some(rule_refusal_because(Rule::ZfillWidthFits, &asked));
+        return Some(rule_refusal_because(
+            Rule::ZfillWidthFits,
+            &format!("`length={}`", asked.requested()),
+        ));
     }
     // A week mask that is not seven flags, or has no day on, is refused whatever the dates are.
     if let Some((rule, said)) = chosen.week_mask {
@@ -126,16 +129,17 @@ pub(super) fn by_rules(
     }
     // An array of an element stored as another dtype is not cut as an array.
     if let After::Value { dtype, .. } = place.after
-        && let Some((rule, said)) =
-            forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
+        && let Some((rule, _)) = forbids_an_array_cut_of(id, chosen.options, &dtype.example_dtype())
     {
-        return Some(rule_refusal_because(rule, &said));
+        // The inner dtype at fault is the receiver's, which the case shows.
+        return Some(rule_refusal(rule));
     }
     // What Polars panics on is refused before it is asked, in words that say what the element lacks.
     if let After::Value { dtype, .. } = place.after
-        && let Some((rule, said)) = forbids_receiver(id, &dtype.example_dtype())
+        && let Some((rule, _)) = forbids_receiver(id, &dtype.example_dtype())
     {
-        return Some(rule_refusal_because(rule, &said));
+        // The dtype at fault is the receiver's, which the case shows.
+        return Some(rule_refusal(rule));
     }
     // What Polars deprecates in an argument is refused before it is asked, in the words of its rule:
     // a collection nested as deeply as the value `is_in` follows.
@@ -225,9 +229,7 @@ pub(super) fn in_polars_words(
         if chosen.unread_rounds && no_zone_or_utc {
             return Ok(Some(rule_refusal_because(
                 Rule::DurationIsValid,
-                &"the length of a round of a moment with no time zone, or in UTC, cannot be read: \
-                  it is no text typed in, so that it is not known before the rows run that it is \
-                  not nothing in the unit of the moment, which Polars divides by and panics on",
+                &"`every` is not a literal",
             )));
         }
         for (_, text, using) in chosen.durations {

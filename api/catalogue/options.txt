@@ -7653,50 +7653,50 @@ Expr.is_empty | UInt64 | ignore_nulls=false | allowed Boolean one
 Expr.is_empty | UInt64 | ignore_nulls=true | allowed Boolean one
 Expr.is_empty | UInt8 | ignore_nulls=false | allowed Boolean one
 Expr.is_empty | UInt8 | ignore_nulls=true | allowed Boolean one
-Expr.is_in | Array(Boolean, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Boolean, 2) is looked up in Array(Boolean, 2), which is nested as the value is
-Expr.is_in | Array(Boolean, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Boolean, 2) is looked up in Array(Boolean, 2), which is nested as the value is
-Expr.is_in | Array(Date, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Date, 2) is looked up in Array(Date, 2), which is nested as the value is
-Expr.is_in | Array(Date, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Date, 2) is looked up in Array(Date, 2), which is nested as the value is
-Expr.is_in | Array(Datetime(us), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Datetime(us), 2) is looked up in Array(Datetime(us), 2), which is nested as the value is
-Expr.is_in | Array(Datetime(us), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Datetime(us), 2) is looked up in Array(Datetime(us), 2), which is nested as the value is
-Expr.is_in | Array(Datetime(us, UTC), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Datetime(us, UTC), 2) is looked up in Array(Datetime(us, UTC), 2), which is nested as the value is
-Expr.is_in | Array(Datetime(us, UTC), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Datetime(us, UTC), 2) is looked up in Array(Datetime(us, UTC), 2), which is nested as the value is
-Expr.is_in | Array(Decimal(10, 2), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Decimal(10, 2), 2) is looked up in Array(Decimal(10, 2), 2), which is nested as the value is
-Expr.is_in | Array(Decimal(10, 2), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Decimal(10, 2), 2) is looked up in Array(Decimal(10, 2), 2), which is nested as the value is
-Expr.is_in | Array(Duration(us), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Duration(us), 2) is looked up in Array(Duration(us), 2), which is nested as the value is
-Expr.is_in | Array(Duration(us), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Duration(us), 2) is looked up in Array(Duration(us), 2), which is nested as the value is
-Expr.is_in | Array(Float16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Float16, 2) is looked up in Array(Float16, 2), which is nested as the value is
-Expr.is_in | Array(Float16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Float16, 2) is looked up in Array(Float16, 2), which is nested as the value is
-Expr.is_in | Array(Float32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Float32, 2) is looked up in Array(Float32, 2), which is nested as the value is
-Expr.is_in | Array(Float32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Float32, 2) is looked up in Array(Float32, 2), which is nested as the value is
-Expr.is_in | Array(Float64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Float64, 2) is looked up in Array(Float64, 2), which is nested as the value is
-Expr.is_in | Array(Float64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Float64, 2) is looked up in Array(Float64, 2), which is nested as the value is
-Expr.is_in | Array(Int128, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Int128, 2) is looked up in Array(Int128, 2), which is nested as the value is
-Expr.is_in | Array(Int128, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Int128, 2) is looked up in Array(Int128, 2), which is nested as the value is
-Expr.is_in | Array(Int16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Int16, 2) is looked up in Array(Int16, 2), which is nested as the value is
-Expr.is_in | Array(Int16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Int16, 2) is looked up in Array(Int16, 2), which is nested as the value is
-Expr.is_in | Array(Int32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Int32, 2) is looked up in Array(Int32, 2), which is nested as the value is
-Expr.is_in | Array(Int32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Int32, 2) is looked up in Array(Int32, 2), which is nested as the value is
-Expr.is_in | Array(Int64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Int64, 2) is looked up in Array(Int64, 2), which is nested as the value is
-Expr.is_in | Array(Int64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Int64, 2) is looked up in Array(Int64, 2), which is nested as the value is
-Expr.is_in | Array(Int8, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Int8, 2) is looked up in Array(Int8, 2), which is nested as the value is
-Expr.is_in | Array(Int8, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Int8, 2) is looked up in Array(Int8, 2), which is nested as the value is
-Expr.is_in | Array(Null, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Null, 2) is looked up in Array(Null, 2), which is nested as the value is
-Expr.is_in | Array(Null, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Null, 2) is looked up in Array(Null, 2), which is nested as the value is
-Expr.is_in | Array(String, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(String, 2) is looked up in Array(String, 2), which is nested as the value is
-Expr.is_in | Array(String, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(String, 2) is looked up in Array(String, 2), which is nested as the value is
-Expr.is_in | Array(Time, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(Time, 2) is looked up in Array(Time, 2), which is nested as the value is
-Expr.is_in | Array(Time, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(Time, 2) is looked up in Array(Time, 2), which is nested as the value is
-Expr.is_in | Array(UInt128, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(UInt128, 2) is looked up in Array(UInt128, 2), which is nested as the value is
-Expr.is_in | Array(UInt128, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(UInt128, 2) is looked up in Array(UInt128, 2), which is nested as the value is
-Expr.is_in | Array(UInt16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(UInt16, 2) is looked up in Array(UInt16, 2), which is nested as the value is
-Expr.is_in | Array(UInt16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(UInt16, 2) is looked up in Array(UInt16, 2), which is nested as the value is
-Expr.is_in | Array(UInt32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(UInt32, 2) is looked up in Array(UInt32, 2), which is nested as the value is
-Expr.is_in | Array(UInt32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(UInt32, 2) is looked up in Array(UInt32, 2), which is nested as the value is
-Expr.is_in | Array(UInt64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(UInt64, 2) is looked up in Array(UInt64, 2), which is nested as the value is
-Expr.is_in | Array(UInt64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(UInt64, 2) is looked up in Array(UInt64, 2), which is nested as the value is
-Expr.is_in | Array(UInt8, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: Array(UInt8, 2) is looked up in Array(UInt8, 2), which is nested as the value is
-Expr.is_in | Array(UInt8, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: Array(UInt8, 2) is looked up in Array(UInt8, 2), which is nested as the value is
+Expr.is_in | Array(Boolean, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Boolean, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Boolean, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Boolean, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Date, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Date, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Date, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Date, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Datetime(us), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Datetime(us), 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Datetime(us), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Datetime(us), 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Datetime(us, UTC), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Datetime(us, UTC), 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Datetime(us, UTC), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Datetime(us, UTC), 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Decimal(10, 2), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Decimal(10, 2), 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Decimal(10, 2), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Decimal(10, 2), 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Duration(us), 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Duration(us), 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Duration(us), 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Duration(us), 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Float16, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Float16, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Float32, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Float32, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Float64, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Float64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Float64, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int128, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int128, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int128, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int128, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int16, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int16, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int32, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int32, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int64, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int64, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int8, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Int8, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Int8, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Int8, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Null, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Null, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Null, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Null, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(String, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(String, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(String, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(String, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Time, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(Time, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(Time, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(Time, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt128, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt128, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt128, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt128, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt16, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt16, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt16, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt16, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt32, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt32, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt32, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt32, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt64, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt64, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt64, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt64, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt8, 2) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `Array(UInt8, 2)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | Array(UInt8, 2) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `Array(UInt8, 2)`, a form deprecated in pola-rs/polars#22149
 Expr.is_in | Boolean | nulls_equal=false | allowed Boolean many
 Expr.is_in | Boolean | nulls_equal=true | allowed Boolean many
 Expr.is_in | Date | nulls_equal=false | allowed Boolean many
@@ -7725,50 +7725,50 @@ Expr.is_in | Int64 | nulls_equal=false | allowed Boolean many
 Expr.is_in | Int64 | nulls_equal=true | allowed Boolean many
 Expr.is_in | Int8 | nulls_equal=false | allowed Boolean many
 Expr.is_in | Int8 | nulls_equal=true | allowed Boolean many
-Expr.is_in | List(Boolean) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Boolean) is looked up in List(Boolean), which is nested as the value is
-Expr.is_in | List(Boolean) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Boolean) is looked up in List(Boolean), which is nested as the value is
-Expr.is_in | List(Date) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Date) is looked up in List(Date), which is nested as the value is
-Expr.is_in | List(Date) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Date) is looked up in List(Date), which is nested as the value is
-Expr.is_in | List(Datetime(us)) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Datetime(us)) is looked up in List(Datetime(us)), which is nested as the value is
-Expr.is_in | List(Datetime(us)) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Datetime(us)) is looked up in List(Datetime(us)), which is nested as the value is
-Expr.is_in | List(Datetime(us, UTC)) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Datetime(us, UTC)) is looked up in List(Datetime(us, UTC)), which is nested as the value is
-Expr.is_in | List(Datetime(us, UTC)) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Datetime(us, UTC)) is looked up in List(Datetime(us, UTC)), which is nested as the value is
-Expr.is_in | List(Decimal(10, 2)) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Decimal(10, 2)) is looked up in List(Decimal(10, 2)), which is nested as the value is
-Expr.is_in | List(Decimal(10, 2)) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Decimal(10, 2)) is looked up in List(Decimal(10, 2)), which is nested as the value is
-Expr.is_in | List(Duration(us)) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Duration(us)) is looked up in List(Duration(us)), which is nested as the value is
-Expr.is_in | List(Duration(us)) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Duration(us)) is looked up in List(Duration(us)), which is nested as the value is
-Expr.is_in | List(Float16) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Float16) is looked up in List(Float16), which is nested as the value is
-Expr.is_in | List(Float16) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Float16) is looked up in List(Float16), which is nested as the value is
-Expr.is_in | List(Float32) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Float32) is looked up in List(Float32), which is nested as the value is
-Expr.is_in | List(Float32) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Float32) is looked up in List(Float32), which is nested as the value is
-Expr.is_in | List(Float64) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Float64) is looked up in List(Float64), which is nested as the value is
-Expr.is_in | List(Float64) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Float64) is looked up in List(Float64), which is nested as the value is
-Expr.is_in | List(Int128) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Int128) is looked up in List(Int128), which is nested as the value is
-Expr.is_in | List(Int128) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Int128) is looked up in List(Int128), which is nested as the value is
-Expr.is_in | List(Int16) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Int16) is looked up in List(Int16), which is nested as the value is
-Expr.is_in | List(Int16) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Int16) is looked up in List(Int16), which is nested as the value is
-Expr.is_in | List(Int32) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Int32) is looked up in List(Int32), which is nested as the value is
-Expr.is_in | List(Int32) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Int32) is looked up in List(Int32), which is nested as the value is
-Expr.is_in | List(Int64) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Int64) is looked up in List(Int64), which is nested as the value is
-Expr.is_in | List(Int64) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Int64) is looked up in List(Int64), which is nested as the value is
-Expr.is_in | List(Int8) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Int8) is looked up in List(Int8), which is nested as the value is
-Expr.is_in | List(Int8) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Int8) is looked up in List(Int8), which is nested as the value is
-Expr.is_in | List(Null) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Null) is looked up in List(Null), which is nested as the value is
-Expr.is_in | List(Null) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Null) is looked up in List(Null), which is nested as the value is
-Expr.is_in | List(String) | nulls_equal=false | refused rows: is-in-takes-a-list: List(String) is looked up in List(String), which is nested as the value is
-Expr.is_in | List(String) | nulls_equal=true | refused rows: is-in-takes-a-list: List(String) is looked up in List(String), which is nested as the value is
-Expr.is_in | List(Time) | nulls_equal=false | refused rows: is-in-takes-a-list: List(Time) is looked up in List(Time), which is nested as the value is
-Expr.is_in | List(Time) | nulls_equal=true | refused rows: is-in-takes-a-list: List(Time) is looked up in List(Time), which is nested as the value is
-Expr.is_in | List(UInt128) | nulls_equal=false | refused rows: is-in-takes-a-list: List(UInt128) is looked up in List(UInt128), which is nested as the value is
-Expr.is_in | List(UInt128) | nulls_equal=true | refused rows: is-in-takes-a-list: List(UInt128) is looked up in List(UInt128), which is nested as the value is
-Expr.is_in | List(UInt16) | nulls_equal=false | refused rows: is-in-takes-a-list: List(UInt16) is looked up in List(UInt16), which is nested as the value is
-Expr.is_in | List(UInt16) | nulls_equal=true | refused rows: is-in-takes-a-list: List(UInt16) is looked up in List(UInt16), which is nested as the value is
-Expr.is_in | List(UInt32) | nulls_equal=false | refused rows: is-in-takes-a-list: List(UInt32) is looked up in List(UInt32), which is nested as the value is
-Expr.is_in | List(UInt32) | nulls_equal=true | refused rows: is-in-takes-a-list: List(UInt32) is looked up in List(UInt32), which is nested as the value is
-Expr.is_in | List(UInt64) | nulls_equal=false | refused rows: is-in-takes-a-list: List(UInt64) is looked up in List(UInt64), which is nested as the value is
-Expr.is_in | List(UInt64) | nulls_equal=true | refused rows: is-in-takes-a-list: List(UInt64) is looked up in List(UInt64), which is nested as the value is
-Expr.is_in | List(UInt8) | nulls_equal=false | refused rows: is-in-takes-a-list: List(UInt8) is looked up in List(UInt8), which is nested as the value is
-Expr.is_in | List(UInt8) | nulls_equal=true | refused rows: is-in-takes-a-list: List(UInt8) is looked up in List(UInt8), which is nested as the value is
+Expr.is_in | List(Boolean) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Boolean)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Boolean) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Boolean)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Date) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Date)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Date) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Date)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Datetime(us)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Datetime(us))`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Datetime(us)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Datetime(us))`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Datetime(us, UTC)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Datetime(us, UTC))`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Datetime(us, UTC)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Datetime(us, UTC))`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Decimal(10, 2)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Decimal(10, 2))`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Decimal(10, 2)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Decimal(10, 2))`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Duration(us)) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Duration(us))`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Duration(us)) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Duration(us))`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Float16) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Float16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Float16) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Float16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Float32) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Float32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Float32) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Float32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Float64) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Float64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Float64) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Float64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Int128) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Int128)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Int128) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Int128)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Int16) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Int16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Int16) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Int16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Int32) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Int32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Int32) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Int32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Int64) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Int64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Int64) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Int64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Int8) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Int8)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Int8) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Int8)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Null) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Null)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Null) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Null)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(String) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(String)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(String) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(String)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Time) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(Time)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(Time) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(Time)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(UInt128) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(UInt128)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(UInt128) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(UInt128)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(UInt16) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(UInt16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(UInt16) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(UInt16)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(UInt32) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(UInt32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(UInt32) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(UInt32)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(UInt64) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(UInt64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(UInt64) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(UInt64)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(UInt8) | nulls_equal=false | refused rows: is-in-takes-a-list: `other` `List(UInt8)`, a form deprecated in pola-rs/polars#22149
+Expr.is_in | List(UInt8) | nulls_equal=true | refused rows: is-in-takes-a-list: `other` `List(UInt8)`, a form deprecated in pola-rs/polars#22149
 Expr.is_in | Null | nulls_equal=false | allowed Boolean many
 Expr.is_in | Null | nulls_equal=true | allowed Boolean many
 Expr.is_in | String | nulls_equal=false | allowed Boolean many
@@ -11732,8 +11732,8 @@ Expr.rolling_mean | Null | center=false | refused rows: the schema says Null and
 Expr.rolling_mean | Null | center=true | refused rows: the schema says Null and the rows give Float64
 Expr.rolling_mean | String | center=false | refused rows: the schema says String and the rows give Float64
 Expr.rolling_mean | String | center=true | refused rows: the schema says String and the rows give Float64
-Expr.rolling_mean | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_mean | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
+Expr.rolling_mean | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_mean | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
 Expr.rolling_mean | Time | center=false | allowed Time many
 Expr.rolling_mean | Time | center=true | allowed Time many
 Expr.rolling_mean | UInt128 | center=false | allowed Float64 many
@@ -11822,10 +11822,10 @@ Expr.rolling_mean_by | String | closed=both | refused rows: unsupported data typ
 Expr.rolling_mean_by | String | closed=left | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_mean_by | String | closed=none | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_mean_by | String | closed=right | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
+Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_mean_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
 Expr.rolling_mean_by | Time | closed=both | allowed Time many
 Expr.rolling_mean_by | Time | closed=left | allowed Time many
 Expr.rolling_mean_by | Time | closed=none | allowed Time many
@@ -11888,8 +11888,8 @@ Expr.rolling_median | Null | center=false | refused rows: the schema says Null a
 Expr.rolling_median | Null | center=true | refused rows: the schema says Null and the rows give Float64
 Expr.rolling_median | String | center=false | refused rows: the schema says String and the rows give Float64
 Expr.rolling_median | String | center=true | refused rows: the schema says String and the rows give Float64
-Expr.rolling_median | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_median | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
+Expr.rolling_median | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_median | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
 Expr.rolling_median | Time | center=false | allowed Time many
 Expr.rolling_median | Time | center=true | allowed Time many
 Expr.rolling_median | UInt128 | center=false | allowed Float64 many
@@ -11978,10 +11978,10 @@ Expr.rolling_median_by | String | closed=both | refused rows: unsupported data t
 Expr.rolling_median_by | String | closed=left | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_median_by | String | closed=none | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_median_by | String | closed=right | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
+Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_median_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
 Expr.rolling_median_by | Time | closed=both | allowed Time many
 Expr.rolling_median_by | Time | closed=left | allowed Time many
 Expr.rolling_median_by | Time | closed=none | allowed Time many
@@ -12390,18 +12390,18 @@ Expr.rolling_quantile | String | interpolation=midpoint, center=false | refused 
 Expr.rolling_quantile | String | interpolation=midpoint, center=true | refused rows: the schema says String and the rows give Float64
 Expr.rolling_quantile | String | interpolation=nearest, center=false | refused rows: the schema says String and the rows give Float64
 Expr.rolling_quantile | String | interpolation=nearest, center=true | refused rows: the schema says String and the rows give Float64
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=equiprobable, center=false | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=equiprobable, center=true | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=higher, center=false | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=higher, center=true | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=linear, center=false | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=linear, center=true | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=lower, center=false | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=lower, center=true | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=midpoint, center=false | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=midpoint, center=true | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=nearest, center=false | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=nearest, center=true | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=equiprobable, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=equiprobable, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=higher, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=higher, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=linear, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=linear, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=lower, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=lower, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=midpoint, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=midpoint, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=nearest, center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile | Struct(x: Int64, y: String) | interpolation=nearest, center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
 Expr.rolling_quantile | Time | interpolation=equiprobable, center=false | allowed Time many
 Expr.rolling_quantile | Time | interpolation=equiprobable, center=true | allowed Time many
 Expr.rolling_quantile | Time | interpolation=higher, center=false | allowed Time many
@@ -12930,30 +12930,30 @@ Expr.rolling_quantile_by | String | interpolation=nearest, closed=both | refused
 Expr.rolling_quantile_by | String | interpolation=nearest, closed=left | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_quantile_by | String | interpolation=nearest, closed=none | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_quantile_by | String | interpolation=nearest, closed=right | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=both | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=left | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=none | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=right | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=both | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=left | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=none | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=right | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=both | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=left | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=none | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=right | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=both | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=left | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=none | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=right | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=both | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=left | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=none | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=right | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=both | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=left | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=none | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=right | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=equiprobable, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=higher, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=linear, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=lower, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=midpoint, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_quantile_by | Struct(x: Int64, y: String) | interpolation=nearest, closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
 Expr.rolling_quantile_by | Time | interpolation=equiprobable, closed=both | allowed Time many
 Expr.rolling_quantile_by | Time | interpolation=equiprobable, closed=left | allowed Time many
 Expr.rolling_quantile_by | Time | interpolation=equiprobable, closed=none | allowed Time many
@@ -14038,8 +14038,8 @@ Expr.rolling_std | Null | center=false | refused rows: the schema says Null and 
 Expr.rolling_std | Null | center=true | refused rows: the schema says Null and the rows give Float64
 Expr.rolling_std | String | center=false | refused rows: the schema says String and the rows give Float64
 Expr.rolling_std | String | center=true | refused rows: the schema says String and the rows give Float64
-Expr.rolling_std | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_std | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
+Expr.rolling_std | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_std | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
 Expr.rolling_std | Time | center=false | refused rows: the schema says Time and the rows give Float64
 Expr.rolling_std | Time | center=true | refused rows: the schema says Time and the rows give Float64
 Expr.rolling_std | UInt128 | center=false | allowed Float64 many
@@ -14164,10 +14164,10 @@ Expr.rolling_std_by | String | closed=both | refused rows: unsupported data type
 Expr.rolling_std_by | String | closed=left | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_std_by | String | closed=none | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_std_by | String | closed=right | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
+Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_std_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
 Expr.rolling_std_by | Time | closed=both | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
 Expr.rolling_std_by | Time | closed=left | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
 Expr.rolling_std_by | Time | closed=none | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
@@ -14404,8 +14404,8 @@ Expr.rolling_var | Null | center=false | refused rows: the schema says Null and 
 Expr.rolling_var | Null | center=true | refused rows: the schema says Null and the rows give Float64
 Expr.rolling_var | String | center=false | refused rows: the schema says String and the rows give Float64
 Expr.rolling_var | String | center=true | refused rows: the schema says String and the rows give Float64
-Expr.rolling_var | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_var | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
+Expr.rolling_var | Struct(x: Int64, y: String) | center=false | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_var | Struct(x: Int64, y: String) | center=true | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
 Expr.rolling_var | Time | center=false | refused rows: the schema says Time and the rows give Float64
 Expr.rolling_var | Time | center=true | refused rows: the schema says Time and the rows give Float64
 Expr.rolling_var | UInt128 | center=false | allowed Float64 many
@@ -14530,10 +14530,10 @@ Expr.rolling_var_by | String | closed=both | refused rows: unsupported data type
 Expr.rolling_var_by | String | closed=left | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_var_by | String | closed=none | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
 Expr.rolling_var_by | String | closed=right | refused rows: unsupported data type: str for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time
-Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
-Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: Polars casts Struct(x: Int64, y: String) to numbers field by field and panics where it reads the rows
+Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=both | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=left | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=none | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
+Expr.rolling_var_by | Struct(x: Int64, y: String) | closed=right | refused rows: rolling-values-are-not-a-struct: expression of dtype `Struct(x: Int64, y: String)`
 Expr.rolling_var_by | Time | closed=both | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
 Expr.rolling_var_by | Time | closed=left | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
 Expr.rolling_var_by | Time | closed=none | refused rows: in `rolling_*_by` operation, `by` argument of dtype `time` is not supported (expected `Date/Datetime/Int64/Int32/UInt64/UInt32`)
@@ -25058,10 +25058,10 @@ polars.datetime | Array(Int64, 2) | time_unit=ms, ambiguous=earliest | refused r
 polars.datetime | Array(Int64, 2) | time_unit=ms, ambiguous=latest | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 polars.datetime | Array(Int64, 2) | time_unit=ms, ambiguous=null | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 polars.datetime | Array(Int64, 2) | time_unit=ms, ambiguous=raise | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
-polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Array(Int64, 2) | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Array(Int64, 2) | time_unit=us, ambiguous=earliest | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 polars.datetime | Array(Int64, 2) | time_unit=us, ambiguous=latest | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
 polars.datetime | Array(Int64, 2) | time_unit=us, ambiguous=null | refused rows: cannot cast Array type (inner: 'Int64', to: 'Int32')
@@ -25070,10 +25070,10 @@ polars.datetime | Boolean | time_unit=ms, ambiguous=earliest | allowed Datetime(
 polars.datetime | Boolean | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Boolean | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Boolean | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Boolean | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Boolean | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Boolean | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Boolean | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Boolean | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Boolean | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Boolean | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Boolean | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Boolean | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Boolean | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Boolean | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25082,10 +25082,10 @@ polars.datetime | Date | time_unit=ms, ambiguous=earliest | allowed Datetime(ms)
 polars.datetime | Date | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Date | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Date | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Date | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Date | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Date | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Date | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Date | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Date | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Date | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Date | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Date | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Date | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Date | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25094,10 +25094,10 @@ polars.datetime | Datetime(us) | time_unit=ms, ambiguous=earliest | allowed Date
 polars.datetime | Datetime(us) | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Datetime(us) | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Datetime(us) | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Datetime(us) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Datetime(us) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Datetime(us) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Datetime(us) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Datetime(us) | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Datetime(us) | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Datetime(us) | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Datetime(us) | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Datetime(us) | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Datetime(us) | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Datetime(us) | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25106,10 +25106,10 @@ polars.datetime | Datetime(us, UTC) | time_unit=ms, ambiguous=earliest | allowed
 polars.datetime | Datetime(us, UTC) | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Datetime(us, UTC) | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Datetime(us, UTC) | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Datetime(us, UTC) | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Datetime(us, UTC) | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Datetime(us, UTC) | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Datetime(us, UTC) | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25118,10 +25118,10 @@ polars.datetime | Decimal(10, 2) | time_unit=ms, ambiguous=earliest | allowed Da
 polars.datetime | Decimal(10, 2) | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Decimal(10, 2) | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Decimal(10, 2) | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Decimal(10, 2) | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Decimal(10, 2) | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Decimal(10, 2) | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Decimal(10, 2) | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25130,10 +25130,10 @@ polars.datetime | Duration(us) | time_unit=ms, ambiguous=earliest | allowed Date
 polars.datetime | Duration(us) | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Duration(us) | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Duration(us) | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Duration(us) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Duration(us) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Duration(us) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Duration(us) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Duration(us) | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Duration(us) | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Duration(us) | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Duration(us) | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Duration(us) | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Duration(us) | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Duration(us) | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25142,10 +25142,10 @@ polars.datetime | Float16 | time_unit=ms, ambiguous=earliest | allowed Datetime(
 polars.datetime | Float16 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Float16 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Float16 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Float16 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Float16 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Float16 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Float16 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float16 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Float16 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Float16 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Float16 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Float16 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Float16 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Float16 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25154,10 +25154,10 @@ polars.datetime | Float32 | time_unit=ms, ambiguous=earliest | allowed Datetime(
 polars.datetime | Float32 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Float32 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Float32 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Float32 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Float32 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Float32 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Float32 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float32 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Float32 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Float32 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Float32 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Float32 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Float32 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Float32 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25166,10 +25166,10 @@ polars.datetime | Float64 | time_unit=ms, ambiguous=earliest | allowed Datetime(
 polars.datetime | Float64 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Float64 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Float64 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Float64 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Float64 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Float64 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Float64 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Float64 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Float64 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Float64 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Float64 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Float64 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Float64 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Float64 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25178,10 +25178,10 @@ polars.datetime | Int128 | time_unit=ms, ambiguous=earliest | allowed Datetime(m
 polars.datetime | Int128 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Int128 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Int128 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Int128 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int128 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int128 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int128 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int128 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int128 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int128 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int128 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Int128 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Int128 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Int128 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25190,10 +25190,10 @@ polars.datetime | Int16 | time_unit=ms, ambiguous=earliest | allowed Datetime(ms
 polars.datetime | Int16 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Int16 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Int16 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Int16 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int16 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int16 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int16 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int16 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int16 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int16 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int16 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Int16 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Int16 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Int16 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25202,10 +25202,10 @@ polars.datetime | Int32 | time_unit=ms, ambiguous=earliest | allowed Datetime(ms
 polars.datetime | Int32 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Int32 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Int32 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Int32 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int32 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int32 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int32 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int32 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int32 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int32 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int32 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Int32 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Int32 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Int32 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25214,10 +25214,10 @@ polars.datetime | Int64 | time_unit=ms, ambiguous=earliest | allowed Datetime(ms
 polars.datetime | Int64 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Int64 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Int64 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Int64 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int64 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int64 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int64 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int64 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int64 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int64 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int64 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Int64 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Int64 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Int64 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25226,10 +25226,10 @@ polars.datetime | Int8 | time_unit=ms, ambiguous=earliest | allowed Datetime(ms)
 polars.datetime | Int8 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Int8 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Int8 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Int8 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int8 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int8 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Int8 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Int8 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int8 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int8 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Int8 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Int8 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Int8 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Int8 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25238,10 +25238,10 @@ polars.datetime | List(Int64) | time_unit=ms, ambiguous=earliest | refused rows:
 polars.datetime | List(Int64) | time_unit=ms, ambiguous=latest | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 polars.datetime | List(Int64) | time_unit=ms, ambiguous=null | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 polars.datetime | List(Int64) | time_unit=ms, ambiguous=raise | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
-polars.datetime | List(Int64) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | List(Int64) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | List(Int64) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | List(Int64) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | List(Int64) | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | List(Int64) | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | List(Int64) | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | List(Int64) | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | List(Int64) | time_unit=us, ambiguous=earliest | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 polars.datetime | List(Int64) | time_unit=us, ambiguous=latest | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
 polars.datetime | List(Int64) | time_unit=us, ambiguous=null | refused rows: cannot cast List type (inner: 'Int64', to: 'Int32')
@@ -25250,10 +25250,10 @@ polars.datetime | List(String) | time_unit=ms, ambiguous=earliest | refused rows
 polars.datetime | List(String) | time_unit=ms, ambiguous=latest | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 polars.datetime | List(String) | time_unit=ms, ambiguous=null | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 polars.datetime | List(String) | time_unit=ms, ambiguous=raise | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
-polars.datetime | List(String) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | List(String) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | List(String) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | List(String) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | List(String) | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | List(String) | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | List(String) | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | List(String) | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | List(String) | time_unit=us, ambiguous=earliest | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 polars.datetime | List(String) | time_unit=us, ambiguous=latest | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
 polars.datetime | List(String) | time_unit=us, ambiguous=null | refused rows: cannot cast List type (inner: 'String', to: 'Int32')
@@ -25262,10 +25262,10 @@ polars.datetime | Null | time_unit=ms, ambiguous=earliest | allowed Datetime(ms)
 polars.datetime | Null | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Null | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Null | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Null | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Null | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Null | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Null | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Null | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Null | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Null | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Null | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Null | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Null | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Null | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25274,10 +25274,10 @@ polars.datetime | String | time_unit=ms, ambiguous=earliest | allowed Datetime(m
 polars.datetime | String | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | String | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | String | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | String | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | String | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | String | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | String | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | String | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | String | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | String | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | String | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | String | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | String | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | String | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25286,10 +25286,10 @@ polars.datetime | Struct(x: Int64, y: String) | time_unit=ms, ambiguous=earliest
 polars.datetime | Struct(x: Int64, y: String) | time_unit=ms, ambiguous=latest | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
 polars.datetime | Struct(x: Int64, y: String) | time_unit=ms, ambiguous=null | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
 polars.datetime | Struct(x: Int64, y: String) | time_unit=ms, ambiguous=raise | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
-polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Struct(x: Int64, y: String) | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Struct(x: Int64, y: String) | time_unit=us, ambiguous=earliest | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
 polars.datetime | Struct(x: Int64, y: String) | time_unit=us, ambiguous=latest | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
 polars.datetime | Struct(x: Int64, y: String) | time_unit=us, ambiguous=null | refused rows: invalid series dtype: expected `Int32`, got `struct[2]` for series with name `a`
@@ -25298,10 +25298,10 @@ polars.datetime | Time | time_unit=ms, ambiguous=earliest | allowed Datetime(ms)
 polars.datetime | Time | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | Time | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | Time | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | Time | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Time | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Time | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | Time | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | Time | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Time | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Time | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | Time | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | Time | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | Time | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | Time | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25310,10 +25310,10 @@ polars.datetime | UInt128 | time_unit=ms, ambiguous=earliest | allowed Datetime(
 polars.datetime | UInt128 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | UInt128 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | UInt128 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | UInt128 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt128 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt128 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt128 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt128 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt128 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt128 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt128 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | UInt128 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | UInt128 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | UInt128 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25322,10 +25322,10 @@ polars.datetime | UInt16 | time_unit=ms, ambiguous=earliest | allowed Datetime(m
 polars.datetime | UInt16 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | UInt16 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | UInt16 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | UInt16 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt16 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt16 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt16 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt16 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt16 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt16 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt16 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | UInt16 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | UInt16 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | UInt16 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25334,10 +25334,10 @@ polars.datetime | UInt32 | time_unit=ms, ambiguous=earliest | allowed Datetime(m
 polars.datetime | UInt32 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | UInt32 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | UInt32 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | UInt32 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt32 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt32 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt32 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt32 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt32 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt32 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt32 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | UInt32 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | UInt32 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | UInt32 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25346,10 +25346,10 @@ polars.datetime | UInt64 | time_unit=ms, ambiguous=earliest | allowed Datetime(m
 polars.datetime | UInt64 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | UInt64 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | UInt64 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | UInt64 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt64 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt64 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt64 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt64 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt64 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt64 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt64 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | UInt64 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | UInt64 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | UInt64 | time_unit=us, ambiguous=null | allowed Datetime(us) many
@@ -25358,10 +25358,10 @@ polars.datetime | UInt8 | time_unit=ms, ambiguous=earliest | allowed Datetime(ms
 polars.datetime | UInt8 | time_unit=ms, ambiguous=latest | allowed Datetime(ms) many
 polars.datetime | UInt8 | time_unit=ms, ambiguous=null | allowed Datetime(ms) many
 polars.datetime | UInt8 | time_unit=ms, ambiguous=raise | allowed Datetime(ms) many
-polars.datetime | UInt8 | time_unit=ns, ambiguous=earliest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt8 | time_unit=ns, ambiguous=latest | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt8 | time_unit=ns, ambiguous=null | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
-polars.datetime | UInt8 | time_unit=ns, ambiguous=raise | refused schema: a moment made in nanoseconds of a part that the rows decide is refused: Polars panics on one that nanoseconds do not hold, 1677 to 2262, when it runs them, which the document cannot tell
+polars.datetime | UInt8 | time_unit=ns, ambiguous=earliest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt8 | time_unit=ns, ambiguous=latest | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt8 | time_unit=ns, ambiguous=null | refused schema: a part is not an integer or float literal without an explicit dtype
+polars.datetime | UInt8 | time_unit=ns, ambiguous=raise | refused schema: a part is not an integer or float literal without an explicit dtype
 polars.datetime | UInt8 | time_unit=us, ambiguous=earliest | allowed Datetime(us) many
 polars.datetime | UInt8 | time_unit=us, ambiguous=latest | allowed Datetime(us) many
 polars.datetime | UInt8 | time_unit=us, ambiguous=null | allowed Datetime(us) many

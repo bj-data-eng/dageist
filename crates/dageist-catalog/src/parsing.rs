@@ -119,11 +119,7 @@ pub(crate) fn forbids_nanoseconds_without_a_year(
     (exact
         && matches!(read_as, Dtype::Datetime(TimeUnit::Nanoseconds, _))
         && reads_with_no_year(format))
-    .then_some(
-        "Polars reads this format with its own parser, which starts every moment at the first of \
-         January of the year 1 and sets another year only for `%Y` and `%y`, and 64 bits of \
-         nanoseconds hold no moment of the year 1",
-    )
+    .then_some("`format` holds no `%Y` or `%y`, so the year is 1, out of bounds for time unit `ns`")
 }
 
 /// Whether Polars reads `format` with its own parser, after it expands `%D`, `%R`, `%T`, `%X` and
@@ -200,10 +196,7 @@ pub(crate) const DECIMAL_PRECISION: usize = 38;
 #[must_use]
 pub(crate) fn forbids_scale(scale: i64) -> Option<String> {
     if scale < 0 {
-        Some(format!(
-            "the scale {scale} is below nothing, which Python cannot convert to the unsigned whole \
-             number it passes to Polars"
-        ))
+        Some(format!("`scale={scale}` is negative"))
     } else if usize::try_from(scale).is_ok_and(|scale| scale > DECIMAL_PRECISION) {
         Some(format!(
             "scale must be less than or equal to precision, got scale {scale} and precision \
@@ -221,8 +214,7 @@ pub(crate) fn forbids_scale(scale: i64) -> Option<String> {
 pub(crate) fn forbids_base(base: i64) -> Option<String> {
     (!(0..=i64::from(u32::MAX)).contains(&base)).then(|| {
         format!(
-            "the base {base} is cast to an unsigned whole number of 32 bits, which holds the \
-             numbers from 0 to {}",
+            "`base={base}` is out of bounds for `UInt32`, `0` to `{}`",
             u32::MAX
         )
     })

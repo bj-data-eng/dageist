@@ -2,7 +2,7 @@
 
 use super::arguments::option_words;
 use super::by_place::{Picked, is_a_value_of_named_columns, is_by_place, picked};
-use super::conditions::{arrays_of_other_widths, structs_of_other_fields, unify};
+use super::conditions::{array_widths, arrays_of_other_widths, structs_of_other_fields, unify};
 use super::counts::{
     broadcast, differs_from_the_receiver_in_number, given_other_than_one_value,
     gives_other_numbers_of_values, is_made_of_literals, is_one_value, meet,
@@ -2061,17 +2061,32 @@ impl Walker<'_> {
                 ..
             }
         ) {
-            let met: Vec<Option<usize>> = arguments
+            let met: Vec<(&str, Option<usize>)> = arguments
                 .iter()
                 .filter(|(name, operand)| {
                     matches!(operand.dtype, Some(Representative::Array(_)))
                         && !joins_nulls(operand.dtype)
                         && meets_the_receiver(entry, name)
                 })
-                .map(|(_, operand)| operand.width)
+                .map(|(name, operand)| (name.as_str(), operand.width))
                 .collect();
-            if !met.is_empty() && !(width.is_some() && met.iter().all(|other| *other == width)) {
-                let refusal = rule_refusal(Rule::ArraysMeetAtOneWidth);
+            if !met.is_empty() && !(width.is_some() && met.iter().all(|(_, other)| *other == width))
+            {
+                // The receiver's width is in the case's dtype; the operand's that differs is not.
+                let refusal = match met
+                    .iter()
+                    .find(|(_, other)| width.is_none() || *other != width)
+                {
+                    Some((name, Some(other))) => rule_refusal_because(
+                        Rule::ArraysMeetAtOneWidth,
+                        &format!("`{name}` has width {other}"),
+                    ),
+                    Some((name, None)) => rule_refusal_because(
+                        Rule::ArraysMeetAtOneWidth,
+                        &format!("the width of `{name}` is not known"),
+                    ),
+                    None => rule_refusal(Rule::ArraysMeetAtOneWidth),
+                };
                 self.refuse(&refusal, false);
                 return Ok((
                     Cur::Dead,
@@ -2088,11 +2103,14 @@ impl Walker<'_> {
         if entry.id().as_str() == "Expr.append"
             && matches!(link.argument("upcast"), Some(Value::Flag(Some(false))))
             && let Cur::Value { dtype, .. } = &cur
-            && arguments.iter().any(|(name, other)| {
+            && let Some((_, other)) = arguments.iter().find(|(name, other)| {
                 name == "other" && is_of_another_dtype(*dtype, (unit, width, decimal), other)
             })
         {
-            let refusal = rule_refusal(Rule::AppendWithoutUpcastMeetsOneDtype);
+            let refusal = rule_refusal_because(
+                Rule::AppendWithoutUpcastMeetsOneDtype,
+                &other_dtype_words(*dtype, other),
+            );
             self.refuse(&refusal, false);
             return Ok((
                 Cur::Dead,
@@ -2275,12 +2293,17 @@ impl Walker<'_> {
                                 && operand.known
                                 && operand.reliable
                         })
-                        .map(|(_, operand)| (operand.shape, operand.count));
-                    for part in parts {
+                        .map(|(name, operand)| (name, (operand.shape, operand.count)));
+                    for (name, part) in parts {
                         match meet(meeting, part) {
                             Some(met) => meeting = met,
                             None => {
-                                let refusal = rule_refusal(Rule::ValuesMeetInCount);
+                                // The case is the condition; the parameter that does not meet is
+                                // what it does not show.
+                                let refusal = rule_refusal_because(
+                                    Rule::ValuesMeetInCount,
+                                    &format!("`{name}`"),
+                                );
                                 let refusal = if involves_a_list {
                                     refusal_of_a_connected_list(&refusal)
                                 } else {
@@ -2330,7 +2353,10 @@ impl Walker<'_> {
                         // Arrays that are the values of a condition are an array where they are
                         // of one width, which is known, and a list where they are not.
                         if arrays_of_other_widths(&values, &widths) {
-                            let refusal = rule_refusal(Rule::ArraysMeetAtOneWidth);
+                            let refusal = rule_refusal_because(
+                                Rule::ArraysMeetAtOneWidth,
+                                &array_widths(&values, &widths),
+                            );
                             self.refuse(&refusal, false);
                             return Ok((
                                 Cur::Dead,
@@ -2535,6 +2561,22 @@ fn is_of_another_dtype(
                 || matches!((decimal, other.decimal), (Some(held), Some(given)) if held != given)
         }
         _ => false,
+    }
+}
+
+/// What a clause says of the dtype of `other` that an append without upcast refuses: the expression's
+/// dtype is the case's, so only the operand's is named.
+fn other_dtype_words(held: Option<Representative>, other: &Operand) -> String {
+    if other.open {
+        return "`other` is a literal without an explicit dtype".to_owned();
+    }
+    match (other.dtype, other.unit, other.width, other.decimal) {
+        (Some(class), ..) if Some(class) != held => format!("`other` `{class}`"),
+        (_, Some(unit), _, _) => format!("`other` has time unit `{}`", unit.to_ascii()),
+        (_, _, Some(width), _) => format!("`other` has width {width}"),
+        (_, _, _, Some((precision, scale))) => format!("`other` `Decimal({precision}, {scale})`"),
+        (Some(class), ..) => format!("`other` `{class}`"),
+        (None, ..) => "`other`".to_owned(),
     }
 }
 

@@ -178,29 +178,29 @@ fn the_words_of_an_element_no_dtype_reads_are_pythons_only_where_python_says_the
     // to a length of time it says nothing but a null, which the engine does not repeat as its own.
     assert_eq!(
         said(&[Float], Dtype::Date),
-        "a number with a fraction is not read as an element of a list of Date"
+        "a number with a fraction given as an element of `List(Date)`"
     );
     let duration = Dtype::Duration(dageist_engine_contract::TimeUnit::Microseconds);
     assert_eq!(
         said(&[Float], duration.clone()),
-        "a number with a fraction is not read as an element of a list of Duration(us)"
+        "a number with a fraction given as an element of `List(Duration(us))`"
     );
     assert_eq!(
         said(&[Text], duration),
-        "a text given to a length of time is read by Python as a null, which the engine refuses"
+        "a string given as an element of `List(Duration)`"
     );
     // A mix of texts and numbers given to a moment is the engine's words too, naming the first
     // element that is not of the kind of the first.
     assert_eq!(
         said(&[Whole, Text], Dtype::Time),
-        "a text is not read as an element of a list of Time"
+        "a text given as an element of `List(Time)`"
     );
     assert_eq!(
         said(&[Text, Whole], Dtype::Date),
-        "a whole number is not read as an element of a list of Date"
+        "a whole number given as an element of `List(Date)`"
     );
     assert_eq!(
         said(&[Null, Text, Flag], Dtype::Date),
-        "a flag is not read as an element of a list of Date"
+        "a flag given as an element of `List(Date)`"
     );
 }

@@ -113,7 +113,7 @@ fn a_date_of_one_row_that_a_part_widens_is_no_input_of_a_window() {
         refusal.refusal().source()
     );
     assert!(
-        refusal.refusal().reason().contains("window"),
+        refusal.refusal().reason().contains("`over`"),
         "{}",
         refusal.refusal().reason()
     );

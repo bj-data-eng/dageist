@@ -124,7 +124,7 @@ fn known() -> Vec<Known<Kind>> {
          round of one by such a length, those that Polars runs too: stricter by design, as the \
          walk is where Polars panics",
         )
-        .saying("cannot be read"),
+        .saying("`every` is not a literal"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()

@@ -233,7 +233,7 @@ pub(super) fn files(generated: &Generated, release: &Release) -> [(&'static str,
     ]);
     contexts_format.extend(Rule::ALL.iter().map(|rule| {
         format!(
-            "  {}: {}.",
+            "  {}: {}",
             rule.name(),
             dageist_catalog::allowed::rule_statement(*rule)
         )
