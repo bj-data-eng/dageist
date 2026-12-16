@@ -364,7 +364,7 @@ fn known() -> Vec<Known<Kind>> {
                  seed it can write; Python refuses a float and a text as a seed \
                  with a TypeError",
         )
-        .saying("`seed` takes a whole number")]
+        .saying("`seed` takes an integer")]
         .map(Known::shared),
     );
     known.push(known_a_sample_the_rows_decide(

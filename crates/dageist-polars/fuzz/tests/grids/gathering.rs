@@ -1499,7 +1499,7 @@ fn first_rows(functions: &[&str], reason: &'static str) -> Vec<Known<Kind>> {
                 .is("form", "the first row"),
             reason,
         )
-        .saying_one_of(&["rule values-meet-in-count", "may not end an expression"]),
+        .saying_one_of(&["rule values-meet-in-count", "cannot end in"]),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
@@ -1575,7 +1575,7 @@ fn counts_and_places() -> Vec<Known<Kind>> {
                 .one_of("form", ["a literal", "one value"]),
             positions,
         )
-        .saying_one_of(&["rule values-meet-in-count", "may not end an expression"]),
+        .saying_one_of(&["rule values-meet-in-count", "cannot end in"]),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new()

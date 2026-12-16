@@ -954,7 +954,7 @@ fn known() -> Vec<Known<Kind>> {
             )
             .saying_one_of(&[
                 "rule values-meet-in-count",
-                "which is neither one value nor the table's rows, may not end an expression in",
+                "neither 1 nor the height of the table, cannot end in",
             ]),
             // A key that is wholly one value is taken whole by Polars and not evaluated.
             Known::new(

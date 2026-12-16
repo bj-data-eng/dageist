@@ -820,7 +820,7 @@ pub(super) fn known_arguments() -> Vec<Known<Kind>> {
              in another case, an empty word, a word with a space beside it or the word of another \
              method, which Python refuses with a ValueError before it asks Polars",
         )
-        .saying("has no choice"),
+        .saying("has no option"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("place", "filter > condition.value"),
@@ -963,7 +963,7 @@ fn known() -> Vec<Known<Kind>> {
             )
             .saying_one_of(&[
                 "rule values-meet-in-count",
-                "which is neither one value nor the table's rows, may not end an expression in",
+                "neither 1 nor the height of the table, cannot end in",
             ]),
         ]
         .map(Known::shared),

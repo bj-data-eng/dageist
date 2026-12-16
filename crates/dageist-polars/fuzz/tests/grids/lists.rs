@@ -1263,7 +1263,7 @@ fn known_outside_select() -> Vec<Known<Kind>> {
              by chance (#232)",
         )
         .saying_one_of(&[
-            "may not end an expression in",
+            "cannot end in",
             "values-meet-in-count",
             "window-input-is-not-counted",
         ]),

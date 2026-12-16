@@ -1559,10 +1559,7 @@ fn first_row_of_a_predicate() -> Known<Kind> {
          neither one value nor the table's rows, and refuses it as it does a filter's: stricter by \
          design (#232)",
     )
-    .saying_one_of(&[
-        "rule values-meet-in-count",
-        "may not end an expression in filter",
-    ])
+    .saying_one_of(&["rule values-meet-in-count", "cannot end in `filter"])
 }
 
 /// What Polars' `remove` and the walk say apart in a predicate.

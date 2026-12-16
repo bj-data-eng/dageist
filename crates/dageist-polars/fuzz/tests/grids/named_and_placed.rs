@@ -2496,7 +2496,7 @@ fn a_count_that_is_the_rows(pattern: Pattern) -> Known<Kind> {
     )
     .saying_one_of(&[
         "values-meet-in-count",
-        "which is neither one value nor the table's rows",
+        "neither 1 nor the height of the table",
     ])
 }
 

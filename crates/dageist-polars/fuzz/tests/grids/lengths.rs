@@ -958,7 +958,7 @@ fn known() -> Vec<Known<Kind>> {
                  which is neither one value nor the table's rows, where Polars allows the value that \
                  is true: stricter by design",
             )
-            .saying_one_of(&["rule values-meet-in-count", "may not end an expression"]),
+            .saying_one_of(&["rule values-meet-in-count", "cannot end in"]),
             Known::new(
                 Kind::PolarsPanicked,
                 Pattern::new()
