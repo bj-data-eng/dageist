@@ -620,10 +620,10 @@ const TIME_ZONE_RULE: &str = "time-zone-is-valid";
 fn polars_words(rule: &str) -> &'static [&'static str] {
     match rule {
         "key-is-elementwise" => &["elementwise"],
-        // The engine says where `element` stands only, and Polars says it is not
-        // allowed outside a pivot in its own words.
+        // The engine says `pl.element()` is allowed only in a `pivot` aggregate, and
+        // Polars says it is not allowed outside a pivot in its own words.
         "element-only-in-pivot-aggregate" => &[
-            "stands only in a pivot's aggregate",
+            "is allowed only in a `pivot` aggregate",
             "is not allowed in this context",
         ],
         "join-key-names-are-not-repeated" => &["repeated key names"],
@@ -1496,12 +1496,12 @@ mod tests {
 
     #[test]
     fn what_polars_says_of_the_element_rule_is_either_of_its_two_refusals() {
-        // The engine says where `element` stands only, and Polars says it of an
-        // `element` that has no pivot to be in (polars-error: "`element` is not
-        // allowed in this context").
+        // The engine says `pl.element()` is allowed only in a `pivot` aggregate, and
+        // Polars says it of an `element` that has no pivot to be in (polars-error:
+        // "`element` is not allowed in this context").
         let rule = "element-only-in-pivot-aggregate";
         for polars in [
-            "`element` stands only in a pivot's aggregate",
+            "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.",
             "`element` is not allowed in this context",
         ] {
             assert!(same_reason_for_rule(rule, polars), "{polars}");
@@ -1545,7 +1545,7 @@ mod tests {
         // Polars lets a running value stand in a pivot's aggregate, so it has no
         // words of its own to refuse it by: whatever it says, it is not the rule's.
         for polars in [
-            "`element` stands only in a pivot's aggregate",
+            "`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.",
             "`element` is not allowed in this context",
             "all join key expressions must be elementwise.",
         ] {
