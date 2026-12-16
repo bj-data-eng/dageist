@@ -922,12 +922,12 @@ fn an_argument_of_the_wrong_kind_names_the_parameter_and_what_was_given() {
     let integer = Arguments::new().with("other", Argument::Integer(1));
     assert_eq!(
         wrong(&method("Expr.eq", col("i"), &integer).unwrap_err()),
-        ("other", "an expression", "a whole number")
+        ("other", "an expression", "an integer")
     );
     let not_a_flag = Arguments::new().with("ignore_nulls", text("yes"));
     assert_eq!(
         wrong(&method("Expr.first", col("i"), &not_a_flag).unwrap_err()),
-        ("ignore_nulls", "a flag", "text")
+        ("ignore_nulls", "a Boolean", "a string")
     );
     let not_a_table = Arguments::new().with("other", Argument::Integer(1));
     assert_eq!(
@@ -936,7 +936,7 @@ fn an_argument_of_the_wrong_kind_names_the_parameter_and_what_was_given() {
                 .err()
                 .unwrap()
         ),
-        ("other", "a table", "a whole number")
+        ("other", "a table", "an integer")
     );
     let two_names =
         Arguments::new().with("mapping", pairs(vec![(columns(&["a", "b"]), text("c"))]));

@@ -10,6 +10,7 @@ use super::reading::{
 };
 use super::values::fill_null;
 use crate::polars_types::try_to_polars_dtype;
+use dageist_catalog::KindName;
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::choices::{
     BUILD_SIDE, COLUMN_NAMING, HOW, MAINTAIN_ORDER, UNIQUE_KEEP, VALIDATE,
@@ -63,7 +64,7 @@ pub(super) fn gather(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFram
                 .iter()
                 .map(|item| match item {
                     Argument::Integer(number) => Ok(*number),
-                    other => Err(Arguments::wrong("indices", "a whole number", other)),
+                    other => Err(Arguments::wrong("indices", KindName::Integer.name(), other)),
                 })
                 .collect::<Result<Vec<i64>, _>>()?;
             lit(Series::new("".into(), numbers))
@@ -160,7 +161,7 @@ pub(super) fn frame_slice(
             });
         }
         Some(Argument::Integer(offset)) => *offset,
-        Some(other) => return Err(Arguments::wrong("offset", "a whole number", other)),
+        Some(other) => return Err(Arguments::wrong("offset", KindName::Integer.name(), other)),
     };
     // Python runs a slice that is given no length to the end of the table, and refuses a length
     // below nothing; a slice of nothing is the table.
@@ -259,7 +260,11 @@ fn picked_dtypes(scalar: fill::Scalar, supertype: bool) -> Result<DataTypeSelect
             Some(held) => held | each,
         });
     }
-    selector.ok_or_else(|| refused("Python's fill_null picks no dtype"))
+    selector.ok_or_else(|| {
+        refused(
+            "Python Polars' `fill_null` fills the columns of at least one dtype for an integer, float or Boolean `value`",
+        )
+    })
 }
 
 /// As Python's `fill_null` fills a table: where its value is a number or a flag written with no dtype,
@@ -350,10 +355,14 @@ pub(super) fn frame_cast(frame: LazyFrame, arguments: &Arguments) -> Result<Lazy
             let mut named = Vec::new();
             for (key, value) in arguments.pairs("dtypes")? {
                 let Argument::Dtype(dtype) = value else {
-                    return Err(Arguments::wrong("dtypes", "a dtype", &value));
+                    return Err(Arguments::wrong("dtypes", KindName::Dtype.name(), &value));
                 };
                 let Argument::Columns(names) = key else {
-                    return Err(Arguments::wrong("dtypes", "a column name", &key));
+                    return Err(Arguments::wrong(
+                        "dtypes",
+                        KindName::ColumnNames.name(),
+                        &key,
+                    ));
                 };
                 for name in names {
                     named.push((name, dtype.clone()));
@@ -367,7 +376,7 @@ pub(super) fn frame_cast(frame: LazyFrame, arguments: &Arguments) -> Result<Lazy
         }
         Some(other) => Err(Arguments::wrong(
             "dtypes",
-            "pairs of a column and a dtype, or a dtype",
+            KindName::ColumnDtypes.name(),
             other,
         )),
         None => Err(BuildError::Missing {
@@ -530,7 +539,7 @@ pub(super) fn rename(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFram
         existing.push(name_of("mapping", &from)?);
         new.push(match to {
             Argument::String(name) => name,
-            other => return Err(Arguments::wrong("mapping", "a new name", &other)),
+            other => return Err(Arguments::wrong("mapping", KindName::String.name(), &other)),
         });
     }
     Ok(frame.rename(existing, new, arguments.flag("strict", true)?))
@@ -554,10 +563,12 @@ pub(super) fn join(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame,
     );
     let uses_left_right = left_on.is_some() || right_on.is_some();
     if on.is_some() && uses_left_right {
-        return Err(refused("cannot use `on` with `left_on` or `right_on`"));
+        return Err(refused(
+            "cannot use 'on' in conjunction with 'left_on' or 'right_on'",
+        ));
     }
     if left_on.is_some() != right_on.is_some() {
-        return Err(refused("`left_on` needs a matching `right_on`"));
+        return Err(refused("'left_on' requires corresponding 'right_on'"));
     }
     let coalesce = match optional_flag(arguments, "coalesce")? {
         None => JoinCoalesce::JoinSpecific,
@@ -566,7 +577,7 @@ pub(super) fn join(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame,
     };
     let (left_on, right_on, coalesce) = if how == JoinType::Cross {
         if on.is_some() || uses_left_right {
-            return Err(refused("a cross join takes no join keys"));
+            return Err(refused("cross join should not pass join keys"));
         }
         (Vec::new(), Vec::new(), JoinCoalesce::JoinSpecific)
     } else if let Some(on) = on {
@@ -574,7 +585,7 @@ pub(super) fn join(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame,
     } else if let (Some(left_on), Some(right_on)) = (left_on, right_on) {
         (left_on, right_on, coalesce)
     } else {
-        return Err(refused("give `on`, or `left_on` and `right_on`"));
+        return Err(refused("must specify `on` OR `left_on` and `right_on`"));
     };
     let validate = match arguments.choice("validate", VALIDATE, "m:m")? {
         "m:1" => JoinValidation::ManyToOne,
@@ -639,7 +650,11 @@ pub(super) fn pivot(frame: LazyFrame, arguments: &Arguments) -> Result<LazyFrame
             let values = cols(values);
             (all() - on.clone() - values.clone(), values)
         }
-        (None, None) => return Err(refused("pivot needs `index` or `values`")),
+        (None, None) => {
+            return Err(refused(
+                "`pivot` needs either `index or `values` needs to be specified",
+            ));
+        }
     };
     let aggregate = match arguments.expression("aggregate_function")? {
         Some(aggregate) => aggregate,

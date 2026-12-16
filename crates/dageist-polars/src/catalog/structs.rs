@@ -2,9 +2,11 @@
 //! methods of the `struct` namespace, `polars.struct`, the calls of text and of lists and arrays
 //! that give a struct, and `value_counts`.
 
+use dageist_catalog::KindName;
 use polars::prelude::{Expr, PlSmallStr, PolarsError, as_struct};
 
 use super::builders::functions::lazily;
+use super::builders::reading::name_of;
 use super::{Argument, Arguments, BuildError, backend_error};
 
 type Built = Result<Expr, BuildError>;
@@ -19,7 +21,7 @@ fn one_field(arguments: &Arguments, parameter: &'static str) -> Result<String, B
         }),
         (Some(_), false) => Err(BuildError::OutOfRange {
             parameter: parameter.into(),
-            expected: "the name of one field".into(),
+            expected: format!("{}, not a list of them", KindName::FieldName).into(),
         }),
     }
 }
@@ -47,10 +49,10 @@ fn parts(arguments: &Arguments, parameter: &'static str) -> Result<usize, BuildE
         Some(Argument::Integer(value)) => {
             usize::try_from(*value).map_err(|_| BuildError::OutOfRange {
                 parameter: parameter.into(),
-                expected: "a whole number from 0".into(),
+                expected: format!("{} `n >= 0`", KindName::Integer).into(),
             })
         }
-        Some(other) => Err(Arguments::wrong(parameter, "a whole number", other)),
+        Some(other) => Err(Arguments::wrong(parameter, KindName::Integer.name(), other)),
     }
 }
 
@@ -86,7 +88,9 @@ pub(super) fn struct_unnest(expr: Expr, _arguments: &Arguments) -> Built {
 pub(super) fn polars_struct(arguments: &Arguments) -> Built {
     if arguments.get("schema").is_some() {
         return Err(backend_error(PolarsError::InvalidOperation(
-            "a step gives no dtype for the fields of a struct: they are the dtypes of what it is made of"
+            "`schema` makes Python Polars cast the `Struct` that `polars.struct` gives to \
+             `Struct(schema)`, which a step does not do; remove `schema` and cast each of `exprs` \
+             and `named_exprs` instead"
                 .into(),
         )));
     }
@@ -94,13 +98,13 @@ pub(super) fn polars_struct(arguments: &Arguments) -> Built {
     let mut exprs = arguments.expressions("exprs")?;
     for (name, value) in arguments.pairs("named_exprs")? {
         match (name, value) {
-            (Argument::Columns(names), Argument::Expression(expr)) if names.len() == 1 => {
-                exprs.push(expr.alias(names[0].as_str()));
+            (key, Argument::Expression(expr)) => {
+                exprs.push(expr.alias(name_of("named_exprs", &key)?));
             }
             (_, other) => {
                 return Err(Arguments::wrong(
                     "named_exprs",
-                    "a name and an expression",
+                    KindName::Expression.name(),
                     &other,
                 ));
             }

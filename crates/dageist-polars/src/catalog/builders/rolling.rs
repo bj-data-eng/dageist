@@ -3,6 +3,7 @@
 
 use super::super::{Argument, Arguments, BuildError, TOO_LARGE, fits_polars};
 use super::reading::{float, refused};
+use dageist_catalog::KindName;
 use dageist_catalog::choices::{CLOSED, QUANTILE_METHOD, ROLLING_RANK_METHOD};
 use polars::prelude::{
     ClosedWindow, Duration, Expr, QuantileMethod, RollingFnParams, RollingOptionsDynamicWindow,
@@ -17,9 +18,9 @@ pub(super) fn count(parameter: &'static str, argument: &Argument) -> Result<usiz
     match argument {
         Argument::Integer(value) => usize::try_from(*value).map_err(|_| BuildError::OutOfRange {
             parameter: parameter.into(),
-            expected: "a whole number from 0".into(),
+            expected: format!("{} `n >= 0`", KindName::Integer).into(),
         }),
-        other => Err(Arguments::wrong(parameter, "a whole number", other)),
+        other => Err(Arguments::wrong(parameter, KindName::Integer.name(), other)),
     }
 }
 
@@ -111,10 +112,10 @@ fn ranking(arguments: &Arguments) -> Result<Option<RollingFnParams>, BuildError>
         Some(Argument::Integer(value)) => {
             Some(u64::try_from(*value).map_err(|_| BuildError::OutOfRange {
                 parameter: "seed".into(),
-                expected: "a whole number from 0".into(),
+                expected: format!("{} `n >= 0`", KindName::Integer).into(),
             })?)
         }
-        Some(other) => return Err(Arguments::wrong("seed", "a whole number", other)),
+        Some(other) => return Err(Arguments::wrong("seed", KindName::Integer.name(), other)),
     };
     Ok(Some(RollingFnParams::Rank { method, seed }))
 }

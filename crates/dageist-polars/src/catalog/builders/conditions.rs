@@ -2,6 +2,7 @@
 
 use super::super::{Arguments, BuildError, Conditional, backend_error};
 use super::reading::{predicates_and_constraints, refused};
+use dageist_catalog::call::ConditionStage;
 use polars::prelude::{Expr, all_horizontal, when};
 
 /// The one condition `*predicates` and `**constraints` make, which holds where
@@ -29,7 +30,7 @@ pub(super) fn when_then(
         Conditional::When(when) => Ok(Conditional::Then(
             when.then(arguments.required_expression("statement")?),
         )),
-        other => Err(other.out_of_order("when")),
+        other => Err(other.out_of_order(ConditionStage::When.name())),
     }
 }
 
@@ -39,7 +40,7 @@ pub(super) fn then_when(
 ) -> Result<Conditional, BuildError> {
     match after {
         Conditional::Then(then) => Ok(Conditional::ChainedWhen(then.when(condition(arguments)?))),
-        other => Err(other.out_of_order("then")),
+        other => Err(other.out_of_order(ConditionStage::Then.name())),
     }
 }
 
@@ -49,7 +50,7 @@ pub(super) fn then_otherwise(
 ) -> Result<Expr, BuildError> {
     match after {
         Conditional::Then(then) => Ok(then.otherwise(arguments.required_expression("statement")?)),
-        other => Err(other.out_of_order("then")),
+        other => Err(other.out_of_order(ConditionStage::Then.name())),
     }
 }
 
@@ -61,7 +62,7 @@ pub(super) fn chained_when_then(
         Conditional::ChainedWhen(when) => Ok(Conditional::ChainedThen(
             when.then(arguments.required_expression("statement")?),
         )),
-        other => Err(other.out_of_order("chained when")),
+        other => Err(other.out_of_order(ConditionStage::ChainedWhen.name())),
     }
 }
 
@@ -73,7 +74,7 @@ pub(super) fn chained_then_when(
         Conditional::ChainedThen(then) => {
             Ok(Conditional::ChainedWhen(then.when(condition(arguments)?)))
         }
-        other => Err(other.out_of_order("chained then")),
+        other => Err(other.out_of_order(ConditionStage::ChainedThen.name())),
     }
 }
 
@@ -85,6 +86,6 @@ pub(super) fn chained_then_otherwise(
         Conditional::ChainedThen(then) => {
             Ok(then.otherwise(arguments.required_expression("statement")?))
         }
-        other => Err(other.out_of_order("chained then")),
+        other => Err(other.out_of_order(ConditionStage::ChainedThen.name())),
     }
 }

@@ -1015,7 +1015,7 @@ fn known_polars() -> Vec<Known<Kind>> {
              builds the step, as Python does; the walk reads no such value (#259), and refuses only a \
              seed below nothing, by the rule seed-is-unsigned",
         )
-        .saying("takes a whole number from"),
+        .saying("takes an integer `"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of(

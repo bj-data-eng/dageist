@@ -6,6 +6,7 @@
 //! link at a time, so the links are held as one value whose state the next
 //! link checks, instead of a type for each state.
 
+use dageist_catalog::call::ConditionStage;
 use polars::prelude::{ChainedThen, ChainedWhen, Expr, NULL, Then, When, lit};
 
 use super::BuildError;
@@ -37,13 +38,13 @@ impl std::fmt::Debug for Conditional {
 }
 
 impl Conditional {
-    /// The state's name as Python's classes name it, such as `then`.
+    /// The state's name as the catalogue's [`ConditionStage`] names it, such as `` `then` ``.
     pub(super) const fn state(&self) -> &'static str {
         match self {
-            Self::When(_) => "when",
-            Self::Then(_) => "then",
-            Self::ChainedWhen(_) => "chained when",
-            Self::ChainedThen(_) => "chained then",
+            Self::When(_) => ConditionStage::When.name(),
+            Self::Then(_) => ConditionStage::Then.name(),
+            Self::ChainedWhen(_) => ConditionStage::ChainedWhen.name(),
+            Self::ChainedThen(_) => ConditionStage::ChainedThen.name(),
         }
     }
 
@@ -66,7 +67,9 @@ impl Conditional {
         match self {
             Self::Then(then) => Ok(then.otherwise(lit(NULL))),
             Self::ChainedThen(then) => Ok(then.otherwise(lit(NULL))),
-            other @ (Self::When(_) | Self::ChainedWhen(_)) => Err(other.out_of_order("then")),
+            other @ (Self::When(_) | Self::ChainedWhen(_)) => {
+                Err(other.out_of_order(ConditionStage::Then.name()))
+            }
         }
     }
 }

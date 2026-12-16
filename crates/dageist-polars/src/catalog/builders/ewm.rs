@@ -4,7 +4,7 @@
 use super::super::{Argument, Arguments, BuildError, TOO_LARGE, backend_error, fits_polars};
 use super::reading::refused;
 use super::rolling::count;
-use dageist_catalog::{Decay, alpha_of};
+use dageist_catalog::{Decay, KindName, alpha_of};
 use polars::prelude::{Duration, EWMOptions, Expr, PolarsError};
 
 /// The smoothing factor of the decay given, as Python's `_prepare_alpha` works it out of the one of
@@ -18,7 +18,13 @@ fn alpha(arguments: &Arguments) -> Result<f64, BuildError> {
             Some(Argument::Float(number)) => *number,
             #[allow(clippy::cast_precision_loss)]
             Some(Argument::Integer(number)) => *number as f64,
-            Some(other) => return Err(Arguments::wrong(way.parameter(), "a number", other)),
+            Some(other) => {
+                return Err(Arguments::wrong(
+                    way.parameter(),
+                    KindName::Float.name(),
+                    other,
+                ));
+            }
         };
         given.push((way, number));
     }

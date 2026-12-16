@@ -6,7 +6,7 @@ use polars::prelude::{DataType, Expr, LazyFrame, TimeZone};
 
 use crate::questions::check_pattern;
 
-use dageist_catalog::{ArgumentValue, ArgumentView, Entry, validate_argument};
+use dageist_catalog::{ArgumentValue, ArgumentView, Entry, KindName, validate_argument};
 use dageist_engine_contract::BuildError;
 
 #[cfg(test)]
@@ -234,7 +234,7 @@ impl Arguments {
         match self.get(parameter) {
             None => Ok(None),
             Some(Argument::Expression(expr)) => Ok(Some(expr.clone())),
-            Some(other) => Err(Self::wrong(parameter, "an expression", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::Expression.name(), other)),
         }
     }
 
@@ -262,10 +262,10 @@ impl Arguments {
                 .iter()
                 .map(|item| match item {
                     Argument::Expression(expr) => Ok(expr.clone()),
-                    other => Err(Self::wrong(parameter, "expressions", other)),
+                    other => Err(Self::wrong(parameter, KindName::Expression.name(), other)),
                 })
                 .collect(),
-            Some(other) => Err(Self::wrong(parameter, "expressions", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::Expression.name(), other)),
         }
     }
 
@@ -284,12 +284,18 @@ impl Arguments {
                 for item in items {
                     match item {
                         Argument::Columns(more) => names.extend(more.iter().cloned()),
-                        other => return Err(Self::wrong(parameter, "column names", other)),
+                        other => {
+                            return Err(Self::wrong(
+                                parameter,
+                                KindName::ColumnNames.name(),
+                                other,
+                            ));
+                        }
                     }
                 }
                 Ok(names)
             }
-            Some(other) => Err(Self::wrong(parameter, "column names", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::ColumnNames.name(), other)),
         }
     }
 
@@ -306,10 +312,10 @@ impl Arguments {
                 .iter()
                 .map(|item| match item {
                     Argument::Field(name) => Ok(name.clone()),
-                    other => Err(Self::wrong(parameter, "field names", other)),
+                    other => Err(Self::wrong(parameter, KindName::FieldName.name(), other)),
                 })
                 .collect(),
-            Some(other) => Err(Self::wrong(parameter, "a field name", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::FieldName.name(), other)),
         }
     }
 
@@ -325,11 +331,11 @@ impl Arguments {
                 .iter()
                 .map(|item| match item {
                     Argument::String(text) => Ok(text.clone()),
-                    other => Err(Self::wrong(parameter, "text", other)),
+                    other => Err(Self::wrong(parameter, KindName::String.name(), other)),
                 })
                 .collect::<Result<Vec<_>, _>>()
                 .map(Some),
-            Some(other) => Err(Self::wrong(parameter, "a list of text", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::List.name(), other)),
         }
     }
 
@@ -342,7 +348,7 @@ impl Arguments {
         match self.get(parameter) {
             None | Some(Argument::Flag(None)) => Ok(default),
             Some(Argument::Flag(Some(value))) => Ok(*value),
-            Some(other) => Err(Self::wrong(parameter, "a flag", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::Boolean.name(), other)),
         }
     }
 
@@ -355,7 +361,7 @@ impl Arguments {
         match self.get(parameter) {
             None => Ok(None),
             Some(Argument::String(text)) => Ok(Some(text.clone())),
-            Some(other) => Err(Self::wrong(parameter, "text", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::String.name(), other)),
         }
     }
 
@@ -370,7 +376,11 @@ impl Arguments {
                 parameter: parameter.into(),
             }),
             Some(Argument::Duration(text)) => Ok(text.clone()),
-            Some(other) => Err(Self::wrong(parameter, "a duration", other)),
+            Some(other) => Err(Self::wrong(
+                parameter,
+                KindName::DurationString.name(),
+                other,
+            )),
         }
     }
 
@@ -400,7 +410,11 @@ impl Arguments {
                 }
                 Ok(text.clone())
             }
-            Some(other) => Err(Self::wrong(parameter, "a pattern", other)),
+            Some(other) => Err(Self::wrong(
+                parameter,
+                KindName::RegularExpression.name(),
+                other,
+            )),
         }
     }
 
@@ -429,9 +443,9 @@ impl Arguments {
             Some(Argument::TimeZone(None)) if takes_none => Ok(None),
             Some(Argument::TimeZone(None)) => Err(BuildError::OutOfRange {
                 parameter: parameter.into(),
-                expected: "a time zone, not none".into(),
+                expected: format!("{}, not `None`", KindName::TimeZone).into(),
             }),
-            Some(other) => Err(Self::wrong(parameter, "a time zone", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::TimeZone.name(), other)),
         }
     }
 
@@ -456,7 +470,7 @@ impl Arguments {
                     parameter: parameter.into(),
                     word: word.clone(),
                 }),
-            Some(other) => Err(Self::wrong(parameter, "a choice", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::Choice.name(), other)),
         }
     }
 
@@ -471,7 +485,7 @@ impl Arguments {
                 parameter: parameter.into(),
             }),
             Some(Argument::Table(frame)) => Ok(frame.clone()),
-            Some(other) => Err(Self::wrong(parameter, "a table", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::Table.name(), other)),
         }
     }
 
@@ -484,7 +498,7 @@ impl Arguments {
         match self.get(parameter) {
             None => Ok(Vec::new()),
             Some(Argument::Pairs(pairs)) => Ok(pairs.clone()),
-            Some(other) => Err(Self::wrong(parameter, "pairs", other)),
+            Some(other) => Err(Self::wrong(parameter, KindName::Dict.name(), other)),
         }
     }
 }

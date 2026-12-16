@@ -41,7 +41,7 @@ fn a_duration_string_is_whole_amounts_of_units_and_is_refused_in_the_words_polar
             // Polars reads it and adds its amounts up unchecked, which a build cannot hold.
             (
                 "99999999999y",
-                "the duration is out of bounds for a `Duration`",
+                "Polars holds a `Duration` of at most `2^63 - 1` nanoseconds; write a shorter duration string",
             ),
         ];
         for (text, reason) in refused {

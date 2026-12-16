@@ -191,7 +191,7 @@ fn a_when_alone_is_not_an_expression() {
             BuildError::OutOfOrder {
                 expected,
                 found
-            } if expected.as_ref() == "then" && found.as_ref() == "when"
+            } if expected.as_ref() == "`then`" && found.as_ref() == "`when`"
         ),
         "{error}"
     );
@@ -204,7 +204,7 @@ fn a_when_alone_is_not_an_expression() {
             BuildError::OutOfOrder {
                 expected,
                 found
-            } if expected.as_ref() == "then" && found.as_ref() == "chained when"
+            } if expected.as_ref() == "`then`" && found.as_ref() == "a chained `when`"
         ),
         "{error}"
     );
@@ -315,18 +315,18 @@ fn a_link_after_a_state_it_cannot_follow_is_refused_with_the_state_it_needs() {
 
     // Each link, given the other states: what it needs, and what it found.
     let needs = [
-        ("When.then", "when"),
-        ("Then.when", "then"),
-        ("Then.otherwise", "then"),
-        ("ChainedWhen.then", "chained when"),
-        ("ChainedThen.when", "chained then"),
-        ("ChainedThen.otherwise", "chained then"),
+        ("When.then", "`when`"),
+        ("Then.when", "`then`"),
+        ("Then.otherwise", "`then`"),
+        ("ChainedWhen.then", "a chained `when`"),
+        ("ChainedThen.when", "a chained `then`"),
+        ("ChainedThen.otherwise", "a chained `then`"),
     ];
     let states = [
-        ("when", ConditionStage::When, when),
-        ("then", ConditionStage::Then, first),
-        ("chained when", ConditionStage::ChainedWhen, chained),
-        ("chained then", ConditionStage::ChainedThen, second),
+        ("`when`", ConditionStage::When, when),
+        ("`then`", ConditionStage::Then, first),
+        ("a chained `when`", ConditionStage::ChainedWhen, chained),
+        ("a chained `then`", ConditionStage::ChainedThen, second),
     ];
     for (id, expected) in needs {
         let given = if id.ends_with("then") {
@@ -382,7 +382,7 @@ fn text_for_a_value_is_refused_before_it_is_built() {
                 parameter,
                 expected,
                 found
-            } if parameter.as_ref() == "statement" && expected.as_ref() == "an expression" && found.as_ref() == "text"
+            } if parameter.as_ref() == "statement" && expected.as_ref() == "an expression" && found.as_ref() == "a string"
         ),
         "{error}"
     );

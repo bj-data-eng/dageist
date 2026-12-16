@@ -2,6 +2,7 @@
 
 use super::super::{Arguments, BuildError};
 use super::reading::{optional_dtype, optional_flag, optional_unsigned, refused, whole};
+use dageist_catalog::KindName;
 use dageist_catalog::choices::FILL_STRATEGY;
 use polars::chunked_array::cast::CastOptions;
 use polars::prelude::{Expr, FillNullStrategy};
@@ -114,7 +115,7 @@ pub(super) fn hash(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
     let seed = whole(arguments, "seed", 0)?;
     let seed = u64::try_from(seed).map_err(|_| BuildError::OutOfRange {
         parameter: "seed".into(),
-        expected: "a whole number from 0".into(),
+        expected: format!("{} `n >= 0`", KindName::Integer).into(),
     })?;
     Ok(expr.hash(seed))
 }

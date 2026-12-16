@@ -5,7 +5,9 @@ use polars::prelude::{
     Schema as PolarsSchema, TimeUnit as PolarsTimeUnit, TimeZone,
 };
 
-use dageist_engine_contract::{Dtype, Field, Scalar, ScalarError, ScalarValue, Schema, TimeUnit};
+use dageist_engine_contract::{
+    DocumentDtype, Dtype, Field, Scalar, ScalarError, ScalarValue, Schema, TimeUnit, TimeZonePolicy,
+};
 
 /// Reads a runtime dtype, preserving its parameters and the order of struct fields.
 pub fn from_polars_dtype(dtype: &DataType) -> Dtype {
@@ -48,6 +50,14 @@ pub fn from_polars_dtype(dtype: &DataType) -> Dtype {
             display: other.to_string(),
         },
     }
+}
+
+/// The dtype as Python Polars writes it, such as `Date` or `Duration(time_unit='us')`, for a
+/// message that gives Python's error. A dtype that a step document cannot hold keeps Polars'
+/// debug name.
+pub(crate) fn python_dtype_name(dtype: &DataType) -> String {
+    DocumentDtype::new(from_polars_dtype(dtype), TimeZonePolicy::Bypass)
+        .map_or_else(|_| format!("{dtype:?}"), |written| written.to_string())
 }
 
 /// Reads the fields of a Polars schema in their original order.

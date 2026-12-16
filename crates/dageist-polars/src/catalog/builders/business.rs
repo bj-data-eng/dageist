@@ -2,6 +2,7 @@
 //! what a start that is no business day rolls to.
 
 use super::super::{Argument, Arguments, BuildError, backend_error};
+use dageist_catalog::KindName;
 use dageist_catalog::choices::BUSINESS_ROLL;
 use polars::prelude::{AnyValue, DataType, Expr, PolarsError, Roll, Scalar, Series, lit};
 
@@ -13,7 +14,7 @@ fn week_mask(arguments: &Arguments) -> Result<[bool; 7], BuildError> {
         return Ok([true, true, true, true, true, false, false]);
     };
     let Argument::Many(items) = given else {
-        return Err(Arguments::wrong("week_mask", "seven flags", given));
+        return Err(Arguments::wrong("week_mask", KindName::List.name(), given));
     };
     if items.len() != 7 {
         return Err(backend_error(PolarsError::InvalidOperation(
@@ -29,7 +30,13 @@ fn week_mask(arguments: &Arguments) -> Result<[bool; 7], BuildError> {
                     "'None' is not an instance of 'bool'".into(),
                 )));
             }
-            other => return Err(Arguments::wrong("week_mask", "a flag", other)),
+            other => {
+                return Err(Arguments::wrong(
+                    "week_mask",
+                    KindName::Boolean.name(),
+                    other,
+                ));
+            }
         }
     }
     Ok(week)

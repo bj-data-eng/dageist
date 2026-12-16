@@ -3,6 +3,7 @@
 
 use super::super::{Argument, Arguments, BuildError};
 use super::reading::float;
+use dageist_catalog::KindName;
 use dageist_catalog::choices::{APPROX_QUANTILE_METHOD, ERROR_TIGHTNESS, QUANTILE_METHOD};
 use polars::prelude::{ApproxQuantileMethod, Expr, QuantileMethod};
 
@@ -76,10 +77,10 @@ pub(in crate::catalog) fn ddof(arguments: &Arguments) -> Result<u8, BuildError> 
         Some(Argument::Integer(value)) => {
             u8::try_from(*value).map_err(|_| BuildError::OutOfRange {
                 parameter: "ddof".into(),
-                expected: "a whole number from 0 to 255".into(),
+                expected: format!("{} `0 <= n <= 255`", KindName::Integer).into(),
             })
         }
-        Some(other) => Err(Arguments::wrong("ddof", "a whole number", other)),
+        Some(other) => Err(Arguments::wrong("ddof", KindName::Integer.name(), other)),
     }
 }
 

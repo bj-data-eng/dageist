@@ -13,10 +13,12 @@
 use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::functions::lazily;
-use super::reading::{optional_dtype, refused};
+use super::reading::optional_dtype;
+use crate::polars_types::python_dtype_name;
+use dageist_catalog::KindName;
 use polars::prelude::{
-    AnyValue, DataType, Expr, NamedFrom, PolarsResult, Scalar, Selector, Series, col, cols,
-    int_range, len, lit, repeat,
+    AnyValue, DataType, Expr, NamedFrom, PolarsError, PolarsResult, Scalar, Selector, Series, col,
+    cols, int_range, len, lit, repeat,
 };
 
 /// The dtype of the index Python Polars 2.2.0 gives a row: `get_index_type()` of a build with
@@ -88,16 +90,17 @@ fn one_or_zero(value: i64, dtype: &DataType) -> PolarsResult<Option<Series>> {
 }
 
 /// `polars.ones` and `polars.zeros`: `n` copies of `value` made a `dtype`, named `name`.
-fn repeated(
-    arguments: &Arguments,
-    value: i64,
-    name: &'static str,
-    refusal: &'static str,
-) -> Result<Expr, BuildError> {
+fn repeated(arguments: &Arguments, value: i64, name: &'static str) -> Result<Expr, BuildError> {
     lazily(arguments)?;
     let dtype = optional_dtype(arguments, "dtype")?.unwrap_or(DataType::Float64);
     let Some(held) = one_or_zero(value, &dtype).map_err(backend_error)? else {
-        return Err(refused(refusal));
+        return Err(backend_error(PolarsError::InvalidOperation(
+            format!(
+                "invalid dtype for `{name}`; found {}",
+                python_dtype_name(&dtype)
+            )
+            .into(),
+        )));
     };
     let held = Scalar::new(
         held.dtype().clone(),
@@ -109,12 +112,12 @@ fn repeated(
 
 /// `polars.ones`: `n` ones, named `ones`, `Float64` unless a dtype is given.
 pub(super) fn polars_ones(arguments: &Arguments) -> Result<Expr, BuildError> {
-    repeated(arguments, 1, "ones", "invalid dtype for `ones`")
+    repeated(arguments, 1, "ones")
 }
 
 /// `polars.zeros`: `n` zeros, named `zeros`, `Float64` unless a dtype is given.
 pub(super) fn polars_zeros(arguments: &Arguments) -> Result<Expr, BuildError> {
-    repeated(arguments, 0, "zeros", "invalid dtype for `zeros`")
+    repeated(arguments, 0, "zeros")
 }
 
 /// The columns Python's `col(*names)` makes: one name is the column, several are the columns.
@@ -163,15 +166,11 @@ pub(super) fn polars_nth(arguments: &Arguments) -> Result<Expr, BuildError> {
             .iter()
             .map(|item| match item {
                 Argument::Integer(place) => Ok(*place),
-                other => Err(Arguments::wrong("indices", "a whole number", other)),
+                other => Err(Arguments::wrong("indices", KindName::Integer.name(), other)),
             })
             .collect::<Result<Vec<_>, _>>()?,
         Some(other) => {
-            return Err(Arguments::wrong(
-                "indices",
-                "a list of whole numbers",
-                other,
-            ));
+            return Err(Arguments::wrong("indices", KindName::List.name(), other));
         }
     };
     Ok(Selector::ByIndex {

@@ -4,6 +4,8 @@ use super::super::refusals::repeat_count;
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::datetimes::time_unit;
 use super::reading::{optional_dtype, refused, required_columns, whole};
+use crate::polars_types::python_dtype_name;
+use dageist_catalog::KindName;
 use dageist_catalog::choices::{AMBIGUOUS, CLOSED, EPOCH_UNIT, TIME_UNIT};
 use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
 use polars::chunked_array::temporal::string::StringMethods;
@@ -43,18 +45,14 @@ pub(super) fn untyped_literal(
         Argument::String(value) => Ok(lit(value.as_str())),
         Argument::Flag(Some(value)) => Ok(lit(*value)),
         Argument::Flag(None) => Ok(lit(NULL)),
-        other => Err(Arguments::wrong(
-            parameter,
-            "a number, text or a flag",
-            other,
-        )),
+        other => Err(Arguments::wrong(parameter, KindName::Literal.name(), other)),
     }
 }
 
 pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
     if arguments.flag("allow_object", false)? {
         return Err(refused(
-            "allow_object is for a Python object, which a step cannot hold",
+            "`allow_object=True` lets Python Polars make an `Object` literal of a Python object, which a step document cannot hold; set `allow_object=False`",
         ));
     }
     let value = arguments.get("value").ok_or(BuildError::Missing {
@@ -63,7 +61,7 @@ pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
     let dtype = match arguments.get("dtype") {
         None => None,
         Some(Argument::Dtype(dtype)) => Some(dtype),
-        Some(other) => return Err(Arguments::wrong("dtype", "a dtype", other)),
+        Some(other) => return Err(Arguments::wrong("dtype", KindName::Dtype.name(), other)),
     };
     if let Argument::Many(items) = value {
         return Ok(lit(typed_list(items, dtype)?));
@@ -83,7 +81,7 @@ fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
         Argument::String(value) => Ok(AnyValue::StringOwned(value.as_str().into())),
         Argument::Flag(Some(value)) => Ok(AnyValue::Boolean(*value)),
         Argument::Flag(None) => Ok(AnyValue::Null),
-        other => Err(Arguments::wrong("value", "a number, text or a flag", other)),
+        other => Err(Arguments::wrong("value", KindName::Literal.name(), other)),
     }
 }
 
@@ -138,11 +136,27 @@ fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataT
         return Ok(DataType::Null);
     };
     if kinds.null && kinds.count() > 1 {
+        // Python gives such a list the first of `String`, `Float64` and `Int64` that one of its
+        // values has, and names the first value of another dtype.
+        let dtype = if kinds.text {
+            DataType::String
+        } else if kinds.float {
+            DataType::Float64
+        } else {
+            DataType::Int64
+        };
+        let other = values
+            .iter()
+            .find(|value| !value.is_null() && value.dtype() != dtype);
         return Err(PolarsError::InvalidOperation(
-            format!(
-                "unexpected value while building Series of type {first}; found values of more \
-                 than one kind beside a null"
-            )
+            match other {
+                Some(value) => format!(
+                    "unexpected value while building Series of type {dtype:?}; found value of \
+                     type {:?}: {value}",
+                    value.dtype()
+                ),
+                None => format!("unexpected value while building Series of type {dtype:?}"),
+            }
             .into(),
         ));
     }
@@ -173,7 +187,7 @@ pub(crate) fn typed_list(
         Some(DataType::Null) => return Ok(Scalar::new(DataType::Null, AnyValue::Null)),
         Some(_) => {
             return Err(refused(
-                "a list typed in is given the dtype of a list, not of one value",
+                "Python Polars makes a list literal a `List` or an `Array`, or a null given `Null`; set `dtype` to a `List` dtype, or remove it",
             ));
         }
     }
@@ -195,7 +209,7 @@ pub(crate) fn typed_literal(value: &Argument, dtype: &DataType) -> Result<Scalar
         Argument::String(value) => Series::new(name, [value.as_str()]),
         Argument::Flag(Some(value)) => Series::new(name, [*value]),
         Argument::Flag(None) => Series::new_null(name, 1),
-        other => return Err(Arguments::wrong("value", "a number, text or a flag", other)),
+        other => return Err(Arguments::wrong("value", KindName::Literal.name(), other)),
     }
     .strict_cast(dtype)
     .map_err(backend_error)?;
@@ -350,7 +364,7 @@ pub(super) fn polars_from_epoch(arguments: &Arguments) -> Result<Expr, BuildErro
 pub(in crate::catalog) fn lazily(arguments: &Arguments) -> Result<(), BuildError> {
     if arguments.flag("eager", false)? {
         return Err(refused(
-            "eager makes a series where a step makes a plan, so a step is always lazy",
+            "`eager=True` makes a Python Polars `Series`, which a step cannot hold; set `eager=False`",
         ));
     }
     Ok(())
@@ -584,7 +598,12 @@ fn moment_elements(
         }
         other => {
             return Err(PolarsError::InvalidOperation(
-                format!("a text is no value of {other}").into(),
+                format!(
+                    "a list literal of `{}` takes integers; Python Polars reads a string as null \
+                     in it",
+                    python_dtype_name(other)
+                )
+                .into(),
             ));
         }
     };
@@ -593,7 +612,9 @@ fn moment_elements(
     if read.null_count() > strings.null_count() {
         return Err(PolarsError::InvalidOperation(
             format!(
-                "a text is no value of {element}: it names none, or follows another pattern than the first"
+                "Python Polars casts the strings of a list literal to `{name}` strictly: each \
+                 must be a valid `{name}` in the format of the first",
+                name = python_dtype_name(element)
             )
             .into(),
         ));

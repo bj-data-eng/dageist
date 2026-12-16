@@ -6,6 +6,7 @@ use super::super::{Arguments, BuildError};
 use super::aggregates::ddof;
 use super::functions::lazily;
 use super::rolling::{min_samples, window_size};
+use dageist_catalog::KindName;
 use dageist_catalog::choices::CORRELATION_METHOD;
 use polars::lazy::dsl::{
     RollingCovOptions, arg_where, cov, pearson_corr, rolling_corr, rolling_cov, spearman_rank_corr,
@@ -17,7 +18,7 @@ use polars::prelude::{Expr, IdxSize};
 fn index_size(parameter: &'static str, value: usize) -> Result<IdxSize, BuildError> {
     IdxSize::try_from(value).map_err(|_| BuildError::OutOfRange {
         parameter: parameter.into(),
-        expected: format!("a whole number from 0 to {}", IdxSize::MAX).into(),
+        expected: format!("{} `0 <= n <= 2^{} - 1`", KindName::Integer, IdxSize::BITS).into(),
     })
 }
 

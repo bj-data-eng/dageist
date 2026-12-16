@@ -291,7 +291,7 @@ fn the_builders_hold_a_sample_with_replacement_to_what_the_tests_ask() {
     let replacing = |arguments: Arguments| with(arguments, "with_replacement", flag(true));
     let held = |entry: &str, arguments: Arguments| match method(entry, col("a"), &arguments) {
         Err(BuildError::WrongKind { expected, .. }) => {
-            assert!(expected.contains("held to a thousand values"), "{expected}");
+            assert!(expected.contains("`n <= 1000`"), "{expected}");
             true
         }
         Ok(_) => false,
