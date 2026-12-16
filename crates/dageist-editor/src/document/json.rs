@@ -40,11 +40,11 @@ impl Json {
     pub(super) const fn kind(&self) -> &'static str {
         match self {
             Self::Null => "null",
-            Self::Bool(_) => "true or false",
+            Self::Bool(_) => KindName::Boolean.name(),
             Self::Number(Number::Integer(_)) => KindName::Integer.name(),
             Self::Number(Number::Float(_)) => KindName::Float.name(),
             Self::Number(Number::Large(_)) => "an integer out of range for `Int64`",
-            Self::String(_) => "a string",
+            Self::String(_) => KindName::String.name(),
             Self::Array(_) => "an array",
             Self::Object(_) => "an object",
         }

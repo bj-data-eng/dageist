@@ -92,7 +92,7 @@ fn field<'a>(
 fn string<'a>(what: &'static str, json: &'a Json) -> Result<&'a str, DocumentRefusal> {
     match json {
         Json::String(text) => Ok(text),
-        other => Err(shape(what, "a string", other)),
+        other => Err(shape(what, KindName::String.name(), other)),
     }
 }
 

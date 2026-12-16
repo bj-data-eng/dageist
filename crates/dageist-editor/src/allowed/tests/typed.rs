@@ -203,7 +203,7 @@ fn a_pattern_is_read_as_typed_and_has_no_dtype_even_where_it_is_no_regular_expre
 #[test]
 fn the_words_that_say_why_a_text_is_not_read_are_those_a_person_reads() {
     for (why, words) in [
-        (Unread::NotANumber, "not an integer or float"),
+        (Unread::NotANumber, "not an integer or a float"),
         (
             Unread::LeadingZero,
             "a number literal is written without a leading zero",
