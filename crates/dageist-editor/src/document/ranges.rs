@@ -20,7 +20,7 @@ pub(super) enum Made {
     Refused(String),
     /// A `Datetime` made in nanoseconds that nanoseconds do not hold, or of a component the rows
     /// decide, which Polars panics on: the rule of such a `Datetime` says it.
-    NanosecondMomentNotHeld(String),
+    NanosecondDatetimeNotHeld(String),
 }
 
 /// The count a call's authored arguments fix, or the refusal they cause.
@@ -64,8 +64,8 @@ pub(super) fn made_by(
     let made = match questions.engine.range_count(questions.request, &request) {
         Ok(RangeCount::Exact(count)) => Made::Counts(Count::Exactly(count)),
         Ok(RangeCount::Unknown) => Made::Counts(Count::NotKnown),
-        Err(QueryError::Rejected(RangeError::NanosecondMoment(said))) => {
-            Made::NanosecondMomentNotHeld(said)
+        Err(QueryError::Rejected(RangeError::NanosecondDatetime(said))) => {
+            Made::NanosecondDatetimeNotHeld(said)
         }
         Err(QueryError::Rejected(error)) => Made::Refused(error.to_string()),
         Err(QueryError::Engine(error)) => return Err(error),

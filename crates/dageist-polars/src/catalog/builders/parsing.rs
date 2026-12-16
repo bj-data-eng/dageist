@@ -100,7 +100,7 @@ pub(super) fn str_to_datetime(expr: Expr, arguments: &Arguments) -> Result<Expr,
     };
     read(
         expr,
-        &Reading::moment(unit, zone.as_ref().map(|zone| zone.as_str())),
+        &Reading::datetime(unit, zone.as_ref().map(|zone| zone.as_str())),
         arguments,
     )
 }

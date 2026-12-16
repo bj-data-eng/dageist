@@ -296,7 +296,7 @@ fn to_physical_gives_the_values_as_they_are_stored() {
     let days = Series::new("d".into(), [Some(18262_i32), None, Some(1)])
         .cast(&DataType::Date)
         .unwrap();
-    let moments = Series::new(
+    let datetimes = Series::new(
         "m".into(),
         [Some(1_577_836_800_000_000_i64), None, Some(1_000_000)],
     )
@@ -315,7 +315,7 @@ fn to_physical_gives_the_values_as_they_are_stored() {
         3,
         vec![
             days.into(),
-            moments.into(),
+            datetimes.into(),
             lengths.into(),
             times.into(),
             Series::new("i".into(), [Some(1_i64), None, Some(3)]).into(),

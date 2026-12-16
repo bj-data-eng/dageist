@@ -676,9 +676,9 @@ fn zones_grid() -> Verdicts<Outcome> {
                     (Some("Asia/Tokyo"), Some("Europe/Berlin")),
                 ),
             |point, (first, second)| {
-                let moment = World::get().column("Datetime(us, UTC)").clone();
-                point.give(0, Part::column(&moment));
-                point.give(1, Part::column(&moment));
+                let datetime = World::get().column("Datetime(us, UTC)").clone();
+                point.give(0, Part::column(&datetime));
+                point.give(1, Part::column(&datetime));
                 point.first_zone = *first;
                 point.second_zone = *second;
             },

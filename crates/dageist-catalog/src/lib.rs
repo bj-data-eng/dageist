@@ -8,6 +8,7 @@ pub mod call;
 pub mod choices;
 mod comparison;
 mod counting;
+pub mod datetime;
 mod decay;
 mod defaults;
 mod engine_compatibility;
@@ -16,7 +17,6 @@ pub mod fill;
 mod group_values;
 mod kind_name;
 mod left_out;
-pub mod moment;
 mod omitted;
 mod parsing;
 

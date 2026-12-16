@@ -1482,7 +1482,7 @@ pub fn forbids_conversion(
                             .to_owned(),
                     )
                 })
-                .or_else(|| of_a_format(Reading::moment(None, None)))
+                .or_else(|| of_a_format(Reading::datetime(None, None)))
                 .or_else(in_nanoseconds)
         }
         "Expr.str.strptime" => {

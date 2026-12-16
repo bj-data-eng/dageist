@@ -40,7 +40,7 @@ fn selecting(expression: Value) -> String {
 }
 
 /// A `Datetime` of numeric literals, in the zone `zone`.
-fn moment_in(zone: &str) -> Value {
+fn datetime_in(zone: &str) -> Value {
     call(
         "polars.datetime",
         json!({
@@ -85,10 +85,10 @@ fn a_datetime_made_in_a_zone_outside_the_database_has_that_zone_only_under_the_b
     // `Datetime` is made in only where it resolves it, so the clash is found where the bypass keeps
     // the name, and the name is refused where validation does.
     let compared = selecting(chain(
-        moment_in(UNKNOWN),
+        datetime_in(UNKNOWN),
         vec![call(
             "Expr.eq",
-            json!({ "other": chain(moment_in("UTC"), vec![]) }),
+            json!({ "other": chain(datetime_in("UTC"), vec![]) }),
         )],
     ));
     let validated = walked_under(TimeZonePolicy::Validate, &compared);
@@ -102,10 +102,10 @@ fn a_datetime_made_in_a_zone_outside_the_database_has_that_zone_only_under_the_b
 #[test]
 fn a_zone_the_database_names_is_read_alike_under_both_policies() {
     let compared = selecting(chain(
-        moment_in("Europe/Berlin"),
+        datetime_in("Europe/Berlin"),
         vec![call(
             "Expr.eq",
-            json!({ "other": chain(moment_in("UTC"), vec![]) }),
+            json!({ "other": chain(datetime_in("UTC"), vec![]) }),
         )],
     ));
     for policy in [TimeZonePolicy::Validate, TimeZonePolicy::Bypass] {

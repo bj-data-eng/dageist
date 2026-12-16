@@ -10,7 +10,7 @@ use crate::support::{
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, Ending, OfferPlace};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
-use dageist_engine_contract::polars::{DurationError, DurationUse, MomentDtype, RangeCount};
+use dageist_engine_contract::polars::{DurationError, DurationUse, RangeCount, TemporalDtype};
 use dageist_engine_contract::{
     Dtype, Field, Inputs, RefusalSource, Rule, Schema, Segment, TimeUnit, TimeZonePolicy,
 };
@@ -151,7 +151,7 @@ fn select_after(dtype: Representative, shape: Shape) -> Option<OfferPlace> {
 }
 
 /// A `Datetime` literal, in the zone `zone`.
-fn moment_in(zone: &str) -> Value {
+fn datetime_in(zone: &str) -> Value {
     chain(
         call(
             "polars.datetime",
@@ -278,13 +278,16 @@ fn datetimes_in_two_zones_are_refused_where_the_call_needs_a_supertype_not_where
         "polars.sum_horizontal",
         "polars.mean_horizontal",
     ] {
-        let walk = selecting(function, vec![moment_in("UTC"), moment_in("Europe/Berlin")]);
+        let walk = selecting(
+            function,
+            vec![datetime_in("UTC"), datetime_in("Europe/Berlin")],
+        );
         assert_eq!(
             refused_by(&walk),
             Some("moments-share-a-zone"),
             "{function}"
         );
-        let alike = selecting(function, vec![moment_in("UTC"), moment_in("UTC")]);
+        let alike = selecting(function, vec![datetime_in("UTC"), datetime_in("UTC")]);
         assert_ne!(
             refused_by(&alike),
             Some("moments-share-a-zone"),
@@ -294,7 +297,7 @@ fn datetimes_in_two_zones_are_refused_where_the_call_needs_a_supertype_not_where
     // A string is what each `Datetime` is cast to, whatever the zone is.
     let text = selecting(
         "polars.concat_str",
-        vec![moment_in("UTC"), moment_in("Europe/Berlin")],
+        vec![datetime_in("UTC"), datetime_in("Europe/Berlin")],
     );
     assert_eq!(text.refusal(), None);
     // `Datetime` literals are one value, and so is the string they are made into.
@@ -321,7 +324,7 @@ fn a_predicate_that_is_the_call_is_a_boolean_where_the_call_gives_one() {
 }
 
 /// A `Datetime` literal with no time zone.
-fn moment_without_a_zone() -> Value {
+fn naive_datetime() -> Value {
     chain(
         call(
             "polars.datetime",
@@ -332,7 +335,7 @@ fn moment_without_a_zone() -> Value {
 }
 
 /// What the receiver of a duration is, as the walk tells the engine of it: the refusal says it.
-fn receiver_is_told(_: &str, _: DurationUse, on: &MomentDtype) -> Result<(), DurationError> {
+fn receiver_is_told(_: &str, _: DurationUse, on: &TemporalDtype) -> Result<(), DurationError> {
     Err(DurationError::new(format!("{on:?}")))
 }
 
@@ -368,7 +371,7 @@ fn what_a_call_gives_is_the_unit_the_zone_and_the_width_its_expressions_share() 
     let berlin = selecting_then(
         &engine,
         "polars.coalesce",
-        vec![moment_in("Europe/Berlin"), moment_in("Europe/Berlin")],
+        vec![datetime_in("Europe/Berlin"), datetime_in("Europe/Berlin")],
         truncating(),
     );
     let said = berlin.refusal().expect("the engine's reply is the refusal");
@@ -446,11 +449,11 @@ fn a_naive_supertype_and_a_datetime_in_utc_are_refused_as_the_ends_of_a_range() 
                         "start": chain(
                             call(
                                 "polars.min_horizontal",
-                                json!({ "exprs": many(vec![moment_without_a_zone(), moment_without_a_zone()]) }),
+                                json!({ "exprs": many(vec![naive_datetime(), naive_datetime()]) }),
                             ),
                             vec![],
                         ),
-                        "end": moment_in("UTC"),
+                        "end": datetime_in("UTC"),
                         "interval": { "duration": "1h" },
                     }),
                 ),
@@ -510,7 +513,7 @@ fn dtype_given(walk: &Walk) -> Option<Dtype> {
 fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
     // Python Polars 2.2.0: the least, the greatest, the first that is not null and a sum give the
     // coarser of two units as the supertype, whichever is written first.
-    let moment = |unit, zone: Option<&str>| Dtype::Datetime(unit, zone.map(str::to_owned));
+    let datetime = |unit, zone: Option<&str>| Dtype::Datetime(unit, zone.map(str::to_owned));
     for function in [
         "polars.min_horizontal",
         "polars.max_horizontal",
@@ -519,23 +522,23 @@ fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
         for (expressions, said) in [
             (
                 vec![field("t_us"), field("t_ms")],
-                moment(TimeUnit::Milliseconds, None),
+                datetime(TimeUnit::Milliseconds, None),
             ),
             (
                 vec![field("t_ms"), field("t_ns")],
-                moment(TimeUnit::Milliseconds, None),
+                datetime(TimeUnit::Milliseconds, None),
             ),
             (
                 vec![field("t_ns"), field("t_us")],
-                moment(TimeUnit::Microseconds, None),
+                datetime(TimeUnit::Microseconds, None),
             ),
             (
                 vec![field("z_us"), field("z_ms")],
-                moment(TimeUnit::Milliseconds, Some("UTC")),
+                datetime(TimeUnit::Milliseconds, Some("UTC")),
             ),
             (
                 vec![field("z_ms"), field("z_us")],
-                moment(TimeUnit::Milliseconds, Some("UTC")),
+                datetime(TimeUnit::Milliseconds, Some("UTC")),
             ),
             (
                 vec![field("u_ns"), field("u_us")],
@@ -558,7 +561,10 @@ fn what_a_call_gives_of_datetimes_and_durations_of_two_units_is_the_coarsest() {
     );
     // The supertype of one expression is in its own unit.
     let one = selecting("polars.min_horizontal", vec![field("t_ns")]);
-    assert_eq!(dtype_given(&one), Some(moment(TimeUnit::Nanoseconds, None)));
+    assert_eq!(
+        dtype_given(&one),
+        Some(datetime(TimeUnit::Nanoseconds, None))
+    );
 }
 
 #[test]

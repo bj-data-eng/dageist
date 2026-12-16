@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::polars::{
-    DateParts, DurationUse, MomentDtype, PolarsQuestions, RangeAmbiguity, RangeBound, RangeClosed,
-    RangeCount, RangeRequest, TemporalConstant, TemporalRange, TimeParts,
+    DateParts, DurationUse, PolarsQuestions, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
+    RangeRequest, TemporalConstant, TemporalDtype, TemporalRange, TimeParts,
 };
 use crate::{RequestContext, TimeZonePolicy};
 
@@ -60,7 +60,7 @@ pub enum WireQuery {
         /// The use of the duration.
         using: WireDurationUse,
         /// The receiver at the call site.
-        on: WireMomentDtype,
+        on: WireTemporalDtype,
     },
     /// Counts a range where its input determines the count.
     RangeCount(WireRangeRequest),
@@ -278,7 +278,7 @@ impl From<WireDurationUse> for DurationUse {
 /// The receiver a duration is checked against.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub enum WireMomentDtype {
+pub enum WireTemporalDtype {
     /// A `Date`.
     Date,
     /// A `Datetime` with its time unit and observed optional time zone spelling.
@@ -295,27 +295,27 @@ pub enum WireMomentDtype {
     Unknown,
 }
 
-impl From<&MomentDtype> for WireMomentDtype {
-    fn from(moment: &MomentDtype) -> Self {
-        match moment {
-            MomentDtype::Date => Self::Date,
-            MomentDtype::Datetime(unit, zone) => Self::Datetime {
+impl From<&TemporalDtype> for WireTemporalDtype {
+    fn from(temporal: &TemporalDtype) -> Self {
+        match temporal {
+            TemporalDtype::Date => Self::Date,
+            TemporalDtype::Datetime(unit, zone) => Self::Datetime {
                 unit: (*unit).into(),
                 zone: zone.clone(),
             },
-            MomentDtype::Counted => Self::Counted,
-            MomentDtype::Unknown => Self::Unknown,
+            TemporalDtype::Counted => Self::Counted,
+            TemporalDtype::Unknown => Self::Unknown,
         }
     }
 }
 
-impl From<WireMomentDtype> for MomentDtype {
-    fn from(moment: WireMomentDtype) -> Self {
-        match moment {
-            WireMomentDtype::Date => Self::Date,
-            WireMomentDtype::Datetime { unit, zone } => Self::Datetime(unit.into(), zone),
-            WireMomentDtype::Counted => Self::Counted,
-            WireMomentDtype::Unknown => Self::Unknown,
+impl From<WireTemporalDtype> for TemporalDtype {
+    fn from(temporal: WireTemporalDtype) -> Self {
+        match temporal {
+            WireTemporalDtype::Date => Self::Date,
+            WireTemporalDtype::Datetime { unit, zone } => Self::Datetime(unit.into(), zone),
+            WireTemporalDtype::Counted => Self::Counted,
+            WireTemporalDtype::Unknown => Self::Unknown,
         }
     }
 }

@@ -53,11 +53,11 @@ fn places() -> Choices<Place> {
 /// and an integer, a float and a string for the shifts that answer.
 pub(super) fn columns() -> Choices<Column> {
     World::get().classes("column").keep_unless(|label, column| {
-        let moment = matches!(
+        let temporal = matches!(
             column.dtype,
             DataType::Date | DataType::Datetime(..) | DataType::Duration(..) | DataType::Time
         );
-        (!moment && !matches!(label, "Int64" | "Float64" | "String")).then(|| {
+        (!temporal && !matches!(label, "Int64" | "Float64" | "String")).then(|| {
             "its shift is not the shift of a temporal column, and the three beside the temporal \
              columns hold the shifts that answer"
                 .to_owned()

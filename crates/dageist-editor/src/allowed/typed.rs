@@ -51,7 +51,7 @@ use std::fmt;
 use crate::document::{NotWritten, WrittenNumber, read_number};
 use dageist_catalog::{KindName, ValueType};
 use dageist_engine_contract::EngineError;
-use dageist_engine_contract::polars::{DurationUse, MomentDtype, QueryError, QuestionContext};
+use dageist_engine_contract::polars::{DurationUse, QueryError, QuestionContext, TemporalDtype};
 
 use super::literal::Literal;
 use dageist_catalog::allowed::Representative;
@@ -383,7 +383,7 @@ fn duration(
         questions.request,
         text,
         DurationUse::Offset,
-        &MomentDtype::Unknown,
+        &TemporalDtype::Unknown,
     ) {
         Ok(()) => Ok(Ok(Read::untyped(Literal::String(text.to_owned())))),
         Err(QueryError::Rejected(error)) => {

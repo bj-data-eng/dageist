@@ -7,8 +7,8 @@
 use std::sync::OnceLock;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
     ConnectedColumn, DocumentDtype, Dtype, EngineContext, Field, Frame, FrameSchemas, HandleOwner,
@@ -166,7 +166,7 @@ impl LocalPolarsQuestions for FixtureEngine {
         context: &RequestContext,
         text: &str,
         using: DurationUse,
-        on: &MomentDtype,
+        on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         self.questions.check_duration(context, text, using, on)
     }

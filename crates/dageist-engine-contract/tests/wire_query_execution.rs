@@ -3,12 +3,12 @@
 use std::sync::Mutex;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeBound, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, RangeBound, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::wire::{
-    ModelError, WireDocumentDtype, WireDtype, WireLiteralValue, WireMomentDtype, WirePatternError,
-    WireQuery, WireQueryAnswer, WireRangeError, WireRangeRequest, WireResult,
+    ModelError, WireDocumentDtype, WireDtype, WireLiteralValue, WirePatternError, WireQuery,
+    WireQueryAnswer, WireRangeError, WireRangeRequest, WireResult, WireTemporalDtype,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, ScalarValue, TimeUnit,
@@ -127,14 +127,14 @@ impl LocalPolarsQuestions for Questions<'_> {
         context: &RequestContext,
         text: &str,
         using: DurationUse,
-        on: &MomentDtype,
+        on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         self.record(context, "check duration");
         assert_eq!(text, "3h");
         assert_eq!(using, DurationUse::Cut);
         assert_eq!(
             on,
-            &MomentDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".into()))
+            &TemporalDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".into()))
         );
         Err(QueryError::Engine(EngineError::cancelled("engine request")))
     }
@@ -182,7 +182,7 @@ fn queries() -> [WireQuery; 8] {
         WireQuery::CheckDuration {
             duration: "3h".into(),
             using: DurationUse::Cut.into(),
-            on: WireMomentDtype::from(&MomentDtype::Datetime(
+            on: WireTemporalDtype::from(&TemporalDtype::Datetime(
                 TimeUnit::Milliseconds,
                 Some("UTC".into()),
             )),

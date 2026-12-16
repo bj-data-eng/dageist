@@ -102,7 +102,7 @@ impl Solid {
         };
         let is_float =
             |dtype: &Dtype| matches!(dtype, Dtype::Float16 | Dtype::Float32 | Dtype::Float64);
-        let is_moment = |dtype: &Dtype| {
+        let is_temporal = |dtype: &Dtype| {
             matches!(
                 dtype,
                 Dtype::Date | Dtype::Datetime(..) | Dtype::Time | Dtype::Duration(_)
@@ -117,7 +117,7 @@ impl Solid {
             return false;
         }
         match self {
-            Self::Integer => is_number(dtype) || is_moment(dtype),
+            Self::Integer => is_number(dtype) || is_temporal(dtype),
             Self::Float => is_float(dtype),
             // A string given for a `Duration` is a null to Python, which the engine refuses.
             Self::String => {
@@ -127,7 +127,7 @@ impl Solid {
                 )
             }
             Self::Boolean => {
-                is_number(dtype) || is_moment(dtype) || matches!(dtype, Dtype::Boolean)
+                is_number(dtype) || is_temporal(dtype) || matches!(dtype, Dtype::Boolean)
             }
         }
     }
@@ -181,7 +181,7 @@ fn typed_by_elements(elements: &[ListElement]) -> Result<Dtype, String> {
 /// The first element that Python's constructor refuses beside the others where the dtype is `Date`,
 /// `Datetime` or `Time`: it takes the elements as the strings it parses or as the integers it
 /// counts, never as both.
-fn mixed_moments(elements: &[ListElement], dtype: &Dtype) -> Option<Solid> {
+fn mixed_temporal_elements(elements: &[ListElement], dtype: &Dtype) -> Option<Solid> {
     if !matches!(dtype, Dtype::Date | Dtype::Datetime(..) | Dtype::Time) {
         return None;
     }
@@ -242,7 +242,7 @@ pub fn typed_list_dtype(
         Dtype::List(inner) => match solids(elements)
             .into_iter()
             .find(|kind| !kind.fits(inner))
-            .or_else(|| mixed_moments(elements, inner))
+            .or_else(|| mixed_temporal_elements(elements, inner))
         {
             None => Ok(given.clone()),
             Some(kind) => Err((Rule::TypedListElementsFitTheirDtype, unfit(inner, kind))),

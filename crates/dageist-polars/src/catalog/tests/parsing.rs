@@ -53,17 +53,17 @@ fn strptime_of_each_dtype_it_makes_is_the_method_that_dtype_names() {
         dates_of(&run(string_frame().lazy().select([by_method.alias("out")])))
     );
     // A `Datetime`, in the time unit and the time zone of the dtype.
-    let moment = DataType::Datetime(
+    let datetime = DataType::Datetime(
         TimeUnit::Milliseconds,
         TimeZone::opt_try_new(Some("UTC")).unwrap(),
     );
     let by_dtype = method(
         "Expr.str.strptime",
         col("s"),
-        &format().with("dtype", dtype(moment.clone())),
+        &format().with("dtype", dtype(datetime.clone())),
     )
     .unwrap();
-    assert_eq!(dtype_of(&by_dtype), moment);
+    assert_eq!(dtype_of(&by_dtype), datetime);
     let by_method = method(
         "Expr.str.to_datetime",
         col("s"),
@@ -72,7 +72,7 @@ fn strptime_of_each_dtype_it_makes_is_the_method_that_dtype_names() {
             .with("time_zone", Argument::TimeZone(Some("UTC".to_owned()))),
     )
     .unwrap();
-    assert_eq!(dtype_of(&by_method), moment);
+    assert_eq!(dtype_of(&by_method), datetime);
     // A `Time`.
     let by_dtype = method(
         "Expr.str.strptime",

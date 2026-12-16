@@ -3027,13 +3027,13 @@ fn the_dtype_of_a_kind_after_a_call(
 
 fn known_units_after_a_call() -> Vec<Known<Kind>> {
     let mut known = known();
-    let moment = |dtype: &DataType| matches!(dtype, DataType::Datetime(..));
+    let datetime = |dtype: &DataType| matches!(dtype, DataType::Datetime(..));
     let length = |dtype: &DataType| matches!(dtype, DataType::Duration(_));
     let decimal = |dtype: &DataType| matches!(dtype, DataType::Decimal(..));
     let list = |dtype: &DataType| matches!(dtype, DataType::List(_));
     let array = |dtype: &DataType| matches!(dtype, DataType::Array(..));
     known.push(the_dtype_of_a_kind_after_a_call(
-        labels_of_columns_of_another_dtype(moment),
+        labels_of_columns_of_another_dtype(datetime),
         "moments",
         "the walk gives a Datetime after `alias` or `first` as the example of the class, \
          `Datetime(us)` naive or time-zone-aware, where the column is of the time unit \

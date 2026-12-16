@@ -4,7 +4,7 @@
 use super::by_place::{Picked, is_by_place, picked};
 use super::literals::is_a_number_of_a_dtype;
 use super::structs::struct_inputs;
-use super::time::{PARTS_OF_A_LENGTH, PARTS_OF_A_MOMENT, all_parts_fold};
+use super::time::{DATETIME_PARTS, PARTS_OF_A_LENGTH, all_parts_fold};
 use super::{Standing, WalkRefusal, Walker};
 use crate::allowed::{Ending, Fields};
 use dageist_catalog::allowed::{
@@ -537,7 +537,7 @@ pub(super) fn start_name(
         // or leaves it as a call where it cannot, which depends on the values.
         "polars.datetime" => {
             let zoned = matches!(start.argument("time_zone"), Some(Value::TimeZone(Some(_))));
-            first_part_name(start, "year", &PARTS_OF_A_MOMENT, !zoned, reading)?
+            first_part_name(start, "year", &DATETIME_PARTS, !zoned, reading)?
         }
         "polars.duration" => first_part_name(start, "weeks", &PARTS_OF_A_LENGTH, true, reading)?,
         // A range is named as the first of the expressions it is given, which Python makes of

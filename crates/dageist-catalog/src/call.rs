@@ -8,7 +8,7 @@ use dageist_engine_contract::{
 
 use crate::allowed::StringListLiteral;
 use crate::arguments::validate_argument_sequence;
-use crate::moment::{Part, Parts};
+use crate::datetime::{Part, Parts};
 use crate::parsing::Reading;
 use crate::{
     ArgumentError, ArgumentValue, ArgumentView, DefaultValue, Entry, EntryKind, Kind, Parameter,
@@ -353,7 +353,7 @@ pub fn unread_rounds(call: &Call, entry: &Entry) -> bool {
 /// The components of a `Datetime` that `polars.datetime` is given, each a numeric literal or what
 /// the data decide. A component that is not given is 0, which the call does not take of a year, a
 /// month or a day, so a missing one is left to the call's own refusal.
-pub fn moment_parts(call: &Call, entry: &Entry) -> Option<Parts> {
+pub fn datetime_parts(call: &Call, entry: &Entry) -> Option<Parts> {
     if entry.id().as_str() != "polars.datetime" {
         return None;
     }
@@ -872,7 +872,7 @@ pub fn read_as(call: &Call, entry: &Entry) -> Option<Dtype> {
                 Some(Value::TimeZone(Some(zone))) => Some(zone.as_str()),
                 _ => None,
             };
-            Reading::moment(unit, zone)
+            Reading::datetime(unit, zone)
         }
         "Expr.str.strptime" => match call.argument("dtype")? {
             Value::Dtype(dtype) => Reading::of_dtype(dtype.as_dtype()).ok()?,

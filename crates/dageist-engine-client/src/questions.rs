@@ -1,6 +1,6 @@
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::wire::{
     ModelError, WireDocumentDtype, WireDtype, WireLiteralValue, WireOperation, WireQuery,
@@ -229,7 +229,7 @@ macro_rules! use_polars_questions {
                 context: &RequestContext,
                 text: &str,
                 using: DurationUse,
-                on: &MomentDtype,
+                on: &TemporalDtype,
             ) -> Result<(), QueryError<DurationError>> {
                 match self.question(context, || {
                     Ok(WireQuery::CheckDuration {

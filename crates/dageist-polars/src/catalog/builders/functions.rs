@@ -7,7 +7,7 @@ use super::reading::{integer, optional_dtype, refused, required_columns};
 use crate::polars_types::python_dtype_name;
 use dageist_catalog::KindName;
 use dageist_catalog::choices::{AMBIGUOUS, CLOSED, EPOCH_UNIT, TIME_UNIT};
-use dageist_catalog::moment::{Part as MomentPart, Parts as MomentParts, nanosecond_refusal};
+use dageist_catalog::datetime::{Part as DatetimePart, Parts as DatetimeParts, nanosecond_refusal};
 use polars::chunked_array::temporal::string::StringMethods;
 use polars::lazy::dsl::{date_range, time_range};
 use polars::prelude::{
@@ -267,35 +267,35 @@ pub(super) fn polars_datetime(arguments: &Arguments) -> Result<Expr, BuildError>
     // panics on it, in every build, at execution: it is refused here, and so is a component that
     // is not a literal.
     if parts.time_unit == TimeUnit::Nanoseconds
-        && let Some(refusal) = nanosecond_refusal(&moment_parts(&parts))
+        && let Some(refusal) = nanosecond_refusal(&datetime_parts(&parts))
     {
-        return Err(BuildError::NanosecondMoment(refusal));
+        return Err(BuildError::NanosecondDatetime(refusal));
     }
     Ok(datetime(parts))
 }
 
 /// The components of a `Datetime`, as they are written: a numeric literal, or an expression.
-fn moment_parts(args: &DatetimeArgs) -> MomentParts {
-    MomentParts {
-        year: moment_part(&args.year),
-        month: moment_part(&args.month),
-        day: moment_part(&args.day),
-        hour: moment_part(&args.hour),
-        minute: moment_part(&args.minute),
-        second: moment_part(&args.second),
-        microsecond: moment_part(&args.microsecond),
+fn datetime_parts(args: &DatetimeArgs) -> DatetimeParts {
+    DatetimeParts {
+        year: datetime_part(&args.year),
+        month: datetime_part(&args.month),
+        day: datetime_part(&args.day),
+        hour: datetime_part(&args.hour),
+        minute: datetime_part(&args.minute),
+        second: datetime_part(&args.second),
+        microsecond: datetime_part(&args.microsecond),
     }
 }
 
 /// A component of a `Datetime`: an integer or a float literal, or an expression whose values the
 /// rows decide.
-fn moment_part(expression: &Expr) -> MomentPart {
+fn datetime_part(expression: &Expr) -> DatetimePart {
     let Expr::Literal(value) = expression else {
-        return MomentPart::Rows;
+        return DatetimePart::Rows;
     };
     match value.to_any_value() {
-        Some(AnyValue::Float32(number)) => MomentPart::Float(f64::from(number)),
-        Some(AnyValue::Float64(number)) => MomentPart::Float(number),
+        Some(AnyValue::Float32(number)) => DatetimePart::Float(f64::from(number)),
+        Some(AnyValue::Float64(number)) => DatetimePart::Float(number),
         Some(
             number @ (AnyValue::Int8(_)
             | AnyValue::Int16(_)
@@ -307,8 +307,8 @@ fn moment_part(expression: &Expr) -> MomentPart {
             | AnyValue::UInt64(_)),
         ) => number
             .extract::<i64>()
-            .map_or(MomentPart::Float(f64::INFINITY), MomentPart::Integer),
-        _ => MomentPart::Rows,
+            .map_or(DatetimePart::Float(f64::INFINITY), DatetimePart::Integer),
+        _ => DatetimePart::Rows,
     }
 }
 
@@ -522,7 +522,7 @@ fn list_elements(
                 .strict_cast(element)
         }
         DataType::Date | DataType::Datetime(..) | DataType::Time | DataType::Duration(_) => {
-            moment_elements(name, values, element, kinds)
+            temporal_elements(name, values, element, kinds)
         }
         DataType::Boolean | DataType::String => {
             Series::from_any_values_and_dtype(name, values, element, true)
@@ -556,7 +556,7 @@ fn as_float(value: &AnyValue<'static>) -> AnyValue<'static> {
 /// The elements of a list read as `Date`, `Datetime`, `Time` or `Duration` values: a string is the
 /// one it names, and an integer or a Boolean is the number of days, of the time unit or of
 /// nanoseconds it counts, which Polars casts an integer to.
-fn moment_elements(
+fn temporal_elements(
     name: PlSmallStr,
     values: &[AnyValue<'static>],
     element: &DataType,

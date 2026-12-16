@@ -22,7 +22,7 @@ struct Point {
 }
 
 fn working(unit: TimeUnit) -> DataFrame {
-    let moments = Series::new("v".into(), [Some(1_000_000_000_i64), Some(2_000_000_000)])
+    let datetimes = Series::new("v".into(), [Some(1_000_000_000_i64), Some(2_000_000_000)])
         .cast(&DataType::Datetime(unit, None))
         .expect("moments");
     DataFrame::new(
@@ -30,7 +30,7 @@ fn working(unit: TimeUnit) -> DataFrame {
         vec![
             Series::new("k".into(), ["a", "a"]).into(),
             Series::new("g".into(), ["x", "y"]).into(),
-            moments.into(),
+            datetimes.into(),
         ],
     )
     .expect("a table of two rows")

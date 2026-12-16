@@ -72,7 +72,7 @@ fn date_parts(year: i64, month: i64, day: i64) -> DateParts {
     }
 }
 
-fn moment_of(year: i64, month: i64, day: i64, hour: i64) -> Value {
+fn datetime_of(year: i64, month: i64, day: i64, hour: i64) -> Value {
     start(
         "polars.datetime",
         json!({
@@ -88,7 +88,7 @@ fn hours(hour: i64) -> TimeParts {
     }
 }
 
-fn moment_in(year: i64, month: i64, day: i64, hour: i64) -> Box<TemporalConstant> {
+fn datetime_in(year: i64, month: i64, day: i64, hour: i64) -> Box<TemporalConstant> {
     Box::new(TemporalConstant::Datetime {
         date: date_parts(year, month, day),
         time: hours(hour),
@@ -251,8 +251,8 @@ fn a_datetime_range_asks_its_datetimes_and_its_tick_unit_as_authored() {
     let range = start(
         "polars.datetime_range",
         json!({
-            "start": moment_of(2024, 3, 1, 9),
-            "end": moment_of(2024, 3, 1, 17),
+            "start": datetime_of(2024, 3, 1, 9),
+            "end": datetime_of(2024, 3, 1, 17),
             "interval": { "duration": "1h" },
             "closed": { "choice": "none" },
             "time_unit": { "choice": "ms" },
@@ -262,8 +262,8 @@ fn a_datetime_range_asks_its_datetimes_and_its_tick_unit_as_authored() {
         asked(range),
         [RangeRequest::Datetime {
             range: TemporalRange {
-                start: RangeBound::Constant(moment_in(2024, 3, 1, 9)),
-                end: RangeBound::Constant(moment_in(2024, 3, 1, 17)),
+                start: RangeBound::Constant(datetime_in(2024, 3, 1, 9)),
+                end: RangeBound::Constant(datetime_in(2024, 3, 1, 17)),
                 interval: Some("1h".to_owned()),
                 closed: Some(RangeClosed::None),
                 eager: false,
@@ -300,7 +300,7 @@ fn a_call_that_is_not_a_range_asks_no_range_question() {
 }
 
 /// A `Datetime` on 2024-03-01 that also says `parts`, such as its tick unit, zone or ambiguity.
-fn moment_made_of(parts: Value) -> Value {
+fn datetime_made_of(parts: Value) -> Value {
     let mut arguments = json!({ "year": integer_literal(2024), "month": integer_literal(3), "day": integer_literal(1) });
     for (name, value) in parts.as_object().expect("a map of arguments") {
         arguments[name] = value.clone();
@@ -309,7 +309,7 @@ fn moment_made_of(parts: Value) -> Value {
 }
 
 /// The `Datetime` of 2024-03-01 as the request holds it, with what the author said of it.
-fn plain_moment(
+fn plain_datetime(
     time_unit: Option<TimeUnit>,
     time_zone: Option<&str>,
     ambiguous: Option<RangeAmbiguity>,
@@ -338,16 +338,16 @@ fn a_datetime_asks_its_tick_unit_zone_and_ambiguity_as_authored() {
         ("us", TimeUnit::Microseconds),
         ("ms", TimeUnit::Milliseconds),
     ] {
-        let moment = moment_made_of(json!({ "time_unit": { "choice": word } }));
+        let datetime = datetime_made_of(json!({ "time_unit": { "choice": word } }));
         let range = start(
             "polars.datetime_range",
-            json!({ "start": moment, "end": moment_of(2024, 3, 2, 0) }),
+            json!({ "start": datetime, "end": datetime_of(2024, 3, 2, 0) }),
         );
         let requests = asked(range);
         assert_eq!(requests.len(), 1, "{word}");
         assert_eq!(
             start_bound_of(&requests[0]),
-            &RangeBound::Constant(plain_moment(Some(unit), None, None)),
+            &RangeBound::Constant(plain_datetime(Some(unit), None, None)),
             "{word}"
         );
     }
@@ -357,19 +357,19 @@ fn a_datetime_asks_its_tick_unit_zone_and_ambiguity_as_authored() {
         ("latest", RangeAmbiguity::Latest),
         ("null", RangeAmbiguity::Null),
     ] {
-        let moment = moment_made_of(json!({
+        let datetime = datetime_made_of(json!({
             "time_zone": { "time_zone": "UTC" },
             "ambiguous": { "choice": word },
         }));
         let range = start(
             "polars.datetime_range",
-            json!({ "start": moment, "end": moment_of(2024, 3, 2, 0) }),
+            json!({ "start": datetime, "end": datetime_of(2024, 3, 2, 0) }),
         );
         let requests = asked(range);
         assert_eq!(requests.len(), 1, "{word}");
         assert_eq!(
             start_bound_of(&requests[0]),
-            &RangeBound::Constant(plain_moment(None, Some("UTC"), Some(ambiguity))),
+            &RangeBound::Constant(plain_datetime(None, Some("UTC"), Some(ambiguity))),
             "{word}"
         );
     }
@@ -377,7 +377,7 @@ fn a_datetime_asks_its_tick_unit_zone_and_ambiguity_as_authored() {
 
 #[test]
 fn a_datetime_range_asks_the_zone_it_names_and_none_when_it_names_none() {
-    let bounds = json!({ "start": moment_of(2024, 3, 1, 9), "end": moment_of(2024, 3, 1, 17) });
+    let bounds = json!({ "start": datetime_of(2024, 3, 1, 9), "end": datetime_of(2024, 3, 1, 17) });
     let mut named = bounds.clone();
     named["time_zone"] = json!({ "time_zone": "Asia/Tokyo" });
     let zone_of =

@@ -252,9 +252,9 @@ pub(super) fn keeps_a_null(link: &Call) -> bool {
     )
 }
 
-/// Whether an expression begins with a function that makes a `Datetime` of parts, one of which is a
-/// null literal: the `Datetime` is a null.
-pub(super) fn starts_from_a_moment_with_a_null_part(expression: &Expression) -> bool {
+/// Whether an expression begins with a function that makes a `Date`, a `Datetime` or a `Time` of
+/// parts, one of which is a null literal: the value is a null.
+pub(super) fn root_is_a_temporal_with_a_null_part(expression: &Expression) -> bool {
     matches!(
         expression.start(),
         Start::Call(start)

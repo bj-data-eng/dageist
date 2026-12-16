@@ -7,7 +7,7 @@ mod literal;
 mod pattern;
 mod range;
 
-pub use duration::{DurationError, DurationUse, MomentDtype};
+pub use duration::{DurationError, DurationUse, TemporalDtype};
 pub use environment::{
     DIAGNOSTIC_VARIABLES, MEMORY_STOP_MEGABYTES_VARIABLE, MEMORY_STOP_SHARE_VARIABLE,
     SPILL_BUDGET_MEGABYTES_VARIABLE, SPILL_BUDGET_SHARE_VARIABLE, SPILL_DIR_VARIABLE,

@@ -464,14 +464,14 @@ fn the_value_of_a_run_is_of_the_dtype_in_full_only_where_the_expression_knows_it
     use dageist_engine_contract::TimeUnit;
     // A `Datetime`'s time unit is told by the expression, or its dtype is not claimed, as the time
     // unit may be any.
-    let moment = after(Representative::Datetime);
+    let datetime = after(Representative::Datetime);
     assert_eq!(
-        rle_fields(&moment, &Chosen::default()),
+        rle_fields(&datetime, &Chosen::default()),
         pairs(&[("len", "UInt32"), ("value", "?")])
     );
     assert_eq!(
         rle_fields(
-            &moment,
+            &datetime,
             &Chosen::default().following(Some(TimeUnit::Nanoseconds))
         ),
         pairs(&[("len", "UInt32"), ("value", "Datetime(ns)")])

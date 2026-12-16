@@ -69,7 +69,7 @@ pub(crate) fn refused_for_every_number(
     number: Loose,
     questions: QuestionContext<'_>,
 ) -> Result<Option<Refusal>, EngineError> {
-    if !follows_a_moment(place) {
+    if !follows_a_temporal_dtype(place) {
         return Ok(None);
     }
     refused_for_every_dtype(number, |class| {
@@ -93,7 +93,7 @@ pub(crate) fn refused_for_every_receiver_number(
     number: Loose,
     questions: QuestionContext<'_>,
 ) -> Result<Option<Refusal>, EngineError> {
-    if !is_a_moment(argument.1) {
+    if !is_temporal(argument.1) {
         return Ok(None);
     }
     refused_for_every_dtype(number, |class| {
@@ -150,7 +150,7 @@ fn refused_for_every_dtype(
 }
 
 /// Whether the dtype is a `Date`, a `Datetime`, a `Duration` or a `Time`.
-pub(super) const fn is_a_moment(dtype: Representative) -> bool {
+pub(super) const fn is_temporal(dtype: Representative) -> bool {
     matches!(
         dtype,
         Representative::Date
@@ -164,8 +164,8 @@ pub(super) const fn is_a_moment(dtype: Representative) -> bool {
 /// Whether the call follows a `Date`, a `Datetime`, a `Duration` or a `Time`, which a numeric
 /// literal without an explicit dtype has no dtype beside, where it has one beside every other
 /// number.
-fn follows_a_moment(place: &OfferPlace) -> bool {
-    matches!(place.after(), After::Value { dtype, .. } if is_a_moment(dtype))
+fn follows_a_temporal_dtype(place: &OfferPlace) -> bool {
+    matches!(place.after(), After::Value { dtype, .. } if is_temporal(dtype))
 }
 
 /// Why Polars refuses the value `fill_null` fills with, where it is a numeric literal without an
@@ -181,7 +181,7 @@ pub(crate) fn refused_as_ambiguous(
     let After::Value { dtype, .. } = place.after() else {
         return None;
     };
-    (entry.id().as_str() == "Expr.fill_null" && follows_a_moment(place)).then(|| {
+    (entry.id().as_str() == "Expr.fill_null" && follows_a_temporal_dtype(place)).then(|| {
         Refusal::backend(
             Stage::Schema,
             format!(

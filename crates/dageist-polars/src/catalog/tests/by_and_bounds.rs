@@ -596,7 +596,10 @@ fn lower_bound_and_upper_bound_give_the_least_and_the_greatest_value_a_dtype_hol
         bound("Expr.upper_bound", DataType::Date),
         (DataType::Int32, Some(f64::from(i32::MAX)))
     );
-    let moment = DataType::Datetime(TimeUnit::Microseconds, None);
-    assert_eq!(bound("Expr.lower_bound", moment.clone()).0, DataType::Int64);
-    assert_eq!(bound("Expr.upper_bound", moment).0, DataType::Int64);
+    let datetime = DataType::Datetime(TimeUnit::Microseconds, None);
+    assert_eq!(
+        bound("Expr.lower_bound", datetime.clone()).0,
+        DataType::Int64
+    );
+    assert_eq!(bound("Expr.upper_bound", datetime).0, DataType::Int64);
 }

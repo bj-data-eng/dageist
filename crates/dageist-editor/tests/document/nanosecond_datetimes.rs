@@ -49,7 +49,7 @@ fn the_rule_of(walk: &Walk) -> String {
     }
 }
 
-fn moment_in_nanoseconds(year: Value) -> Value {
+fn datetime_in_nanoseconds(year: Value) -> Value {
     chain(
         call(
             "polars.datetime",
@@ -68,11 +68,14 @@ fn moment_in_nanoseconds(year: Value) -> Value {
 fn a_datetime_in_nanoseconds_of_a_year_they_do_not_hold_or_a_column_is_refused_by_the_rule() {
     // 2300 is past 2262, the last year nanoseconds hold, and a column may hold any year.
     for (probe, year) in [("2300", integer_literal(2300)), ("a column", field("a"))] {
-        let walk = walked(moment_in_nanoseconds(year), nothing_asked);
+        let walk = walked(datetime_in_nanoseconds(year), nothing_asked);
         assert_eq!(the_rule_of(&walk), RULE, "{probe}");
     }
     // A year they hold is made.
-    let walk = walked(moment_in_nanoseconds(integer_literal(2026)), nothing_asked);
+    let walk = walked(
+        datetime_in_nanoseconds(integer_literal(2026)),
+        nothing_asked,
+    );
     assert_eq!(walk.refusal(), None);
 }
 
@@ -80,8 +83,8 @@ fn interval(text: &str) -> Value {
     json!({ "duration": text })
 }
 
-fn range_of_moments(unit: &str) -> Value {
-    let moment = |day: i64| {
+fn datetime_range(unit: &str) -> Value {
+    let datetime = |day: i64| {
         chain(
             call(
                 "polars.datetime",
@@ -94,8 +97,8 @@ fn range_of_moments(unit: &str) -> Value {
         call(
             "polars.datetime_range",
             json!({
-                "start": moment(1),
-                "end": moment(3),
+                "start": datetime(1),
+                "end": datetime(3),
                 "interval": interval("1d"),
                 "time_unit": { "choice": unit },
             }),
@@ -106,8 +109,8 @@ fn range_of_moments(unit: &str) -> Value {
 
 #[test]
 fn a_range_the_engine_says_has_a_datetime_nanoseconds_do_not_hold_is_refused_by_the_rule() {
-    let walk = walked(range_of_moments("ns"), |_| {
-        Err(RangeError::NanosecondMoment(
+    let walk = walked(datetime_range("ns"), |_| {
+        Err(RangeError::NanosecondDatetime(
             "2300-01-01 is out of bounds for time unit `ns`".to_owned(),
         ))
     });
@@ -121,9 +124,9 @@ fn a_range_the_engine_says_has_a_datetime_nanoseconds_do_not_hold_is_refused_by_
     assert!(reason.contains("2300-01-01"), "{reason}");
     // The same range the engine counts is made, and one it refuses for other words is refused by
     // the rule of ranges, which is another rule.
-    let walk = walked(range_of_moments("ns"), |_| Ok(RangeCount::Exact(3)));
+    let walk = walked(datetime_range("ns"), |_| Ok(RangeCount::Exact(3)));
     assert_eq!(walk.refusal(), None);
-    let walk = walked(range_of_moments("ns"), |_| {
+    let walk = walked(datetime_range("ns"), |_| {
         Err(RangeError::Polars("a range of no step".to_owned()))
     });
     assert_eq!(the_rule_of(&walk), "range-is-valid");

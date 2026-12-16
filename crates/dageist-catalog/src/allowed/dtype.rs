@@ -475,7 +475,7 @@ impl ResultDtype {
 
     /// Whether the dtype is a `Datetime`, with a time zone or not.
     #[must_use]
-    pub const fn is_a_moment(&self) -> bool {
+    pub const fn is_datetime(&self) -> bool {
         matches!(self.dtype(), Some(Dtype::Datetime(..)))
     }
 
@@ -540,15 +540,15 @@ mod tests {
 
     #[test]
     fn a_result_has_the_class_of_its_dtype_and_none_where_no_class_stands_for_it() {
-        let moment = |unit, zone: Option<&str>| {
+        let datetime = |unit, zone: Option<&str>| {
             ResultDtype::of_dtype(Dtype::Datetime(unit, zone.map(str::to_owned)))
         };
         assert_eq!(
-            moment(TimeUnit::Nanoseconds, None).class(),
+            datetime(TimeUnit::Nanoseconds, None).class(),
             Some(Representative::Datetime)
         );
         assert_eq!(
-            moment(TimeUnit::Milliseconds, Some("Europe/Berlin")).class(),
+            datetime(TimeUnit::Milliseconds, Some("Europe/Berlin")).class(),
             Some(Representative::DatetimeZoned)
         );
         let nested = Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Float64))));
@@ -629,10 +629,10 @@ mod tests {
 
     #[test]
     fn a_datetime_of_any_time_unit_and_time_zone_is_one_and_no_other_class_is() {
-        assert!(ResultDtype::of_class(Representative::Datetime).is_a_moment());
-        assert!(ResultDtype::of_class(Representative::DatetimeZoned).is_a_moment());
-        assert!(!ResultDtype::of_class(Representative::Duration).is_a_moment());
-        assert!(!ResultDtype::of_class(Representative::List(Inner::Datetime)).is_a_moment());
-        assert!(!ResultDtype::struct_of_unknown_fields().is_a_moment());
+        assert!(ResultDtype::of_class(Representative::Datetime).is_datetime());
+        assert!(ResultDtype::of_class(Representative::DatetimeZoned).is_datetime());
+        assert!(!ResultDtype::of_class(Representative::Duration).is_datetime());
+        assert!(!ResultDtype::of_class(Representative::List(Inner::Datetime)).is_datetime());
+        assert!(!ResultDtype::struct_of_unknown_fields().is_datetime());
     }
 }

@@ -50,8 +50,8 @@ fn cast(part: Part, least: i64, most: i64) -> Option<Option<i64>> {
         Part::Float(number) => {
             let held = number.is_finite() && number.abs() < 9.0e18;
             #[allow(clippy::cast_possible_truncation)]
-            let whole = held.then(|| number.trunc() as i64);
-            Some(whole.filter(|whole| (least..=most).contains(whole)))
+            let integer = held.then(|| number.trunc() as i64);
+            Some(integer.filter(|integer| (least..=most).contains(integer)))
         }
     }
 }

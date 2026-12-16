@@ -21,8 +21,8 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerLaunch};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ControlBody, Epoch, FRAME_HEADER_LEN, FrameHeader, FrameKind,
@@ -497,7 +497,7 @@ impl LocalPolarsQuestions for AfterAnIdleEnd {
         fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
         fn check_json_path(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;
         fn pattern_groups(request: &RequestContext, text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
-        fn check_duration(request: &RequestContext, text: &str, using: DurationUse, on: &MomentDtype)
+        fn check_duration(request: &RequestContext, text: &str, using: DurationUse, on: &TemporalDtype)
             -> Result<(), QueryError<DurationError>>;
         fn range_count(request: &RequestContext, range: &RangeRequest)
             -> Result<RangeCount, QueryError<RangeError>>;

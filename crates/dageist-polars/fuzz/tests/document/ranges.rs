@@ -122,7 +122,7 @@ fn polars_int_range(start: Expr, end: Expr) -> Expr {
     native::int_range(start, end, 1, DataType::Int64)
 }
 
-fn polars_moment(month: i32, day: i32) -> Expr {
+fn polars_datetime(month: i32, day: i32) -> Expr {
     native::datetime(DatetimeArgs::new(
         native::lit(2024),
         native::lit(month),
@@ -225,7 +225,7 @@ fn date(text: &str) -> Value {
     made_of("polars.date", text, &["year", "month", "day"])
 }
 
-fn moment(text: &str) -> Value {
+fn datetime(text: &str) -> Value {
     made_of(
         "polars.datetime",
         text,
@@ -386,7 +386,7 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
         (
             "datetime_range of a column's end",
             datetime_range(vec![
-                ("start", moment("2024-01-01 00:00:00")),
+                ("start", datetime("2024-01-01 00:00:00")),
                 ("end", field_then("dt", vec![call("Expr.max", json!({}))])),
             ]),
         ),
@@ -440,14 +440,14 @@ fn a_range_whose_arguments_are_not_literals_has_a_count_that_is_not_known() {
         polars_int_range(col("a").first(), native::lit(9)),
         native::date_range(
             Some(col("d").first()),
-            Some(polars_moment(1, 10).cast(DataType::Date)),
+            Some(polars_datetime(1, 10).cast(DataType::Date)),
             Some(Duration::parse("1d")),
             None,
             ClosedWindow::Both,
         )
         .expect("a native date range"),
         native::datetime_range(
-            Some(polars_moment(1, 1)),
+            Some(polars_datetime(1, 1)),
             Some(col("dt").max()),
             Some(Duration::parse("1d")),
             None,
@@ -732,8 +732,8 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
             "datetime_range of nothing",
             datetime_range(with(
                 vec![
-                    ("start", moment("2024-01-02 00:00:00")),
-                    ("end", moment("2024-01-01 00:00:00")),
+                    ("start", datetime("2024-01-02 00:00:00")),
+                    ("end", datetime("2024-01-01 00:00:00")),
                 ],
                 "0h",
             )),
@@ -751,8 +751,8 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
     ];
     let polars_date = |day, month, interval| {
         native::date_range(
-            Some(polars_moment(month, day).cast(DataType::Date)),
-            Some(polars_moment(1, 1).cast(DataType::Date)),
+            Some(polars_datetime(month, day).cast(DataType::Date)),
+            Some(polars_datetime(1, 1).cast(DataType::Date)),
             Some(Duration::parse(interval)),
             None,
             ClosedWindow::Both,
@@ -763,8 +763,8 @@ fn a_zero_interval_is_refused_where_polars_gives_no_values_for_the_end_before_th
         polars_date(1, 2, "0d"),
         polars_date(1, 2, "-1d"),
         native::datetime_range(
-            Some(polars_moment(1, 2)),
-            Some(polars_moment(1, 1)),
+            Some(polars_datetime(1, 2)),
+            Some(polars_datetime(1, 1)),
             Some(Duration::parse("0h")),
             None,
             ClosedWindow::Both,

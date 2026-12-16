@@ -1606,15 +1606,15 @@ fn known_by_design() -> Vec<Known<Kind>> {
             "tables of Polars at Rows: casting from ",
         ]),
     ];
-    let moment = "Polars' streaming engine, which is the one it picks, panics where a shift keeps \
+    let temporal = "Polars' streaming engine, which is the one it picks, panics where a shift keeps \
          some of the rows of a date, a datetime, a duration or a time and fills the others with a \
          numeric literal without an explicit dtype, and gives a column where it keeps no row or \
          fills all, which the count and the rows decide and the walk does not read: it refuses \
          every such shift, stricter by design where the count keeps no row, or all of them";
-    let moments = Pattern::new().contains_one_of("column", ["Date", "Duration(", "Time"]);
+    let temporals = Pattern::new().contains_one_of("column", ["Date", "Duration(", "Time"]);
     known.push(streaming_line(
-        &moments,
-        moment,
+        &temporals,
+        temporal,
         "moment-is-not-shifted-in-an-open-number",
     ));
     // The step stands for every column of the world at once, in the grid of the whole table.
@@ -1622,7 +1622,7 @@ fn known_by_design() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("step", "shift filled"),
-            moment,
+            temporal,
         )
         .saying("moment-is-not-shifted-in-an-open-number"),
     );

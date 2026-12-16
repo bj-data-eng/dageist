@@ -759,14 +759,14 @@ fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars
     // follow, which Polars resolves as a list of `Datetime`, as the claim is open there and only
     // there.
     let name = World::get().column("List(Datetime(us))").name.clone();
-    let moments = case(
+    let datetimes = case(
         "List(Datetime(us))",
         vec![call(
             "Expr.list.concat",
             json!({ "other": many(vec![column_then(&name, Vec::new())]) }),
         )],
     );
-    assert_eq!(exact_end_dtype_difference(&moments), None);
+    assert_eq!(exact_end_dtype_difference(&datetimes), None);
 }
 
 #[test]

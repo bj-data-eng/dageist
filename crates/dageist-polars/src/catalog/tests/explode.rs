@@ -266,18 +266,18 @@ fn list_explode_gives_the_dtype_of_the_elements_one_level_down(id: &str) {
 /// The unit and the zone of the elements are kept: Python Polars 2.2.0 plans
 /// `Datetime(time_unit='ms', time_zone='UTC')` of a list of them.
 fn list_explode_keeps_the_unit_and_the_zone_of_the_elements(id: &str) {
-    let moments = DataType::Datetime(TimeUnit::Milliseconds, Some(TimeZone::UTC));
+    let datetimes = DataType::Datetime(TimeUnit::Milliseconds, Some(TimeZone::UTC));
     let lists = ListChunked::from_iter([Some(Series::new("".into(), [1_i64, 2])), None])
         .into_series()
         .with_name("a".into())
-        .cast(&DataType::List(Box::new(moments.clone())))
+        .cast(&DataType::List(Box::new(datetimes.clone())))
         .unwrap();
     let frame = DataFrame::new(2, vec![lists.into()]).unwrap();
     let exploded = selected(
         &frame,
         method(id, col("a"), &none()).expect("the method builds"),
     );
-    assert_eq!(exploded.dtype(), &moments);
+    assert_eq!(exploded.dtype(), &datetimes);
     assert_eq!(exploded.len(), 3);
 }
 

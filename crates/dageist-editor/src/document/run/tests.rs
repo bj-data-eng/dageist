@@ -2,8 +2,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, Field, InputFacts, InputLiteral, LiteralValue, RefusalSource,
@@ -194,14 +194,14 @@ impl LocalPolarsQuestions for DurationProbe<'_> {
         request: &RequestContext,
         text: &str,
         using: DurationUse,
-        on: &MomentDtype,
+        on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         assert!(std::ptr::eq(request, self.request));
         assert_eq!(text, "2d12h");
         assert_eq!(using, DurationUse::Cut);
         assert_eq!(
             on,
-            &MomentDtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned()))
+            &TemporalDtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned()))
         );
         self.checks.fetch_add(1, Ordering::Relaxed);
         if self.refuses {

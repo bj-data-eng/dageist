@@ -73,7 +73,7 @@ impl Met {
             values.all(|value| value == Some(first)).then_some(first)
         }
         let (wrapped, basis) = Self::wrapping(function, class);
-        let moment = matches!(
+        let temporal = matches!(
             basis,
             Representative::Datetime | Representative::DatetimeZoned | Representative::Duration
         );
@@ -88,7 +88,7 @@ impl Met {
         let of_the_class = || Self::of_the_class(basis, arguments);
         Some(Self {
             class,
-            unit: (moment && followed)
+            unit: (temporal && followed)
                 .then(|| coarsest(of_the_class().map(|operand| operand.unit)))
                 .flatten(),
             zone: match basis {
@@ -357,7 +357,7 @@ pub(super) fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> 
 }
 
 /// The parts a `Datetime` is made of, which `polars.datetime` folds into a literal where all are.
-pub(super) const PARTS_OF_A_MOMENT: [&str; 7] = [
+pub(super) const DATETIME_PARTS: [&str; 7] = [
     "year",
     "month",
     "day",
@@ -413,7 +413,7 @@ pub(super) fn is_folded_into_a_literal(
 ) -> Result<bool, EngineError> {
     let (parts, zoned): (&[&str], bool) = match start.entry_id() {
         "polars.datetime" => (
-            &PARTS_OF_A_MOMENT,
+            &DATETIME_PARTS,
             matches!(start.argument("time_zone"), Some(Value::TimeZone(Some(_)))),
         ),
         "polars.duration" => (&PARTS_OF_A_LENGTH, false),

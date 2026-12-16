@@ -168,7 +168,7 @@ fn judged(point: &Point) -> Judged<Verdict> {
 
 /// The temporal columns of the world: a `Date`, a naive and a time-zone-aware `Datetime`, a
 /// `Duration` and a `Time`.
-const MOMENTS: [&str; 5] = [
+const TEMPORAL_COLUMNS: [&str; 5] = [
     "Date",
     "Datetime(us)",
     "Datetime(us, UTC)",
@@ -196,7 +196,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .one_of("column", MOMENTS)
+                .one_of("column", TEMPORAL_COLUMNS)
                 .one_of("fill", OPEN_NUMBERS),
             "the walk requires a fill with an explicit dtype for the shift of a temporal column, \
              by design, in every context: a literal without an explicit dtype makes Polars panic \

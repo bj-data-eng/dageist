@@ -481,7 +481,7 @@ pub enum Limit {
     /// a conversion from a `Datetime` in one time unit to one in nanoseconds failed, which has no
     /// location, in a case with a `dt.cast_time_unit` given nanoseconds: the case run again with
     /// each time unit made milliseconds, which a `Datetime` cannot overflow, is not refused for it.
-    AMomentBeyondTheRangeOfAUnit,
+    ADatetimeBeyondTheRangeOfATimeUnit,
     /// Polars shifts a `Datetime` that is one value, which a function of literals alone or an
     /// aggregate of a column makes, with the number it is filled with, whatever the time zone of
     /// the fill: it takes the number as it is. Its schema names the time zone of the receiver and
@@ -492,7 +492,7 @@ pub enum Limit {
     /// `Datetime` values share a time zone refuses for every receiver. The rule is the tables' own,
     /// so the disagreement is of a rule that refuses what Polars allows, at a shift that is filled,
     /// whose receiver gives one value.
-    AMomentOfOneValueFilledInAnotherZone,
+    ADatetimeOfOneValueFilledInAnotherTimeZone,
     /// Polars folds a comparison or an arithmetic with the null literal into a null before it runs
     /// what the call followed or what an argument was made of, so a part inside it is never met:
     /// `h + null` and `null + h` are a null whatever `h` is, and what is made of it is made of a
@@ -633,8 +633,8 @@ impl Limit {
         Self::AFormatTheDtypeCannotWrite,
         Self::AFormatPolarsInfersInAJoinKey,
         Self::APartOfADateThatDependsOnTheRows,
-        Self::AMomentBeyondTheRangeOfAUnit,
-        Self::AMomentOfOneValueFilledInAnotherZone,
+        Self::ADatetimeBeyondTheRangeOfATimeUnit,
+        Self::ADatetimeOfOneValueFilledInAnotherTimeZone,
         Self::APartPolarsFoldsToANull,
         Self::AGatherBeyondTheRows,
         Self::ACountNoRowsChange,
@@ -702,9 +702,11 @@ impl Limit {
             Self::AFormatTheDtypeCannotWrite => "a-format-the-dtype-cannot-write",
             Self::AFormatPolarsInfersInAJoinKey => "a-format-polars-infers-in-a-join-key",
             Self::APartOfADateThatDependsOnTheRows => "a-part-of-a-date-that-depends-on-the-rows",
-            Self::AMomentBeyondTheRangeOfAUnit => "a-moment-beyond-the-range-of-a-unit",
-            Self::AMomentOfOneValueFilledInAnotherZone => {
-                "a-moment-of-one-value-filled-in-another-zone"
+            Self::ADatetimeBeyondTheRangeOfATimeUnit => {
+                "a-datetime-beyond-the-range-of-a-time-unit"
+            }
+            Self::ADatetimeOfOneValueFilledInAnotherTimeZone => {
+                "a-datetime-of-one-value-filled-in-another-time-zone"
             }
             Self::APartPolarsFoldsToANull => "a-part-polars-folds-to-a-null",
             Self::AGatherBeyondTheRows => "a-gather-beyond-the-rows",
@@ -801,10 +803,10 @@ impl Limit {
             Self::AReplacementOfEveryMatchGivenANullValue => {
                 "a replacement of every match refuses a value that is null where Polars reads it as one value, a literal or a piece of one row, where the tables measured the value as a column of three rows in one piece"
             }
-            Self::AMomentBeyondTheRangeOfAUnit => {
+            Self::ADatetimeBeyondTheRangeOfATimeUnit => {
                 "a cast of a moment to nanoseconds refuses one outside the years nanoseconds hold, when the rows run, where the tables measured moments of 1970 and after"
             }
-            Self::AMomentOfOneValueFilledInAnotherZone => {
+            Self::ADatetimeOfOneValueFilledInAnotherTimeZone => {
                 "Polars shifts a moment that is one value, of literals alone or an aggregate, with a fill in another time zone, and names the zone of the receiver in its schema, where the streaming engine panics for a column of moments, which the tables measured"
             }
             Self::AJsonOfANumberInAPivot => {
@@ -4572,7 +4574,7 @@ fn applies(
                 && refused_for_another_length_with_string_values(case) == Some(false)
                 && refused_for_another_length_without_windows(case) == Some(false)
         }
-        (Limit::AMomentBeyondTheRangeOfAUnit, Disagreement::PolarsRefuses(refusal)) => {
+        (Limit::ADatetimeBeyondTheRangeOfATimeUnit, Disagreement::PolarsRefuses(refusal)) => {
             // The unit is the cause where Polars stops refusing the conversion once each cast is to
             // milliseconds.
             unplaced(refusal)
@@ -5217,7 +5219,7 @@ fn applies(
                 && refusal.reason.contains("aggregation context")
                 && held.iter().any(|(_, held)| window_over_a_window(held))
         }
-        (Limit::AMomentOfOneValueFilledInAnotherZone, Disagreement::RuleRefuses(refused)) => {
+        (Limit::ADatetimeOfOneValueFilledInAnotherTimeZone, Disagreement::RuleRefuses(refused)) => {
             // The rule that `Datetime` values share a time zone refuses the fill of a shift, and
             // what the shift follows is one value, which Polars shifts as it does not a column.
             let locus = locate(case, &refused.place);
@@ -7682,7 +7684,7 @@ mod tests {
     }
 
     /// `datetime(2000, 1, 1, time_zone=zone)`, a `Datetime` of one value.
-    fn a_moment_in(zone: &str) -> Call {
+    fn a_datetime_in(zone: &str) -> Call {
         let part = |number: i64| {
             Value::Expression(chain_of(
                 call("polars.lit", vec![("value", Value::Integer(number))]),
@@ -7736,11 +7738,11 @@ mod tests {
         // Polars shifts one `Datetime` value with the number it is filled with, whatever time zone
         // the fill is in, where it panics for a `Datetime` column, so the rule that the time zones
         // be one is stricter than it for a receiver of one value.
-        const SLUG: &str = "a-moment-of-one-value-filled-in-another-zone";
+        const SLUG: &str = "a-datetime-of-one-value-filled-in-another-time-zone";
         let reason = "Etc/GMT-1 and UTC";
         for kept in [
-            "uncovered-a-moment-of-one-value-filled-in-another-zone.case",
-            "uncovered-a-moment-of-one-value-filled-in-another-zone--in-a-select.case",
+            "uncovered-a-datetime-of-one-value-filled-in-another-time-zone.case",
+            "uncovered-a-datetime-of-one-value-filled-in-another-time-zone--in-a-select.case",
         ] {
             assert_eq!(slugs(excused_by_kept(kept)), vec![SLUG], "{kept}");
         }
@@ -7755,7 +7757,7 @@ mod tests {
         // A `Datetime` made of literals, and the one value that an aggregate of a column gives.
         assert_eq!(
             slugs(refused(
-                chain_of(a_moment_in("+01:00"), vec![shifted_with(a_fill_in_utc())]),
+                chain_of(a_datetime_in("+01:00"), vec![shifted_with(a_fill_in_utc())]),
                 0
             )),
             vec![SLUG]
@@ -7789,7 +7791,7 @@ mod tests {
         assert_eq!(
             slugs(refused(
                 chain_of(
-                    a_moment_in("+01:00"),
+                    a_datetime_in("+01:00"),
                     vec![
                         compared_with("Expr.add", chain(column("b"), &[])),
                         shifted_with(a_fill_in_utc()),
@@ -7803,7 +7805,7 @@ mod tests {
         assert_eq!(
             slugs(refused(
                 chain_of(
-                    a_moment_in("+01:00"),
+                    a_datetime_in("+01:00"),
                     vec![compared_with(
                         "Expr.eq",
                         match a_fill_in_utc() {
@@ -7820,7 +7822,7 @@ mod tests {
         assert_eq!(
             slugs(rule_refuses(
                 &select(vec![chain_of(
-                    a_moment_in("+01:00"),
+                    a_datetime_in("+01:00"),
                     vec![shifted_with(a_fill_in_utc())]
                 )]),
                 link_of("exprs", 0, 0),
@@ -13009,13 +13011,13 @@ mod tests {
     #[test]
     fn a_datetime_beyond_nanoseconds_is_excused_at_the_rows_and_the_empty_table() {
         assert_eq!(
-            excused_by_kept("uncovered-a-moment-beyond-the-range-of-a-unit.case"),
-            vec![Limit::AMomentBeyondTheRangeOfAUnit]
+            excused_by_kept("uncovered-a-datetime-beyond-the-range-of-a-time-unit.case"),
+            vec![Limit::ADatetimeBeyondTheRangeOfATimeUnit]
         );
         for stage in [Stage::Rows, Stage::Empty] {
             assert_eq!(
                 refused_for_a_bound(&cast_the_unit_to("ns"), None, stage, BEYOND_NANOSECONDS),
-                vec![Limit::AMomentBeyondTheRangeOfAUnit]
+                vec![Limit::ADatetimeBeyondTheRangeOfATimeUnit]
             );
         }
     }

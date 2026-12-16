@@ -5,14 +5,14 @@ use polars::prelude::DataType;
 
 use dageist_engine_contract::polars::DurationUse;
 
-use crate::catalog::{any_moment, check_duration};
+use crate::catalog::{any_datetime, check_duration};
 
 #[test]
 fn a_duration_string_is_integer_amounts_of_units_and_is_refused_in_the_words_polars_gives() {
     for using in [DurationUse::Offset, DurationUse::Cut, DurationUse::Round] {
         for text in ["1d", "1h", "30m", "1mo", "1w", "1y", "500ms", "+1d", "1q"] {
             assert_eq!(
-                check_duration(text, using, &any_moment()),
+                check_duration(text, using, &any_datetime()),
                 Ok(()),
                 "{text} {using:?}"
             );
@@ -45,7 +45,7 @@ fn a_duration_string_is_integer_amounts_of_units_and_is_refused_in_the_words_pol
             ),
         ];
         for (text, reason) in refused {
-            let error = check_duration(text, using, &any_moment()).expect_err(text);
+            let error = check_duration(text, using, &any_datetime()).expect_err(text);
             assert_eq!(error.reason(), reason, "{text} {using:?}");
             assert_eq!(error.to_string(), reason, "{text} {using:?}");
         }
@@ -57,7 +57,7 @@ fn a_duration_that_is_parsed_is_still_refused_where_the_method_cannot_truncate_o
     // A period is no negative length, which Polars says of the method it is given to; a move is
     // by a length that may be negative.
     assert_eq!(
-        check_duration("-1d", DurationUse::Offset, &any_moment()),
+        check_duration("-1d", DurationUse::Offset, &any_datetime()),
         Ok(())
     );
     for (using, said) in [
@@ -70,7 +70,7 @@ fn a_duration_that_is_parsed_is_still_refused_where_the_method_cannot_truncate_o
             "cannot round a Datetime to a negative duration",
         ),
     ] {
-        let error = check_duration("-1d", using, &any_moment()).expect_err("a negative period");
+        let error = check_duration("-1d", using, &any_datetime()).expect_err("a negative period");
         assert_eq!(error.reason(), said, "{using:?}");
     }
 }
@@ -80,7 +80,7 @@ fn what_a_method_refuses_of_a_duration_depends_on_the_dtype_of_what_it_is_given_
     // A `Datetime` is truncated by a duration of days and hours together; a date has no hours to
     // truncate by.
     assert_eq!(
-        check_duration("2d12h", DurationUse::Cut, &any_moment()),
+        check_duration("2d12h", DurationUse::Cut, &any_datetime()),
         Ok(())
     );
     let error = check_duration("2d12h", DurationUse::Cut, &DataType::Date).expect_err("a date");
@@ -92,7 +92,7 @@ fn what_a_method_refuses_of_a_duration_depends_on_the_dtype_of_what_it_is_given_
     let error = check_duration("0d", DurationUse::Cut, &DataType::Date).expect_err("a date");
     assert_eq!(error.reason(), "duration cannot be zero");
     assert_eq!(
-        check_duration("0d", DurationUse::Cut, &any_moment()),
+        check_duration("0d", DurationUse::Cut, &any_datetime()),
         Ok(())
     );
 }

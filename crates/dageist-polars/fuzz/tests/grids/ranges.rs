@@ -485,7 +485,7 @@ fn date(text: &str) -> Value {
 }
 
 /// A naive `Datetime` literal, in microseconds.
-fn moment(text: &str) -> Value {
+fn datetime(text: &str) -> Value {
     made_of(
         "polars.datetime",
         text,
@@ -585,7 +585,7 @@ fn counts_typed_in() -> Vec<Typed> {
         arguments.extend(more);
         arguments
     };
-    let at = |first: &str, last: &str| vec![("start", moment(first)), ("end", moment(last))];
+    let at = |first: &str, last: &str| vec![("start", datetime(first)), ("end", datetime(last))];
     let clock =
         |first: &str, last: &str| vec![("start", time_of_day(first)), ("end", time_of_day(last))];
     let mut all = vec![
@@ -826,15 +826,15 @@ fn counts_typed_in() -> Vec<Typed> {
         ran(
             "date_range of moments",
             date_range(vec![
-                ("start", moment("2024-01-01 05:00:00")),
-                ("end", moment("2024-01-05 03:00:00")),
+                ("start", datetime("2024-01-01 05:00:00")),
+                ("end", datetime("2024-01-05 03:00:00")),
             ]),
         ),
         ran(
             "date_range of a date and a moment",
             date_range(vec![
                 ("start", date("2024-01-01")),
-                ("end", moment("2024-01-05 03:00:00")),
+                ("end", datetime("2024-01-05 03:00:00")),
             ]),
         ),
         ran(
@@ -1124,8 +1124,8 @@ fn counts_typed_in() -> Vec<Typed> {
         ran(
             "linear_space of moments",
             linear_space(vec![
-                ("start", moment("2024-01-01 00:00:00")),
-                ("end", moment("2024-01-10 00:00:00")),
+                ("start", datetime("2024-01-01 00:00:00")),
+                ("end", datetime("2024-01-10 00:00:00")),
                 ("num_samples", integer_literal(4)),
             ]),
         ),
@@ -1337,8 +1337,8 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             "moments in a zone that does not exist",
             datetime_range(with(
                 vec![
-                    ("start", moment("2024-01-01 00:00:00")),
-                    ("end", moment("2024-01-02 00:00:00")),
+                    ("start", datetime("2024-01-01 00:00:00")),
+                    ("end", datetime("2024-01-02 00:00:00")),
                 ],
                 vec![("time_zone", json!({ "time_zone": "Nope/Nope" }))],
             )),
@@ -1347,8 +1347,8 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             "an hour that is none of a zone's",
             datetime_range(with(
                 vec![
-                    ("start", moment("2024-03-31 02:30:00")),
-                    ("end", moment("2024-03-31 05:00:00")),
+                    ("start", datetime("2024-03-31 02:30:00")),
+                    ("end", datetime("2024-03-31 05:00:00")),
                 ],
                 vec![
                     ("interval", interval("1h")),
@@ -1360,8 +1360,8 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             "an hour that is two of a zone's",
             datetime_range(with(
                 vec![
-                    ("start", moment("2024-10-27 02:30:00")),
-                    ("end", moment("2024-10-27 05:00:00")),
+                    ("start", datetime("2024-10-27 02:30:00")),
+                    ("end", datetime("2024-10-27 05:00:00")),
                 ],
                 vec![
                     ("interval", interval("1h")),
@@ -1373,8 +1373,8 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             "an interval of nanoseconds in microseconds",
             datetime_range(with(
                 vec![
-                    ("start", moment("2024-01-01 00:00:00")),
-                    ("end", moment("2024-01-01 00:00:01")),
+                    ("start", datetime("2024-01-01 00:00:00")),
+                    ("end", datetime("2024-01-01 00:00:01")),
                 ],
                 vec![("interval", interval("500ns")), ("time_unit", choice("us"))],
             )),
@@ -1383,8 +1383,8 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             "an interval of microseconds in milliseconds",
             datetime_range(with(
                 vec![
-                    ("start", moment("2024-01-01 00:00:00")),
-                    ("end", moment("2024-01-01 00:00:01")),
+                    ("start", datetime("2024-01-01 00:00:00")),
+                    ("end", datetime("2024-01-01 00:00:01")),
                 ],
                 vec![("interval", interval("1us")), ("time_unit", choice("ms"))],
             )),
@@ -1461,7 +1461,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             "a date and a moment",
             linear_space(vec![
                 ("start", date("2024-01-01")),
-                ("end", moment("2024-01-10 00:00:00")),
+                ("end", datetime("2024-01-10 00:00:00")),
                 ("num_samples", integer_literal(4)),
             ]),
         ),
@@ -1532,8 +1532,8 @@ fn ranges() -> Vec<Range> {
             id: "polars.datetime_range",
             parameters: vec![("start", "dt"), ("end", "dt")],
             typed: vec![
-                ("start", moment("2024-01-01 00:00:00")),
-                ("end", moment("2024-01-01 03:00:00")),
+                ("start", datetime("2024-01-01 00:00:00")),
+                ("end", datetime("2024-01-01 03:00:00")),
                 ("interval", interval("1h")),
             ],
         },

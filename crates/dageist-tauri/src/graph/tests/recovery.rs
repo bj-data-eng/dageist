@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 
 use dageist_engine_client::{EngineClient, WorkerFailure, WorkerLaunch};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::wire::{
     BuildIdentity, Capability, ControlBody, FRAME_HEADER_LEN, FrameHeader, PROTOCOL_VERSION,
@@ -165,7 +165,7 @@ impl LocalPolarsQuestions for RecoveringEngine {
         fn check_pattern(_request: &RequestContext, _text: &str) -> Result<(), QueryError<PatternError>>;
         fn check_json_path(_request: &RequestContext, _text: &str) -> Result<(), QueryError<PatternError>>;
         fn pattern_groups(_request: &RequestContext, _text: &str) -> Result<Vec<String>, QueryError<PatternError>>;
-        fn check_duration(_request: &RequestContext, _text: &str, _using: DurationUse, _on: &MomentDtype)
+        fn check_duration(_request: &RequestContext, _text: &str, _using: DurationUse, _on: &TemporalDtype)
             -> Result<(), QueryError<DurationError>>;
         fn range_count(_request: &RequestContext, _range: &RangeRequest)
             -> Result<RangeCount, QueryError<RangeError>>;

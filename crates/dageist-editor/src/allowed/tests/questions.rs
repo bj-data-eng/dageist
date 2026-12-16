@@ -7,8 +7,8 @@ use crate::allowed::{self, After, Candidate, Chosen, Literal, OfferPlace, Slot, 
 use dageist_catalog::ValueType;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine_contract::polars::{
-    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, MomentDtype,
-    PatternError, QueryError, QuestionContext, RangeCount, RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, LocalPolarsQuestions, PatternError,
+    QueryError, QuestionContext, RangeCount, RangeError, RangeRequest, TemporalDtype,
 };
 use dageist_engine_contract::{
     DocumentDtype, Dtype, EngineError, LiteralValue, RequestContext, Scalar, TimeZonePolicy,
@@ -108,7 +108,7 @@ impl LocalPolarsQuestions for FailingQuestion {
         context: &RequestContext,
         text: &str,
         using: DurationUse,
-        on: &MomentDtype,
+        on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>> {
         self.check(FailAt::Duration)?;
         fixture_engine().check_duration(context, text, using, on)
@@ -305,10 +305,10 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
     }
 
     let offset = dageist_catalog::entry("Expr.dt.offset_by").unwrap();
-    let moment = after(Representative::Datetime);
+    let datetime = after(Representative::Datetime);
     let invalid = [("by", "1x", DurationUse::Offset)];
     let chosen_invalid = Chosen::default().with_durations(&invalid);
-    let refused = allowed::offer(offset, &moment, &chosen_invalid, normal).unwrap();
+    let refused = allowed::offer(offset, &datetime, &chosen_invalid, normal).unwrap();
     assert_eq!(
         refused.refusal().unwrap().source(),
         RefusalSource::Rule(Rule::DurationIsValid),
@@ -316,7 +316,7 @@ fn offers_keep_pattern_and_duration_refusals_separate_from_engine_failure() {
     let failing = FailingQuestion(FailAt::Duration);
     assert_failed(allowed::offer(
         offset,
-        &moment,
+        &datetime,
         &chosen_invalid,
         QuestionContext::new(&failing, &request),
     ));

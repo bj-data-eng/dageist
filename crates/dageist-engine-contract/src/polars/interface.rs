@@ -7,8 +7,8 @@ use crate::{
 };
 
 use super::{
-    DateReadError, DurationError, DurationUse, LiteralError, MomentDtype, PatternError, RangeCount,
-    RangeError, RangeRequest,
+    DateReadError, DurationError, DurationUse, LiteralError, PatternError, RangeCount, RangeError,
+    RangeRequest, TemporalDtype,
 };
 
 /// The engine and request borrowed by an editor operation.
@@ -125,7 +125,7 @@ pub trait LocalPolarsQuestions {
         context: &RequestContext,
         duration: &str,
         using: DurationUse,
-        on: &MomentDtype,
+        on: &TemporalDtype,
     ) -> Result<(), QueryError<DurationError>>;
 
     /// Counts the values of a range where its inputs determine the count.

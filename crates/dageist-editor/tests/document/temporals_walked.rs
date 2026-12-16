@@ -14,7 +14,7 @@ use dageist_engine_contract::{
 };
 use serde_json::{Value, json};
 
-use dageist_engine_contract::polars::{DurationError, DurationUse, MomentDtype};
+use dageist_engine_contract::polars::{DurationError, DurationUse, TemporalDtype};
 
 fn source() -> Schema {
     schema([
@@ -261,13 +261,13 @@ fn a_boolean_is_a_part_of_a_date_because_true_is_one_and_what_the_rows_hold_is_t
 fn a_datetime_and_a_duration_are_named_as_their_first_part_for_the_keys_of_a_join() {
     // Polars names a function that is made of parts by the first of them, so two keys made of
     // `rk` are both named `rk`, and a join that pairs `a` with it twice repeats a pair of names.
-    let moment = || {
+    let datetime = || {
         made_by(
             "polars.datetime",
             json!({ "year": field("rk"), "month": integer_literal(1), "day": integer_literal(1) }),
         )
     };
-    let walk = join_keys_walk(vec![field("a"), field("a")], vec![moment(), moment()]);
+    let walk = join_keys_walk(vec![field("a"), field("a")], vec![datetime(), datetime()]);
     let refusal = walk.refusal().expect("the pair of names comes twice");
     assert_eq!(
         refusal.refusal().source(),
@@ -369,7 +369,7 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let engine = crate::support::FixtureEngine::with_duration(truncate_reply);
     let context = engine.context(&request);
-    let moment = call(
+    let datetime = call(
         "polars.datetime",
         json!({
             "year": integer_literal(2026),
@@ -385,7 +385,7 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
     let written = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![chain(moment, vec![truncate])]) }),
+        json!({ "exprs": many(vec![chain(datetime, vec![truncate])]) }),
     )]);
     Document::read(&written, TimeZonePolicy::Validate)
         .expect("a document")
@@ -470,9 +470,9 @@ fn a_duration_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold_it() 
 }
 
 /// Fixed answers for the duration inputs of the truncation rule below.
-fn truncate_reply(text: &str, using: DurationUse, on: &MomentDtype) -> Result<(), DurationError> {
+fn truncate_reply(text: &str, using: DurationUse, on: &TemporalDtype) -> Result<(), DurationError> {
     assert_eq!(using, DurationUse::Cut);
-    let MomentDtype::Datetime(TimeUnit::Microseconds, Some(zone)) = on else {
+    let TemporalDtype::Datetime(TimeUnit::Microseconds, Some(zone)) = on else {
         panic!("unexpected duration receiver {on:?}");
     };
     match (text, zone.as_str()) {

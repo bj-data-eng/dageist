@@ -41,7 +41,7 @@ fn table() -> LazyFrame {
     ])
 }
 
-fn moment() -> DataType {
+fn datetime() -> DataType {
     DataType::Datetime(TimeUnit::Microseconds, None)
 }
 
@@ -158,7 +158,7 @@ fn mean_and_median_are_floats_and_datetimes_and_a_null_string() {
             (DataType::Float64, Some(3.5)),
             (DataType::Float64, Some(2.125)),
             (DataType::Float64, Some(0.75)),
-            (moment(), Some(1_578_139_200_000_000.0)),
+            (datetime(), Some(1_578_139_200_000_000.0)),
             (duration(), Some(3_750_000.0)),
         ],
         (DataType::String, None),
@@ -170,7 +170,7 @@ fn mean_and_median_are_floats_and_datetimes_and_a_null_string() {
             (DataType::Float64, Some(3.0)),
             (DataType::Float64, Some(2.0)),
             (DataType::Float64, Some(1.0)),
-            (moment(), Some(1_578_096_000_000_000.0)),
+            (datetime(), Some(1_578_096_000_000_000.0)),
             (duration(), Some(3_000_000.0)),
         ],
         (DataType::String, None),
@@ -336,7 +336,7 @@ fn quantile_finds_the_share_between_two_values_as_the_interpolation_says() {
                 (DataType::Float64, Some(i)),
                 (DataType::Float64, Some(f)),
                 (DataType::Boolean, None),
-                (moment(), Some(d * DAY)),
+                (datetime(), Some(d * DAY)),
                 (duration(), Some(dur * SECOND)),
             ],
             (DataType::String, None),
@@ -359,7 +359,7 @@ fn quantile_takes_its_share_as_a_number_or_an_expression_of_one_value() {
             (DataType::Float64, Some(i)),
             (DataType::Float64, Some(f)),
             (DataType::Boolean, None),
-            (moment(), Some(d)),
+            (datetime(), Some(d)),
             (duration(), Some(dur)),
         ]
     };

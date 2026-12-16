@@ -228,12 +228,12 @@ fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from
     let days = elements(vec![integer_literal(1), boolean(true)], DataType::Date);
     assert_eq!(format!("{}", days.get(0).expect("a day")), "1970-01-02");
     assert_eq!(format!("{}", days.get(1).expect("a day")), "1970-01-02");
-    let moment = elements(
+    let datetime = elements(
         vec![integer_literal(1)],
         DataType::Datetime(TimeUnit::Microseconds, None),
     );
     assert_eq!(
-        format!("{}", moment.get(0).expect("a moment")),
+        format!("{}", datetime.get(0).expect("a moment")),
         "1970-01-01 00:00:00.000001"
     );
     let offset = elements(

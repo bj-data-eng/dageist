@@ -12,7 +12,7 @@ use super::build::{boolean, choice, expression_arg, method, none, run, string};
 
 /// 2024-02-29 13:45:30.123456 (a Thursday, in a leap year) and 2023-02-10, which are
 /// 1,709,214,330,123,456 microseconds and 19,398 days after the Unix epoch, each beside a null.
-fn moments() -> DataFrame {
+fn datetime_and_date() -> DataFrame {
     df!(
         "t" => [Some(1_709_214_330_123_456_i64), None],
         "d" => [Some(19_398_i32), None],
@@ -30,7 +30,7 @@ fn moments() -> DataFrame {
 /// The values `id` gives the column `column` of the `Datetime` values, written as integers.
 fn integers(id: &str, column: &str, arguments: &Arguments) -> (DataType, Vec<Option<i64>>) {
     let expr = method(id, col(column), arguments).expect("the method builds");
-    let out = run(moments().lazy().select([expr.alias("out")]));
+    let out = run(datetime_and_date().lazy().select([expr.alias("out")]));
     let column = out.column("out").expect("a column");
     let values = column
         .cast(&DataType::Int64)
@@ -119,7 +119,7 @@ fn the_second_has_a_fraction_only_when_it_is_asked_for() {
         &Arguments::new().with("fractional", boolean(true)),
     )
     .expect("the method builds");
-    let out = run(moments().lazy().select([expr.alias("out")]));
+    let out = run(datetime_and_date().lazy().select([expr.alias("out")]));
     let column = out.column("out").expect("a column");
     assert_eq!(column.dtype(), &DataType::Float64);
     let seconds: Vec<_> = column.f64().expect("floats").iter().collect();
@@ -130,7 +130,7 @@ fn the_second_has_a_fraction_only_when_it_is_asked_for() {
         &Arguments::new().with("fractional", boolean(false)),
     )
     .expect("the method builds");
-    let out = run(moments().lazy().select([expr.alias("out")]));
+    let out = run(datetime_and_date().lazy().select([expr.alias("out")]));
     assert_eq!(
         out.column("out").expect("a column").dtype(),
         &DataType::Int8
@@ -252,7 +252,7 @@ fn a_datetime_is_cast_to_another_time_unit_and_keeps_its_value() {
     ] {
         let given = Arguments::new().with("time_unit", choice(unit));
         let expr = method("Expr.dt.cast_time_unit", col("t"), &given).expect("the method builds");
-        let out = run(moments().lazy().select([expr.alias("out")]));
+        let out = run(datetime_and_date().lazy().select([expr.alias("out")]));
         let column = out.column("out").expect("a column");
         assert_eq!(column.dtype(), &DataType::Datetime(wanted, None), "{unit}");
         let counted: Vec<_> = column
@@ -273,7 +273,7 @@ fn a_datetime_is_truncated_to_the_start_of_its_period_and_rounded_to_the_nearest
     let cut = |id: &str, column: &str, every: &str| {
         let given = Arguments::new().with("every", expression_arg(lit(every)));
         let expr = method(id, col(column), &given).expect("the method builds");
-        let out = run(moments().lazy().select([expr.alias("out")]));
+        let out = run(datetime_and_date().lazy().select([expr.alias("out")]));
         let column = out.column("out").expect("a column");
         let dtype = column.dtype().clone();
         let values: Vec<_> = column
@@ -398,7 +398,7 @@ fn a_datetime_is_written_by_a_format_and_by_iso_where_none_is_given() {
             None => none(),
         };
         let expr = method(id, col(column), &given).expect("the method builds");
-        let out = run(moments().lazy().select([expr.alias("out")]));
+        let out = run(datetime_and_date().lazy().select([expr.alias("out")]));
         let column = out.column("out").expect("a column");
         assert_eq!(column.dtype(), &DataType::String, "{id}");
         column
@@ -445,7 +445,7 @@ fn the_components_of_a_datetime_are_replaced_by_the_ones_given_and_the_rest_is_k
             given = given.with(name, expression_arg(lit(value)));
         }
         let expr = method("Expr.dt.replace", col(column), &given).expect("the method builds");
-        let out = run(moments().lazy().select([expr.alias("out")]));
+        let out = run(datetime_and_date().lazy().select([expr.alias("out")]));
         let column = out.column("out").expect("a column");
         let dtype = column.dtype().clone();
         let values: Vec<_> = column

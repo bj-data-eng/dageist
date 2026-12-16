@@ -3,13 +3,13 @@
 use std::num::NonZeroU64;
 
 use dageist_engine_contract::polars::{
-    DateParts, DurationUse, MomentDtype, RangeAmbiguity, RangeBound, RangeClosed, RangeCount,
-    RangeRequest, TemporalConstant, TemporalRange, TimeParts,
+    DateParts, DurationUse, RangeAmbiguity, RangeBound, RangeClosed, RangeCount, RangeRequest,
+    TemporalConstant, TemporalDtype, TemporalRange, TimeParts,
 };
 use dageist_engine_contract::wire::{
     Capability, Epoch, HandleKind, ModelError, NativePath, OperationKind, WireEngineError,
-    WireHandle, WireInputs, WireMomentDtype, WireOperation, WirePreview, WireQuery,
-    WireQueryAnswer, WireRangeCount, WireRangeRequest, WireReply, WireResult,
+    WireHandle, WireInputs, WireOperation, WirePreview, WireQuery, WireQueryAnswer, WireRangeCount,
+    WireRangeRequest, WireReply, WireResult, WireTemporalDtype,
 };
 use dageist_engine_contract::{
     ColumnDescription, Dtype, EngineError, LiteralValue, PolarsPanic, Preview, TimeUnit,
@@ -238,7 +238,7 @@ fn a_question_accepts_only_an_answer_of_its_own_type() {
             WireQuery::CheckDuration {
                 duration: "3h".into(),
                 using: DurationUse::Cut.into(),
-                on: WireMomentDtype::from(&MomentDtype::Datetime(
+                on: WireTemporalDtype::from(&TemporalDtype::Datetime(
                     TimeUnit::Milliseconds,
                     Some("UTC".into()),
                 )),

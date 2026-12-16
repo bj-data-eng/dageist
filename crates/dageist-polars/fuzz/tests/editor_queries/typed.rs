@@ -139,10 +139,10 @@ fn a_duration_is_parsed_as_polars_parses_the_string_given_to_offset_by() {
     ] {
         let frame = DataFrame::new(1, vec![Series::new(PlSmallStr::from("t"), [0_i64]).into()])
             .expect("a frame");
-        let moment = col("t").cast(DataType::Datetime(TimeUnit::Microseconds, None));
+        let datetime = col("t").cast(DataType::Datetime(TimeUnit::Microseconds, None));
         let run = frame
             .lazy()
-            .select([moment.dt().offset_by(lit(typed))])
+            .select([datetime.dt().offset_by(lit(typed))])
             .collect();
         let read = read_typed(typed, Typed::Duration);
         assert_eq!(read[0].is_ok(), run.is_ok(), "{typed}: {run:?}");

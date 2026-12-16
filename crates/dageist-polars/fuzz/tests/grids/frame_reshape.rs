@@ -1576,9 +1576,9 @@ fn four_columns_unpivoted_are_what_polars_says() {
     unpivot_four_verdicts().assert_agree(&known(), 10_000);
 }
 
-/// A datetime, a duration or a decimal of a time unit, time zone, precision or scale: those of the
-/// world and some it holds none of, made of the world's columns.
-fn moment_list() -> Vec<(String, Pick)> {
+/// A `Date`, a `Time`, a `Datetime`, a `Duration` or a `Decimal` of a time unit, time zone,
+/// precision or scale: those of the world and some it holds none of, made of the world's columns.
+fn parameterised_list() -> Vec<(String, Pick)> {
     let world = World::get();
     let mut picks = Vec::new();
     for (label, column) in world.columns("column").iter() {
@@ -1626,9 +1626,9 @@ fn moment_list() -> Vec<(String, Pick)> {
     picks
 }
 
-fn moment_picks(name: &'static str) -> Choices<Pick> {
+fn parameterised_picks(name: &'static str) -> Choices<Pick> {
     let mut axis = Choices::new(name);
-    for (label, pick) in moment_list() {
+    for (label, pick) in parameterised_list() {
         axis = axis.with(label, pick);
     }
     axis.leave_out(
@@ -1641,7 +1641,7 @@ fn moment_picks(name: &'static str) -> Choices<Pick> {
 /// The datetimes, durations and decimals that three columns meet in an order of their own: one of
 /// each time unit, a datetime in each of two time zones and a naive one, and a decimal of two
 /// precisions and scales.
-fn three_moment_picks(name: &'static str) -> Choices<Pick> {
+fn three_parameterised_picks(name: &'static str) -> Choices<Pick> {
     let kept = [
         "Date",
         "Datetime(us)",
@@ -1654,7 +1654,7 @@ fn three_moment_picks(name: &'static str) -> Choices<Pick> {
         "Decimal(20, 6)",
     ];
     let mut axis = Choices::new(name);
-    for (label, pick) in moment_list() {
+    for (label, pick) in parameterised_list() {
         if kept.contains(&label.as_str()) {
             axis = axis.with(label, pick);
         }
@@ -1671,13 +1671,13 @@ fn three_moment_picks(name: &'static str) -> Choices<Pick> {
 
 /// Two datetimes, durations or decimals of every time unit, time zone, precision and scale as `on`,
 /// which Polars reads the dtype of the value column of by the supertype of the two.
-fn unpivot_moments_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("frame-unpivot-moments")
-        .axis(moment_picks("first column"), |point, first| {
+fn unpivot_parameterised_verdicts() -> Verdicts<Outcome> {
+    Grid::<Point>::new("frame-unpivot-parameterised")
+        .axis(parameterised_picks("first column"), |point, first| {
             point.entry = Some(UNPIVOT);
             point.base = Some(table_of_picks(&[first, first]));
         })
-        .axis(moment_picks("second column"), |point, second| {
+        .axis(parameterised_picks("second column"), |point, second| {
             let base = point.base.clone().expect("a table");
             let held = vec![
                 base.column("a").expect("a").clone(),
@@ -1706,22 +1706,25 @@ fn unpivot_moments_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn datetimes_and_decimals_of_every_time_unit_and_time_zone_unpivoted_are_what_polars_says() {
-    unpivot_moments_verdicts().assert_agree(&known(), 2_900);
+    unpivot_parameterised_verdicts().assert_agree(&known(), 2_900);
 }
 
 /// Three datetimes, durations or decimals as `on`, whose time zone, time unit and precision the
 /// fold keeps from one meeting to the next.
-fn unpivot_three_moments_verdicts() -> Verdicts<Outcome> {
-    Grid::<Point>::new("frame-unpivot-three-moments")
-        .axis(three_moment_picks("first column"), |point, first| {
+fn unpivot_three_parameterised_verdicts() -> Verdicts<Outcome> {
+    Grid::<Point>::new("frame-unpivot-three-parameterised")
+        .axis(three_parameterised_picks("first column"), |point, first| {
             point.entry = Some(UNPIVOT);
             point.base = None;
             with_pick(point, 0, first);
         })
-        .axis(three_moment_picks("second column"), |point, second| {
-            with_pick(point, 1, second);
-        })
-        .axis(three_moment_picks("third column"), |point, third| {
+        .axis(
+            three_parameterised_picks("second column"),
+            |point, second| {
+                with_pick(point, 1, second);
+            },
+        )
+        .axis(three_parameterised_picks("third column"), |point, third| {
             with_pick(point, 2, third);
             set_unpivot(point, Some(on_places(3)), vec!["n".to_owned()]);
         })
@@ -1740,7 +1743,7 @@ fn unpivot_three_moments_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn three_datetimes_and_decimals_unpivoted_are_what_polars_says() {
-    unpivot_three_moments_verdicts().assert_agree(&known(), 5_000);
+    unpivot_three_parameterised_verdicts().assert_agree(&known(), 5_000);
 }
 
 /// What an unpivot is given of `on` and `index`, on a table of the columns `a`, `b` and `c` and the
@@ -2701,7 +2704,7 @@ fn known_integer_beside_a_decimal() -> Vec<Known<Kind>> {
         .chain(["Null".to_owned()])
         .chain(decimal.iter().cloned())
         .collect();
-    let moments = ["Date", "Datetime(us)", "Datetime(us, UTC)"];
+    let temporals = ["Date", "Datetime(us)", "Datetime(us, UTC)"];
     let pair = "the tables answer an integer beside a decimal by their class alone, which says the \
                 result is a decimal and gives no precision or scale, so the walk cannot tell what \
                 the step gives; Polars resolves the decimal they meet in (#413)";
@@ -2728,7 +2731,7 @@ fn known_integer_beside_a_decimal() -> Vec<Known<Kind>> {
                         which says the result is a decimal and gives no precision or scale, so the \
                         walk cannot tell what the step gives; Polars resolves the decimal they \
                         meet in (#413)";
-    let moment = "a date or a datetime beside an integer meets, as the tables say, in an integer, \
+    let temporal = "a date or a datetime beside an integer meets, as the tables say, in an integer, \
                   which they answer beside a decimal by their class alone, which says the result \
                   is a decimal and gives no precision or scale, so the walk cannot tell what the \
                   step gives; Polars resolves the decimal they meet in and refuses the step where \
@@ -2809,17 +2812,17 @@ fn known_integer_beside_a_decimal() -> Vec<Known<Kind>> {
         ),
         line(
             Pattern::new()
-                .one_of("first column", moments)
+                .one_of("first column", temporals)
                 .one_of("second column", &integer)
                 .one_of("third column", &decimal),
-            moment,
+            temporal,
         ),
         line(
             Pattern::new()
                 .one_of("first column", &integer)
-                .one_of("second column", moments)
+                .one_of("second column", temporals)
                 .one_of("third column", &decimal),
-            moment,
+            temporal,
         ),
     ]
 }

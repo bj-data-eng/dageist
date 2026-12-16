@@ -321,7 +321,7 @@ fn a_bitwise_and_of_a_count_and_a_string_in_a_sort_key_is_not_run_into_a_panic()
 #[test]
 fn a_datetime_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
     // Polars resolves its schema and panics in its time code where the rows are joined.
-    let moment = chain(
+    let datetime = chain(
         call(
             "polars.datetime",
             json!({
@@ -344,7 +344,7 @@ fn a_datetime_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
             "LazyFrame.join",
             json!({
                 "other": { "table": "other" },
-                "on": many(vec![moment]),
+                "on": many(vec![datetime]),
                 "nulls_equal": { "boolean": false },
                 "force_parallel": { "boolean": true },
             }),

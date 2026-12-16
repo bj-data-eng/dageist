@@ -126,7 +126,7 @@ fn date(day: i64) -> Value {
 }
 
 /// A datetime of the first of January 2000, a number of microseconds after its midnight.
-fn moment(microseconds: i64) -> Value {
+fn datetime(microseconds: i64) -> Value {
     chain(
         call(
             "polars.datetime",
@@ -185,7 +185,7 @@ pub(super) fn made(entry: &Entry) -> Result<Value, String> {
         ),
         "polars.datetime_range" => calls(
             "polars.datetime_range",
-            json!({ "start": moment(0), "end": moment(2_000), "interval": interval("1ms") }),
+            json!({ "start": datetime(0), "end": datetime(2_000), "interval": interval("1ms") }),
         ),
         "polars.time_range" => calls(
             "polars.time_range",

@@ -267,14 +267,14 @@ fn formats(name: &'static str) -> Choices<Format> {
 /// Every format of [`formats`], none thinned, for a grid that names the formats it keeps.
 fn all_formats(name: &'static str) -> Choices<Format> {
     let date = "2020-01-31";
-    let moment = "2020-01-31 10:00:00";
+    let datetime = "2020-01-31 10:00:00";
     let clock = "10:00:00";
     let list: [(&'static str, Format); 65] = [
         (
             "none",
             Format {
                 string: None,
-                sample: [date, moment, clock],
+                sample: [date, datetime, clock],
             },
         ),
         ("%Y-%m-%d", Format::same(Some("%Y-%m-%d"), date)),
@@ -289,13 +289,13 @@ fn all_formats(name: &'static str) -> Choices<Format> {
         ),
         (
             "%Y-%m-%d %H:%M:%S",
-            Format::same(Some("%Y-%m-%d %H:%M:%S"), moment),
+            Format::same(Some("%Y-%m-%d %H:%M:%S"), datetime),
         ),
         (
             "%Y-%m-%dT%H:%M:%S",
             Format::same(Some("%Y-%m-%dT%H:%M:%S"), "2020-01-31T10:00:00"),
         ),
-        ("%F %T", Format::same(Some("%F %T"), moment)),
+        ("%F %T", Format::same(Some("%F %T"), datetime)),
         (
             "%Y-%m-%d %H:%M",
             Format::same(Some("%Y-%m-%d %H:%M"), "2020-01-31 10:00"),
@@ -825,7 +825,7 @@ fn zones() -> Choices<Option<String>> {
 /// with no offset, one that stands for others, and the formats that hold no year, whose `Datetime`
 /// the time unit nanoseconds cannot hold. They are the formats of [`all_formats`], none of them
 /// thinned.
-const MOMENT_FORMATS: [&str; 31] = [
+const DATETIME_FORMATS: [&str; 31] = [
     "none",
     "%Y-%m-%d %H:%M:%S",
     "%F %T",
@@ -859,9 +859,9 @@ const MOMENT_FORMATS: [&str; 31] = [
     "%Y-%m-%d",
 ];
 
-fn moment_formats() -> Choices<Format> {
+fn datetime_formats() -> Choices<Format> {
     all_formats("format").keep_unless(|label, _| {
-        (!MOMENT_FORMATS.contains(&label)).then(|| {
+        (!DATETIME_FORMATS.contains(&label)).then(|| {
             "the time unit and the time zone of a Datetime depend on a fractional second and an \
              offset in the format, on `None` and on a year: the grid of the formats crosses the \
              others"
@@ -872,7 +872,7 @@ fn moment_formats() -> Choices<Format> {
 
 /// The grid of the time unit, the time zone and the word of `ambiguous` of a `Datetime`, with each
 /// format that sets the time unit or the time zone.
-fn moments_grid() -> Verdicts<Outcome> {
+fn datetimes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("string-conversion-datetimes")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
@@ -882,7 +882,7 @@ fn moments_grid() -> Verdicts<Outcome> {
             methods("method", |method| method.id == "Expr.str.to_datetime"),
             |point, method| point.call(method),
         )
-        .axis(moment_formats(), |point, format| point.format(format))
+        .axis(datetime_formats(), |point, format| point.format(format))
         .axis(units(), |point, unit| {
             if let Some(unit) = unit {
                 point.set("time_unit", doc::choice(unit));
@@ -1285,7 +1285,7 @@ fn every_format_of_a_conversion_to_a_temporal_dtype_is_what_polars_says() {
 /// What the grid of the `Datetime`s says apart: a `Datetime` of a format Polars infers is made in
 /// the selector of every time zone, which the walk refuses and Polars lets stand where the call is
 /// not strict.
-fn known_moments() -> Vec<Known<Kind>> {
+fn known_temporals() -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(
         Known::new(
@@ -1310,7 +1310,7 @@ fn known_moments() -> Vec<Known<Kind>> {
 
 #[test]
 fn every_time_unit_time_zone_and_ambiguous_of_a_datetime_is_what_polars_says() {
-    moments_grid().assert_agree(&known_moments(), 40_000);
+    datetimes_grid().assert_agree(&known_temporals(), 40_000);
 }
 
 #[test]

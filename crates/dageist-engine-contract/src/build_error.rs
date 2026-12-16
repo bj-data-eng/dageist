@@ -78,7 +78,7 @@ pub enum BuildError {
     },
     /// A `Datetime` built with time unit `ns` that is out of range for it, or with a component that
     /// is not a literal: Polars unwraps its conversion and panics on it.
-    NanosecondMoment(String),
+    NanosecondDatetime(String),
     /// A count or a length given as a literal that exceeds a limit of one call, which Polars
     /// panics on.
     OverLimit {
@@ -133,7 +133,7 @@ impl std::fmt::Display for BuildError {
                     "`{parameter}` is not a valid duration string: {error}"
                 )
             }
-            Self::NanosecondMoment(reason) => formatter.write_str(reason),
+            Self::NanosecondDatetime(reason) => formatter.write_str(reason),
             // The limit's words name the method and the parameter they bound.
             Self::OverLimit { exceeded, .. } => write!(formatter, "{exceeded}"),
             Self::Rejected(error) => write!(formatter, "{error}"),

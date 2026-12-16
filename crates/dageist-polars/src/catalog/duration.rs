@@ -29,7 +29,7 @@ pub const fn counted_key() -> DataType {
 /// the finest time unit, which refuses of a duration no more than one in a coarser time unit does,
 /// for a duration of nanoseconds is zero to a `Datetime` in microseconds.
 #[must_use]
-pub const fn any_moment() -> DataType {
+pub const fn any_datetime() -> DataType {
     DataType::Datetime(TimeUnit::Nanoseconds, None)
 }
 
@@ -91,16 +91,16 @@ fn rounding_by_nothing(text: &str, using: DurationUse, on: &DataType) -> Option<
         .then_some(word)
 }
 
-/// What Polars says when `using` is executed on one `Datetime` with the duration `text`, up to
-/// its first blank line, which is where it starts to say which expression it was.
+/// What Polars says when `using` is executed on one value of the dtype `on` with the duration
+/// `text`, up to its first blank line, which is where it starts to say which expression it was.
 fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), String> {
     crate::startup::ensure();
-    let moment = col("t");
+    let temporal = col("t");
     let asked = match using {
-        DurationUse::Offset => moment.dt().offset_by(lit(text)),
-        DurationUse::Cut => moment.dt().truncate(lit(text)),
-        DurationUse::Round => moment.dt().round(lit(text)),
-        // The key is the `Datetime`, and the value the window follows is one integer beside it.
+        DurationUse::Offset => temporal.dt().offset_by(lit(text)),
+        DurationUse::Cut => temporal.dt().truncate(lit(text)),
+        DurationUse::Round => temporal.dt().round(lit(text)),
+        // The key is the temporal value, and the value the window follows is one integer beside it.
         DurationUse::Window => {
             let options = RollingOptionsDynamicWindow {
                 window_size: Duration::try_parse(text).map_err(|error| error.to_string())?,
@@ -108,11 +108,11 @@ fn ask_polars(text: &str, using: DurationUse, on: &DataType) -> Result<(), Strin
                 closed_window: ClosedWindow::Right,
                 fn_params: None,
             };
-            col("v").rolling_sum_by(moment, options)
+            col("v").rolling_sum_by(temporal, options)
         }
-        // The key is the `Datetime`, and the value is one integer beside it.
+        // The key is the temporal value, and the value is one integer beside it.
         DurationUse::HalfLife => col("v").ewm_mean_by(
-            moment,
+            temporal,
             Duration::try_parse(text).map_err(|error| error.to_string())?,
         ),
     };

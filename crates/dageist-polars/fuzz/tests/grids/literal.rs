@@ -312,7 +312,7 @@ fn count_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
 
 /// The grid of a numeric literal without an explicit dtype beside a date, a datetime, a duration or
 /// a time, asked the rows of every cell.
-fn moment_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
+fn temporal_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
     let columns = columns().keep_unless(|_, column| {
         (kind_of(column) != "moment").then(|| "no date, datetime, duration or time".to_owned())
     });
@@ -324,7 +324,7 @@ fn moment_grid() -> Verdicts<dageist_polars_fuzz::judge::Outcome> {
         })
     });
     let grid = given_grid(
-        "literal-moments",
+        "literal-temporals",
         columns,
         axes::literal_parameters("parameter"),
         axes::orders("order"),
@@ -1099,13 +1099,13 @@ fn known_one_value_given_the_column() -> Known<Kind> {
 }
 
 /// A numeric literal without an explicit dtype beside a date, a datetime, a duration or a time.
-fn known_moments() -> Vec<Known<Kind>> {
+fn known_temporals() -> Vec<Known<Kind>> {
     let mut known = known_polars_panics_on_a_value();
     known.extend(super::by_and_bounds::known_in_the_grids_of_every_method(
         "parameter",
     ));
     known.extend(known_literal_clipped_by_a_struct());
-    known.push(known_moment_shifted_in_an_open_number());
+    known.push(known_temporal_shift_filled_without_dtype());
     known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -1178,7 +1178,7 @@ fn known_moments() -> Vec<Known<Kind>> {
 
 /// A datetime shifted and filled with a numeric literal without an explicit dtype, which the grid
 /// gives shift as its fill beside its count, or as its count beside the fill it fills with.
-fn known_moment_shifted_in_an_open_number() -> Known<Kind> {
+fn known_temporal_shift_filled_without_dtype() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new()
@@ -2001,7 +2001,7 @@ const BOOLEAN_AND_INTEGER_COLUMNS: [&str; 7] = [
 ];
 const INTEGER_DTYPES_NOT_COMPARED_TO_TEMPORALS: [&str; 6] =
     ["Int8", "Int16", "Int128", "UInt8", "UInt16", "UInt128"];
-const MOMENT_COLUMNS: [&str; 5] = [
+const TEMPORAL_COLUMNS: [&str; 5] = [
     "Date",
     "Datetime(us)",
     "Datetime(us, UTC)",
@@ -2081,7 +2081,7 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("column", BOOLEAN_AND_INTEGER_COLUMNS)
                 .one_of("parameter", BETWEEN_BOUNDS)
-                .one_of("dtype", MOMENT_COLUMNS)
+                .one_of("dtype", TEMPORAL_COLUMNS)
                 .is("order", "the column first"),
             "Polars refuses to compare a Boolean, or an integer of 8, 16 or 128 bits, with a date, \
              a datetime, a duration or a time literal as a bound of an interval at execution, \
@@ -2104,7 +2104,7 @@ fn known_comparisons_refused_on_the_rows() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .one_of("column", MOMENT_COLUMNS)
+                .one_of("column", TEMPORAL_COLUMNS)
                 .one_of("parameter", BETWEEN_BOUNDS)
                 .one_of("dtype", INTEGER_DTYPES_NOT_COMPARED_TO_TEMPORALS)
                 .is("order", "the literal first"),
@@ -2737,7 +2737,7 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.extend(known_literals_are_one_value());
     known.extend(known_shares());
     known.extend(known_numbers_beside_what_is_no_number());
-    known.extend(known_moments().into_iter().map(Known::shared));
+    known.extend(known_temporals().into_iter().map(Known::shared));
     known.extend(known_length_methods().into_iter().map(Known::shared));
     known.extend(known_panics_the_walk_does_not_refuse_yet());
     known.extend(known_interval_with_duration());
@@ -2772,7 +2772,7 @@ fn the_walk_takes_a_literal_count_or_length_as_polars_does_at_execution() {
 
 #[test]
 fn a_numeric_literal_without_a_dtype_beside_a_datetime_is_taken_as_polars_takes_it_at_execution() {
-    let mut known = known_moments();
+    let mut known = known_temporals();
     known.push(known_extension_not_asked());
     known.extend(known_counts().into_iter().map(Known::shared));
     known.extend(known_overflows());
@@ -2781,7 +2781,7 @@ fn a_numeric_literal_without_a_dtype_beside_a_datetime_is_taken_as_polars_takes_
     known.push(super::samples::known_a_sample_the_rows_decide(
         Pattern::new().one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"]),
     ));
-    moment_grid().assert_agree(&known, 1_000);
+    temporal_grid().assert_agree(&known, 1_000);
 }
 
 #[test]

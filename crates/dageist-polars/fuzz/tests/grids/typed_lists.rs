@@ -423,7 +423,7 @@ fn a_list_of_one_value_at_the_edges_is_what_polars_says_with_every_dtype() {
 #[test]
 fn a_list_of_strings_a_temporal_value_is_parsed_from_is_what_polars_says_with_every_dtype() {
     let question = question();
-    typed_grid("typed-list-moments", lists::temporal_strings())
+    typed_grid("typed-list-datetimes", lists::temporal_strings())
         .judge(|point| question.judge(typed_case(point)))
         .assert_agree(&known_values(), 200);
 }

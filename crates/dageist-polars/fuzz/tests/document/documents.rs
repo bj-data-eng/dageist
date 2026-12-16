@@ -231,12 +231,16 @@ fn string_values(frame: &DataFrame, name: &str) -> Vec<String> {
 #[test]
 fn the_hand_computed_calendar_matches_the_dates_it_stands_for() {
     // The anchors for every number in this file: Polars' own string representation of them.
-    let moment = Series::new("at".into(), [at(2, 13, 30)])
+    let datetime = Series::new("at".into(), [at(2, 13, 30)])
         .cast(&datetime())
         .and_then(|series| series.cast(&DataType::String))
         .expect("text");
     assert_eq!(
-        moment.str().expect("text").get(0).map(|string| &string[..19]),
+        datetime
+            .str()
+            .expect("text")
+            .get(0)
+            .map(|string| &string[..19]),
         Some("2026-03-02 13:30:00")
     );
     let day = Series::new("on".into(), [date(5)])
