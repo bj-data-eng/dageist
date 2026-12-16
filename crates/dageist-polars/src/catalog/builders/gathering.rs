@@ -4,7 +4,7 @@
 
 use super::super::{Arguments, BuildError, backend_error};
 use super::functions::lazily;
-use super::reading::per_item_flags;
+use super::reading::per_item_booleans;
 use polars::lazy::dsl::{arg_sort_by, arg_where, concat_arr, concat_list, format_str, len};
 use polars::prelude::{Expr, SortMultipleOptions};
 
@@ -57,10 +57,10 @@ pub(super) fn polars_arg_where(arguments: &Arguments) -> Result<Expr, BuildError
 pub(super) fn polars_arg_sort_by(arguments: &Arguments) -> Result<Expr, BuildError> {
     let by = first_and_more(arguments)?;
     let options = SortMultipleOptions {
-        descending: per_item_flags(arguments, "descending", by.len(), false)?,
-        nulls_last: per_item_flags(arguments, "nulls_last", by.len(), false)?,
-        maintain_order: arguments.flag("maintain_order", false)?,
-        multithreaded: arguments.flag("multithreaded", true)?,
+        descending: per_item_booleans(arguments, "descending", by.len(), false)?,
+        nulls_last: per_item_booleans(arguments, "nulls_last", by.len(), false)?,
+        maintain_order: arguments.boolean("maintain_order", false)?,
+        multithreaded: arguments.boolean("multithreaded", true)?,
         limit: None,
     };
     Ok(arg_sort_by(by, options))

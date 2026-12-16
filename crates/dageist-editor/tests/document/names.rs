@@ -75,7 +75,7 @@ fn nothing(entry: &str) -> Value {
 fn replace(pattern: &str, value: &str, literal: Option<bool>) -> Value {
     let mut arguments = json!({ "pattern": { "pattern": pattern }, "value": string(value) });
     if let Some(literal) = literal {
-        arguments["literal"] = json!({ "flag": literal });
+        arguments["literal"] = json!({ "boolean": literal });
     }
     call("Expr.name.replace", arguments)
 }

@@ -55,7 +55,7 @@ const readKind: Decode<KindView> = readTagged<KindView>('kind', {
       type: readField(fields, path, 'type', readWord(VALUE_TYPES)),
     }),
   },
-  flag: { fields: [], read: () => ({ kind: 'flag' }) },
+  flag: { fields: [], read: () => ({ kind: 'boolean' }) },
   choice: {
     fields: ['words'],
     read: (fields, path) => ({
@@ -66,10 +66,10 @@ const readKind: Decode<KindView> = readTagged<KindView>('kind', {
   dtype: { fields: [], read: () => ({ kind: 'dtype' }) },
   duration: { fields: [], read: () => ({ kind: 'duration' }) },
   pattern: {
-    fields: ['plainTextFlag'],
+    fields: ['literalParameter'],
     read: (fields, path) => ({
       kind: 'pattern',
-      plainTextFlag: readField(fields, path, 'plainTextFlag', readNullable(readString)),
+      literalParameter: readField(fields, path, 'literalParameter', readNullable(readString)),
     }),
   },
   timeZone: {
@@ -116,7 +116,7 @@ const readDefault: Decode<DefaultView> = readTagged<DefaultView>('kind', {
   flag: {
     fields: ['value'],
     read: (fields, path) => ({
-      kind: 'flag',
+      kind: 'boolean',
       value: readField(fields, path, 'value', readBoolean),
     }),
   },
@@ -150,7 +150,7 @@ const readSetting: Decode<SettingView> = readTagged<SettingView>('kind', {
   flag: {
     fields: ['value'],
     read: (fields, path) => ({
-      kind: 'flag',
+      kind: 'boolean',
       value: readField(fields, path, 'value', readBoolean),
     }),
   },

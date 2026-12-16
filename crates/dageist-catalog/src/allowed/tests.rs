@@ -314,7 +314,7 @@ fn option_values(entry: &catalog::Entry) -> Vec<OptionCount> {
         .filter(|parameter| !table::NOT_MEASURED.contains(&(entry.id().as_str(), parameter.name())))
         .filter_map(|parameter| {
             let (count, needed) = match parameter.kind() {
-                Kind::Flag => (
+                Kind::Boolean => (
                     2 + usize::from(
                         parameter.default() == ParameterDefault::Python("None")
                             && !stood_in_for(parameter.name()),

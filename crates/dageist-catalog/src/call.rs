@@ -266,7 +266,7 @@ impl ArgumentValue for Value {
             Self::Integer(_) => ArgumentView::Integer,
             Self::Float(_) => ArgumentView::Float,
             Self::String(_) => ArgumentView::String,
-            Self::Flag(_) => ArgumentView::Flag,
+            Self::Boolean(_) => ArgumentView::Boolean,
             Self::Choice(word) => ArgumentView::Choice(word),
             Self::Dtype(_) => ArgumentView::Dtype,
             Self::Duration(_) => ArgumentView::Duration,
@@ -296,18 +296,20 @@ pub fn patterns<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str
                 _ => return None,
             };
             let plain = parameter
-                .plain_text_flag()
-                .is_some_and(|flag| match call.argument(flag) {
-                    Some(Value::Flag(Some(set))) => *set,
+                .literal_parameter()
+                .is_some_and(|literal_parameter| match call.argument(literal_parameter) {
+                    Some(Value::Boolean(Some(set))) => *set,
                     _ => entry
                         .parameters()
                         .iter()
-                        .find(|other| other.name() == flag)
-                        .is_some_and(|other| other.default().value() == DefaultValue::Flag(true)),
+                        .find(|other| other.name() == literal_parameter)
+                        .is_some_and(|other| {
+                            other.default().value() == DefaultValue::Boolean(true)
+                        }),
                 });
             // An expression is a pattern only where a Boolean option says it may be one.
             let may_be_one =
-                parameter.kind() == Kind::Pattern || parameter.plain_text_flag().is_some();
+                parameter.kind() == Kind::Pattern || parameter.literal_parameter().is_some();
             (may_be_one && !plain).then_some((parameter.name(), text.as_str()))
         })
         .collect()
@@ -396,14 +398,14 @@ pub fn week_mask_refused(call: &Call, entry: &Entry) -> Option<(Rule, String)> {
     let parameter = entry
         .parameters()
         .iter()
-        .find(|parameter| parameter.kind() == Kind::Flag && parameter.shape() == Shape::Many)?;
+        .find(|parameter| parameter.kind() == Kind::Boolean && parameter.shape() == Shape::Many)?;
     let Value::Many(items) = call.argument(parameter.name())? else {
         return None;
     };
     let mask: Vec<Option<bool>> = items
         .iter()
         .map(|item| match item {
-            Value::Flag(flag) => Some(*flag),
+            Value::Boolean(boolean) => Some(*boolean),
             _ => None,
         })
         .collect::<Option<_>>()?;
@@ -489,7 +491,7 @@ pub fn reinterpret_given_refused(
         return None;
     }
     let given = crate::allowed::ReinterpretGiven {
-        signed: matches!(call.argument("signed"), Some(Value::Flag(Some(_)))),
+        signed: matches!(call.argument("signed"), Some(Value::Boolean(Some(_)))),
         dtype: call.argument("dtype").is_some(),
     };
     let (rule, said) = crate::allowed::forbids_reinterpret_given(given)?;
@@ -551,7 +553,10 @@ pub fn starred_after(entry: &Entry, of: &str) -> Option<&'static str> {
 /// parameter that holds them and the rule and words that refuse it, as Python words it. `None`
 /// where the entry takes no Boolean for each key, or a parameter holds one Boolean or none.
 #[must_use]
-pub fn key_flags_refused(call: &Call, entry: &Entry) -> Option<(&'static str, Rule, String)> {
+pub fn per_key_booleans_refused(
+    call: &Call,
+    entry: &Entry,
+) -> Option<(&'static str, Rule, String)> {
     entry.parameters().iter().find_map(|parameter| {
         let Shape::PerItem(of) = parameter.shape() else {
             return None;
@@ -559,15 +564,20 @@ pub fn key_flags_refused(call: &Call, entry: &Entry) -> Option<(&'static str, Ru
         let Value::Many(items) = call.argument(parameter.name())? else {
             return None;
         };
-        let flags: Vec<Option<bool>> = items
+        let booleans: Vec<Option<bool>> = items
             .iter()
             .map(|item| match item {
-                Value::Flag(flag) => Some(*flag),
+                Value::Boolean(boolean) => Some(*boolean),
                 _ => None,
             })
             .collect::<Option<_>>()?;
-        crate::allowed::forbids_key_flags(parameter.name(), of, &flags, key_count(call, entry, of))
-            .map(|(rule, said)| (parameter.name(), rule, said))
+        crate::allowed::forbids_per_key_booleans(
+            parameter.name(),
+            of,
+            &booleans,
+            key_count(call, entry, of),
+        )
+        .map(|(rule, said)| (parameter.name(), rule, said))
     })
 }
 
@@ -593,7 +603,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
             return None;
         };
         let items = match lit.argument("value")? {
-            Value::Flag(None) => return Some(TypedTexts::NullList),
+            Value::Boolean(None) => return Some(TypedTexts::NullList),
             Value::Many(items) => items,
             _ => return None,
         };
@@ -601,7 +611,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
         for item in items {
             match item {
                 Value::String(_) => {}
-                Value::Flag(None) => null = true,
+                Value::Boolean(None) => null = true,
                 _ => return None,
             }
         }
@@ -733,7 +743,9 @@ fn read_constant(start: &Start, links: &[Call]) -> Constant {
             (Some(Value::String(text)), Some(())) => text
                 .parse::<i64>()
                 .map_or(Constant::NotConstant, Constant::Integer),
-            (Some(Value::Flag(Some(flag))), Some(())) => Constant::Integer(i64::from(*flag)),
+            (Some(Value::Boolean(Some(boolean))), Some(())) => {
+                Constant::Integer(i64::from(*boolean))
+            }
             _ => Constant::NotConstant,
         };
     };

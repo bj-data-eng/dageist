@@ -8,7 +8,7 @@ fn a_boolean_that_makes_a_pattern_a_literal_string_is_a_boolean_of_the_same_entr
     let mut seen = 0;
     for entry in entries() {
         for parameter in entry.parameters() {
-            let Some(flag) = parameter.plain_text_flag() else {
+            let Some(literal_parameter) = parameter.literal_parameter() else {
                 continue;
             };
             // The separator of a split is an expression, which a string literal makes a pattern.
@@ -18,14 +18,24 @@ fn a_boolean_that_makes_a_pattern_a_literal_string_is_a_boolean_of_the_same_entr
                     || (id == "Expr.str.split" && matches!(parameter.kind(), Kind::Expression(_))),
                 "{id}"
             );
-            let flagged = entry
+            let literal_parameter_entry = entry
                 .parameters()
                 .iter()
-                .find(|other| other.name() == flag)
-                .unwrap_or_else(|| panic!("{} has no flag {flag}", entry.id().as_str()));
-            assert_eq!(flagged.kind(), Kind::Flag, "{}", entry.id().as_str());
+                .find(|other| other.name() == literal_parameter)
+                .unwrap_or_else(|| {
+                    panic!("{} has no flag {literal_parameter}", entry.id().as_str())
+                });
+            assert_eq!(
+                literal_parameter_entry.kind(),
+                Kind::Boolean,
+                "{}",
+                entry.id().as_str()
+            );
             assert!(
-                matches!(flagged.default(), ParameterDefault::Python(_)),
+                matches!(
+                    literal_parameter_entry.default(),
+                    ParameterDefault::Python(_)
+                ),
                 "{}",
                 entry.id().as_str()
             );
@@ -55,7 +65,7 @@ fn the_methods_that_take_literal_are_those_whose_pattern_it_makes_a_literal_stri
             .iter()
             .find(|parameter| parameter.kind() == Kind::Pattern)
             .expect("a pattern");
-        assert_eq!(pattern.plain_text_flag(), Some("literal"), "{id}");
+        assert_eq!(pattern.literal_parameter(), Some("literal"), "{id}");
     }
     for id in [
         "Expr.str.extract",
@@ -68,7 +78,7 @@ fn the_methods_that_take_literal_are_those_whose_pattern_it_makes_a_literal_stri
             .iter()
             .find(|parameter| parameter.kind() == Kind::Pattern)
             .expect("a pattern");
-        assert_eq!(pattern.plain_text_flag(), None, "{id}");
+        assert_eq!(pattern.literal_parameter(), None, "{id}");
     }
 }
 

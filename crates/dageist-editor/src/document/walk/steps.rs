@@ -70,7 +70,7 @@ impl Walker<'_> {
         // that takes some of the values is not either, but by chance of the data.
         if matches!(
             step.call().argument("maintain_order"),
-            Some(Value::Flag(Some(true)))
+            Some(Value::Boolean(Some(true)))
         ) {
             let some = self
                 .selected
@@ -298,7 +298,7 @@ impl Walker<'_> {
             .flatten();
         let supertype = !matches!(
             self.step.argument("matches_supertype"),
-            Some(Value::Flag(Some(false)))
+            Some(Value::Boolean(Some(false)))
         );
         let mut names = Vec::new();
         for field in self.source.iter() {

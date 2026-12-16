@@ -29,7 +29,9 @@ pub(super) fn dt_month_start(expr: Expr, _: &Arguments) -> Result<Expr, BuildErr
 }
 
 pub(super) fn dt_total_days(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.dt().total_days(arguments.flag("fractional", false)?))
+    Ok(expr
+        .dt()
+        .total_days(arguments.boolean("fractional", false)?))
 }
 
 pub(super) fn dt_century(expr: Expr, _: &Arguments) -> Result<Expr, BuildError> {
@@ -107,7 +109,7 @@ pub(super) fn dt_nanosecond(expr: Expr, _: &Arguments) -> Result<Expr, BuildErro
 /// The second of the minute, with its fractional seconds as Python writes it: the integer
 /// second and its nanoseconds over a billion.
 pub(super) fn dt_second(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(if arguments.flag("fractional", false)? {
+    Ok(if arguments.boolean("fractional", false)? {
         expr.clone().dt().second() + expr.dt().nanosecond() / lit(1_000_000_000.0)
     } else {
         expr.dt().second()
@@ -115,37 +117,39 @@ pub(super) fn dt_second(expr: Expr, arguments: &Arguments) -> Result<Expr, Build
 }
 
 pub(super) fn dt_total_hours(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.dt().total_hours(arguments.flag("fractional", false)?))
+    Ok(expr
+        .dt()
+        .total_hours(arguments.boolean("fractional", false)?))
 }
 
 pub(super) fn dt_total_minutes(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr
         .dt()
-        .total_minutes(arguments.flag("fractional", false)?))
+        .total_minutes(arguments.boolean("fractional", false)?))
 }
 
 pub(super) fn dt_total_seconds(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr
         .dt()
-        .total_seconds(arguments.flag("fractional", false)?))
+        .total_seconds(arguments.boolean("fractional", false)?))
 }
 
 pub(super) fn dt_total_milliseconds(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr
         .dt()
-        .total_milliseconds(arguments.flag("fractional", false)?))
+        .total_milliseconds(arguments.boolean("fractional", false)?))
 }
 
 pub(super) fn dt_total_microseconds(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr
         .dt()
-        .total_microseconds(arguments.flag("fractional", false)?))
+        .total_microseconds(arguments.boolean("fractional", false)?))
 }
 
 pub(super) fn dt_total_nanoseconds(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr
         .dt()
-        .total_nanoseconds(arguments.flag("fractional", false)?))
+        .total_nanoseconds(arguments.boolean("fractional", false)?))
 }
 
 /// The time unit given for `parameter`, which is one of `words`.

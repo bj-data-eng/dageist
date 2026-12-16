@@ -37,7 +37,7 @@ export type OneControl =
   | { readonly control: 'field' }
   /** Something typed into the search box of its list. */
   | { readonly control: 'literal'; readonly type: LiteralType }
-  | { readonly control: 'flag' }
+  | { readonly control: 'boolean' }
   | { readonly control: 'choice'; readonly words: readonly ChoiceView[] }
   | { readonly control: 'dtype' }
   | { readonly control: 'timeZone'; readonly none: NoneView | null }
@@ -61,8 +61,8 @@ export function oneControlOf(kind: KindView): OneControl {
     case 'pattern':
     case 'path':
       return { control: 'literal', type: kind.kind };
-    case 'flag':
-      return { control: 'flag' };
+    case 'boolean':
+      return { control: 'boolean' };
     case 'choice':
       return { control: 'choice', words: kind.words };
     case 'dtype':
@@ -112,7 +112,7 @@ export function controlOf(parameter: ParameterView): ParameterControl {
   if (shape.shape === 'perItem') {
     // What a value takes when it is typed is parsed by the engine in a list of its own, which a row
     // of a list has no room for, so a parameter of another kind is not drawn here.
-    return kind.kind === 'flag' || kind.kind === 'choice'
+    return kind.kind === 'boolean' || kind.kind === 'choice'
       ? { shape: 'perItem', each: 'choose' }
       : {
           shape: 'perItem',
@@ -154,7 +154,7 @@ export function offersFields(control: ParameterControl): boolean {
  * gives, and every other kind is added by asking the engine for its first value.
  */
 export function startsWithEngineWord(kind: KindView): boolean {
-  return kind.kind === 'flag' || kind.kind === 'choice';
+  return kind.kind === 'boolean' || kind.kind === 'choice';
 }
 
 /**
@@ -221,6 +221,6 @@ export function pairsJoiner(parameter: ParameterView): '=' | '→' {
  */
 export function defaultWordOf(parameter: ParameterView): string {
   const held = parameter.defaultSetting;
-  if (held?.kind === 'flag') return String(held.value);
+  if (held?.kind === 'boolean') return String(held.value);
   return held?.kind === 'word' ? held.value : '';
 }

@@ -274,7 +274,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
                 // A pattern that every `str` method that takes one accepts: a group of `a`.
                 Kind::Pattern => Argument::Pattern("(a)".to_owned()),
                 // The Boolean a method is given that a step always gives: `reinterpret`'s `signed`.
-                Kind::Flag => Argument::Flag(Some(true)),
+                Kind::Boolean => Argument::Boolean(Some(true)),
                 other => panic!("{} takes {other:?}", entry.id().as_str()),
             };
             let value = if matches!(value, Argument::Many(_)) {
@@ -314,7 +314,7 @@ fn arguments_for(entry: &Entry, column: &str, operand: &str) -> Arguments {
         if entry.id().as_str() != "Expr.str.to_integer" {
             given.push(("format", Argument::String("%d".to_owned())));
         }
-        given.push(("strict", Argument::Flag(Some(false))));
+        given.push(("strict", Argument::Boolean(Some(false))));
     }
     // The sample's dates include one that is no business day, which a start date refuses at
     // execution unless it is rolled to the next one that is.

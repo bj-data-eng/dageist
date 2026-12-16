@@ -224,7 +224,7 @@ fn default_argument_values() -> Choices<Written> {
 /// The earlier slice and temporal join grids crossed only numbers and strings.
 fn numeric_and_text_values() -> Choices<Written> {
     default_argument_values().keep_unless(|_, value| {
-        matches!(value, Written::Flag(_) | Written::Null)
+        matches!(value, Written::Boolean(_) | Written::Null)
             .then(|| "the original grid crossed numbers and text".to_owned())
     })
 }
@@ -1433,7 +1433,7 @@ fn known_literal_cast_as_one_value() -> Known<Kind> {
     ])
 }
 
-fn known_nulls_met_by_a_flag() -> Known<Kind> {
+fn known_nulls_beside_a_boolean() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new().is("column", "Null"),
@@ -1461,7 +1461,7 @@ fn known_literals_are_one_value() -> Vec<Known<Kind>> {
     vec![
         known_texts_measured_as_1d(),
         known_literal_cast_as_one_value(),
-        known_nulls_met_by_a_flag(),
+        known_nulls_beside_a_boolean(),
         known_shift_filled_with_another_dtype(),
     ]
 }
@@ -1564,7 +1564,7 @@ fn known_x_log_y_beside_a_number() -> Known<Kind> {
     .shared()
 }
 
-fn known_bitwise_flags() -> Known<Kind> {
+fn known_bitwise_booleans() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("column", "Boolean").is("dtype", "none"),
@@ -1918,7 +1918,7 @@ fn known_struct_met_by_other_temporal_literals() -> [Known<Kind>; 2] {
     ]
 }
 
-fn known_flags_replaced_by_a_date() -> Known<Kind> {
+fn known_booleans_replaced_by_a_date() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("column", "Boolean").is("dtype", "Date"),
@@ -1928,7 +1928,7 @@ fn known_flags_replaced_by_a_date() -> Known<Kind> {
     .saying("failed to determine supertype of")
 }
 
-fn known_flags_replaced_by_other_temporal_literals() -> Known<Kind> {
+fn known_booleans_replaced_by_other_temporal_literals() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new()
@@ -1968,7 +1968,7 @@ fn known_numbers_beside_what_is_no_number() -> Vec<Known<Kind>> {
     vec![
         known_ambiguous_dtypes(),
         known_x_log_y_beside_a_number(),
-        known_bitwise_flags(),
+        known_bitwise_booleans(),
         known_text_arithmetic(),
         known_text_division(),
         known_padding_lengths(),
@@ -1976,7 +1976,7 @@ fn known_numbers_beside_what_is_no_number() -> Vec<Known<Kind>> {
         known_struct_met_by_a_date(),
         known_interval_of_structs(),
         known_text_bounded_by_a_date(),
-        known_flags_replaced_by_a_date(),
+        known_booleans_replaced_by_a_date(),
         known_strict_default_of_the_column(),
     ]
 }
@@ -2747,7 +2747,7 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.push(known_datetime_out_of_range_in_text_fill());
     known.extend(known_or_false_skips_bitwise());
     known.extend(known_struct_met_by_other_temporal_literals());
-    known.push(known_flags_replaced_by_other_temporal_literals());
+    known.push(known_booleans_replaced_by_other_temporal_literals());
     // The grid asked the rows of every cell may judge these otherwise, so the lines are shared.
     known.push(known_date_past_its_range().shared());
     known.push(known_typed_null_folded().shared());

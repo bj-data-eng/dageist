@@ -270,7 +270,7 @@ fn append_upcasts_unless_it_is_told_not_to() {
     let upcast = |other: &str, set: Option<bool>| {
         let mut arguments = json!({ "other": field(other) });
         if let Some(set) = set {
-            arguments["upcast"] = json!({ "flag": set });
+            arguments["upcast"] = json!({ "boolean": set });
         }
         walked(method("a", "Expr.append", arguments)).1
     };
@@ -291,7 +291,7 @@ fn append_without_an_upcast_refuses_a_part_of_the_dtype_that_differs() {
         walked(method(
             receiver,
             "Expr.append",
-            json!({ "other": field(other), "upcast": { "flag": false } }),
+            json!({ "other": field(other), "upcast": { "boolean": false } }),
         ))
         .1
     };
@@ -318,13 +318,13 @@ fn append_without_an_upcast_refuses_a_numeric_literal_without_an_explicit_dtype(
     let (_, refused) = walked(method(
         "a",
         "Expr.append",
-        json!({ "other": integer_literal(1), "upcast": { "flag": false } }),
+        json!({ "other": integer_literal(1), "upcast": { "boolean": false } }),
     ));
     assert_eq!(refused, Some(Rule::AppendWithoutUpcastMeetsOneDtype.name()));
     let (_, typed_in) = walked(method(
         "a",
         "Expr.append",
-        json!({ "other": typed(json!({ "integer": 1 }), "Int64"), "upcast": { "flag": false } }),
+        json!({ "other": typed(json!({ "integer": 1 }), "Int64"), "upcast": { "boolean": false } }),
     ));
     assert_eq!(typed_in, None);
 }
@@ -367,9 +367,9 @@ fn extend_constant_reads_its_count_as_an_unsigned_integer() {
     assert_eq!(counted(text("")), rule);
     assert_eq!(counted(text("-1")), rule);
     assert_eq!(counted(text("abc")), rule);
-    assert_eq!(counted(typed(json!({ "flag": null }), "Int64")), rule);
+    assert_eq!(counted(typed(json!({ "boolean": null }), "Int64")), rule);
     let null = chain(
-        call("polars.lit", json!({ "value": { "flag": null } })),
+        call("polars.lit", json!({ "value": { "boolean": null } })),
         vec![],
     );
     assert_eq!(counted(null), rule);

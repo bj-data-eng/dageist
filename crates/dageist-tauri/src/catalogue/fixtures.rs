@@ -11,7 +11,7 @@ use super::{applies_view, setting_view, value_type_view};
 fn every_setting() -> Vec<Setting> {
     let all = vec![
         Setting::ToGive,
-        Setting::Flag(true),
+        Setting::Boolean(true),
         Setting::Integer(1),
         Setting::Float(1.5),
         Setting::Text("text".to_owned()),
@@ -29,7 +29,7 @@ fn every_setting() -> Vec<Setting> {
     for setting in &all {
         match setting {
             Setting::ToGive
-            | Setting::Flag(_)
+            | Setting::Boolean(_)
             | Setting::Integer(_)
             | Setting::Float(_)
             | Setting::Text(_)

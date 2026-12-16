@@ -455,7 +455,7 @@ fn a_duration_of_a_null_is_named_by_its_first_part_as_polars_does_not_fold_it() 
             json!({ "milliseconds": chain(
                 call(
                     "polars.lit",
-                    json!({ "value": { "flag": null }, "dtype": { "dtype": "UInt8" } })
+                    json!({ "value": { "boolean": null }, "dtype": { "dtype": "UInt8" } })
                 ),
                 vec![]
             ) }),

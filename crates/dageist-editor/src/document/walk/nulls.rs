@@ -269,7 +269,7 @@ pub(super) fn starts_from_a_null(expression: &Expression) -> bool {
         expression.start(),
         Start::Call(start)
             if start.entry_id() == "polars.lit"
-                && matches!(start.argument("value"), Some(Value::Flag(None)))
+                && matches!(start.argument("value"), Some(Value::Boolean(None)))
     )
 }
 

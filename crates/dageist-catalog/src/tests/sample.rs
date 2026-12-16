@@ -44,7 +44,7 @@ fn sample_is_refused_at_the_fraction_for_both_in_either_entry_and_no_other_entry
             (at, rule),
             (Some("fraction"), Rule::SampleTakesNOrAFraction)
         );
-        let null = Given::new("n", Value::Flag(None));
+        let null = Given::new("n", Value::Boolean(None));
         assert!(refused(vec![null, given_a_number("fraction")]).is_some());
         assert!(refused(vec![given_a_number("n")]).is_none());
         assert!(refused(vec![given_a_number("fraction")]).is_none());

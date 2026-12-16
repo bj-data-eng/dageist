@@ -1070,7 +1070,7 @@ fn native_worker_refuses_a_dynamic_literal_floor_divided_by_a_null_and_keeps_ans
         df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
     );
     let null = |dtype: Option<&str>| {
-        let mut arguments = json!({ "value": { "flag": null } });
+        let mut arguments = json!({ "value": { "boolean": null } });
         if let Some(word) = dtype {
             arguments["dtype"] = json!({ "dtype": word });
         }
@@ -1243,7 +1243,7 @@ fn native_worker_refuses_a_temporal_shift_filled_with_a_dynamic_literal_and_keep
             chain(
                 call(
                     "polars.lit",
-                    json!({ "value": { "flag": null }, "dtype": { "dtype": "Date" } }),
+                    json!({ "value": { "boolean": null }, "dtype": { "dtype": "Date" } }),
                 ),
                 vec![],
             ),
@@ -1447,7 +1447,7 @@ fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering()
 /// A float literal floor divided by a `Boolean` column: Polars borrows the column as a `Series` of
 /// floats and panics, whatever the values are, which no rule of the walk refuses yet, so the step
 /// is given to the worker as a walk that allows it would give it.
-fn floor_division_by_a_flag() -> Call {
+fn floor_division_by_a_boolean() -> Call {
     select(Value::Expression(Expression::from_parts(
         Start::Call(Call::from_parts(
             "polars.lit",
@@ -1538,7 +1538,7 @@ fn native_worker_answers_a_panic_of_polars_and_is_replaced_without_failing_the_q
             state,
         );
         let began = Instant::now();
-        let answer = running.try_run(&floor_division_by_a_flag());
+        let answer = running.try_run(&floor_division_by_a_boolean());
         let step_span = (began, Instant::now());
         // And let some be asked after it has been answered, behind the panic.
         let before = asked.load(Ordering::Relaxed);

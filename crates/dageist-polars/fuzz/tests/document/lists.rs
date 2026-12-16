@@ -37,7 +37,7 @@ fn methods() -> Vec<(&'static str, &'static str, Value)> {
         all.push((
             namespace,
             "explode",
-            json!({ "empty_as_null": { "flag": true }, "keep_nulls": { "flag": false } }),
+            json!({ "empty_as_null": { "boolean": true }, "keep_nulls": { "boolean": false } }),
         ));
         for name in ["std", "var"] {
             all.push((namespace, name, json!({})));
@@ -48,17 +48,25 @@ fn methods() -> Vec<(&'static str, &'static str, Value)> {
             all.push((
                 namespace,
                 name,
-                json!({ "ignore_nulls": { "flag": false } }),
+                json!({ "ignore_nulls": { "boolean": false } }),
             ));
         }
         all.push((namespace, "sort", json!({})));
-        all.push((namespace, "sort", json!({ "descending": { "flag": true } })));
-        all.push((namespace, "sort", json!({ "nulls_last": { "flag": true } })));
+        all.push((
+            namespace,
+            "sort",
+            json!({ "descending": { "boolean": true } }),
+        ));
+        all.push((
+            namespace,
+            "sort",
+            json!({ "nulls_last": { "boolean": true } }),
+        ));
         all.push((namespace, "unique", json!({})));
         all.push((
             namespace,
             "unique",
-            json!({ "maintain_order": { "flag": true } }),
+            json!({ "maintain_order": { "boolean": true } }),
         ));
     }
     all.push(("list", "drop_nulls", json!({})));
@@ -285,9 +293,9 @@ fn step_of(place: Place, column: &str, links: Vec<Value>) -> (Value, Vec<Segment
 /// array of `Null` and on arithmetic of a list of `Null` with a null or a `true`.
 #[test]
 fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
-    let flag = |value: Option<bool>| {
+    let boolean = |value: Option<bool>| {
         chain(
-            call("polars.lit", json!({ "value": { "flag": value } })),
+            call("polars.lit", json!({ "value": { "boolean": value } })),
             vec![],
         )
     };
@@ -302,7 +310,7 @@ fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
         let column = column_of(class);
         let mut calls = vec![("diff".to_owned(), call("Expr.diff", json!({})))];
         for method in ["add", "sub", "mul", "floordiv", "mod"] {
-            for (name, other) in [("null", flag(None)), ("true", flag(Some(true)))] {
+            for (name, other) in [("null", boolean(None)), ("true", boolean(Some(true)))] {
                 calls.push((
                     format!("{method} {name}"),
                     call(&format!("Expr.{method}"), json!({ "other": other })),
@@ -545,7 +553,7 @@ fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
     let on = |column: &str, links: Vec<Value>| chain(col_call(column), links);
     let true_literal = || {
         chain(
-            call("polars.lit", json!({ "value": { "flag": true } })),
+            call("polars.lit", json!({ "value": { "boolean": true } })),
             vec![],
         )
     };
@@ -717,7 +725,7 @@ fn depth_two_columns() -> Vec<Column> {
 fn every_method_called() -> Vec<(String, Value)> {
     let literal = |value: Option<bool>| {
         chain(
-            call("polars.lit", json!({ "value": { "flag": value } })),
+            call("polars.lit", json!({ "value": { "boolean": value } })),
             vec![],
         )
     };

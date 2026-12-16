@@ -497,7 +497,7 @@ pub(super) fn extension_count_unreadable(
         (None, Value::Integer(number)) => (*number < 0).then(|| below_nothing(i128::from(*number))),
         (None, Value::Float(number)) => float_unreadable(*number),
         (None, Value::String(text)) => text_unreadable(text),
-        (None, Value::Flag(None)) => Some(NULL_COUNT.to_owned()),
+        (None, Value::Boolean(None)) => Some(NULL_COUNT.to_owned()),
         (Some(Value::Dtype(dtype)), value) => match cast_literal(value, dtype, questions)? {
             Some(scalar) => scalar_unreadable(scalar.value()),
             None => None,

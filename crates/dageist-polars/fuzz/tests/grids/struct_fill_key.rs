@@ -115,7 +115,7 @@ fn fills() -> Choices<Value> {
         ("an Int64 typed in", typed(Representative::Int64)),
         ("a Float64 typed in", typed(Representative::Float64)),
         ("a text", Written::Text("a".to_owned()).expression(None)),
-        ("a flag", Written::Flag(true).expression(None)),
+        ("a flag", Written::Boolean(true).expression(None)),
         ("a null", Written::Null.expression(None)),
     ] {
         axis = axis.with(label, value);
@@ -139,7 +139,7 @@ fn case(point: &Point) -> Result<Case, String> {
     };
     let mut arguments = json!({ "by": { "many": keys } });
     if let Some(keep) = point.order.ok_or("no order")? {
-        arguments["maintain_order"] = json!({ "flag": keep });
+        arguments["maintain_order"] = json!({ "boolean": keep });
     }
     Case::of_grouping(
         arguments,

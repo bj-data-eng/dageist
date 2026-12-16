@@ -10,7 +10,7 @@ use dageist_catalog::{entries, entry};
 use dageist_engine_contract::BuildError;
 use dageist_engine_contract::EngineError;
 
-use super::build::{choice, expression_arg, flag, many, sample, step, table_arg, text};
+use super::build::{boolean, choice, expression_arg, many, sample, step, table_arg, text};
 
 fn given(id: &str, arguments: Vec<(&str, Argument)>) -> Result<Arguments, BuildError> {
     Arguments::for_entry(entry(id).expect("an entry"), arguments)
@@ -42,8 +42,8 @@ fn arguments_that_fit_every_parameter_are_kept_for_building() {
             ("on", on_i()),
             ("how", choice("left")),
             ("suffix", text("_other")),
-            ("coalesce", Argument::Flag(None)),
-            ("allow_parallel", flag(false)),
+            ("coalesce", Argument::Boolean(None)),
+            ("allow_parallel", boolean(false)),
         ],
     )
     .expect("arguments that fit");
@@ -70,7 +70,7 @@ fn no_arguments_are_arguments_too() {
 fn arguments_that_fit_can_still_be_refused_by_building() {
     // The check is of kind and shape. A step that is missing what it needs, or whose list
     // does not match its keys, is for building to report, with Polars' own reasons.
-    let arguments = given("LazyFrame.sort", vec![("descending", flag(true))]).expect("fits");
+    let arguments = given("LazyFrame.sort", vec![("descending", boolean(true))]).expect("fits");
     let error = step("LazyFrame.sort", sample(), &arguments)
         .err()
         .expect("no keys");

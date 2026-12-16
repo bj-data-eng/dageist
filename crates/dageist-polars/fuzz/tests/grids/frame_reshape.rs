@@ -89,7 +89,7 @@ use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars::polars_types::from_polars_dtype;
 use dageist_polars_fuzz::ask::{self, Connected};
-use dageist_polars_fuzz::doc::{call, column, column_then, columns, dtype, flag, many, string};
+use dageist_polars_fuzz::doc::{boolean, call, column, column_then, columns, dtype, many, string};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::panics;
 use dageist_polars_fuzz::polars_example_dtype;
@@ -300,9 +300,9 @@ fn name_arguments(point: &mut Point, first: &str, names: &[&str], more: &[&str])
 }
 
 /// A Boolean given as the axis says, which leaves it to the step's default where it is unset.
-fn set_flag(point: &mut Point, parameter: &str, value: Option<bool>) {
+fn set_boolean_parameter(point: &mut Point, parameter: &str, value: Option<bool>) {
     if let Some(value) = value {
-        point.set(parameter, flag(value));
+        point.set(parameter, boolean(value));
     }
 }
 
@@ -449,7 +449,7 @@ fn cast_native(
 }
 
 fn set_strict(point: &mut Point, strict: Option<bool>) {
-    set_flag(point, "strict", strict);
+    set_boolean_parameter(point, "strict", strict);
     if let (Some(strict), Some(Native::Cast { strict: held, .. })) = (strict, &mut point.native) {
         *held = strict;
     }
@@ -609,7 +609,7 @@ fn a_column_given_two_pairs_is_cast_by_the_last_as_polars_says() {
 // ---------------------------------------------------------------------------
 // explode
 
-fn flags(name: &'static str) -> Choices<Option<bool>> {
+fn booleans(name: &'static str) -> Choices<Option<bool>> {
     Choices::of(
         name,
         [
@@ -620,8 +620,8 @@ fn flags(name: &'static str) -> Choices<Option<bool>> {
     )
 }
 
-fn set_explode_flag(point: &mut Point, parameter: &str, value: Option<bool>) {
-    set_flag(point, parameter, value);
+fn set_explode_boolean_parameter(point: &mut Point, parameter: &str, value: Option<bool>) {
+    set_boolean_parameter(point, parameter, value);
     let Some(Native::Explode {
         empty_as_null,
         keep_nulls,
@@ -654,11 +654,11 @@ fn explode_verdicts() -> Verdicts<Outcome> {
             point.set("columns", columns(&[held.name.as_str()]));
             point.native = Some(explode_of(&[held.name.as_str()]));
         })
-        .axis(flags("empty_as_null"), |point, value| {
-            set_explode_flag(point, "empty_as_null", *value);
+        .axis(booleans("empty_as_null"), |point, value| {
+            set_explode_boolean_parameter(point, "empty_as_null", *value);
         })
-        .axis(flags("keep_nulls"), |point, value| {
-            set_explode_flag(point, "keep_nulls", *value);
+        .axis(booleans("keep_nulls"), |point, value| {
+            set_explode_boolean_parameter(point, "keep_nulls", *value);
         })
         .axis(tables(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
@@ -682,11 +682,11 @@ fn explode_every_column_verdicts() -> Verdicts<Outcome> {
             point.set("columns", columns(&[held.name.as_str()]));
             point.native = Some(explode_of(&[held.name.as_str()]));
         })
-        .axis(flags("empty_as_null"), |point, value| {
-            set_explode_flag(point, "empty_as_null", *value);
+        .axis(booleans("empty_as_null"), |point, value| {
+            set_explode_boolean_parameter(point, "empty_as_null", *value);
         })
-        .axis(flags("keep_nulls"), |point, value| {
-            set_explode_flag(point, "keep_nulls", *value);
+        .axis(booleans("keep_nulls"), |point, value| {
+            set_explode_boolean_parameter(point, "keep_nulls", *value);
         })
         .axis(tables(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
@@ -769,11 +769,11 @@ fn explode_several_verdicts() -> Verdicts<Outcome> {
                 }
             }
         })
-        .axis(flags("empty_as_null"), |point, value| {
-            set_explode_flag(point, "empty_as_null", *value);
+        .axis(booleans("empty_as_null"), |point, value| {
+            set_explode_boolean_parameter(point, "empty_as_null", *value);
         })
-        .axis(flags("keep_nulls"), |point, value| {
-            set_explode_flag(point, "keep_nulls", *value);
+        .axis(booleans("keep_nulls"), |point, value| {
+            set_explode_boolean_parameter(point, "keep_nulls", *value);
         })
         .axis(
             fixed(

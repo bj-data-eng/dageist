@@ -10,7 +10,7 @@ use crate::catalog::{Argument, Arguments, Build};
 use dageist_catalog::entry;
 use dageist_engine_contract::BuildError;
 
-use super::build::{builder_for, choice, expression_arg, flag, many, none, pairs, run, schema};
+use super::build::{boolean, builder_for, choice, expression_arg, many, none, pairs, run, schema};
 
 /// Three rows, a key with a repeat, and an integer, a float and a string to aggregate. The
 /// integers hold a null, which the first and the last of a group may skip.
@@ -44,7 +44,7 @@ fn grouped(
         "LazyFrame.group_by",
         vec![
             ("by", many(vec![expression_arg(col("k"))])),
-            ("maintain_order", flag(true)),
+            ("maintain_order", boolean(true)),
         ],
     );
     let mut group = start(table(), &keys)?;
@@ -227,7 +227,7 @@ fn a_shortcut_aggregates_every_column_that_is_not_a_key_as_the_documentation_sho
 fn first_and_last_take_the_null_of_a_group_unless_they_are_told_to_skip_it() {
     let first = shortcut("LazyGroupBy.first", Vec::new());
     assert_eq!(integer_values(&first, "x"), [Some(1), None]);
-    let first = shortcut("LazyGroupBy.first", vec![("ignore_nulls", flag(true))]);
+    let first = shortcut("LazyGroupBy.first", vec![("ignore_nulls", boolean(true))]);
     assert_eq!(integer_values(&first, "x"), [Some(1), Some(4)]);
     let last = shortcut("LazyGroupBy.last", Vec::new());
     assert_eq!(integer_values(&last, "x"), [Some(3), Some(4)]);

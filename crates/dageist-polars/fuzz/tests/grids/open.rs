@@ -539,7 +539,7 @@ fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
             let condition = chain(
                 call(
                     "polars.when",
-                    json!({ "predicates": many(vec![Written::Flag(true).expression(None)]) }),
+                    json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) }),
                 ),
                 vec![
                     call("When.then", json!({ "statement": value(typed) })),

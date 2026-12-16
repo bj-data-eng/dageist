@@ -199,8 +199,12 @@ pub(super) fn integer(value: i64) -> Expr {
 }
 
 /// A Boolean.
-pub(super) fn flag(value: bool) -> Expr {
-    function("polars.lit", vec![("value", Argument::Flag(Some(value)))]).expect("a flag builds")
+pub(super) fn boolean(value: bool) -> Expr {
+    function(
+        "polars.lit",
+        vec![("value", Argument::Boolean(Some(value)))],
+    )
+    .expect("a flag builds")
 }
 
 /// A null of `dtype`.
@@ -208,7 +212,7 @@ pub(super) fn null_of(dtype: &DataType) -> Result<Expr, BuildError> {
     function(
         "polars.lit",
         vec![
-            ("value", Argument::Flag(None)),
+            ("value", Argument::Boolean(None)),
             ("dtype", Argument::Dtype(dtype.clone())),
         ],
     )
@@ -291,9 +295,9 @@ pub(super) fn condition_with(id: &str) -> Result<Expr, BuildError> {
     for link in *links {
         let entry = entry(link);
         let given = if entry.parameters().iter().any(|p| p.name() == "statement") {
-            vec![("statement", expression(flag(true)))]
+            vec![("statement", expression(boolean(true)))]
         } else {
-            vec![("predicates", expressions(vec![flag(true)]))]
+            vec![("predicates", expressions(vec![boolean(true)]))]
         };
         let arguments = arguments(entry, given)?;
         match (builder_for(entry), state.take()) {

@@ -13,7 +13,7 @@ use super::{
     Compared, Difference, Failure, LIMIT, Leniency, compare_first_values, compare_previews, order,
     second_judge, settle, settle_crashed,
 };
-use crate::doc::{call, column, column_then, flag, integer, integer_literal, many, named, then};
+use crate::doc::{boolean, call, column, column_then, integer, integer_literal, many, named, then};
 use crate::judge::{Case, Connections, Depth};
 
 fn case_of(entry: &str, arguments: Value) -> Case {
@@ -33,7 +33,7 @@ fn select_a(links: Vec<Value>) -> Case {
 fn group_by_k(maintain_order: Option<bool>) -> Case {
     let mut arguments = json!({ "by": many(vec![column("k")]) });
     if let Some(keep) = maintain_order {
-        arguments["maintain_order"] = flag(keep);
+        arguments["maintain_order"] = boolean(keep);
     }
     Case::of_grouping(
         arguments,
@@ -48,9 +48,9 @@ fn group_by_k(maintain_order: Option<bool>) -> Case {
 /// with the argument that asks for it.
 fn unordered_calls() -> [(&'static str, Value); 3] {
     [
-        ("Expr.mode", json!({ "maintain_order": flag(true) })),
-        ("Expr.unique", json!({ "maintain_order": flag(true) })),
-        ("Expr.value_counts", json!({ "sort": flag(true) })),
+        ("Expr.mode", json!({ "maintain_order": boolean(true) })),
+        ("Expr.unique", json!({ "maintain_order": boolean(true) })),
+        ("Expr.value_counts", json!({ "sort": boolean(true) })),
     ]
 }
 
@@ -103,10 +103,10 @@ fn values_in_an_order_the_document_pins_are_held_to_it() {
 #[test]
 fn values_a_call_gives_in_no_fixed_order_may_come_in_another_order() {
     for entry in ["Expr.mode", "Expr.unique", "Expr.value_counts"] {
-        for arguments in [json!({}), json!({ "maintain_order": flag(false) })] {
+        for arguments in [json!({}), json!({ "maintain_order": boolean(false) })] {
             // `maintain_order` is no parameter of `value_counts`, which has `sort`.
             let arguments = if entry == "Expr.value_counts" {
-                json!({ "sort": flag(false) })
+                json!({ "sort": boolean(false) })
             } else {
                 arguments
             };
@@ -332,7 +332,10 @@ fn a_free_call_in_a_context_that_names_no_column_frees_every_column() {
 fn a_call_asked_for_its_order_frees_no_column() {
     let case = select_all(vec![column_then(
         "a",
-        vec![call("Expr.unique", json!({ "maintain_order": flag(true) }))],
+        vec![call(
+            "Expr.unique",
+            json!({ "maintain_order": boolean(true) }),
+        )],
     )]);
     assert_eq!(freedom_of(&case).values, columns(&[]));
 }
@@ -816,7 +819,7 @@ fn a_cell_that_panicked_in_process_and_met_the_worker_is_counted_or_an_end_or_a_
 fn sort_on(by: Value, maintain_order: Option<bool>) -> Case {
     let mut arguments = json!({ "by": many(vec![by]) });
     if let Some(keep) = maintain_order {
-        arguments["maintain_order"] = flag(keep);
+        arguments["maintain_order"] = boolean(keep);
     }
     case_of("LazyFrame.sort", arguments)
 }
@@ -919,7 +922,7 @@ fn the_worker_is_not_asked_of_a_sample_with_replacement_past_what_is_asked() {
             ("n", integer_literal(1_001)),
             ("fraction", crate::doc::float_literal(3.5)),
         ] {
-            let arguments = json!({ size.0: size.1, "with_replacement": flag(true) });
+            let arguments = json!({ size.0: size.1, "with_replacement": boolean(true) });
             let text = crate::doc::document(vec![crate::doc::step(
                 "s",
                 "LazyFrame.select",

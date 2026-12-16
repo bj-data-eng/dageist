@@ -180,7 +180,7 @@ pub(super) fn polars_nth(arguments: &Arguments) -> Result<Expr, BuildError> {
     };
     Ok(Selector::ByIndex {
         indices: indices.into(),
-        strict: arguments.flag("strict", true)?,
+        strict: arguments.boolean("strict", true)?,
     }
     .as_expr())
 }

@@ -14,8 +14,12 @@ fn parameter(entry_id: &str, name: &str) -> &'static Parameter {
 #[test]
 fn starter_defaults_are_catalogue_metadata() {
     for (entry_id, name, expected) in [
-        ("LazyFrame.sort", "descending", DefaultValue::Flag(false)),
-        ("LazyFrame.join", "allow_parallel", DefaultValue::Flag(true)),
+        ("LazyFrame.sort", "descending", DefaultValue::Boolean(false)),
+        (
+            "LazyFrame.join",
+            "allow_parallel",
+            DefaultValue::Boolean(true),
+        ),
         (
             "LazyFrame.join",
             "how",
@@ -49,7 +53,7 @@ fn starter_defaults_are_catalogue_metadata() {
             "offset",
             DefaultValue::Integer(0),
         ),
-        ("LazyFrame.drop", "strict", DefaultValue::Flag(true)),
+        ("LazyFrame.drop", "strict", DefaultValue::Boolean(true)),
         ("LazyFrame.slice", "offset", DefaultValue::Required),
         ("LazyFrame.slice", "length", DefaultValue::Unset),
         ("LazyFrame.gather_every", "n", DefaultValue::Required),
@@ -77,5 +81,5 @@ fn an_omittable_option_still_declares_the_choices_it_can_be_given() {
 
     let coalesce = parameter("LazyFrame.join", "coalesce");
     assert_eq!(coalesce.default(), ParameterDefault::Python("None"));
-    assert_eq!(coalesce.kind(), Kind::Flag);
+    assert_eq!(coalesce.kind(), Kind::Boolean);
 }

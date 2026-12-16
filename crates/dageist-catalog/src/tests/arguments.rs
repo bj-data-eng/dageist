@@ -8,7 +8,7 @@ enum Argument {
     Integer,
     Float,
     Text,
-    Flag,
+    Boolean,
     Choice(String),
     Dtype,
     Many(Vec<Self>),
@@ -23,7 +23,7 @@ impl ArgumentValue for Argument {
             Self::Integer => ArgumentView::Integer,
             Self::Float => ArgumentView::Float,
             Self::Text => ArgumentView::String,
-            Self::Flag => ArgumentView::Flag,
+            Self::Boolean => ArgumentView::Boolean,
             Self::Choice(word) => ArgumentView::Choice(word),
             Self::Dtype => ArgumentView::Dtype,
             Self::Many(items) => ArgumentView::Many(items),
@@ -159,7 +159,7 @@ fn a_parameter_of_shape_many_takes_a_list_and_each_item_must_fit() {
         );
         let error = given(
             "LazyFrame.sort",
-            vec![(parameter, Argument::Many(vec![Argument::Flag]))],
+            vec![(parameter, Argument::Many(vec![Argument::Boolean]))],
         )
         .expect_err("a flag is not an expression");
         assert!(
@@ -209,13 +209,13 @@ fn a_parameter_of_shape_one_does_not_take_a_list() {
 #[test]
 fn a_parameter_per_item_takes_one_argument_or_a_list_of_them() {
     // `LazyFrame.sort(..., descending=False, ...)`: one Boolean, or one for each key.
-    assert!(given("LazyFrame.sort", vec![("descending", Argument::Flag)]).is_ok());
+    assert!(given("LazyFrame.sort", vec![("descending", Argument::Boolean)]).is_ok());
     assert!(
         given(
             "LazyFrame.sort",
             vec![(
                 "descending",
-                Argument::Many(vec![Argument::Flag, Argument::Flag])
+                Argument::Many(vec![Argument::Boolean, Argument::Boolean])
             )]
         )
         .is_ok()
@@ -237,7 +237,7 @@ fn a_parameter_per_item_takes_one_argument_or_a_list_of_them() {
         "LazyFrame.sort",
         vec![(
             "descending",
-            Argument::Many(vec![Argument::Flag, Argument::Text]),
+            Argument::Many(vec![Argument::Boolean, Argument::Text]),
         )],
     )
     .expect_err("an item that is not a flag");
@@ -310,7 +310,7 @@ fn a_cast_takes_pairs_of_a_column_and_a_dtype_or_one_dtype() {
     assert!(
         given(
             "LazyFrame.cast",
-            vec![("dtypes", Argument::Dtype), ("strict", Argument::Flag)]
+            vec![("dtypes", Argument::Dtype), ("strict", Argument::Boolean)]
         )
         .is_ok()
     );
@@ -347,8 +347,8 @@ fn lit_takes_a_value_of_any_type_a_step_can_type() {
         Argument::Integer,
         Argument::Float,
         Argument::Text,
-        Argument::Flag,
-        Argument::Flag,
+        Argument::Boolean,
+        Argument::Boolean,
     ] {
         assert!(given("polars.lit", vec![("value", value)]).is_ok());
     }
@@ -359,7 +359,7 @@ fn lit_takes_a_value_of_any_type_a_step_can_type() {
     for items in [
         vec![],
         vec![Argument::Integer, Argument::Float],
-        vec![Argument::Text, Argument::Flag],
+        vec![Argument::Text, Argument::Boolean],
     ] {
         assert!(given("polars.lit", vec![("value", Argument::Many(items))]).is_ok());
     }
@@ -411,7 +411,7 @@ fn a_later_wrong_kind_takes_precedence_over_duplicate_names() {
     let error = validate_arguments(
         sort,
         &[
-            ("descending", Argument::Flag),
+            ("descending", Argument::Boolean),
             ("descending", Argument::Text),
         ],
     )
@@ -445,7 +445,7 @@ fn the_indices_of_a_gather_are_an_expression_or_a_list_of_integers() {
         Ok(())
     );
     // A list of anything but integers is refused where it stands, as is a list of lists.
-    for item in [Argument::Float, Argument::Text, Argument::Flag] {
+    for item in [Argument::Float, Argument::Text, Argument::Boolean] {
         let error = given(
             "LazyFrame.gather",
             vec![("indices", Argument::Many(vec![Argument::Integer, item]))],

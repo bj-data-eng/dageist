@@ -675,18 +675,21 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
     }
     // Each entry that is given a count and no value is set `eager`, as `repeat` is, and is refused
     // where it is built.
-    let flag = json!({ "flag": true });
+    let boolean = json!({ "boolean": true });
     let mut arguments: Vec<(&str, Vec<(&str, Value)>)> = vec![(
         "polars.repeat",
         vec![
             ("value", integer_literal(1)),
             ("n", integer_literal(3)),
-            ("eager", flag.clone()),
+            ("eager", boolean.clone()),
         ],
     )];
     for id in ["polars.ones", "polars.zeros"] {
         assert!(ids.contains(&id));
-        arguments.push((id, vec![("n", integer_literal(3)), ("eager", flag.clone())]));
+        arguments.push((
+            id,
+            vec![("n", integer_literal(3)), ("eager", boolean.clone())],
+        ));
     }
     for (id, arguments) in arguments {
         let report = select_of(vec![start_of(id, arguments)]);

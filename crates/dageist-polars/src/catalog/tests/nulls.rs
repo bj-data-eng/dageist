@@ -7,7 +7,9 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{choice, dtype_of, expression_arg, flag, floats, integers, method, none, run};
+use super::build::{
+    boolean, choice, dtype_of, expression_arg, floats, integers, method, none, run,
+};
 
 /// `entry` applied to the column `x` of `frame` and run: the column it gives.
 fn run_on(frame: &DataFrame, id: &str, arguments: &Arguments) -> DataFrame {
@@ -320,7 +322,7 @@ fn two_numbers_are_close_within_the_tolerances_and_nan_is_equal_to_itself_only_w
     assert_eq!(run_close(&near, loose), [Some(true), Some(true)]);
     let nans = df!("x" => [f64::NAN], "y" => [f64::NAN]).unwrap();
     assert_eq!(run_close(&nans, none()), [Some(false)]);
-    let equal = Arguments::new().with("nans_equal", flag(true));
+    let equal = Arguments::new().with("nans_equal", boolean(true));
     assert_eq!(run_close(&nans, equal), [Some(true)]);
 }
 
@@ -395,7 +397,7 @@ fn a_cast_refuses_a_value_that_does_not_fit_unless_it_is_not_strict_or_wraps() {
     let lenient = cast_to(
         &frame,
         DataType::UInt8,
-        Arguments::new().with("strict", flag(false)),
+        Arguments::new().with("strict", boolean(false)),
     );
     let lenient = lenient.unwrap();
     let kept: Vec<_> = lenient
@@ -407,7 +409,7 @@ fn a_cast_refuses_a_value_that_does_not_fit_unless_it_is_not_strict_or_wraps() {
         .collect();
     assert_eq!(kept, [Some(1), Some(2), None]);
     // 300 is 44 more than a byte holds, and wrapping keeps what is over.
-    let wrapped = Arguments::new().with("wrap_numerical", flag(true));
+    let wrapped = Arguments::new().with("wrap_numerical", boolean(true));
     let wrapped = cast_to(&frame, DataType::UInt8, wrapped).unwrap();
     let kept: Vec<_> = wrapped
         .column("out")
@@ -419,8 +421,8 @@ fn a_cast_refuses_a_value_that_does_not_fit_unless_it_is_not_strict_or_wraps() {
     assert_eq!(kept, [Some(1), Some(2), Some(44)]);
     // Python lets wrapping win over `strict`.
     let both = Arguments::new()
-        .with("wrap_numerical", flag(true))
-        .with("strict", flag(true));
+        .with("wrap_numerical", boolean(true))
+        .with("strict", boolean(true));
     assert!(cast_to(&frame, DataType::UInt8, both).is_ok());
 }
 

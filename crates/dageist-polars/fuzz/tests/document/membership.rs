@@ -145,7 +145,7 @@ fn implode_given_maintain_order_false_gives_a_list_of_the_dtype_of_the_values() 
         "t",
         vec![call(
             "Expr.implode",
-            json!({ "maintain_order": { "flag": false } }),
+            json!({ "maintain_order": { "boolean": false } }),
         )],
     );
     assert_eq!(
@@ -353,7 +353,7 @@ fn a_list_column_looked_up_in_lists_of_lists_is_not_refused_for_an_option_either
             "Expr.is_in",
             json!({
                 "other": field_then("l", vec![implode()]),
-                "nulls_equal": { "flag": false },
+                "nulls_equal": { "boolean": false },
             }),
         )],
     );

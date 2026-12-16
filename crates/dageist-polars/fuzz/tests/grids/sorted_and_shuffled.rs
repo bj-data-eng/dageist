@@ -117,7 +117,7 @@ impl Which {
 }
 
 /// How a Boolean parameter is given: left to its default, true and false.
-fn flag_words() -> [(&'static str, Option<bool>); 3] {
+fn boolean_settings() -> [(&'static str, Option<bool>); 3] {
     [
         ("not set", None),
         ("true", Some(true)),
@@ -138,10 +138,10 @@ impl Setting {
     fn arguments(self) -> Map<String, Value> {
         let mut arguments = Map::new();
         if let Some(set) = self.descending {
-            arguments.insert("descending".to_owned(), doc::flag(set));
+            arguments.insert("descending".to_owned(), doc::boolean(set));
         }
         if let Some(set) = self.nulls_last {
-            arguments.insert("nulls_last".to_owned(), doc::flag(set));
+            arguments.insert("nulls_last".to_owned(), doc::boolean(set));
         }
         if let Some(seed) = self.seed {
             arguments.insert("seed".to_owned(), doc::integer(seed));
@@ -173,8 +173,8 @@ const SEEDS: [i64; 2] = [0, 1];
 /// `shuffle` not set and at two values.
 fn calls(name: &'static str) -> Choices<Called> {
     let mut axis = Choices::new(name);
-    for (descending_label, descending) in flag_words() {
-        for (nulls_label, nulls_last) in flag_words() {
+    for (descending_label, descending) in boolean_settings() {
+        for (nulls_label, nulls_last) in boolean_settings() {
             axis = axis.with(
                 format!(
                     "{} descending {descending_label}, nulls_last {nulls_label}",
@@ -611,7 +611,7 @@ fn afters() -> Choices<After> {
             "Expr.set_sorted(descending)",
             vec![call(
                 "Expr.set_sorted",
-                json!({ "descending": doc::flag(true) }),
+                json!({ "descending": doc::boolean(true) }),
             )],
         ),
         (

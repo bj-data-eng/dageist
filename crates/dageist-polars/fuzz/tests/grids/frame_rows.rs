@@ -413,9 +413,9 @@ struct Several {
     kept: [bool; 3],
 }
 
-fn flag_written(value: bool) -> Value {
+fn boolean_literal(value: bool) -> Value {
     chain(
-        call("polars.lit", json!({ "value": { "flag": value } })),
+        call("polars.lit", json!({ "value": { "boolean": value } })),
         Vec::new(),
     )
 }
@@ -447,14 +447,14 @@ fn several_forms() -> Vec<Several> {
         },
         Several {
             label: "a literal true alone",
-            predicates: Some(vec![flag_written(true)]),
+            predicates: Some(vec![boolean_literal(true)]),
             constraints: None,
             own: Some(lit(true)),
             kept: [false; 3],
         },
         Several {
             label: "a literal false alone",
-            predicates: Some(vec![flag_written(false)]),
+            predicates: Some(vec![boolean_literal(false)]),
             constraints: None,
             own: Some(lit(false)),
             kept: [true; 3],
@@ -468,35 +468,35 @@ fn several_forms() -> Vec<Several> {
         },
         Several {
             label: "a flag column and a literal true",
-            predicates: Some(vec![f(), flag_written(true)]),
+            predicates: Some(vec![f(), boolean_literal(true)]),
             constraints: None,
             own: Some(all_of(vec![col("f"), lit(true)])),
             kept: [false, true, true],
         },
         Several {
             label: "a literal true and a flag column",
-            predicates: Some(vec![flag_written(true), f()]),
+            predicates: Some(vec![boolean_literal(true), f()]),
             constraints: None,
             own: Some(all_of(vec![lit(true), col("f")])),
             kept: [false, true, true],
         },
         Several {
             label: "a flag column and a literal false",
-            predicates: Some(vec![f(), flag_written(false)]),
+            predicates: Some(vec![f(), boolean_literal(false)]),
             constraints: None,
             own: Some(all_of(vec![col("f"), lit(false)])),
             kept: [true; 3],
         },
         Several {
             label: "a literal false and a flag column",
-            predicates: Some(vec![flag_written(false), f()]),
+            predicates: Some(vec![boolean_literal(false), f()]),
             constraints: None,
             own: Some(all_of(vec![lit(false), col("f")])),
             kept: [true; 3],
         },
         Several {
             label: "a literal false twice",
-            predicates: Some(vec![flag_written(false), flag_written(false)]),
+            predicates: Some(vec![boolean_literal(false), boolean_literal(false)]),
             constraints: None,
             own: Some(all_of(vec![lit(false), lit(false)])),
             kept: [true; 3],
@@ -524,14 +524,14 @@ fn several_forms() -> Vec<Several> {
         },
         Several {
             label: "a literal false and a constraint",
-            predicates: Some(vec![flag_written(false)]),
+            predicates: Some(vec![boolean_literal(false)]),
             constraints: Some(vec![equals_one("n", 1)]),
             own: Some(all_of(vec![lit(false), col("n").eq(lit(1))])),
             kept: [true; 3],
         },
         Several {
             label: "a literal true and a constraint",
-            predicates: Some(vec![flag_written(true)]),
+            predicates: Some(vec![boolean_literal(true)]),
             constraints: Some(vec![equals_one("n", 1)]),
             own: Some(all_of(vec![lit(true), col("n").eq(lit(1))])),
             kept: [false, false, true],
@@ -637,11 +637,11 @@ fn remove_pair_verdicts() -> Verdicts<Outcome> {
                 }
             }
             if let Some(Native::Remove(own)) = point.native.take() {
-                let flag = col("f");
+                let boolean = col("f");
                 point.native = Some(Native::Remove(all_of(if *before {
-                    vec![own, flag]
+                    vec![own, boolean]
                 } else {
-                    vec![flag, own]
+                    vec![boolean, own]
                 })));
             }
         })
@@ -669,12 +669,12 @@ fn null_on_oobs() -> Choices<Option<bool>> {
     )
 }
 
-fn set_null_on_oob(point: &mut Point, flag: Option<bool>) {
-    if let Some(flag) = flag {
-        point.set("null_on_oob", json!({ "flag": flag }));
+fn set_null_on_oob(point: &mut Point, boolean: Option<bool>) {
+    if let Some(boolean) = boolean {
+        point.set("null_on_oob", json!({ "boolean": boolean }));
     }
     if let Some(Native::Gather { null_on_oob, .. }) = &mut point.native {
-        *null_on_oob = flag.unwrap_or(false);
+        *null_on_oob = boolean.unwrap_or(false);
     }
 }
 
@@ -696,8 +696,8 @@ fn gather_class_verdicts() -> Verdicts<Outcome> {
                 null_on_oob: false,
             });
         })
-        .axis(null_on_oobs(), |point, flag| {
-            set_null_on_oob(point, *flag);
+        .axis(null_on_oobs(), |point, boolean| {
+            set_null_on_oob(point, *boolean);
         })
         .axis(tables(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
@@ -797,7 +797,9 @@ fn gather_places_verdicts() -> Verdicts<Outcome> {
                 null_on_oob: false,
             });
         })
-        .axis(null_on_oobs(), |point, flag| set_null_on_oob(point, *flag))
+        .axis(null_on_oobs(), |point, boolean| {
+            set_null_on_oob(point, *boolean)
+        })
         .axis(tables(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
@@ -898,7 +900,9 @@ fn gather_expression_verdicts() -> Verdicts<Outcome> {
                 });
             },
         )
-        .axis(null_on_oobs(), |point, flag| set_null_on_oob(point, *flag))
+        .axis(null_on_oobs(), |point, boolean| {
+            set_null_on_oob(point, *boolean)
+        })
         .axis(tables(), |point, table| point.table = Some(*table))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(|point| judged_with_dtypes(point, &question_of(point)))
@@ -923,8 +927,8 @@ fn gathered(label: &'static str, places: &[i64], null_on_oob: Option<bool>) -> R
         "indices",
         many(places.iter().map(|place| integer(*place)).collect()),
     )];
-    if let Some(flag) = null_on_oob {
-        arguments.push(("null_on_oob", json!({ "flag": flag })));
+    if let Some(boolean) = null_on_oob {
+        arguments.push(("null_on_oob", json!({ "boolean": boolean })));
     }
     Rows {
         label,
@@ -971,7 +975,7 @@ fn rows_taken() -> Vec<Rows> {
         Rows {
             label: "a literal true removed by",
             entry: REMOVE,
-            arguments: vec![("predicates", many(vec![flag_written(true)]))],
+            arguments: vec![("predicates", many(vec![boolean_literal(true)]))],
             native: Native::Remove(lit(true)),
         },
     ]
@@ -1455,7 +1459,7 @@ fn keeping(entry: &'static str, held: &Column) -> Value {
         REMOVE => json!({ "predicates": many(vec![column("f")]) }),
         GATHER => json!({
             "indices": many(vec![integer(0), integer(2)]),
-            "null_on_oob": { "flag": true },
+            "null_on_oob": { "boolean": true },
         }),
         SELECT_SEQ | WITH_COLUMNS_SEQ => json!({ "exprs": many(vec![column(&held.name)]) }),
         _ => json!({}),
@@ -1605,7 +1609,7 @@ fn known_remove_predicate() -> Vec<Known<Kind>> {
 
 /// The classes `all_horizontal` casts to a Boolean when it combines the predicates of a remove, and
 /// that are not a Boolean: the numbers and the dtype Null, which Polars 2.2.0 casts on every table.
-const CASTS_TO_A_FLAG: [&str; 5] = ["Int8", "UInt8", "Float16", "Decimal(10, 2)", "Null"];
+const CASTS_TO_BOOLEAN: [&str; 5] = ["Int8", "UInt8", "Float16", "Decimal(10, 2)", "Null"];
 
 /// The forms of a predicate other than a numeric literal, which is of no class of a column.
 const ALL_BUT_A_NUMBER_TYPED_IN: [&str; 5] = [
@@ -1627,7 +1631,7 @@ fn uncastable_classes() -> Vec<String> {
     classes()
         .iter()
         .map(|(label, _)| label.to_string())
-        .filter(|label| label != "Boolean" && !CASTS_TO_A_FLAG.contains(&label.as_str()))
+        .filter(|label| label != "Boolean" && !CASTS_TO_BOOLEAN.contains(&label.as_str()))
         .collect()
 }
 
@@ -1639,7 +1643,7 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("column", CASTS_TO_A_FLAG)
+                .one_of("column", CASTS_TO_BOOLEAN)
                 .one_of("form", ALL_BUT_A_NUMBER_TYPED_IN),
             "Polars combines several predicates of a remove with `all_horizontal`, which casts a \
              predicate of an integer, a float, a decimal or the dtype Null to a Boolean, where a \

@@ -193,8 +193,8 @@ pub fn read_typed(
             if let Ok(number) = number(text) {
                 readings.push(Ok(Read::of_literal(number, questions)?));
             }
-            if let Some(flag) = flag(text) {
-                readings.push(Ok(Read::of_literal(flag, questions)?));
+            if let Some(boolean) = boolean(text) {
+                readings.push(Ok(Read::of_literal(boolean, questions)?));
             }
             if !matches!(typed, Typed::Value(ValueType::Any))
                 && let Some(list) = list(text)
@@ -281,10 +281,10 @@ fn float_number(text: &str) -> Result<Literal, Unread> {
 }
 
 /// The Boolean `text` is, `True` or `False` as Python writes one.
-fn flag(text: &str) -> Option<Literal> {
+fn boolean(text: &str) -> Option<Literal> {
     match text.trim() {
-        "True" => Some(Literal::Flag(true)),
-        "False" => Some(Literal::Flag(false)),
+        "True" => Some(Literal::Boolean(true)),
+        "False" => Some(Literal::Boolean(false)),
         _ => None,
     }
 }
@@ -333,7 +333,7 @@ fn list_item(text: &str) -> Option<(Literal, &str)> {
     }
     let end = text.find(',').unwrap_or(text.len());
     let (word, after) = text.split_at(end);
-    let item = flag(word).or_else(|| number(word.trim()).ok())?;
+    let item = boolean(word).or_else(|| number(word.trim()).ok())?;
     Some((item, after))
 }
 

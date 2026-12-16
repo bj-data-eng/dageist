@@ -235,7 +235,7 @@ export function typedOf(call: CallView): Typed | null {
     case 'integer':
     case 'float':
     case 'string':
-    case 'flag':
+    case 'boolean':
     case 'many':
       return { kind: 'literal', ...shown };
     default:

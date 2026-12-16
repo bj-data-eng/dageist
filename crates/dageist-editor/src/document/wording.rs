@@ -36,9 +36,9 @@ pub fn value_python(value: &Value) -> Option<String> {
         | Value::Duration(text)
         | Value::Pattern(text)
         | Value::Path(text) => string(text),
-        Value::Flag(Some(true)) => "True".to_owned(),
-        Value::Flag(Some(false)) => "False".to_owned(),
-        Value::Flag(None) => "None".to_owned(),
+        Value::Boolean(Some(true)) => "True".to_owned(),
+        Value::Boolean(Some(false)) => "False".to_owned(),
+        Value::Boolean(None) => "None".to_owned(),
         Value::TimeZone(Some(zone)) => string(zone),
         Value::TimeZone(None) => "None".to_owned(),
         // A dtype of a document is one `dtype_python` writes.

@@ -41,8 +41,13 @@ fn the_rule_of(walk: &Walk) -> String {
     }
 }
 
-fn flags(items: &[Option<bool>]) -> Value {
-    many(items.iter().map(|flag| json!({ "flag": flag })).collect())
+fn booleans(items: &[Option<bool>]) -> Value {
+    many(
+        items
+            .iter()
+            .map(|boolean| json!({ "boolean": boolean }))
+            .collect(),
+    )
 }
 
 /// The walk of the entry `id` with the keys `a` and `b` and the Booleans `given` for the parameter
@@ -109,7 +114,7 @@ const ENTRIES: [(&str, &str); 9] = [
 fn a_list_of_booleans_that_is_not_one_for_each_key_is_refused_by_its_rule() {
     for (id, parameter) in ENTRIES {
         for length in [0, 1, 3] {
-            let walk = walk_of(id, parameter, flags(&vec![Some(true); length]));
+            let walk = walk_of(id, parameter, booleans(&vec![Some(true); length]));
             assert_eq!(
                 the_rule_of(&walk),
                 "key-flags-are-one-for-each-key",
@@ -122,7 +127,7 @@ fn a_list_of_booleans_that_is_not_one_for_each_key_is_refused_by_its_rule() {
 #[test]
 fn a_boolean_of_the_list_that_is_not_set_is_refused_by_the_same_rule() {
     for (id, parameter) in ENTRIES {
-        let walk = walk_of(id, parameter, flags(&[Some(true), None]));
+        let walk = walk_of(id, parameter, booleans(&[Some(true), None]));
         assert_eq!(
             the_rule_of(&walk),
             "key-flags-are-one-for-each-key",
@@ -135,9 +140,9 @@ fn a_boolean_of_the_list_that_is_not_set_is_refused_by_the_same_rule() {
 fn one_boolean_or_a_boolean_for_each_key_is_taken() {
     for (id, parameter) in ENTRIES {
         for given in [
-            json!({ "flag": true }),
-            flags(&[Some(false), Some(true)]),
-            flags(&[Some(true), Some(true)]),
+            json!({ "boolean": true }),
+            booleans(&[Some(false), Some(true)]),
+            booleans(&[Some(true), Some(true)]),
         ] {
             assert_eq!(
                 walk_of(id, parameter, given.clone()).refusal(),

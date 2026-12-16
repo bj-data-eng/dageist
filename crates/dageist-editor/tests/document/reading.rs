@@ -714,7 +714,7 @@ fn the_value_of_an_argument_must_be_of_its_json_type() {
         ),
         (json!({ "float": 1 }), "float"),
         (json!({ "float": "1.5" }), "float"),
-        (json!({ "flag": "true" }), "flag"),
+        (json!({ "boolean": "true" }), "boolean"),
         (json!({ "string": 1 }), "string"),
         (json!({ "choice": ["a"] }), "choice"),
         (json!({ "columns": "a" }), "columns"),
@@ -826,7 +826,7 @@ fn structural_argument_errors_precede_nonfinite_values() {
         lit,
         [
             ("value", Value::Float(f64::NAN)),
-            ("extra", Value::Flag(None)),
+            ("extra", Value::Boolean(None)),
             ("dtype", Value::Integer(1)),
         ],
     )

@@ -92,7 +92,7 @@ function oneFits(control: OneControl, value: ArgumentView): string | null {
             return ['string'];
           case 'any':
           case 'anyorlist':
-            return ['integer', 'float', 'string', 'flag'];
+            return ['integer', 'float', 'string', 'boolean'];
           case 'duration':
             return ['duration'];
           case 'pattern':
@@ -104,8 +104,8 @@ function oneFits(control: OneControl, value: ArgumentView): string | null {
           default:
             return control.type satisfies never;
         }
-      case 'flag':
-        return ['flag'];
+      case 'boolean':
+        return ['boolean'];
       case 'choice':
         return ['choice'];
       case 'dtype':
@@ -155,11 +155,11 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
     case 'perItem':
       // One for each item of another parameter, or one for all of them.
       if (value.kind === 'many') {
-        return value.items.every((item) => item.kind === 'flag' || item.kind === 'choice')
+        return value.items.every((item) => item.kind === 'boolean' || item.kind === 'choice')
           ? null
           : 'an item that is no flag or choice';
       }
-      return value.kind === 'flag' || value.kind === 'choice'
+      return value.kind === 'boolean' || value.kind === 'choice'
         ? null
         : `a ${value.kind}, where a flag or a choice for each item is drawn`;
     default:
@@ -190,8 +190,8 @@ function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind 
             return 'typedFloat';
           case 'string':
             return 'typedText';
-          case 'flag':
-            return 'typedFlag';
+          case 'boolean':
+            return 'typedBoolean';
           case 'many':
             return 'typedList';
           default:
@@ -366,7 +366,7 @@ class Rebuild {
       case 'integer':
       case 'float':
       case 'string':
-      case 'flag':
+      case 'boolean':
       case 'choice':
       case 'dtype':
       case 'duration':
@@ -667,7 +667,7 @@ function startWord(start: StartView, inputs: readonly InputView[]): string {
         if (kind === 'integer') return 'typed integer';
         if (kind === 'float') return 'typed float';
         if (kind === 'string') return 'typed text';
-        if (kind === 'flag') return 'typed flag';
+        if (kind === 'boolean') return 'typed flag';
         if (kind === 'many') return 'typed list';
       }
       return `function ${start.call.entry}`;

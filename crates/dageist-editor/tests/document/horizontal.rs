@@ -840,7 +840,7 @@ fn a_sum_that_does_not_ignore_nulls_takes_a_list_an_array_and_a_struct() {
                         "polars.sum_horizontal",
                         json!({
                             "exprs": many(vec![field(column), field(column)]),
-                            "ignore_nulls": { "flag": ignores },
+                            "ignore_nulls": { "boolean": ignores },
                         }),
                     ),
                     vec![],
@@ -866,7 +866,7 @@ fn a_sum_that_does_not_ignore_nulls_adds_lists_as_they_are_whatever_they_are_bes
                     "polars.sum_horizontal",
                     json!({
                         "exprs": many(vec![field(first), field(second)]),
-                        "ignore_nulls": { "flag": ignores },
+                        "ignore_nulls": { "boolean": ignores },
                     }),
                 ),
                 vec![],

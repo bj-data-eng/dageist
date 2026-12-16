@@ -21,7 +21,7 @@ fn authored_call_nodes_keep_duplicate_arguments_and_unset_in_order() {
     let call = Call::from_parts(
         "test.unknown",
         vec![
-            Given::new("same", Value::Flag(None)),
+            Given::new("same", Value::Boolean(None)),
             Given::new("same", Value::Integer(i64::MIN)),
             Given::new(
                 "",
@@ -31,7 +31,7 @@ fn authored_call_nodes_keep_duplicate_arguments_and_unset_in_order() {
         ],
     );
     let expected = json!({"nodes": [
-        {"flag":{"value":null}},
+        {"boolean":{"value":null}},
         {"given":{"parameter":"same"}},
         {"integer":{"value":"-9223372036854775808"}},
         {"given":{"parameter":"same"}},
@@ -45,7 +45,7 @@ fn authored_call_nodes_keep_duplicate_arguments_and_unset_in_order() {
     assert_eq!(encoded(&call), expected);
     let found = decoded(expected).expect("no catalogue admission occurs here");
     assert_eq!(found, call);
-    assert_eq!(found.argument("same"), Some(&Value::Flag(None)));
+    assert_eq!(found.argument("same"), Some(&Value::Boolean(None)));
     assert_eq!(found.argument("omitted"), None);
 }
 
@@ -54,7 +54,7 @@ fn every_raw_value_variant_round_trips_and_methods_and_pairs_stay_in_order() {
     let inner = Expression::from_parts(
         Start::Call(Call::from_parts("start", vec![])),
         vec![
-            Call::from_parts("z", vec![Given::new("p", Value::Flag(Some(false)))]),
+            Call::from_parts("z", vec![Given::new("p", Value::Boolean(Some(false)))]),
             Call::from_parts("a", vec![]),
         ],
     );
@@ -72,7 +72,7 @@ fn every_raw_value_variant_round_trips_and_methods_and_pairs_stay_in_order() {
                 Value::Field("member".into()),
                 Value::Float(1.25),
                 Value::String("value".into()),
-                Value::Flag(Some(true)),
+                Value::Boolean(Some(true)),
                 Value::Choice("unchecked choice".into()),
                 Value::Dtype(
                     DocumentDtype::parse("List(Int64)", TimeZonePolicy::Validate)
@@ -124,10 +124,10 @@ fn node_records_are_closed_and_nullable_leaves_require_their_field() {
         r#"{"nodes":[],"extra":0}"#,
         r#"{"nodes":[],"nodes":[]}"#,
         r#"{"nodes":[{"unknown":{}}]}"#,
-        r#"{"nodes":[{"flag":{}}]}"#,
+        r#"{"nodes":[{"boolean":{}}]}"#,
         r#"{"nodes":[{"time_zone":{}}]}"#,
-        r#"{"nodes":[{"flag":{"value":null,"extra":0}}]}"#,
-        r#"{"nodes":[{"flag":{"value":false,"value":null}}]}"#,
+        r#"{"nodes":[{"boolean":{"value":null,"extra":0}}]}"#,
+        r#"{"nodes":[{"boolean":{"value":false,"value":null}}]}"#,
         r#"{"nodes":[{"start_hole":{"extra":0}}]}"#,
         r#"{"nodes":[{"integer":{"value":1}}]}"#,
         r#"{"nodes":[{"call":{"entry_id":"name"}}]}"#,

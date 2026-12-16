@@ -44,8 +44,8 @@ function literalOf(literal: LiteralView): LiteralRequest {
       return { kind: 'float', value: literal.value };
     case 'text':
       return { kind: 'text', value: literal.value };
-    case 'flag':
-      return { kind: 'flag', value: literal.value };
+    case 'boolean':
+      return { kind: 'boolean', value: literal.value };
     case 'list':
       return { kind: 'list', items: literal.items.map(literalOf) };
     default:
@@ -90,8 +90,8 @@ function itemArgument(literal: LiteralView): ValueRequest | null {
       return Number.isFinite(literal.value) ? numberArgument(literal.kind, literal.value) : null;
     case 'text':
       return { kind: 'string', value: literal.value };
-    case 'flag':
-      return flagArgument(literal.value);
+    case 'boolean':
+      return booleanArgument(literal.value);
     case 'list':
       // A list holds no list.
       return null;
@@ -175,8 +175,8 @@ export function wordArgument(kind: KindView, word: string): ValueRequest {
 }
 
 /** Returns the Boolean `value` as an argument. */
-export function flagArgument(value: boolean): ValueRequest {
-  return { kind: 'flag', value };
+export function booleanArgument(value: boolean): ValueRequest {
+  return { kind: 'boolean', value };
 }
 
 /** Returns the list of `items` as an argument. */

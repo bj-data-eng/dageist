@@ -126,7 +126,7 @@ fn a_literal_separator_by_default_or_by_literal_is_no_pattern_to_be_refused() {
     // `(` is no regular expression, and no owner holds it: nothing matches, and nothing is refused.
     let written = selecting(owner_then(
         "Expr.str.contains",
-        json!({ "pattern": pattern("("), "literal": { "flag": true } }),
+        json!({ "pattern": pattern("("), "literal": { "boolean": true } }),
     ));
     let report = report_of(&written);
     assert!(
@@ -282,7 +282,7 @@ fn a_separator_given_as_a_pattern_is_refused_at_its_method_where_literal_is_fals
     let split = |by: Value, literal: Option<bool>| {
         let mut arguments = json!({ "by": by });
         if let Some(literal) = literal {
-            arguments["literal"] = json!({ "flag": literal });
+            arguments["literal"] = json!({ "boolean": literal });
         }
         selecting(owner_then("Expr.str.split", arguments))
     };

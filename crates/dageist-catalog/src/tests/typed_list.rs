@@ -1,6 +1,6 @@
 use dageist_engine_contract::{Dtype, Rule};
 
-use crate::allowed::ListElement::{self, Flag, Float, Integer, Null, Text};
+use crate::allowed::ListElement::{self, Boolean, Float, Integer, Null, Text};
 use crate::allowed::typed_list_dtype;
 
 fn list_of(dtype: Dtype) -> Dtype {
@@ -19,15 +19,18 @@ fn typed(elements: &[ListElement]) -> Result<Dtype, Rule> {
 fn a_list_given_no_dtype_is_typed_by_its_first_element_that_is_not_null() {
     assert_eq!(typed(&[Integer, Integer]), Ok(list_of(Dtype::Int64)));
     assert_eq!(typed(&[Null, Text]), Ok(list_of(Dtype::String)));
-    assert_eq!(typed(&[Flag, Flag]), Ok(list_of(Dtype::Boolean)));
+    assert_eq!(typed(&[Boolean, Boolean]), Ok(list_of(Dtype::Boolean)));
     assert_eq!(typed(&[]), Ok(list_of(Dtype::Null)));
     assert_eq!(typed(&[Null, Null]), Ok(list_of(Dtype::Null)));
 }
 
 #[test]
 fn an_integer_or_a_boolean_after_a_float_is_a_float() {
-    assert_eq!(typed(&[Float, Integer, Flag]), Ok(list_of(Dtype::Float64)));
-    assert_eq!(typed(&[Integer, Flag]), Ok(list_of(Dtype::Int64)));
+    assert_eq!(
+        typed(&[Float, Integer, Boolean]),
+        Ok(list_of(Dtype::Float64))
+    );
+    assert_eq!(typed(&[Integer, Boolean]), Ok(list_of(Dtype::Int64)));
 }
 
 #[test]
@@ -35,8 +38,8 @@ fn a_list_of_types_python_does_not_infer_as_one_dtype_is_refused_by_the_rule_of_
     for elements in [
         vec![Integer, Text],
         vec![Text, Integer],
-        vec![Flag, Integer],
-        vec![Flag, Float],
+        vec![Boolean, Integer],
+        vec![Boolean, Float],
         vec![Integer, Null, Text],
         vec![Null, Float, Integer],
     ] {
@@ -68,7 +71,7 @@ fn elements_of_a_type_the_dtype_does_not_take_are_refused_whatever_the_value() {
         (vec![Text], Dtype::Int64),
         (vec![Text], Dtype::Boolean),
         (vec![Integer], Dtype::String),
-        (vec![Flag], Dtype::String),
+        (vec![Boolean], Dtype::String),
         (vec![Float], Dtype::Date),
         (
             vec![Text],
@@ -86,12 +89,12 @@ fn elements_of_a_type_the_dtype_does_not_take_are_refused_whatever_the_value() {
 #[test]
 fn elements_of_a_type_the_dtype_takes_are_left_to_their_values() {
     for (elements, dtype) in [
-        (vec![Integer, Flag, Null], Dtype::Int8),
-        (vec![Integer, Float, Flag], Dtype::Float32),
-        (vec![Flag], Dtype::Boolean),
+        (vec![Integer, Boolean, Null], Dtype::Int8),
+        (vec![Integer, Float, Boolean], Dtype::Float32),
+        (vec![Boolean], Dtype::Boolean),
         (vec![Text, Null], Dtype::String),
         (vec![Text], Dtype::Date),
-        (vec![Integer, Flag], Dtype::Date),
+        (vec![Integer, Boolean], Dtype::Date),
         (vec![Null, Null], Dtype::Time),
     ] {
         assert_eq!(
@@ -107,7 +110,7 @@ fn a_string_beside_integers_or_booleans_is_no_date_a_list_parses() {
     for dtype in [Dtype::Date, Dtype::Time] {
         for elements in [
             vec![Integer, Text],
-            vec![Text, Flag],
+            vec![Text, Boolean],
             vec![Null, Text, Integer],
         ] {
             assert_eq!(
@@ -140,19 +143,19 @@ fn a_null_among_types_python_cannot_infer_makes_the_widest_the_dtype_and_names_t
             "type String; found value of type Float64",
         ),
         (
-            vec![Flag, Text, Null],
+            vec![Boolean, Text, Null],
             "type String; found value of type Boolean",
         ),
         (
-            vec![Integer, Flag, Null],
+            vec![Integer, Boolean, Null],
             "type Int64; found value of type Boolean",
         ),
         (
-            vec![Flag, Integer, Null],
+            vec![Boolean, Integer, Null],
             "type Int64; found value of type Boolean",
         ),
         (
-            vec![Float, Flag, Null],
+            vec![Float, Boolean, Null],
             "type Float64; found value of type Boolean",
         ),
     ] {
@@ -203,7 +206,7 @@ fn the_words_of_an_element_no_dtype_reads_are_pythons_only_where_python_says_the
         "an integer given as an element of `List(Date)`"
     );
     assert_eq!(
-        said(&[Null, Text, Flag], Dtype::Date),
+        said(&[Null, Text, Boolean], Dtype::Date),
         "a Boolean given as an element of `List(Date)`"
     );
 }

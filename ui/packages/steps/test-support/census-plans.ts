@@ -79,7 +79,7 @@ const TYPED_STARTS: Readonly<Record<string, string>> = {
   integer: 'typedInteger',
   float: 'typedFloat',
   text: 'typedText',
-  flag: 'typedFlag',
+  flag: 'typedBoolean',
   list: 'typedList',
 };
 
@@ -112,7 +112,7 @@ function kindFrom(kind: CensusKind): KindView | null {
     case 'expression':
     case 'column':
     case 'field':
-    case 'flag':
+    case 'boolean':
     case 'dtype':
     case 'duration':
     case 'table':
@@ -125,7 +125,7 @@ function kindFrom(kind: CensusKind): KindView | null {
     case 'choice':
       return { kind: 'choice', words: [] };
     case 'pattern':
-      return { kind: 'pattern', plainTextFlag: null };
+      return { kind: 'pattern', literalParameter: null };
     case 'timeZone':
       return { kind: 'timeZone', none: null };
     case 'pairs': {
@@ -181,7 +181,7 @@ function slotKind(slot: TypedKind): KindView {
     case 'duration':
       return { kind: 'duration' };
     case 'pattern':
-      return { kind: 'pattern', plainTextFlag: null };
+      return { kind: 'pattern', literalParameter: null };
     case 'timeZone':
       return { kind: 'timeZone', none: null };
     case 'path':
@@ -243,8 +243,8 @@ function heldArgument(literal: string): ArgumentView | null {
       return { kind: 'float', shown: '1.5' };
     case 'text':
       return { kind: 'string', value: 'a' };
-    case 'flag':
-      return { kind: 'flag', value: true };
+    case 'boolean':
+      return { kind: 'boolean', value: true };
     case 'list':
       return { kind: 'many', items: [{ kind: 'integer', shown: '1' }] };
     default:
@@ -305,7 +305,7 @@ function planParameters(census: Census, found: Findings): void {
             kind: 'pairs',
             type: null,
             key: { kind: 'column', type: null, key: null, value: null },
-            value: { kind: 'flag', type: null, key: null, value: null },
+            value: { kind: 'boolean', type: null, key: null, value: null },
           }
         : { kind: word, type: word === 'value' ? 'integer' : null, key: null, value: null },
     );
@@ -706,7 +706,7 @@ function defaultOf(word: string): unknown {
     case 'empty':
     case 'other':
       return { kind: word };
-    case 'flag':
+    case 'boolean':
       return { kind: word, value: true };
     case 'integer':
       return { kind: word, value: 1 };
@@ -725,7 +725,7 @@ function settingOf(word: string): unknown {
   switch (word) {
     case 'unset':
       return unset;
-    case 'flag':
+    case 'boolean':
       return { kind: word, value: true };
     case 'integer':
       return { kind: word, value: 1, shown: '1' };
@@ -859,7 +859,7 @@ function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): 
     // A Boolean and a word are held as one the controls draw; any other setting is no default word.
     if (
       parameter !== undefined &&
-      (defaultWordOf(parameter) !== '') !== ['flag', 'word'].includes(word)
+      (defaultWordOf(parameter) !== '') !== ['boolean', 'word'].includes(word)
     ) {
       found.lacks(`${words}: is held as a word, or is not`);
     }

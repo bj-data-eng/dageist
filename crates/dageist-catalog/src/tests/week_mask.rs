@@ -4,7 +4,7 @@ use crate::call::week_mask_refused;
 use crate::{Dtypes, Kind, entry};
 
 fn refused(id: &'static str, mask: Vec<Option<bool>>) -> Option<(Rule, String)> {
-    let mask = Value::Many(mask.into_iter().map(Value::Flag).collect());
+    let mask = Value::Many(mask.into_iter().map(Value::Boolean).collect());
     let call = Call::from_parts(id, vec![Given::new("week_mask", mask)]);
     week_mask_refused(&call, entry(id).expect("an entry"))
 }

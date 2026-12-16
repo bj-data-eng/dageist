@@ -116,7 +116,8 @@ use dageist_engine_contract::DocumentDtype;
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Scale, Verdicts};
 use dageist_polars_fuzz::axes::{self, Param};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, columns, dtype, flag, integer, integer_literal, many, string,
+    boolean, call, chain, column, column_call, columns, dtype, integer, integer_literal, many,
+    string,
 };
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -220,7 +221,7 @@ fn nth(places: &[i64], strict: Option<bool>) -> Value {
     let mut arguments =
         json!({ "indices": many(places.iter().map(|place| integer(*place)).collect()) });
     if let Some(strict) = strict {
-        arguments["strict"] = flag(strict);
+        arguments["strict"] = boolean(strict);
     }
     call("polars.nth", arguments)
 }
@@ -857,7 +858,7 @@ fn counts() -> Choices<Value> {
             chain(
                 call(
                     "polars.lit",
-                    json!({ "value": { "flag": null }, "dtype": dtype("Int64") }),
+                    json!({ "value": { "boolean": null }, "dtype": dtype("Int64") }),
                 ),
                 Vec::new(),
             ),
@@ -865,7 +866,7 @@ fn counts() -> Choices<Value> {
         .with(
             "a null typed in",
             chain(
-                call("polars.lit", json!({ "value": { "flag": null } })),
+                call("polars.lit", json!({ "value": { "boolean": null } })),
                 Vec::new(),
             ),
         )
@@ -877,7 +878,7 @@ fn counts() -> Choices<Value> {
         .with(
             "a flag",
             chain(
-                call("polars.lit", json!({ "value": { "flag": true } })),
+                call("polars.lit", json!({ "value": { "boolean": true } })),
                 Vec::new(),
             ),
         )
@@ -1750,7 +1751,7 @@ enum StepOfNone {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Of {
     Number,
-    Flag,
+    Boolean,
     List,
 }
 
@@ -1795,7 +1796,7 @@ impl Holder {
             | Self::ExprFilter
             | Self::StepFilter(_)
             | Self::Having
-            | Self::Flattens("polars.all_horizontal" | "polars.any_horizontal") => Of::Flag,
+            | Self::Flattens("polars.all_horizontal" | "polars.any_horizontal") => Of::Boolean,
             Self::ListConcatReceiver | Self::ListConcatArgument => Of::List,
             _ => Of::Number,
         }
@@ -1962,7 +1963,7 @@ impl Given {
     fn inputs(self, of: Of) -> Vec<Value> {
         let column = || match of {
             Of::Number => column("n"),
-            Of::Flag => column("f"),
+            Of::Boolean => column("f"),
             Of::List => chain(
                 dageist_polars_fuzz::doc::column_call("n"),
                 vec![call("Expr.implode", json!({}))],
@@ -1973,7 +1974,7 @@ impl Given {
         // tells which input it comes from.
         let other = || match of {
             Of::Number => dageist_polars_fuzz::doc::column("m"),
-            Of::Flag => chain(
+            Of::Boolean => chain(
                 dageist_polars_fuzz::doc::column_call("m"),
                 vec![call("Expr.is_null", json!({}))],
             ),
@@ -2287,7 +2288,7 @@ fn standing(expression: Value, stands: Stands) -> Value {
                 call(
                     "Then.otherwise",
                     json!({ "statement": chain(
-                        call("polars.lit", json!({ "value": { "flag": null } })),
+                        call("polars.lit", json!({ "value": { "boolean": null } })),
                         Vec::new(),
                     ) }),
                 ),
@@ -2306,7 +2307,7 @@ fn standing(expression: Value, stands: Stands) -> Value {
                 call(
                     "Then.otherwise",
                     json!({ "statement": chain(
-                        call("polars.lit", json!({ "value": { "flag": null } })),
+                        call("polars.lit", json!({ "value": { "boolean": null } })),
                         Vec::new(),
                     ) }),
                 ),
@@ -2335,7 +2336,7 @@ fn standing(expression: Value, stands: Stands) -> Value {
                     call(
                         "Then.otherwise",
                         json!({ "statement": chain(
-                            call("polars.lit", json!({ "value": { "flag": null } })),
+                            call("polars.lit", json!({ "value": { "boolean": null } })),
                             Vec::new(),
                         ) }),
                     ),

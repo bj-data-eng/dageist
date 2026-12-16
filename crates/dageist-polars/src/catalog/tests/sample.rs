@@ -14,7 +14,7 @@ use polars::prelude::{
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{flag, method, run};
+use super::build::{boolean, method, run};
 
 /// The seven words of a call that gives `n`.
 fn count(n: i64) -> Arguments {
@@ -85,33 +85,33 @@ fn a_seeded_sample_gives_the_values_python_gives() {
     let values = |arguments: Arguments| integer_values(&drawn(SAMPLE, &five(), &seeded(arguments)));
     assert_eq!(values(Arguments::new()), [4]);
     assert_eq!(values(count(2)), [4, 5]);
-    assert_eq!(values(with(count(2), "shuffle", flag(true))), [4, 5]);
-    assert_eq!(values(with(count(2), "shuffle", flag(false))), [5, 4]);
+    assert_eq!(values(with(count(2), "shuffle", boolean(true))), [4, 5]);
+    assert_eq!(values(with(count(2), "shuffle", boolean(false))), [5, 4]);
     assert_eq!(values(count(3)), [5, 2, 3]);
     assert_eq!(
-        values(with(count(3), "with_replacement", flag(true))),
+        values(with(count(3), "with_replacement", boolean(true))),
         [4, 5, 3]
     );
     // The count of what it follows, with no shuffle, is the values as they are.
     assert_eq!(values(count(5)), [3, 1, 2, 5, 4]);
     assert_eq!(
-        values(with(count(5), "shuffle", flag(true))),
+        values(with(count(5), "shuffle", boolean(true))),
         [4, 2, 3, 1, 5]
     );
     assert_eq!(
-        values(with(count(5), "with_replacement", flag(true))),
+        values(with(count(5), "with_replacement", boolean(true))),
         [4, 5, 3, 5, 3]
     );
     assert_eq!(
         values(with(
-            with(count(5), "with_replacement", flag(true)),
+            with(count(5), "with_replacement", boolean(true)),
             "shuffle",
-            flag(false)
+            boolean(false)
         )),
         [3, 3, 5, 5, 4]
     );
     assert_eq!(
-        values(with(count(7), "with_replacement", flag(true))),
+        values(with(count(7), "with_replacement", boolean(true))),
         [4, 5, 3, 5, 3, 2, 4]
     );
 }
@@ -122,7 +122,7 @@ fn a_seeded_fraction_gives_the_values_python_gives() {
     assert_eq!(values(fraction(0.4)), [4, 5]);
     assert_eq!(values(fraction(1.0)), [3, 1, 2, 5, 4]);
     assert_eq!(
-        values(with(fraction(1.5), "with_replacement", flag(true))),
+        values(with(fraction(1.5), "with_replacement", boolean(true))),
         [4, 5, 3, 5, 3, 2, 4]
     );
     assert!(values(fraction(0.0)).is_empty());
@@ -137,21 +137,21 @@ fn the_seeded_sample_of_a_list_draws_the_same_indices_from_each_list() {
     assert_eq!(values(count(1)), [[5], [10]]);
     assert_eq!(values(count(2)), [[5, 4], [10, 9]]);
     assert_eq!(
-        values(with(count(2), "shuffle", flag(false))),
+        values(with(count(2), "shuffle", boolean(false))),
         [[4, 5], [9, 10]]
     );
     assert_eq!(values(count(3)), [[4, 3, 1], [9, 8, 6]]);
     assert_eq!(
-        values(with(count(5), "shuffle", flag(true))),
+        values(with(count(5), "shuffle", boolean(true))),
         [[5, 3, 1, 2, 4], [10, 8, 6, 7, 9]]
     );
     assert_eq!(
-        values(with(count(5), "with_replacement", flag(true))),
+        values(with(count(5), "with_replacement", boolean(true))),
         [[5, 4, 1, 4, 1], [10, 9, 6, 9, 6]]
     );
     assert_eq!(values(fraction(0.4)), [[5, 4], [10, 9]]);
     assert_eq!(
-        values(with(fraction(1.5), "with_replacement", flag(true))),
+        values(with(fraction(1.5), "with_replacement", boolean(true))),
         [[5, 4, 1, 4, 1, 3, 5], [10, 9, 6, 9, 6, 8, 10]]
     );
 }
@@ -202,7 +202,7 @@ fn a_sample_with_no_seed_gives_the_dtype_and_the_count_and_values_it_follows() {
     taken.sort_unstable();
     taken.dedup();
     assert!(taken.iter().all(|value| (1..=5).contains(value)));
-    let all = drawn(SAMPLE, &five(), &with(count(5), "shuffle", flag(true)));
+    let all = drawn(SAMPLE, &five(), &with(count(5), "shuffle", boolean(true)));
     assert_eq!(all.dtype(), &DataType::Int64);
     let mut all = integer_values(&all);
     all.sort_unstable();
@@ -220,8 +220,8 @@ fn a_sample_builds_no_seed_where_none_is_given_and_the_seed_where_one_is() {
     let unseeded = col("a").sample_n(lit(2), false, None, None);
     for arguments in [
         count(2),
-        with(count(2), "seed", Argument::Flag(None)),
-        with(count(2), "shuffle", Argument::Flag(None)),
+        with(count(2), "seed", Argument::Boolean(None)),
+        with(count(2), "shuffle", Argument::Boolean(None)),
     ] {
         let built = method(SAMPLE, col("a"), &arguments).expect("the method builds");
         assert_eq!(built, unseeded);
@@ -229,7 +229,7 @@ fn a_sample_builds_no_seed_where_none_is_given_and_the_seed_where_one_is() {
     let built = method(SAMPLE, col("a"), &seeded(count(2))).expect("the method builds");
     assert_ne!(built, unseeded);
     assert_eq!(built, col("a").sample_n(lit(2), false, None, Some(1)));
-    let shuffled = method(SAMPLE, col("a"), &with(count(2), "shuffle", flag(false)))
+    let shuffled = method(SAMPLE, col("a"), &with(count(2), "shuffle", boolean(false)))
         .expect("the method builds");
     assert_eq!(
         shuffled,
@@ -288,7 +288,7 @@ fn a_negative_seed_and_one_that_is_no_integer_are_refused() {
 /// values or a fraction past 3 is refused where it is built, in fixed words, and never collected.
 #[test]
 fn the_builders_hold_a_sample_with_replacement_to_what_the_tests_ask() {
-    let replacing = |arguments: Arguments| with(arguments, "with_replacement", flag(true));
+    let replacing = |arguments: Arguments| with(arguments, "with_replacement", boolean(true));
     let held = |entry: &str, arguments: Arguments| match method(entry, col("a"), &arguments) {
         Err(BuildError::WrongKind {
             parameter,
@@ -319,7 +319,10 @@ fn the_builders_hold_a_sample_with_replacement_to_what_the_tests_ask() {
         assert!(!held(entry, count(1_001)), "{entry}");
         assert!(!held(entry, fraction(3.5)), "{entry}");
         assert!(
-            !held(entry, with(count(1_001), "with_replacement", flag(false))),
+            !held(
+                entry,
+                with(count(1_001), "with_replacement", boolean(false))
+            ),
             "{entry}"
         );
         // A size that no numeric literal fixes is held, and one the length of the table is not.

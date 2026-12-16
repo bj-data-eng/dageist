@@ -210,7 +210,7 @@ fn is_close_of_a_date_and_a_numeric_literal_without_an_explicit_dtype_gives_an_u
 fn a_cast_gives_the_dtype_it_is_told_and_the_walk_follows_it() {
     let cast = call(
         "Expr.cast",
-        json!({ "dtype": dtype("Int32"), "strict": { "flag": true } }),
+        json!({ "dtype": dtype("Int32"), "strict": { "boolean": true } }),
     );
     let walked = walk_of(
         "LazyFrame.select",
@@ -276,7 +276,7 @@ fn a_numeric_literal_without_an_explicit_dtype_that_is_cast_has_the_dtype_it_is_
         "Expr.arr.head",
         "n",
         "Int8",
-        json!({ "as_array": { "flag": true } }),
+        json!({ "as_array": { "boolean": true } }),
     );
     assert_eq!(walked.refusal(), None);
     assert_eq!(walked.not_known(), None);
@@ -337,7 +337,7 @@ fn a_null_literal_of_another_dtype_given_to_a_fill_leaves_what_it_gives_not_know
     let filler = chain(
         json!({
             "entry": "polars.lit",
-            "arguments": { "value": { "flag": null }, "dtype": dtype("Float64") },
+            "arguments": { "value": { "boolean": null }, "dtype": dtype("Float64") },
         }),
         Vec::new(),
     );

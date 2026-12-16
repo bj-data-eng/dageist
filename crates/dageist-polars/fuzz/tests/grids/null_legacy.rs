@@ -248,7 +248,7 @@ fn bare_call(entry: &str) -> Value {
 
 fn null_literal() -> Value {
     chain(
-        call("polars.lit", json!({ "value": { "flag": null } })),
+        call("polars.lit", json!({ "value": { "boolean": null } })),
         Vec::new(),
     )
 }
@@ -324,7 +324,7 @@ fn replacement_cases() -> Vec<Trial> {
         );
         condition(column("f"), one.clone(), one)
     };
-    let replace_flags = || strict(column("a"), column("f"), column("f"));
+    let replace_booleans = || strict(column("a"), column("f"), column("f"));
     let replace_a = || strict(column("a"), column("a"), column("a"));
     let replace_k = || strict(column("a"), column("k"), column("k"));
     let stricter = Expected::StricterReplacement;
@@ -374,13 +374,13 @@ fn replacement_cases() -> Vec<Trial> {
             "remainder of a condition with identical scalar branches",
             then(
                 same_ones(),
-                [compare("Expr.mod", integer_literal(1)), replace_flags()],
+                [compare("Expr.mod", integer_literal(1)), replace_booleans()],
             ),
             ALLOW,
         ),
         select(
             "sum of a condition with identical scalar branches",
-            then(same_ones(), [bare_call("Expr.sum"), replace_flags()]),
+            then(same_ones(), [bare_call("Expr.sum"), replace_booleans()]),
             stricter,
         ),
         select(
@@ -410,7 +410,7 @@ fn replacement_cases() -> Vec<Trial> {
                 vec![
                     bare_call("Expr.has_nulls"),
                     call("Expr.log", json!({ "base": column("k") })),
-                    replace_flags(),
+                    replace_booleans(),
                 ],
             ),
             ALLOW,
@@ -526,7 +526,7 @@ fn replacement_cases() -> Vec<Trial> {
     ] {
         let mut links = vec![call(method, json!({ parameter: operand }))];
         if method != "Expr.str.split" {
-            links.push(replace_flags());
+            links.push(replace_booleans());
         }
         cases.push(select(
             format!("{method} broadcasts a text literal beside a column"),
@@ -570,7 +570,10 @@ fn interval(lower: Value, upper: Value) -> Value {
 }
 
 fn typed_null(word: &str) -> Value {
-    chain(literal_of(json!({ "flag": null }), Some(word)), Vec::new())
+    chain(
+        literal_of(json!({ "boolean": null }), Some(word)),
+        Vec::new(),
+    )
 }
 
 fn when_then(predicate: Value, statement: Value) -> Value {
@@ -787,7 +790,7 @@ fn null_join_cases() -> Vec<Trial> {
                 "b",
                 vec![call(
                     "Expr.cast",
-                    json!({ "dtype": dtype("UInt8"), "strict": { "flag": false } }),
+                    json!({ "dtype": dtype("UInt8"), "strict": { "boolean": false } }),
                 )],
             ),
             ALLOW,

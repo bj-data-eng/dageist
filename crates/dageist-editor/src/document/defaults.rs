@@ -73,8 +73,8 @@ pub(super) fn key_offset(call: &Call, entry: &Entry, of: &str, name: &str) -> Op
 /// `role`.
 fn equals(value: &Value, default: &DefaultValue, role: Role) -> bool {
     match (value, default) {
-        (Value::Flag(Some(value)), DefaultValue::Flag(default)) => value == default,
-        (Value::Flag(None), DefaultValue::Unset) => true,
+        (Value::Boolean(Some(value)), DefaultValue::Boolean(default)) => value == default,
+        (Value::Boolean(None), DefaultValue::Unset) => true,
         (Value::Integer(value), DefaultValue::Integer(default)) => value == default,
         (Value::Integer(value), DefaultValue::Float(default)) => {
             i32::try_from(*value).is_ok_and(|integer| f64::from(integer) == *default)

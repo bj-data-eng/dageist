@@ -127,7 +127,7 @@ fn holidays_that_are_not_a_list_of_dates_are_refused_by_their_rule_beside_any_re
             "a number with a fraction",
             lit(json!({ "float": 1.5 }), None),
         ),
-        ("a null", lit(json!({ "flag": null }), None)),
+        ("a null", lit(json!({ "boolean": null }), None)),
         ("a date", field("d")),
         ("a whole number", field("i")),
         ("a text", field("s")),
@@ -144,12 +144,12 @@ fn holidays_that_are_not_a_list_of_dates_are_refused_by_their_rule_beside_any_re
         ),
         (
             "a null of a list of whole numbers",
-            lit(json!({ "flag": null }), Some("List(Int64)")),
+            lit(json!({ "boolean": null }), Some("List(Int64)")),
         ),
         ("a list of moments", field("lt")),
         (
             "a null of a list of floats",
-            lit(json!({ "flag": null }), Some("List(Float64)")),
+            lit(json!({ "boolean": null }), Some("List(Float64)")),
         ),
     ];
     for (what, holidays) in &refused {
@@ -173,7 +173,7 @@ fn holidays_that_are_a_list_of_dates_are_taken() {
         ("a column of lists of dates", field("dl")),
         (
             "a null of a list of dates",
-            lit(json!({ "flag": null }), Some("List(Date)")),
+            lit(json!({ "boolean": null }), Some("List(Date)")),
         ),
         (
             "a list typed in, given the dtype of a list of dates",
@@ -208,7 +208,7 @@ fn holidays_the_walk_does_not_know_the_dtype_of_are_not_refused() {
 fn a_week_mask_python_refuses_is_refused_before_the_holidays_are_read() {
     // Python reads the week mask before it asks Polars, which reads the holidays when it works out
     // the schema, so a call given both refused is refused for the week mask.
-    let mask = json!({ "many": [{ "flag": true }] });
+    let mask = json!({ "many": [{ "boolean": true }] });
     let walk = walked(field_then(
         "d",
         vec![call(

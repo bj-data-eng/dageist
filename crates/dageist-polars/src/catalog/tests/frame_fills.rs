@@ -16,7 +16,7 @@ use dageist_catalog::fill::Scalar;
 use crate::catalog::{Argument, Arguments};
 
 use super::build::{
-    choice, expression_arg, flag, floats, function, integers, many, none, run, schema, step,
+    boolean, choice, expression_arg, floats, function, integers, many, none, run, schema, step,
 };
 
 fn table() -> LazyFrame {
@@ -42,7 +42,7 @@ fn strings(frame: &DataFrame, name: &str) -> Vec<Option<String>> {
         .collect()
 }
 
-fn flags(frame: &DataFrame, name: &str) -> Vec<Option<bool>> {
+fn booleans(frame: &DataFrame, name: &str) -> Vec<Option<bool>> {
     frame.column(name).unwrap().bool().unwrap().iter().collect()
 }
 
@@ -91,7 +91,7 @@ fn shift_moves_every_column_one_row_down_and_leaves_the_rows_it_left_null() {
         strings(&frame, "s"),
         [None, Some("a".into()), None, Some("c".into())]
     );
-    assert_eq!(flags(&frame, "b"), [None, Some(true), None, Some(false)]);
+    assert_eq!(booleans(&frame, "b"), [None, Some(true), None, Some(false)]);
     assert_eq!(small(&frame, "u"), [None, Some(1), None, Some(3)]);
 }
 
@@ -154,7 +154,7 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
         strings(&frame, "s"),
         [Some("a".into()), None, Some("c".into()), None]
     );
-    assert_eq!(flags(&frame, "b"), [Some(true), None, Some(false), None]);
+    assert_eq!(booleans(&frame, "b"), [Some(true), None, Some(false), None]);
 }
 
 /// With `matches_supertype` unset Python fills only the columns of the dtype of the value it was
@@ -164,7 +164,7 @@ fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset
     let given = Arguments::new()
         .with("value", number(0))
         .with_bare("value", [Some(Scalar::Integer)])
-        .with("matches_supertype", flag(false));
+        .with("matches_supertype", boolean(false));
     let frame = stepped("LazyFrame.fill_null", &given);
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(integers(&frame, "i"), [Some(1), Some(0), Some(3), Some(0)]);
@@ -173,7 +173,7 @@ fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset
     let given = Arguments::new()
         .with("value", expression_arg(lit(0.5_f64)))
         .with_bare("value", [Some(Scalar::Float)])
-        .with("matches_supertype", flag(false));
+        .with("matches_supertype", boolean(false));
     let frame = stepped("LazyFrame.fill_null", &given);
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), None]);
@@ -214,11 +214,11 @@ fn a_float_makes_a_column_of_integers_one_of_floats() {
 fn a_boolean_fills_only_the_columns_of_booleans() {
     let given = Arguments::new()
         .with("value", expression_arg(lit(true)))
-        .with_bare("value", [Some(Scalar::Flag)]);
+        .with_bare("value", [Some(Scalar::Boolean)]);
     let frame = stepped("LazyFrame.fill_null", &given);
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(
-        flags(&frame, "b"),
+        booleans(&frame, "b"),
         [Some(true), Some(true), Some(false), Some(true)]
     );
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), None]);
@@ -297,7 +297,7 @@ fn a_strategy_fills_every_column_by_the_value_before_or_a_fixed_one() {
         ]
     );
     assert_eq!(
-        flags(&forward, "b"),
+        booleans(&forward, "b"),
         [Some(true), Some(true), Some(false), Some(false)]
     );
     let zero = stepped(
@@ -315,7 +315,7 @@ fn a_strategy_fills_every_column_by_the_value_before_or_a_fixed_one() {
         ]
     );
     assert_eq!(
-        flags(&zero, "b"),
+        booleans(&zero, "b"),
         [Some(true), Some(false), Some(false), Some(false)]
     );
 }
@@ -351,7 +351,7 @@ fn clear_keeps_the_schema_and_holds_no_rows_or_n_rows_of_nulls() {
     assert_eq!(nulls.height(), 2);
     assert_eq!(integers(&nulls, "i"), [None, None]);
     assert_eq!(strings(&nulls, "s"), [None, None]);
-    assert_eq!(flags(&nulls, "b"), [None, None]);
+    assert_eq!(booleans(&nulls, "b"), [None, None]);
     assert_eq!(small(&nulls, "u"), [None, None]);
     assert_eq!(floats(&nulls, "f"), [None, None]);
 }
@@ -380,7 +380,7 @@ fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
     let typed = function(
         "polars.lit",
         &Arguments::new()
-            .with("value", flag(true))
+            .with("value", boolean(true))
             .with("dtype", Argument::Dtype(DataType::Boolean)),
     )
     .unwrap();
@@ -404,7 +404,7 @@ fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
         ]
     );
     assert_eq!(
-        flags(&frame, "b"),
+        booleans(&frame, "b"),
         [Some(true), Some(true), Some(false), Some(true)]
     );
     assert_eq!(small(&frame, "u"), [Some(1), Some(1), Some(3), Some(1)]);
@@ -556,7 +556,7 @@ fn on_a() -> Argument {
 
 #[test]
 fn unique_keeps_each_different_row_once_in_the_order_it_is_asked() {
-    let frame = uniqued(&Arguments::new().with("maintain_order", flag(true)));
+    let frame = uniqued(&Arguments::new().with("maintain_order", boolean(true)));
     assert_eq!(integers(&frame, "a"), [Some(1), Some(2), Some(2), Some(3)]);
     assert_eq!(integers(&frame, "b"), [Some(1), Some(5), Some(6), Some(7)]);
 }
@@ -571,7 +571,7 @@ fn unique_by_a_subset_keeps_the_first_the_last_or_none_of_the_rows_that_repeat_i
         let given = Arguments::new()
             .with("subset", on_a())
             .with("keep", choice(keep))
-            .with("maintain_order", flag(true));
+            .with("maintain_order", boolean(true));
         let frame = uniqued(&given);
         let found: Vec<i64> = integers(&frame, "a").into_iter().flatten().collect();
         assert_eq!(found, a, "{keep}");
@@ -586,7 +586,7 @@ fn unique_by_an_expression_compares_the_rows_by_its_value() {
     let given = Arguments::new()
         .with("subset", by_parity)
         .with("keep", choice("first"))
-        .with("maintain_order", flag(true));
+        .with("maintain_order", boolean(true));
     let frame = uniqued(&given);
     assert_eq!(integers(&frame, "a"), [Some(1), Some(2)]);
     assert_eq!(integers(&frame, "b"), [Some(1), Some(5)]);
@@ -610,7 +610,7 @@ fn unique_refuses_a_key_that_is_a_number_or_a_boolean_written_bare() {
     for (key, scalar, python) in [
         (lit(1), Scalar::Integer, "int"),
         (lit(1.5_f64), Scalar::Float, "float"),
-        (lit(true), Scalar::Flag, "bool"),
+        (lit(true), Scalar::Boolean, "bool"),
     ] {
         let given = Arguments::new()
             .with("subset", many(vec![expression_arg(key)]))

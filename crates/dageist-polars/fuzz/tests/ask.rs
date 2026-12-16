@@ -31,7 +31,7 @@ fn a_panic_of_polars_when_it_is_asked_of_a_step_fails_the_test_and_names_the_ste
 /// The step that selects `a` followed by a call of the sample `entry` that draws with replacement
 /// and is given `size` as the argument `parameter`.
 fn replacing_step(entry: &str, parameter: &str, size: Value) -> dageist_editor::document::Step {
-    let arguments = json!({ parameter: size, "with_replacement": doc::flag(true) });
+    let arguments = json!({ parameter: size, "with_replacement": doc::boolean(true) });
     let text = document(vec![step(
         "s",
         "LazyFrame.select",

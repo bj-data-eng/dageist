@@ -269,7 +269,7 @@ impl Walker<'_> {
                     .among_others(self.siblings_of_the_item())
                     .of_a_null_literal(
                         start.entry_id() == "polars.lit"
-                            && matches!(start.argument("value"), Some(Value::Flag(None))),
+                            && matches!(start.argument("value"), Some(Value::Boolean(None))),
                     )
                     .with_names(&names)
                     .with_numbers(&numbers)
@@ -2110,7 +2110,7 @@ impl Walker<'_> {
         // and the precision the walk follows say apart, and a numeric literal without an explicit
         // dtype is none of them. Arrays of two widths are refused above, by the rule of widths.
         if entry.id().as_str() == "Expr.append"
-            && matches!(link.argument("upcast"), Some(Value::Flag(Some(false))))
+            && matches!(link.argument("upcast"), Some(Value::Boolean(Some(false))))
             && let Cur::Value { dtype, .. } = &cur
             && let Some(words) = arguments.iter().find_map(|(name, other)| {
                 if name != "other" {

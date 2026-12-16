@@ -99,13 +99,13 @@ enum Which {
 /// A Boolean parameter of the batch: the parameters Python gives these methods, which are all
 /// keyword-only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Flag {
+enum BooleanParameter {
     AsciiCaseInsensitive,
     Overlapping,
     Leftmost,
 }
 
-impl Flag {
+impl BooleanParameter {
     const ALL: [Self; 3] = [
         Self::AsciiCaseInsensitive,
         Self::Overlapping,
@@ -139,13 +139,16 @@ impl Which {
     }
 
     /// Whether Python's signature of the method holds the parameter.
-    const fn takes(self, flag: Flag) -> bool {
-        match (self, flag) {
-            (_, Flag::AsciiCaseInsensitive) => true,
-            (Self::ExtractMany | Self::FindMany, Flag::Overlapping | Flag::Leftmost) => true,
-            (Self::ReplaceMany, Flag::Leftmost) => true,
-            (Self::ContainsAny | Self::ReplaceMany, Flag::Overlapping) => false,
-            (Self::ContainsAny, Flag::Leftmost) => false,
+    const fn takes(self, boolean: BooleanParameter) -> bool {
+        match (self, boolean) {
+            (_, BooleanParameter::AsciiCaseInsensitive) => true,
+            (
+                Self::ExtractMany | Self::FindMany,
+                BooleanParameter::Overlapping | BooleanParameter::Leftmost,
+            ) => true,
+            (Self::ReplaceMany, BooleanParameter::Leftmost) => true,
+            (Self::ContainsAny | Self::ReplaceMany, BooleanParameter::Overlapping) => false,
+            (Self::ContainsAny, BooleanParameter::Leftmost) => false,
         }
     }
 
@@ -166,36 +169,36 @@ fn every_method(name: &'static str) -> Choices<Which> {
 
 /// The Boolean parameters a cell sets: each one omitted, set false or set true.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Flags {
+struct BooleanParameters {
     ascii_case_insensitive: Option<bool>,
     overlapping: Option<bool>,
     leftmost: Option<bool>,
 }
 
-impl Flags {
-    const fn of(self, flag: Flag) -> Option<bool> {
-        match flag {
-            Flag::AsciiCaseInsensitive => self.ascii_case_insensitive,
-            Flag::Overlapping => self.overlapping,
-            Flag::Leftmost => self.leftmost,
+impl BooleanParameters {
+    const fn of(self, boolean: BooleanParameter) -> Option<bool> {
+        match boolean {
+            BooleanParameter::AsciiCaseInsensitive => self.ascii_case_insensitive,
+            BooleanParameter::Overlapping => self.overlapping,
+            BooleanParameter::Leftmost => self.leftmost,
         }
     }
 
-    fn set(&mut self, flag: Flag, to: Option<bool>) {
-        match flag {
-            Flag::AsciiCaseInsensitive => self.ascii_case_insensitive = to,
-            Flag::Overlapping => self.overlapping = to,
-            Flag::Leftmost => self.leftmost = to,
+    fn set(&mut self, boolean: BooleanParameter, to: Option<bool>) {
+        match boolean {
+            BooleanParameter::AsciiCaseInsensitive => self.ascii_case_insensitive = to,
+            BooleanParameter::Overlapping => self.overlapping = to,
+            BooleanParameter::Leftmost => self.leftmost = to,
         }
     }
 
     /// The Boolean parameters of `kept`, each set true.
-    fn true_of(kept: &[Flag]) -> Self {
-        let mut flags = Self::default();
-        for flag in kept {
-            flags.set(*flag, Some(true));
+    fn true_of(kept: &[BooleanParameter]) -> Self {
+        let mut boolean_parameters = Self::default();
+        for boolean in kept {
+            boolean_parameters.set(*boolean, Some(true));
         }
-        flags
+        boolean_parameters
     }
 }
 
@@ -212,24 +215,24 @@ fn states(name: &'static str) -> Choices<Option<bool>> {
 }
 
 /// How the Boolean parameters are set true, every subset of the three, as an axis named `name`.
-fn flag_subsets(name: &'static str) -> Choices<Flags> {
+fn boolean_parameter_subsets(name: &'static str) -> Choices<BooleanParameters> {
     let mut axis = Choices::new(name);
     for bits in 0_u8..8 {
-        let kept: Vec<Flag> = Flag::ALL
+        let kept: Vec<BooleanParameter> = BooleanParameter::ALL
             .into_iter()
             .enumerate()
             .filter(|(at, _)| bits & (1 << at) != 0)
-            .map(|(_, flag)| flag)
+            .map(|(_, boolean)| boolean)
             .collect();
         let label = if kept.is_empty() {
             "none".to_owned()
         } else {
             kept.iter()
-                .map(|flag| flag.parameter())
+                .map(|boolean| boolean.parameter())
                 .collect::<Vec<_>>()
                 .join(" and ")
         };
-        axis = axis.with(label, Flags::true_of(&kept));
+        axis = axis.with(label, BooleanParameters::true_of(&kept));
     }
     axis
 }
@@ -355,7 +358,7 @@ fn expression_of(held: &Held, stand: Stand, what: &str) -> Result<Value, String>
             let (start, mut links) = given(column, Form::Column, stand, what)?;
             links.push(call(
                 "Expr.filter",
-                json!({ "predicates": many(vec![Written::Flag(false).expression(None)]) }),
+                json!({ "predicates": many(vec![Written::Boolean(false).expression(None)]) }),
             ));
             links.push(call("Expr.implode", json!({})));
             Ok(chain(start, links))
@@ -392,7 +395,7 @@ struct Spec {
     receiver: Held,
     patterns: Held,
     replace_with: Held,
-    flags: Flags,
+    boolean_parameters: BooleanParameters,
     beside: Beside,
     nulls: Nulls,
     /// The strings the column of the receiver holds, where the cell sets them.
@@ -414,16 +417,16 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             expression_of(&spec.replace_with, spec.stand, "as the replacement")?,
         );
     }
-    for flag in Flag::ALL {
-        if let Some(set) = spec.flags.of(flag) {
-            if !spec.which.takes(flag) {
+    for boolean in BooleanParameter::ALL {
+        if let Some(set) = spec.boolean_parameters.of(boolean) {
+            if !spec.which.takes(boolean) {
                 return Err(format!(
                     "{} takes no `{}`, which Python's signature does not hold",
                     spec.which.id(),
-                    flag.parameter()
+                    boolean.parameter()
                 ));
             }
-            arguments.insert(flag.parameter().to_owned(), doc::flag(set));
+            arguments.insert(boolean.parameter().to_owned(), doc::boolean(set));
         }
     }
     Ok(then(
@@ -534,7 +537,7 @@ struct Point {
     receiver: Held,
     patterns: Held,
     replace_with: Held,
-    flags: Flags,
+    boolean_parameters: BooleanParameters,
     beside: Beside,
     nulls: Nulls,
     sample: Option<Vec<Option<String>>>,
@@ -563,7 +566,7 @@ impl Default for Point {
             receiver: Held::column(World::get().column("String")),
             patterns: base_patterns(),
             replace_with: base_replacement(),
-            flags: Flags::default(),
+            boolean_parameters: BooleanParameters::default(),
             beside: Beside::Nothing,
             nulls: Nulls::No,
             sample: None,
@@ -579,7 +582,7 @@ impl Point {
             receiver: self.receiver.clone(),
             patterns: self.patterns.clone(),
             replace_with: self.replace_with.clone(),
-            flags: self.flags,
+            boolean_parameters: self.boolean_parameters,
             beside: self.beside,
             nulls: self.nulls,
             sample: self.sample.clone(),
@@ -642,9 +645,9 @@ fn receivers_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of every class of the receiver with every subset of the Boolean parameters set.
-fn receiver_flags_grid() -> Verdicts<Outcome> {
+fn receiver_boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("many-receiver-flags")
+    Grid::<Point>::new("many-receiver-boolean-parameters")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -654,7 +657,10 @@ fn receiver_flags_grid() -> Verdicts<Outcome> {
         .axis(receivers(), |point, column| {
             point.receiver = Held::column(column);
         })
-        .axis(flag_subsets("flags"), |point, flags| point.flags = *flags)
+        .axis(
+            boolean_parameter_subsets("flags"),
+            |point, boolean_parameters| point.boolean_parameters = *boolean_parameters,
+        )
         .judge(|point| judged(point, &question))
 }
 
@@ -732,7 +738,10 @@ fn typed_grid() -> Verdicts<Outcome> {
             point.which = Some(*which);
         })
         .axis(typed_lists(), |point, held| point.give(held.clone()))
-        .axis(flag_subsets("flags"), |point, flags| point.flags = *flags)
+        .axis(
+            boolean_parameter_subsets("flags"),
+            |point, boolean_parameters| point.boolean_parameters = *boolean_parameters,
+        )
         .judge(|point| judged(point, &question))
 }
 
@@ -1147,13 +1156,19 @@ fn settings_grid() -> Verdicts<Outcome> {
             point.which = Some(*which);
         })
         .axis(states("ascii_case_insensitive"), |point, set| {
-            point.flags.set(Flag::AsciiCaseInsensitive, *set);
+            point
+                .boolean_parameters
+                .set(BooleanParameter::AsciiCaseInsensitive, *set);
         })
         .axis(states("overlapping"), |point, set| {
-            point.flags.set(Flag::Overlapping, *set);
+            point
+                .boolean_parameters
+                .set(BooleanParameter::Overlapping, *set);
         })
         .axis(states("leftmost"), |point, set| {
-            point.flags.set(Flag::Leftmost, *set);
+            point
+                .boolean_parameters
+                .set(BooleanParameter::Leftmost, *set);
         })
         .judge(|point| judged(point, &question))
 }
@@ -1212,7 +1227,10 @@ fn samples_grid() -> Verdicts<Outcome> {
             ),
             |point, held| point.give(held.clone()),
         )
-        .axis(flag_subsets("flags"), |point, flags| point.flags = *flags)
+        .axis(
+            boolean_parameter_subsets("flags"),
+            |point, boolean_parameters| point.boolean_parameters = *boolean_parameters,
+        )
         .judge(|point| judged(point, &question))
 }
 
@@ -1445,7 +1463,7 @@ fn every_receiver_of_the_methods_is_what_polars_says() {
 
 #[test]
 fn every_receiver_with_every_boolean_parameter_is_what_polars_says() {
-    receiver_flags_grid().assert_agree(&known(), 100);
+    receiver_boolean_parameters_grid().assert_agree(&known(), 100);
 }
 
 #[test]

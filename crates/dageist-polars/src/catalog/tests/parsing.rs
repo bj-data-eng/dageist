@@ -7,7 +7,7 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, TimeUnit, TimeZone, col, df
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{dtype_of, flag, method, run, text};
+use super::build::{boolean, dtype_of, method, run, text};
 
 fn dtype(value: DataType) -> Argument {
     Argument::Dtype(value)
@@ -168,7 +168,7 @@ fn an_integer_is_read_in_the_base_given_as_the_dtype_given() {
     };
     let lenient = Arguments::new()
         .with("base", Argument::Expression(lit(16)))
-        .with("strict", flag(false));
+        .with("strict", boolean(false));
     assert_eq!(read(lenient), [Some(255), Some(16), None]);
     let defaults = method("Expr.str.to_integer", col("s"), &Arguments::new()).unwrap();
     assert_eq!(dtype_of(&defaults), DataType::Int64);

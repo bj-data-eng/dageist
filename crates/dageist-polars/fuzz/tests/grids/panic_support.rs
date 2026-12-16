@@ -231,7 +231,7 @@ fn native_at(
     let outer = context.outer();
     let host = |prefix: &str| -> Result<Expr, String> {
         let expression = (made.native)(prefix);
-        let flag = |name: &str| col(format!("{prefix}{name}"));
+        let boolean = |name: &str| col(format!("{prefix}{name}"));
         Ok(match context.nested() {
             None => expression,
             Some(Nested::PartitionBy) => hosted(outer, prefix)
@@ -253,10 +253,10 @@ fn native_at(
             Some(Nested::ConditionPredicate) => when(expression)
                 .then(hosted(outer, prefix))
                 .otherwise(match outer {
-                    Outer::Filter | Outer::Having => flag("f").not(),
-                    _ => flag("m"),
+                    Outer::Filter | Outer::Having => boolean("f").not(),
+                    _ => boolean("m"),
                 }),
-            Some(Nested::ConditionValue) => when(flag("f"))
+            Some(Nested::ConditionValue) => when(boolean("f"))
                 .then(expression)
                 .otherwise(lit(polars::prelude::NULL)),
         })

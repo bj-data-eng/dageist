@@ -43,14 +43,14 @@ pub(super) fn untyped_literal(
         Argument::Integer(value) => Ok(lit(*value)),
         Argument::Float(value) => Ok(lit(*value)),
         Argument::String(value) => Ok(lit(value.as_str())),
-        Argument::Flag(Some(value)) => Ok(lit(*value)),
-        Argument::Flag(None) => Ok(lit(NULL)),
+        Argument::Boolean(Some(value)) => Ok(lit(*value)),
+        Argument::Boolean(None) => Ok(lit(NULL)),
         other => Err(Arguments::wrong(parameter, KindName::Literal.name(), other)),
     }
 }
 
 pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
-    if arguments.flag("allow_object", false)? {
+    if arguments.boolean("allow_object", false)? {
         return Err(refused(
             "`allow_object=True` lets Python Polars make an `Object` literal of a Python object, which a step document cannot hold; set `allow_object=False`",
         ));
@@ -79,8 +79,8 @@ fn element_value(value: &Argument) -> Result<AnyValue<'static>, BuildError> {
         Argument::Integer(value) => Ok(AnyValue::Int64(*value)),
         Argument::Float(value) => Ok(AnyValue::Float64(*value)),
         Argument::String(value) => Ok(AnyValue::StringOwned(value.as_str().into())),
-        Argument::Flag(Some(value)) => Ok(AnyValue::Boolean(*value)),
-        Argument::Flag(None) => Ok(AnyValue::Null),
+        Argument::Boolean(Some(value)) => Ok(AnyValue::Boolean(*value)),
+        Argument::Boolean(None) => Ok(AnyValue::Null),
         other => Err(Arguments::wrong("value", KindName::Literal.name(), other)),
     }
 }
@@ -201,8 +201,8 @@ pub(crate) fn typed_literal(value: &Argument, dtype: &DataType) -> Result<Scalar
         Argument::Integer(value) => Series::new(name, [*value]),
         Argument::Float(value) => Series::new(name, [*value]),
         Argument::String(value) => Series::new(name, [value.as_str()]),
-        Argument::Flag(Some(value)) => Series::new(name, [*value]),
-        Argument::Flag(None) => Series::new_null(name, 1),
+        Argument::Boolean(Some(value)) => Series::new(name, [*value]),
+        Argument::Boolean(None) => Series::new_null(name, 1),
         other => return Err(Arguments::wrong("value", KindName::Literal.name(), other)),
     }
     .strict_cast(dtype)
@@ -360,7 +360,7 @@ pub(super) fn polars_from_epoch(arguments: &Arguments) -> Result<Expr, BuildErro
 
 /// `eager` is Python's choice of a `Series` over an expression, which a step never makes.
 pub(in crate::catalog) fn lazily(arguments: &Arguments) -> Result<(), BuildError> {
-    if arguments.flag("eager", false)? {
+    if arguments.boolean("eager", false)? {
         return Err(refused(
             "`eager=True` makes a Python Polars `Series`, which a step cannot hold; set `eager=False`",
         ));
@@ -538,7 +538,7 @@ fn list_elements(
 /// inner dtype is numeric.
 fn as_integer(value: &AnyValue<'static>) -> AnyValue<'static> {
     match value {
-        AnyValue::Boolean(flag) => AnyValue::Int64(i64::from(*flag)),
+        AnyValue::Boolean(boolean) => AnyValue::Int64(i64::from(*boolean)),
         other => other.clone(),
     }
 }
@@ -546,7 +546,7 @@ fn as_integer(value: &AnyValue<'static>) -> AnyValue<'static> {
 /// An integer or a Boolean as the float it counts as, where the elements are read as floats.
 fn as_float(value: &AnyValue<'static>) -> AnyValue<'static> {
     match value {
-        AnyValue::Boolean(flag) => AnyValue::Float64(f64::from(u8::from(*flag))),
+        AnyValue::Boolean(boolean) => AnyValue::Float64(f64::from(u8::from(*boolean))),
         #[allow(clippy::cast_precision_loss)]
         AnyValue::Int64(number) => AnyValue::Float64(*number as f64),
         other => other.clone(),

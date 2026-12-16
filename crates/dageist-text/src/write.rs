@@ -404,7 +404,7 @@ fn bare_literal(expression: &Expression) -> Option<&Value> {
         [given] if given.parameter() == "value" => match given.value() {
             // `None` alone is no value to Python Polars where a parameter defaults to it, but the
             // parameter left out, so `pl.lit(None)` is written out.
-            value @ (Value::Integer(_) | Value::Float(_) | Value::Flag(Some(_))) => Some(value),
+            value @ (Value::Integer(_) | Value::Float(_) | Value::Boolean(Some(_))) => Some(value),
             _ => None,
         },
         _ => None,

@@ -224,7 +224,7 @@ fn drop_removes_the_columns_it_names_and_refuses_one_the_table_lacks_only_when_s
     assert!(gives_no_table(&one("LazyFrame.drop", named(&["zz"]))));
     let lenient = one(
         "LazyFrame.drop",
-        json!({ "columns": many(vec![columns(&["zz"]), columns(&["a"])]), "strict": { "flag": false } }),
+        json!({ "columns": many(vec![columns(&["zz"]), columns(&["a"])]), "strict": { "boolean": false } }),
     );
     assert_eq!(names(&lenient), ["f", "s"]);
     // Named twice, a column is dropped once; named by none, the table stays as it was.
@@ -310,7 +310,7 @@ fn fill_nan_puts_its_value_where_a_floating_point_column_holds_a_nan() {
     assert_eq!(rows(&filled(integer_literal(0))), with(Some("0.0")));
     assert_eq!(rows(&filled(json!({ "float": 0.5 }))), with(Some("0.5")));
     // A null fills it with a null, and the dtype stays.
-    assert_eq!(rows(&filled(json!({ "flag": null }))), with(None));
+    assert_eq!(rows(&filled(json!({ "boolean": null }))), with(None));
     // Only the floating-point column is looked at: the integers and the strings stay.
     assert_eq!(
         schema(&filled(integer_literal(0))),

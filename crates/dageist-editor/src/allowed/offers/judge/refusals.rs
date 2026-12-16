@@ -5,8 +5,8 @@ use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
     Representative, forbids, forbids_an_array_cut_of, forbids_argument_of_classes,
-    forbids_constants, forbids_conversion, forbids_decay, forbids_match_flags, forbids_numbers,
-    forbids_receiver, rule_refusal, rule_refusal_because,
+    forbids_constants, forbids_conversion, forbids_decay, forbids_numbers,
+    forbids_overlapping_with_leftmost, forbids_receiver, rule_refusal, rule_refusal_because,
 };
 use dageist_engine_contract::polars::{MomentDtype, QueryError, QuestionContext};
 use dageist_engine_contract::{
@@ -105,7 +105,7 @@ pub(super) fn by_rules(
         return Some(rule_refusal_because(*rule, said));
     }
     // Matches that overlap are not asked for with the match that starts first: Python refuses it.
-    if let Some((rule, said)) = forbids_match_flags(id, chosen.options) {
+    if let Some((rule, said)) = forbids_overlapping_with_leftmost(id, chosen.options) {
         return Some(rule_refusal_because(rule, &said));
     }
     // An `Array` sliced as an `Array` needs constants, which Polars refuses when it builds the

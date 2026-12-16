@@ -9,7 +9,7 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, col, df};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{dtype_of, expression_arg, flag, function, many, method, run, text};
+use super::build::{boolean, dtype_of, expression_arg, function, many, method, run, text};
 
 fn table() -> DataFrame {
     df!("t" => [Some("abc"), Some("xAbcx"), Some("ABc a"), None, Some("cab")]).expect("a table")
@@ -19,7 +19,7 @@ fn table() -> DataFrame {
 fn texts(items: &[Option<&str>]) -> Argument {
     let items = items
         .iter()
-        .map(|item| item.map_or(Argument::Flag(None), text))
+        .map(|item| item.map_or(Argument::Boolean(None), text))
         .collect();
     let list = function("polars.lit", &Arguments::new().with("value", many(items)))
         .expect("the list builds");
@@ -33,7 +33,7 @@ fn words(items: &[&str]) -> Argument {
 fn given(patterns: &Argument, options: &[(&'static str, bool)]) -> Arguments {
     options.iter().fold(
         Arguments::new().with("patterns", patterns.clone()),
-        |arguments, (name, value)| arguments.with(name, flag(*value)),
+        |arguments, (name, value)| arguments.with(name, boolean(*value)),
     )
 }
 
@@ -45,7 +45,7 @@ fn ask(id: &str, arguments: &Arguments) -> polars::prelude::Column {
         .clone()
 }
 
-fn flags(id: &str, arguments: &Arguments) -> Vec<Option<bool>> {
+fn booleans(id: &str, arguments: &Arguments) -> Vec<Option<bool>> {
     ask(id, arguments).bool().expect("flags").iter().collect()
 }
 
@@ -106,7 +106,7 @@ fn replacing(patterns: &[&str], with: &Argument, options: &[(&'static str, bool)
         Arguments::new()
             .with("patterns", words(patterns))
             .with("replace_with", with.clone()),
-        |arguments, (name, value)| arguments.with(name, flag(*value)),
+        |arguments, (name, value)| arguments.with(name, boolean(*value)),
     )
 }
 
@@ -116,11 +116,11 @@ fn replacing(patterns: &[&str], with: &Argument, options: &[(&'static str, bool)
 fn contains_any_tests_for_any_of_the_strings_and_reads_the_case_as_asked() {
     let patterns = words(&["ab", "zz"]);
     assert_eq!(
-        flags("Expr.str.contains_any", &given(&patterns, &[])),
+        booleans("Expr.str.contains_any", &given(&patterns, &[])),
         vec![Some(true), Some(false), Some(false), None, Some(true)]
     );
     assert_eq!(
-        flags(
+        booleans(
             "Expr.str.contains_any",
             &given(&patterns, &[("ascii_case_insensitive", true)])
         ),
@@ -359,10 +359,12 @@ fn replace_many_replaces_every_string_by_the_one_string_of_a_list_of_one() {
 fn replace_many_by_a_null_list_gives_nulls() {
     let null_list = function(
         "polars.lit",
-        &Arguments::new().with("value", Argument::Flag(None)).with(
-            "dtype",
-            Argument::Dtype(DataType::List(Box::new(DataType::String))),
-        ),
+        &Arguments::new()
+            .with("value", Argument::Boolean(None))
+            .with(
+                "dtype",
+                Argument::Dtype(DataType::List(Box::new(DataType::String))),
+            ),
     )
     .expect("the null builds");
     assert_eq!(

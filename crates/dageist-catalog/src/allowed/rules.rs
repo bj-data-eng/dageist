@@ -1281,22 +1281,22 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule
 /// the keys. A list of another length is refused by `extend_bool`, and one that holds a Boolean
 /// that is unset by the binding, before Polars is asked.
 #[must_use]
-pub fn forbids_key_flags(
+pub fn forbids_per_key_booleans(
     parameter: &str,
     of: &str,
-    flags: &[Option<bool>],
+    booleans: &[Option<bool>],
     keys: usize,
 ) -> Option<(Rule, String)> {
-    if flags.len() != keys {
+    if booleans.len() != keys {
         return Some((
             Rule::KeyFlagsAreOneForEachKey,
             format!(
                 "the length of `{parameter}` ({}) does not match the length of `{of}` ({keys})",
-                flags.len()
+                booleans.len()
             ),
         ));
     }
-    flags.contains(&None).then(|| {
+    booleans.contains(&None).then(|| {
         (
             Rule::KeyFlagsAreOneForEachKey,
             "'None' is not an instance of 'bool'".to_owned(),
@@ -1308,7 +1308,10 @@ pub fn forbids_key_flags(
 /// does: matches that overlap are not asked for together with the leftmost match, which Python
 /// refuses before it asks Polars.
 #[must_use]
-pub fn forbids_match_flags(entry: &str, options: &[(&str, &str)]) -> Option<(Rule, String)> {
+pub fn forbids_overlapping_with_leftmost(
+    entry: &str,
+    options: &[(&str, &str)],
+) -> Option<(Rule, String)> {
     if !matches!(entry, "Expr.str.extract_many" | "Expr.str.find_many") {
         return None;
     }

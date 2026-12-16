@@ -693,7 +693,7 @@ fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
                                 "entry": "polars.nth",
                                 "arguments": {
                                     "indices": many(vec![json!({ "integer": 5 })]),
-                                    "strict": { "flag": false },
+                                    "strict": { "boolean": false },
                                 },
                             },
                             "then": [],
@@ -771,7 +771,7 @@ fn a_condition_that_is_the_first_value_of_a_condition_is_named_for_it_on_each_ta
         chain(
             call(
                 "polars.nth",
-                json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "flag": false } }),
+                json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "boolean": false } }),
             ),
             vec![],
         )
@@ -842,7 +842,7 @@ fn a_condition_with_no_otherwise_that_is_the_first_value_of_a_condition_is_named
         chain(
             call(
                 "polars.nth",
-                json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "flag": false } }),
+                json!({ "indices": many(vec![json!({ "integer": at })]), "strict": { "boolean": false } }),
             ),
             vec![],
         )

@@ -326,7 +326,7 @@ fn combinations() -> Vec<Combination> {
             false,
         ),
         pair(
-            "flags-beside-a-struct-of-one-field",
+            "booleans-beside-a-struct-of-one-field",
             Dtype::Boolean,
             one_field("x", Dtype::Boolean),
             false,

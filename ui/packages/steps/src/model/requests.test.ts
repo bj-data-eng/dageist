@@ -6,7 +6,7 @@ import {
   HOLE,
   canBeLeftUnpicked,
   fieldArgument,
-  flagArgument,
+  booleanArgument,
   inputArgument,
   listArgument,
   listOfOne,
@@ -20,7 +20,7 @@ const integer = (value: number): LiteralView => ({ kind: 'integer', value, shown
 const float = (value: number): LiteralView => ({ kind: 'float', value, shown: String(value) });
 const text = (value: string): LiteralView => ({ kind: 'text', value, shown: `"${value}"` });
 const flag = (value: boolean): LiteralView => ({
-  kind: 'flag',
+  kind: 'boolean',
   value,
   shown: value ? 'True' : 'False',
 });
@@ -116,9 +116,9 @@ describe('a typed literal as the argument of a parameter', () => {
   });
 
   it('is a Boolean where the parameter takes a value of any type, and no Boolean for a parameter that takes an integer or a float', () => {
-    expect(literalArgument(valueOf('any'), flag(true))).toEqual({ kind: 'flag', value: true });
+    expect(literalArgument(valueOf('any'), flag(true))).toEqual({ kind: 'boolean', value: true });
     expect(literalArgument(valueOf('anyorlist'), flag(false))).toEqual({
-      kind: 'flag',
+      kind: 'boolean',
       value: false,
     });
     expect(literalArgument(valueOf('integer'), flag(true))).toBeNull();
@@ -128,7 +128,7 @@ describe('a typed literal as the argument of a parameter', () => {
   it('is a Boolean as one word of an expression, and a list as one, for a parameter that takes an expression', () => {
     expect(literalExpression(flag(true))).toEqual({
       kind: 'expression',
-      expression: { kind: 'literal', literal: { kind: 'flag', value: true } },
+      expression: { kind: 'literal', literal: { kind: 'boolean', value: true } },
     });
     expect(
       literalArgument({ kind: 'expression' }, list([integer(1), text('a'), flag(false)])),
@@ -141,7 +141,7 @@ describe('a typed literal as the argument of a parameter', () => {
           items: [
             { kind: 'integer', value: 1 },
             { kind: 'text', value: 'a' },
-            { kind: 'flag', value: false },
+            { kind: 'boolean', value: false },
           ],
         },
       },
@@ -161,7 +161,7 @@ describe('a typed literal as the argument of a parameter', () => {
         { kind: 'integer', value: 1 },
         { kind: 'float', value: 2.5 },
         { kind: 'string', value: 'a' },
-        { kind: 'flag', value: true },
+        { kind: 'boolean', value: true },
       ],
     });
     expect(literalArgument(valueOf('anyorlist'), list([]))).toEqual({ kind: 'many', items: [] });
@@ -189,7 +189,7 @@ describe('a typed literal as the argument of a parameter', () => {
       kind: 'duration',
       text: '1d',
     });
-    expect(literalArgument({ kind: 'pattern', plainTextFlag: null }, text('a.*'))).toEqual({
+    expect(literalArgument({ kind: 'pattern', literalParameter: null }, text('a.*'))).toEqual({
       kind: 'pattern',
       text: 'a.*',
     });
@@ -201,7 +201,7 @@ describe('a typed literal as the argument of a parameter', () => {
   });
 
   it('is a string for any other kind', () => {
-    expect(literalArgument({ kind: 'flag' }, text('yes'))).toEqual({
+    expect(literalArgument({ kind: 'boolean' }, text('yes'))).toEqual({
       kind: 'string',
       value: 'yes',
     });
@@ -245,12 +245,15 @@ describe('the other arguments the editor builds', () => {
       kind: 'expression',
       expression: { kind: 'input', name: 'holidays' },
     });
-    expect(flagArgument(false)).toEqual({ kind: 'flag', value: false });
+    expect(booleanArgument(false)).toEqual({ kind: 'boolean', value: false });
     expect(listArgument([HOLE, fieldArgument('a')])).toEqual({
       kind: 'many',
       items: [HOLE, fieldArgument('a')],
     });
-    expect(listOfOne(flagArgument(true))).toEqual({ kind: 'many', items: [flagArgument(true)] });
+    expect(listOfOne(booleanArgument(true))).toEqual({
+      kind: 'many',
+      items: [booleanArgument(true)],
+    });
   });
 
   it('can be left unpicked only for an expression', () => {

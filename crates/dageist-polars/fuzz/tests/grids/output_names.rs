@@ -80,7 +80,7 @@ use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::doc::{
-    call, chain, column, column_call, column_then, columns, dtype, flag, integer_literal, many,
+    boolean, call, chain, column, column_call, column_then, columns, dtype, integer_literal, many,
     named, pattern, string,
 };
 use dageist_polars_fuzz::judge::{Case, Depth, Kind, Outcome, Question};
@@ -266,7 +266,7 @@ impl Naming {
                     "value": string(&value.of(name)),
                 });
                 if let Some(literal) = literal {
-                    arguments["literal"] = flag(*literal);
+                    arguments["literal"] = boolean(*literal);
                 }
                 arguments
             }
@@ -424,11 +424,11 @@ enum Start {
     /// `when(n=1).then(1).otherwise(2)`: the column read is the key of a constraint.
     ConstraintOnly,
     /// `when(f, n=1).then(1).otherwise(2)`: a Boolean beside a constraint.
-    FlagAndConstraint,
+    PredicateAndConstraint,
     /// `lit(1).filter(true, m=1)`: the key of a constraint is the only column read.
     NumberFilteredByConstraint,
     /// `lit(1).filter(f, m=1)`: a Boolean beside a constraint.
-    NumberFilteredByFlagAndConstraint,
+    LiteralFilteredByPredicateAndConstraint,
     /// `column.filter(true, m=1)`: the column filtered.
     ColumnFilteredByConstraint,
     /// `m + column`: the left side is read first.
@@ -589,7 +589,7 @@ impl Start {
         ("a condition on a constraint", Self::ConstraintOnly),
         (
             "a condition on a flag and a constraint",
-            Self::FlagAndConstraint,
+            Self::PredicateAndConstraint,
         ),
         (
             "a number filtered by a constraint",
@@ -597,7 +597,7 @@ impl Start {
         ),
         (
             "a number filtered by a flag and a constraint",
-            Self::NumberFilteredByFlagAndConstraint,
+            Self::LiteralFilteredByPredicateAndConstraint,
         ),
         (
             "the column filtered by a constraint",
@@ -754,21 +754,21 @@ impl Start {
                 when_by(Vec::new(), vec![("n", typed(1))]),
                 vec![then_of(typed(1)), otherwise_of(typed(2))],
             ),
-            Self::FlagAndConstraint => (
+            Self::PredicateAndConstraint => (
                 when_by(vec![column("f")], vec![("n", typed(1))]),
                 vec![then_of(typed(1)), otherwise_of(typed(2))],
             ),
             Self::NumberFilteredByConstraint => (
                 typed_start(1),
-                vec![filter_by(vec![true_flag()], vec![("m", typed(1))])],
+                vec![filter_by(vec![true_literal()], vec![("m", typed(1))])],
             ),
-            Self::NumberFilteredByFlagAndConstraint => (
+            Self::LiteralFilteredByPredicateAndConstraint => (
                 typed_start(1),
                 vec![filter_by(vec![column("f")], vec![("m", typed(1))])],
             ),
             Self::ColumnFilteredByConstraint => (
                 column_call(name),
-                vec![filter_by(vec![true_flag()], vec![("m", typed(1))])],
+                vec![filter_by(vec![true_literal()], vec![("m", typed(1))])],
             ),
             Self::ColumnAddedToAnother => (
                 column_call("m"),
@@ -944,9 +944,9 @@ fn is_null(name: &str) -> Value {
 }
 
 /// The Boolean literal `true`.
-fn true_flag() -> Value {
+fn true_literal() -> Value {
     chain(
-        call("polars.lit", json!({ "value": { "flag": true } })),
+        call("polars.lit", json!({ "value": { "boolean": true } })),
         Vec::new(),
     )
 }

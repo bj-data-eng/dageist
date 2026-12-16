@@ -22,7 +22,7 @@ import gridFixture from '../../host/fixtures/offers-grid.json';
 import nodeInputsFixture from '../../host/fixtures/node-inputs.json';
 import typedDateFixture from '../../host/fixtures/typed-date.json';
 import typedExpressionFixture from '../../host/fixtures/typed-expression.json';
-import typedFlagFixture from '../../host/fixtures/typed-flag.json';
+import typedBooleanFixture from '../../host/fixtures/typed-boolean.json';
 import typedListFixture from '../../host/fixtures/typed-list.json';
 import typedSampleValuesFixture from '../../host/fixtures/typed-sample-values.json';
 import typedIntegerFixture from '../../host/fixtures/typed-integer.json';
@@ -93,7 +93,7 @@ function typedReadings(): ReadonlyMap<
     typedIntegerFixture,
     typedExpressionFixture,
     typedDateFixture,
-    typedFlagFixture,
+    typedBooleanFixture,
     typedListFixture,
     ...Object.values(typedSampleValuesFixture),
   ];
@@ -118,8 +118,8 @@ function typedStartOf(literal: LiteralView): StartKind {
       return 'typedFloat';
     case 'text':
       return 'typedText';
-    case 'flag':
-      return 'typedFlag';
+    case 'boolean':
+      return 'typedBoolean';
     case 'list':
       return 'typedList';
     default:
@@ -135,8 +135,8 @@ function argumentOf(literal: LiteralView): ArgumentView {
       return { kind: literal.kind, shown: literal.shown };
     case 'text':
       return { kind: 'string', value: literal.value };
-    case 'flag':
-      return { kind: 'flag', value: literal.value };
+    case 'boolean':
+      return { kind: 'boolean', value: literal.value };
     case 'list':
       return { kind: 'many', items: literal.items.map(argumentOf) };
     default:
@@ -207,7 +207,7 @@ export const STARTS: readonly Start[] = [
   typedStart('typedInteger'),
   typedStart('typedFloat'),
   typedStart('typedText'),
-  typedStart('typedFlag'),
+  typedStart('typedBoolean'),
   typedStart('typedList'),
   // What a function gives is the engine's to say, so a function leads to every value position.
   ...FUNCTIONS.map((entry): Start => ({

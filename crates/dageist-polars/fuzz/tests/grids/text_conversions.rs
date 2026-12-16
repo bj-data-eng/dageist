@@ -158,10 +158,10 @@ fn base_arguments(method: &Method) -> Map<String, Value> {
     let mut arguments = Map::new();
     if let Some(format) = method.base_format() {
         arguments.insert("format".to_owned(), doc::string(format));
-        arguments.insert("strict".to_owned(), doc::flag(false));
+        arguments.insert("strict".to_owned(), doc::boolean(false));
     }
     if method.makes == Makes::Integer {
-        arguments.insert("strict".to_owned(), doc::flag(false));
+        arguments.insert("strict".to_owned(), doc::boolean(false));
     }
     if method.makes == Makes::Decimal {
         arguments.insert("scale".to_owned(), doc::integer(2));
@@ -769,7 +769,7 @@ fn formats_grid() -> Verdicts<Outcome> {
         .axis(format_calls("call"), |point, (method, exact)| {
             point.call(method);
             if let Some(exact) = exact {
-                point.set("exact", doc::flag(*exact));
+                point.set("exact", doc::boolean(*exact));
             }
         })
         .axis(formats("format"), |point, format| point.format(format))
@@ -892,7 +892,7 @@ fn moments_grid() -> Verdicts<Outcome> {
             Choices::of("exact", [("not given", None), ("false", Some(false))]),
             |point, exact| {
                 if let Some(exact) = exact {
-                    point.set("exact", doc::flag(*exact));
+                    point.set("exact", doc::boolean(*exact));
                 }
             },
         )

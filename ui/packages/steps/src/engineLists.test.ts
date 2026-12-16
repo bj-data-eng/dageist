@@ -4,7 +4,7 @@ import type { OfferGroup } from '@dageist/design';
 import { decodeCatalogue, decodeReadings, decodeWraps } from '@dageist/host';
 
 import catalogueFixture from '../../host/fixtures/catalogue.json';
-import typedFlagFixture from '../../host/fixtures/typed-flag.json';
+import typedBooleanFixture from '../../host/fixtures/typed-boolean.json';
 import typedListUnreadFixture from '../../host/fixtures/typed-list-unread.json';
 import typedListFixture from '../../host/fixtures/typed-list.json';
 import wrapsValueFixture from '../../host/fixtures/wraps-value.json';
@@ -161,9 +161,9 @@ function rowsOf(typed: string, fixture: unknown, starts = false) {
 
 describe('the rows that offer what was typed as the engine parsed it', () => {
   it('has a row for a Boolean, in the colour of a value, and one for the string, each by its own id', () => {
-    const rows = rowsOf('True', typedFlagFixture);
+    const rows = rowsOf('True', typedBooleanFixture);
     expect(rows.map((row) => [row.id, row.label, row.look, row.note])).toEqual([
-      ['flag', 'True', 'plain', 'Boolean'],
+      ['boolean', 'True', 'plain', 'Boolean'],
       ['text', 'True', 'quoted', 'String'],
     ]);
   });

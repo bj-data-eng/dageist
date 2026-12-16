@@ -38,7 +38,7 @@ fn small_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
             "by": { "many": [column("document_id")] },
-            "descending": { "many": [{ "flag": false }] }
+            "descending": { "many": [{ "boolean": false }] }
         } } },
         { "id": "earlier", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
@@ -160,7 +160,7 @@ fn the_document_is_sent_as_the_calls_it_holds_with_numbers_as_the_engine_words_t
                     "links": []
                 }] } },
                 { "parameter": "descending", "value": { "kind": "many", "items": [
-                    { "kind": "flag", "value": false }
+                    { "kind": "boolean", "value": false }
                 ] } }
             ]
         })
@@ -272,19 +272,19 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
             .clone()
     };
     assert_eq!(
-        argument_after(json!({ "kind": "flag", "value": true })),
-        json!({ "kind": "flag", "value": true })
+        argument_after(json!({ "kind": "boolean", "value": true })),
+        json!({ "kind": "boolean", "value": true })
     );
     assert_eq!(
         argument_after(json!({ "kind": "list", "items": [
             { "kind": "integer", "value": 1 },
             { "kind": "text", "value": "a" },
-            { "kind": "flag", "value": false }
+            { "kind": "boolean", "value": false }
         ] })),
         json!({ "kind": "many", "items": [
             { "kind": "integer", "shown": "1" },
             { "kind": "string", "value": "a" },
-            { "kind": "flag", "value": false }
+            { "kind": "boolean", "value": false }
         ] })
     );
 }
@@ -786,12 +786,12 @@ fn an_edit_the_engine_refuses_is_answered_with_its_location_and_its_kind_and_cha
         json!({ "kind": "insertItem",
             "list": place(0, "sort", json!([{ "kind": "parameter", "name": "descending" }, { "kind": "item", "index": 0 }])),
             "at": 0,
-            "item": { "kind": "flag", "value": true } }),
+            "item": { "kind": "boolean", "value": true } }),
     )
     .expect("an answer");
     assert_eq!(
         answer["problem"],
-        json!({ "kind": "wrongPlace", "needs": "list", "found": { "kind": "value", "of": "flag" } })
+        json!({ "kind": "wrongPlace", "needs": "list", "found": { "kind": "value", "of": "boolean" } })
     );
     // The model's own refusal says why in words.
     let answer = edit(
@@ -915,7 +915,7 @@ fn ordered_text() -> String {
     json!({ "version": 1, "steps": [
         { "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": {
             "by": { "many": [column("document_id"), column("timestamp")] },
-            "descending": { "many": [{ "flag": true }, { "flag": false }] }
+            "descending": { "many": [{ "boolean": true }, { "boolean": false }] }
         } } },
         { "id": "renamed", "call": { "entry": "LazyFrame.rename", "arguments": {
             "mapping": { "pairs": [
@@ -944,7 +944,7 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
     assert_eq!(answer["status"], "edited");
     assert_eq!(answer["revision"], 2);
     let arguments = &answer["document"]["steps"][0]["call"]["arguments"];
-    let flags: Vec<&Value> = arguments
+    let booleans: Vec<&Value> = arguments
         .as_array()
         .expect("arguments")
         .iter()
@@ -952,10 +952,10 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
         .flat_map(|held| held["value"]["items"].as_array().expect("items"))
         .collect();
     assert_eq!(
-        flags,
+        booleans,
         [
-            &json!({ "kind": "flag", "value": false }),
-            &json!({ "kind": "flag", "value": true })
+            &json!({ "kind": "boolean", "value": false }),
+            &json!({ "kind": "boolean", "value": true })
         ]
     );
     let keys: Vec<&str> = arguments
@@ -1013,7 +1013,7 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
         json!({ "kind": "setArgument", "place": step_place(0, "sort"), "value": { "kind": "many", "items": [] } }),
         json!({ "kind": "clearArgument", "place": step_place(0, "sort") }),
         json!({ "kind": "addOption", "call": step_place(0, "sort"), "parameter": "descending" }),
-        json!({ "kind": "setForItem", "call": step_place(0, "sort"), "parameter": "descending", "item": 0, "value": { "kind": "flag", "value": true } }),
+        json!({ "kind": "setForItem", "call": step_place(0, "sort"), "parameter": "descending", "item": 0, "value": { "kind": "boolean", "value": true } }),
         json!({ "kind": "insertItem", "list": step_place(0, "sort"), "at": 0, "item": { "kind": "columns", "names": ["a"] } }),
         json!({ "kind": "removeItem", "item": step_place(0, "sort") }),
         json!({ "kind": "moveItem", "item": step_place(0, "sort"), "to": 0 }),

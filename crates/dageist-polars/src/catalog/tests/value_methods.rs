@@ -26,7 +26,7 @@ fn texts(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<Strin
         .collect()
 }
 
-fn flags(frame: &DataFrame, id: &str) -> Vec<Option<bool>> {
+fn booleans(frame: &DataFrame, id: &str) -> Vec<Option<bool>> {
     let expression = method(id, col("x"), &none()).expect("the method builds");
     selected(frame, expression)
         .column("out")
@@ -78,11 +78,11 @@ fn given(name: &'static str, argument: Argument) -> Arguments {
 fn a_peak_is_a_value_above_its_neighbours_and_a_trough_one_below_them() {
     let frame = df!("x" => [3_i64, 1, 2, 5, 1, 4]).unwrap();
     assert_eq!(
-        flags(&frame, "Expr.peak_max"),
+        booleans(&frame, "Expr.peak_max"),
         [true, false, false, true, false, true].map(Some)
     );
     assert_eq!(
-        flags(&frame, "Expr.peak_min"),
+        booleans(&frame, "Expr.peak_min"),
         [false, true, false, false, true, false].map(Some)
     );
     let built = method("Expr.peak_max", col("i"), &none()).unwrap();

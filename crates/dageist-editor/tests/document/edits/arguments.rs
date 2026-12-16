@@ -9,8 +9,8 @@ use serde_json::{Value as Json, json};
 use super::{assert_steps, hole, inside, parameter, read, refused, step_at};
 use crate::support::{call, chain, field, field_then, integer_literal, many, named, step};
 
-fn flag(value: bool) -> Json {
-    json!({ "flag": value })
+fn boolean(value: bool) -> Json {
+    json!({ "boolean": value })
 }
 
 fn columns_of(names: &[&str]) -> Json {
@@ -200,7 +200,7 @@ fn a_column_is_added_to_a_list_of_columns_and_taken_away() {
 #[test]
 fn a_key_added_to_a_sort_gets_the_default_for_each_per_key_option() {
     let document = read(vec![sort(
-        json!({ "descending": many(vec![flag(true), flag(false)]) }),
+        json!({ "descending": many(vec![boolean(true), boolean(false)]) }),
     )]);
     let by = inside(0, "order", vec![parameter("by")]);
     let edited = document
@@ -215,14 +215,14 @@ fn a_key_added_to_a_sort_gets_the_default_for_each_per_key_option() {
     // Polars' default of `descending` is false.
     assert_eq!(
         arguments["descending"],
-        many(vec![flag(true), flag(false), flag(false)])
+        many(vec![boolean(true), boolean(false), boolean(false)])
     );
 }
 
 #[test]
 fn a_key_taken_from_a_sort_takes_its_per_key_option_with_it() {
     let document = read(vec![sort(
-        json!({ "descending": many(vec![flag(true), flag(false)]) }),
+        json!({ "descending": many(vec![boolean(true), boolean(false)]) }),
     )]);
     let edited = document
         .remove_item(&inside(0, "order", vec![parameter("by"), Segment::Item(0)]))
@@ -232,7 +232,7 @@ fn a_key_taken_from_a_sort_takes_its_per_key_option_with_it() {
         vec![step(
             "order",
             "LazyFrame.sort",
-            json!({ "by": many(vec![field("b")]), "descending": many(vec![flag(false)]) }),
+            json!({ "by": many(vec![field("b")]), "descending": many(vec![boolean(false)]) }),
         )],
     );
 }
@@ -253,7 +253,7 @@ fn sort_with_more_keys(extra: Json) -> Json {
 fn a_key_added_to_the_more_keys_of_a_sort_gets_the_default_after_the_keys_before_it() {
     // The keys are `a` then `b`, so `descending` holds a value for each.
     let document = read(vec![sort_with_more_keys(
-        json!({ "descending": many(vec![flag(true), flag(false)]) }),
+        json!({ "descending": many(vec![boolean(true), boolean(false)]) }),
     )]);
     let edited = document
         .insert_item(
@@ -268,14 +268,14 @@ fn a_key_added_to_the_more_keys_of_a_sort_gets_the_default_after_the_keys_before
     assert_eq!(arguments["more_by"], many(vec![field("b"), field("c")]));
     assert_eq!(
         arguments["descending"],
-        many(vec![flag(true), flag(false), flag(false)])
+        many(vec![boolean(true), boolean(false), boolean(false)])
     );
 }
 
 #[test]
 fn a_key_added_to_the_first_keys_of_a_sort_goes_before_the_more_keys_in_the_per_key_option() {
     let document = read(vec![sort_with_more_keys(
-        json!({ "descending": many(vec![flag(true), flag(false)]) }),
+        json!({ "descending": many(vec![boolean(true), boolean(false)]) }),
     )]);
     let edited = document
         .insert_item(
@@ -287,14 +287,14 @@ fn a_key_added_to_the_first_keys_of_a_sort_goes_before_the_more_keys_in_the_per_
     let written = super::json_of(&edited);
     assert_eq!(
         written["steps"][0]["call"]["arguments"]["descending"],
-        many(vec![flag(false), flag(true), flag(false)])
+        many(vec![boolean(false), boolean(true), boolean(false)])
     );
 }
 
 #[test]
 fn a_key_taken_from_the_more_keys_of_a_sort_takes_its_value_of_the_per_key_option_with_it() {
     let document = read(vec![sort_with_more_keys(
-        json!({ "descending": many(vec![flag(true), flag(false)]) }),
+        json!({ "descending": many(vec![boolean(true), boolean(false)]) }),
     )]);
     let edited = document
         .remove_item(&inside(
@@ -312,7 +312,7 @@ fn a_key_taken_from_the_more_keys_of_a_sort_takes_its_value_of_the_per_key_optio
             json!({
                 "by": many(vec![field("a")]),
                 "more_by": many(vec![]),
-                "descending": many(vec![flag(true)]),
+                "descending": many(vec![boolean(true)]),
             }),
         )],
     );
@@ -324,7 +324,7 @@ fn keys_added_by_giving_more_by_its_first_item_take_a_value_for_each_per_key_opt
     let document = read(vec![step(
         "order",
         "LazyFrame.sort",
-        json!({ "by": many(vec![field("a")]), "descending": many(vec![flag(true)]) }),
+        json!({ "by": many(vec![field("a")]), "descending": many(vec![boolean(true)]) }),
     )]);
     let edited = document
         .add_option(&step_at(0, "order"), "more_by")
@@ -337,7 +337,7 @@ fn keys_added_by_giving_more_by_its_first_item_take_a_value_for_each_per_key_opt
             json!({
                 "by": many(vec![field("a")]),
                 "more_by": many(vec![hole()]),
-                "descending": many(vec![flag(true), flag(false)]),
+                "descending": many(vec![boolean(true), boolean(false)]),
             }),
         )],
     );
@@ -346,7 +346,7 @@ fn keys_added_by_giving_more_by_its_first_item_take_a_value_for_each_per_key_opt
 #[test]
 fn keys_taken_away_by_clearing_by_take_their_values_of_each_per_key_option() {
     let document = read(vec![sort(
-        json!({ "descending": many(vec![flag(true), flag(false)]) }),
+        json!({ "descending": many(vec![boolean(true), boolean(false)]) }),
     )]);
     let edited = document
         .clear_argument(&inside(0, "order", vec![parameter("by")]))
@@ -373,7 +373,7 @@ fn keys_set_as_a_whole_list_leave_each_per_key_option_a_value_for_each() {
         )
     };
     let document = read(vec![sort(
-        json!({ "descending": many(vec![flag(true), flag(false)]) }),
+        json!({ "descending": many(vec![boolean(true), boolean(false)]) }),
     )]);
     // Three keys: the new one holds Polars' default.
     let longer = document
@@ -382,14 +382,14 @@ fn keys_set_as_a_whole_list_leave_each_per_key_option_a_value_for_each() {
     let written = super::json_of(&longer);
     assert_eq!(
         written["steps"][0]["call"]["arguments"]["descending"],
-        many(vec![flag(true), flag(false), flag(false)])
+        many(vec![boolean(true), boolean(false), boolean(false)])
     );
     // One key: the values of the others go.
     let shorter = longer.set_argument(&by, keys(&["a"])).expect("set");
     let written = super::json_of(&shorter);
     assert_eq!(
         written["steps"][0]["call"]["arguments"]["descending"],
-        many(vec![flag(true)])
+        many(vec![boolean(true)])
     );
 }
 
@@ -406,7 +406,7 @@ fn descending_after(
         json!({
             "by": fields(by),
             "more_by": fields(&["b"]),
-            "descending": many(descending.iter().map(|value| flag(*value)).collect()),
+            "descending": many(descending.iter().map(|value| boolean(*value)).collect()),
         }),
     )]);
     let edited = edit(&document);
@@ -432,7 +432,10 @@ fn keys_of_by_set_as_a_longer_list_leave_the_values_of_the_more_keys_where_they_
             .expect("set")
     });
     // `c` is new and holds the default, and `b` keeps its true.
-    assert_eq!(after, many(vec![flag(false), flag(false), flag(true)]));
+    assert_eq!(
+        after,
+        many(vec![boolean(false), boolean(false), boolean(true)])
+    );
 }
 
 #[test]
@@ -441,12 +444,12 @@ fn keys_of_by_set_as_a_shorter_list_take_only_their_own_values_with_them() {
     let after = descending_after(&["a", "c"], &[false, false, true], |document| {
         document.set_argument(&by, keys_of(&["a"])).expect("set")
     });
-    assert_eq!(after, many(vec![flag(false), flag(true)]));
+    assert_eq!(after, many(vec![boolean(false), boolean(true)]));
     // Taking a key whose value was true leaves the more keys' values alone.
     let after = descending_after(&["a", "c"], &[false, true, false], |document| {
         document.set_argument(&by, keys_of(&["a"])).expect("set")
     });
-    assert_eq!(after, many(vec![flag(false), flag(false)]));
+    assert_eq!(after, many(vec![boolean(false), boolean(false)]));
 }
 
 #[test]
@@ -455,7 +458,7 @@ fn keys_of_by_that_are_cleared_take_only_their_own_values_with_them() {
     let after = descending_after(&["a"], &[false, true], |document| {
         document.clear_argument(&by).expect("cleared")
     });
-    assert_eq!(after, many(vec![flag(true)]));
+    assert_eq!(after, many(vec![boolean(true)]));
 }
 
 #[test]
@@ -467,11 +470,14 @@ fn keys_of_more_by_set_as_a_longer_or_shorter_list_keep_the_values_of_by() {
             .set_argument(&more, keys_of(&["b", "c"]))
             .expect("set")
     });
-    assert_eq!(longer, many(vec![flag(true), flag(false), flag(false)]));
+    assert_eq!(
+        longer,
+        many(vec![boolean(true), boolean(false), boolean(false)])
+    );
     let shorter = descending_after(&["a"], &[true, false], |document| {
         document.set_argument(&more, keys_of(&[])).expect("set")
     });
-    assert_eq!(shorter, many(vec![flag(true)]));
+    assert_eq!(shorter, many(vec![boolean(true)]));
 }
 
 /// The arguments of a sort by `by`, then `more_by` the field `b`, with `extra` arguments.
@@ -494,8 +500,8 @@ fn every_per_key_option_that_is_a_list_follows_the_keys_when_they_are_replaced()
     let by = inside(0, "order", vec![parameter("by")]);
     let lists = || {
         json!({
-            "descending": many(vec![flag(false), flag(true)]),
-            "nulls_last": many(vec![flag(true), flag(false)]),
+            "descending": many(vec![boolean(false), boolean(true)]),
+            "nulls_last": many(vec![boolean(true), boolean(false)]),
         })
     };
     let longer = arguments_after(&["a"], lists(), |document| {
@@ -505,17 +511,17 @@ fn every_per_key_option_that_is_a_list_follows_the_keys_when_they_are_replaced()
     });
     assert_eq!(
         longer["descending"],
-        many(vec![flag(false), flag(false), flag(true)])
+        many(vec![boolean(false), boolean(false), boolean(true)])
     );
     assert_eq!(
         longer["nulls_last"],
-        many(vec![flag(true), flag(false), flag(false)])
+        many(vec![boolean(true), boolean(false), boolean(false)])
     );
     let cleared = arguments_after(&["a"], lists(), |document| {
         document.clear_argument(&by).expect("cleared")
     });
-    assert_eq!(cleared["descending"], many(vec![flag(true)]));
-    assert_eq!(cleared["nulls_last"], many(vec![flag(false)]));
+    assert_eq!(cleared["descending"], many(vec![boolean(true)]));
+    assert_eq!(cleared["nulls_last"], many(vec![boolean(false)]));
 }
 
 #[test]
@@ -524,10 +530,13 @@ fn clearing_more_by_takes_only_the_values_of_its_keys_with_it() {
     // The keys are `a`, `c`, then `b` of `more_by`.
     let after = arguments_after(
         &["a", "c"],
-        json!({ "descending": many(vec![flag(false), flag(true), flag(true)]) }),
+        json!({ "descending": many(vec![boolean(false), boolean(true), boolean(true)]) }),
         |document| document.clear_argument(&more).expect("cleared"),
     );
-    assert_eq!(after["descending"], many(vec![flag(false), flag(true)]));
+    assert_eq!(
+        after["descending"],
+        many(vec![boolean(false), boolean(true)])
+    );
 }
 
 /// A step that selects `a` sorted by the fields `by`, and `descending`, in an expression.
@@ -540,7 +549,7 @@ fn sorted_by(by: &[&str], descending: &[bool]) -> Json {
             "Expr.sort_by",
             json!({
                 "by": fields,
-                "descending": many(descending.iter().map(|value| flag(*value)).collect()),
+                "descending": many(descending.iter().map(|value| boolean(*value)).collect()),
             }),
         )])]) }),
     )
@@ -594,7 +603,7 @@ fn a_list_of_values_of_the_wrong_length_is_taken_as_far_as_it_goes_and_its_stray
     // begin, and the values after it, the stray ones included, stay.
     let stray = arguments_after(
         &["a"],
-        json!({ "descending": many(vec![flag(true), flag(false), flag(true), flag(false)]) }),
+        json!({ "descending": many(vec![boolean(true), boolean(false), boolean(true), boolean(false)]) }),
         |document| {
             document
                 .set_argument(&by, keys_of(&["a", "c"]))
@@ -604,50 +613,50 @@ fn a_list_of_values_of_the_wrong_length_is_taken_as_far_as_it_goes_and_its_stray
     assert_eq!(
         stray["descending"],
         many(vec![
-            flag(true),
-            flag(false),
-            flag(false),
-            flag(true),
-            flag(false)
+            boolean(true),
+            boolean(false),
+            boolean(false),
+            boolean(true),
+            boolean(false)
         ])
     );
     // One value for two keys: the keys of `more_by` begin out of bounds, so there is no value of
     // theirs to take away, and no value is made up.
     let short = arguments_after(
         &["a"],
-        json!({ "descending": many(vec![flag(true)]) }),
+        json!({ "descending": many(vec![boolean(true)]) }),
         |document| document.clear_argument(&more).expect("cleared"),
     );
-    assert_eq!(short["descending"], many(vec![flag(true)]));
+    assert_eq!(short["descending"], many(vec![boolean(true)]));
 }
 
 #[test]
 fn a_per_key_option_longer_than_the_keys_is_made_as_many_when_one_key_is_set() {
     // Two keys and four values.
     let edited = read(vec![sort(json!({ "descending": many(vec![
-        flag(true),
-        flag(false),
-        flag(true),
-        flag(false),
+        boolean(true),
+        boolean(false),
+        boolean(true),
+        boolean(false),
     ]) }))])
     .set_for_item(
         &step_at(0, "order"),
         "descending",
         0,
-        Value::Flag(Some(false)),
+        Value::Boolean(Some(false)),
     )
     .expect("set");
     assert_steps(
         &edited,
         vec![sort(
-            json!({ "descending": many(vec![flag(false), flag(false)]) }),
+            json!({ "descending": many(vec![boolean(false), boolean(false)]) }),
         )],
     );
 }
 
 #[test]
 fn keys_set_as_a_whole_list_leave_one_value_for_every_key_as_it_is() {
-    let document = read(vec![sort(json!({ "descending": flag(true) }))]);
+    let document = read(vec![sort(json!({ "descending": boolean(true) }))]);
     let edited = document
         .set_argument(
             &inside(0, "order", vec![parameter("by")]),
@@ -657,7 +666,7 @@ fn keys_set_as_a_whole_list_leave_one_value_for_every_key_as_it_is() {
     let written = super::json_of(&edited);
     assert_eq!(
         written["steps"][0]["call"]["arguments"]["descending"],
-        flag(true)
+        boolean(true)
     );
 }
 
@@ -668,31 +677,31 @@ fn a_per_key_option_is_set_for_one_key_and_the_other_keys_keep_the_default() {
             &step_at(0, "order"),
             "descending",
             1,
-            Value::Flag(Some(true)),
+            Value::Boolean(Some(true)),
         )
         .expect("set");
     assert_steps(
         &edited,
         vec![sort(
-            json!({ "descending": many(vec![flag(false), flag(true)]) }),
+            json!({ "descending": many(vec![boolean(false), boolean(true)]) }),
         )],
     );
 }
 
 #[test]
 fn a_per_key_option_that_was_one_value_for_every_key_keeps_it_for_the_others() {
-    let edited = read(vec![sort(json!({ "descending": flag(true) }))])
+    let edited = read(vec![sort(json!({ "descending": boolean(true) }))])
         .set_for_item(
             &step_at(0, "order"),
             "descending",
             0,
-            Value::Flag(Some(false)),
+            Value::Boolean(Some(false)),
         )
         .expect("set");
     assert_steps(
         &edited,
         vec![sort(
-            json!({ "descending": many(vec![flag(false), flag(true)]) }),
+            json!({ "descending": many(vec![boolean(false), boolean(true)]) }),
         )],
     );
 }
@@ -700,18 +709,20 @@ fn a_per_key_option_that_was_one_value_for_every_key_keeps_it_for_the_others() {
 #[test]
 fn a_per_key_option_that_held_too_few_values_gives_the_default_to_the_keys_it_had_none_for() {
     // Two keys and one value: the second key holds Polars' default of `descending`, which is false.
-    let edited = read(vec![sort(json!({ "descending": many(vec![flag(true)]) }))])
-        .set_for_item(
-            &step_at(0, "order"),
-            "descending",
-            0,
-            Value::Flag(Some(true)),
-        )
-        .expect("set");
+    let edited = read(vec![sort(
+        json!({ "descending": many(vec![boolean(true)]) }),
+    )])
+    .set_for_item(
+        &step_at(0, "order"),
+        "descending",
+        0,
+        Value::Boolean(Some(true)),
+    )
+    .expect("set");
     assert_steps(
         &edited,
         vec![sort(
-            json!({ "descending": many(vec![flag(true), flag(false)]) }),
+            json!({ "descending": many(vec![boolean(true), boolean(false)]) }),
         )],
     );
 }
@@ -722,7 +733,7 @@ fn a_boolean_option_is_added_with_the_word_that_is_not_its_default() {
         .add_option(&step_at(0, "order"), "descending")
         .expect("added");
     // Polars' default of `descending` is false, so the option is set to true.
-    assert_steps(&edited, vec![sort(json!({ "descending": flag(true) }))]);
+    assert_steps(&edited, vec![sort(json!({ "descending": boolean(true) }))]);
 }
 
 #[test]
@@ -770,7 +781,7 @@ fn an_option_that_polars_refuses_every_other_word_of_cannot_be_added_and_says_wh
 
 #[test]
 fn an_option_that_is_already_given_is_left_as_it_is() {
-    let document = read(vec![sort(json!({ "descending": flag(false) }))]);
+    let document = read(vec![sort(json!({ "descending": boolean(false) }))]);
     let edited = document
         .add_option(&step_at(0, "order"), "descending")
         .expect("added");
@@ -940,7 +951,7 @@ fn a_column_is_moved_within_a_list_of_columns() {
 #[test]
 fn a_key_moved_in_a_sort_takes_its_per_key_option_with_it() {
     let document = read(vec![sort(
-        json!({ "descending": many(vec![flag(true), flag(false)]) }),
+        json!({ "descending": many(vec![boolean(true), boolean(false)]) }),
     )]);
     let edited = document
         .move_item(
@@ -955,7 +966,7 @@ fn a_key_moved_in_a_sort_takes_its_per_key_option_with_it() {
             "LazyFrame.sort",
             json!({
                 "by": many(vec![field("b"), field("a")]),
-                "descending": many(vec![flag(false), flag(true)]),
+                "descending": many(vec![boolean(false), boolean(true)]),
             }),
         )],
     );
@@ -969,7 +980,7 @@ fn a_key_moved_in_the_more_keys_of_a_sort_moves_its_value_of_the_per_key_option(
         json!({
             "by": many(vec![field("a")]),
             "more_by": many(vec![field("b"), field("c")]),
-            "descending": many(vec![flag(true), flag(false), flag(true)]),
+            "descending": many(vec![boolean(true), boolean(false), boolean(true)]),
         }),
     )]);
     let edited = document
@@ -987,7 +998,7 @@ fn a_key_moved_in_the_more_keys_of_a_sort_moves_its_value_of_the_per_key_option(
             json!({
                 "by": many(vec![field("a")]),
                 "more_by": many(vec![field("c"), field("b")]),
-                "descending": many(vec![flag(true), flag(true), flag(false)]),
+                "descending": many(vec![boolean(true), boolean(true), boolean(false)]),
             }),
         )],
     );

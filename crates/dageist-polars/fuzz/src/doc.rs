@@ -75,8 +75,8 @@ pub fn text(text: &str) -> Value {
 
 /// The argument that is the Boolean `flag`.
 #[must_use]
-pub fn flag(flag: bool) -> Value {
-    json!({ "flag": flag })
+pub fn boolean(boolean: bool) -> Value {
+    json!({ "boolean": boolean })
 }
 
 /// The argument that is the integer `number`, given to a parameter that takes no expression.

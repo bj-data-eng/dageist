@@ -65,7 +65,7 @@ const readLiteral: Decode<LiteralView> = readTagged<LiteralView>('kind', {
   flag: {
     fields: ['value', 'shown'],
     read: (fields, path) => ({
-      kind: 'flag',
+      kind: 'boolean',
       value: readField(fields, path, 'value', readBoolean),
       shown: readField(fields, path, 'shown', readString),
     }),

@@ -286,7 +286,7 @@ enum LiteralView {
         value: String,
         shown: String,
     },
-    Flag {
+    Boolean {
         value: bool,
         shown: String,
     },
@@ -311,7 +311,7 @@ fn literal_view(literal: &Literal) -> LiteralView {
             value: value.clone(),
             shown,
         },
-        Literal::Flag(value) => LiteralView::Flag {
+        Literal::Boolean(value) => LiteralView::Boolean {
             value: *value,
             shown,
         },

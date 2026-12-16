@@ -124,7 +124,7 @@ fn each_shortcut_that_finishes_a_group_by_is_written_as_the_call_polars_makes() 
         ("LazyGroupBy.all", String::new(), r#"all()"#),
         (
             "LazyGroupBy.first",
-            r#""ignore_nulls":{"flag":true}"#.to_owned(),
+            r#""ignore_nulls":{"boolean":true}"#.to_owned(),
             r#"first(ignore_nulls=True)"#,
         ),
         ("LazyGroupBy.last", String::new(), r#"last()"#),
@@ -244,7 +244,7 @@ fn keys_are_given_by_position_by_name_and_with_the_order_kept() {
         ),
         (
             format!(
-                r#""by":{},"maintain_order":{{"flag":true}}"#,
+                r#""by":{},"maintain_order":{{"boolean":true}}"#,
                 many(&[column("k", &[])])
             ),
             r#"group_by(pl.col("k"), maintain_order=True)"#,

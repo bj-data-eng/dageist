@@ -174,7 +174,7 @@ describe('the words the decoders read', () => {
         decodeEditAnswer(
           replaced(refusedEdit, ['problem'], {
             kind: 'doesNotFit',
-            found: word === 'value' ? { kind: word, of: 'flag' } : { kind: word },
+            found: word === 'value' ? { kind: word, of: 'boolean' } : { kind: word },
           }),
         ),
     },
@@ -241,7 +241,7 @@ function settingOfKind(kind: string): unknown {
   const none = { kind: 'unset' };
   const held: Readonly<Record<string, unknown>> = {
     unset: none,
-    flag: { kind: 'flag', value: true },
+    flag: { kind: 'boolean', value: true },
     integer: { kind: 'integer', value: 1, shown: '1' },
     float: { kind: 'float', value: 1.5, shown: '1.5' },
     text: { kind: 'text', value: 'text', shown: 'text' },

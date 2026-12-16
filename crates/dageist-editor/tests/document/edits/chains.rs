@@ -291,7 +291,7 @@ fn swapping_a_method_keeps_the_options_the_new_method_has_too() {
         let mut arguments = json!({
             "pattern": { "pattern": "x" },
             "value": text("y"),
-            "literal": { "flag": true },
+            "literal": { "boolean": true },
         });
         for (name, value) in extra.as_object().expect("an object") {
             arguments[name] = value.clone();

@@ -53,12 +53,12 @@ describe('how a literal is shown', () => {
   });
 
   it('is the word the engine writes for a Boolean, in the colour of a value and not of a string', () => {
-    expect(shownOf({ kind: 'flag', value: true })).toEqual({ text: false, shown: 'True' });
-    expect(shownOf({ kind: 'flag', value: false })).toEqual({ text: false, shown: 'False' });
+    expect(shownOf({ kind: 'boolean', value: true })).toEqual({ text: false, shown: 'True' });
+    expect(shownOf({ kind: 'boolean', value: false })).toEqual({ text: false, shown: 'False' });
   });
 
   it('is null for a Boolean that is unset, which leaves the choice to Polars', () => {
-    expect(shownOf({ kind: 'flag', value: null })).toBeNull();
+    expect(shownOf({ kind: 'boolean', value: null })).toBeNull();
   });
 });
 
@@ -77,8 +77,8 @@ describe('how a list literal is shown', () => {
         items: [
           { kind: 'float', shown: '2.0' },
           { kind: 'string', value: 'a b' },
-          { kind: 'flag', value: false },
-          { kind: 'flag', value: null },
+          { kind: 'boolean', value: false },
+          { kind: 'boolean', value: null },
         ],
       }),
     ).toEqual({ text: false, shown: '[2.0, "a b", False, None]' });

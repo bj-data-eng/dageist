@@ -426,7 +426,7 @@ pub fn value_from_literal(literal: &Literal, kind: Kind) -> Value {
         (Literal::String(text), Kind::Path) => Value::Path(text.clone()),
         (Literal::String(text), Kind::Field) => Value::Field(text.clone()),
         (Literal::String(text), _) => Value::String(text.clone()),
-        (Literal::Flag(flag), _) => Value::Flag(Some(*flag)),
+        (Literal::Boolean(boolean), _) => Value::Boolean(Some(*boolean)),
         // A list holds numbers, strings and Booleans, each as a value of any type holds it.
         (Literal::List(items), _) => Value::Many(
             items

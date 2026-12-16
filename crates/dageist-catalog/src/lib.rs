@@ -348,7 +348,7 @@ pub enum Kind {
     Value(ValueType),
     /// A Boolean. A Boolean whose default is `None` is also unset, which
     /// leaves the choice to Polars.
-    Flag,
+    Boolean,
     /// One word of a closed set, written as Polars spells it.
     Choice(&'static [&'static str]),
     /// A Polars dtype.
@@ -359,7 +359,7 @@ pub enum Kind {
     /// the settings Polars compiles it with. It is a string literal, and a document that holds one
     /// that is no pattern is still a document: the step is refused at the parameter, with the
     /// reason, when it is built. Where the parameter has a Boolean option that makes it a literal
-    /// string, as `literal` does, see [`Parameter::plain_text_flag`].
+    /// string, as `literal` does, see [`Parameter::literal_parameter`].
     Pattern,
     /// A time zone, as Polars reads one: a name of the time zone database such as `Europe/Berlin`,
     /// or a fixed offset. It is a string literal, and a document that holds one that is no time
@@ -539,7 +539,7 @@ pub struct Parameter {
     lenient_beside: Option<&'static str>,
     adapts_numbers_only: bool,
     broadcasts: bool,
-    plain_text_flag: Option<&'static str>,
+    literal_parameter: Option<&'static str>,
     names_the_fields_of_the_result: bool,
     offered: bool,
     duration_string: Option<DurationUse>,
@@ -570,7 +570,7 @@ impl Parameter {
             lenient_beside: None,
             adapts_numbers_only: false,
             broadcasts: true,
-            plain_text_flag: None,
+            literal_parameter: None,
             names_the_fields_of_the_result: false,
             offered: true,
             duration_string: None,
@@ -592,7 +592,7 @@ impl Parameter {
     const fn with_at_least_one(mut self) -> Self {
         assert!(
             matches!(self.default, ParameterDefault::Python(_))
-                && matches!(self.kind, Kind::Expression(_) | Kind::Flag),
+                && matches!(self.kind, Kind::Expression(_) | Kind::Boolean),
             "only an optional parameter that holds expressions or a flag is one of which a step gives at least one"
         );
         self.at_least_one = true;
@@ -675,15 +675,15 @@ impl Parameter {
     }
 
     /// The same parameter, a pattern that Polars takes as a literal string where the Boolean option
-    /// `flag` of the same entry is true, as `literal` makes it: the string is then no regular
+    /// `literal_parameter` of the same entry is true, as `literal` makes it: the string is then no regular
     /// expression, whatever it holds. An expression parameter that has one, as the separator of a
     /// split has, is a pattern where it is a string literal and the option is not true.
-    const fn with_plain_text_flag(mut self, flag: &'static str) -> Self {
+    const fn with_literal_parameter(mut self, literal_parameter: &'static str) -> Self {
         assert!(
             matches!(self.kind, Kind::Pattern | Kind::Expression(_)),
             "only a pattern, or an expression that may be typed as one, is plain text by a flag"
         );
-        self.plain_text_flag = Some(flag);
+        self.literal_parameter = Some(literal_parameter);
         self
     }
 
@@ -918,8 +918,8 @@ impl Parameter {
     /// separator of a split, an expression, has it too: a string literal is then a pattern where
     /// the option is false.
     #[must_use]
-    pub const fn plain_text_flag(&self) -> Option<&'static str> {
-        self.plain_text_flag
+    pub const fn literal_parameter(&self) -> Option<&'static str> {
+        self.literal_parameter
     }
 
     /// Whether the groups of the pattern name the fields of the struct the method gives, as

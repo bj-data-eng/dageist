@@ -341,7 +341,7 @@ fn replaced(link: &Call, name: &str) -> Option<String> {
         _ => return None,
     };
     let value = text(link, "value")?;
-    let literal = matches!(link.argument("literal"), Some(Value::Flag(Some(true))));
+    let literal = matches!(link.argument("literal"), Some(Value::Boolean(Some(true))));
     (literal || is_plain(pattern, value)).then(|| name.replace(pattern, value))
 }
 
@@ -648,7 +648,7 @@ fn first_part_name(
         && all_parts_fold(start, parts, |call| {
             Ok(matches!(
                 call.argument("value"),
-                Some(Value::Integer(_) | Value::Float(_) | Value::Flag(Some(_)))
+                Some(Value::Integer(_) | Value::Float(_) | Value::Boolean(Some(_)))
             ) || is_a_number_of_a_dtype(call, reading.questions)?)
         })?
     {

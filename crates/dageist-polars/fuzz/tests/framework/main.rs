@@ -304,13 +304,13 @@ fn the_other_names_of_a_step_are_held_where_an_item_gives_no_expression_and_pola
     // A filter of a predicate given what picks no column and a Boolean column leaves the first out:
     // the walk gives it no names, Polars resolves no column for it, and the cell agrees once the
     // question holds it.
-    let flag = World::get().column("Boolean");
+    let boolean = World::get().column("Boolean");
     let filtered = || {
         Case::of_step(
             "LazyFrame.filter",
             json!({ "predicates": many(vec![
-                column_then(&flag.name, vec![call("Expr.fill_null", json!({ "value": nothing() }))]),
-                column_then(&flag.name, vec![]),
+                column_then(&boolean.name, vec![call("Expr.fill_null", json!({ "value": nothing() }))]),
+                column_then(&boolean.name, vec![]),
             ]) }),
             World::get().of(&["Boolean"]),
             Connections::new(),

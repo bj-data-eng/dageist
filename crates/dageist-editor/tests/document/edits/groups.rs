@@ -50,7 +50,7 @@ fn an_option_of_a_call_after_group_by_is_set_at_the_position_of_that_call() {
     )]);
     let place = inside(0, "g", vec![Segment::Link(0), parameter("ignore_nulls")]);
     let edited = document
-        .set_argument(&place, Argument::Flag(Some(true)))
+        .set_argument(&place, Argument::Boolean(Some(true)))
         .expect("an option of the call");
     assert_steps(
         &edited,
@@ -59,7 +59,7 @@ fn an_option_of_a_call_after_group_by_is_set_at_the_position_of_that_call() {
             json!({ "by": many(vec![field("k")]) }),
             vec![call(
                 "LazyGroupBy.first",
-                json!({ "ignore_nulls": { "flag": true } }),
+                json!({ "ignore_nulls": { "boolean": true } }),
             )],
         )],
     );
@@ -116,7 +116,7 @@ fn the_call_that_finishes_the_grouping_is_swapped_for_another_and_keeps_what_fit
         by_k(),
         vec![call(
             "LazyGroupBy.first",
-            json!({ "ignore_nulls": { "flag": true } }),
+            json!({ "ignore_nulls": { "boolean": true } }),
         )],
     )]);
     let call_place = inside(0, "g", vec![Segment::Link(0)]);
@@ -131,7 +131,7 @@ fn the_call_that_finishes_the_grouping_is_swapped_for_another_and_keeps_what_fit
             by_k(),
             vec![call(
                 "LazyGroupBy.last",
-                json!({ "ignore_nulls": { "flag": true } }),
+                json!({ "ignore_nulls": { "boolean": true } }),
             )],
         )],
     );

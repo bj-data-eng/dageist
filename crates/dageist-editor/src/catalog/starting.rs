@@ -16,7 +16,7 @@ pub enum Setting {
     /// Still to be given: it has no value until it is.
     ToGive,
     /// A Boolean.
-    Flag(bool),
+    Boolean(bool),
     /// An integer.
     Integer(i64),
     /// A float, which stays a float though its value is integral.
@@ -54,7 +54,7 @@ pub enum Setting {
 #[must_use]
 pub fn default_setting(parameter: &Parameter) -> Option<Setting> {
     match parameter.default().value() {
-        DefaultValue::Flag(value) => Some(Setting::Flag(value)),
+        DefaultValue::Boolean(value) => Some(Setting::Boolean(value)),
         DefaultValue::Integer(value) => Some(Setting::Integer(value)),
         DefaultValue::Float(value) => Some(Setting::Float(value)),
         DefaultValue::Text(value) => Some(if matches!(parameter.kind(), Kind::Choice(_)) {
@@ -99,9 +99,9 @@ pub(crate) fn start_setting(parameter: &Parameter) -> Setting {
     }
     match parameter.kind() {
         Kind::Pairs(..) | Kind::ColumnDtypes => Setting::Pairs(Vec::new()),
-        Kind::Flag => Setting::Flag(!matches!(
+        Kind::Boolean => Setting::Boolean(!matches!(
             parameter.default().value(),
-            DefaultValue::Flag(true)
+            DefaultValue::Boolean(true)
         )),
         Kind::Choice(words) => {
             let default = match parameter.default().value() {

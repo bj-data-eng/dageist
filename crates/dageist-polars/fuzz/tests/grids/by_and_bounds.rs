@@ -12,7 +12,7 @@
 //! methods that follow another column is one expression or a list of them. `by` of `min_by` and
 //! `max_by` is one expression, and that of `top_k_by` and `bottom_k_by` a list of keys, of one key
 //! here and with one Boolean `reverse`: the grids of lists of keys and Booleans in
-//! `keys_and_flags.rs` cross the lists, and the Boolean for each key. Polars refuses, whatever the
+//! `keys_and_boolean_parameters.rs` cross the lists, and the Boolean for each key. Polars refuses, whatever the
 //! values, a `by` of another length than what it follows, an `element` that is not one value, one
 //! that is no dtype the values hold, and the receivers that hold no bound.
 //!
@@ -138,7 +138,7 @@ impl Which {
     }
 
     /// The Boolean parameter the method takes, where it takes one.
-    const fn flag(self) -> Option<&'static str> {
+    const fn boolean(self) -> Option<&'static str> {
         match self {
             Self::TopKBy | Self::BottomKBy => Some("reverse"),
             Self::IsEmpty => Some("ignore_nulls"),
@@ -657,24 +657,28 @@ fn chained_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of each Boolean parameter, set each way, beside every form of the receiver.
-fn flags_grid() -> Verdicts<Outcome> {
+fn boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
     let mut settings = Choices::new("setting");
     for which in Which::ALL {
-        if let Some(flag) = which.flag() {
+        if let Some(boolean) = which.boolean() {
             for set in [true, false] {
-                settings =
-                    settings.with(format!("{} {flag}={set}", which.id()), (which, flag, set));
+                settings = settings.with(
+                    format!("{} {boolean}={set}", which.id()),
+                    (which, boolean, set),
+                );
             }
         }
     }
-    Grid::<Point>::new("by-and-bounds-flags")
+    Grid::<Point>::new("by-and-bounds-boolean-parameters")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
-        .axis(settings, |point, (which, flag, set)| {
+        .axis(settings, |point, (which, boolean, set)| {
             point.call(*which);
-            point.arguments.insert((*flag).to_owned(), doc::flag(*set));
+            point
+                .arguments
+                .insert((*boolean).to_owned(), doc::boolean(*set));
         })
         .axis(own_receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
@@ -1169,7 +1173,7 @@ fn a_by_or_a_bound_is_what_polars_says_in_every_context() {
 
 #[test]
 fn every_boolean_parameter_of_a_by_or_a_bound_is_what_polars_says() {
-    flags_grid().assert_agree(&known(), 96);
+    boolean_parameters_grid().assert_agree(&known(), 96);
 }
 
 #[test]

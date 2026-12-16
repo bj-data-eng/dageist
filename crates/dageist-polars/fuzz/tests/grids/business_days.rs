@@ -27,7 +27,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Outcome, Pattern};
-use dageist_polars_fuzz::doc::{self, call, chain, column, flag, integer_literal, many};
+use dageist_polars_fuzz::doc::{self, boolean, call, chain, column, integer_literal, many};
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::lists::{self, Listed};
 use dageist_polars_fuzz::literals::{self, Written};
@@ -79,8 +79,8 @@ impl Mask {
             self.0
                 .iter()
                 .map(|set| match set {
-                    Some(set) => flag(*set),
-                    None => json!({ "flag": null }),
+                    Some(set) => boolean(*set),
+                    None => json!({ "boolean": null }),
                 })
                 .collect(),
         )
@@ -121,9 +121,9 @@ fn masks() -> Choices<Option<Mask>> {
         );
     }
     for at in [0_usize, 6] {
-        let mut flags = vec![Some(true); 7];
-        flags[at] = None;
-        axis = axis.with(format!("flag {at} unset"), Some(Mask(flags)));
+        let mut booleans = vec![Some(true); 7];
+        booleans[at] = None;
+        axis = axis.with(format!("flag {at} unset"), Some(Mask(booleans)));
     }
     axis
 }

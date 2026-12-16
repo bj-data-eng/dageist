@@ -18,7 +18,7 @@ pub enum ListElement {
     /// A string.
     Text,
     /// A Boolean.
-    Flag,
+    Boolean,
     /// A null.
     Null,
 }
@@ -30,7 +30,7 @@ enum Solid {
     Integer,
     Float,
     Text,
-    Flag,
+    Boolean,
 }
 
 impl ListElement {
@@ -40,7 +40,7 @@ impl ListElement {
             Self::Integer => Some(Solid::Integer),
             Self::Float => Some(Solid::Float),
             Self::Text => Some(Solid::Text),
-            Self::Flag => Some(Solid::Flag),
+            Self::Boolean => Some(Solid::Boolean),
             Self::Null => None,
         }
     }
@@ -61,7 +61,7 @@ impl Solid {
             Self::Integer => Dtype::Int64,
             Self::Float => Dtype::Float64,
             Self::Text => Dtype::String,
-            Self::Flag => Dtype::Boolean,
+            Self::Boolean => Dtype::Boolean,
         }
     }
 
@@ -71,7 +71,7 @@ impl Solid {
             Self::Integer => KindName::Integer,
             Self::Float => KindName::Float,
             Self::Text => KindName::String,
-            Self::Flag => KindName::Boolean,
+            Self::Boolean => KindName::Boolean,
         }
         .name()
     }
@@ -126,7 +126,9 @@ impl Solid {
                     Dtype::String | Dtype::Date | Dtype::Datetime(..) | Dtype::Time
                 )
             }
-            Self::Flag => is_number(dtype) || is_moment(dtype) || matches!(dtype, Dtype::Boolean),
+            Self::Boolean => {
+                is_number(dtype) || is_moment(dtype) || matches!(dtype, Dtype::Boolean)
+            }
         }
     }
 }
@@ -136,7 +138,7 @@ impl Solid {
 /// a Boolean as an integer; a null beside elements of other dtypes makes the dtype the widest of
 /// them and refuses what is not it.
 fn typed_by_elements(elements: &[ListElement]) -> Result<Dtype, String> {
-    use Solid::{Flag, Float, Integer, Text};
+    use Solid::{Boolean, Float, Integer, Text};
     let kinds = solids(elements);
     let Some(first) = kinds.first().copied() else {
         return Ok(Dtype::Null);
@@ -156,9 +158,9 @@ fn typed_by_elements(elements: &[ListElement]) -> Result<Dtype, String> {
         first
     };
     let reads = |kind: Solid| match widest {
-        Float => matches!(kind, Float | Integer | Flag),
-        Integer => matches!(kind, Integer | Flag),
-        Flag => kind == Flag,
+        Float => matches!(kind, Float | Integer | Boolean),
+        Integer => matches!(kind, Integer | Boolean),
+        Boolean => kind == Boolean,
         Text => kind == Text,
     };
     let unread = if has_null {

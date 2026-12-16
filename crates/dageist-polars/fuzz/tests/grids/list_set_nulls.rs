@@ -118,7 +118,7 @@ impl Predicate {
             (column("n"), Vec::new())
         };
         match self {
-            Self::Literal => Written::Flag(true).expression(None),
+            Self::Literal => Written::Boolean(true).expression(None),
             Self::Aggregate => {
                 links.push(call("Expr.sum", json!({})));
                 links.push(above_one());
@@ -374,7 +374,7 @@ fn side_of(given: Given, pivot: bool) -> Value {
                 "Expr.list.head",
                 json!({ "n": then(
                     typed_null(),
-                    [call("Expr.is_empty", json!({ "ignore_nulls": doc::flag(true) }))],
+                    [call("Expr.is_empty", json!({ "ignore_nulls": doc::boolean(true) }))],
                 ) }),
             )],
         ),

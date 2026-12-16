@@ -25,8 +25,8 @@ fn items(kinds: &[&str]) -> Value {
                 "whole" => json!({ "integer": 1 }),
                 "float" => json!({ "float": 1.5 }),
                 "text" => json!({ "string": "a" }),
-                "flag" => json!({ "flag": true }),
-                _ => json!({ "flag": null }),
+                "flag" => json!({ "boolean": true }),
+                _ => json!({ "boolean": null }),
             })
             .collect::<Vec<_>>()
     })

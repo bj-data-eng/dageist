@@ -340,7 +340,7 @@ fn a_per_key_value_is_refused_for_a_parameter_that_holds_none_for_each_key() {
             &step_at(0, "order"),
             "maintain_order",
             0,
-            Value::Flag(Some(true)),
+            Value::Boolean(Some(true)),
         ),
         &inside(0, "order", vec![parameter("maintain_order")]),
         |problem| matches!(problem, EditProblem::NotPerItem),
@@ -355,7 +355,7 @@ fn a_per_key_value_is_refused_for_a_key_the_sort_does_not_have() {
             &step_at(0, "order"),
             "descending",
             5,
-            Value::Flag(Some(true)),
+            Value::Boolean(Some(true)),
         ),
         &inside(0, "order", vec![parameter("descending")]),
         |problem| matches!(problem, EditProblem::OutOfRange { index: 5, len: 2 }),
@@ -366,7 +366,12 @@ fn a_per_key_value_is_refused_for_a_key_the_sort_does_not_have() {
 fn a_per_key_value_is_refused_for_a_parameter_the_entry_does_not_have() {
     let document = sort_by_two_keys();
     assert_refused(
-        document.set_for_item(&step_at(0, "order"), "colour", 0, Value::Flag(Some(true))),
+        document.set_for_item(
+            &step_at(0, "order"),
+            "colour",
+            0,
+            Value::Boolean(Some(true)),
+        ),
         &inside(0, "order", vec![parameter("colour")]),
         |problem| {
             matches!(
@@ -494,7 +499,7 @@ fn a_place_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_ide
     let sorted = read(vec![step(
         "sort",
         "LazyFrame.sort",
-        json!({ "by": many(vec![crate::support::field("a")]), "descending": { "flag": true } }),
+        json!({ "by": many(vec![crate::support::field("a")]), "descending": { "boolean": true } }),
     )]);
     let old_place = inside(0, "sort", vec![parameter("descending")]);
     let again = sorted
@@ -510,11 +515,11 @@ fn a_place_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_ide
     assert!(matches!(error.problem(), EditProblem::Nothing));
     // ... and it edits the new step where the way leads somewhere in it.
     let edited = again
-        .set_argument(&old_place, Value::Flag(Some(false)))
+        .set_argument(&old_place, Value::Boolean(Some(false)))
         .expect("set");
     assert_eq!(edited.steps()[0].id().as_str(), "sort");
     assert_eq!(
         edited.steps()[0].call().argument("descending"),
-        Some(&Value::Flag(Some(false)))
+        Some(&Value::Boolean(Some(false)))
     );
 }

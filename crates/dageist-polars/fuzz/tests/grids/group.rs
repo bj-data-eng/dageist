@@ -386,7 +386,7 @@ fn known_texts_measured_as_1d() -> Known<Kind> {
 
 /// A Boolean, a string, or a null of the dtype `Null` met by a numeric literal without an explicit
 /// dtype.
-fn known_a_number_beside_flags_text_and_nulls() -> Known<Kind> {
+fn known_a_literal_without_dtype_beside_booleans_strings_and_nulls() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new(),
@@ -500,7 +500,7 @@ fn key_case(point: &Key) -> Result<Case, String> {
         ]),
     };
     if let Some(keep) = point.order {
-        arguments["maintain_order"] = json!({ "flag": keep });
+        arguments["maintain_order"] = json!({ "boolean": keep });
     }
     Case::of_grouping(
         arguments,
@@ -535,7 +535,7 @@ fn keys_verdicts() -> Verdicts<Outcome> {
 fn keys_known() -> Vec<Known<Kind>> {
     let mut known = vec![
         known_a_number_beside_what_nests("class"),
-        known_a_number_beside_flags_text_and_nulls(),
+        known_a_literal_without_dtype_beside_booleans_strings_and_nulls(),
         known_measured_in_a_select(),
         known_elements_not_measured(),
         known_reverse_of_non_numeric_arrays("form"),
@@ -1191,9 +1191,9 @@ fn predicates() -> Choices<Predicate> {
             then(Written::Null.expression(None), [no_args("Expr.drop_nulls")])
         }),
         ("a condition of one value twice", |held| {
-            let flag = || Written::Flag(true).expression(None);
+            let boolean = || Written::Boolean(true).expression(None);
             let predicate = column_then(&held.name, vec![no_args("Expr.is_null")]);
-            condition(predicate, flag(), Some(flag()))
+            condition(predicate, boolean(), Some(boolean()))
         }),
         ("a condition that gives the first", |held| {
             let first = || column_then(&held.name, vec![no_args("Expr.first")]);
@@ -1352,7 +1352,7 @@ fn predicates_known() -> Vec<Known<Kind>> {
         known_measured_in_a_select(),
         known_texts_measured_as_1d(),
         known_a_number_beside_what_nests("class"),
-        known_a_number_beside_flags_text_and_nulls(),
+        known_a_literal_without_dtype_beside_booleans_strings_and_nulls(),
         known_elements_not_measured(),
         known_cast_target_the_document_cannot_write("predicate"),
         known_a_duration_window_beside_an_integer_key("predicate"),
@@ -1726,7 +1726,7 @@ fn a_group_by_whose_calls_do_not_end_in_one_finishing_call_is_refused_before_pol
     let having = || {
         call(
             "LazyGroupBy.having",
-            json!({ "predicates": many(vec![Written::Flag(true).expression(None)]) }),
+            json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) }),
         )
     };
     let chains = Choices::of(

@@ -17,7 +17,7 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, NamedFrom, Series, co
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{expression_arg, flag, function, many, method, run, schema};
+use super::build::{boolean, expression_arg, function, many, method, run, schema};
 
 fn lists(name: &str, rows: &[Option<&[i64]>]) -> Series {
     let items: Vec<Option<Series>> = rows
@@ -281,7 +281,7 @@ fn gather_refuses_an_index_out_of_bounds_of_a_list_where_it_is_not_told_otherwis
 fn gather_gives_a_null_for_an_index_out_of_bounds_where_it_is_told_to() {
     let arguments = Arguments::new()
         .with("indices", expression_arg(col("i")))
-        .with("null_on_oob", flag(true));
+        .with("null_on_oob", boolean(true));
     assert_eq!(
         ask("Expr.list.gather", "l", &arguments),
         vec![

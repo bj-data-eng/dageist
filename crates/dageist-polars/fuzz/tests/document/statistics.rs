@@ -11,7 +11,7 @@ use polars::prelude::DataType;
 use serde_json::{Value, json};
 
 use crate::documents::{documents, inputs};
-use crate::order::{after, cells, dtype_of, flag, method, selecting, texts, with_gaps, word};
+use crate::order::{after, boolean, cells, dtype_of, method, selecting, texts, with_gaps, word};
 use crate::support::{
     RequestContext, call, chain, engine_context, field, field_then, integer_literal, working_rows,
 };
@@ -310,7 +310,7 @@ fn a_skew_is_the_third_moment_over_the_second_to_the_power_one_and_a_half() {
     let unbiased = selecting(method(
         "row_days",
         "Expr.skew",
-        json!({ "bias": flag(false) }),
+        json!({ "bias": boolean(false) }),
     ));
     close(
         number(&unbiased),
@@ -327,18 +327,18 @@ fn a_kurtosis_is_the_fourth_moment_over_the_square_of_the_second_less_three_for_
         |arguments: Value| number(&selecting(method("row_days", "Expr.kurtosis", arguments)));
     close(fisher(json!({})), pearson - 3.0, "fisher, biased");
     close(
-        fisher(json!({ "fisher": flag(false) })),
+        fisher(json!({ "fisher": boolean(false) })),
         pearson,
         "pearson, biased",
     );
     let unbias = |excess: f64| (n - 1.0) / ((n - 2.0) * (n - 3.0)) * ((n + 1.0) * excess + 6.0);
     close(
-        fisher(json!({ "bias": flag(false) })),
+        fisher(json!({ "bias": boolean(false) })),
         unbias(pearson - 3.0),
         "fisher, unbiased",
     );
     close(
-        fisher(json!({ "fisher": flag(false), "bias": flag(false) })),
+        fisher(json!({ "fisher": boolean(false), "bias": boolean(false) })),
         unbias(pearson - 3.0) + 3.0,
         "pearson, unbiased",
     );
@@ -372,7 +372,7 @@ fn an_entropy_is_minus_the_sum_of_each_share_times_its_logarithm() {
     // Not normalised, the values are the shares: minus the sum of each value times its logarithm.
     let raw: f64 = -values.iter().map(|value| value * value.ln()).sum::<f64>();
     close(
-        entropy(json!({ "normalize": flag(false) })),
+        entropy(json!({ "normalize": boolean(false) })),
         raw,
         "of the values as they are",
     );
@@ -486,7 +486,7 @@ fn an_any_and_an_all_say_whether_some_or_every_value_is_true() {
         &with_gaps(),
         vec![call("Expr.lt", json!({ "other": integer_literal(0) }))],
     );
-    let leaving = json!({ "ignore_nulls": flag(false) });
+    let leaving = json!({ "ignore_nulls": boolean(false) });
     assert_eq!(truth(&above, "Expr.all", json!({})), texts(&["true"]));
     assert_eq!(truth(&above, "Expr.all", leaving.clone()), vec![None]);
     assert_eq!(truth(&above, "Expr.any", leaving.clone()), texts(&["true"]));
@@ -566,7 +566,7 @@ fn a_running_minimum_keeps_the_smallest_so_far_and_reverse_runs_from_the_last_ro
     let backwards = selecting(method(
         "row_days",
         "Expr.cum_min",
-        json!({ "reverse": flag(true) }),
+        json!({ "reverse": boolean(true) }),
     ));
     assert_eq!(
         cells(&backwards),
@@ -596,7 +596,7 @@ fn a_running_product_multiplies_the_values_so_far_and_gives_sixty_four_bits_to_a
     );
     let backwards = selecting(after(
         &days_plus_one(),
-        vec![call("Expr.cum_prod", json!({ "reverse": flag(true) }))],
+        vec![call("Expr.cum_prod", json!({ "reverse": boolean(true) }))],
     ));
     assert_eq!(
         cells(&backwards),

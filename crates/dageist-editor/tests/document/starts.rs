@@ -144,7 +144,7 @@ fn nth(places: &[i64], strict: Option<bool>) -> Value {
         "indices": many(places.iter().map(|place| json!({ "integer": place })).collect())
     });
     if let Some(strict) = strict {
-        arguments["strict"] = json!({ "flag": strict });
+        arguments["strict"] = json!({ "boolean": strict });
     }
     call("polars.nth", arguments)
 }
@@ -491,7 +491,7 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
     };
     let nothing = || chain(nth(&[], None), vec![]);
     let nothing_left = || chain(nth(&[9], Some(false)), vec![]);
-    let flag = || field("b");
+    let boolean = || field("b");
     let constraint = || json!({ "pairs": [[{ "columns": ["a"] }, integer_literal(1)]] });
     let condition = |predicates: Vec<Value>, constraints: Option<Value>| {
         let mut given = json!({ "predicates": many(predicates) });
@@ -508,7 +508,10 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
     };
     let then_when = |predicates: Vec<Value>| {
         chain(
-            call("polars.when", json!({ "predicates": many(vec![flag()]) })),
+            call(
+                "polars.when",
+                json!({ "predicates": many(vec![boolean()]) }),
+            ),
             vec![
                 call("When.then", json!({ "statement": field("a") })),
                 call("Then.when", json!({ "predicates": many(predicates) })),
@@ -553,7 +556,7 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
         ),
         (
             "one beside a column",
-            condition(vec![nothing(), flag()], None),
+            condition(vec![nothing(), boolean()], None),
             true,
         ),
         (
@@ -564,18 +567,18 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
         ("Then.when alone", then_when(vec![nothing()]), false),
         (
             "Then.when beside a column",
-            then_when(vec![flag(), nothing()]),
+            then_when(vec![boolean(), nothing()]),
             true,
         ),
         ("Expr.filter alone", filter(vec![nothing()]), false),
         (
             "Expr.filter beside a column",
-            filter(vec![flag(), nothing()]),
+            filter(vec![boolean(), nothing()]),
             true,
         ),
         (
             "a condition that leaves one out, as the argument of an operator",
-            as_an_operand(condition(vec![flag(), nothing()], None)),
+            as_an_operand(condition(vec![boolean(), nothing()], None)),
             true,
         ),
         (

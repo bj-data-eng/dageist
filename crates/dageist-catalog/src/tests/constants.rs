@@ -292,13 +292,13 @@ fn a_float_or_a_boolean_with_an_integer_dtype_is_the_integer_the_dtype_holds_of_
             Constant::Integer(127)
         );
         assert_eq!(
-            read(typed(Value::Flag(Some(true)), dtype)),
+            read(typed(Value::Boolean(Some(true)), dtype)),
             Constant::Integer(1)
         );
     }
     for value in [
         Value::Float(1.5),
-        Value::Flag(Some(true)),
+        Value::Boolean(Some(true)),
         Value::Integer(1),
     ] {
         assert_eq!(read(typed(value, Dtype::UInt128)), Constant::NotConstant);

@@ -52,7 +52,7 @@ fn place_of(id: &str, way: Vec<Segment>) -> Place {
 fn a_step_that_groups_is_written_back_exactly() {
     let text = concat!(
         r#"{"version":1,"steps":[{"id":"g","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":["#,
-        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}]},"maintain_order":{"flag":true}}},"#,
+        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}]},"maintain_order":{"boolean":true}}},"#,
         r#""then":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":["#,
         r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[]}}]}}},"#,
         r#"{"entry":"LazyGroupBy.len","arguments":{"name":{"string":"rows"}}}]},"#,

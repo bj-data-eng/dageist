@@ -18,7 +18,7 @@ import optionsFixture from '../fixtures/options.json';
 import stepStartsFixture from '../fixtures/step-starts.json';
 import typedDateFixture from '../fixtures/typed-date.json';
 import typedExpressionFixture from '../fixtures/typed-expression.json';
-import typedFlagFixture from '../fixtures/typed-flag.json';
+import typedBooleanFixture from '../fixtures/typed-boolean.json';
 import typedListUnreadFixture from '../fixtures/typed-list-unread.json';
 import typedListFixture from '../fixtures/typed-list.json';
 import typedUnreadFixture from '../fixtures/typed-unread.json';
@@ -40,7 +40,7 @@ const typedExpression: unknown = typedExpressionFixture;
 const typedInteger: unknown = typedIntegerFixture;
 const typedDate: unknown = typedDateFixture;
 const typedUnread: unknown = typedUnreadFixture;
-const typedFlag: unknown = typedFlagFixture;
+const typedBoolean: unknown = typedBooleanFixture;
 const typedList: unknown = typedListFixture;
 const typedListUnread: unknown = typedListUnreadFixture;
 const wrapsValue: unknown = wrapsValueFixture;
@@ -192,7 +192,7 @@ describe('the offers at a position', () => {
         replaced(offersValue, ['entries', at, 'argument', 'literal', 'kind'], 'big'),
       ).message,
     ).toBe(
-      `$.entries[${String(at)}].argument.literal.kind: must be one of "integer", "float", "text", "flag", "list", not "big"`,
+      `$.entries[${String(at)}].argument.literal.kind: must be one of "integer", "float", "text", "boolean", "list", not "big"`,
     );
     expect(
       refusal(decodeOffers, without(offersValue, ['entries', at, 'argument', 'literal'], 'shown'))
@@ -319,10 +319,10 @@ describe('the parsings of a typed string', () => {
   });
 
   it('give a Boolean as the word the engine writes it with and the dtype Boolean', () => {
-    const [flag, text] = decodeReadings(typedFlag).readings;
+    const [flag, text] = decodeReadings(typedBoolean).readings;
     expect(flag).toEqual({
       kind: 'read',
-      literal: { kind: 'flag', value: true, shown: 'True' },
+      literal: { kind: 'boolean', value: true, shown: 'True' },
       dtype: 'Boolean',
       fit: null,
     });

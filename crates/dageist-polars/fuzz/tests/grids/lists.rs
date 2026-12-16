@@ -1569,7 +1569,7 @@ fn option_arguments(setting: &axes::Setting, entry: &Entry) -> Value {
         .filter(|parameter| {
             matches!(
                 parameter.kind(),
-                dageist_catalog::Kind::Flag | dageist_catalog::Kind::Choice(_)
+                dageist_catalog::Kind::Boolean | dageist_catalog::Kind::Choice(_)
             )
         })
         .filter_map(|parameter| {
@@ -2559,7 +2559,7 @@ fn thinned_values() -> Choices<Written> {
             Written::Integer(_) => "an integer",
             Written::Float(_) => "a float",
             Written::Text(_) => "a string",
-            Written::Flag(_) => "a Boolean",
+            Written::Boolean(_) => "a Boolean",
             Written::Null => "a null",
         };
         let mut seen = seen.borrow_mut();

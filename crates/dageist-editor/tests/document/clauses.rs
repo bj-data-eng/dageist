@@ -335,7 +335,7 @@ fn an_append_without_an_upcast_names_the_part_of_the_dtype_that_differs() {
             method(
                 receiver,
                 "Expr.append",
-                json!({ "other": field(other), "upcast": { "flag": false } }),
+                json!({ "other": field(other), "upcast": { "boolean": false } }),
             ),
         )
     };
@@ -375,7 +375,7 @@ fn an_append_without_an_upcast_of_a_literal_without_an_explicit_dtype_says_so() 
         method(
             "a",
             "Expr.append",
-            json!({ "other": integer_literal(1), "upcast": { "flag": false } }),
+            json!({ "other": integer_literal(1), "upcast": { "boolean": false } }),
         ),
     );
     assert_eq!(
@@ -749,7 +749,7 @@ fn an_append_of_arrays_of_two_widths_is_refused_by_the_rule_of_widths_and_names_
             method(
                 receiver,
                 "Expr.append",
-                json!({ "other": field(other), "upcast": { "flag": false } }),
+                json!({ "other": field(other), "upcast": { "boolean": false } }),
             ),
         );
         assert_eq!(

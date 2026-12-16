@@ -34,7 +34,7 @@ export type StartKind =
   /** A string literal. */
   | 'typedText'
   /** A Boolean literal, which a document may hold. */
-  | 'typedFlag'
+  | 'typedBoolean'
   /** A list literal of integers, floats, strings and Booleans, which a document may hold. */
   | 'typedList'
   /** A function an expression begins with. */

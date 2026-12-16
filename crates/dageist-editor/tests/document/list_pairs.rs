@@ -127,7 +127,7 @@ fn an_array_of_nulls_that_concat_follows_is_the_width_it_is() {
 }
 
 fn a_null() -> Value {
-    call("polars.lit", json!({ "value": { "flag": null } }))
+    call("polars.lit", json!({ "value": { "boolean": null } }))
 }
 
 const SETS: [&str; 4] = [
@@ -141,7 +141,7 @@ const SETS: [&str; 4] = [
 fn a_typed_null() -> Value {
     call(
         "polars.lit",
-        json!({ "value": { "flag": null }, "dtype": { "dtype": "List(Int64)" } }),
+        json!({ "value": { "boolean": null }, "dtype": { "dtype": "List(Int64)" } }),
     )
 }
 

@@ -112,8 +112,8 @@ pub(super) fn typed_list_of(
             Value::Integer(_) => Some(ListElement::Integer),
             Value::Float(_) => Some(ListElement::Float),
             Value::String(_) => Some(ListElement::Text),
-            Value::Flag(Some(_)) => Some(ListElement::Flag),
-            Value::Flag(None) => Some(ListElement::Null),
+            Value::Boolean(Some(_)) => Some(ListElement::Boolean),
+            Value::Boolean(None) => Some(ListElement::Null),
             _ => None,
         })
         .collect::<Option<_>>()?;
@@ -138,8 +138,8 @@ pub(super) fn literal_class(
     }
     Ok(match call.argument("value") {
         Some(Value::String(_)) => Some(Representative::String),
-        Some(Value::Flag(Some(_))) => Some(Representative::Boolean),
-        Some(Value::Flag(None)) => Some(Representative::Null),
+        Some(Value::Boolean(Some(_))) => Some(Representative::Boolean),
+        Some(Value::Boolean(None)) => Some(Representative::Null),
         // A numeric literal without an explicit dtype has the one Polars gives it by itself.
         Some(Value::Integer(number)) => Literal::Integer(*number).class(questions)?,
         Some(Value::Float(number)) => Literal::Float(*number).class(questions)?,

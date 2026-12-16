@@ -92,7 +92,7 @@ pub enum Value {
     /// A string.
     String(String),
     /// A Boolean, or unset, which leaves the choice to the backend.
-    Flag(Option<bool>),
+    Boolean(Option<bool>),
     /// One string of a closed set of options.
     Choice(String),
     /// A dtype the document can write.
@@ -121,8 +121,8 @@ impl Value {
             Self::Integer(value) => Some(LiteralValue::Integer(*value)),
             Self::Float(value) => LiteralValue::float(*value).ok(),
             Self::String(value) => Some(LiteralValue::String(value.clone())),
-            Self::Flag(Some(value)) => Some(LiteralValue::Boolean(*value)),
-            Self::Flag(None) => Some(LiteralValue::Null),
+            Self::Boolean(Some(value)) => Some(LiteralValue::Boolean(*value)),
+            Self::Boolean(None) => Some(LiteralValue::Null),
             _ => None,
         }
     }
@@ -185,8 +185,8 @@ mod tests {
     #[test]
     fn a_call_keeps_givens_in_order_and_distinguishes_omission_from_null() {
         let arguments = vec![
-            Given::new("allow_object", Value::Flag(Some(false))),
-            Given::new("value", Value::Flag(None)),
+            Given::new("allow_object", Value::Boolean(Some(false))),
+            Given::new("value", Value::Boolean(None)),
         ];
         let call = Call::from_parts("polars.lit", arguments.clone());
         assert_eq!(call.entry_id(), "polars.lit");

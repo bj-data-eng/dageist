@@ -109,7 +109,7 @@ fn a_call_given_both_n_and_a_fraction_is_refused_at_the_fraction_in_pythons_word
 #[test]
 fn a_null_literal_is_given_and_a_call_given_one_of_the_two_or_neither_is_not_refused_by_the_rule() {
     for (entry, receiver) in ENTRIES {
-        let typed_null = number(json!({ "flag": null }));
+        let typed_null = number(json!({ "boolean": null }));
         let walk = walked(vec![sampled(
             receiver,
             entry,

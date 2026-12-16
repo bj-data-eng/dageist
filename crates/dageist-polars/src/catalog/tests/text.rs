@@ -9,7 +9,7 @@ use crate::catalog::{Argument, Arguments};
 use crate::questions::{check_pattern, pattern_groups};
 use dageist_engine_contract::BuildError;
 
-use super::build::{dtype_of, expression_arg, flag, method, none, run, text};
+use super::build::{boolean, dtype_of, expression_arg, method, none, run, text};
 
 /// The string `id` gives each row of `frame`'s column `t`, a null as `None`.
 fn texts(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<String>> {
@@ -351,7 +351,7 @@ fn a_split_gives_a_list_of_strings_and_keeps_the_separator_only_when_asked() {
         ]
     );
     assert_eq!(
-        split(&by().with("inclusive", flag(true))),
+        split(&by().with("inclusive", boolean(true))),
         [
             list(&["foo bar"]),
             list(&["foo_", "bar"]),
@@ -393,7 +393,7 @@ fn a_split_by_a_pattern_splits_where_the_pattern_matches_as_the_documentation_sh
     // The documentation splits at a run of digits, and keeps what it matched with the substring
     // before it where it is asked to.
     let words = df!("t" => [Some("foo1bar"), Some("foo99bar"), Some("foo1bar2baz"), None]).unwrap();
-    let by = || given("by", expression_arg(lit(r"\d+"))).with("literal", flag(false));
+    let by = || given("by", expression_arg(lit(r"\d+"))).with("literal", boolean(false));
     let list = |pieces: &[&str]| Some(pieces.iter().map(|piece| (*piece).to_owned()).collect());
     assert_eq!(
         pieces(&words, &by()),
@@ -405,7 +405,7 @@ fn a_split_by_a_pattern_splits_where_the_pattern_matches_as_the_documentation_sh
         ]
     );
     assert_eq!(
-        pieces(&words, &by().with("inclusive", flag(true))),
+        pieces(&words, &by().with("inclusive", boolean(true))),
         [
             list(&["foo1", "bar"]),
             list(&["foo99", "bar"]),
@@ -428,16 +428,16 @@ fn a_split_treats_its_separator_as_a_literal_string_when_literal_and_ignores_str
     let by = || given("by", expression_arg(lit(".")));
     let list = |pieces: &[&str]| Some(pieces.iter().map(|piece| (*piece).to_owned()).collect());
     assert_eq!(
-        pieces(&words, &by().with("literal", flag(true))),
+        pieces(&words, &by().with("literal", boolean(true))),
         [list(&["a", "b"])]
     );
     assert_eq!(
-        pieces(&words, &by().with("literal", flag(false))),
+        pieces(&words, &by().with("literal", boolean(false))),
         [list(&["", "", "", ""])]
     );
     // `strict` is for a pattern, so beside a literal split it changes nothing, as in Python.
     assert_eq!(
-        pieces(&words, &by().with("strict", flag(false))),
+        pieces(&words, &by().with("strict", boolean(false))),
         [list(&["a", "b"])]
     );
 }
@@ -447,8 +447,8 @@ fn a_split_by_a_pattern_that_is_not_one_is_refused_when_strict_and_gives_null_wh
     let words = df!("t" => ["a(b"]).unwrap();
     let broken = |strict: bool| {
         given("by", expression_arg(lit("(")))
-            .with("literal", flag(false))
-            .with("strict", flag(strict))
+            .with("literal", boolean(false))
+            .with("strict", boolean(strict))
     };
     let expr = method("Expr.str.split", col("t"), &broken(true)).expect("the method builds");
     let refused = words.clone().lazy().select([expr]).collect();
@@ -478,7 +478,10 @@ fn a_join_gives_one_string_and_skips_nulls_unless_it_is_asked_to_keep_them() {
     };
     assert_eq!(joined(&given("delimiter", text("-"))), some(&[Some("1-3")]));
     assert_eq!(joined(&none()), some(&[Some("13")]));
-    assert_eq!(joined(&given("ignore_nulls", flag(false))), some(&[None]));
+    assert_eq!(
+        joined(&given("ignore_nulls", boolean(false))),
+        some(&[None])
+    );
     // One value, whatever the rows, and a string, whatever it joins.
     let one = method("Expr.str.join", col("i"), &none()).unwrap();
     assert_eq!(dtype_of(&one), DataType::String);
@@ -550,7 +553,7 @@ fn a_pattern_a_boolean_makes_a_literal_string_is_never_refused_as_no_regular_exp
     let words = df!("t" => [Some("f(x)"), Some("fx"), None]).unwrap();
     let contains = |literal: bool| {
         let given =
-            given("pattern", Argument::Pattern("(".to_owned())).with("literal", flag(literal));
+            given("pattern", Argument::Pattern("(".to_owned())).with("literal", boolean(literal));
         method("Expr.str.contains", col("t"), &given)
     };
     assert!(matches!(
@@ -661,7 +664,7 @@ fn a_test_for_a_pattern_finds_a_regular_expression_or_a_literal_string_as_the_bo
         booleans(
             &rows,
             "Expr.str.contains",
-            &given("rab$").with("literal", flag(true))
+            &given("rab$").with("literal", boolean(true))
         ),
         [Some(false), Some(false), Some(true), None, Some(false)]
     );
@@ -690,7 +693,7 @@ fn matches_are_counted_and_found_by_their_offset_in_characters() {
         counts(
             &rows,
             "Expr.str.count_matches",
-            &a().with("literal", flag(true))
+            &a().with("literal", boolean(true))
         ),
         [Some(1), Some(2), Some(1), None, Some(0)]
     );
@@ -705,7 +708,7 @@ fn matches_are_counted_and_found_by_their_offset_in_characters() {
         counts(
             &rows,
             "Expr.str.find",
-            &dollar().with("literal", flag(true))
+            &dollar().with("literal", boolean(true))
         ),
         [None, None, Some(3), None, None]
     );
@@ -792,7 +795,7 @@ fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_gro
         texts(
             &rows,
             "Expr.str.replace",
-            &replacing("b", "$1").with("literal", flag(true))
+            &replacing("b", "$1").with("literal", boolean(true))
         )
         .into_iter()
         .take(3)
@@ -803,7 +806,7 @@ fn a_replacement_puts_a_string_for_the_first_match_or_for_each_and_refers_to_gro
     let counted = df!("t" => ["banana"]).unwrap();
     for (n, expected) in [(0, "banana"), (1, "b_nana"), (2, "b_n_na"), (-1, "b_n_n_")] {
         let arguments = replacing("a", "_")
-            .with("literal", flag(true))
+            .with("literal", boolean(true))
             .with("n", Argument::Integer(n));
         assert_eq!(
             texts(&counted, "Expr.str.replace", &arguments),

@@ -10,7 +10,7 @@ use polars::prelude::{
 
 use crate::catalog::{Argument, Arguments};
 
-use super::build::{flag, method, none, run};
+use super::build::{boolean, method, none, run};
 
 /// The two methods that are the native explode of the expression, which Polars reads of a list, of
 /// an array and of a column that is neither alike.
@@ -26,13 +26,13 @@ fn selected(frame: &DataFrame, expression: Expr) -> Series {
 }
 
 /// The Booleans of the two methods, each given as a document gives it.
-fn flags(empty_as_null: Option<bool>, keep_nulls: Option<bool>) -> Arguments {
+fn booleans(empty_as_null: Option<bool>, keep_nulls: Option<bool>) -> Arguments {
     let mut arguments = Arguments::new();
     if let Some(set) = empty_as_null {
-        arguments = arguments.with("empty_as_null", flag(set));
+        arguments = arguments.with("empty_as_null", boolean(set));
     }
     if let Some(set) = keep_nulls {
-        arguments = arguments.with("keep_nulls", flag(set));
+        arguments = arguments.with("keep_nulls", boolean(set));
     }
     arguments
 }
@@ -78,7 +78,7 @@ fn lists_of_each_kind() -> DataFrame {
 /// | true | absent | `1, 2, null, null, null, 3` |
 /// | absent | false | `1, 2, 3` |
 /// | true | false | `1, 2, null, null, 3` |
-fn list_explode_gives_each_element_and_reads_each_flag(id: &str) {
+fn list_explode_gives_each_element_and_reads_each_boolean(id: &str) {
     let frame = lists_of_each_kind();
     let expected: [Vec<Option<i64>>; 4] = [
         vec![Some(1), Some(2), None, Some(3)],
@@ -89,7 +89,7 @@ fn list_explode_gives_each_element_and_reads_each_flag(id: &str) {
     for ((empty_as_null, keep_nulls), expected) in SETTINGS.into_iter().zip(expected) {
         let exploded = selected(
             &frame,
-            method(id, col("a"), &flags(empty_as_null, keep_nulls)).expect("the method builds"),
+            method(id, col("a"), &booleans(empty_as_null, keep_nulls)).expect("the method builds"),
         );
         assert_eq!(
             integers(&exploded),
@@ -102,7 +102,7 @@ fn list_explode_gives_each_element_and_reads_each_flag(id: &str) {
 
 /// The two Booleans written as their defaults, `empty_as_null` false and `keep_nulls` true, are
 /// the defaults, and the one written as the other is not.
-fn a_flag_written_as_its_default_is_the_default(id: &str) {
+fn a_boolean_written_as_its_default_is_the_default(id: &str) {
     let frame = lists_of_each_kind();
     let by_default = selected(
         &frame,
@@ -110,12 +110,12 @@ fn a_flag_written_as_its_default_is_the_default(id: &str) {
     );
     let written = selected(
         &frame,
-        method(id, col("a"), &flags(Some(false), Some(true))).expect("the method builds"),
+        method(id, col("a"), &booleans(Some(false), Some(true))).expect("the method builds"),
     );
     assert_eq!(integers(&written), integers(&by_default));
     let swapped = selected(
         &frame,
-        method(id, col("a"), &flags(Some(true), Some(false))).expect("the method builds"),
+        method(id, col("a"), &booleans(Some(true), Some(false))).expect("the method builds"),
     );
     assert_ne!(integers(&swapped), integers(&by_default));
 }
@@ -123,14 +123,14 @@ fn a_flag_written_as_its_default_is_the_default(id: &str) {
 #[test]
 fn explode_and_list_explode_give_each_element_and_read_each_boolean() {
     for id in COLUMN_EXPLODES {
-        list_explode_gives_each_element_and_reads_each_flag(id);
+        list_explode_gives_each_element_and_reads_each_boolean(id);
     }
 }
 
 #[test]
 fn explode_and_list_explode_read_a_boolean_written_as_its_default_as_the_default() {
     for id in COLUMN_EXPLODES {
-        a_flag_written_as_its_default_is_the_default(id);
+        a_boolean_written_as_its_default_is_the_default(id);
     }
 }
 
@@ -188,7 +188,7 @@ fn the_defaults_the_catalogue_declares_are_the_defaults_the_builders_read() {
             ],
             "{id}"
         );
-        let as_declared = flags(Some(false), Some(true));
+        let as_declared = booleans(Some(false), Some(true));
         let left_out = selected(
             frame,
             method(id, col("a"), &none()).expect("the method builds"),
@@ -201,7 +201,7 @@ fn the_defaults_the_catalogue_declares_are_the_defaults_the_builders_read() {
         // The settings give different numbers of values, so a default read as the other is seen.
         let other = selected(
             frame,
-            method(id, col("a"), &flags(Some(true), Some(false))).expect("the method builds"),
+            method(id, col("a"), &booleans(Some(true), Some(false))).expect("the method builds"),
         );
         assert_ne!(integers(&other), integers(&left_out), "{id}");
     }
@@ -361,7 +361,7 @@ fn arr_explode_gives_each_element_and_reads_each_boolean() {
                 method(
                     "Expr.arr.explode",
                     col("a"),
-                    &flags(empty_as_null, keep_nulls),
+                    &booleans(empty_as_null, keep_nulls),
                 )
                 .expect("the method builds"),
             );

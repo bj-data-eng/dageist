@@ -42,7 +42,7 @@ pub(super) fn window_size(
 /// How many values of a window must be given for it to give one, where it was set.
 pub(super) fn min_samples(arguments: &Arguments) -> Result<Option<usize>, BuildError> {
     match arguments.get("min_samples") {
-        None | Some(Argument::Flag(None)) => Ok(None),
+        None | Some(Argument::Boolean(None)) => Ok(None),
         Some(argument) => count("min_samples", argument).map(Some),
     }
 }
@@ -59,7 +59,7 @@ fn fixed(
         window_size,
         min_samples: min_samples(arguments)?.unwrap_or(window_size),
         weights: None,
-        center: arguments.flag("center", false)?,
+        center: arguments.boolean("center", false)?,
         fn_params,
     })
 }
@@ -108,7 +108,7 @@ fn ranking(arguments: &Arguments) -> Result<Option<RollingFnParams>, BuildError>
         _ => RollingRankMethod::Average,
     };
     let seed = match arguments.get("seed") {
-        None | Some(Argument::Flag(None)) => None,
+        None | Some(Argument::Boolean(None)) => None,
         Some(Argument::Integer(value)) => {
             Some(u64::try_from(*value).map_err(|_| BuildError::OutOfRange {
                 parameter: "seed".into(),
@@ -177,15 +177,15 @@ pub(super) fn rolling_rank(expr: Expr, arguments: &Arguments) -> Result<Expr, Bu
 
 pub(super) fn rolling_skew(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let params = RollingFnParams::Skew {
-        bias: arguments.flag("bias", true)?,
+        bias: arguments.boolean("bias", true)?,
     };
     Ok(expr.rolling_skew(fixed(arguments, None, Some(params))?))
 }
 
 pub(super) fn rolling_kurtosis(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let params = RollingFnParams::Kurtosis {
-        fisher: arguments.flag("fisher", true)?,
-        bias: arguments.flag("bias", true)?,
+        fisher: arguments.boolean("fisher", true)?,
+        bias: arguments.boolean("bias", true)?,
     };
     Ok(expr.rolling_kurtosis(fixed(arguments, None, Some(params))?))
 }

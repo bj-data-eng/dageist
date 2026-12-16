@@ -77,7 +77,7 @@ fn ordered_grouping(source: &DataFrame) -> Fixture {
         case: Case::of_grouping(
             json!({
                 "by": doc::many(vec![doc::column("k")]),
-                "maintain_order": doc::flag(true),
+                "maintain_order": doc::boolean(true),
             }),
             vec![aggregate],
             source.clone(),
@@ -159,7 +159,7 @@ pub(super) fn positives(source: &DataFrame) -> Vec<Fixture> {
         "f",
         doc::call(
             "Expr.xor",
-            json!({ "other": Written::Flag(true).expression(None) }),
+            json!({ "other": Written::Boolean(true).expression(None) }),
         ),
         [],
     ));

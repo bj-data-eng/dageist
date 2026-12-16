@@ -291,7 +291,7 @@ fn a_bitwise_and_of_integers_and_strings_in_a_join_key_is_not_run_into_a_panic()
         a_join(
             vec![field("key")],
             vec![key],
-            json!({ "how": { "choice": "right" }, "force_parallel": { "flag": true } }),
+            json!({ "how": { "choice": "right" }, "force_parallel": { "boolean": true } }),
         ),
         // The keys are what Polars gives the other side's key, strings.
         &working_keyed(integers(), &DataType::String),
@@ -345,8 +345,8 @@ fn a_datetime_made_of_a_quotient_in_a_join_key_is_not_run_into_a_panic() {
             json!({
                 "other": { "table": "other" },
                 "on": many(vec![moment]),
-                "nulls_equal": { "flag": false },
-                "force_parallel": { "flag": true },
+                "nulls_equal": { "boolean": false },
+                "force_parallel": { "boolean": true },
             }),
         ),
         &working(integers()),
@@ -364,7 +364,7 @@ fn a_comparison_with_the_sum_of_a_null_and_a_list_is_not_run_into_a_panic() {
             call(
                 "Expr.ne",
                 json!({ "other": chain(
-                    call("polars.lit", json!({ "value": { "flag": null } })),
+                    call("polars.lit", json!({ "value": { "boolean": null } })),
                     vec![call("Expr.add", json!({ "other": field("a") }))],
                 ) }),
             ),
@@ -388,7 +388,7 @@ fn a_running_sum_of_the_first_of_an_array_in_a_pivot_is_not_run_into_a_panic() {
         call("polars.element", json!({})),
         vec![
             call("Expr.arr.first", json!({})),
-            call("Expr.cum_sum", json!({ "reverse": { "flag": true } })),
+            call("Expr.cum_sum", json!({ "reverse": { "boolean": true } })),
         ],
     );
     assert_refused_and_not_collected(

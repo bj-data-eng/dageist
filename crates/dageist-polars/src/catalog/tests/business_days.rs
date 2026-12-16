@@ -8,7 +8,7 @@ use polars::prelude::{
 
 use crate::catalog::{Argument, Arguments};
 
-use super::build::{choice, expression_arg, flag, function, many, method, run, schema};
+use super::build::{boolean, choice, expression_arg, function, many, method, run, schema};
 
 /// Days since 1970-01-01 of the dates the tests read.
 const FRIDAY_1: i32 = 19_783;
@@ -47,7 +47,7 @@ fn holidays(days: &[i32]) -> Argument {
 }
 
 fn week(days: [bool; 7]) -> Argument {
-    many(days.into_iter().map(flag).collect())
+    many(days.into_iter().map(boolean).collect())
 }
 
 /// The days of the column `out` as integers since the Unix epoch, a null being `None`.
@@ -72,7 +72,7 @@ fn added(arguments: &Arguments) -> Vec<Option<i32>> {
     days_of(&select_method("Expr.dt.add_business_days", arguments))
 }
 
-fn flags(arguments: &Arguments) -> Vec<Option<bool>> {
+fn booleans(arguments: &Arguments) -> Vec<Option<bool>> {
     select_method("Expr.dt.is_business_day", arguments)
         .column("out")
         .expect("a column")
@@ -100,12 +100,12 @@ fn one() -> Arguments {
 #[test]
 fn a_date_is_a_business_day_when_it_is_a_weekday_that_is_no_holiday() {
     assert_eq!(
-        flags(&Arguments::new()),
+        booleans(&Arguments::new()),
         [Some(true), Some(false), Some(true), Some(true), None]
     );
     let monday_off = Arguments::new().with("holidays", holidays(&[MONDAY_4]));
     assert_eq!(
-        flags(&monday_off),
+        booleans(&monday_off),
         [Some(true), Some(false), Some(false), Some(true), None]
     );
 }
@@ -118,7 +118,7 @@ fn the_week_mask_names_the_days_that_count_monday_first() {
         week([true, true, true, true, true, true, false]),
     );
     assert_eq!(
-        flags(&saturdays),
+        booleans(&saturdays),
         [Some(true), Some(true), Some(true), Some(true), None]
     );
     // Mondays alone: only the Monday counts.
@@ -127,7 +127,7 @@ fn the_week_mask_names_the_days_that_count_monday_first() {
         week([true, false, false, false, false, false, false]),
     );
     assert_eq!(
-        flags(&mondays),
+        booleans(&mondays),
         [Some(false), Some(false), Some(true), Some(false), None]
     );
 }
@@ -272,15 +272,15 @@ fn the_business_day_calls_give_the_dtypes_polars_plans() {
     let moved = method("Expr.dt.add_business_days", col("d"), &one()).expect("the call builds");
     let planned = schema(table().lazy().select([moved.alias("out")]));
     assert_eq!(planned.get("out"), Some(&DataType::Date));
-    let flag = method("Expr.dt.is_business_day", col("d"), &Arguments::new()).expect("builds");
-    let planned = schema(table().lazy().select([flag.alias("out")]));
+    let boolean = method("Expr.dt.is_business_day", col("d"), &Arguments::new()).expect("builds");
+    let planned = schema(table().lazy().select([boolean.alias("out")]));
     assert_eq!(planned.get("out"), Some(&DataType::Boolean));
 }
 
 #[test]
 fn a_week_mask_that_is_not_seven_booleans_is_refused_in_python_s_words() {
     for length in [0, 1, 6, 8] {
-        let mask = many(vec![flag(true); length]);
+        let mask = many(vec![boolean(true); length]);
         let given = Arguments::new().with("week_mask", mask);
         let refused = method("Expr.dt.is_business_day", col("d"), &given)
             .expect_err("a mask of another length");
@@ -291,8 +291,8 @@ fn a_week_mask_that_is_not_seven_booleans_is_refused_in_python_s_words() {
             "{refused}"
         );
     }
-    let mut unset: Vec<_> = vec![flag(true); 7];
-    unset[3] = Argument::Flag(None);
+    let mut unset: Vec<_> = vec![boolean(true); 7];
+    unset[3] = Argument::Boolean(None);
     let given = Arguments::new().with("week_mask", many(unset));
     let refused = method("Expr.dt.is_business_day", col("d"), &given).expect_err("an unset flag");
     assert!(

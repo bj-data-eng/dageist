@@ -119,7 +119,7 @@ fn temporal_range(call: &Call) -> TemporalRange {
             Some("none") => Some(RangeClosed::None),
             _ => None,
         },
-        eager: flag(call, "eager"),
+        eager: boolean(call, "eager"),
     }
 }
 
@@ -142,7 +142,7 @@ fn boxed_constant(value: &Value) -> Option<Box<TemporalConstant>> {
                     Some(Value::Dtype(dtype)) => Some(dtype.as_dtype().clone()),
                     _ => None,
                 },
-                allow_object: flag(start, "allow_object"),
+                allow_object: boolean(start, "allow_object"),
             }
         }
         "polars.date" => TemporalConstant::Date(date_parts(start)?),
@@ -193,8 +193,8 @@ fn choice<'a>(call: &'a Call, parameter: &str) -> Option<&'a str> {
     }
 }
 
-fn flag(call: &Call, parameter: &str) -> bool {
-    matches!(call.argument(parameter), Some(Value::Flag(Some(true))))
+fn boolean(call: &Call, parameter: &str) -> bool {
+    matches!(call.argument(parameter), Some(Value::Boolean(Some(true))))
 }
 
 fn time_unit(call: &Call) -> Option<TimeUnit> {

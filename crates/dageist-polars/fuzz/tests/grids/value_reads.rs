@@ -234,7 +234,7 @@ impl Made {
 
 /// How a Boolean parameter is given: left to its default, `None` where Python's parameter takes
 /// `None`, true and false.
-fn flag_words(name: &'static str, none: bool) -> Choices<Option<Option<bool>>> {
+fn boolean_settings(name: &'static str, none: bool) -> Choices<Option<Option<bool>>> {
     let mut axis = Choices::new(name).with("not set", None);
     axis = if none {
         axis.with("none", Some(None))
@@ -264,10 +264,10 @@ fn null_on_oob_of_the_indexes() -> Choices<bool> {
 }
 
 /// The argument that holds a Boolean parameter given `how`, where it is given.
-fn flag_argument(how: Option<bool>) -> Value {
+fn boolean_argument(how: Option<bool>) -> Value {
     match how {
-        Some(set) => doc::flag(set),
-        None => json!({ "flag": null }),
+        Some(set) => doc::boolean(set),
+        None => json!({ "boolean": null }),
     }
 }
 
@@ -411,7 +411,7 @@ fn afters() -> Choices<After> {
         "arr.head as an array",
         vec![call(
             "Expr.arr.head",
-            json!({ "n": doc::integer_literal(2), "as_array": doc::flag(true) }),
+            json!({ "n": doc::integer_literal(2), "as_array": doc::boolean(true) }),
         )],
     );
     add(
@@ -419,7 +419,7 @@ fn afters() -> Choices<After> {
         "arr.tail as an array",
         vec![call(
             "Expr.arr.tail",
-            json!({ "n": doc::integer_literal(2), "as_array": doc::flag(true) }),
+            json!({ "n": doc::integer_literal(2), "as_array": doc::boolean(true) }),
         )],
     );
     add(
@@ -430,7 +430,7 @@ fn afters() -> Choices<After> {
             json!({
                 "offset": doc::integer_literal(0),
                 "length": doc::integer_literal(2),
-                "as_array": doc::flag(true),
+                "as_array": doc::boolean(true),
             }),
         )],
     );
@@ -647,7 +647,7 @@ impl Point {
         if which == Which::Get {
             self.index = Some(Index::Given(Operand::Literal(Written::Integer(0), None)));
             self.arguments
-                .insert("null_on_oob".to_owned(), doc::flag(true));
+                .insert("null_on_oob".to_owned(), doc::boolean(true));
         }
     }
 }
@@ -1038,9 +1038,9 @@ fn structs_grid() -> Verdicts<Outcome> {
 
 /// The grid of the two Boolean parameters of `is_sorted`, each not set, null, true and false,
 /// beside every class of receiver, in each engine.
-fn sorted_flags_grid() -> Verdicts<Outcome> {
+fn sorted_boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("value-reads-flags-of-is-sorted")
+    Grid::<Point>::new("value-reads-boolean-parameters-of-is-sorted")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -1048,11 +1048,11 @@ fn sorted_flags_grid() -> Verdicts<Outcome> {
             methods("method", |which| which == Which::IsSorted),
             |point, which| point.call(*which),
         )
-        .axis(flag_words("descending", true), |point, how| {
-            set_flag(point, "descending", *how)
+        .axis(boolean_settings("descending", true), |point, how| {
+            set_boolean_parameter(point, "descending", *how)
         })
-        .axis(flag_words("nulls_last", true), |point, how| {
-            set_flag(point, "nulls_last", *how)
+        .axis(boolean_settings("nulls_last", true), |point, how| {
+            set_boolean_parameter(point, "nulls_last", *how)
         })
         .axis(receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
@@ -1064,10 +1064,12 @@ fn sorted_flags_grid() -> Verdicts<Outcome> {
 
 /// The Boolean parameter `name` of the point, given as `how`: left out, or the argument that holds
 /// it.
-fn set_flag(point: &mut Point, name: &str, how: Option<Option<bool>>) {
+fn set_boolean_parameter(point: &mut Point, name: &str, how: Option<Option<bool>>) {
     match how {
         Some(held) => {
-            point.arguments.insert(name.to_owned(), flag_argument(held));
+            point
+                .arguments
+                .insert(name.to_owned(), boolean_argument(held));
         }
         None => {
             point.arguments.remove(name);
@@ -1081,13 +1083,13 @@ const PLACES: [i64; 4] = [0, -1, 5, -5];
 
 /// The grid of `null_on_oob` of `get`, not set, true and false, beside the indexes a table of three
 /// rows holds and does not, and every class of receiver, in each engine.
-fn get_flags_grid() -> Verdicts<Outcome> {
+fn get_null_on_oob_grid() -> Verdicts<Outcome> {
     let question = question();
     let mut places = Choices::new("index");
     for place in PLACES {
         places = places.with(place.to_string(), place);
     }
-    Grid::<Point>::new("value-reads-flags-of-get")
+    Grid::<Point>::new("value-reads-boolean-parameters-of-get")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -1095,8 +1097,8 @@ fn get_flags_grid() -> Verdicts<Outcome> {
             methods("method", |which| which == Which::Get),
             |point, which| point.call(*which),
         )
-        .axis(flag_words("null_on_oob", false), |point, how| {
-            set_flag(point, "null_on_oob", *how)
+        .axis(boolean_settings("null_on_oob", false), |point, how| {
+            set_boolean_parameter(point, "null_on_oob", *how)
         })
         .axis(places, |point, place| {
             point.index = Some(Index::Given(Operand::Literal(
@@ -1142,7 +1144,7 @@ fn indexes_grid() -> Verdicts<Outcome> {
             if *set {
                 point
                     .arguments
-                    .insert("null_on_oob".to_owned(), doc::flag(true));
+                    .insert("null_on_oob".to_owned(), doc::boolean(true));
             } else {
                 point.arguments.remove("null_on_oob");
             }
@@ -1186,7 +1188,7 @@ fn made_indexes_grid() -> Verdicts<Outcome> {
             if *set {
                 point
                     .arguments
-                    .insert("null_on_oob".to_owned(), doc::flag(true));
+                    .insert("null_on_oob".to_owned(), doc::boolean(true));
             } else {
                 point.arguments.remove("null_on_oob");
             }
@@ -1546,12 +1548,12 @@ fn the_methods_of_the_grids_are_entries_of_the_catalogue() {
 
 #[test]
 fn every_boolean_parameter_of_is_sorted_is_what_polars_says() {
-    sorted_flags_grid().assert_agree(&known(), 500);
+    sorted_boolean_parameters_grid().assert_agree(&known(), 500);
 }
 
 #[test]
 fn every_boolean_parameter_of_get_is_what_polars_says() {
-    get_flags_grid().assert_agree(&known(), 500);
+    get_null_on_oob_grid().assert_agree(&known(), 500);
 }
 
 #[test]

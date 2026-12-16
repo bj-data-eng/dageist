@@ -274,8 +274,8 @@ fn the_smallest_and_largest_integers_an_i64_holds_are_read_without_overflowing()
     );
 }
 
-fn flag(value: bool) -> Result<(Literal, Option<&'static str>), Unread> {
-    Ok((Literal::Flag(value), Some("Boolean")))
+fn boolean(value: bool) -> Result<(Literal, Option<&'static str>), Unread> {
+    Ok((Literal::Boolean(value), Some("Boolean")))
 }
 
 fn list(
@@ -290,17 +290,17 @@ fn a_boolean_entered_as_python_writes_it_reads_as_a_boolean_and_as_a_string() {
     for (typed, value) in [("True", true), ("False", false), (" True\t", true)] {
         assert_eq!(
             readings(typed, Typed::Expression),
-            [flag(value), text(typed)],
+            [boolean(value), text(typed)],
             "{typed:?}"
         );
         assert_eq!(
             readings(typed, Typed::Value(ValueType::Any)),
-            [flag(value), text(typed)],
+            [boolean(value), text(typed)],
             "{typed:?}"
         );
         assert_eq!(
             readings(typed, Typed::Value(ValueType::AnyOrList)),
-            [flag(value), text(typed)],
+            [boolean(value), text(typed)],
             "{typed:?}"
         );
     }
@@ -372,7 +372,7 @@ fn a_list_of_numbers_strings_and_booleans_reads_as_the_list_python_makes_of_them
     );
     assert_eq!(
         items("[True, False,]"),
-        [Literal::Flag(true), Literal::Flag(false)]
+        [Literal::Boolean(true), Literal::Boolean(false)]
     );
     assert_eq!(
         items("[2.5, 1, -3e2]"),
@@ -472,14 +472,14 @@ fn only_a_parameter_that_takes_a_list_reads_one() {
 
 #[test]
 fn a_boolean_and_a_list_are_shown_as_python_writes_them() {
-    assert_eq!(Literal::Flag(true).shown(), "True");
-    assert_eq!(Literal::Flag(false).shown(), "False");
+    assert_eq!(Literal::Boolean(true).shown(), "True");
+    assert_eq!(Literal::Boolean(false).shown(), "False");
     assert_eq!(
         Literal::List(vec![
             Literal::Integer(1),
             Literal::Float(2.0),
             Literal::String("a\"b".to_owned()),
-            Literal::Flag(true)
+            Literal::Boolean(true)
         ])
         .shown(),
         r#"[1, 2.0, "a\"b", True]"#
@@ -499,7 +499,10 @@ fn a_boolean_and_a_list_make_the_literal_a_document_holds_and_a_list_of_lists_is
         };
         call.argument("value").cloned()
     };
-    assert_eq!(held(&Literal::Flag(false)), Some(Value::Flag(Some(false))));
+    assert_eq!(
+        held(&Literal::Boolean(false)),
+        Some(Value::Boolean(Some(false)))
+    );
     assert_eq!(
         held(&Literal::List(vec![
             Literal::Integer(1),

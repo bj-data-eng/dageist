@@ -43,8 +43,8 @@ pub(super) fn expression_arg(expr: Expr) -> Argument {
     Argument::Expression(expr)
 }
 
-pub(super) fn flag(value: bool) -> Argument {
-    Argument::Flag(Some(value))
+pub(super) fn boolean(value: bool) -> Argument {
+    Argument::Boolean(Some(value))
 }
 
 pub(super) fn columns(names: &[&str]) -> Argument {
@@ -156,7 +156,7 @@ fn shift_keeps_the_dtype() {
 #[test]
 fn first_and_last_keep_the_dtype_of_what_they_take() {
     for ignore_nulls in [false, true] {
-        let given = Arguments::new().with("ignore_nulls", flag(ignore_nulls));
+        let given = Arguments::new().with("ignore_nulls", boolean(ignore_nulls));
         let first = method("Expr.first", col("s"), &given).unwrap();
         assert_eq!(dtype_of(&first), DataType::String);
         let last = method("Expr.last", col("ts"), &given).unwrap();
@@ -177,7 +177,7 @@ fn first_skips_nulls_only_when_asked() {
         integers(&run(with_null.clone().select([plain])), "x"),
         [None]
     );
-    let skipping = Arguments::new().with("ignore_nulls", flag(true));
+    let skipping = Arguments::new().with("ignore_nulls", boolean(true));
     let skipped = method("Expr.first", col("x"), &skipping).unwrap();
     assert_eq!(integers(&run(with_null.select([skipped])), "x"), [Some(7)]);
 }
@@ -195,7 +195,7 @@ fn cum_sum_gives_the_documented_dtypes() {
         let built = method("Expr.cum_sum", col(column), &none()).unwrap();
         assert_eq!(dtype_of(&built), expected, "cum_sum of {column}");
     }
-    let reversed = Arguments::new().with("reverse", flag(true));
+    let reversed = Arguments::new().with("reverse", boolean(true));
     let built = method("Expr.cum_sum", col("i"), &reversed).unwrap();
     assert_eq!(
         integers(&run(sample().select([built.alias("out")])), "out"),
@@ -258,7 +258,7 @@ fn dt_methods_give_the_documented_dtypes() {
     assert_eq!(dtype_of(&month_start), DataType::Date);
     let days = method("Expr.dt.total_days", col("dur"), &none()).unwrap();
     assert_eq!(dtype_of(&days), DataType::Int64);
-    let fractional = Arguments::new().with("fractional", flag(true));
+    let fractional = Arguments::new().with("fractional", boolean(true));
     let days = method("Expr.dt.total_days", col("dur"), &fractional).unwrap();
     assert_eq!(dtype_of(&days), DataType::Float64);
 }
@@ -306,7 +306,7 @@ fn over_orders_and_partitions_with_every_expression_given() {
         .with("partition_by", expression_arg(col("s")))
         .with("more_exprs", many(vec![expression_arg(col("b"))]))
         .with("order_by", expression_arg(col("i")))
-        .with("descending", flag(true));
+        .with("descending", boolean(true));
     // Within each (s, b) group the rows are taken from the largest i down: the group of
     // i = 1 and 3 totals 3 then 4, and each row gets the total at its own index.
     let running = method("Expr.cum_sum", col("i"), &none()).unwrap();
@@ -398,8 +398,8 @@ fn lit_gives_the_dtype_polars_gives_a_typed_value() {
         (Argument::Integer(5_000_000_000), None, DataType::Int64),
         (Argument::Float(2.5), None, DataType::Float64),
         (text("x"), None, DataType::String),
-        (flag(true), None, DataType::Boolean),
-        (Argument::Flag(None), None, DataType::Null),
+        (boolean(true), None, DataType::Boolean),
+        (Argument::Boolean(None), None, DataType::Null),
         (Argument::Integer(5), Some(DataType::Int8), DataType::Int8),
         (text("5"), Some(DataType::Int64), DataType::Int64),
         (
@@ -431,7 +431,7 @@ fn lit_with_a_dtype_refuses_a_value_that_does_not_fit_it() {
 fn lit_refuses_allow_object_because_a_step_holds_no_python_object() {
     let given = Arguments::new()
         .with("value", Argument::Integer(1))
-        .with("allow_object", flag(true));
+        .with("allow_object", boolean(true));
     let error = function("polars.lit", &given).unwrap_err();
     assert!(matches!(error, BuildError::Rejected(_)), "{error}");
 }
@@ -490,8 +490,8 @@ fn select_keeps_the_columns_it_is_given_in_that_order() {
 
 #[test]
 fn filter_keeps_the_rows_every_condition_holds_for() {
-    let by_flag = Arguments::new().with("predicates", many(vec![expression_arg(col("b"))]));
-    let rows = run(step("LazyFrame.filter", sample(), &by_flag).unwrap());
+    let by_boolean = Arguments::new().with("predicates", many(vec![expression_arg(col("b"))]));
+    let rows = run(step("LazyFrame.filter", sample(), &by_boolean).unwrap());
     assert_eq!(integers(&rows, "i"), [Some(1), Some(3)]);
 
     let both = Arguments::new().with(
@@ -515,7 +515,7 @@ fn filter_keeps_the_rows_every_condition_holds_for() {
     assert_eq!(run(nothing).height(), 3);
     assert_eq!(
         names(sample()),
-        names(step("LazyFrame.filter", sample(), &by_flag).unwrap())
+        names(step("LazyFrame.filter", sample(), &by_boolean).unwrap())
     );
 }
 
@@ -524,15 +524,15 @@ fn sort_orders_by_each_key_with_its_own_direction() {
     let by_s_then_i = Arguments::new()
         .with("by", many(vec![expression_arg(col("s"))]))
         .with("more_by", many(vec![expression_arg(col("i"))]))
-        .with("descending", many(vec![flag(false), flag(true)]));
+        .with("descending", many(vec![boolean(false), boolean(true)]));
     let rows = run(step("LazyFrame.sort", sample(), &by_s_then_i).unwrap());
     assert_eq!(integers(&rows, "i"), [Some(3), Some(1), Some(2)]);
 
     // One Boolean applies to every key, and ties keep their order when asked to.
     let backwards = Arguments::new()
         .with("by", many(vec![expression_arg(col("s"))]))
-        .with("descending", flag(true))
-        .with("maintain_order", flag(true));
+        .with("descending", boolean(true))
+        .with("maintain_order", boolean(true));
     let rows = run(step("LazyFrame.sort", sample(), &backwards).unwrap());
     assert_eq!(integers(&rows, "i"), [Some(2), Some(1), Some(3)]);
 }
@@ -542,7 +542,7 @@ fn sort_puts_nulls_where_asked() {
     let with_null = df!("x" => [Some(2_i64), None, Some(1)]).unwrap().lazy();
     let last = Arguments::new()
         .with("by", many(vec![expression_arg(col("x"))]))
-        .with("nulls_last", flag(true));
+        .with("nulls_last", boolean(true));
     let rows = run(step("LazyFrame.sort", with_null.clone(), &last).unwrap());
     assert_eq!(integers(&rows, "x"), [Some(1), Some(2), None]);
     let first = Arguments::new().with("by", many(vec![expression_arg(col("x"))]));
@@ -554,7 +554,7 @@ fn sort_puts_nulls_where_asked() {
 fn sort_refuses_a_list_of_directions_that_does_not_match_its_keys() {
     let given = Arguments::new()
         .with("by", many(vec![expression_arg(col("s"))]))
-        .with("descending", many(vec![flag(true), flag(false)]));
+        .with("descending", many(vec![boolean(true), boolean(false)]));
     let error = step("LazyFrame.sort", sample(), &given).err().unwrap();
     assert!(
         matches!(
@@ -592,7 +592,7 @@ fn rename_of_a_column_the_table_lacks_fails_only_when_strict() {
     assert!(renamed.clone().collect_schema().is_err());
     let lenient = Arguments::new()
         .with("mapping", mapping)
-        .with("strict", flag(false));
+        .with("strict", boolean(false));
     let renamed = step("LazyFrame.rename", sample(), &lenient).unwrap();
     assert_eq!(names(renamed), names(sample()));
 }
@@ -634,7 +634,7 @@ fn join_by_different_keys_keeps_the_right_key_only_when_not_coalescing() {
             .with("other", right.clone())
             .with("left_on", many(vec![expression_arg(col("i"))]))
             .with("right_on", many(vec![expression_arg(col("j"))]))
-            .with("coalesce", Argument::Flag(coalesce))
+            .with("coalesce", Argument::Boolean(coalesce))
     };
     let kept = step("LazyFrame.join", sample(), &keys(Some(false))).unwrap();
     assert!(names(kept).contains(&"j".to_owned()));
@@ -754,7 +754,7 @@ fn pivot_spreads_the_values_of_a_column_into_columns() {
         .with("on_columns", values_of_s())
         .with("index", columns(&["i"]))
         .with("values", columns(&["f"]))
-        .with("maintain_order", flag(true));
+        .with("maintain_order", boolean(true));
     let pivoted = step("LazyFrame.pivot", pairs_table(), &given).unwrap();
     let schema = schema(pivoted.clone());
     let found: Vec<_> = schema
@@ -924,9 +924,9 @@ fn an_argument_of_the_wrong_kind_names_the_parameter_and_what_was_given() {
         wrong(&method("Expr.eq", col("i"), &integer).unwrap_err()),
         ("other", "an expression", "an integer")
     );
-    let not_a_flag = Arguments::new().with("ignore_nulls", text("yes"));
+    let not_a_boolean = Arguments::new().with("ignore_nulls", text("yes"));
     assert_eq!(
-        wrong(&method("Expr.first", col("i"), &not_a_flag).unwrap_err()),
+        wrong(&method("Expr.first", col("i"), &not_a_boolean).unwrap_err()),
         ("ignore_nulls", "a Boolean", "a string")
     );
     let not_a_table = Arguments::new().with("other", Argument::Integer(1));

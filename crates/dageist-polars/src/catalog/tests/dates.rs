@@ -8,7 +8,7 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, TimeUnit, col, df, lit};
 use crate::catalog::Arguments;
 use dageist_catalog::entry;
 
-use super::build::{choice, expression_arg, flag, method, none, run, text};
+use super::build::{boolean, choice, expression_arg, method, none, run, text};
 
 /// 2024-02-29 13:45:30.123456 (a Thursday, in a leap year) and 2023-02-10, which are
 /// 1,709,214,330,123,456 microseconds and 19,398 days after the Unix epoch, each beside a null.
@@ -116,7 +116,7 @@ fn the_second_has_a_fraction_only_when_it_is_asked_for() {
     let expr = method(
         "Expr.dt.second",
         col("t"),
-        &Arguments::new().with("fractional", flag(true)),
+        &Arguments::new().with("fractional", boolean(true)),
     )
     .expect("the method builds");
     let out = run(moments().lazy().select([expr.alias("out")]));
@@ -127,7 +127,7 @@ fn the_second_has_a_fraction_only_when_it_is_asked_for() {
     let expr = method(
         "Expr.dt.second",
         col("t"),
-        &Arguments::new().with("fractional", flag(false)),
+        &Arguments::new().with("fractional", boolean(false)),
     )
     .expect("the method builds");
     let out = run(moments().lazy().select([expr.alias("out")]));
@@ -172,7 +172,7 @@ fn a_duration_is_counted_in_integer_and_in_fractional_units() {
         ("Expr.dt.total_minutes", 1_563.075),
     ];
     for (id, expected) in fractions {
-        let given = Arguments::new().with("fractional", flag(true));
+        let given = Arguments::new().with("fractional", boolean(true));
         let expr = method(id, col("n"), &given).expect("the method builds");
         let out = run(a_length_of_time().lazy().select([expr.alias("out")]));
         let column = out.column("out").expect("a column");

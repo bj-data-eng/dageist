@@ -166,7 +166,10 @@ describe('a side picked on an entry that waits, as its control draws it', () => 
       kind: 'choice',
       word: 'left',
     });
-    expect(waitingArgument({ kind: 'flag', value: false })).toEqual({ kind: 'flag', value: false });
+    expect(waitingArgument({ kind: 'boolean', value: false })).toEqual({
+      kind: 'boolean',
+      value: false,
+    });
     expect(waitingArgument({ kind: 'field', name: 'f' })).toEqual({ kind: 'field', name: 'f' });
     expect(waitingArgument({ kind: 'table', name: 't' })).toEqual({ kind: 'table', name: 't' });
   });

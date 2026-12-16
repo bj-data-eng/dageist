@@ -517,7 +517,7 @@ mod tests {
     /// The case `select(a.sample(<arguments>))`, written as the campaign keeps a case.
     fn a_sample_given(arguments: &str) -> Case {
         let text = format!(
-            r#"{{"a":"Int64","b":"Int64","revision":1}}
+            r#"{{"a":"Int64","b":"Int64","revision":2}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"then":[{{"entry":"Expr.sample","arguments":{{{arguments}}}}}]}}}}]}}}}}}}}]}}"#
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -530,7 +530,7 @@ mod tests {
         for arguments in [
             "",
             r#""n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"then":[]}}"#,
-            r#""n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":7}}},"then":[]}},"with_replacement":{"flag":true}"#,
+            r#""n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":7}}},"then":[]}},"with_replacement":{"boolean":true}"#,
         ] {
             let case = a_sample_given(arguments);
             let other = case_with_other_counts(&case)
@@ -545,7 +545,7 @@ mod tests {
 
     /// `with_columns(a.arg_sort().mode())`: the indices that sort a column are all different, so
     /// the values that occur most are as many as the rows whatever the rows are.
-    const THE_MODE_OF_PLACES: &str = r#"{"a":"Date","b":"Date","revision":1}
+    const THE_MODE_OF_PLACES: &str = r#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.arg_sort","arguments":{}},{"entry":"Expr.mode","arguments":{}}]}}]}}}}]}"#;
 
     #[test]
@@ -617,19 +617,19 @@ mod tests {
 
     /// `with_columns(a.arg_sort().mode(), b.head(n=3))`: the first item is a count that is the rows
     /// whatever they are, which stays a finding; the second is a count by chance on its own.
-    const A_STRUCTURAL_COUNT_BESIDE_A_COUNT_BY_CHANCE: &str = r#"{"a":"Date","b":"Date","revision":1}
+    const A_STRUCTURAL_COUNT_BESIDE_A_COUNT_BY_CHANCE: &str = r#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.arg_sort","arguments":{}},{"entry":"Expr.mode","arguments":{}}]}},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[{"entry":"Expr.head","arguments":{"n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":3}}},"then":[]}}}}]}}]}}}}]}"#;
 
     /// `with_columns(k.mode() + k.head(n=3))`: both counts are in one expression.
-    const TWO_COUNTS_IN_ONE_EXPRESSION: &str = r#"{"a":"Date","b":"Date","revision":1}
+    const TWO_COUNTS_IN_ONE_EXPRESSION: &str = r#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[{"entry":"Expr.mode","arguments":{}},{"entry":"Expr.add","arguments":{"other":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[{"entry":"Expr.head","arguments":{"n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":3}}},"then":[]}}}}]}}}}]}}]}}}}]}"#;
 
     /// `with_columns(k.mode(), u.cum_sum())`: a count by chance beside an item that holds none.
-    const A_COUNT_BESIDE_AN_ITEM_WITH_NONE: &str = r#"{"a":"Date","b":"Date","revision":1}
+    const A_COUNT_BESIDE_AN_ITEM_WITH_NONE: &str = r#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[{"entry":"Expr.mode","arguments":{}}]}},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["u"]}}},"then":[{"entry":"Expr.cum_sum","arguments":{}}]}}]}}}}]}"#;
 
     /// `with_columns(k.cum_sum())`: no call counts.
-    const NO_COUNT: &str = r#"{"a":"Date","b":"Date","revision":1}
+    const NO_COUNT: &str = r#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[{"entry":"Expr.cum_sum","arguments":{}}]}}]}}}}]}"#;
 
     fn decoded(text: &str) -> Case {

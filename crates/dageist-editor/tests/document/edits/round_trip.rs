@@ -458,7 +458,7 @@ fn value_for(parameter: &dageist_catalog::Parameter) -> Option<Value> {
         Kind::Expression(_) => Value::Expression(Expression::hole()),
         Kind::Column => Value::Columns(vec!["a".to_owned()]),
         Kind::Field => Value::Field("a".to_owned()),
-        Kind::Flag => Value::Flag(Some(true)),
+        Kind::Boolean => Value::Boolean(Some(true)),
         Kind::Choice(words) => Value::Choice((*words.first()?).to_owned()),
         Kind::Value(ValueType::Integer) => Value::Integer(3),
         Kind::Value(ValueType::Float) => Value::Float(1.5),
@@ -743,7 +743,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
                 Value::Expression(Expression::hole()),
                 Value::Expression(Expression::input("holidays")),
                 Value::Columns(vec!["b".to_owned()]),
-                Value::Flag(Some(false)),
+                Value::Boolean(Some(false)),
                 Value::Integer(7),
             ][dice.below(5)]
             .clone();
@@ -838,17 +838,17 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
                 .iter()
                 .find(|parameter| matches!(parameter.shape(), Shape::PerItem(_)))?;
             let item = dice.below(2);
-            let flag = dice.below(2) == 0;
+            let boolean = dice.below(2) == 0;
             let name = parameter.name();
             Some(attempt(
-                document.set_for_item(&call, name, item, Value::Flag(Some(flag))),
+                document.set_for_item(&call, name, item, Value::Boolean(Some(boolean))),
                 move |after| {
                     let Some(Value::Many(values)) =
                         value_at(after, &call.clone().then(parameter_segment(name)))
                     else {
                         panic!("a value for each item");
                     };
-                    assert_eq!(values[item], Value::Flag(Some(flag)));
+                    assert_eq!(values[item], Value::Boolean(Some(boolean)));
                     assert_only_replaced(
                         &before,
                         after,

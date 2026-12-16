@@ -2018,7 +2018,7 @@ fn is_refused_for_its_predicate(case: &Case, place: &Place) -> bool {
     };
     // Made `false`, the branch it guards is dropped and the others are still evaluated, which they
     // would not be after a `true`, whose branch Polars takes whatever follows it.
-    let Some(falsity) = call("polars.lit", vec![("value", Value::Flag(Some(false)))])
+    let Some(falsity) = call("polars.lit", vec![("value", Value::Boolean(Some(false)))])
         .and_then(|falsity| checked_expression(Start::Call(falsity), Vec::new()).ok())
     else {
         return false;
@@ -2245,7 +2245,7 @@ pub fn settle_by_evaluating_the_condition(case: &Case, refused: &Refused) -> Opt
     let falsity = checked_expression(
         Start::Call(call(
             "polars.lit",
-            vec![("value", Value::Flag(Some(false)))],
+            vec![("value", Value::Boolean(Some(false)))],
         )?),
         Vec::new(),
     )
@@ -2258,7 +2258,7 @@ pub fn settle_by_evaluating_the_condition(case: &Case, refused: &Refused) -> Opt
     let truth = checked_expression(
         Start::Call(call(
             "polars.lit",
-            vec![("value", Value::Flag(Some(true)))],
+            vec![("value", Value::Boolean(Some(true)))],
         )?),
         Vec::new(),
     )
@@ -2774,7 +2774,7 @@ mod tests {
             .map(|id| format!("{{\"entry\":\"{id}\",\"arguments\":{{}}}}"))
             .collect();
         let text = format!(
-            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":1}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.select\",\"arguments\":{{\"exprs\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"{start}\"]}}}}}},\"then\":[{}]}}}}]}}}}}}}}]}}",
+            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":2}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.select\",\"arguments\":{{\"exprs\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"{start}\"]}}}}}},\"then\":[{}]}}}}]}}}}}}}}]}}",
             links.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -3138,7 +3138,7 @@ mod tests {
     }
 
     /// `k.eq(1)` of `Int64`, which Polars allows and the tables are said to refuse.
-    const A_COMPARISON_GIVEN_A_LITERAL_OF_ITS_DTYPE: &str = r#"{"a":"Date","b":"Date","revision":1}
+    const A_COMPARISON_GIVEN_A_LITERAL_OF_ITS_DTYPE: &str = r#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[{"entry":"Expr.eq","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"Int64"}}},"then":[]}}}}]}}]}}}}]}"#;
 
     #[test]
@@ -3177,7 +3177,7 @@ mod tests {
     fn join_with_right_key(links: &[&str]) -> Case {
         let link = links.join("\",\"arguments\":{}},{\"entry\":\"");
         let text = format!(
-            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":1}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"then\":[]}}}}]}},\"right_on\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"rk\"]}}}}}},\"then\":[{{\"entry\":\"{link}\",\"arguments\":{{}}}}]}}}}]}}}}}}}}]}}"
+            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":2}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"then\":[]}}}}]}},\"right_on\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"rk\"]}}}}}},\"then\":[{{\"entry\":\"{link}\",\"arguments\":{{}}}}]}}}}]}}}}}}}}]}}"
         );
         Case::decode(text.as_bytes()).expect("a case")
     }
@@ -3290,7 +3290,7 @@ mod tests {
             links.join(",")
         );
         let text = format!(
-            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":1}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"then\":[]}}}}]}},\"right_on\":{{\"many\":[{key}]}}}}}}}}]}}"
+            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":2}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"then\":[]}}}}]}},\"right_on\":{{\"many\":[{key}]}}}}}}}}]}}"
         );
         Case::decode(text.as_bytes()).expect("a case")
     }
@@ -3389,7 +3389,7 @@ mod tests {
         // The tables refused a count of an integer that Polars allows for an integer column as
         // well, so the literal is no reason, and the part is evaluated and accepted.
         let case = Case::decode(
-            br#"{"a":"Int64","b":"Int64","revision":1}
+            br#"{"a":"Int64","b":"Int64","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.from_epoch","arguments":{"column":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"then":[]}}}},"then":[]}}]}}}}]}"#,
         )
         .expect("a case");
@@ -3572,7 +3572,7 @@ mod tests {
     fn a_call_that_polars_allows_as_a_sort_key_on_a_column_settles_nothing() {
         // The running sum of integers is allowed as a sort key, so a mismatch that the tables are
         // said to find in it is not shown there.
-        let text = "{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":1}\n{\"version\":1,\"steps\":[{\"id\":\"s\",\"call\":{\"entry\":\"LazyFrame.sort\",\"arguments\":{\"by\":{\"many\":[{\"expression\":{\"start\":{\"entry\":\"polars.col\",\"arguments\":{\"name\":{\"columns\":[\"a\"]}}},\"then\":[{\"entry\":\"Expr.cum_sum\",\"arguments\":{}}]}}]}}}}]}";
+        let text = "{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":2}\n{\"version\":1,\"steps\":[{\"id\":\"s\",\"call\":{\"entry\":\"LazyFrame.sort\",\"arguments\":{\"by\":{\"many\":[{\"expression\":{\"start\":{\"entry\":\"polars.col\",\"arguments\":{\"name\":{\"columns\":[\"a\"]}}},\"then\":[{\"entry\":\"Expr.cum_sum\",\"arguments\":{}}]}}]}}}}]}";
         let case = Case::decode(text.as_bytes()).expect("a case");
         let place = Place::of_step(0, Some(StepId::new("s").expect("an identifier")))
             .then(Segment::Parameter("by".to_owned()))
@@ -3656,7 +3656,7 @@ mod tests {
             .map(|id| format!("{{\"entry\":\"{id}\",\"arguments\":{{}}}}"))
             .collect();
         let text = format!(
-            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":1}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"{entry}\",\"arguments\":{{\"{parameter}\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"a\"]}}}}}},\"then\":[{}]}}}}]}}}}}}}}]}}",
+            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":2}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"{entry}\",\"arguments\":{{\"{parameter}\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"a\"]}}}}}},\"then\":[{}]}}}}]}}}}}}}}]}}",
             links.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -3716,7 +3716,7 @@ mod tests {
             .map(|(id, arguments)| format!(r#"{{"entry":"{id}","arguments":{arguments}}}"#))
             .collect();
         let text = format!(
-            r#"{{"a":"{receiver}","b":"Date","revision":1}}
+            r#"{{"a":"{receiver}","b":"Date","revision":2}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.pivot","arguments":{{"on":{{"columns":["h"]}},"on_columns":{{"table":"on_h"}},"values":{{"columns":["a"]}},"aggregate_function":{{"expression":{{"start":{{"entry":"polars.element","arguments":{{}}}},"then":[{}]}}}}}}}}}}]}}"#,
             calls.join(",")
         );
@@ -3856,7 +3856,7 @@ mod tests {
             )
         };
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":1}}
+            r#"{{"a":"Date","b":"Date","revision":2}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"then":[{},{{"entry":"Then.when","arguments":{{"predicates":{{"many":[{}]}}}}}},{},{}]}}}}]}}}}}}}}]}}"#,
             predicate("a", one),
             value("When.then"),
@@ -3900,7 +3900,7 @@ mod tests {
             )
         };
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":1}}
+            r#"{{"a":"Date","b":"Date","revision":2}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.filter","arguments":{{"predicates":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"then":[{{"entry":"Expr.dt.replace","arguments":{{"day":{}}}}},{{"entry":"Expr.is_null","arguments":{{}}}}]}}}},{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"then":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}]}}}}}}}}]}}"#,
             col("g"),
             col("f"),
@@ -3988,7 +3988,7 @@ mod tests {
                 .map(|id| format!(r#"{{"entry":"{id}","arguments":{{}}}}"#)),
         );
         let text = format!(
-            r#"{{"a":"String","b":"List(Int64)","revision":1}}
+            r#"{{"a":"String","b":"List(Int64)","revision":2}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"many":[{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{predicate}]}}}}}},"then":[{}]}}}}]}}}}}}}}]}}"#,
             calls.join(",")
         );
@@ -4065,7 +4065,7 @@ mod tests {
             )
         };
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":1}}
+            r#"{{"a":"Date","b":"Date","revision":2}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"then":[{},{{"entry":"Then.when","arguments":{{"predicates":{{"many":[{}]}}}}}},{},{}]}}}}]}}}}}}}}]}}"#,
             predicate(one.to_owned()),
             value("When.then"),
@@ -4220,7 +4220,7 @@ mod tests {
     fn a_condition_with_no_value_cannot_stand_alone() {
         // `when(p)` of a sort key alone is no expression Polars can run.
         let text = format!(
-            r#"{{"a":"String","b":"List(Int64)","revision":1}}
+            r#"{{"a":"String","b":"List(Int64)","revision":2}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"many":[{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"then":[]}}}}]}}}}}}}}]}}"#,
             a_comparison_of_text_with_a_number()
         );
@@ -4238,7 +4238,7 @@ mod tests {
     /// `filter(b.drop_nulls().diff(null_behavior="drop") < 1)`: the count is one value on the
     /// sample's three rows, which a filter's predicate takes, and Polars refuses nothing of it
     /// alone.
-    const A_COUNT_OF_ONE_BY_CHANCE: &str = r#"{"a":"Date","b":"Int8","revision":1}
+    const A_COUNT_OF_ONE_BY_CHANCE: &str = r#"{"a":"Date","b":"Int8","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[{"entry":"Expr.drop_nulls","arguments":{}},{"entry":"Expr.diff","arguments":{"null_behavior":{"choice":"drop"}}},{"entry":"Expr.lt","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"then":[]}}}}]}}]}}}}]}"#;
 
     #[test]

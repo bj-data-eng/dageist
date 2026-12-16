@@ -404,7 +404,7 @@ fn a_range_asks_each_closure_as_authored_and_whether_it_runs_eagerly() {
                     "start": date_of(2024, 1, 1),
                     "end": date_of(2024, 1, 5),
                     "closed": { "choice": word },
-                    "eager": { "flag": eager },
+                    "eager": { "boolean": eager },
                 }),
             );
             let date = |day| Box::new(TemporalConstant::Date(date_parts(2024, 1, day)));
@@ -429,7 +429,7 @@ fn a_literal_bound_asks_its_dtype_and_whether_it_allows_objects_as_authored() {
         let mut arguments =
             json!({ "value": { "string": "2024-01-01" }, "dtype": { "dtype": "Date" } });
         if let Some(allowed) = allow_object {
-            arguments["allow_object"] = json!({ "flag": allowed });
+            arguments["allow_object"] = json!({ "boolean": allowed });
         }
         chain(call("polars.lit", arguments), vec![])
     };

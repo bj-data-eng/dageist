@@ -905,7 +905,7 @@ impl Builder<'_> {
             Value::Integer(number) => Argument::Integer(*number),
             Value::Float(number) => Argument::Float(*number),
             Value::String(text) => Argument::String(text.clone()),
-            Value::Flag(flag) => Argument::Flag(*flag),
+            Value::Boolean(boolean) => Argument::Boolean(*boolean),
             Value::Choice(word) => Argument::Choice(word.clone()),
             Value::Dtype(dtype) => {
                 Argument::Dtype(try_to_polars_dtype(dtype.as_dtype()).map_err(|error| {
@@ -1608,7 +1608,7 @@ mod tests {
                 "Expr.str.split",
                 vec![
                     Given::new("by", literal("(")),
-                    Given::new("literal", Value::Flag(Some(false))),
+                    Given::new("literal", Value::Boolean(Some(false))),
                 ],
             ),
             Call::from_parts("Expr.dt.offset_by", vec![Given::new("by", literal("bad"))]),

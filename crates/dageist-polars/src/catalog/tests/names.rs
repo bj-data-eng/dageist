@@ -9,7 +9,7 @@ use polars::series::IntoSeries;
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{flag, method, none, run, schema, text};
+use super::build::{boolean, method, none, run, schema, text};
 
 fn given(name: &'static str, argument: Argument) -> Arguments {
     Arguments::new().with(name, argument)
@@ -150,7 +150,7 @@ fn replace_replaces_every_match_of_a_pattern_or_of_a_string() {
             .with("pattern", Argument::Pattern(pattern.to_owned()))
             .with("value", text(value));
         if let Some(literal) = literal {
-            arguments = arguments.with("literal", flag(literal));
+            arguments = arguments.with("literal", boolean(literal));
         }
         named("Expr.name.replace", &arguments)
     };

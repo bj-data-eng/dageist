@@ -21,7 +21,7 @@ use serde_json::Value;
 #[derive(Clone, Copy)]
 enum Asks {
     /// A Boolean parameter, which asks for it when it is `true`.
-    Flag(&'static str),
+    Boolean(&'static str),
     /// A choice, which asks for it when it is anything but `none`.
     Choice(&'static str),
     /// An integer seed, which asks for it when it is given: the call draws the order of its values
@@ -35,9 +35,9 @@ enum Asks {
 /// it. `top_k` and `bottom_k` say in Polars' documentation that their values are in no particular
 /// order, so that no parameter asks for one.
 const UNORDERED_VALUES: [(&str, Asks); 8] = [
-    ("Expr.mode", Asks::Flag("maintain_order")),
-    ("Expr.unique", Asks::Flag("maintain_order")),
-    ("Expr.value_counts", Asks::Flag("sort")),
+    ("Expr.mode", Asks::Boolean("maintain_order")),
+    ("Expr.unique", Asks::Boolean("maintain_order")),
+    ("Expr.value_counts", Asks::Boolean("sort")),
     ("Expr.shuffle", Asks::Seed("seed")),
     ("Expr.sample", Asks::Seed("seed")),
     ("Expr.list.sample", Asks::Seed("seed")),
@@ -54,13 +54,13 @@ const DRAWN_VALUES: [&str; 2] = ["Expr.sample", "Expr.list.sample"];
 /// The steps that give their rows in no order Polars keeps unless asked, each with what asks for
 /// it: a group by, and a join, whose `maintain_order` is `none` unless a choice says otherwise.
 const UNORDERED_ROWS: [(&str, Asks); 2] = [
-    ("LazyFrame.group_by", Asks::Flag("maintain_order")),
+    ("LazyFrame.group_by", Asks::Boolean("maintain_order")),
     ("LazyFrame.join", Asks::Choice("maintain_order")),
 ];
 
 /// The sort, whose rows that tie on its keys come in any order unless `maintain_order` asks for
 /// the order they had.
-const UNSTABLE_SORT: [(&str, Asks); 1] = [("LazyFrame.sort", Asks::Flag("maintain_order"))];
+const UNSTABLE_SORT: [(&str, Asks); 1] = [("LazyFrame.sort", Asks::Boolean("maintain_order"))];
 
 /// The steps whose expressions each name a column of the output, so that a call in one of them
 /// feeds the column the expression names.
@@ -212,9 +212,9 @@ fn is_free(call: &Value, calls: &[(&str, Asks)]) -> bool {
                 Asks::Nothing => true,
                 // An argument that is written in any other way than as the default is taken to
                 // ask for the order.
-                Asks::Flag(flag) => call["arguments"]
-                    .get(*flag)
-                    .is_none_or(|held| *held == serde_json::json!({ "flag": false })),
+                Asks::Boolean(boolean) => call["arguments"]
+                    .get(*boolean)
+                    .is_none_or(|held| *held == serde_json::json!({ "boolean": false })),
                 Asks::Choice(choice) => call["arguments"]
                     .get(*choice)
                     .is_none_or(|held| *held == serde_json::json!({ "choice": "none" })),

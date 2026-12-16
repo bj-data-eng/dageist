@@ -295,7 +295,7 @@ fn argument(spec: &Spec, arg: &Arg) -> Result<Option<Value>, String> {
         Arg::Given(Given::Literal) => typed(literals::one_of(class()?), "literal")?,
         Arg::Given(Given::TypedNull) => typed(literals::null_of(class()?), "null")?,
         Arg::Given(Given::UntypedNull) => chain(
-            call("polars.lit", json!({ "value": { "flag": null } })),
+            call("polars.lit", json!({ "value": { "boolean": null } })),
             Vec::new(),
         ),
         Arg::Given(Given::Column) => chain(source(spec, name), Vec::new()),

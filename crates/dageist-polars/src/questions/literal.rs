@@ -57,8 +57,8 @@ pub(super) fn literal_argument(value: &LiteralValue) -> Argument {
         LiteralValue::Integer(number) => Argument::Integer(*number),
         LiteralValue::Float(number) => Argument::Float(number.get()),
         LiteralValue::String(text) => Argument::String(text.clone()),
-        LiteralValue::Boolean(flag) => Argument::Flag(Some(*flag)),
-        LiteralValue::Null => Argument::Flag(None),
+        LiteralValue::Boolean(boolean) => Argument::Boolean(Some(*boolean)),
+        LiteralValue::Null => Argument::Boolean(None),
     }
 }
 

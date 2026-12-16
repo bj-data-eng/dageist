@@ -347,7 +347,7 @@ fails and names the file that differs. Nineteen files in
 `offers-value.json` and `offers-condition.json` from `offers_at`,
 `fits-start.json` and `fits-argument.json` from `candidate_fits`,
 `typed-expression.json`, `typed-start-and-argument.json`, `typed-integer.json`,
-`typed-date.json`, `typed-unread.json`, `typed-flag.json`, `typed-list.json`,
+`typed-date.json`, `typed-unread.json`, `typed-boolean.json`, `typed-list.json`,
 `typed-list-unread.json` and `typed-sample-values.json` from `read_typed`,
 `options.json` from `option_offers`, `step-starts.json` from
 `step_starts`, `wraps-value.json` and `wraps-start.json` from `wraps_at`, the

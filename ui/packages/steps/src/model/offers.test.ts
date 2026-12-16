@@ -461,7 +461,7 @@ describe('the options of an entry', () => {
     if (join === undefined) throw new Error('no join');
     expect(
       chosenOptions(join, [
-        { parameter: 'coalesce', value: { kind: 'flag', value: true } },
+        { parameter: 'coalesce', value: { kind: 'boolean', value: true } },
         { parameter: 'how', value: { kind: 'choice', word: 'cross' } },
         { parameter: 'suffix', value: { kind: 'string', value: '_r' } },
         { parameter: 'left_on', value: { kind: 'many', items: [] } },

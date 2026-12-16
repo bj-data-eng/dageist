@@ -372,7 +372,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             ("maintain_order", spec.maintain_order),
         ] {
             if let (Some(set), Some(arguments)) = (set, arguments.as_object_mut()) {
-                arguments.insert(name.to_owned(), doc::flag(set));
+                arguments.insert(name.to_owned(), doc::boolean(set));
             }
         }
     }
@@ -949,7 +949,7 @@ fn many_grid() -> Verdicts<Outcome> {
 }
 
 /// The three ways a Boolean parameter is given: not at all, true and false.
-fn flag_words(name: &'static str) -> Choices<Option<bool>> {
+fn boolean_settings(name: &'static str) -> Choices<Option<bool>> {
     Choices::of(
         name,
         [
@@ -961,7 +961,7 @@ fn flag_words(name: &'static str) -> Choices<Option<bool>> {
 }
 
 /// The Boolean parameters of `arg_sort_by`, each alone and together, set and not set.
-fn flag_settings() -> Choices<(Option<bool>, Option<bool>, Option<bool>)> {
+fn boolean_parameter_settings() -> Choices<(Option<bool>, Option<bool>, Option<bool>)> {
     Choices::new("flags")
         .with("none set", (None, None, None))
         .with("descending", (Some(true), None, None))
@@ -984,9 +984,9 @@ fn flag_settings() -> Choices<(Option<bool>, Option<bool>, Option<bool>)> {
 
 /// The grid of the Boolean parameters of `arg_sort_by`, beside a first expression of every class
 /// and a second of every class.
-fn flags_grid() -> Verdicts<Outcome> {
+fn boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("gathering-flags")
+    Grid::<Point>::new("gathering-boolean-parameters")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -998,11 +998,14 @@ fn flags_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.call(*which),
         )
-        .axis(flag_settings(), |point, (descending, nulls_last, order)| {
-            point.descending = *descending;
-            point.nulls_last = *nulls_last;
-            point.maintain_order = *order;
-        })
+        .axis(
+            boolean_parameter_settings(),
+            |point, (descending, nulls_last, order)| {
+                point.descending = *descending;
+                point.nulls_last = *nulls_last;
+                point.maintain_order = *order;
+            },
+        )
         .axis(receivers(), |point, first| point.receive(first))
         .axis(World::get().columns_of_run("operand"), |point, second| {
             point.give(1, Part::column(second));
@@ -1012,9 +1015,9 @@ fn flags_grid() -> Verdicts<Outcome> {
 
 /// The Boolean parameters of `arg_sort_by` beside one expression in every form, and one given by
 /// itself.
-fn flags_on_one_grid() -> Verdicts<Outcome> {
+fn boolean_parameters_on_one_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("gathering-flags-ones")
+    Grid::<Point>::new("gathering-boolean-parameters-on-one")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
@@ -1026,13 +1029,13 @@ fn flags_on_one_grid() -> Verdicts<Outcome> {
             ),
             |point, which| point.call(*which),
         )
-        .axis(flag_words("descending"), |point, set| {
+        .axis(boolean_settings("descending"), |point, set| {
             point.descending = *set;
         })
-        .axis(flag_words("nulls_last"), |point, set| {
+        .axis(boolean_settings("nulls_last"), |point, set| {
             point.nulls_last = *set;
         })
-        .axis(flag_words("maintain_order"), |point, set| {
+        .axis(boolean_settings("maintain_order"), |point, set| {
             point.maintain_order = *set;
         })
         .axis(receivers(), |point, first| point.receive(first))
@@ -1206,8 +1209,8 @@ fn counts_grid() -> Verdicts<Outcome> {
 /// How many values a condition is: a Boolean for each row, one value, its first row, two values,
 /// one value that a call gives, a literal and a null.
 fn counted_conditions(name: &'static str) -> Choices<Part> {
-    let flags = || World::get().column("Boolean").clone();
-    let held = |form: Form, links: Vec<Value>| Part::Of(Operand::Column(flags(), form), links);
+    let booleans = || World::get().column("Boolean").clone();
+    let held = |form: Form, links: Vec<Value>| Part::Of(Operand::Column(booleans(), form), links);
     Choices::new(name)
         .with("a column", held(Form::Column, Vec::new()))
         .with("one value", held(Form::OneValue, Vec::new()))
@@ -1342,10 +1345,10 @@ impl Names {
             )
         };
         // The condition of `arg_where` is a Boolean: the field or the column, that is not null.
-        let flagged = |held: Value| then(held, [call("Expr.is_not_null", json!({}))]);
+        let boolean_of = |held: Value| then(held, [call("Expr.is_not_null", json!({}))]);
         let expression_of = |held: Value| {
             if which == Which::ArgWhere {
-                flagged(held)
+                boolean_of(held)
             } else {
                 held
             }
@@ -1871,12 +1874,12 @@ fn more_than_three_expressions_are_what_polars_says() {
 
 #[test]
 fn every_boolean_parameter_of_arg_sort_by_is_what_polars_says() {
-    flags_grid().assert_agree(&known(), 1_000);
+    boolean_parameters_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
 fn every_boolean_parameter_of_arg_sort_by_beside_one_expression_is_what_polars_says() {
-    flags_on_one_grid().assert_agree(&known(), 500);
+    boolean_parameters_on_one_grid().assert_agree(&known(), 500);
 }
 
 #[test]

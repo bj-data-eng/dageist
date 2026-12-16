@@ -123,11 +123,11 @@ fn cell(point: &Point) -> Result<Cell, String> {
             json!({ "partition_by": many(vec![column("k")]) }),
         ));
     }
-    let flag_here = boolean_needed(context);
+    let boolean_here = boolean_needed(context);
     match then {
         Then::Compared => links.push(call("Expr.eq", json!({ "other": column(&held.name) }))),
         Then::NullTest => links.push(call("Expr.is_not_null", json!({}))),
-        Then::Nothing | Then::Window if flag_here => {
+        Then::Nothing | Then::Window if boolean_here => {
             links.push(call("Expr.is_not_null", json!({})));
         }
         Then::Distinct(name) => links.push(call(name, json!({}))),

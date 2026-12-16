@@ -90,9 +90,10 @@ fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_stands_in()
         refusal.source(),
         RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
     );
-    let flag = fit(&Candidate::Field(Representative::Boolean), &filter).expect("a class");
+    let boolean = fit(&Candidate::Field(Representative::Boolean), &filter).expect("a class");
     assert!(
-        flag.verdict()
+        boolean
+            .verdict()
             .allowance()
             .expect("it may stand")
             .can_end()
@@ -168,8 +169,8 @@ fn the_options_of_an_entry_come_with_their_default_and_the_words_it_may_be_set_t
     let over = option_offers(entry("Expr.over"), &[]);
     let names: Vec<&str> = over.iter().map(|option| option.parameter()).collect();
     assert_eq!(names, ["descending", "nulls_last", "mapping_strategy"]);
-    let flag = &over[0];
-    assert_eq!(flag.default_word(), Some("false"));
+    let boolean = &over[0];
+    assert_eq!(boolean.default_word(), Some("false"));
     let words = |option: &crate::allowed::OptionOffer| -> Vec<String> {
         option
             .words()
@@ -177,7 +178,7 @@ fn the_options_of_an_entry_come_with_their_default_and_the_words_it_may_be_set_t
             .map(|word| word.word().to_owned())
             .collect()
     };
-    assert_eq!(words(flag), ["true", "false"]);
+    assert_eq!(words(boolean), ["true", "false"]);
     let strategy = &over[2];
     assert_eq!(strategy.default_word(), Some("group_to_rows"));
     assert_eq!(words(strategy), ["group_to_rows", "join", "explode"]);
@@ -198,7 +199,7 @@ fn a_boolean_without_effect_on_a_pattern_literal_is_in_the_signature_and_is_not_
         entry(id)
             .parameters()
             .iter()
-            .filter(|parameter| parameter.kind() == Kind::Flag)
+            .filter(|parameter| parameter.kind() == Kind::Boolean)
             .map(|parameter| parameter.name())
             .collect()
     };
@@ -505,7 +506,7 @@ fn a_boolean_literal_has_the_class_boolean_and_a_list_has_the_class_python_types
     assert!(fit(&Candidate::Literal(mixed), &other).is_none());
     // A Boolean literal is a `Boolean`, which `and_` takes after a Boolean.
     let and = argument("Expr.and_", "others", Representative::Boolean);
-    let flag = fit(&Candidate::Literal(Literal::Flag(true)), &and).expect("a class");
-    assert_eq!(flag.dtype(), Representative::Boolean);
-    assert!(flag.verdict().is_allowed(), "{flag:?}");
+    let boolean = fit(&Candidate::Literal(Literal::Boolean(true)), &and).expect("a class");
+    assert_eq!(boolean.dtype(), Representative::Boolean);
+    assert!(boolean.verdict().is_allowed(), "{boolean:?}");
 }

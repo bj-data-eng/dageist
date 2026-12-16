@@ -843,9 +843,9 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
         )
     };
     let counted_predicate = on("f", vec![head(2)]);
-    let flag = |on: bool| {
+    let boolean = |on: bool| {
         chain(
-            call("polars.lit", json!({ "value": { "flag": on } })),
+            call("polars.lit", json!({ "value": { "boolean": on } })),
             Vec::new(),
         )
     };
@@ -853,8 +853,8 @@ fn the_values_of_a_condition_are_as_many_as_one_another() {
     // predicate.
     let walk = select_of(vec![condition(
         counted_predicate.clone(),
-        flag(true),
-        flag(false),
+        boolean(true),
+        boolean(false),
     )]);
     assert_eq!(walk.refusal(), None);
     assert_eq!(item(&walk, 0).count(), Some(Count::AtMost(2)));
@@ -1419,9 +1419,9 @@ const COLUMN_EXPLODES: [&str; 2] = ["Expr.explode", "Expr.list.explode"];
 #[test]
 fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_and_are_given() {
     let explode = |id: &str, arguments: Value| call(id, arguments);
-    let flags = json!({
-        "empty_as_null": { "flag": true },
-        "keep_nulls": { "flag": false },
+    let booleans = json!({
+        "empty_as_null": { "boolean": true },
+        "keep_nulls": { "boolean": false },
     });
     let first = || call("Expr.first", json!({}));
     for (id, column) in [
@@ -1431,12 +1431,12 @@ fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_a
     ] {
         for (what, links) in [
             ("the column", vec![explode(id, json!({}))]),
-            ("with the flags", vec![explode(id, flags.clone())]),
+            ("with the flags", vec![explode(id, booleans.clone())]),
             ("one value of it", vec![first(), explode(id, json!({}))]),
             ("its first rows", vec![head(2), explode(id, json!({}))]),
             (
                 "its first row, with the flags",
-                vec![head(1), explode(id, flags.clone())],
+                vec![head(1), explode(id, booleans.clone())],
             ),
         ] {
             let walk = select_of(vec![on(column, links)]);
@@ -1581,13 +1581,13 @@ fn a_join_key_that_gives_the_elements_of_what_it_follows_is_not_elementwise() {
 fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_arrays_only(
     id: &str,
 ) {
-    let flags = json!({
-        "empty_as_null": { "flag": true },
-        "keep_nulls": { "flag": false },
+    let booleans = json!({
+        "empty_as_null": { "boolean": true },
+        "keep_nulls": { "boolean": false },
     });
     let explode = |arguments: &Value| call(id, arguments.clone());
     for column in ["arr", "l"] {
-        for arguments in [json!({}), flags.clone()] {
+        for arguments in [json!({}), booleans.clone()] {
             let walk = select_of(vec![on(column, vec![explode(&arguments)])]);
             assert_eq!(walk.refusal(), None, "{id} of {column}");
             assert_eq!(
@@ -1608,7 +1608,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
         }
     }
     for (column, dtype) in [("a", Representative::Int64), ("b", Representative::String)] {
-        for arguments in [json!({}), flags.clone()] {
+        for arguments in [json!({}), booleans.clone()] {
             let walk = select_of(vec![on(column, vec![explode(&arguments)])]);
             assert_eq!(walk.refusal(), None, "{id} of {column}");
             assert_eq!(

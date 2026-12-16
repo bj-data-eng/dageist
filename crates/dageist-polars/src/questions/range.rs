@@ -164,7 +164,7 @@ fn build_constant(constant: &TemporalConstant) -> Option<Expr> {
                 given.push(("dtype", Argument::Dtype(try_to_polars_dtype(dtype).ok()?)));
             }
             if *allow_object {
-                given.push(("allow_object", Argument::Flag(Some(true))));
+                given.push(("allow_object", Argument::Boolean(Some(true))));
             }
             "polars.lit"
         }
@@ -348,7 +348,7 @@ fn moments(
     }
     datetime_arguments(time_unit, time_zone, &mut given);
     if request.eager {
-        given.push(("eager", Argument::Flag(Some(true))));
+        given.push(("eager", Argument::Boolean(Some(true))));
     }
     let Some(range) = built(kind.id(), given) else {
         return Ok(RangeCount::Unknown);

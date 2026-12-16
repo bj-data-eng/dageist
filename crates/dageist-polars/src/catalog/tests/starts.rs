@@ -10,7 +10,7 @@ use polars::prelude::{AnyValue, DataFrame, DataType, IntoLazy, Series, TimeUnit,
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{expression_arg, flag, function, many, run, text};
+use super::build::{boolean, expression_arg, function, many, run, text};
 
 fn table() -> DataFrame {
     df!(
@@ -327,7 +327,7 @@ fn a_dtype_with_no_one_or_zero_is_refused_as_python_refuses_it() {
 /// A step is lazy: a series made at once is no part of a plan, as for `repeat`.
 #[test]
 fn eager_is_refused() {
-    let arguments = given("n", count(2)).with("eager", flag(true));
+    let arguments = given("n", count(2)).with("eager", boolean(true));
     for id in ["polars.ones", "polars.zeros"] {
         assert!(function(id, &arguments).is_err(), "{id}");
     }
@@ -438,7 +438,7 @@ fn nth_gives_the_columns_at_the_indices_in_the_order_written_counted_from_the_en
 /// is not, down to no column: `nth(5, 0, strict=False)` is `a`.
 #[test]
 fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not() {
-    for strict in [Argument::Flag(None), flag(true)] {
+    for strict in [Argument::Boolean(None), boolean(true)] {
         for outside in [3, 5, -4, i64::MAX, i64::MIN] {
             let arguments = given("indices", places(&[0, outside])).with("strict", strict.clone());
             let error = planned("polars.nth", &arguments).expect_err("a place the table lacks");
@@ -451,7 +451,7 @@ fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not()
     let loose = |list: &[i64]| {
         planned(
             "polars.nth",
-            &given("indices", places(list)).with("strict", flag(false)),
+            &given("indices", places(list)).with("strict", boolean(false)),
         )
         .expect("a place the table lacks is left out")
     };

@@ -97,7 +97,7 @@ fn pivot(values: &str, links: Vec<Value>, maintain_order: bool) -> String {
             "index": { "columns": ["k"] },
             "values": { "columns": [values] },
             "aggregate_function": chain(call("polars.element", json!({})), links),
-            "maintain_order": { "flag": maintain_order },
+            "maintain_order": { "boolean": maintain_order },
         }),
     )])
 }

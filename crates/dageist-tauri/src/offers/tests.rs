@@ -974,7 +974,7 @@ fn a_typed_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its
     assert_eq!(refused["kind"], "unknownName");
     // A kind that takes no typed string, and a type that is no type, are not arguments at all.
     for typed in [
-        json!({ "kind": "flag" }),
+        json!({ "kind": "boolean" }),
         json!({ "kind": "value", "type": "boolean" }),
         json!({ "kind": "value" }),
     ] {
@@ -1029,13 +1029,13 @@ fn the_options_of_a_cross_join_refuse_every_validation_with_polars_reason() {
     // A Boolean option is `true` or `false`, and `unset` is the default of one that Polars decides.
     assert_eq!(option("nulls_equal")["default"], "false");
     assert_eq!(option("coalesce")["default"], "unset");
-    let flag_words: Vec<&str> = option("coalesce")["words"]
+    let boolean_settings: Vec<&str> = option("coalesce")["words"]
         .as_array()
         .expect("words")
         .iter()
         .map(|word| word["word"].as_str().expect("a word"))
         .collect();
-    assert_eq!(flag_words, ["true", "false"]);
+    assert_eq!(boolean_settings, ["true", "false"]);
 }
 
 #[test]
@@ -1520,7 +1520,7 @@ fn the_snapshots_are_what_the_commands_return() {
         (
             // A Boolean, which a slot that takes a number or a string parses as a Boolean and as a
             // string.
-            "typed-flag.json",
+            "typed-boolean.json",
             json_of(
                 &read_view("True", TypedRequest::Expression, None, None, questions)
                     .expect("readings"),

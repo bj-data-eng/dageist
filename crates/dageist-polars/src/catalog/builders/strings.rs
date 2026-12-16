@@ -93,15 +93,15 @@ pub(super) fn str_zfill(expr: Expr, arguments: &Arguments) -> Result<Expr, Build
 /// it changes nothing.
 pub(super) fn str_split(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let by = arguments.required_expression("by")?;
-    let inclusive = arguments.flag("inclusive", false)?;
-    Ok(if arguments.flag("literal", true)? {
+    let inclusive = arguments.boolean("inclusive", false)?;
+    Ok(if arguments.boolean("literal", true)? {
         if inclusive {
             expr.str().split_inclusive(by)
         } else {
             expr.str().split(by)
         }
     } else {
-        let strict = arguments.flag("strict", true)?;
+        let strict = arguments.boolean("strict", true)?;
         if inclusive {
             expr.str().split_regex_inclusive(by, strict)
         } else {
@@ -116,7 +116,7 @@ pub(super) fn str_join(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
     let delimiter = arguments.string("delimiter")?.unwrap_or_default();
     Ok(expr
         .str()
-        .join(&delimiter, arguments.flag("ignore_nulls", true)?))
+        .join(&delimiter, arguments.boolean("ignore_nulls", true)?))
 }
 
 pub(super) fn str_contains(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
@@ -126,23 +126,23 @@ pub(super) fn str_contains(expr: Expr, arguments: &Arguments) -> Result<Expr, Bu
         expr.str().contains_literal(pattern)
     } else {
         expr.str()
-            .contains(pattern, arguments.flag("strict", true)?)
+            .contains(pattern, arguments.boolean("strict", true)?)
     })
 }
 
 pub(super) fn str_contains_any(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.str().contains_any(
         arguments.required_expression("patterns")?,
-        arguments.flag("ascii_case_insensitive", false)?,
+        arguments.boolean("ascii_case_insensitive", false)?,
     ))
 }
 
 /// The Booleans `extract_many` and `find_many` are given, which Python refuses to read where
 /// overlapping matches are asked of the match that starts first, before it asks Polars.
-fn match_flags(arguments: &Arguments) -> Result<(bool, bool, bool), BuildError> {
-    let ascii_case_insensitive = arguments.flag("ascii_case_insensitive", false)?;
-    let overlapping = arguments.flag("overlapping", false)?;
-    let leftmost = arguments.flag("leftmost", false)?;
+fn match_parameters(arguments: &Arguments) -> Result<(bool, bool, bool), BuildError> {
+    let ascii_case_insensitive = arguments.boolean("ascii_case_insensitive", false)?;
+    let overlapping = arguments.boolean("overlapping", false)?;
+    let leftmost = arguments.boolean("leftmost", false)?;
     if overlapping && leftmost {
         return Err(backend_error(PolarsError::InvalidOperation(
             "can not match overlapping patterns when leftmost == True".into(),
@@ -152,7 +152,7 @@ fn match_flags(arguments: &Arguments) -> Result<(bool, bool, bool), BuildError> 
 }
 
 pub(super) fn str_extract_many(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    let (ascii_case_insensitive, overlapping, leftmost) = match_flags(arguments)?;
+    let (ascii_case_insensitive, overlapping, leftmost) = match_parameters(arguments)?;
     Ok(expr.str().extract_many(
         arguments.required_expression("patterns")?,
         ascii_case_insensitive,
@@ -162,7 +162,7 @@ pub(super) fn str_extract_many(expr: Expr, arguments: &Arguments) -> Result<Expr
 }
 
 pub(super) fn str_find_many(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    let (ascii_case_insensitive, overlapping, leftmost) = match_flags(arguments)?;
+    let (ascii_case_insensitive, overlapping, leftmost) = match_parameters(arguments)?;
     Ok(expr.str().find_many(
         arguments.required_expression("patterns")?,
         ascii_case_insensitive,
@@ -175,8 +175,8 @@ pub(super) fn str_replace_many(expr: Expr, arguments: &Arguments) -> Result<Expr
     Ok(expr.str().replace_many(
         arguments.required_expression("patterns")?,
         arguments.required_expression("replace_with")?,
-        arguments.flag("ascii_case_insensitive", false)?,
-        arguments.flag("leftmost", false)?,
+        arguments.boolean("ascii_case_insensitive", false)?,
+        arguments.boolean("leftmost", false)?,
     ))
 }
 
@@ -190,7 +190,7 @@ pub(super) fn str_find(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
     Ok(if literal {
         expr.str().find_literal(pattern)
     } else {
-        expr.str().find(pattern, arguments.flag("strict", true)?)
+        expr.str().find(pattern, arguments.boolean("strict", true)?)
     })
 }
 

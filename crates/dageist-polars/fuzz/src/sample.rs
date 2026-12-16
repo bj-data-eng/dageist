@@ -120,7 +120,7 @@ fn samples_that_replace(text: &str) -> Option<Vec<Value>> {
                     let arguments = map.get("arguments").cloned().unwrap_or(Value::Null);
                     let replaces = arguments
                         .get("with_replacement")
-                        .is_some_and(|flag| *flag != doc::flag(false));
+                        .is_some_and(|boolean| *boolean != doc::boolean(false));
                     // Arguments that are no object are not read, so they are held as replacing.
                     if replaces || !arguments.is_object() {
                         found.push(arguments);
@@ -294,7 +294,7 @@ fn literal_size(arguments: &Value) -> Option<f64> {
     };
     let number = match (kind.as_str(), inner) {
         ("integer" | "float", Value::Number(number)) => number.as_f64()?,
-        ("flag", Value::Bool(_) | Value::Null) => 1.0,
+        ("boolean", Value::Bool(_) | Value::Null) => 1.0,
         _ => return None,
     };
     (number.is_finite() && number.abs() <= MOST_GROWTH_OF_SAMPLES).then_some(number)
@@ -440,7 +440,7 @@ mod tests {
 
     fn replacing(arguments: Value) -> Value {
         let mut arguments = arguments;
-        arguments["with_replacement"] = doc::flag(true);
+        arguments["with_replacement"] = doc::boolean(true);
         arguments
     }
 
@@ -501,7 +501,7 @@ mod tests {
                 json!({ "n": integer_literal(1_001) }),
                 json!({ "fraction": doc::float_literal(3.5) }),
                 json!({ "fraction": doc::float_literal(1e300) }),
-                json!({ "n": integer_literal(1_001), "with_replacement": doc::flag(false) }),
+                json!({ "n": integer_literal(1_001), "with_replacement": doc::boolean(false) }),
                 json!({ "n": doc::text("abc") }),
                 json!({ "n": then_cast(integer_literal(1_000)) }),
             ] {
@@ -583,7 +583,7 @@ mod tests {
             // number.
             for arguments in [
                 json!({ "value": doc::string("3") }),
-                json!({ "value": {"integer": 3}, "allow_object": doc::flag(true) }),
+                json!({ "value": {"integer": 3}, "allow_object": doc::boolean(true) }),
                 json!({ "dtype": doc::dtype("Int64") }),
                 json!({ "value": {"many": [{"integer": 3}]} }),
             ] {
@@ -628,14 +628,14 @@ mod tests {
         for entry in SAMPLES {
             for size in [
                 chain(
-                    call("polars.lit", json!({ "value": { "flag": null } })),
+                    call("polars.lit", json!({ "value": { "boolean": null } })),
                     Vec::new(),
                 ),
                 chain(
-                    call("polars.lit", json!({ "value": doc::flag(true) })),
+                    call("polars.lit", json!({ "value": doc::boolean(true) })),
                     Vec::new(),
                 ),
-                literal(doc::flag(true), "Float32"),
+                literal(doc::boolean(true), "Float32"),
             ] {
                 assert!(
                     !(asked_with_replacement(entry, json!({ "n": size }))),
@@ -659,7 +659,7 @@ mod tests {
         assert!(!samples(2, 1));
         assert!(!samples(1, 0));
         // Two samples that give no size draw one value of each.
-        let neither = json!({ "with_replacement": doc::flag(true) });
+        let neither = json!({ "with_replacement": doc::boolean(true) });
         let two = (0..2)
             .map(|_| call("Expr.sample", neither.clone()))
             .collect();
@@ -920,7 +920,7 @@ mod tests {
         // A Boolean it cannot read counts as set, and so does arguments that are no object.
         let unreadable = sampled(
             "Expr.sample",
-            json!({ "n": integer_literal(17), "with_replacement": { "flag": null } }),
+            json!({ "n": integer_literal(17), "with_replacement": { "boolean": null } }),
         );
         assert!(held(&unreadable, &three()));
         let no_object = sampled("Expr.sample", json!([1]));
@@ -1067,22 +1067,22 @@ mod tests {
 
     #[test]
     fn a_with_replacement_given_as_an_expression_is_taken_as_set() {
-        let flag_as_literal = |set: bool| {
+        let boolean_as_literal = |set: bool| {
             chain(
-                call("polars.lit", json!({ "value": doc::flag(set) })),
+                call("polars.lit", json!({ "value": doc::boolean(set) })),
                 Vec::new(),
             )
         };
         for entry in SAMPLES {
-            let given = |flag: Value| {
-                let arguments = json!({ "n": integer_literal(17), "with_replacement": flag });
+            let given = |boolean: Value| {
+                let arguments = json!({ "n": integer_literal(17), "with_replacement": boolean });
                 held(&sampled(entry, arguments), &three())
             };
             // An expression that happens to be false is taken as set, so the size is held; only the
             // literal `false` says that the sample does not replace.
-            assert!(given(flag_as_literal(false)), "{entry}");
-            assert!(!(given(doc::flag(false))), "{entry}");
-            assert!(given(doc::flag(true)), "{entry}");
+            assert!(given(boolean_as_literal(false)), "{entry}");
+            assert!(!(given(doc::boolean(false))), "{entry}");
+            assert!(given(doc::boolean(true)), "{entry}");
         }
     }
 

@@ -142,7 +142,7 @@ fn plain(parameter: &Parameter, receiver_dtype: &DataType) -> Option<Value> {
             Value::String("{}".to_owned())
         }
         Kind::Value(dageist_catalog::ValueType::String) => Value::String("iso".to_owned()),
-        Kind::Flag => Value::Flag(Some(false)),
+        Kind::Boolean => Value::Boolean(Some(false)),
         Kind::Choice(words) => Value::Choice((*words.first()?).to_owned()),
         Kind::Dtype => Value::Dtype(
             DocumentDtype::new(from_polars_dtype(receiver_dtype), TimeZonePolicy::Validate).ok()?,

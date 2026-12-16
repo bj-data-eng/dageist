@@ -103,7 +103,7 @@ describe('what an expression is, as the editor draws it', () => {
   });
 
   it('is a literal, with the word of the Boolean or the values of the list, for a Boolean or a list alone', () => {
-    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'flag', value: true }) }))).toEqual({
+    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'boolean', value: true }) }))).toEqual({
       kind: 'literal',
       shown: 'True',
       text: false,
@@ -125,7 +125,7 @@ describe('what an expression is, as the editor draws it', () => {
   });
 
   it('is `chain` for a Boolean that is unset, a list that holds more than literals, or a literal with another argument', () => {
-    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'flag', value: null }) }))).toEqual({
+    expect(shapeOf(chain({ kind: 'call', call: lit({ kind: 'boolean', value: null }) }))).toEqual({
       kind: 'chain',
     });
     expect(

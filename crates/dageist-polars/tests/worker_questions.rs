@@ -2855,7 +2855,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                 Given::new("on", Value::Many(vec![col("key", Vec::new())])),
                 Given::new("how", Value::Choice("left".to_owned())),
                 Given::new("maintain_order", Value::Choice("left".to_owned())),
-                Given::new("coalesce", Value::Flag(Some(true))),
+                Given::new("coalesce", Value::Boolean(Some(true))),
             ],
         ),
     ];

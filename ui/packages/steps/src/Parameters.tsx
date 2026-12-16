@@ -108,7 +108,7 @@ import { actionsOf, noAddition } from './model/words';
 import {
   HOLE,
   canBeLeftUnpicked,
-  flagArgument,
+  booleanArgument,
   listArgument,
   literalArgument,
   wordArgument,
@@ -193,7 +193,7 @@ function useIsFresh(id: string | undefined): boolean {
 }
 
 /** Draws a Boolean: true or false. */
-export function FlagDrawing({
+export function BooleanDrawing({
   describedAs,
   names,
   openId,
@@ -816,13 +816,13 @@ function OneDrawing({
           }}
         />
       );
-    case 'flag':
+    case 'boolean':
       return (
-        <FlagDrawing
+        <BooleanDrawing
           {...common}
-          value={argument?.kind === 'flag' ? argument.value : null}
+          value={argument?.kind === 'boolean' ? argument.value : null}
           onChange={(value) => {
-            onSet(flagArgument(value));
+            onSet(booleanArgument(value));
           }}
         />
       );
@@ -1264,10 +1264,10 @@ function EachControl({
   const label = `${parameter.shown} for ${item}`;
   const control = controlOf(parameter);
   const chosen = control.shape === 'perItem' && control.each === 'choose';
-  if (chosen && (kind.kind === 'flag' || kind.kind === 'choice')) {
+  if (chosen && (kind.kind === 'boolean' || kind.kind === 'choice')) {
     // A setting with a few fixed answers is chosen from a list inside the list.
     const options =
-      kind.kind === 'flag'
+      kind.kind === 'boolean'
         ? [
             { word: 'true', shown: 'true' },
             { word: 'false', shown: 'false' },
@@ -1279,7 +1279,9 @@ function EachControl({
         value={value}
         onChange={(event) => {
           const word = event.currentTarget.value;
-          onChange(kind.kind === 'flag' ? flagArgument(word === 'true') : wordArgument(kind, word));
+          onChange(
+            kind.kind === 'boolean' ? booleanArgument(word === 'true') : wordArgument(kind, word),
+          );
         }}
       >
         {value === '' && <option value="">{'—'}</option>}
@@ -1304,7 +1306,7 @@ function EachControl({
  * Returns the word a Boolean or choice argument is, as the controls hold it, or the empty string.
  */
 function heldWord(argument: ArgumentView | undefined): string {
-  if (argument?.kind === 'flag') return argument.value === null ? '' : String(argument.value);
+  if (argument?.kind === 'boolean') return argument.value === null ? '' : String(argument.value);
   return argument?.kind === 'choice' ? argument.word : '';
 }
 
@@ -1344,14 +1346,14 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
     };
   });
   const all: Offer[] =
-    kind.kind === 'flag'
+    kind.kind === 'boolean'
       ? [true, false].map((flag) =>
           offer(
             String(flag),
             'value',
             '',
             () => {
-              void edits.setArgument(path, flagArgument(flag));
+              void edits.setArgument(path, booleanArgument(flag));
             },
             { id: `all:${String(flag)}` },
           ),
@@ -1395,12 +1397,12 @@ function EachDrawing({ parameter, argument, path, around }: ListProps): React.JS
                 () => {
                   // A Boolean turns over when its row is pressed; anything else is set in the
                   // control.
-                  if (kind.kind === 'flag' && word !== '') {
+                  if (kind.kind === 'boolean' && word !== '') {
                     void edits.setForItem(
                       callPath,
                       parameter.name,
                       index,
-                      flagArgument(word !== 'true'),
+                      booleanArgument(word !== 'true'),
                     );
                   }
                 },

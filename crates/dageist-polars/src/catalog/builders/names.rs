@@ -69,7 +69,7 @@ pub(super) fn to_uppercase(expr: Expr, _arguments: &Arguments) -> Result<Expr, B
 /// `name.replace(pattern, value, literal)`: every match of the pattern, a regular expression
 /// unless `literal` is set, is replaced, with `$1` and `${name}` standing for a group.
 pub(super) fn replace(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    let literal = arguments.flag("literal", false)?;
+    let literal = arguments.boolean("literal", false)?;
     let means = if literal {
         PatternMeans::PlainText
     } else {

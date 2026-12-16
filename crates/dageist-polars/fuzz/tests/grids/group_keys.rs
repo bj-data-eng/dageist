@@ -233,9 +233,9 @@ fn when_json(predicate: Value, then: Value, otherwise: Value) -> Value {
     )
 }
 
-fn flag(flag: bool) -> Value {
+fn boolean(boolean: bool) -> Value {
     chain(
-        call("polars.lit", json!({ "value": { "flag": flag } })),
+        call("polars.lit", json!({ "value": { "boolean": boolean } })),
         vec![],
     )
 }
@@ -421,11 +421,11 @@ fn shapes() -> Vec<Shape> {
     );
     add(
         "a condition of the call",
-        Box::new(|c| alone(when_json(flag(true), c.clone(), integer_literal(2)))),
+        Box::new(|c| alone(when_json(boolean(true), c.clone(), integer_literal(2)))),
     );
     add(
         "a condition of one value or the call",
-        Box::new(|c| alone(when_json(flag(true), integer_literal(1), c.clone()))),
+        Box::new(|c| alone(when_json(boolean(true), integer_literal(1), c.clone()))),
     );
     add(
         "a condition the sum of the call is compared in",
@@ -445,7 +445,7 @@ fn shapes() -> Vec<Shape> {
         "a condition of the sum of the call",
         Box::new(|c| {
             alone(when_json(
-                flag(true),
+                boolean(true),
                 with_link(c, "Expr.sum", json!({})),
                 integer_literal(2),
             ))
@@ -455,7 +455,7 @@ fn shapes() -> Vec<Shape> {
         "a condition of one value or the sum of the call",
         Box::new(|c| {
             alone(when_json(
-                flag(true),
+                boolean(true),
                 integer_literal(1),
                 with_link(c, "Expr.sum", json!({})),
             ))
@@ -794,7 +794,7 @@ fn shapes() -> Vec<Shape> {
         "a condition of literals",
         Box::new(|_| {
             alone(when_json(
-                flag(true),
+                boolean(true),
                 integer_literal(1),
                 integer_literal(2),
             ))
@@ -804,7 +804,7 @@ fn shapes() -> Vec<Shape> {
         "the sum of a condition of literals",
         Box::new(|_| {
             alone(with_link(
-                &when_json(flag(true), integer_literal(1), integer_literal(2)),
+                &when_json(boolean(true), integer_literal(1), integer_literal(2)),
                 "Expr.sum",
                 json!({}),
             ))

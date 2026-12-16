@@ -194,14 +194,14 @@ fn known_parameters() -> Vec<Known<Kind>> {
     );
     // A Boolean or a null divided by a list of Booleans: the two pairs whose schema is not that of
     // their rows. The other two give the dtype they resolve, or panic, and the tables say so.
-    let flags = ["[true]", "[true, true]", "[true, null]", "[null, true]"];
+    let booleans = ["[true]", "[true, true]", "[true, null]", "[null, true]"];
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("column", "Boolean")
                 .is("parameter", "Expr.floordiv(other)")
-                .one_of("list", flags),
+                .one_of("list", booleans),
             "Polars resolves the floor quotient of a Boolean by a list of Booleans as a list of \
              Booleans at schema resolution and gives a list of UInt32 by the rows, so the dtype of \
              its schema is not that of its rows, which the walk refuses (a Polars bug candidate, \
@@ -215,7 +215,7 @@ fn known_parameters() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("column", "Null")
                 .is("parameter", "Expr.truediv(other)")
-                .one_of("list", flags),
+                .one_of("list", booleans),
             "Polars resolves the quotient of a null by a list of Booleans as a list of Booleans at \
              schema resolution and gives a list of floats by the rows, so the dtype of its schema \
              is not that of its rows, which the walk refuses (a Polars bug candidate, #292); the \

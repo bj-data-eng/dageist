@@ -414,7 +414,7 @@ fn bind(
                     gathered.span = gathered.span.to(argument.span);
                 } else {
                     // The catalogue's refusal of a parameter the entry does not have.
-                    let refusal = checked_call(entry, [(keyword.as_str(), Value::Flag(None))])
+                    let refusal = checked_call(entry, [(keyword.as_str(), Value::Boolean(None))])
                         .err()
                         .map_or(
                             Problem::UnknownName(format!("{keyword}=")),
@@ -655,7 +655,7 @@ const fn expects(kind: Kind) -> &'static str {
         Kind::Value(ValueType::Date) => "a date",
         Kind::Value(ValueType::Any) => "a number, text or a flag",
         Kind::Value(ValueType::AnyOrList) => "a number, text, a flag or a list of them",
-        Kind::Flag => "a flag",
+        Kind::Boolean => "a flag",
         Kind::Choice(_) => "a choice",
         Kind::Dtype => "a dtype",
         Kind::Duration => "a duration",
@@ -788,11 +788,11 @@ fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Val
             Kind::Choice(_) => Value::Choice(text.clone()),
             _ => value_from_literal(&Typed::String(text.clone()), kind),
         },
-        LiteralValue::True => Value::Flag(Some(true)),
-        LiteralValue::False => Value::Flag(Some(false)),
+        LiteralValue::True => Value::Boolean(Some(true)),
+        LiteralValue::False => Value::Boolean(Some(false)),
         LiteralValue::None => match kind {
             Kind::TimeZone => Value::TimeZone(None),
-            _ => Value::Flag(None),
+            _ => Value::Boolean(None),
         },
     })
 }

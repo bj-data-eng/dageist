@@ -17,7 +17,9 @@ use polars::prelude::{
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{columns, flag, floats, integers, many, none, pairs, run, schema, step, text};
+use super::build::{
+    boolean, columns, floats, integers, many, none, pairs, run, schema, step, text,
+};
 
 fn scalars() -> LazyFrame {
     df!(
@@ -235,7 +237,7 @@ fn cast_is_strict_unless_told_otherwise() {
     let given = |strict: Option<bool>| {
         let mut arguments = Arguments::new().with("dtypes", cast_pairs(&[("s", DataType::Int64)]));
         if let Some(strict) = strict {
-            arguments = arguments.with("strict", flag(strict));
+            arguments = arguments.with("strict", boolean(strict));
         }
         step("LazyFrame.cast", scalars(), &arguments).unwrap()
     };
@@ -253,7 +255,7 @@ fn cast_of_one_dtype_is_strict_unless_told_otherwise() {
     let given = |strict: Option<bool>| {
         let mut arguments = Arguments::new().with("dtypes", Argument::Dtype(DataType::Int64));
         if let Some(strict) = strict {
-            arguments = arguments.with("strict", flag(strict));
+            arguments = arguments.with("strict", boolean(strict));
         }
         step(
             "LazyFrame.cast",
@@ -284,7 +286,7 @@ fn cast_of_a_number_past_the_edges_of_the_dtype_is_refused_where_strict_and_null
         table(),
         &Arguments::new()
             .with("dtypes", cast_pairs(&[("f", DataType::Int8)]))
-            .with("strict", flag(false)),
+            .with("strict", boolean(false)),
     )
     .unwrap();
     assert_eq!(small(&run(lenient), "f"), [Some(0), None, None]);
@@ -414,7 +416,7 @@ fn cast_gives_a_list_the_inner_dtype_it_is_given_and_refuses_the_string_that_is_
         lists(),
         &Arguments::new()
             .with("dtypes", pair)
-            .with("strict", flag(false)),
+            .with("strict", boolean(false)),
     )
     .unwrap();
     let frame = run(lenient);
@@ -493,7 +495,7 @@ fn explode_gives_an_empty_list_a_null_row_where_empty_as_null_is_true() {
     let frame = run(exploded(
         &Arguments::new()
             .with("columns", columns(&["l"]))
-            .with("empty_as_null", flag(true)),
+            .with("empty_as_null", boolean(true)),
     ));
     assert_eq!(
         integers(&frame, "k"),
@@ -511,7 +513,7 @@ fn explode_gives_a_null_list_no_row_where_keep_nulls_is_false() {
     let frame = run(exploded(
         &Arguments::new()
             .with("columns", columns(&["l"]))
-            .with("keep_nulls", flag(false)),
+            .with("keep_nulls", boolean(false)),
     ));
     assert_eq!(integers(&frame, "k"), [Some(1), Some(1), Some(4)]);
     assert_eq!(integers(&frame, "l"), [Some(1), Some(2), Some(3)]);
@@ -524,8 +526,8 @@ fn explode_reads_the_two_booleans_together() {
     let frame = run(exploded(
         &Arguments::new()
             .with("columns", columns(&["l"]))
-            .with("empty_as_null", flag(true))
-            .with("keep_nulls", flag(false)),
+            .with("empty_as_null", boolean(true))
+            .with("keep_nulls", boolean(false)),
     ));
     assert_eq!(integers(&frame, "k"), [Some(1), Some(1), Some(3), Some(4)]);
     assert_eq!(integers(&frame, "l"), [Some(1), Some(2), None, Some(3)]);

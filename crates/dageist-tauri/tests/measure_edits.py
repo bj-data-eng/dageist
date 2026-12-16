@@ -225,7 +225,7 @@ def prepare(client, workload, spec):
 def displayed(value):
     if value["kind"] == "integer":
         return {"kind": "integer", "shown": str(value["value"])}
-    require(value["kind"] in {"choice", "flag"}, "timed edits need an integer, choice or flag")
+    require(value["kind"] in {"choice", "boolean"}, "timed edits need an integer, choice or boolean")
     return value
 
 

@@ -7,7 +7,7 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, NULL, TimeUnit, col, 
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{expression_arg, flag, integers, many, method, none, run, step};
+use super::build::{boolean, expression_arg, integers, many, method, none, run, step};
 
 /// The frame `frame` selected through `expression`, as the column `out`.
 fn selected(frame: &DataFrame, expression: Expr) -> DataFrame {
@@ -35,7 +35,7 @@ fn text(frame: &DataFrame, expression: Expr) -> Vec<Option<String>> {
         .collect()
 }
 
-fn flags(frame: &DataFrame, expression: Expr) -> Vec<Option<bool>> {
+fn booleans(frame: &DataFrame, expression: Expr) -> Vec<Option<bool>> {
     selected(frame, expression)
         .column("out")
         .expect("a column")
@@ -119,7 +119,7 @@ fn top_k_by_and_bottom_k_by_give_the_values_of_the_highest_and_lowest_keys() {
             .with("by", expression_arg(col("by")))
             .with("k", expression_arg(lit(2)));
         if let Some(reverse) = reverse {
-            arguments = arguments.with("reverse", flag(reverse));
+            arguments = arguments.with("reverse", boolean(reverse));
         }
         arguments
     };
@@ -209,19 +209,19 @@ fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_boolean() {
         found.sort();
         found
     };
-    let pair = |first: bool, second: bool| Some(many(vec![flag(first), flag(second)]));
+    let pair = |first: bool, second: bool| Some(many(vec![boolean(first), boolean(second)]));
     let one = |id: &str, reverse| rows(id, 1, reverse);
     assert_eq!(one("Expr.top_k_by", None), [Some(50)]);
     assert_eq!(one("Expr.top_k_by", pair(false, false)), [Some(50)]);
     assert_eq!(one("Expr.top_k_by", pair(true, false)), [Some(10)]);
     assert_eq!(one("Expr.top_k_by", pair(false, true)), [Some(60)]);
     assert_eq!(one("Expr.top_k_by", pair(true, true)), [Some(20)]);
-    assert_eq!(one("Expr.top_k_by", Some(flag(true))), [Some(20)]);
+    assert_eq!(one("Expr.top_k_by", Some(boolean(true))), [Some(20)]);
     assert_eq!(one("Expr.bottom_k_by", None), [Some(20)]);
     assert_eq!(one("Expr.bottom_k_by", pair(true, false)), [Some(60)]);
     assert_eq!(one("Expr.bottom_k_by", pair(false, true)), [Some(10)]);
     assert_eq!(one("Expr.bottom_k_by", pair(true, true)), [Some(50)]);
-    assert_eq!(one("Expr.bottom_k_by", Some(flag(true))), [Some(50)]);
+    assert_eq!(one("Expr.bottom_k_by", Some(boolean(true))), [Some(50)]);
     assert_eq!(
         rows("Expr.top_k_by", 2, pair(true, false)),
         [Some(10), Some(20)]
@@ -234,7 +234,7 @@ fn top_k_by_and_bottom_k_by_rank_by_a_list_of_keys_each_with_its_boolean() {
     let alone = Arguments::new()
         .with("by", many(vec![expression_arg(col("b2"))]))
         .with("k", expression_arg(lit(1)))
-        .with("reverse", many(vec![flag(true)]));
+        .with("reverse", many(vec![boolean(true)]));
     let lowest = integer_values(&frame, method("Expr.top_k_by", col("x"), &alone).unwrap());
     assert_eq!(lowest, [Some(60)]);
 }
@@ -251,7 +251,7 @@ fn top_k_by_and_bottom_k_by_refuse_keys_and_booleans_that_do_not_pair() {
         assert!(method(id, col("x"), &one).is_ok(), "{id}");
         let short = one
             .clone()
-            .with("reverse", many(vec![flag(false), flag(true)]));
+            .with("reverse", many(vec![boolean(false), boolean(true)]));
         assert!(
             matches!(
                 method(id, col("x"), &short),
@@ -261,7 +261,7 @@ fn top_k_by_and_bottom_k_by_refuse_keys_and_booleans_that_do_not_pair() {
         );
         let unset = one
             .clone()
-            .with("reverse", many(vec![Argument::Flag(None)]));
+            .with("reverse", many(vec![Argument::Boolean(None)]));
         assert!(
             matches!(
                 method(id, col("x"), &unset),
@@ -314,7 +314,7 @@ fn top_k_and_bottom_k_keep_the_rows_of_the_highest_and_lowest_keys() {
         found.sort();
         found
     };
-    let pair = |first: bool, second: bool| Some(many(vec![flag(first), flag(second)]));
+    let pair = |first: bool, second: bool| Some(many(vec![boolean(first), boolean(second)]));
     let rows = |values: [i64; 3]| values.map(Some);
     assert_eq!(kept("LazyFrame.top_k", 3, None), rows([30, 50, 60]));
     assert_eq!(
@@ -334,7 +334,7 @@ fn top_k_and_bottom_k_keep_the_rows_of_the_highest_and_lowest_keys() {
         rows([10, 20, 40])
     );
     assert_eq!(
-        kept("LazyFrame.top_k", 3, Some(flag(true))),
+        kept("LazyFrame.top_k", 3, Some(boolean(true))),
         rows([10, 20, 40])
     );
     assert_eq!(kept("LazyFrame.bottom_k", 3, None), rows([10, 20, 40]));
@@ -351,7 +351,7 @@ fn top_k_and_bottom_k_keep_the_rows_of_the_highest_and_lowest_keys() {
         rows([30, 50, 60])
     );
     assert_eq!(
-        kept("LazyFrame.bottom_k", 3, Some(flag(true))),
+        kept("LazyFrame.bottom_k", 3, Some(boolean(true))),
         rows([30, 50, 60])
     );
     assert_eq!(kept("LazyFrame.top_k", 1, pair(true, true)), [Some(20)]);
@@ -412,7 +412,7 @@ fn top_k_and_bottom_k_refuse_what_python_refuses() {
             ),
             "{id}: no key"
         );
-        let long = integer_call().with("reverse", many(vec![flag(true), flag(false)]));
+        let long = integer_call().with("reverse", many(vec![boolean(true), boolean(false)]));
         assert!(
             matches!(
                 step(id, frame(), &long),
@@ -420,7 +420,7 @@ fn top_k_and_bottom_k_refuse_what_python_refuses() {
             ),
             "{id}: two flags of one key"
         );
-        let unset = integer_call().with("reverse", many(vec![Argument::Flag(None)]));
+        let unset = integer_call().with("reverse", many(vec![Argument::Boolean(None)]));
         assert!(
             matches!(
                 step(id, frame(), &unset),
@@ -518,9 +518,9 @@ fn is_empty_says_whether_a_column_has_no_rows_and_no_values_where_asked() {
     let nulls = df!("x" => [None::<i64>, None]).unwrap();
     let said = |frame: &DataFrame, ignore_nulls: Option<bool>| {
         let arguments = ignore_nulls
-            .map(|set| given("ignore_nulls", flag(set)))
+            .map(|set| given("ignore_nulls", boolean(set)))
             .unwrap_or_default();
-        flags(
+        booleans(
             frame,
             method("Expr.is_empty", col("x"), &arguments).unwrap(),
         )

@@ -53,7 +53,7 @@ fn texts(items: &[Option<&str>]) -> Value {
         .iter()
         .map(|item| match item {
             Some(text) => json!({ "string": text }),
-            None => json!({ "flag": null }),
+            None => json!({ "boolean": null }),
         })
         .collect();
     chain(
@@ -75,7 +75,7 @@ fn null_list() -> Value {
     chain(
         call(
             "polars.lit",
-            json!({ "value": { "flag": null }, "dtype": { "dtype": "List(String)" } }),
+            json!({ "value": { "boolean": null }, "dtype": { "dtype": "List(String)" } }),
         ),
         vec![],
     )
@@ -94,11 +94,11 @@ fn on(method: &str, arguments: Value) -> Value {
     chain(col_call("t"), vec![call(method, arguments)])
 }
 
-fn flagged(patterns: Value, overlapping: bool, leftmost: bool) -> Value {
+fn with_boolean_options(patterns: Value, overlapping: bool, leftmost: bool) -> Value {
     json!({
         "patterns": patterns,
-        "overlapping": { "flag": overlapping },
-        "leftmost": { "flag": leftmost },
+        "overlapping": { "boolean": overlapping },
+        "leftmost": { "boolean": leftmost },
     })
 }
 
@@ -113,13 +113,16 @@ fn replacing(patterns: Value, with: Value) -> Value {
 fn matches_that_overlap_are_not_asked_for_with_the_match_that_starts_first() {
     for method in ["Expr.str.find_many", "Expr.str.extract_many"] {
         assert_eq!(
-            refused_by(on(method, flagged(words(&["a"]), true, true))).as_deref(),
+            refused_by(on(method, with_boolean_options(words(&["a"]), true, true))).as_deref(),
             Some("overlapping-is-not-leftmost"),
             "{method}"
         );
         for (overlapping, leftmost) in [(true, false), (false, true), (false, false)] {
             assert_eq!(
-                refused_by(on(method, flagged(words(&["a"]), overlapping, leftmost))),
+                refused_by(on(
+                    method,
+                    with_boolean_options(words(&["a"]), overlapping, leftmost)
+                )),
                 None,
                 "{method} {overlapping} {leftmost}"
             );

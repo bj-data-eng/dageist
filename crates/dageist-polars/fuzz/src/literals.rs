@@ -16,7 +16,7 @@ pub enum Written {
     Integer(i64),
     Float(f64),
     Text(String),
-    Flag(bool),
+    Boolean(bool),
     Null,
 }
 
@@ -28,8 +28,8 @@ impl Written {
             Self::Integer(number) => json!({ "integer": number }),
             Self::Float(number) => json!({ "float": number }),
             Self::Text(text) => json!({ "string": text }),
-            Self::Flag(flag) => json!({ "flag": flag }),
-            Self::Null => json!({ "flag": null }),
+            Self::Boolean(boolean) => json!({ "boolean": boolean }),
+            Self::Null => json!({ "boolean": null }),
         }
     }
 
@@ -41,7 +41,7 @@ impl Written {
             Self::Integer(number) => number.to_string(),
             Self::Float(number) => format!("{number:?}"),
             Self::Text(text) => format!("{text:?}"),
-            Self::Flag(flag) => flag.to_string(),
+            Self::Boolean(boolean) => boolean.to_string(),
             Self::Null => "null".to_owned(),
         }
     }
@@ -56,7 +56,7 @@ impl Written {
                 .trim()
                 .parse::<f64>()
                 .is_ok_and(|number| number >= limit),
-            Self::Flag(_) | Self::Null => false,
+            Self::Boolean(_) | Self::Null => false,
         }
     }
 
@@ -144,7 +144,7 @@ pub fn one_of(class: Representative) -> Option<Literal> {
             (Written::Float(1.0), Some(word()?))
         }
         Representative::String => (Written::Text("1".to_owned()), None),
-        Representative::Boolean => (Written::Flag(true), None),
+        Representative::Boolean => (Written::Boolean(true), None),
         Representative::Null => (Written::Null, Some(word()?)),
         _ => (Written::Integer(1), Some(word()?)),
     };
@@ -447,12 +447,16 @@ pub fn edge_texts() -> Choices<Written> {
 
 /// The Booleans and the null.
 #[must_use]
-pub fn flags_and_null() -> Choices<Written> {
+pub fn booleans_and_null() -> Choices<Written> {
     Choices::of(
         "value",
-        [Written::Flag(true), Written::Flag(false), Written::Null]
-            .into_iter()
-            .map(|written| (written.label(), written)),
+        [
+            Written::Boolean(true),
+            Written::Boolean(false),
+            Written::Null,
+        ]
+        .into_iter()
+        .map(|written| (written.label(), written)),
     )
 }
 
@@ -462,7 +466,7 @@ pub fn every_value() -> Choices<Written> {
     edge_integers()
         .and(edge_floats())
         .and(edge_texts())
-        .and(flags_and_null())
+        .and(booleans_and_null())
 }
 
 /// Every value of [`every_value`] at the run's [`Scale`]: a quick run keeps one value in `every` of
@@ -485,7 +489,7 @@ pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
                 Written::Integer(_) => "a whole number",
                 Written::Float(_) => "a number with a fraction",
                 Written::Text(_) => "a text",
-                Written::Flag(_) => "a flag",
+                Written::Boolean(_) => "a flag",
                 Written::Null => "a null",
             };
             let mut seen = seen.borrow_mut();

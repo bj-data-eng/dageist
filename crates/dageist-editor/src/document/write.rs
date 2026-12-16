@@ -182,7 +182,7 @@ fn value(value: &Value) -> Json {
         // A float is finite wherever a `Call` holds it; `null` is not reachable.
         Value::Float(number) => ("float", Json::float(*number).unwrap_or(Json::Null)),
         Value::String(text) => ("string", Json::String(text.clone())),
-        Value::Flag(flag) => ("flag", flag.map_or(Json::Null, Json::Bool)),
+        Value::Boolean(boolean) => ("boolean", boolean.map_or(Json::Null, Json::Bool)),
         Value::Choice(word) => ("choice", Json::String(word.clone())),
         Value::Dtype(dtype) => ("dtype", Json::String(dtype.to_string())),
         Value::Duration(text) => ("duration", Json::String(text.clone())),

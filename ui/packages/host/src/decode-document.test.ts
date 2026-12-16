@@ -169,11 +169,11 @@ describe('what the host answers for a list of edits the engine refused at one of
       replaced(refused, ['problem'], {
         kind: 'wrongPlace',
         needs: 'list',
-        found: { kind: 'value', of: 'flag' },
+        found: { kind: 'value', of: 'boolean' },
       }),
     );
     expect(answer).toMatchObject({
-      problem: { kind: 'wrongPlace', needs: 'list', found: { kind: 'value', of: 'flag' } },
+      problem: { kind: 'wrongPlace', needs: 'list', found: { kind: 'value', of: 'boolean' } },
     });
   });
 });

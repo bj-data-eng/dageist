@@ -128,7 +128,7 @@ fn seeds_that_are_no_integer() -> Vec<String> {
             matches!(
                 seed,
                 Seed::Given(
-                    Written::Float(_) | Written::Text(_) | Written::Flag(_) | Written::Null
+                    Written::Float(_) | Written::Text(_) | Written::Boolean(_) | Written::Null
                 )
             )
         })

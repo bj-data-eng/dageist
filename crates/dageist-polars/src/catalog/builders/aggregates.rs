@@ -35,7 +35,7 @@ pub(super) fn len(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError
 }
 
 pub(super) fn first(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(if arguments.flag("ignore_nulls", false)? {
+    Ok(if arguments.boolean("ignore_nulls", false)? {
         expr.first_non_null()
     } else {
         expr.first()
@@ -43,7 +43,7 @@ pub(super) fn first(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildErro
 }
 
 pub(super) fn last(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(if arguments.flag("ignore_nulls", false)? {
+    Ok(if arguments.boolean("ignore_nulls", false)? {
         expr.last_non_null()
     } else {
         expr.last()
@@ -51,23 +51,23 @@ pub(super) fn last(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError
 }
 
 pub(super) fn cum_sum(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.cum_sum(arguments.flag("reverse", false)?))
+    Ok(expr.cum_sum(arguments.boolean("reverse", false)?))
 }
 
 pub(super) fn cum_count(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.cum_count(arguments.flag("reverse", false)?))
+    Ok(expr.cum_count(arguments.boolean("reverse", false)?))
 }
 
 pub(super) fn cum_max(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.cum_max(arguments.flag("reverse", false)?))
+    Ok(expr.cum_max(arguments.boolean("reverse", false)?))
 }
 
 pub(super) fn cum_min(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.cum_min(arguments.flag("reverse", false)?))
+    Ok(expr.cum_min(arguments.boolean("reverse", false)?))
 }
 
 pub(super) fn cum_prod(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.cum_prod(arguments.flag("reverse", false)?))
+    Ok(expr.cum_prod(arguments.boolean("reverse", false)?))
 }
 
 /// The delta degrees of freedom, which Python's binding takes as a `UInt8`.
@@ -126,27 +126,27 @@ pub(super) fn approx_quantile(expr: Expr, arguments: &Arguments) -> Result<Expr,
 }
 
 pub(super) fn skew(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.skew(arguments.flag("bias", true)?))
+    Ok(expr.skew(arguments.boolean("bias", true)?))
 }
 
 pub(super) fn kurtosis(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.kurtosis(
-        arguments.flag("fisher", true)?,
-        arguments.flag("bias", true)?,
+        arguments.boolean("fisher", true)?,
+        arguments.boolean("bias", true)?,
     ))
 }
 
 pub(super) fn entropy(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(expr.entropy(
         float(arguments, "base", std::f64::consts::E)?,
-        arguments.flag("normalize", true)?,
+        arguments.boolean("normalize", true)?,
     ))
 }
 
 pub(super) fn all_values(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.all(arguments.flag("ignore_nulls", true)?))
+    Ok(expr.all(arguments.boolean("ignore_nulls", true)?))
 }
 
 pub(super) fn any_value(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
-    Ok(expr.any(arguments.flag("ignore_nulls", true)?))
+    Ok(expr.any(arguments.boolean("ignore_nulls", true)?))
 }

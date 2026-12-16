@@ -17,7 +17,7 @@ pub enum Scalar {
     /// A float, Python's `float`.
     Float,
     /// `True` or `False`, Python's `bool`, which Python tells from an `int` first.
-    Flag,
+    Boolean,
 }
 
 /// The Python scalar the `value` of a `fill_null` call is, where it is a bare numeric or Boolean
@@ -48,7 +48,7 @@ pub fn bare_scalar(expression: &Expression) -> Option<Scalar> {
     match literal.argument("value")? {
         Value::Integer(_) => Some(Scalar::Integer),
         Value::Float(_) => Some(Scalar::Float),
-        Value::Flag(Some(_)) => Some(Scalar::Flag),
+        Value::Boolean(Some(_)) => Some(Scalar::Boolean),
         _ => None,
     }
 }
@@ -66,7 +66,7 @@ pub const fn fills(class: Representative, scalar: Option<Scalar>, supertype: boo
         return true;
     }
     match scalar {
-        Scalar::Flag => matches!(class, R::Boolean),
+        Scalar::Boolean => matches!(class, R::Boolean),
         _ if supertype => matches!(
             class,
             R::Int8
@@ -103,7 +103,7 @@ impl Scalar {
         match self {
             Self::Integer => "int",
             Self::Float => "float",
-            Self::Flag => "bool",
+            Self::Boolean => "bool",
         }
     }
 }

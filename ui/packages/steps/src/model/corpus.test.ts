@@ -260,7 +260,7 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
                 value: {
                   kind: 'pairs',
                   key: { kind: 'column' },
-                  value: { kind: 'flag' },
+                  value: { kind: 'boolean' },
                   orOne: null,
                 },
                 orOne: null,

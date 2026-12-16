@@ -86,18 +86,18 @@ const BOTH: &str = "sample-takes-n-or-a-fraction";
 
 /// A Boolean parameter: not in the call, written as null, or set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Flag {
+enum BooleanParameter {
     NotSet,
     Null,
     Set(bool),
 }
 
-impl Flag {
+impl BooleanParameter {
     fn json(self) -> Option<Value> {
         match self {
             Self::NotSet => None,
-            Self::Null => Some(json!({ "flag": null })),
-            Self::Set(set) => Some(doc::flag(set)),
+            Self::Null => Some(json!({ "boolean": null })),
+            Self::Set(set) => Some(doc::boolean(set)),
         }
     }
 
@@ -116,8 +116,8 @@ impl Flag {
 struct Given {
     n: Option<Value>,
     fraction: Option<Value>,
-    with_replacement: Flag,
-    shuffle: Flag,
+    with_replacement: BooleanParameter,
+    shuffle: BooleanParameter,
     seed: Option<i64>,
 }
 
@@ -126,8 +126,8 @@ impl Given {
         Self {
             n: None,
             fraction: None,
-            with_replacement: Flag::NotSet,
-            shuffle: Flag::NotSet,
+            with_replacement: BooleanParameter::NotSet,
+            shuffle: BooleanParameter::NotSet,
             seed: None,
         }
     }
@@ -144,11 +144,11 @@ impl Given {
         if let Some(fraction) = &self.fraction {
             arguments.insert("fraction".to_owned(), fraction.clone());
         }
-        if let Some(flag) = self.with_replacement.json() {
-            arguments.insert("with_replacement".to_owned(), flag);
+        if let Some(boolean) = self.with_replacement.json() {
+            arguments.insert("with_replacement".to_owned(), boolean);
         }
-        if let Some(flag) = self.shuffle.json() {
-            arguments.insert("shuffle".to_owned(), flag);
+        if let Some(boolean) = self.shuffle.json() {
+            arguments.insert("shuffle".to_owned(), boolean);
         }
         if let Some(seed) = self.seed {
             arguments.insert("seed".to_owned(), doc::integer(seed));
@@ -345,7 +345,11 @@ fn forms(name: &'static str) -> Choices<Given> {
     }
     let mut axis = Choices::new(name);
     for (label, size) in sizes {
-        for replacement in [Flag::NotSet, Flag::Set(false), Flag::Set(true)] {
+        for replacement in [
+            BooleanParameter::NotSet,
+            BooleanParameter::Set(false),
+            BooleanParameter::Set(true),
+        ] {
             let given = Given {
                 with_replacement: replacement,
                 ..size.clone()
@@ -450,9 +454,9 @@ impl Beside {
                         Given {
                             n: n.map(small),
                             with_replacement: if *replaces {
-                                Flag::Set(true)
+                                BooleanParameter::Set(true)
                             } else {
-                                Flag::NotSet
+                                BooleanParameter::NotSet
                             },
                             ..Given::neither()
                         }
@@ -661,7 +665,7 @@ fn numbers() -> Choices<Given> {
     for parameter in ["n", "fraction"] {
         for (label, written) in values.iter() {
             for (word_label, word) in words.iter() {
-                for replacement in [Flag::NotSet, Flag::Set(true)] {
+                for replacement in [BooleanParameter::NotSet, BooleanParameter::Set(true)] {
                     let typed = Some(written.expression(word.as_deref()));
                     let given = Given {
                         n: typed.clone().filter(|_| parameter == "n"),
@@ -701,8 +705,8 @@ fn default_and_two() -> Choices<Option<i64>> {
         .with("n=2", Some(2))
 }
 
-fn flags_cells() -> Grid<Point> {
-    Grid::<Point>::new("samples-flags")
+fn boolean_parameters_cells() -> Grid<Point> {
+    Grid::<Point>::new("samples-boolean-parameters")
         .axis(methods(), |point, method| {
             point.method = Some(method.clone())
         })
@@ -715,28 +719,34 @@ fn flags_cells() -> Grid<Point> {
         .axis(
             Choices::of(
                 "shuffle",
-                [Flag::NotSet, Flag::Set(true), Flag::Set(false), Flag::Null]
-                    .map(|flag| (flag.words(), flag)),
+                [
+                    BooleanParameter::NotSet,
+                    BooleanParameter::Set(true),
+                    BooleanParameter::Set(false),
+                    BooleanParameter::Null,
+                ]
+                .map(|boolean| (boolean.words(), boolean)),
             ),
-            |point, flag| {
+            |point, boolean| {
                 if let Some(given) = &mut point.given {
-                    given.shuffle = *flag;
+                    given.shuffle = *boolean;
                 }
             },
         )
         .axis(
             Choices::of(
                 "with_replacement",
-                [Flag::NotSet, Flag::Set(true)].map(|flag| (flag.words(), flag)),
+                [BooleanParameter::NotSet, BooleanParameter::Set(true)]
+                    .map(|boolean| (boolean.words(), boolean)),
             )
             .leave_out(
                 "false, none and a text",
                 "false is not set, which the grid of the forms crosses, and Python refuses null \
                  and a string with a TypeError",
             ),
-            |point, flag| {
+            |point, boolean| {
                 if let Some(given) = &mut point.given {
-                    given.with_replacement = *flag;
+                    given.with_replacement = *boolean;
                 }
             },
         )
@@ -756,39 +766,46 @@ fn flags_cells() -> Grid<Point> {
 
 /// The calls a context is crossed with, as an axis named `call`.
 fn place_calls() -> Choices<Given> {
-    let call_of = |n: Option<Value>, fraction: Option<Value>, replacement: Flag| Given {
-        n,
-        fraction,
-        with_replacement: replacement,
-        ..Given::neither()
-    };
+    let call_of =
+        |n: Option<Value>, fraction: Option<Value>, replacement: BooleanParameter| Given {
+            n,
+            fraction,
+            with_replacement: replacement,
+            ..Given::neither()
+        };
     Choices::new("call")
-        .with("sample()", call_of(None, None, Flag::NotSet))
-        .with("sample(1)", call_of(Some(small(1)), None, Flag::NotSet))
-        .with("sample(2)", call_of(Some(small(2)), None, Flag::NotSet))
+        .with("sample()", call_of(None, None, BooleanParameter::NotSet))
+        .with(
+            "sample(1)",
+            call_of(Some(small(1)), None, BooleanParameter::NotSet),
+        )
+        .with(
+            "sample(2)",
+            call_of(Some(small(2)), None, BooleanParameter::NotSet),
+        )
         .with(
             "sample(n=the length of the table)",
             call_of(
                 Some(chain(call("polars.len", json!({})), Vec::new())),
                 None,
-                Flag::NotSet,
+                BooleanParameter::NotSet,
             ),
         )
         .with(
             "sample(fraction=1.0)",
-            call_of(None, Some(share(1.0)), Flag::NotSet),
+            call_of(None, Some(share(1.0)), BooleanParameter::NotSet),
         )
         .with(
             "sample(fraction=0.5)",
-            call_of(None, Some(share(0.5)), Flag::NotSet),
+            call_of(None, Some(share(0.5)), BooleanParameter::NotSet),
         )
         .with(
             "sample(n=1, fraction=0.5)",
-            call_of(Some(small(1)), Some(share(0.5)), Flag::NotSet),
+            call_of(Some(small(1)), Some(share(0.5)), BooleanParameter::NotSet),
         )
         .with(
             "sample(2, with_replacement=true)",
-            call_of(Some(small(2)), None, Flag::Set(true)),
+            call_of(Some(small(2)), None, BooleanParameter::Set(true)),
         )
 }
 
@@ -892,7 +909,7 @@ fn first_samples() -> Choices<Given> {
     axis = axis.with(
         "of the default, with replacement",
         Given {
-            with_replacement: Flag::Set(true),
+            with_replacement: BooleanParameter::Set(true),
             ..Given::neither()
         },
     );
@@ -901,7 +918,7 @@ fn first_samples() -> Choices<Given> {
             format!("of {n}, with replacement"),
             Given {
                 n: Some(small(n)),
-                with_replacement: Flag::Set(true),
+                with_replacement: BooleanParameter::Set(true),
                 ..Given::neither()
             },
         );
@@ -912,7 +929,7 @@ fn first_samples() -> Choices<Given> {
         "of 2 as Boolean, with replacement",
         Given {
             n: Some(Written::Integer(2).expression(Some("Boolean"))),
-            with_replacement: Flag::Set(true),
+            with_replacement: BooleanParameter::Set(true),
             ..Given::neither()
         },
     )
@@ -1078,7 +1095,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
 }
 
 /// What the walk and Polars say apart in the grid of the Boolean parameters.
-fn known_of_the_flags() -> Vec<Known<Kind>> {
+fn known_of_the_boolean_parameters() -> Vec<Known<Kind>> {
     known_shared(|pattern| vec![pattern.is("with_replacement", "not set")])
 }
 
@@ -1148,7 +1165,7 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
                 "given",
                 ["n=2", "n=4"].into_iter().flat_map(|label| {
                     [", with_replacement not set", ", with_replacement false"]
-                        .map(|flag| format!("{label}{flag}"))
+                        .map(|boolean| format!("{label}{boolean}"))
                 }),
             ),
     ));
@@ -1529,7 +1546,7 @@ fn a_numeric_literal_as_a_size_is_what_python_and_polars_say() {
 
 #[test]
 fn the_boolean_parameters_and_the_seed_of_a_sample_are_what_python_and_polars_say() {
-    grid_of(flags_cells()).assert_agree(&known_of_the_flags(), 288);
+    grid_of(boolean_parameters_cells()).assert_agree(&known_of_the_boolean_parameters(), 288);
 }
 
 #[test]
@@ -1575,7 +1592,7 @@ fn the_line_of_a_count_the_arguments_fix_names_only_the_cells_of_a_count_literal
     };
     let literals = ["n=2", "n=4"].into_iter().flat_map(|label| {
         [", with_replacement not set", ", with_replacement false"]
-            .map(|flag| format!("{label}{flag}"))
+            .map(|boolean| format!("{label}{boolean}"))
     });
     let literals: Vec<String> = literals.collect();
     let forms = grid_of(forms_cells());
@@ -1629,7 +1646,7 @@ fn no_cell_of_the_grids_of_the_samples_is_held_back() {
     for cells in [
         forms_cells(),
         numbers_cells(),
-        flags_cells(),
+        boolean_parameters_cells(),
         places_cells(),
         counts_cells(),
     ] {
@@ -1684,7 +1701,7 @@ fn a_sample_past_what_is_asked_is_no_cell() {
         ),
     ] {
         let mut arguments = arguments;
-        arguments["with_replacement"] = doc::flag(true);
+        arguments["with_replacement"] = doc::boolean(true);
         let made = Case::of_step(entry, arguments.clone(), rows.clone(), Connections::new());
         assert_eq!(
             made.err().as_deref(),
@@ -1699,7 +1716,7 @@ fn a_sample_past_what_is_asked_is_no_cell() {
             .map(|_| {
                 call(
                     SAMPLE,
-                    json!({ "n": small(1), "with_replacement": doc::flag(true) }),
+                    json!({ "n": small(1), "with_replacement": doc::boolean(true) }),
                 )
             })
             .collect(),

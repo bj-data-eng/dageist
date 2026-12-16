@@ -195,7 +195,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert("method".to_owned(), doc::choice(method));
     }
     if let Some(set) = settings.propagate_nans {
-        arguments.insert("propagate_nans".to_owned(), doc::flag(set));
+        arguments.insert("propagate_nans".to_owned(), doc::boolean(set));
     }
     if let Some(ddof) = settings.ddof {
         arguments.insert("ddof".to_owned(), doc::integer(ddof));

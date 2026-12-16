@@ -117,7 +117,7 @@ impl Step {
                 .arguments()
                 .iter()
                 .map(Given::value)
-                .find(|value| !matches!(value, Value::Flag(_)))
+                .find(|value| !matches!(value, Value::Boolean(_)))
                 .map_or_else(String::new, |value| say.given(value)),
         }
     }

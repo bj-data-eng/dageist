@@ -38,8 +38,8 @@ fn words(place: &Place) -> String {
         .join("/")
 }
 
-fn flag(value: bool) -> Json {
-    json!({ "flag": value })
+fn boolean(value: bool) -> Json {
+    json!({ "boolean": value })
 }
 
 /// Whether the argument `arguments` gives the parameter `parameter` of the step `entry` is what
@@ -67,18 +67,18 @@ fn a_boolean_a_choice_and_a_string_are_at_the_default_when_they_equal_it() {
     let join =
         |extra: Json, parameter: &str| is_default("LazyFrame.join", join_with(extra), parameter);
     assert!(join(
-        json!({ "allow_parallel": flag(true) }),
+        json!({ "allow_parallel": boolean(true) }),
         "allow_parallel"
     ));
     assert!(!join(
-        json!({ "allow_parallel": flag(false) }),
+        json!({ "allow_parallel": boolean(false) }),
         "allow_parallel"
     ));
     // Polars decides where the default is `None`, which a Boolean left unset is.
-    assert!(join(json!({ "coalesce": { "flag": null } }), "coalesce"));
-    assert!(!join(json!({ "coalesce": flag(true) }), "coalesce"));
+    assert!(join(json!({ "coalesce": { "boolean": null } }), "coalesce"));
+    assert!(!join(json!({ "coalesce": boolean(true) }), "coalesce"));
     assert!(!join(
-        json!({ "nulls_equal": { "flag": null } }),
+        json!({ "nulls_equal": { "boolean": null } }),
         "nulls_equal"
     ));
     assert!(join(json!({ "how": { "choice": "inner" } }), "how"));
@@ -131,8 +131,8 @@ fn a_single_boolean_for_every_key_is_at_the_default_when_it_equals_it() {
             "descending",
         )
     };
-    assert!(sort(flag(false)));
-    assert!(!sort(flag(true)));
+    assert!(sort(boolean(false)));
+    assert!(!sort(boolean(true)));
 }
 
 #[test]
@@ -142,10 +142,10 @@ fn a_step_names_the_arguments_that_are_at_their_default() {
         "LazyFrame.sort",
         json!({
             "by": many(vec![field("a"), field("b")]),
-            "descending": many(vec![flag(false), flag(false)]),
-            "nulls_last": flag(true),
-            "maintain_order": flag(false),
-            "multithreaded": flag(true),
+            "descending": many(vec![boolean(false), boolean(false)]),
+            "nulls_last": boolean(true),
+            "maintain_order": boolean(false),
+            "multithreaded": boolean(true),
         }),
     );
     // `by` is not at a default, `nulls_last` differs from its.
@@ -182,7 +182,7 @@ fn the_calls_inside_an_expression_name_theirs_at_the_position_of_their_method() 
                         "Expr.over",
                         json!({
                             "partition_by": many(vec![field("g")]),
-                            "descending": flag(false),
+                            "descending": boolean(false),
                             "mapping_strategy": { "choice": "join" },
                         }),
                     ),
@@ -214,18 +214,18 @@ fn a_list_for_each_item_is_at_the_default_only_when_it_has_one_value_for_each_it
     };
     let keys = || vec![field("a"), field("b")];
     assert_eq!(
-        sort(keys(), None, many(vec![flag(false), flag(false)])),
+        sort(keys(), None, many(vec![boolean(false), boolean(false)])),
         ["descending"]
     );
-    assert!(sort(keys(), None, many(vec![flag(false)])).is_empty());
+    assert!(sort(keys(), None, many(vec![boolean(false)])).is_empty());
     assert!(sort(keys(), None, many(Vec::new())).is_empty());
-    assert!(sort(keys(), None, many(vec![flag(false); 3])).is_empty());
+    assert!(sort(keys(), None, many(vec![boolean(false); 3])).is_empty());
     // The keys are `by` and the items of `more_by` together.
     assert_eq!(
         sort(
             vec![field("a")],
             Some(vec![field("b")]),
-            many(vec![flag(false), flag(false)])
+            many(vec![boolean(false), boolean(false)])
         ),
         ["descending"]
     );
@@ -233,7 +233,7 @@ fn a_list_for_each_item_is_at_the_default_only_when_it_has_one_value_for_each_it
         sort(
             vec![field("a")],
             Some(vec![field("b")]),
-            many(vec![flag(false)])
+            many(vec![boolean(false)])
         )
         .is_empty()
     );

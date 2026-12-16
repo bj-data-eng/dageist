@@ -471,11 +471,11 @@ fn a_condition_has_no_dtype_until_its_then_and_the_dtype_of_its_values_after() {
 #[test]
 fn the_expressions_inside_a_condition_are_resolved_where_they_stand() {
     let report = run();
-    let flag = vec![parameter("named_exprs"), Segment::Value(0)];
+    let boolean = vec![parameter("named_exprs"), Segment::Value(0)];
     // The first condition: a timestamp, its date, and the comparison with the
     // connected date, a Boolean.
     let holiday_test = [
-        flag.clone(),
+        boolean.clone(),
         vec![Segment::Start, parameter("predicates"), Segment::Item(0)],
     ]
     .concat();
@@ -494,7 +494,7 @@ fn the_expressions_inside_a_condition_are_resolved_where_they_stand() {
         [DataType::Date]
     );
     // The `otherwise` holds another condition, which is a string throughout.
-    let otherwise = [flag, vec![Segment::Link(1), parameter("statement")]].concat();
+    let otherwise = [boolean, vec![Segment::Link(1), parameter("statement")]].concat();
     let inner = expression_at(&report, "flag", &otherwise);
     assert!(matches!(inner.start(), Resolution::Unfinished));
     assert_eq!(

@@ -166,7 +166,7 @@ pub(super) fn is_close(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildE
         arguments.required_expression("other")?,
         float(arguments, "abs_tol", 0.0)?,
         float(arguments, "rel_tol", 1e-9)?,
-        arguments.flag("nans_equal", false)?,
+        arguments.boolean("nans_equal", false)?,
     ))
 }
 

@@ -18,8 +18,8 @@ fn python_literals_are_parsed_as_python_writes_them() {
     // Each case is Python's syntax for the value on the right, from the language reference.
     let cases = [
         ("None", DefaultValue::Unset),
-        ("True", DefaultValue::Flag(true)),
-        ("False", DefaultValue::Flag(false)),
+        ("True", DefaultValue::Boolean(true)),
+        ("False", DefaultValue::Boolean(false)),
         ("()", DefaultValue::Empty),
         ("{}", DefaultValue::Empty),
         ("0", DefaultValue::Integer(0)),
@@ -163,15 +163,15 @@ fn every_default_the_catalogue_writes_is_parsed_as_the_value_its_argument_kind_h
                 // A week mask's default is the tuple of seven Booleans Python writes, which the
                 // builder gives where none is: no value of the argument kind, a list of Booleans,
                 // parses it.
-                (Kind::Flag, DefaultValue::Other) => {
+                (Kind::Boolean, DefaultValue::Other) => {
                     assert!(parameter.shape() == Shape::Many, "{context}");
                 }
                 (_, DefaultValue::Other) => panic!("{context}: a default that is not read"),
                 (_, DefaultValue::Required) => {
                     assert_eq!(parameter.default(), ParameterDefault::Required, "{context}");
                 }
-                (Kind::Flag, value) => assert!(
-                    matches!(value, DefaultValue::Flag(_) | DefaultValue::Unset),
+                (Kind::Boolean, value) => assert!(
+                    matches!(value, DefaultValue::Boolean(_) | DefaultValue::Unset),
                     "{context}: {value:?}"
                 ),
                 (Kind::Choice(words), DefaultValue::Text(word)) => {
@@ -241,11 +241,11 @@ fn the_catalogue_defaults_read_to_the_values_of_the_python_signatures() {
     assert_eq!(default("LazyFrame.join", "coalesce"), DefaultValue::Unset);
     assert_eq!(
         default("LazyFrame.join", "allow_parallel"),
-        DefaultValue::Flag(true)
+        DefaultValue::Boolean(true)
     );
     assert_eq!(
         default("LazyFrame.join", "force_parallel"),
-        DefaultValue::Flag(false)
+        DefaultValue::Boolean(false)
     );
     // `LazyFrame.filter(*predicates, **constraints)`
     assert_eq!(

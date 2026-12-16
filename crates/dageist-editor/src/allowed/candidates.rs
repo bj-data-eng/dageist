@@ -450,7 +450,7 @@ pub fn option_offers(entry: &Entry, chosen: &[(&str, &str)]) -> Vec<OptionOffer>
         .filter(|parameter| parameter.offered())
         .filter_map(|parameter| {
             let words: Vec<String> = match parameter.kind() {
-                Kind::Flag => vec!["true".to_owned(), "false".to_owned()],
+                Kind::Boolean => vec!["true".to_owned(), "false".to_owned()],
                 Kind::Choice(choices) => choices.iter().map(|word| (*word).to_owned()).collect(),
                 _ => return None,
             };

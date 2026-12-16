@@ -97,7 +97,7 @@ fn the_walk_claims_an_array_only_when_the_arrays_have_the_same_width() {
     let on = |column: &str, links: Vec<Value>| chain(col_call(column), links);
     let true_literal = || {
         chain(
-            call("polars.lit", json!({ "value": { "flag": true } })),
+            call("polars.lit", json!({ "value": { "boolean": true } })),
             vec![],
         )
     };

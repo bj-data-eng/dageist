@@ -159,7 +159,7 @@ fn a_split_by_a_pattern_runs_and_one_by_a_literal_string_is_not_a_pattern() {
     let split = |by: &str, literal: Option<bool>| {
         let mut arguments = json!({ "by": text(by) });
         if let Some(literal) = literal {
-            arguments["literal"] = json!({ "flag": literal });
+            arguments["literal"] = json!({ "boolean": literal });
         }
         field_then("owner", vec![call("Expr.str.split", arguments)])
     };

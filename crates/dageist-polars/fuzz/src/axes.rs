@@ -189,7 +189,7 @@ pub fn filler(param: &Parameter, column: Option<&Column>) -> Result<Value, Strin
         Kind::Value(ValueType::String | ValueType::Any | ValueType::AnyOrList) => doc::string("a"),
         Kind::Value(ValueType::Date) => doc::string("2020-01-01"),
         Kind::Choice(words) => doc::choice(words.first().ok_or("a choice of no word")?),
-        Kind::Flag => doc::flag(true),
+        Kind::Boolean => doc::boolean(true),
         Kind::Pattern => doc::pattern("a"),
         Kind::Duration => serde_json::json!({ "duration": "1d" }),
         Kind::TimeZone => serde_json::json!({ "time_zone": "UTC" }),
@@ -352,7 +352,7 @@ pub fn method_given(
 pub fn companion(column: Option<&Column>) -> Written {
     use polars::prelude::DataType;
     match column.map(|column| &column.dtype) {
-        Some(DataType::Boolean) => Written::Flag(true),
+        Some(DataType::Boolean) => Written::Boolean(true),
         Some(DataType::String) => Written::Text("1".to_owned()),
         Some(DataType::Float16 | DataType::Float32 | DataType::Float64) => Written::Float(1.0),
         _ => Written::Integer(1),
@@ -687,9 +687,9 @@ fn option_values(parameter: &Parameter) -> Vec<(String, Value, Option<usize>)> {
             .collect()
     };
     let fixed = match parameter.kind() {
-        Kind::Flag => vec![
-            ("true".to_owned(), doc::flag(true)),
-            ("false".to_owned(), doc::flag(false)),
+        Kind::Boolean => vec![
+            ("true".to_owned(), doc::boolean(true)),
+            ("false".to_owned(), doc::boolean(false)),
         ],
         Kind::Choice(words) => words
             .iter()

@@ -78,8 +78,8 @@ pub(crate) fn method(name: &str, entry: &str, arguments: Value) -> Value {
     field_then(name, vec![call(entry, arguments)])
 }
 
-pub(crate) fn flag(on: bool) -> Value {
-    json!({ "flag": on })
+pub(crate) fn boolean(on: bool) -> Value {
+    json!({ "boolean": on })
 }
 
 pub(crate) fn word(choice: &str) -> Value {
@@ -91,7 +91,7 @@ pub(crate) fn with_gaps() -> Value {
     let gap = chain(
         call(
             "polars.lit",
-            json!({ "value": { "flag": null }, "dtype": { "dtype": "Int64" } }),
+            json!({ "value": { "boolean": null }, "dtype": { "dtype": "Int64" } }),
         ),
         vec![],
     );
@@ -131,7 +131,7 @@ fn a_sort_gives_the_values_in_order_and_descending_turns_it_round() {
     let descending = selecting(method(
         "row_days",
         "Expr.sort",
-        json!({ "descending": flag(true) }),
+        json!({ "descending": boolean(true) }),
     ));
     assert_eq!(
         cells(&descending),
@@ -158,7 +158,7 @@ fn a_sort_by_orders_a_column_by_another_and_more_keys_break_its_ties() {
     let latest_first = selecting(method(
         "step_to",
         "Expr.sort_by",
-        json!({ "by": many(vec![field("timestamp")]), "descending": flag(true) }),
+        json!({ "by": many(vec![field("timestamp")]), "descending": boolean(true) }),
     ));
     assert_eq!(
         cells(&latest_first),
@@ -276,7 +276,7 @@ fn a_rank_is_the_index_in_order_and_the_method_says_how_ties_share_it() {
     by_method("max", ["2", "7", "7", "2", "7", "7", "3"]);
     by_method("dense", ["1", "3", "3", "1", "3", "3", "2"]);
     by_method("ordinal", ["1", "4", "5", "2", "6", "7", "3"]);
-    let descending = ranks(json!({ "method": word("dense"), "descending": flag(true) }));
+    let descending = ranks(json!({ "method": word("dense"), "descending": boolean(true) }));
     assert_eq!(
         cells(&descending),
         texts(&["3", "1", "1", "3", "1", "1", "2"])
@@ -322,7 +322,7 @@ fn an_arg_sort_gives_the_row_each_index_in_order_is_from() {
     let latest = selecting(method(
         "timestamp",
         "Expr.arg_sort",
-        json!({ "descending": flag(true) }),
+        json!({ "descending": boolean(true) }),
     ));
     assert_eq!(cells(&latest), texts(&["5", "2", "1", "4", "6", "0", "3"]));
 }

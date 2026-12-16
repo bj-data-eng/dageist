@@ -1150,7 +1150,7 @@ impl Gen<'_> {
                 finishing.push(("name", Value::String(name.to_owned())));
             }
             "LazyGroupBy.first" | "LazyGroupBy.last" if self.draw.chance(50) => {
-                finishing.push(("ignore_nulls", Value::Flag(Some(self.draw.chance(50)))));
+                finishing.push(("ignore_nulls", Value::Boolean(Some(self.draw.chance(50)))));
             }
             "LazyGroupBy.quantile" => {
                 let share = self.draw.pick(&[0.0, 0.25, 0.5, 0.75, 1.0, 1.5, -0.5]);
@@ -1196,7 +1196,7 @@ impl Gen<'_> {
             .iter()
             .find(|(name, _)| *name == "strict")
             .and_then(|(_, value)| match value {
-                Value::Flag(flag) => *flag,
+                Value::Boolean(boolean) => *boolean,
                 _ => None,
             })
             .unwrap_or(true);
@@ -1262,7 +1262,7 @@ impl Gen<'_> {
                         0 => Value::Integer(0),
                         1 => Value::Float(0.5),
                         2 => Value::String("x".to_owned()),
-                        _ => Value::Flag(Some(true)),
+                        _ => Value::Boolean(Some(true)),
                     };
                     given.push(("value", literal_of(value)));
                 }
@@ -1338,7 +1338,7 @@ impl Gen<'_> {
                     .map(|_| Value::Integer(self.draw.pick(&[0_i64, 1, 2, -1, -2, 7])))
                     .collect();
                 given.push(("indices", Value::Many(places)));
-                given.push(("null_on_oob", Value::Flag(Some(true))));
+                given.push(("null_on_oob", Value::Boolean(Some(true))));
             }
             Plain::GatherEvery => {
                 // Polars refuses an `n` of zero, which no table says.
@@ -1384,8 +1384,8 @@ impl Gen<'_> {
                     1 => Value::Integer(-1),
                     2 => Value::Float(0.5),
                     3 => Value::String("x".to_owned()),
-                    4 => Value::Flag(Some(true)),
-                    _ => Value::Flag(None),
+                    4 => Value::Boolean(Some(true)),
+                    _ => Value::Boolean(None),
                 };
                 given.push(("value", value));
             }
@@ -1517,7 +1517,7 @@ impl Gen<'_> {
         // strict parse is what the grids of the settings hold.
         if reads_text(entry.id().as_str()) {
             given.retain(|(name, _)| *name != "strict");
-            given.push(("strict", Value::Flag(Some(false))));
+            given.push(("strict", Value::Boolean(Some(false))));
         }
         given
     }
@@ -1526,7 +1526,7 @@ impl Gen<'_> {
         let parameters: Vec<_> = entry
             .parameters()
             .iter()
-            .filter(|parameter| matches!(parameter.kind(), Kind::Flag | Kind::Choice(_)))
+            .filter(|parameter| matches!(parameter.kind(), Kind::Boolean | Kind::Choice(_)))
             // Whether a join's keys fulfil `validate` depends on the rows' keys,
             // which the option table was measured with one way.
             .filter(|parameter| {
@@ -1602,9 +1602,9 @@ impl Gen<'_> {
             _ => {
                 let unsettable = parameter.default() == ParameterDefault::Python("None");
                 match self.draw.below(if unsettable { 3 } else { 2 }) {
-                    0 => Value::Flag(Some(true)),
-                    1 => Value::Flag(Some(false)),
-                    _ => Value::Flag(None),
+                    0 => Value::Boolean(Some(true)),
+                    1 => Value::Boolean(Some(false)),
+                    _ => Value::Boolean(None),
                 }
             }
         }
@@ -1637,7 +1637,7 @@ impl Gen<'_> {
                 (
                     call(
                         "polars.lit",
-                        vec![("value", Value::Flag(None)), ("dtype", dtype)],
+                        vec![("value", Value::Boolean(None)), ("dtype", dtype)],
                     ),
                     Some(class),
                 )
@@ -1668,7 +1668,7 @@ impl Gen<'_> {
                 5 => Value::String("1".to_owned()),
                 6 => Value::String(String::new()),
                 7 => Value::String("abc".to_owned()),
-                _ => Value::Flag(Some(true)),
+                _ => Value::Boolean(Some(true)),
             };
         }
         if !NUMBERED[..NUMERIC_CLASSES].contains(&class) {
@@ -1776,11 +1776,11 @@ impl Gen<'_> {
                 )
             }
             1 => (
-                call("polars.lit", vec![("value", Value::Flag(Some(true)))]),
+                call("polars.lit", vec![("value", Value::Boolean(Some(true)))]),
                 Some(Representative::Boolean),
             ),
             _ => (
-                call("polars.lit", vec![("value", Value::Flag(None))]),
+                call("polars.lit", vec![("value", Value::Boolean(None))]),
                 Some(Representative::Null),
             ),
         }
@@ -1886,7 +1886,7 @@ impl Gen<'_> {
                 "polars.lit",
                 vec![("value", Value::Integer(integer)), ("dtype", dtype)],
             ),
-            None => call("polars.lit", vec![("value", Value::Flag(Some(true)))]),
+            None => call("polars.lit", vec![("value", Value::Boolean(Some(true)))]),
         };
         Built {
             expression: checked_expression(Start::Call(literal), Vec::new()).expect("a start"),
@@ -2233,7 +2233,10 @@ impl Gen<'_> {
                         ),
                         2 => typed(
                             checked_expression(
-                                Start::Call(call("polars.lit", vec![("value", Value::Flag(None))])),
+                                Start::Call(call(
+                                    "polars.lit",
+                                    vec![("value", Value::Boolean(None))],
+                                )),
                                 Vec::new(),
                             )
                             .expect("a start"),
@@ -3054,7 +3057,7 @@ impl Gen<'_> {
                     dtype_value(class).expect("a class of the document"),
                 ));
             } else {
-                given.push(("signed", Value::Flag(Some(self.draw.chance(50)))));
+                given.push(("signed", Value::Boolean(Some(self.draw.chance(50)))));
             }
         }
         given.extend(self.struct_arguments(entry, receiver_fields));
@@ -3898,14 +3901,17 @@ fn option_words(call: &Call) -> Vec<(String, String)> {
         .filter(|given| {
             entry.parameters().iter().any(|parameter| {
                 parameter.name() == given.parameter()
-                    && matches!(parameter.kind(), Kind::Flag | Kind::Choice(_) | Kind::Dtype)
+                    && matches!(
+                        parameter.kind(),
+                        Kind::Boolean | Kind::Choice(_) | Kind::Dtype
+                    )
             })
         })
         .filter_map(|given| {
             let word = match given.value() {
-                Value::Flag(Some(true)) => "true".to_owned(),
-                Value::Flag(Some(false)) => "false".to_owned(),
-                Value::Flag(None) => "unset".to_owned(),
+                Value::Boolean(Some(true)) => "true".to_owned(),
+                Value::Boolean(Some(false)) => "false".to_owned(),
+                Value::Boolean(None) => "unset".to_owned(),
                 Value::Choice(word) => word.clone(),
                 Value::Dtype(dtype) => Representative::of(dtype.as_dtype())?.name().to_owned(),
                 _ => return None,
@@ -5216,7 +5222,7 @@ mod tests {
                     .unwrap_or_else(|| panic!("a call with no names: {arguments}"));
                 dropped += 1;
                 absent += given.iter().filter(|name| !names.contains(name)).count();
-                match &arguments.get("strict").map(|flag| &flag["flag"]) {
+                match &arguments.get("strict").map(|boolean| &boolean["boolean"]) {
                     Some(serde_json::Value::Bool(true)) => strict += 1,
                     Some(serde_json::Value::Bool(false)) => lenient += 1,
                     _ => unset += 1,
@@ -5243,12 +5249,15 @@ mod tests {
             (0, 0, 0, 0);
         for case in focused_cases("value_counts", 2000) {
             for arguments in arguments_of(&case, "Expr.value_counts") {
-                match arguments.get("sort").map(|flag| &flag["flag"]) {
+                match arguments.get("sort").map(|boolean| &boolean["boolean"]) {
                     Some(serde_json::Value::Bool(true)) => sorted += 1,
                     Some(serde_json::Value::Bool(false)) => unsorted += 1,
                     _ => {}
                 }
-                match arguments.get("normalize").map(|flag| &flag["flag"]) {
+                match arguments
+                    .get("normalize")
+                    .map(|boolean| &boolean["boolean"])
+                {
                     Some(serde_json::Value::Bool(true)) => normalized += 1,
                     Some(serde_json::Value::Bool(false)) => counted += 1,
                     _ => {}

@@ -7,7 +7,7 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{choice, expression_arg, flag, function, method, run};
+use super::build::{boolean, choice, expression_arg, function, method, run};
 
 /// Six rows, with a null in the rows a column lacks a value and a NaN in `n`:
 ///
@@ -101,14 +101,14 @@ fn corr_reads_a_nan_as_the_largest_unless_it_is_propagated() {
     assert_close(&corr(&ranked, table()), &[Some(-0.1)]);
     let propagated = pair("n", "b")
         .with("method", choice("spearman"))
-        .with("propagate_nans", flag(true));
+        .with("propagate_nans", boolean(true));
     assert_close(&corr(&propagated, table()), &[Some(f64::NAN)]);
 }
 
 /// The Boolean `propagate_nans` only reaches Spearman's: Pearson's is the same with it set.
 #[test]
 fn propagate_nans_does_not_change_pearsons() {
-    let arguments = pair("a", "b").with("propagate_nans", flag(true));
+    let arguments = pair("a", "b").with("propagate_nans", boolean(true));
     assert_close(&corr(&arguments, table()), &[Some(0.3951316644589048)]);
 }
 
@@ -145,7 +145,7 @@ fn cov_refuses_the_degrees_of_freedom_a_byte_does_not_hold() {
 #[test]
 fn corr_and_cov_refuse_eager() {
     for id in ["polars.corr", "polars.cov"] {
-        let arguments = pair("a", "b").with("eager", flag(true));
+        let arguments = pair("a", "b").with("eager", boolean(true));
         assert!(function(id, &arguments).is_err(), "{id}");
     }
 }
@@ -376,7 +376,7 @@ fn append_follows_the_values_with_the_values_of_another() {
     );
     let same = Arguments::new()
         .with("other", expression_arg(col("b")))
-        .with("upcast", flag(false));
+        .with("upcast", boolean(false));
     let appended = floats(table(), method("Expr.append", col("a"), &same).unwrap());
     assert_close(
         &appended,
@@ -398,7 +398,7 @@ fn append_follows_the_values_with_the_values_of_another() {
     // Without `upcast` an integer and a float do not meet: Polars refuses it as it collects.
     let strict = Arguments::new()
         .with("other", expression_arg(col("a")))
-        .with("upcast", flag(false));
+        .with("upcast", boolean(false));
     let built = method("Expr.append", col("i"), &strict).unwrap();
     assert!(table().lazy().select([built]).collect().is_err());
 }

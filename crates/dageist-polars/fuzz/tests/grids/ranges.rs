@@ -1171,7 +1171,7 @@ fn counts_typed_in() -> Vec<Typed> {
                 (
                     "value",
                     chain(
-                        call("polars.lit", json!({ "value": { "flag": null } })),
+                        call("polars.lit", json!({ "value": { "boolean": null } })),
                         vec![],
                     ),
                 ),
@@ -1263,7 +1263,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
         (
             "a null start",
             int_range(vec![
-                ("start", lit(json!({ "value": { "flag": null } }))),
+                ("start", lit(json!({ "value": { "boolean": null } }))),
                 ("end", integer_literal(3)),
             ]),
         ),
@@ -1314,7 +1314,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             date_range(vec![
                 (
                     "start",
-                    lit(json!({ "value": { "flag": null }, "dtype": { "dtype": "Date" } })),
+                    lit(json!({ "value": { "boolean": null }, "dtype": { "dtype": "Date" } })),
                 ),
                 ("end", date("2024-01-10")),
             ]),
@@ -1446,7 +1446,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             linear_space(vec![
                 ("start", integer_literal(0)),
                 ("end", integer_literal(1)),
-                ("num_samples", lit(json!({ "value": { "flag": null } }))),
+                ("num_samples", lit(json!({ "value": { "boolean": null } }))),
             ]),
         ),
         (
@@ -1476,7 +1476,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
             "a null count of repeats",
             repeat(vec![
                 ("value", integer_literal(1)),
-                ("n", lit(json!({ "value": { "flag": null } }))),
+                ("n", lit(json!({ "value": { "boolean": null } }))),
             ]),
         ),
         (
@@ -2088,9 +2088,9 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             ],
         )
     };
-    let flag = |on: bool| {
+    let boolean = |on: bool| {
         chain(
-            call("polars.lit", json!({ "value": { "flag": on } })),
+            call("polars.lit", json!({ "value": { "boolean": on } })),
             vec![],
         )
     };
@@ -2147,7 +2147,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
         ),
         (
             "a condition of true over a range, accumulated",
-            then(&when(flag(true), ten(), ten()), vec![cum()]),
+            then(&when(boolean(true), ten(), ten()), vec![cum()]),
         ),
         (
             "membership of a number in a range, counted",

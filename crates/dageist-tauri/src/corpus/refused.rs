@@ -167,7 +167,7 @@ fn week_mask_cases() -> Vec<Case> {
         "Expr.dt.is_business_day",
         vec![Given::new(
             "week_mask",
-            Value::Many(vec![Value::Flag(Some(false)); 7]),
+            Value::Many(vec![Value::Boolean(Some(false)); 7]),
         )],
     );
     vec![Case {
@@ -193,8 +193,14 @@ fn key_cases() -> Vec<Case> {
             .expect("a chain"),
         )
     };
-    let flags =
-        |items: &[bool]| Value::Many(items.iter().map(|flag| Value::Flag(Some(*flag))).collect());
+    let booleans = |items: &[bool]| {
+        Value::Many(
+            items
+                .iter()
+                .map(|boolean| Value::Boolean(Some(*boolean)))
+                .collect(),
+        )
+    };
     let ranked = |given: Vec<Given>| {
         selected(
             call(
@@ -209,7 +215,7 @@ fn key_cases() -> Vec<Case> {
             name: "a ranking given two flags for one key".to_owned(),
             document: ranked(vec![
                 Given::new("by", Value::Many(vec![key()])),
-                Given::new("reverse", flags(&[true, false])),
+                Given::new("reverse", booleans(&[true, false])),
             ]),
         },
         Case {
@@ -220,7 +226,7 @@ fn key_cases() -> Vec<Case> {
                 vec![
                     ("k", Value::Integer(1)),
                     ("by", Value::Many(vec![key()])),
-                    ("reverse", flags(&[true, false])),
+                    ("reverse", booleans(&[true, false])),
                 ],
             ),
         },
@@ -272,7 +278,7 @@ fn unique_cases() -> Vec<Case> {
                 .to_owned(),
             document: one_step(
                 "LazyFrame.fill_null",
-                vec![("matches_supertype", Value::Flag(Some(true)))],
+                vec![("matches_supertype", Value::Boolean(Some(true)))],
             ),
         },
         Case {
@@ -883,7 +889,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     // rows.
     let head = r#"{"entry":"Expr.head","arguments":{"n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":2}}},"then":[]}}}}"#;
     let ordered = format!(
-        r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{}]}},"maintain_order":{{"flag":true}}}}}}"#,
+        r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{}]}},"maintain_order":{{"boolean":true}}}}}}"#,
         column(&integer, head)
     );
     cases.push(Case {

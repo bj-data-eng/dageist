@@ -31,8 +31,8 @@ use dageist_engine_contract::{BuildError, EngineError, TimeZonePolicy};
 use dageist_polars::catalog::{Argument, Arguments};
 
 use super::build::{
-    builder_for, column, condition_with, element, entry, expression, expressions, flag, function,
-    grouped, integer, method, null_of, number_of, one_of, patterns, required_choices,
+    boolean, builder_for, column, condition_with, element, entry, expression, expressions,
+    function, grouped, integer, method, null_of, number_of, one_of, patterns, required_choices,
     required_values, step, text_list,
 };
 use super::probe::{Plan, measure, outcome};
@@ -259,7 +259,7 @@ fn argument_expression(
         method(
             super::build::entry("Expr.or_"),
             column(scope.argument),
-            vec![("others", expressions(vec![flag(true)]))],
+            vec![("others", expressions(vec![boolean(true)]))],
         )
     } else if matches!(
         (entry, parameter),
@@ -408,7 +408,7 @@ fn companions(
         ("Expr.cast", _) => vec![("dtype", Argument::Dtype(polars_example_dtype(receiver)))],
         // A reinterpretation is given `signed`, which every number takes, a decimal among them,
         // and which `dtype` is given in place of.
-        ("Expr.reinterpret", _) => vec![("signed", Argument::Flag(Some(true)))],
+        ("Expr.reinterpret", _) => vec![("signed", Argument::Boolean(Some(true)))],
         ("Expr.replace" | "Expr.replace_strict", Some("old")) => vec![("new", replacing())],
         ("Expr.replace" | "Expr.replace_strict", Some("new")) => vec![("old", own())],
         // The default and what replaces meet in one dtype, so each is tested with the other of
@@ -424,14 +424,14 @@ fn companions(
         // null, as the rows decide whether it is, so that the tables say what the method makes.
         ("Expr.str.to_date" | "Expr.str.to_datetime" | "Expr.str.to_time", _) => vec![
             ("format", Argument::String("%d".to_owned())),
-            ("strict", Argument::Flag(Some(false))),
+            ("strict", Argument::Boolean(Some(false))),
         ],
         ("Expr.str.strptime", _) => vec![
             ("dtype", Argument::Dtype(DataType::Date)),
             ("format", Argument::String("%d".to_owned())),
-            ("strict", Argument::Flag(Some(false))),
+            ("strict", Argument::Boolean(Some(false))),
         ],
-        ("Expr.str.to_integer", _) => vec![("strict", Argument::Flag(Some(false)))],
+        ("Expr.str.to_integer", _) => vec![("strict", Argument::Boolean(Some(false)))],
         // A time zone every `Datetime` is given, or converted to: one that has no gap or repeat.
         ("Expr.dt.replace_time_zone" | "Expr.dt.convert_time_zone", _) => {
             vec![("time_zone", Argument::TimeZone(Some("UTC".to_owned())))]
@@ -446,12 +446,12 @@ fn companions(
         }
         // An index out of bounds is a null, where Polars refuses it as the data decide: a table of
         // no rows has no index at all, so a call that refuses one is executed on none of them.
-        ("Expr.gather" | "Expr.get", _) => vec![("null_on_oob", Argument::Flag(Some(true)))],
+        ("Expr.gather" | "Expr.get", _) => vec![("null_on_oob", Argument::Boolean(Some(true)))],
         // A sample is drawn with replacement, which a table of no rows does not refuse: without it
         // Polars refuses a sample larger than what it follows, as the rows decide, and the default of
         // one value on no rows. A table of no rows has nothing to follow.
         ("Expr.sample" | "Expr.list.sample", _) => {
-            vec![("with_replacement", Argument::Flag(Some(true)))]
+            vec![("with_replacement", Argument::Boolean(Some(true)))]
         }
         // Every second value: the count that the method takes is an integer literal.
         ("Expr.gather_every", _) => vec![("n", Argument::Integer(2))],
@@ -460,7 +460,7 @@ fn companions(
         // An index out of bounds of a list or an array is a null, as it is of `gather`: the lists
         // of the sample have no third value, and the data decide whether an index is out of bounds.
         ("Expr.list.get" | "Expr.arr.get" | "Expr.list.gather", _) => {
-            vec![("null_on_oob", Argument::Flag(Some(true)))]
+            vec![("null_on_oob", Argument::Boolean(Some(true)))]
         }
         // A window of a `Duration` is of the unit its key counts in: two rows of an integer of 32
         // or 64 bits, and two days of a `Date` or a `Datetime`.
@@ -1242,8 +1242,8 @@ fn wrap(nested: Nested, subject: Expr, scope: Scope) -> Result<Expr, BuildError>
                 ("order_by", expressions(vec![subject])),
             ],
         ),
-        Nested::ConditionPredicate => conditional(subject, flag(true), flag(false)),
-        Nested::ConditionValue => conditional(flag(true), subject.clone(), subject),
+        Nested::ConditionPredicate => conditional(subject, boolean(true), boolean(false)),
+        Nested::ConditionValue => conditional(boolean(true), subject.clone(), subject),
     }
 }
 
@@ -1670,7 +1670,7 @@ fn context_line(
                     Ok(column(scope.boolean))
                 }
                 "polars.col" => Ok(column(scope.receiver)),
-                "polars.lit" if chain == Chain::Ends && needs_boolean(context) => Ok(flag(true)),
+                "polars.lit" if chain == Chain::Ends && needs_boolean(context) => Ok(boolean(true)),
                 "polars.lit" => Ok(integer(1)),
                 "polars.element" => Ok(element()),
                 // A function that makes a `Datetime` is measured on the column, or the values of a
@@ -2027,15 +2027,15 @@ pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
         .filter(|parameter| parameter.converts().is_empty())
         .filter_map(|parameter| {
             let values = match parameter.kind() {
-                Kind::Flag => {
+                Kind::Boolean => {
                     let mut values = vec![
-                        ("true".to_owned(), Argument::Flag(Some(true))),
-                        ("false".to_owned(), Argument::Flag(Some(false))),
+                        ("true".to_owned(), Argument::Boolean(Some(true))),
+                        ("false".to_owned(), Argument::Boolean(Some(false))),
                     ];
                     if parameter.default() == ParameterDefault::Python("None")
                         && !stood_in_for(parameter.name())
                     {
-                        values.push(("unset".to_owned(), Argument::Flag(None)));
+                        values.push(("unset".to_owned(), Argument::Boolean(None)));
                     }
                     values
                 }

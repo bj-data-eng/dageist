@@ -37,7 +37,7 @@ fn pair(
 pub(super) fn polars_corr(arguments: &Arguments) -> Result<Expr, BuildError> {
     lazily(arguments)?;
     let (a, b) = pair(arguments, "a", "b")?;
-    let propagate_nans = arguments.flag("propagate_nans", false)?;
+    let propagate_nans = arguments.boolean("propagate_nans", false)?;
     Ok(
         match arguments.choice("method", CORRELATION_METHOD, "pearson")? {
             "spearman" => spearman_rank_corr(a, b, propagate_nans),
@@ -100,7 +100,7 @@ pub(super) fn polars_arctan2(arguments: &Arguments) -> Result<Expr, BuildError> 
 
 pub(super) fn append(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let other = arguments.required_expression("other")?;
-    Ok(expr.append(other, arguments.flag("upcast", true)?))
+    Ok(expr.append(other, arguments.boolean("upcast", true)?))
 }
 
 pub(super) fn extend_constant(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {

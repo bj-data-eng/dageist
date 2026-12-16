@@ -112,7 +112,7 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
         refusal.refusal().reason()
     );
     assert!(
-        walked(&quantile(share(json!({ "flag": true }))))
+        walked(&quantile(share(json!({ "boolean": true }))))
             .refusal()
             .is_some()
     );
@@ -176,7 +176,7 @@ fn literal(value: Value, word: Option<&str>) -> Value {
 fn fills(value: Value, supertype: Option<bool>, dtype: Dtype) -> bool {
     let mut given = json!({ "value": value });
     if let Some(supertype) = supertype {
-        given["matches_supertype"] = json!({ "flag": supertype });
+        given["matches_supertype"] = json!({ "boolean": supertype });
     }
     let refusal = walked_over(&one("LazyFrame.fill_null", given), &schema([("c", dtype)]))
         .refusal()
@@ -199,7 +199,7 @@ fn the_walk_asks_a_fill_of_the_columns_python_fills() {
         for (value, dtype, column) in [
             (json!({ "integer": 0 }), "Int64", list()),
             (json!({ "float": 0.5 }), "Float64", list()),
-            (json!({ "flag": true }), "Boolean", Dtype::Date),
+            (json!({ "boolean": true }), "Boolean", Dtype::Date),
         ] {
             assert!(
                 !fills(literal(value.clone(), None), supertype, column.clone()),
@@ -386,9 +386,9 @@ fn a_shift_of_a_nested_or_unclassified_column_refuses_a_numeric_fill() {
     // where it has one.
     for (label, source) in &opaque {
         for fill in [
-            literal(json!({ "flag": true }), None),
+            literal(json!({ "boolean": true }), None),
             literal(json!({ "integer": 1 }), Some("Int64")),
-            literal(json!({ "flag": true }), Some("Boolean")),
+            literal(json!({ "boolean": true }), Some("Boolean")),
         ] {
             assert_eq!(
                 rule(source.clone(), fill.clone()),
@@ -440,7 +440,7 @@ fn a_unique_is_refused_a_list_of_no_key_and_nothing_else() {
     for given in [
         json!({}),
         json!({ "keep": { "choice": "last" } }),
-        json!({ "keep": { "choice": "none" }, "maintain_order": { "flag": true } }),
+        json!({ "keep": { "choice": "none" }, "maintain_order": { "boolean": true } }),
     ] {
         assert!(walked(&one("LazyFrame.unique", given)).refusal().is_none());
     }
@@ -457,7 +457,7 @@ fn a_unique_is_refused_a_key_that_is_a_number_or_a_boolean_written_alone() {
     for (value, kind) in [
         (json!({ "integer": 1 }), "int"),
         (json!({ "float": 1.5 }), "float"),
-        (json!({ "flag": true }), "bool"),
+        (json!({ "boolean": true }), "bool"),
     ] {
         let walk = keyed(literal(value.clone(), None));
         let refusal = walk.refusal().expect("a bare key is refused");
@@ -480,7 +480,7 @@ fn a_unique_is_refused_a_key_that_is_a_number_or_a_boolean_written_alone() {
             .is_none()
     );
     assert!(
-        keyed(literal(json!({ "flag": true }), Some("Boolean")))
+        keyed(literal(json!({ "boolean": true }), Some("Boolean")))
             .refusal()
             .is_none()
     );
@@ -593,7 +593,7 @@ fn a_cast_of_one_dtype_is_judged_for_every_column() {
     let cast = |word: &str, strict: Option<bool>| {
         let mut given = json!({ "dtypes": { "dtype": word } });
         if let Some(strict) = strict {
-            given["strict"] = json!({ "flag": strict });
+            given["strict"] = json!({ "boolean": strict });
         }
         walked_over(&one("LazyFrame.cast", given), &table)
     };
@@ -1224,7 +1224,7 @@ fn a_cast_is_judged_as_strict_or_not_as_it_is_given() {
     let cast = |strict: Option<bool>| {
         let mut given = json!({ "dtypes": pairs_of(&[("s", "Int64")]) });
         if let Some(strict) = strict {
-            given["strict"] = json!({ "flag": strict });
+            given["strict"] = json!({ "boolean": strict });
         }
         walked_over(&one("LazyFrame.cast", given), &table)
     };

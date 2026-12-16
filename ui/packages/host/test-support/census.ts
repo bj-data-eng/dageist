@@ -147,7 +147,7 @@ function readKind(value: unknown, path: string): CensusKind {
         'expression',
         'column',
         'field',
-        'flag',
+        'boolean',
         'choice',
         'dtype',
         'duration',

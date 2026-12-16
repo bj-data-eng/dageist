@@ -37,13 +37,13 @@ fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_bare_value()
         Some(Scalar::Float)
     );
     assert_eq!(
-        bare_scalar(&literal(Value::Flag(Some(true)), None)),
-        Some(Scalar::Flag)
+        bare_scalar(&literal(Value::Boolean(Some(true)), None)),
+        Some(Scalar::Boolean)
     );
     for typed in [
         literal(Value::Integer(1), Some(Dtype::Int64)),
         literal(Value::Float(1.5), Some(Dtype::Float64)),
-        literal(Value::Flag(Some(true)), Some(Dtype::Boolean)),
+        literal(Value::Boolean(Some(true)), Some(Dtype::Boolean)),
     ] {
         assert_eq!(bare_scalar(&typed), None);
     }
@@ -113,7 +113,7 @@ fn a_bare_value_fills_the_columns_of_its_python_type_and_the_dtype_null() {
     );
     for supertype in [true, false] {
         assert_eq!(
-            sorted(filled_classes(Scalar::Flag, supertype)),
+            sorted(filled_classes(Scalar::Boolean, supertype)),
             with(vec![R::Boolean])
         );
     }
@@ -193,7 +193,7 @@ fn a_bare_numeric_or_boolean_literal_is_refused_as_a_key_of_a_unique_and_one_wit
     for (value, kind) in [
         (Value::Integer(1), "int"),
         (Value::Float(1.5), "float"),
-        (Value::Flag(Some(true)), "bool"),
+        (Value::Boolean(Some(true)), "bool"),
     ] {
         assert_eq!(
             keyed(literal(value, None)),

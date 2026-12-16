@@ -269,7 +269,7 @@ fn the_forms_of_parameter_are_those_of_the_committed_catalogue() {
     assert_eq!(listed(&held, "parameterKinds").len(), 13);
     assert_eq!(
         listed(&held, "optionKinds"),
-        BTreeSet::from(["flag".to_owned(), "choice".to_owned()])
+        BTreeSet::from(["boolean".to_owned(), "choice".to_owned()])
     );
 }
 
@@ -393,7 +393,7 @@ fn a_literal_is_a_number_string_boolean_or_list_and_the_host_parses_each_of_them
             ("integer", true),
             ("float", true),
             ("text", true),
-            ("flag", true),
+            ("boolean", true),
             ("list", true)
         ]
     );
@@ -424,7 +424,7 @@ fn a_typed_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_as_
 fn a_typed_string_parses_as_a_boolean_where_python_writes_one_and_a_list_where_python_writes_one() {
     for slot in ["expression", "any", "anyorlist"] {
         assert!(
-            typed_readings_of_in("True", slot).contains(&"flag".to_owned()),
+            typed_readings_of_in("True", slot).contains(&"boolean".to_owned()),
             "{slot}"
         );
     }
@@ -434,7 +434,7 @@ fn a_typed_string_parses_as_a_boolean_where_python_writes_one_and_a_list_where_p
     assert!(!typed_readings_of_in("[1, 2]", "any").contains(&"list".to_owned()));
     for slot in ["integer", "float", "string", "date"] {
         let read = typed_readings_of_in("True", slot);
-        assert!(!read.contains(&"flag".to_owned()), "{slot}: {read:?}");
+        assert!(!read.contains(&"boolean".to_owned()), "{slot}: {read:?}");
     }
 }
 
@@ -534,7 +534,7 @@ fn every_reading_the_host_wrote_of_a_typed_string_is_among_the_census_readings()
         "typed-expression.json",
         "typed-date.json",
         "typed-start-and-argument.json",
-        "typed-flag.json",
+        "typed-boolean.json",
         "typed-list.json",
     ] {
         for reading in committed(file)["readings"].as_array().expect("readings") {
@@ -750,7 +750,7 @@ fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
         "typed-integer.json",
         "typed-expression.json",
         "typed-date.json",
-        "typed-flag.json",
+        "typed-boolean.json",
         "typed-list.json",
     ]
     .iter()

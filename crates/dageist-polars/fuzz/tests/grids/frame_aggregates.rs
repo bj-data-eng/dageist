@@ -481,7 +481,7 @@ fn kind_of_share(written: &Written) -> String {
         Written::Integer(number) => format!("a whole number {}", side(*number as f64)),
         Written::Float(number) => format!("a fraction {}", side(*number)),
         Written::Text(_) => "a text".to_owned(),
-        Written::Flag(_) => "a flag".to_owned(),
+        Written::Boolean(_) => "a flag".to_owned(),
         Written::Null => "a null".to_owned(),
     }
 }

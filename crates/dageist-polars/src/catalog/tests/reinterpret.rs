@@ -7,11 +7,11 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, NamedFrom, Series, col};
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{flag, method, run};
+use super::build::{boolean, method, run};
 
 /// What a call is given: `signed`, as a document gives a Boolean.
 fn signed(set: bool) -> Arguments {
-    Arguments::new().with("signed", flag(set))
+    Arguments::new().with("signed", boolean(set))
 }
 
 /// What a call is given: a `dtype`.
@@ -241,12 +241,12 @@ fn a_call_gives_signed_or_a_dtype_and_not_both_and_not_neither() {
     };
     let neither = Arguments::new();
     let both = signed(true).with("dtype", Argument::Dtype(DataType::UInt64));
-    let none_alone = Arguments::new().with("signed", Argument::Flag(None));
+    let none_alone = Arguments::new().with("signed", Argument::Boolean(None));
     for arguments in [&neither, &both, &none_alone] {
         assert!(refused(arguments).contains(WORDS), "{}", refused(arguments));
     }
     let none_and_a_dtype = Arguments::new()
-        .with("signed", Argument::Flag(None))
+        .with("signed", Argument::Boolean(None))
         .with("dtype", Argument::Dtype(DataType::UInt64));
     let result = reinterpreted(
         Series::new("a".into(), [Some(-1_i64), None]),
@@ -265,6 +265,6 @@ fn a_call_gives_signed_or_a_dtype_and_not_both_and_not_neither() {
 fn an_argument_of_the_wrong_kind_is_refused() {
     let word = Arguments::new().with("signed", Argument::Choice("yes".to_owned()));
     assert!(method("Expr.reinterpret", col("a"), &word).is_err());
-    let flag_for_a_dtype = Arguments::new().with("dtype", flag(true));
-    assert!(method("Expr.reinterpret", col("a"), &flag_for_a_dtype).is_err());
+    let boolean_for_a_dtype = Arguments::new().with("dtype", boolean(true));
+    assert!(method("Expr.reinterpret", col("a"), &boolean_for_a_dtype).is_err());
 }

@@ -279,7 +279,7 @@ mod tests {
     }
 
     fn null() -> Call {
-        call("polars.lit", vec![("value", Value::Flag(None))])
+        call("polars.lit", vec![("value", Value::Boolean(None))])
     }
 
     fn given(id: &str, operand: Expression) -> Call {

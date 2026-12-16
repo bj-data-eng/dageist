@@ -510,7 +510,7 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
         (
             "a flag typed in",
-            typed(Value::Flag(Some(true))),
+            typed(Value::Boolean(Some(true))),
             After::Value {
                 dtype: Representative::Boolean,
                 shape: Shape::One,

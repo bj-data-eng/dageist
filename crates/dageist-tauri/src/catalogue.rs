@@ -74,7 +74,7 @@ enum KindView {
         #[serde(rename = "type")]
         value_type: ValueTypeView,
     },
-    Flag,
+    Boolean,
     Choice {
         words: Vec<ChoiceView>,
     },
@@ -83,8 +83,8 @@ enum KindView {
     /// A regular expression. Where the entry has a Boolean parameter that makes the pattern a
     /// literal string, as `literal` does, that parameter's name.
     Pattern {
-        #[serde(rename = "plainTextFlag")]
-        plain_text_flag: Option<&'static str>,
+        #[serde(rename = "literalParameter")]
+        literal_parameter: Option<&'static str>,
     },
     /// A time zone, as Polars reads one. A parameter that may also be given `None`, as
     /// `replace_time_zone`'s is, says so.
@@ -113,7 +113,7 @@ pub(crate) enum DefaultView {
     /// Python's `None`: unset, which leaves the choice to Polars.
     #[serde(rename = "none")]
     Unset,
-    Flag {
+    Boolean {
         value: bool,
     },
     Integer {
@@ -140,7 +140,7 @@ pub(crate) enum SettingView {
     /// Still to be given. The view's own word for it is `unset`.
     #[serde(rename = "unset")]
     ToGive,
-    Flag {
+    Boolean {
         value: bool,
     },
     Integer {
@@ -193,7 +193,7 @@ pub(crate) struct PairView {
 pub(crate) fn setting_view(setting: &Setting) -> SettingView {
     match setting {
         Setting::ToGive => SettingView::ToGive,
-        Setting::Flag(value) => SettingView::Flag { value: *value },
+        Setting::Boolean(value) => SettingView::Boolean { value: *value },
         Setting::Integer(value) => SettingView::Integer {
             value: *value,
             shown: Literal::Integer(*value).shown(),
@@ -389,7 +389,7 @@ fn default_view(default: ParameterDefault) -> DefaultView {
     match default.value() {
         DefaultValue::Required => DefaultView::Required,
         DefaultValue::Unset => DefaultView::Unset,
-        DefaultValue::Flag(value) => DefaultView::Flag { value },
+        DefaultValue::Boolean(value) => DefaultView::Boolean { value },
         DefaultValue::Integer(value) => DefaultView::Integer { value },
         DefaultValue::Float(value) => DefaultView::Float { value },
         DefaultValue::Text(value) => DefaultView::Text { value },
@@ -434,7 +434,7 @@ fn kind_of(
         Kind::Value(value_type) => KindView::Value {
             value_type: value_type_view(value_type),
         },
-        Kind::Flag => KindView::Flag,
+        Kind::Boolean => KindView::Boolean,
         Kind::Choice(choices) => KindView::Choice {
             words: choices
                 .iter()
@@ -458,7 +458,7 @@ fn kind_of(
         Kind::Dtype => KindView::Dtype,
         Kind::Duration => KindView::Duration,
         Kind::Pattern => KindView::Pattern {
-            plain_text_flag: parameter.plain_text_flag(),
+            literal_parameter: parameter.literal_parameter(),
         },
         Kind::TimeZone => KindView::TimeZone {
             none: if parameter.takes_no_time_zone() {
@@ -745,10 +745,10 @@ mod tests {
                 "name": "descending",
                 "shown": "descending",
                 "hint": "sort in descending order",
-                "kind": { "kind": "flag" },
+                "kind": { "kind": "boolean" },
                 "shape": { "shape": "perItem", "of": "by" },
-                "default": { "kind": "flag", "value": false },
-                "defaultSetting": { "kind": "flag", "value": false },
+                "default": { "kind": "boolean", "value": false },
+                "defaultSetting": { "kind": "boolean", "value": false },
                 "position": null,
                 "offered": true
             })
@@ -836,7 +836,7 @@ mod tests {
             (
                 "LazyFrame.join",
                 "allow_parallel",
-                json!({ "kind": "flag", "value": true }),
+                json!({ "kind": "boolean", "value": true }),
             ),
             ("LazyFrame.filter", "predicates", json!({ "kind": "empty" })),
             (
@@ -1033,7 +1033,7 @@ mod tests {
         );
         assert_eq!(
             setting("LazyFrame.sort", "descending", "defaultSetting"),
-            json!({ "kind": "flag", "value": false })
+            json!({ "kind": "boolean", "value": false })
         );
         assert_eq!(
             setting("Expr.shift", "n", "defaultSetting"),

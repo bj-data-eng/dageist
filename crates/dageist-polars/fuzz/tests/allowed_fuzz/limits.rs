@@ -972,7 +972,7 @@ fn any_call(expression: &Expression, found: &dyn Fn(&Call) -> bool) -> bool {
 
 fn is_a_single_value(call: &Call) -> bool {
     is_one_value(call)
-        || (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Flag(None))))
+        || (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Boolean(None))))
 }
 
 /// Whether `call` gives numbers whatever the values it follows hold: a count, or the indices or the
@@ -1176,7 +1176,7 @@ fn gives_a_null_of_integers(
 fn is_the_bare_null_literal(expression: &Expression) -> bool {
     expression.links().is_empty()
         && matches!(expression.start(), Start::Call(start)
-            if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Flag(None))))
+            if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
 }
 
 /// Whether `call` is `and`, `or` or `xor`.
@@ -1964,7 +1964,7 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
     let is_null = |expression: &Expression| {
         expression.links().is_empty()
             && matches!(expression.start(), Start::Call(start)
-                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Flag(None))))
+                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
     };
     // An integer below zero bounds an interval of what is unsigned, as a count is, in a way that
     // Polars decides at once, and so folds the interval, which the document does not decide.
@@ -1984,7 +1984,7 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
     };
     let compares = |expression: &Expression| {
         let null_start = matches!(expression.start(), Start::Call(start)
-            if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Flag(None))));
+            if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))));
         let number_start =
             matches!(expression.start(), Start::Call(start) if is_decided_for_some_column(start));
         expression.links().iter().enumerate().any(|(at, link)| {
@@ -2167,7 +2167,7 @@ fn filled_with(link: &Call) -> Cell {
         None => Cell::Null,
         Some(Value::Expression(fill)) if fill.links().is_empty() => match fill.start() {
             Start::Call(start) if is(start, "polars.lit") => match start.argument("value") {
-                Some(Value::Flag(None)) => Cell::Null,
+                Some(Value::Boolean(None)) => Cell::Null,
                 Some(_) => Cell::Value,
                 None => Cell::Unknown,
             },
@@ -2245,7 +2245,10 @@ fn rows_after(
             .collect()
     };
     for link in &expression.links()[..upto.min(expression.links().len())] {
-        let skipping = matches!(link.argument("ignore_nulls"), Some(Value::Flag(Some(true))));
+        let skipping = matches!(
+            link.argument("ignore_nulls"),
+            Some(Value::Boolean(Some(true)))
+        );
         rows = match link.entry_id() {
             "Expr.shift" => shifted(&rows, link)?,
             "Expr.first" => vec![picked(&rows, skipping, false)],
@@ -2365,7 +2368,7 @@ fn starts_from_a_value_literal(expression: &Expression) -> bool {
     if is(start, "polars.lit")
         && matches!(
             start.argument("value"),
-            Some(Value::Integer(_) | Value::Float(_) | Value::String(_) | Value::Flag(Some(_)))
+            Some(Value::Integer(_) | Value::Float(_) | Value::String(_) | Value::Boolean(Some(_)))
         ))
 }
 
@@ -2374,7 +2377,7 @@ fn starts_from_a_value_literal(expression: &Expression) -> bool {
 /// the rows are nulls, which are the sample's only where a column of `Null` is the first call.
 fn starts_from_a_null_literal(expression: &Expression) -> bool {
     matches!(expression.start(), Start::Call(start)
-        if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Flag(None))))
+        if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
         && expression
             .links()
             .first()
@@ -2553,7 +2556,7 @@ fn gives_only_nulls(frames: &Frames, expression: &Expression, upto: usize) -> bo
     // A condition that no row takes gives a null that is no value of the rows: what is in its
     // branches is not met, which is a part that Polars skips and a probe settles.
     if any_call(expression, &|call| {
-        (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Flag(None))))
+        (is(call, "polars.lit") && matches!(call.argument("value"), Some(Value::Boolean(None))))
             || entry_of(call).applies() == dageist_catalog::Applies::Condition
     }) {
         return false;
@@ -2684,7 +2687,7 @@ fn case_without_explodes(case: &Case) -> Option<Case> {
 fn a_null_literal() -> Option<Expression> {
     let literal = checked_call(
         dageist_catalog::entry("polars.lit")?,
-        vec![("value", Value::Flag(None))],
+        vec![("value", Value::Boolean(None))],
     )
     .ok()?;
     checked_expression(Start::Call(literal), Vec::new()).ok()
@@ -2817,9 +2820,9 @@ fn is_a_strict_cast(call: &Call) -> bool {
         || (is(call, "Expr.cast")
             && !matches!(
                 call.argument("wrap_numerical"),
-                Some(Value::Flag(Some(true)))
+                Some(Value::Boolean(Some(true)))
             )
-            && !matches!(call.argument("strict"), Some(Value::Flag(Some(false)))))
+            && !matches!(call.argument("strict"), Some(Value::Boolean(Some(false)))))
 }
 
 /// The `str` methods that take a count of characters, and the parameters that hold it: Polars casts
@@ -2915,7 +2918,7 @@ fn case_without_strict_casts(case: &Case, differences: bool) -> Option<Case> {
             .iter()
             .filter(|given| given.parameter() != if strict { "strict" } else { "return_dtype" })
             .map(|given| (given.parameter(), given.value().clone()))
-            .chain(strict.then_some(("strict", Value::Flag(Some(false)))))
+            .chain(strict.then_some(("strict", Value::Boolean(Some(false)))))
             .collect();
         checked_call(dageist_catalog::entry(call.entry_id())?, given).ok()
     })
@@ -3912,8 +3915,8 @@ fn cast_of_a_literal(
         Value::Integer(number) => Series::new(name, [*number]),
         Value::Float(number) => Series::new(name, [*number]),
         Value::String(text) => Series::new(name, [text.as_str()]),
-        Value::Flag(Some(flag)) => Series::new(name, [*flag]),
-        Value::Flag(None) => Series::new_null(name, 1),
+        Value::Boolean(Some(boolean)) => Series::new(name, [*boolean]),
+        Value::Boolean(None) => Series::new_null(name, 1),
         _ => return None,
     };
     Some(try_to_polars_dtype(dtype.as_dtype()).and_then(|native| series.strict_cast(&native)))
@@ -4086,7 +4089,7 @@ fn is_a_fold_at(expression: &Expression, at: usize) -> bool {
         || (at == 0
             && carries_nulls(link.entry_id())
             && matches!(expression.start(), Start::Call(start)
-                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Flag(None)))))
+                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None)))))
 }
 
 /// The call with every method that Polars folds into a null left out, in the call and in the
@@ -4610,7 +4613,7 @@ fn applies(
                         is_a_refusal_of_the_components_of_a_date,
                     ) && refused_for_a_part_with(
                         case,
-                        Value::Flag(Some(false)),
+                        Value::Boolean(Some(false)),
                         is_a_refusal_of_the_components_of_a_date,
                     ) == Some(true)
                 } else if is_a_failed_conversion_of_text(&refused.reason)
@@ -4766,7 +4769,7 @@ fn applies(
                     at == 0
                         && matches!(chain.start(), Start::Call(start)
                         if is(start, "polars.lit")
-                            && matches!(start.argument("value"), Some(Value::Flag(None))))
+                            && matches!(start.argument("value"), Some(Value::Boolean(None))))
                 });
             let matching = if by_values {
                 Matching::Call
@@ -5312,7 +5315,7 @@ fn is_a_sample_that_may_not_replace(call: &Call) -> bool {
     matches!(call.entry_id(), "Expr.sample" | "Expr.list.sample")
         && !matches!(
             call.argument("with_replacement"),
-            Some(Value::Flag(Some(true)))
+            Some(Value::Boolean(Some(true)))
         )
 }
 
@@ -5330,7 +5333,7 @@ fn case_with_samples_that_replace(case: &Case) -> Option<Case> {
             .filter(|given| given.parameter() != "with_replacement")
             .map(|given| (given.parameter(), given.value().clone()))
             .collect();
-        given.push(("with_replacement", Value::Flag(Some(true))));
+        given.push(("with_replacement", Value::Boolean(Some(true))));
         checked_call(entry_of(call), given).ok()
     })?;
     (!super::target::sample_is_past_what_is_asked(&control)).then_some(control)
@@ -5370,7 +5373,7 @@ fn is_a_null_literal(expression: &Expression) -> bool {
     expression.links().is_empty()
         && matches!(expression.start(), Start::Call(start)
             if start.entry_id() == "polars.lit"
-                && matches!(start.argument("value"), Some(Value::Flag(None)))
+                && matches!(start.argument("value"), Some(Value::Boolean(None)))
                 && start.argument("dtype").is_none())
 }
 
@@ -5444,7 +5447,7 @@ fn case_with_true_predicates(case: &Case) -> Option<Case> {
             Start::Call(
                 checked_call(
                     dageist_catalog::entry("polars.lit")?,
-                    vec![("value", Value::Flag(Some(true)))],
+                    vec![("value", Value::Boolean(Some(true)))],
                 )
                 .ok()?,
             ),
@@ -5608,7 +5611,10 @@ fn is_a_gather_that_may_refuse(call: &Call) -> bool {
     matches!(
         call.entry_id(),
         "Expr.gather" | "Expr.get" | "Expr.list.get" | "Expr.arr.get"
-    ) && !matches!(call.argument("null_on_oob"), Some(Value::Flag(Some(true))))
+    ) && !matches!(
+        call.argument("null_on_oob"),
+        Some(Value::Boolean(Some(true)))
+    )
 }
 
 /// The case with each gather, and each `get`, told to give a null for an index out of bounds, as
@@ -5624,7 +5630,7 @@ fn case_with_gathers_that_give_nulls(case: &Case) -> Option<Case> {
             .filter(|given| given.parameter() != "null_on_oob")
             .map(|given| (given.parameter(), given.value().clone()))
             .collect();
-        given.push(("null_on_oob", Value::Flag(Some(true))));
+        given.push(("null_on_oob", Value::Boolean(Some(true))));
         checked_call(entry_of(call), given).ok()
     })
 }
@@ -5720,7 +5726,7 @@ fn case_with_typed_null_elements(case: &Case) -> Option<Case> {
         let null = checked_call(
             dageist_catalog::entry("polars.lit")?,
             vec![
-                ("value", Value::Flag(None)),
+                ("value", Value::Boolean(None)),
                 ("dtype", Value::Dtype(dtype.clone())),
             ],
         )
@@ -5896,7 +5902,7 @@ fn is_null_in_every_group(case: &Case, place: &Place) -> bool {
                     column
                         .bool()
                         .ok()
-                        .map(|flags| flags.iter().all(|flag| flag == Some(false)))
+                        .map(|booleans| booleans.iter().all(|boolean| boolean == Some(false)))
                 })
                 .unwrap_or(false)
     })
@@ -6169,7 +6175,7 @@ mod tests {
     }
 
     fn null() -> Call {
-        call("polars.lit", vec![("value", Value::Flag(None))])
+        call("polars.lit", vec![("value", Value::Boolean(None))])
     }
 
     fn chain(start: Call, links: &[&str]) -> Expression {
@@ -6516,7 +6522,7 @@ mod tests {
         }
         // The first value of a date is no null, so a having is not given a date as a null.
         let dates = Case::decode(
-            br#"{"a":"Date","b":"Date","revision":1}
+            br#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{}},"then":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"then":[{"entry":"Expr.first","arguments":{}}]}}]}}},{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
@@ -6536,8 +6542,8 @@ mod tests {
         // A key that drops the nulls it reads, where the order of the groups is kept, is refused
         // by Polars for lengths that differ, which the same key alone in a select is not.
         let case = Case::decode(
-            br#"{"a":"Date","b":"Date","revision":1}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.drop_nulls","arguments":{}}]}}]},"maintain_order":{"flag":true}}},"then":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Date","b":"Date","revision":2}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.drop_nulls","arguments":{}}]}}]},"maintain_order":{"boolean":true}}},"then":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         assert_eq!(excused_by(&case), Vec::<Limit>::new());
@@ -6820,7 +6826,7 @@ mod tests {
         let null_text = call(
             "polars.lit",
             vec![
-                ("value", Value::Flag(None)),
+                ("value", Value::Boolean(None)),
                 ("dtype", Value::Dtype(text_dtype)),
             ],
         );
@@ -8043,8 +8049,8 @@ mod tests {
     }
     /// A join key that is a null literal of `Null` with a running count: Polars allows the key because it is
     /// wholly one value, and a column of `Null` as the key is not elementwise.
-    const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":1}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"flag":null},"dtype":{"dtype":"Null"}}},"then":[{"entry":"Expr.cum_count","arguments":{"reverse":{"flag":true}}}]}}]},"nulls_equal":{"flag":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
+    const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":2}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Null"}}},"then":[{"entry":"Expr.cum_count","arguments":{"reverse":{"boolean":true}}}]}}]},"nulls_equal":{"boolean":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
 
     #[test]
     fn a_case_that_two_limits_explain_is_excused_by_both() {
@@ -8059,7 +8065,7 @@ mod tests {
     }
 
     /// The window that explodes, alone: its groups are fewer than the rows.
-    const AN_EXPLODE_ALONE: &str = r#"{"a":"Date","b":"Date","revision":1}
+    const AN_EXPLODE_ALONE: &str = r#"{"a":"Date","b":"Date","revision":2}
 {"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"then":[{"entry":"Expr.first","arguments":{}},{"entry":"Expr.over","arguments":{"partition_by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}]},"mapping_strategy":{"choice":"explode"}}}]}}]}}}}]}"#;
 
     #[test]
@@ -8667,7 +8673,7 @@ mod tests {
                 "Expr.str.to_integer",
                 vec![
                     ("base", Value::Expression(base)),
-                    ("strict", Value::Flag(Some(strict))),
+                    ("strict", Value::Boolean(Some(strict))),
                 ],
             )
         };
@@ -9270,12 +9276,15 @@ mod tests {
         .expect("a dtype");
         call(
             "polars.lit",
-            vec![("value", Value::Flag(None)), ("dtype", Value::Dtype(dtype))],
+            vec![
+                ("value", Value::Boolean(None)),
+                ("dtype", Value::Dtype(dtype)),
+            ],
         )
     }
 
     fn truth() -> Call {
-        call("polars.lit", vec![("value", Value::Flag(Some(true)))])
+        call("polars.lit", vec![("value", Value::Boolean(Some(true)))])
     }
 
     fn or_of(operand: Expression) -> Call {
@@ -10783,7 +10792,7 @@ mod tests {
                 call("Expr.shift", Vec::new()),
                 call(
                     "Expr.first",
-                    vec![("ignore_nulls", Value::Flag(Some(true)))],
+                    vec![("ignore_nulls", Value::Boolean(Some(true)))],
                 ),
             ],
         ));
@@ -10825,7 +10834,7 @@ mod tests {
         let skipping = || {
             call(
                 "Expr.first",
-                vec![("ignore_nulls", Value::Flag(Some(true)))],
+                vec![("ignore_nulls", Value::Boolean(Some(true)))],
             )
         };
         let excused = |links: Vec<Call>| {
@@ -11656,7 +11665,7 @@ mod tests {
             cast_to(Representative::UInt8, Vec::new()),
             cast_to(
                 Representative::UInt8,
-                vec![("strict", Value::Flag(Some(true)))],
+                vec![("strict", Value::Boolean(Some(true)))],
             ),
         ] {
             let case = select(vec![chain_of(column("a"), vec![cast])]);
@@ -11690,14 +11699,14 @@ mod tests {
                 column("a"),
                 vec![cast_to(
                     Representative::UInt8,
-                    vec![("strict", Value::Flag(Some(false)))],
+                    vec![("strict", Value::Boolean(Some(false)))],
                 )],
             )]),
             select(vec![chain_of(
                 column("a"),
                 vec![cast_to(
                     Representative::UInt8,
-                    vec![("wrap_numerical", Value::Flag(Some(true)))],
+                    vec![("wrap_numerical", Value::Boolean(Some(true)))],
                 )],
             )]),
             // A case with no cast at all.
@@ -12788,7 +12797,7 @@ mod tests {
             vec![(
                 "day",
                 Value::Expression(chain(
-                    call("polars.lit", vec![("value", Value::Flag(Some(false)))]),
+                    call("polars.lit", vec![("value", Value::Boolean(Some(false)))]),
                     &[],
                 )),
             )],
@@ -13694,8 +13703,8 @@ mod tests {
             .map(|entry| format!(r#"{{"entry":"{entry}","arguments":{{}}}}"#))
             .collect();
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":1}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"flag":null}}}}}},"then":[{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":2}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"boolean":null}}}}}},"then":[{}]}}}}]}}}}}}}}]}}"#,
             then.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -13782,7 +13791,7 @@ mod tests {
                 "Expr.gather",
                 vec![
                     ("indices", Value::Expression(chain(column("b"), &[]))),
-                    ("null_on_oob", Value::Flag(Some(true))),
+                    ("null_on_oob", Value::Boolean(Some(true))),
                 ],
             )],
         )]);
@@ -13807,7 +13816,7 @@ mod tests {
                     entry,
                     vec![
                         ("index", Value::Expression(chain(column("b"), &[]))),
-                        ("null_on_oob", Value::Flag(Some(true))),
+                        ("null_on_oob", Value::Boolean(Some(true))),
                     ],
                 )],
             )]);
@@ -13955,7 +13964,7 @@ mod tests {
             "Expr.sample",
             vec![
                 ("n", a_count(4)),
-                ("with_replacement", Value::Flag(Some(true))),
+                ("with_replacement", Value::Boolean(Some(true))),
             ],
         );
         assert_eq!(
@@ -13993,7 +14002,7 @@ mod tests {
             control
                 .document
                 .write()
-                .contains("\"with_replacement\":{\"flag\":true}")
+                .contains("\"with_replacement\":{\"boolean\":true}")
         );
         assert_eq!(
             changed(case_with_samples_that_replace(&control), &control),

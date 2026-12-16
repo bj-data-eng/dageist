@@ -52,7 +52,7 @@ fn the_count() -> Value {
 /// The predicate `lit(True).over(partition_by=key)`.
 fn over(key: Value) -> Value {
     chain(
-        call("polars.lit", json!({ "value": { "flag": true } })),
+        call("polars.lit", json!({ "value": { "boolean": true } })),
         vec![call(
             "Expr.over",
             json!({ "partition_by": { "many": [key] } }),

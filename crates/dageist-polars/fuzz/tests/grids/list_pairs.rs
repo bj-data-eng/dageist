@@ -291,7 +291,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert(spec.which.parameter().to_owned(), first);
     }
     if let Some(set) = spec.null_on_oob {
-        arguments.insert("null_on_oob".to_owned(), doc::flag(set));
+        arguments.insert("null_on_oob".to_owned(), doc::boolean(set));
     }
     Ok(then(
         start,

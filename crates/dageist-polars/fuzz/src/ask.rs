@@ -682,7 +682,7 @@ impl<'a> Asking<'a> {
             Value::Integer(number) => Argument::Integer(*number),
             Value::Float(number) => Argument::Float(*number),
             Value::String(text) => Argument::String(text.clone()),
-            Value::Flag(flag) => Argument::Flag(*flag),
+            Value::Boolean(boolean) => Argument::Boolean(*boolean),
             Value::Choice(word) => Argument::Choice(word.clone()),
             Value::Dtype(dtype) => Argument::Dtype(
                 self.built(
@@ -1004,7 +1004,7 @@ fn typed_text(expression: &Expression) -> Option<&String> {
 
 /// The patterns `call` was given that are regular expressions, each by its parameter's name and as
 /// written: a value of `Kind::Pattern`, and the separator of a split, which is an expression, where
-/// it is a string literal alone, unless the Boolean parameter that `plain_text_flag` names makes it
+/// it is a string literal alone, unless the Boolean parameter that `literal_parameter` names makes it
 /// a literal string.
 fn patterns_of(call: &Call) -> Vec<(&'static str, &str)> {
     let entry = entry_of(call);
@@ -1017,18 +1017,21 @@ fn patterns_of(call: &Call) -> Vec<(&'static str, &str)> {
                 (Value::Expression(expression), Kind::Expression(_)) => typed_text(expression)?,
                 _ => return None,
             };
-            let plain = parameter
-                .plain_text_flag()
-                .is_some_and(|flag| match call.argument(flag) {
-                    Some(Value::Flag(Some(set))) => *set,
-                    _ => entry
-                        .parameters()
-                        .iter()
-                        .find(|other| other.name() == flag)
-                        .is_some_and(|other| other.default().value() == DefaultValue::Flag(true)),
-                });
+            let plain =
+                parameter
+                    .literal_parameter()
+                    .is_some_and(|boolean| match call.argument(boolean) {
+                        Some(Value::Boolean(Some(set))) => *set,
+                        _ => entry
+                            .parameters()
+                            .iter()
+                            .find(|other| other.name() == boolean)
+                            .is_some_and(|other| {
+                                other.default().value() == DefaultValue::Boolean(true)
+                            }),
+                    });
             let may_be_one =
-                parameter.kind() == Kind::Pattern || parameter.plain_text_flag().is_some();
+                parameter.kind() == Kind::Pattern || parameter.literal_parameter().is_some();
             (may_be_one && !plain).then_some((parameter.name(), text.as_str()))
         })
         .collect()

@@ -254,9 +254,9 @@ fn a_typed_value_is_written_as_python_writes_it() {
     assert_eq!(summarised(json!({ "integer": -3 })), "-3");
     assert_eq!(summarised(json!({ "float": 1.0 })), "1.0");
     assert_eq!(summarised(json!({ "float": 1e20 })), "1e+20");
-    assert_eq!(summarised(json!({ "flag": true })), "True");
-    assert_eq!(summarised(json!({ "flag": false })), "False");
-    assert_eq!(summarised(json!({ "flag": null })), "None");
+    assert_eq!(summarised(json!({ "boolean": true })), "True");
+    assert_eq!(summarised(json!({ "boolean": false })), "False");
+    assert_eq!(summarised(json!({ "boolean": null })), "None");
 }
 
 #[test]
@@ -358,7 +358,7 @@ fn any_other_step_is_said_by_the_first_thing_it_is_given_that_is_not_a_boolean()
     assert_eq!(
         said(
             "LazyFrame.drop",
-            json!({ "strict": { "flag": false }, "columns": columns(&["a"]) })
+            json!({ "strict": { "boolean": false }, "columns": columns(&["a"]) })
         ),
         "a"
     );

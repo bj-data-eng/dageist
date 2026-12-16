@@ -25,7 +25,7 @@
             ]
           },
           "maintain_order": {
-            "flag": true
+            "boolean": true
           },
           "aggregate_function": {
             "expression": {

@@ -276,7 +276,7 @@ fn drop_fields(dropped: &[&str], strict: Option<bool>) -> Value {
     );
     let mut arguments = json!({ "names": named });
     if let Some(strict) = strict {
-        arguments["strict"] = json!({ "flag": strict });
+        arguments["strict"] = json!({ "boolean": strict });
     }
     call("Expr.struct.drop", arguments)
 }
@@ -941,7 +941,7 @@ fn the_value_counts_names_its_count_as_it_is_told() {
     let proportion = ask(
         "n",
         vec![
-            value_counts(json!({ "normalize": { "flag": true } })),
+            value_counts(json!({ "normalize": { "boolean": true } })),
             the_field("proportion"),
         ],
     );
@@ -949,7 +949,9 @@ fn the_value_counts_names_its_count_as_it_is_told() {
     let both = ask(
         "n",
         vec![
-            value_counts(json!({ "normalize": { "flag": true }, "name": { "string": "share" } })),
+            value_counts(
+                json!({ "normalize": { "boolean": true }, "name": { "string": "share" } }),
+            ),
             the_field("share"),
         ],
     );
@@ -1042,7 +1044,7 @@ fn an_unnest_of_one_field_is_named_by_the_field_as_a_struct_input() {
                 vec![unnest()],
             ),
             chain(
-                call("polars.lit", json!({ "value": { "flag": true } })),
+                call("polars.lit", json!({ "value": { "boolean": true } })),
                 vec![],
             ),
         ],
@@ -1088,7 +1090,7 @@ fn a_field_of_an_untyped_number_adapts_to_what_it_meets_so_the_walk_says_no_dtyp
     // it is.
     let null = call(
         "polars.lit",
-        json!({ "value": { "flag": null }, "dtype": { "dtype": "UInt32" } }),
+        json!({ "value": { "boolean": null }, "dtype": { "dtype": "UInt32" } }),
     );
     let read = chain(
         call(
@@ -1854,7 +1856,7 @@ fn the_counts_of_an_open_number_are_as_open_as_the_number_in_a_struct_as_a_key()
                 vec![
                     call(
                         "Expr.value_counts",
-                        json!({ "normalize": { "flag": true } }),
+                        json!({ "normalize": { "boolean": true } }),
                     ),
                     largest(),
                 ],
@@ -2041,12 +2043,12 @@ fn an_unnest_inside_a_condition_of_a_join_key_is_named_by_its_field_and_the_repe
 /// A condition whose two values are what `value` makes, where it is the first call of an
 /// expression.
 fn condition_of(value: impl Fn() -> Value) -> Value {
-    let flag = chain(
-        call("polars.lit", json!({ "value": { "flag": true } })),
+    let boolean = chain(
+        call("polars.lit", json!({ "value": { "boolean": true } })),
         vec![],
     );
     chain(
-        call("polars.when", json!({ "predicates": many(vec![flag]) })),
+        call("polars.when", json!({ "predicates": many(vec![boolean]) })),
         vec![
             call("When.then", json!({ "statement": value() })),
             call("Then.otherwise", json!({ "statement": value() })),

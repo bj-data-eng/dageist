@@ -9,7 +9,7 @@ use polars::prelude::{DataFrame, DataType, Engine, Expr, IntoLazy, NamedFrom, Se
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{flag, integers, method, none, run};
+use super::build::{boolean, integers, method, none, run};
 
 /// The frame `frame` selected through `expression`, as the column `out`.
 fn selected(frame: &DataFrame, expression: Expr) -> DataFrame {
@@ -38,10 +38,10 @@ fn ten() -> DataFrame {
 fn claim(descending: Option<bool>, nulls_last: Option<bool>) -> Arguments {
     let mut arguments = Arguments::new();
     if let Some(set) = descending {
-        arguments = arguments.with("descending", flag(set));
+        arguments = arguments.with("descending", boolean(set));
     }
     if let Some(set) = nulls_last {
-        arguments = arguments.with("nulls_last", flag(set));
+        arguments = arguments.with("nulls_last", boolean(set));
     }
     arguments
 }
@@ -89,7 +89,7 @@ fn set_sorted_marks_the_values_with_both_booleans_as_python_passes_them() {
 #[test]
 fn set_sorted_is_read_by_what_asks_whether_the_values_are_in_order() {
     let frame = unordered();
-    let asks = |descending: bool| Arguments::new().with("descending", flag(descending));
+    let asks = |descending: bool| Arguments::new().with("descending", boolean(descending));
     for (claimed, ascending, descending) in [(false, true, false), (true, false, true)] {
         let marked = method("Expr.set_sorted", col("a"), &asks(claimed)).expect("builds");
         let mut answers = Vec::new();
@@ -171,7 +171,10 @@ fn shuffle_with_a_seed_gives_the_order_python_gives() {
 /// test sees the values, the dtype and the count: the ten indices come back as the ten indices.
 #[test]
 fn shuffle_without_a_seed_gives_the_values_in_some_order() {
-    for arguments in [none(), Arguments::new().with("seed", Argument::Flag(None))] {
+    for arguments in [
+        none(),
+        Arguments::new().with("seed", Argument::Boolean(None)),
+    ] {
         let built = method("Expr.shuffle", col("a"), &arguments).expect("the method builds");
         let result = selected(&ten(), built);
         assert_eq!(result.column("out").unwrap().dtype(), &DataType::Int64);
@@ -194,7 +197,10 @@ fn shuffle_without_a_seed_gives_the_values_in_some_order() {
 #[test]
 fn shuffle_builds_no_seed_where_none_is_given_and_the_seed_where_one_is() {
     let unseeded = col("a").shuffle(None);
-    for arguments in [none(), Arguments::new().with("seed", Argument::Flag(None))] {
+    for arguments in [
+        none(),
+        Arguments::new().with("seed", Argument::Boolean(None)),
+    ] {
         let built = method("Expr.shuffle", col("a"), &arguments).expect("the method builds");
         assert_eq!(built, unseeded);
     }

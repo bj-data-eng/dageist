@@ -132,7 +132,7 @@ impl Which {
     }
 
     /// The Boolean parameter the function takes, where it takes one.
-    const fn flag(self) -> Option<&'static str> {
+    const fn boolean(self) -> Option<&'static str> {
         match self {
             Self::SumHorizontal | Self::MeanHorizontal | Self::ConcatStr => Some("ignore_nulls"),
             _ => None,
@@ -171,7 +171,7 @@ fn every_function(name: &'static str) -> Choices<Which> {
 #[derive(Debug, Clone)]
 struct Spec {
     which: Which,
-    flag: Option<bool>,
+    boolean: Option<bool>,
     separator: Option<String>,
     /// The expressions the function is given, in order.
     given: Vec<Operand>,
@@ -223,8 +223,8 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     } else {
         arguments.insert("exprs".to_owned(), many(held));
     }
-    if let (Some(name), Some(set)) = (spec.which.flag(), spec.flag) {
-        arguments.insert(name.to_owned(), doc::flag(set));
+    if let (Some(name), Some(set)) = (spec.which.boolean(), spec.boolean) {
+        arguments.insert(name.to_owned(), doc::boolean(set));
     }
     if let Some(separator) = &spec.separator {
         arguments.insert("separator".to_owned(), doc::string(separator));
@@ -289,7 +289,7 @@ fn question() -> Question {
 #[derive(Default)]
 struct Point {
     which: Option<Which>,
-    flag: Option<bool>,
+    boolean: Option<bool>,
     separator: Option<String>,
     given: Vec<Operand>,
     stand: Option<Stand>,
@@ -301,7 +301,7 @@ impl Point {
     fn spec(&self) -> Result<Spec, String> {
         Ok(Spec {
             which: self.which.ok_or("no function")?,
-            flag: self.flag,
+            boolean: self.boolean,
             separator: self.separator.clone(),
             given: self.given.clone(),
             stand: self.stand.unwrap_or_else(select),
@@ -313,7 +313,7 @@ impl Point {
     /// The function is the one given, with no other argument set.
     fn call(&mut self, which: Which) {
         self.which = Some(which);
-        self.flag = None;
+        self.boolean = None;
         self.separator = None;
     }
 
@@ -818,23 +818,23 @@ fn many_grid() -> Verdicts<Outcome> {
 
 /// The grid of each Boolean parameter, set each way, beside a first expression of every class in
 /// every form and a second of every class.
-fn flags_grid() -> Verdicts<Outcome> {
+fn boolean_parameters_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("horizontal-flags")
+    Grid::<Point>::new("horizontal-boolean-parameters")
         .axis(Stand::select_only(SELECT_ONLY_ARGUMENTS), |point, stand| {
             point.stand = Some(*stand);
         })
         .axis(
             functions(
                 "function",
-                |which| which.flag().is_some(),
+                |which| which.boolean().is_some(),
                 "the function takes no Boolean parameter",
             ),
             |point, which| point.call(*which),
         )
         .axis(
             Choices::of("ignore_nulls", [("true", true), ("false", false)]),
-            |point, set| point.flag = Some(*set),
+            |point, set| point.boolean = Some(*set),
         )
         .axis(World::get().columns_of_run("receiver"), |point, first| {
             point.give(0, Operand::Column(first.clone(), Form::Column));
@@ -891,7 +891,7 @@ fn separators_grid() -> Verdicts<Outcome> {
         })
         .axis(
             Choices::of("ignore_nulls", [("true", true), ("false", false)]),
-            |point, set| point.flag = Some(*set),
+            |point, set| point.boolean = Some(*set),
         )
         .axis(own_receivers_again(), |point, second| {
             point.give(1, Operand::Column(second.clone(), Form::Column));
@@ -1152,7 +1152,7 @@ fn more_than_three_expressions_are_what_polars_says() {
 
 #[test]
 fn every_boolean_parameter_is_what_polars_says() {
-    flags_grid().assert_agree(&known(), 100);
+    boolean_parameters_grid().assert_agree(&known(), 100);
 }
 
 #[test]

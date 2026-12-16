@@ -28,7 +28,7 @@ pub enum Element {
     /// A string.
     Text,
     /// A Boolean.
-    Flag,
+    Boolean,
     /// A null.
     Null,
 }
@@ -39,7 +39,7 @@ impl Element {
         Self::Integer,
         Self::Float,
         Self::Text,
-        Self::Flag,
+        Self::Boolean,
         Self::Null,
     ];
 
@@ -49,7 +49,7 @@ impl Element {
             Self::Integer => Representative::Int64,
             Self::Float => Representative::Float64,
             Self::Text => Representative::String,
-            Self::Flag => Representative::Boolean,
+            Self::Boolean => Representative::Boolean,
             Self::Null => Representative::Null,
         }
     }
@@ -96,7 +96,7 @@ impl Listed {
                 Written::Integer(_) => Element::Integer,
                 Written::Float(_) => Element::Float,
                 Written::Text(_) => Element::Text,
-                Written::Flag(_) => Element::Flag,
+                Written::Boolean(_) => Element::Boolean,
                 Written::Null => Element::Null,
             })
             .collect()
