@@ -701,16 +701,43 @@ mod tests {
         }
     }
 
-    /// Whether the check holds a sample with replacement given `n` and `fraction`.
-    fn held(n: Option<Expr>, fraction: Option<Expr>) -> bool {
+    /// The parameter and the words of what it takes where the check holds a sample with
+    /// replacement given `n` and `fraction`, and `None` where it does not.
+    fn held_at(n: Option<Expr>, fraction: Option<Expr>) -> Option<(String, String)> {
         match sample_with_replacement(true, n.as_ref(), fraction.as_ref()) {
-            Ok(()) => false,
-            Err(BuildError::WrongKind { expected, .. }) => {
-                assert_eq!(expected, SAMPLE_WITH_REPLACEMENT_HELD);
-                true
-            }
+            Ok(()) => None,
+            Err(BuildError::WrongKind {
+                parameter,
+                expected,
+                ..
+            }) => Some((parameter.to_string(), expected.to_string())),
             Err(other) => panic!("another refusal: {other:?}"),
         }
+    }
+
+    /// Whether the check holds a sample with replacement given `n` and `fraction`.
+    fn held(n: Option<Expr>, fraction: Option<Expr>) -> bool {
+        held_at(n, fraction).is_some()
+    }
+
+    #[test]
+    fn the_bound_of_a_sample_with_replacement_names_the_parameter_that_is_held() {
+        assert_eq!(
+            held_at(Some(lit(1_001_i64)), None),
+            Some((
+                "n".to_owned(),
+                "`n <= 1000` where `with_replacement=True`, in a build of the engine for tests"
+                    .to_owned()
+            ))
+        );
+        assert_eq!(
+            held_at(None, Some(lit(3.5_f64))),
+            Some((
+                "fraction".to_owned(),
+                "`fraction <= 3` where `with_replacement=True`, in a build of the engine for tests"
+                    .to_owned()
+            ))
+        );
     }
 
     #[test]
