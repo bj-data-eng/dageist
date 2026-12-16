@@ -458,13 +458,7 @@ fn a_component_given_to_replace_is_refused_for_what_polars_says_of_the_call_that
     );
     let refusal = refused.refusal().expect("refused after text");
     assert_eq!(refusal.source(), RefusalSource::Polars(Stage::Rows));
-    assert!(
-        refusal
-            .reason()
-            .contains("conversion from `str` to `i8` failed"),
-        "{}",
-        refusal.reason()
-    );
+    assert_eq!(refusal.reason(), "conversion from `str` to `i8` failed");
     let refused = verdict(
         "Expr.dt.replace",
         &select_after(Representative::String),
@@ -493,13 +487,7 @@ fn a_component_given_to_replace_beside_an_option_is_refused_as_cast_too() {
         &chosen,
     );
     let refusal = refused.refusal().expect("refused after text");
-    assert!(
-        refusal
-            .reason()
-            .contains("conversion from `str` to `i8` failed"),
-        "{}",
-        refusal.reason()
-    );
+    assert_eq!(refusal.reason(), "conversion from `str` to `i8` failed");
 }
 
 #[test]
