@@ -36,11 +36,11 @@ describe('the retry of the engine through Tauri', () => {
     async (kind) => {
       // Tauri rejects with whatever the command returned, which is not an Error.
       // oxlint-disable-next-line typescript/prefer-promise-reject-errors
-      tauriAnswers(() => Promise.reject({ kind, message: 'retrying the engine: no worker' }));
+      tauriAnswers(() => Promise.reject({ kind, message: 'engine restart failed: no worker' }));
 
       await expect(tauriHost()?.retryEngine()).rejects.toMatchObject({
         kind,
-        message: 'retry_engine: retrying the engine: no worker',
+        message: 'retry_engine: engine restart failed: no worker',
       });
     },
   );

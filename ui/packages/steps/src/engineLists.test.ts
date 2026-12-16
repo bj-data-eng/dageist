@@ -118,7 +118,9 @@ describe('the group of functions that may hold the expression so far', () => {
     expect(group?.title).toBe('Pass the expression to a function');
     const row = (label: string) => group?.offers.find((offered) => offered.label === label);
     expect(row('coalesce')?.reason).toBeNull();
-    expect(row('element')?.reason).toBe('polars.element takes no expression to put a chain in');
+    expect(row('element')?.reason).toBe(
+      '`polars.element` takes no expression to pass the expression to',
+    );
     expect(group?.offers[0]?.label).toBe('when');
   });
 
