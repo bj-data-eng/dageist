@@ -1780,15 +1780,16 @@ pub fn width_of_an_array_cut(
 }
 
 /// The rule that forbids `entry`, with `options` chosen, to slice an array of `receiver` with
-/// `as_array=True`, with the words that say why, if one does: where its inner dtype is stored as
-/// another dtype, Polars gives the inner dtype at schema resolution and the dtype it is stored as
-/// at execution. The tables hold no line for `as_array`.
+/// `as_array=True`, if one does: where its inner dtype is stored as another dtype, Polars gives the
+/// inner dtype at schema resolution and the dtype it is stored as at execution. The tables hold no
+/// line for `as_array`. The refusal is the rule alone: the dtype at fault is the receiver's, which
+/// the case line shows.
 #[must_use]
 pub fn forbids_an_array_cut_of(
     entry: &str,
     options: &[(&str, &str)],
     receiver: &Dtype,
-) -> Option<(Rule, String)> {
+) -> Option<Rule> {
     if !matches!(entry, "Expr.arr.head" | "Expr.arr.tail" | "Expr.arr.slice")
         || !options
             .iter()
@@ -1803,15 +1804,7 @@ pub fn forbids_an_array_cut_of(
         **element,
         Dtype::Date | Dtype::Time | Dtype::Datetime(..) | Dtype::Duration(_) | Dtype::Decimal(..)
     )
-    .then(|| {
-        (
-            Rule::ArrayCutKeepsItsDtype,
-            format!(
-                "an `Array` of `{}` with `as_array=True`",
-                dtype_name(element)
-            ),
-        )
-    })
+    .then_some(Rule::ArrayCutKeepsItsDtype)
 }
 
 /// The rule that forbids a key that holds an aggregate beside a column, or a
