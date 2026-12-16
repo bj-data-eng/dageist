@@ -175,7 +175,7 @@ fn refused_by(walk: &Walk) -> Option<&'static str> {
 }
 
 #[test]
-fn a_function_gives_the_dtype_its_expressions_meet_in() {
+fn a_function_gives_its_dtype_from_the_supertype_of_its_expressions() {
     // Python Polars 2.2.0: an integer with a float is a float for the sum, the least, the mean
     // and the first that is not null, a string beside a number is a string, and the others are
     // Booleans.

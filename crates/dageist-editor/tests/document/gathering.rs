@@ -259,7 +259,7 @@ fn an_array_is_gathered_of_one_dtype_to_the_unit_and_a_number_beside_a_float_is_
 }
 
 #[test]
-fn a_list_gathered_holds_what_its_expressions_meet_in() {
+fn a_list_gathered_has_the_supertype_of_its_expressions_as_its_inner_dtype() {
     // Python Polars 2.2.0: `pl.concat_list("a", "x")` is `List(Float64)`, `("a", "a")`
     // `List(Int64)`, `("t_ms", "t_us")` `List(Datetime("ms"))`, the coarser unit, and `("r3", "r3")` `List(Array(Int64, 3))`.
     let ints = gathering("polars.concat_list", &["a", "a"]);

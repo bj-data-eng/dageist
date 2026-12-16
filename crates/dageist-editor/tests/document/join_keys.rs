@@ -634,7 +634,7 @@ fn min_by_of_a_column_beside_a_column_is_an_aggregate_of_a_key_as_polars_takes_i
 }
 
 #[test]
-fn a_key_that_meets_expressions_is_named_by_the_first_of_them() {
+fn a_key_that_is_a_sum_is_named_by_the_first_of_its_columns() {
     // Polars names the sum of `k` and `a` `k`, so pairing it with the plain column `k` makes the
     // pair of `k` and `rk` twice, as `k.first()` does.
     let sum = |first: &str, second: &str| {
