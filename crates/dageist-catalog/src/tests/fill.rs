@@ -211,7 +211,7 @@ fn a_bare_numeric_or_boolean_literal_is_refused_as_a_key_of_a_unique_and_one_wit
 #[test]
 fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to_the_tables() {
     use Representative as R;
-    let refused = |shifted, fill| forbids_shift_fill(shifted, fill, None).is_some();
+    let refused = |shifted, fill| forbids_shift_fill(shifted, fill).is_some();
     let list = Representative::of(&Dtype::List(Box::new(Dtype::Int64))).expect("a class");
     let array = Representative::of(&Dtype::Array(Box::new(Dtype::Int64), 2)).expect("a class");
     let nested = [
@@ -306,18 +306,25 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
         }
     }
     // The clause names the fill, which the case does not show, in dageist's words.
-    let said = forbids_shift_fill(Shifted::Class(R::Struct), ShiftFill::OpenNumber, None)
+    let said = forbids_shift_fill(Shifted::Class(R::Struct), ShiftFill::OpenNumber)
         .expect("a struct shifted with a literal without an explicit dtype is refused")
         .1;
     assert_eq!(said, "`fill_value` is a literal without an explicit dtype");
-    let said = forbids_shift_fill(
-        Shifted::Opaque(Opaque::Binary),
-        ShiftFill::Class(R::Int64),
-        None,
-    )
-    .expect("a `Binary` shifted with an `Int64` fill is refused")
-    .1;
+    let said = forbids_shift_fill(Shifted::Opaque(Opaque::Binary), ShiftFill::Class(R::Int64))
+        .expect("a `Binary` shifted with an `Int64` fill is refused")
+        .1;
     assert_eq!(said, "`fill_value` is `Int64`");
+    // A fill held as a dtype is judged as its class: a `String` and a `Null` are taken by a `Binary`,
+    // another dtype is not, and a dtype that no class stands for is left to the tables.
+    let binary = Shifted::Opaque(Opaque::Binary);
+    assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&Dtype::Int64)).is_some());
+    assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&Dtype::String)).is_none());
+    assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&Dtype::Null)).is_none());
+    let unclassified = Dtype::Unclassified {
+        name: "Categorical".to_owned(),
+        display: "Categorical".to_owned(),
+    };
+    assert!(forbids_shift_fill(binary, ShiftFill::Dtype(&unclassified)).is_none());
 }
 
 /// The clause of a shifted `Binary` names the fill by the dtype given where the caller holds it, and
@@ -327,13 +334,13 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
 fn the_clause_of_a_shift_fill_names_the_dtype_given_or_the_class_alone() {
     use Representative as R;
     let said = |class, given: Option<Dtype>| {
-        forbids_shift_fill(
-            Shifted::Opaque(Opaque::Binary),
-            ShiftFill::Class(class),
-            given.as_ref(),
-        )
-        .expect("a `Binary` shifted with a fill of another dtype is refused")
-        .1
+        let fill = match &given {
+            Some(dtype) => ShiftFill::Dtype(dtype),
+            None => ShiftFill::Class(class),
+        };
+        forbids_shift_fill(Shifted::Opaque(Opaque::Binary), fill)
+            .expect("a `Binary` shifted with a fill of another dtype is refused")
+            .1
     };
     let zoned = |unit, zone: &str| Dtype::Datetime(unit, Some(zone.to_owned()));
     assert_eq!(

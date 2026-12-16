@@ -1197,11 +1197,15 @@ pub enum Shifted {
 
 /// What a shift is filled with, as far as the rule reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShiftFill {
+pub enum ShiftFill<'a> {
     /// A numeric literal without an explicit dtype, which Polars keeps open.
     OpenNumber,
-    /// A value of a class of the tables, a null given a dtype among them.
+    /// A value of a class of the tables, a null given a dtype among them, of which the caller holds
+    /// the class alone.
     Class(Representative),
+    /// A value of a class of the tables, of which the caller holds the dtype with every part of it:
+    /// its time unit, time zone, width, precision, scale and fields. Its class is the dtype's.
+    Dtype(&'a Dtype),
     /// A value of a dtype of the tables' no class.
     Opaque(Opaque),
 }
@@ -1218,15 +1222,10 @@ pub enum ShiftFill {
 /// and no other, a nested one included. The tables judge the fills of a class beside a class, which
 /// are left to them where neither is a dtype of no class.
 ///
-/// The clause names the fill: `given` is its dtype in full where the caller holds it, as a value of
-/// a class of the tables, which the clause writes with its time unit, time zone, width, precision
-/// and fields; without it the clause names the class alone.
+/// The clause names the fill, which the case line does not show: a dtype is written with its time
+/// unit, time zone, width, precision and fields, and a class alone as Polars names the class.
 #[must_use]
-pub fn forbids_shift_fill(
-    shifted: Shifted,
-    fill: ShiftFill,
-    given: Option<&Dtype>,
-) -> Option<(Rule, String)> {
+pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule, String)> {
     let nested_or_opaque = |shifted: Shifted| match shifted {
         Shifted::Opaque(_) => true,
         Shifted::Class(class) => matches!(
@@ -1242,9 +1241,17 @@ pub fn forbids_shift_fill(
     };
     let refused = match fill {
         ShiftFill::OpenNumber => nested_or_opaque(shifted),
-        ShiftFill::Class(class) => {
+        ShiftFill::Class(_) | ShiftFill::Dtype(_) => {
+            // A dtype that has no class is not one the tables judge, and the rule leaves it to them.
+            let class = match fill {
+                ShiftFill::Dtype(dtype) => Representative::of(dtype),
+                ShiftFill::Class(class) => Some(class),
+                ShiftFill::OpenNumber | ShiftFill::Opaque(_) => None,
+            };
             matches!(shifted, Shifted::Opaque(_))
-                && !matches!(class, Representative::String | Representative::Null)
+                && class.is_some_and(|class| {
+                    !matches!(class, Representative::String | Representative::Null)
+                })
         }
         ShiftFill::Opaque(fill) => match shifted {
             Shifted::Opaque(shifted) => shifted != fill,
@@ -1252,11 +1259,10 @@ pub fn forbids_shift_fill(
         },
     };
     // The shifted dtype is the case's; the fill's is not, so the clause names it.
-    let given = match fill {
+    let fill_words = match fill {
         ShiftFill::OpenNumber => "a literal without an explicit dtype".to_owned(),
-        ShiftFill::Class(class) => {
-            format!("`{}`", given.map_or_else(|| class.class_name(), dtype_name))
-        }
+        ShiftFill::Class(class) => format!("`{}`", class.class_name()),
+        ShiftFill::Dtype(dtype) => format!("`{}`", dtype_name(dtype)),
         ShiftFill::Opaque(Opaque::Binary) => "`Binary`".to_owned(),
         ShiftFill::Opaque(Opaque::Categorical) => "`Categorical`".to_owned(),
         ShiftFill::Opaque(Opaque::Enum) => "`Enum`".to_owned(),
@@ -1264,7 +1270,7 @@ pub fn forbids_shift_fill(
     refused.then(|| {
         (
             Rule::ShiftFillMeetsTheShiftedDtype,
-            format!("`fill_value` is {given}"),
+            format!("`fill_value` is {fill_words}"),
         )
     })
 }
