@@ -694,9 +694,8 @@ impl Walker<'_> {
 
     /// The names of two zones of the values a condition has when this method gives it a value after
     /// the first, where both are known and they differ: Polars finds no supertype of `Datetime`
-    /// values of two zones, and casts the values to their supertype at schema resolution, so a
-    /// `then` of an expression is refused as an `otherwise` is, and a condition that has none is
-    /// refused too.
+    /// values of two zones, and looks for one at schema resolution, so a `then` of an expression
+    /// is refused as an `otherwise` is, and a condition that has none is refused too.
     pub(super) fn condition_zone_clash(
         &self,
         entry: &Entry,
