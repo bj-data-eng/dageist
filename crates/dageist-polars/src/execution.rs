@@ -511,7 +511,7 @@ const FRAME_METHOD: &str = "a `LazyFrame` method";
 /// What an expression starts with, where another call stands.
 const EXPRESSION_START: &str =
     "a function that starts an expression, such as `polars.col` or `polars.when`";
-/// What follows the start of an expression, where another call stands.
+/// What follows the function an expression starts with, where another call stands.
 const EXPRESSION_METHOD: &str =
     "an `Expr` method, or `then`, `when` or `otherwise` after `polars.when(...)`";
 
