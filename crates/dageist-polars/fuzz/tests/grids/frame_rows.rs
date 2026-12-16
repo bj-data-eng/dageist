@@ -3,53 +3,57 @@
 //!
 //! What Python does before it asks Polars, as `lazyframe/frame.py` of the release reads:
 //!
-//! - `remove` is `_filter` with `invert`: with no predicate and no constraint it is `clear()`; otherwise
-//!   each constraint is `col(name).eq(value)`, and the predicates and constraints are one predicate
-//!   (`all_horizontal` of several), which the native `remove` keeps the rows it is not true of by, so
-//!   a row where it is null is kept. Python reads a predicate that is a bare `True` or `False` apart
-//!   (it skips a `False`, clears the table for a `True`, and raises `TypeError` for a bare number or a
-//!   text that is no column), which a document does not write: its `True` is `polars.lit(True)`, an
-//!   expression like any other (issue 408 tracks telling the two apart), so the several forms below
-//!   hold the flags as expressions;
-//! - `gather` makes a list of whole numbers an `Int64` series and any other `indices` an expression
-//!   (a whole number written alone is `lit` of it), selects it from the table, and gives the native
-//!   `gather` that table of indices, which Polars refuses unless it is one column of a whole-number
-//!   dtype; `null_on_oob` makes an index past the rows a null row, where it is refused otherwise;
-//! - `select_seq` and `with_columns_seq` are `select` and `with_columns` of the same expressions, run
-//!   one after another and not in parallel, and plan the same table.
+//! - `remove` is `_filter` with `invert`: with no predicate and no constraint it is `clear()`;
+//!   otherwise each constraint is `col(name).eq(value)`, and the predicates and constraints are one
+//!   predicate (`all_horizontal` of several), which the native `remove` keeps the rows it is not
+//!   true of by, so a row where it is null is kept. Python reads a predicate that is a bare `True`
+//!   or `False` apart (it skips a `False`, clears the table for a `True`, and raises `TypeError`
+//!   for a bare number or a string that is no column), which a document does not write: its `True`
+//!   is `polars.lit(True)`, an expression like any other (issue 408 tracks telling the two apart),
+//!   so the several forms below hold the Booleans as expressions;
+//! - `gather` makes a list of integers an `Int64` series and any other `indices` an expression (an
+//!   integer written alone is `lit` of it), selects it from the table, and gives the native
+//!   `gather` that table of indices, which Polars refuses unless it is one column of an integer
+//!   dtype; `null_on_oob` makes an index out of bounds a null row, where it is refused otherwise;
+//! - `select_seq` and `with_columns_seq` are `select` and `with_columns` of the same expressions,
+//!   run one after another and not in parallel, and resolve to the same schema.
 //!
 //! What the grids cross:
 //!
 //! - `remove`'s one predicate for a column of every class, as a column, one value of it, its first
-//!   row, a literal of its class, a null of its dtype and a number typed in, on three tables (three
+//!   row, a literal of its class, a null of its dtype and a numeric literal, on three tables (three
 //!   rows with a null among them, no rows, every column all null) and in each of Polars' engines;
 //!   one constraint, the column equal to each of those forms; the forms of several predicates and
-//!   constraints that a document holds: none, a flag as `lit` of `True` or `False`, alone, among others
-//!   and twice, a flag column, a constraint, and both; and a predicate of every class, those forms of
-//!   it, before and after a flag column, which Polars combines with `all_horizontal`, casting;
+//!   constraints that a document holds: none, a Boolean as `lit` of `True` or `False`, alone, among
+//!   others and twice, a Boolean column, a constraint, and both; and a predicate of every class,
+//!   those forms of it, before and after a Boolean column, which Polars combines with
+//!   `all_horizontal`, casting;
 //! - `gather`'s indices for a column of every class, as a column, one value of it, its first row, a
 //!   literal of its class and a null of its dtype, with `null_on_oob` unset, true and false; every
-//!   whole number a document writes at its edges, and lists of whole numbers typed in, at the
-//!   places that are in the rows, past them, negative and none; expressions of whole numbers that
-//!   differ in how many values they give, and in the columns they read;
-//! - `select_seq` and `with_columns_seq` of one item, for a column of every class as each form of an
-//!   expression, and of several items, named ones, items that make a name twice, items of a count
-//!   of values and none, each held to the step that is not sequential, over the same table;
-//! - the rows `remove` and `gather` take from a table that holds a column of every class, held to the
-//!   rows Polars' own method gives or to the places told by hand: a flag column and a literal flag,
-//!   and places in the rows, past them and negative, with `null_on_oob` set and not;
-//! - the dtype each column is given and the rows each step gives, in the schema the step plans and the
-//!   rows it runs, held to what the native method gives or to what the places select by hand;
+//!   integer a document writes at its edges, and list literals of integers, at the indices that are
+//!   in the rows, out of bounds, negative and no index; expressions of integers that differ in how
+//!   many values they give, and in the columns they read;
+//! - `select_seq` and `with_columns_seq` of one item, for a column of every class as each form of
+//!   an expression, and of several items, named ones, items that make a name twice, items of a
+//!   count of values and no item, each held to the step that is not sequential, over the same
+//!   table;
+//! - the rows `remove` and `gather` take from a table that holds a column of every class, held to
+//!   the rows Polars' own method gives or to the indices told by hand: a Boolean column and a
+//!   Boolean literal, and indices in the rows, out of bounds and negative, with `null_on_oob` set
+//!   and not;
+//! - the dtype each column is given and the rows each step gives, at schema resolution and in the
+//!   result of its execution, held to what the native method gives or to what the indices select by
+//!   hand;
 //! - a select after each step, judged on the table the step gives, in each of Polars' engines.
 //!
 //! What the axes leave out, and why, each on its axis and named in the tally:
 //!
-//! - a flag, a number or a text written alone as a predicate, as Python reads it: a document writes
-//!   its values as `lit` of them (issue 408 tracks what a bare value is);
-//! - a series or an array of flags as a mask, which a document holds none of;
+//! - a Boolean, a number or a string written alone as a predicate, as Python reads it: a document
+//!   writes its values as `lit` of them (issue 408 tracks what a bare value is);
+//! - a series or an array of Booleans as a mask, which a document holds none of;
 //! - a `LazyFrame` of indices, since another table is another node, and a `Series` or an array of
 //!   indices, which a document holds none of;
-//! - a null among the places typed in: a document has no null of a list of whole numbers;
+//! - a null among the literal indices: a document has no null of a list of integers;
 //! - a key of a constraint that names no column, which Polars refuses whatever the rows.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
@@ -117,7 +121,7 @@ fn engines() -> Choices<Engine> {
     )
 }
 
-/// How a step is told to be given the places or the predicate: the forms of an expression a column
+/// How a step is told to be given the indices or the predicate: the forms of an expression a column
 /// stands as, and what Python reads apart where a value is written alone.
 fn forms() -> Choices<Form> {
     value_forms().leave_out(WRITTEN_ALONE.0, WRITTEN_ALONE.1)
@@ -143,41 +147,41 @@ fn value_forms() -> Choices<Form> {
 const WRITTEN_ALONE: (&str, &str) = (
     "a flag, a number or a text written alone",
     "Python reads a value written alone apart from the expression `lit` of it (as a predicate a \
-     flag clears the table or is skipped, and a text names a column), which a document does \
+     Boolean clears the table or is skipped, and a string names a column), which a document does \
      not write: its values are `lit` of them, which the forms of the grid hold (#408)",
 );
 
 /// The forms of a predicate: those of an expression, and not the mask Python takes a series or an
-/// array of flags to be.
+/// array of Booleans to be.
 fn predicate_forms() -> Choices<Form> {
     forms().leave_out(MASK.0, MASK.1)
 }
 
-/// What a grid of a predicate leaves out: Python reads a series or an array of flags as a mask.
+/// What a grid of a predicate leaves out: Python reads a series or an array of Booleans as a mask.
 const MASK: (&str, &str) = (
     "a series or an array of flags as a mask",
-    "Python reads a series or an array of flags given as a predicate as a flag for each row of the \
-     table, and a document holds none: it writes no series and no array, its predicates are \
+    "Python reads a series or an array of Booleans given as a predicate as a Boolean for each row \
+     of the table, and a document holds none: it writes no series and no array, its predicates are \
      expressions, and several of them are the items of the parameter",
 );
 
 /// What a grid of gather's indices leaves out of them, which none of its forms is.
 const LAZY_FRAME_OF_INDICES: (&str, &str) = (
     "a LazyFrame of indices",
-    "Python takes the places from another table where it is given a `LazyFrame`, and another table \
-     is another node, which the step does not take as a parameter",
+    "Python takes the indices from another table where it is given a `LazyFrame`, and another \
+     table is another node, which the step does not take as a parameter",
 );
 
 /// What a grid of gather's indices leaves out of them: Python takes a series or an array of them.
 const SERIES_OF_INDICES: (&str, &str) = (
     "a Series or an array of indices",
-    "Python makes a `Series` or an `ndarray` of whole numbers the places, as it makes a list of \
-     them an `Int64` series, and a document holds no series and no array: its places are a list of \
-     whole numbers typed in or an expression",
+    "Python makes a `Series` or an `ndarray` of integers the indices, as it makes a list of them \
+     an `Int64` series, and a document holds no series and no array: its indices are a list \
+     literal of integers or an expression",
 );
 
-/// The forms that cross a gather's indices: a number typed in is crossed by its own grid, at the
-/// edges of the whole numbers.
+/// The forms that cross a gather's indices: a numeric literal is crossed by its own grid, at the
+/// edges of the integers.
 fn index_forms() -> Choices<Form> {
     Choices::of(
         "form",
@@ -191,8 +195,8 @@ fn index_forms() -> Choices<Form> {
     )
     .leave_out(
         "a number typed in",
-        "the whole numbers a document writes are crossed at their edges by the grid of the places \
-         typed in, which also crosses lists of them",
+        "the integers a document writes are crossed at their edges by the grid of the literal \
+         indices, which also crosses lists of them",
     )
     .leave_out(LAZY_FRAME_OF_INDICES.0, LAZY_FRAME_OF_INDICES.1)
     .leave_out(SERIES_OF_INDICES.0, SERIES_OF_INDICES.1)
@@ -203,7 +207,7 @@ fn index_forms() -> Choices<Form> {
 enum Native {
     /// Polars' own `remove` of the expression.
     Remove(Expr),
-    /// The rows Polars' own `gather` takes of the places or of the table of an expression.
+    /// The rows Polars' own `gather` takes of the indices or of the table of an expression.
     Gather { by: By, null_on_oob: bool },
     /// The step that is not sequential, `select` or `with_columns`, given the same arguments.
     Sibling(&'static str),
@@ -213,7 +217,7 @@ enum Native {
 
 #[derive(Clone)]
 enum By {
-    /// Whole numbers typed in, which Python makes an `Int64` series.
+    /// Integer literals, which Python makes an `Int64` series.
     Places(Vec<Option<i64>>),
     /// An expression selected from the table.
     Expression(Expr),
@@ -317,7 +321,7 @@ fn at_the_start(held: &Column, form: Form) -> Expr {
     }
 }
 
-/// Polars' own expression of a form that reads the column and nothing typed in, where there is one.
+/// Polars' own expression of a form that reads the column and no literal, where there is one.
 fn own_expression(held: &Column, form: Form) -> Option<Expr> {
     matches!(form, Form::Column | Form::OneValue | Form::FirstRow).then(|| at_the_start(held, form))
 }
@@ -389,17 +393,17 @@ fn the_constraint_of_a_remove_is_what_polars_says() {
     remove_constraint_verdicts().assert_agree(&known_remove_constraint(), 1_000);
 }
 
-/// A way a remove is given its predicates and constraints that Python reads apart, over the helpers:
-/// `f` of flags with a null, `n` of whole numbers with a repeat and `m` of whole numbers all
-/// different. A flag a document writes is `polars.lit` of it, an expression, which Python combines
-/// with the others by `all_horizontal`, and not the bare `True` or `False` it makes a table of
-/// before it builds anything (issue 408 tracks what a bare value is).
+/// A way a remove is given its predicates and constraints that Python reads apart, over the
+/// helpers: `f` of Booleans with a null, `n` of integers with a repeat and `m` of integers all
+/// different. A Boolean a document writes is `polars.lit` of it, an expression, which Python
+/// combines with the others by `all_horizontal`, and not the bare `True` or `False` it makes a
+/// table of before it builds anything (issue 408 tracks what a bare value is).
 struct Several {
     label: &'static str,
     predicates: Option<Vec<Value>>,
     constraints: Option<Vec<(&'static str, Value)>>,
-    /// The expression Polars' own `remove` is given, built with Polars' own functions: none where the
-    /// step is given nothing to remove by, which Python clears the table of.
+    /// The expression Polars' own `remove` is given, built with Polars' own functions: `None` where
+    /// the step is given no predicate or constraint, which Python clears the table of.
     own: Option<Expr>,
     /// Which of the helpers' three rows the step keeps, as it is said by hand from their values: `f`
     /// is true, false and null, `n` is 1, 1 and 2, and `m` is 3, 4 and 5; a row a condition is null of
@@ -558,8 +562,8 @@ fn remove_several_verdicts() -> Verdicts<Outcome> {
             Choices::of("column", [("the helpers f, n and m", ())]).leave_out(
                 "a column of every class",
                 "the grids of the predicate and of the constraint cross a column of every class: \
-                 what Python reads apart here is how many and which kind of item, over the flags \
-                 and the whole numbers of the helpers",
+                 what Python reads apart here is how many and which kind of item, over the \
+                 Booleans and the integers of the helpers",
             ),
             |point, ()| {
                 point.entry = Some(REMOVE);
@@ -590,7 +594,7 @@ fn several_predicates_and_constraints_of_a_remove_are_what_polars_says() {
     remove_several_verdicts().assert_agree(&known_remove_constraint(), 40);
 }
 
-/// Where a predicate of a class stands beside the flag column `f`.
+/// Where a predicate of a class stands beside the Boolean column `f`.
 fn orders() -> Choices<bool> {
     Choices::of(
         "order",
@@ -617,7 +621,7 @@ fn remove_pair_verdicts() -> Verdicts<Outcome> {
             point.native = own_expression(&held, *form).map(Native::Remove);
         })
         .axis(orders(), |point, before| {
-            // The flag column is the other predicate, before the one of the cell or after it.
+            // The Boolean column is the other predicate, before the one of the cell or after it.
             if let Some(items) = point
                 .arguments
                 .get_mut("predicates")
@@ -645,7 +649,7 @@ fn remove_pair_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn a_predicate_of_every_class_beside_a_flag_is_what_polars_says() {
+fn a_predicate_of_every_class_beside_a_boolean_column_is_what_polars_says() {
     remove_pair_verdicts().assert_agree(&known_remove_pair(), 1_000);
 }
 
@@ -703,7 +707,7 @@ fn the_indices_of_a_gather_of_every_class_are_what_polars_says() {
     gather_class_verdicts().assert_agree(&known_gather_class(), 5_000);
 }
 
-/// The places a document writes: each whole number at the edges, and lists of them.
+/// The indices a document writes: each integer at the edges, and lists of them.
 #[derive(Debug, Clone)]
 enum Places {
     Number(i64),
@@ -729,9 +733,9 @@ impl Places {
     }
 }
 
-/// Every whole number the framework's edges hold, written alone, and each of them as a list of one;
-/// then the lists that tell apart what a list does: none, places in the rows, the same place twice,
-/// negative places, places past the rows, and an index in and one out.
+/// Every integer the framework's edges hold, written alone, and each of them as a list of one; then
+/// the lists that tell apart what a list does: an empty list, indices in the rows, the same index
+/// twice, negative indices, indices out of bounds, and an index in and one out.
 fn places() -> Choices<Places> {
     let mut axis = Choices::new("places");
     let mut every: Vec<i64> = Vec::new();
@@ -759,7 +763,7 @@ fn places() -> Choices<Places> {
     }
     axis.leave_out(
         "a list with a null",
-        "a document holds no null among the whole numbers of a list typed in",
+        "a document holds no null among the integers of a list literal",
     )
     .leave_out(
         "a list of whole numbers of another dtype than Int64",
@@ -774,8 +778,8 @@ fn gather_places_verdicts() -> Verdicts<Outcome> {
         .axis(
             Choices::of("column", [("the helpers and a text", ())]).leave_out(
                 "a column of every class",
-                "what the places are read as does not depend on the class of a column the table \
-                 holds: the grid of the rows of every class takes the rows at places from a table \
+                "what the indices are read as does not depend on the class of a column the table \
+                 holds: the grid of the rows of every class takes the rows at indices from a table \
                  that holds a column of each class, and the grid of every class crosses each class \
                  as the column the indices are",
             ),
@@ -798,13 +802,13 @@ fn gather_places_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_places_of_a_gather_typed_in_are_what_polars_says() {
+fn the_literal_indices_of_a_gather_are_what_polars_says() {
     gather_places_verdicts().assert_agree(&known_gather_places(), 1_000);
 }
 
-/// An expression of whole numbers that tells apart what the places are made of: the columns that
-/// are in the rows and past them, one value and the first rows of them, a sum, a column that is
-/// made, and several columns.
+/// An expression of integers that tells apart what the indices are made of: the columns of indices
+/// in bounds and out of bounds, one value and the first rows of them, a sum, a column that is made,
+/// and several columns.
 fn index_expressions() -> Vec<(&'static str, Value, Option<Expr>)> {
     let n = || col("n");
     let m = || col("m");
@@ -860,7 +864,7 @@ fn gather_expression_verdicts() -> Verdicts<Outcome> {
             Choices::of("column", [("the helpers", ())]).leave_out(
                 "a column of every class",
                 "the grid of every class crosses each class as the column the indices are; this \
-                 grid crosses the shapes an expression of whole numbers takes",
+                 grid crosses the shapes an expression of integers takes",
             ),
             |point, ()| {
                 point.entry = Some(GATHER);
@@ -898,7 +902,7 @@ fn an_expression_of_indices_is_what_polars_says() {
 }
 
 /// What a table that holds a column of a class is asked to give: the rows `remove` takes of it, or
-/// the rows `gather` takes at places.
+/// the rows `gather` takes at indices.
 struct Rows {
     label: &'static str,
     entry: &'static str,
@@ -1202,7 +1206,7 @@ fn several_items_of_a_sequential_step_are_what_polars_says() {
 // ---------------------------------------------------------------------------
 // The dtype each column is given, and the rows
 
-/// What Polars' own method gives of the step of the cell: its table, or none where it refuses.
+/// What Polars' own method gives of the step of the cell: its table, or `None` where it refuses.
 fn native(point: &Point, frame: &DataFrame) -> Result<Option<DataFrame>, String> {
     let Some(native) = &point.native else {
         return Ok(None);
@@ -1244,9 +1248,9 @@ fn native(point: &Point, frame: &DataFrame) -> Result<Option<DataFrame>, String>
         .map_err(|error| format!("Polars' own method refuses: {error}"))
 }
 
-/// The rows at the places, as they are said by hand and not by a method of Polars: a negative place
-/// counts from the end, a null place and one past the rows, where `null_on_oob` says so, are a row of
-/// nulls, and one past the rows is otherwise refused.
+/// The rows at the indices, as they are said by hand and not by a method of Polars: a negative
+/// index counts from the end, a null index and one out of bounds, where `null_on_oob` says so, are
+/// a row of nulls, and one out of bounds is otherwise refused.
 fn by_hand(
     frame: &DataFrame,
     places: &[Option<i64>],
@@ -1383,9 +1387,9 @@ fn same_dtypes(point: &Point) -> Result<(), String> {
 
 /// A cell the walk and Polars both allow is held to the dtypes and the rows Polars' own method gives.
 ///
-/// Where the walk cannot tell the step and Polars allows it, it is held to them as well, so that what
-/// a step gives is checked where the walk reads none of its arguments. Where Polars refuses a place
-/// as out of bounds, the places are told by hand to be.
+/// Where the walk cannot tell the step and Polars allows it, it is held to them as well, so that
+/// what a step gives is checked where the walk reads none of its arguments. Where Polars refuses an
+/// index as out of bounds, the indices are told by hand to be.
 fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
     let judged = question.with_dtypes().judge(case(point));
     let held_to_polars = match judged.outcome() {
@@ -1396,8 +1400,8 @@ fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
                 Err(words) => Err(format!(
                     "Polars says a place is out of bounds, where its own method says {words}"
                 )),
-                // No method of Polars' own is asked of a form that is a literal, whose place the
-                // grid of the places typed in tells by hand.
+                // No method of Polars' own is asked of a form that is a literal, whose index the
+                // grid of the literal indices tells by hand.
                 Ok(None) => Ok(()),
                 Ok(Some(_)) => Err(
                     "Polars says a place is out of bounds, where its own method gives the rows"
@@ -1416,7 +1420,7 @@ fn judged_with_dtypes(point: &Point, question: &Question) -> Judged<Outcome> {
 // ---------------------------------------------------------------------------
 // A select after each step, on the table the step gives
 
-/// The calls a select after a step makes of a column: none, one that every dtype takes, one that
+/// The calls a select after a step makes of a column: no call, one that every dtype takes, one that
 /// reads the value, and one that only numbers take.
 fn selects() -> Choices<Option<&'static str>> {
     let mut axis = Choices::new("select").with("the column alone", None);
@@ -1537,8 +1541,8 @@ fn a_select_after_each_step_is_judged_on_the_dtypes_polars_gives() {
 // ---------------------------------------------------------------------------
 // What the walk and Polars say apart
 
-/// The classes the tables have none of, which the walk cannot class (issue 237), where a call follows
-/// a column of one: the words of the calls the walk cannot tell the dtype before.
+/// The dtypes the tables have no class of, which the walk cannot class (issue 237), where a call
+/// follows a column of one: the words of the calls the walk cannot tell the dtype before.
 fn no_class_cannot_tell(calls: &'static [&'static str]) -> Known<Kind> {
     Known::new(
         Kind::CannotTellPolarsAllows,
@@ -1569,11 +1573,11 @@ fn known_remove_predicate() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new(),
-            "Polars' `remove` is the filter turned over, `predicate.neq_missing(lit(true))`, which compares a \
-             predicate of another dtype with a flag and takes it, where its documentation gives a \
-             predicate that evaluates to a Boolean and a filter refuses any other: the walk judges the \
-             predicate as a filter's, as its documentation reads: stricter by design (a Polars bug \
-             candidate, #292)",
+            "Polars' `remove` is the filter turned over, `predicate.neq_missing(lit(true))`, which \
+             compares a predicate of another dtype with a Boolean and takes it, where its \
+             documentation gives a predicate that evaluates to a Boolean and a filter refuses any \
+             other: the walk judges the predicate as a filter's, as its documentation reads: \
+             stricter by design (a Polars bug candidate, #292)",
         )
         .saying("rule filter-predicate-is-boolean"),
         first_row_of_a_predicate(),
@@ -1585,11 +1589,11 @@ fn known_remove_predicate() -> Vec<Known<Kind>> {
     known
 }
 
-/// The classes `all_horizontal` casts to a flag when it combines the predicates of a remove, and
-/// that are not a flag: the numbers and the dtype Null, which Polars 2.2.0 casts on every table.
+/// The classes `all_horizontal` casts to a Boolean when it combines the predicates of a remove, and
+/// that are not a Boolean: the numbers and the dtype Null, which Polars 2.2.0 casts on every table.
 const CASTS_TO_A_FLAG: [&str; 5] = ["Int8", "UInt8", "Float16", "Decimal(10, 2)", "Null"];
 
-/// The forms of a predicate other than a number typed in, which is of no class of a column.
+/// The forms of a predicate other than a numeric literal, which is of no class of a column.
 const ALL_BUT_A_NUMBER_TYPED_IN: [&str; 5] = [
     "a column",
     "one value",
@@ -1604,7 +1608,7 @@ const FORMS_THAT_READ_THE_COLUMN: [&str; 3] = ["a column", "one value", "the fir
 /// The tables on which no value reaches the cast that `all_horizontal` makes.
 const NO_VALUE_REACHES_THE_CAST: [&str; 2] = ["no rows", "every column all null"];
 
-/// The classes of the grid that are no flag and that `all_horizontal` cannot cast to one.
+/// The classes of the grid that are no Boolean and that `all_horizontal` cannot cast to one.
 fn uncastable_classes() -> Vec<String> {
     classes()
         .iter()
@@ -1613,7 +1617,8 @@ fn uncastable_classes() -> Vec<String> {
         .collect()
 }
 
-/// What Polars' `remove` and the walk say apart in a predicate of any class beside a flag column.
+/// What Polars' `remove` and the walk say apart in a predicate of any class beside a Boolean
+/// column.
 fn known_remove_pair() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.extend([
@@ -1623,9 +1628,9 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
                 .one_of("column", CASTS_TO_A_FLAG)
                 .one_of("form", ALL_BUT_A_NUMBER_TYPED_IN),
             "Polars combines several predicates of a remove with `all_horizontal`, which casts a \
-             predicate of a whole number, a floating-point number, a decimal or the dtype Null to a \
-             flag, where a filter refuses any that is not a flag: the walk judges each predicate as \
-             a filter's, as the documentation of `remove` reads: stricter by design (a Polars bug \
+             predicate of an integer, a float, a decimal or the dtype Null to a Boolean, where a \
+             filter refuses any that is not a Boolean: the walk judges each predicate as a \
+             filter's, as the documentation of `remove` reads: stricter by design (a Polars bug \
              candidate, #292)",
         )
         .saying("rule filter-predicate-is-boolean"),
@@ -1633,9 +1638,9 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new().is("form", "a number typed in"),
             "Polars combines several predicates of a remove with `all_horizontal`, which casts a \
-             number typed in to a flag, whatever the class of the column of the cell, where a \
-             filter refuses any predicate that is not a flag: the walk judges each predicate as a \
-             filter's, as the documentation of `remove` reads: stricter by design (a Polars bug \
+             numeric literal to a Boolean, whatever the class of the column of the cell, where a \
+             filter refuses any predicate that is not a Boolean: the walk judges each predicate as \
+             a filter's, as the documentation of `remove` reads: stricter by design (a Polars bug \
              candidate, #292)",
         )
         .saying("rule filter-predicate-is-boolean"),
@@ -1652,8 +1657,8 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
             "Polars combines several predicates of a remove with `all_horizontal`, whose cast of a \
              null of a class it cannot cast, such as a date, a binary or a list, holds no value to \
              refuse, so it runs the step on every table, where a filter refuses any predicate that \
-             is not a flag: the walk judges each predicate as a filter's, as the documentation of \
-             `remove` reads: stricter by design (a Polars bug candidate, #292)",
+             is not a Boolean: the walk judges each predicate as a filter's, as the documentation \
+             of `remove` reads: stricter by design (a Polars bug candidate, #292)",
         )
         .saying("rule filter-predicate-is-boolean"),
         Known::new(
@@ -1663,11 +1668,11 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
                 .is("form", "a null of the dtype")
                 .one_of("table", NO_VALUE_REACHES_THE_CAST),
             "Polars combines several predicates of a remove with `all_horizontal`, which refuses a \
-             null of the dtype of a text at the cast on a table of three rows, as it does a text, \
-             and skips the cast where no value reaches it, as in a table of no rows and in one of \
-             nulls, where it runs the step; a filter refuses any predicate that is not a flag: the \
-             walk judges each predicate as a filter's, as the documentation of `remove` reads: \
-             stricter by design (a Polars bug candidate, #292)",
+             null of the dtype of a string at the cast on a table of three rows, as it does a \
+             string, and skips the cast where no value reaches it, as in a table of no rows and in \
+             one of nulls, where it runs the step; a filter refuses any predicate that is not a \
+             Boolean: the walk judges each predicate as a filter's, as the documentation of \
+             `remove` reads: stricter by design (a Polars bug candidate, #292)",
         )
         .saying("rule filter-predicate-is-boolean"),
         Known::new(
@@ -1677,11 +1682,11 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
                 .one_of("form", FORMS_THAT_READ_THE_COLUMN)
                 .one_of("table", NO_VALUE_REACHES_THE_CAST),
             "Polars combines several predicates of a remove with `all_horizontal`, which refuses a \
-             predicate of another class, such as a text, a date or a list, at the cast where a \
-             value reaches it and skips the cast where none does, as in a table of no rows and in \
-             one of nulls, where it runs the step; a filter refuses any predicate that is not a \
-             flag: the walk judges each predicate as a filter's, as the documentation of `remove` \
-             reads: stricter by design (a Polars bug candidate, #292)",
+             predicate of another class, such as a string, a date or a list, at the cast where a \
+             value reaches it and skips the cast where no value does, as in a table of no rows and \
+             in one of nulls, where it runs the step; a filter refuses any predicate that is not a \
+             Boolean: the walk judges each predicate as a filter's, as the documentation of \
+             `remove` reads: stricter by design (a Polars bug candidate, #292)",
         )
         .saying("rule filter-predicate-is-boolean"),
         first_row_of_a_predicate(),
@@ -1695,8 +1700,8 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
                 .one_of("column", NO_CLASS)
                 .one_of("table", NO_VALUE_REACHES_THE_CAST),
             "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
-             whether a predicate that is a column of one of them is a flag, where Polars casts it \
-             to one on a table of no rows and on one of nulls (#237)",
+             whether a predicate that is a column of one of them is a Boolean, where Polars casts \
+             it to one on a table of no rows and on one of nulls (#237)",
         )
         .saying("the dtype of the function the expression starts with is not known"),
     ]);
@@ -1710,29 +1715,30 @@ fn known_remove_constraint() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new(),
-            "the walk judges the value of a keyword constraint in no context, as it does a filter's, \
-             though Polars plans it as the other side of an equality with the column (#179)",
+            "the walk judges the value of a keyword constraint in no context, as it does a \
+             filter's, though in its plan Polars makes it the other side of an equality with the \
+             column (#179)",
         )
         .saying("the context of the expression is not known"),
     );
     known
 }
 
-/// A place past the rows of the table, which the data decide.
+/// An index out of bounds of the table, which the data decide.
 fn out_of_bounds() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().one_of("null_on_oob", ["unset", "false"]),
-        "a place past the rows of the table is refused where `null_on_oob` is not true, which the \
-         data decide: where the grid gives the places, it tells by hand that they are past the \
-         rows of the table it runs on, which has three rows or none, and where it gives a column \
-         Polars' own method of the same indices says so",
+        "an index out of bounds of the table is refused where `null_on_oob` is not true, which the \
+         data decide: where the grid gives the indices, it tells by hand that they are out of \
+         bounds of the table it runs on, which has three rows or no rows, and where it gives a \
+         column Polars' own method of the same indices says so",
     )
     .saying("gather indices are out of bounds")
 }
 
-/// What Polars' `gather` and the walk say apart in the rows taken of a column of every class: a
-/// place past the rows, which the data decide.
+/// What Polars' `gather` and the walk say apart in the rows taken of a column of every class: an
+/// index out of bounds, which the data decide.
 fn known_rows_taken() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.push(
@@ -1746,9 +1752,10 @@ fn known_rows_taken() -> Vec<Known<Kind>> {
                     "a place past the rows, null_on_oob false",
                 ],
             ),
-            "a place past the rows of the table is refused where `null_on_oob` is not true, which the \
-             data decide: the places are in the rows of a table of three rows and past those of one of \
-             none, and the grid tells by hand that they are past the rows of the table it runs on",
+            "an index out of bounds of the table is refused where `null_on_oob` is not true, which \
+             the data decide: the indices are in the rows of a table of three rows and out of \
+             bounds of one of no rows, and the grid tells by hand that they are out of bounds of \
+             the table it runs on",
         )
         .saying("gather indices are out of bounds"),
     );
@@ -1763,15 +1770,16 @@ fn known_gather_class() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("column", NO_CLASS),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell that \
-             indices of one of them are no whole number, which Polars refuses (#237)",
+            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+             that indices of one of them are no integer, which Polars refuses (#237)",
         )
         .saying("`gather` indices must have integer dtype"),
     ]);
     known
 }
 
-/// What Polars' `gather` and the walk say apart in the places typed in and in an expression of them.
+/// What Polars' `gather` and the walk say apart in the literal indices and in an expression of
+/// them.
 fn known_gather_places() -> Vec<Known<Kind>> {
     let mut known = known_unbuildable();
     known.push(out_of_bounds());
@@ -1824,10 +1832,10 @@ fn known_seq_several() -> Vec<Known<Kind>> {
                     "two values of two columns",
                 ],
             ),
-            "the first two values of a column are as many as the rows of a table of no rows, which is \
-             none, so Polars meets them with the rows there, and the walk reads two values as a count \
-             the data decide, which is neither one value nor the table's rows: the sample's rows by \
-             chance (#232)",
+            "the first two values of a column are as many as the rows of a table of no rows, which \
+             is zero, so Polars meets them with the rows there, and the walk reads two values as a \
+             count the data decide, which is neither one value nor the table's rows: the sample's \
+             rows by chance (#232)",
         )
         .saying("rule values-meet-in-count"),
         Known::new(

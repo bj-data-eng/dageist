@@ -1,36 +1,36 @@
 //! The methods of lists that take another list, held to Polars over grids, both ways.
 //!
 //! The methods are `Expr.list.concat`, which Python builds as `concat_list([self, *other])`;
-//! `Expr.list.gather`, which takes the places of the elements to keep as a list of whole numbers;
-//! `Expr.list.set_union`, `set_difference`, `set_intersection` and `set_symmetric_difference`, which
-//! meet the elements of two lists as sets; and `Expr.arr.dot`, which multiplies two arrays of one
-//! width by their positions and sums.
+//! `Expr.list.gather`, which takes the indices of the elements to keep as a list of integers;
+//! `Expr.list.set_union`, `set_difference`, `set_intersection` and `set_symmetric_difference`,
+//! which meet the elements of two lists as sets; and `Expr.arr.dot`, which multiplies two arrays of
+//! one width by their positions and sums.
 //!
-//! Python refuses nothing of these before Polars is asked, as `list.py` and `array.py` read, but it
-//! turns what it is given into an expression: a Python collection is `pl.lit(collection)`, a list
-//! typed in, which is one value of the dtype `List(T)`, and `dot` makes a sequence an array with
-//! `lit(sequence).list.to_array(len(sequence))`, so a document writes that as the calls it is. A
-//! list that stands where Polars takes an array is refused by Polars, whatever the rows.
+//! Python refuses no argument of these before Polars is asked, as `list.py` and `array.py` read,
+//! but it turns what it is given into an expression: a Python collection is `pl.lit(collection)`, a
+//! list literal, which is one value of the dtype `List(T)`, and `dot` makes a sequence an array
+//! with `lit(sequence).list.to_array(len(sequence))`, so a document writes that as the calls it is.
+//! A list that stands where Polars takes an array is refused by Polars, whatever the rows.
 //!
 //! What the grids cross:
 //!
 //! - the receiver and the other list, each a column of every class and dtype of the world, lists
-//!   and arrays of every element dtype included: every class beside every class;
+//!   and arrays of every inner dtype included: every class beside every class;
 //! - the other expression in every form: a column, one value of it, its first row, a literal and a
-//!   typed null of the class, a number typed in at the edges of the whole numbers and of the numbers
-//!   with a fraction given each dtype or none, and a null given each dtype or none, beside a receiver
-//!   of a few classes in every form;
-//! - the other list typed in: every sequence of kinds of element, the list of one element of each
-//!   class with the dtype of a list of it, and a list given every dtype word, and the same list made
-//!   an array by `to_array`, beside a list and an array receiver and one that is neither;
+//!   typed null of the class, a numeric literal at the edges of the integers and of the floats
+//!   given each dtype or no explicit dtype, and a null given each dtype or no explicit dtype,
+//!   beside a receiver of a few classes in every form;
+//! - the other list as a list literal: every sequence of element classes, the list of one element
+//!   of each class with the dtype of a list of it, and a list given every dtype word, and the same
+//!   list made an array by `to_array`, beside a list and an array receiver and one that is neither;
 //! - the other list made of expressions: a list that `concat_list` makes of a column of every class,
 //!   and an array that `concat_arr` makes of one, of every width one to three;
-//! - the receiver and the other list of every unit, zone and precision, each stored and built, which
-//!   Polars reads at every depth of the lists and the arrays;
-//! - the places of `gather`, with `null_on_oob` not set, true and false;
-//! - arrays built of null, of Int64 and of text at every width one to three, each as the receiver
-//!   and as the other list, beside the stored arrays: the width an operand that is a null array
-//!   leaves open, and the one a null array that is the receiver does not;
+//! - the receiver and the other list of every time unit, time zone and precision, each stored and
+//!   built, which Polars reads at every depth of the lists and the arrays;
+//! - the indices of `gather`, with `null_on_oob` not set, true and false;
+//! - arrays built of null, of Int64 and of strings at every width one to three, each as the
+//!   receiver and as the other list, beside the stored arrays: the width an operand that is a null
+//!   array leaves open, and the one a null array that is the receiver does not;
 //! - several lists given to `concat`, each a column or one built, crossed over every class of the
 //!   receiver, of the second list and of the third;
 //! - the `set_*` methods beside structs: the lists of a struct the world holds and the lists built
@@ -40,29 +40,29 @@
 //!   one and a refusal of Polars stands as a panic does: the grid cannot tell the one from the other
 //!   there, and the evidence of the rule `element-dtype-is-implemented` for these pairs is the test
 //!   of `tables/panics.rs`, which runs each pair in a process of its own, in each engine;
-//! - the `set_*` methods given a null as the other list, typed in each dtype word or none and a
-//!   typed null of each class, beside a receiver of every class, at every place an expression
-//!   stands, a group and a window and the order of a window among them (the grid
-//!   `list-set-null-classes`): Polars means to accept a set beside a null, so the walk allows it,
-//!   and where Polars panics on it the cell is a Polars bug candidate (#292) that a `Known` line
-//!   names; the grid `list-set-nulls` crosses the same sets with the nulls a document can make,
-//!   on each side, at every place and after the calls that tell the engines apart;
-//! - every place an expression stands: those of the tables, a window that does not join and one that
-//!   does, and a pivot's aggregate.
+//! - the `set_*` methods given a null as the other list, a null literal given each dtype word or
+//!   none and a typed null of each class, beside a receiver of every class, in every context, a
+//!   group and a window and the order of a window among them (the grid `list-set-null-classes`):
+//!   Polars means to accept a set beside a null, so the walk allows it, and where Polars panics on
+//!   it the cell is a Polars bug candidate (#292) that a `Known` line names; the grid
+//!   `list-set-nulls` crosses the same sets with the nulls a document can make, on each side, in
+//!   every context and after the calls that tell the engines apart;
+//! - every context: those of the tables, a window that does not join and one that does, and a
+//!   pivot's aggregate.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
-//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
-//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
-//! the dtype of the schema is compared even where the rows then fail.
+//! Polars is asked as a step, on a table of three rows and on an empty table, as the tables count a
+//! combination. A cell is agreed on where the walk and Polars both allow it with the dtype Polars
+//! gives, the full name of it where both allow the call in a select, or both refuse it, and the
+//! dtype of the schema is compared even where execution then fails.
 //!
 //! What the axes leave out, and why:
 //!
 //! - a list of lists, which a document does not hold, and the dtype of an array given to a list,
 //!   which a document cannot write: the framework's axes of typed lists say so;
 //! - the classes of the receiver and of the other list are crossed in a select only, with every
-//!   class beside every class by the grid of the pairs and a few classes by the rest: a place does
-//!   not read an argument differently, and the grid of every place crosses each method with the
-//!   arguments it is given where a cell varies nothing;
+//!   class beside every class by the grid of the pairs and a few classes by the rest: a context
+//!   does not read an argument differently, and the grid of every context crosses each method with
+//!   its base arguments;
 //! - the arrays built have the widths one to three, which are the widths the world's arrays and the
 //!   arrays `dot` is given decide: no step makes an array of no values;
 //! - `list.concat` of more than one list is crossed with columns of one class and a column of the
@@ -164,11 +164,11 @@ enum Wrap {
 enum Held {
     /// A column of the world, and how it is given.
     Column(Column, Form),
-    /// A value typed in, and the dtype it is given where it has one.
+    /// A literal, and the dtype it is given where it has one.
     Literal(Written, Option<String>),
-    /// A list typed in with `polars.lit`, and the dtype it is given where it has one.
+    /// A list literal written with `polars.lit`, and the dtype it is given where it has one.
     Typed(Listed, Option<String>),
-    /// A list typed in, made an array of the width of its elements by `list.to_array`.
+    /// A list literal, made an array of the width of its elements by `list.to_array`.
     TypedArray(Listed, Option<String>),
     /// A column gathered into a list, or into an array, by the function that makes one.
     Built(Column, Wrap),
@@ -265,7 +265,7 @@ enum Beside {
     AColumn,
 }
 
-/// What a cell asks: one call of a method, at a place.
+/// What a cell asks: one call of a method, in a context.
 #[derive(Debug, Clone)]
 struct Spec {
     which: Which,
@@ -303,7 +303,7 @@ fn select_context() -> Context {
     Context::step(Outer::Select)
 }
 
-/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+/// The case of the cell: the expression in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels: Vec<&str> = Vec::new();
@@ -405,8 +405,7 @@ impl Point {
         })
     }
 
-    /// The method is `which`, and the receiver is the one the method takes where a cell varies
-    /// nothing.
+    /// The method is `which`, and the receiver is the one the method takes by default.
     fn call(&mut self, which: Which) {
         self.which = Some(which);
         self.receiver = base_receiver(which);
@@ -424,7 +423,7 @@ impl Point {
     }
 }
 
-/// The receiver a call is given where a cell varies nothing: the list or the array the method takes.
+/// The receiver a call is given by default: the list or the array the method takes.
 fn base_receiver(which: Which) -> Held {
     let label = if which == Which::Dot {
         "Array(Int64, 2)"
@@ -434,8 +433,8 @@ fn base_receiver(which: Which) -> Held {
     Held::column(World::get().column(label))
 }
 
-/// The other list a call is given where a cell varies nothing: a column of the dtype the method
-/// takes, and for `gather` the places of the first element.
+/// The other list a call is given by default: a column of the dtype the method takes, and for
+/// `gather` the index of the first element.
 fn base_other(which: Which) -> Held {
     match which {
         Which::Dot => Held::column(World::get().column("Array(Int64, 2)")),
@@ -499,8 +498,8 @@ fn forms_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The lists typed in: every sequence of kinds of element, up to two, and the list of one element
-/// of each class with the dtype of a list of it.
+/// The list literals: every sequence of element classes, up to two, and the list of one element of
+/// each class with the dtype of a list of it.
 fn typed_lists() -> Choices<Held> {
     let mut axis = Choices::new("other");
     for (label, list) in lists::sequences(2).iter() {
@@ -537,7 +536,7 @@ fn typed_arrays() -> Choices<Held> {
     axis
 }
 
-/// The grid of the lists typed in.
+/// The grid of the list literals.
 fn typed_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("list-typed")
@@ -552,7 +551,7 @@ fn typed_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of the lists typed in, given every dtype word, beside a list and an array.
+/// The grid of the list literals, given every dtype word, beside a list and an array.
 fn typed_words_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("list-typed-words")
@@ -604,8 +603,8 @@ fn built_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of the units, the zones and the precisions of the elements, stored and built, at every
-/// depth: the receiver and the other list are each a column of a moment, a length of time or a
-/// decimal, stored in a list or an array or made by a function, beside each other.
+/// depth: the receiver and the other list are each a column of a datetime, a duration or a decimal,
+/// stored in a list or an array or made by a function, beside each other.
 fn units_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("list-units")
@@ -650,7 +649,7 @@ fn stored_units(name: &'static str) -> Choices<Held> {
     axis
 }
 
-/// The places `gather` takes, with `null_on_oob` not set, true and false.
+/// The indices `gather` takes, with `null_on_oob` not set, true and false.
 fn oob_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("list-gather-oob")
@@ -707,8 +706,8 @@ fn oob_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The arrays a width is crossed with, stored and built of a whole number and of a null, beside which
-/// an array of nulls is no other width's, and typed in.
+/// The arrays a width is crossed with, stored and built of an integer and of a null, beside which
+/// an array of nulls is no other width's, and array literals.
 fn widths(name: &'static str, typed: bool) -> Choices<Held> {
     let numbers = World::get().column("Int64");
     let nulls = World::get().column("Null");
@@ -763,8 +762,8 @@ fn widths(name: &'static str, typed: bool) -> Choices<Held> {
     axis
 }
 
-/// The grid of the widths of the arrays `concat` joins and `dot` multiplies, stored, built and typed
-/// in, of whole numbers and of nulls, as the receiver and as the other array.
+/// The grid of the widths of the arrays `concat` joins and `dot` multiplies, stored, built and
+/// written as literals, of integers and of nulls, as the receiver and as the other array.
 fn widths_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("list-array-widths")
@@ -887,8 +886,8 @@ fn sets(name: &'static str) -> Choices<Which> {
     )
 }
 
-/// The other list of a set that is a null: one typed in, given each dtype word or none, and the null
-/// of the dtype of a column of every class.
+/// The other list of a set that is a null: a null literal, given each dtype word or none, and the
+/// null of the dtype of a column of every class.
 fn null_others() -> Choices<Held> {
     let mut axis = Choices::new("other");
     for (word_label, word) in lists::dtype_words_of_run().iter() {
@@ -906,7 +905,7 @@ fn null_others() -> Choices<Held> {
     axis
 }
 
-/// The grid of the sets of lists beside a null, at every place: Polars asserts the lengths of the
+/// The grid of the sets of lists beside a null, in every context: Polars asserts the lengths of the
 /// validity of the lists and the null where it meets one list beside the lists of a group.
 fn set_nulls_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -920,8 +919,7 @@ fn set_nulls_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every place, for each method with the arguments it is given where a cell varies
-/// nothing, beside a column or not.
+/// The grid of every context, for each method with its base arguments, beside a column or not.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("list-places")
@@ -993,7 +991,7 @@ const NO_CLASS_ELEMENTS: [&str; 12] = [
 ];
 
 /// What the grids leave to a `Known` line: the data, the schema and the rows of a set method, the
-/// number typed in without a dtype and the null given a dtype, and the first row.
+/// numeric literal without an explicit dtype and the null given a dtype, and the first row.
 fn known_meetings() -> Vec<Known<Kind>> {
     let typed_null = ["a typed null", "null as "];
     let first_row = "the first row is one value on every table that has a row, which Polars meets \
@@ -1012,7 +1010,7 @@ fn known_meetings() -> Vec<Known<Kind>> {
                 ],
             ),
             "an index of `list.gather` lies beyond a list of the table, which the data decide: the \
-             places the grid gives are those of a list of one element or two, and a stored list \
+             indices the grid gives are those of a list of one element or two, and a stored list \
              holds fewer",
         )
         .saying("gather indices are out of bounds"),
@@ -1031,7 +1029,7 @@ fn known_meetings() -> Vec<Known<Kind>> {
                     ],
                 ),
             "an index of `list.gather` lies beyond a list of the table, which the data decide: the \
-             places that are given are a column of lists or a list typed in, whose values a stored \
+             indices that are given are a column of lists or a list literal, whose values a stored \
              list may not hold as many as",
         )
         .saying("gather indices are out of bounds"),
@@ -1041,17 +1039,17 @@ fn known_meetings() -> Vec<Known<Kind>> {
                 .is("method", "Expr.list.gather")
                 .one_of("dtype", ["none", "List(Int8)", "List(UInt8)"]),
             "an index of `list.gather` lies beyond a list of the table, which the data decide: the \
-             places typed in under each dtype word are those of a list of one element or two, and a \
-             stored list holds fewer",
+             literal indices under each dtype word are those of a list of one element or two, and \
+             a stored list holds fewer",
         )
         .saying("gather indices are out of bounds"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("method", SETS),
-            "Polars plans the dtype of a set of two lists as the receiver's and gives the elements \
-             of the supertype of both by the rows, so the dtype of its schema is not that of its \
-             rows, which the tables record as a refusal and the walk keeps (a Polars bug \
-             candidate, #292)",
+            "Polars resolves the dtype of a set of two lists to the receiver's and gives the \
+             elements of the supertype of both at execution, so the dtype of its schema is not \
+             that of its rows, which the tables record as a refusal and the walk keeps (a Polars \
+             bug candidate, #292)",
         )
         .saying("the schema says"),
         Known::new(
@@ -1077,9 +1075,8 @@ fn known_meetings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("method", SETS)
                 .contains_one_of("other", ["typed ["]),
-            "Polars casts a list typed in to the dtype of the list it meets, as one value, where \
-             the tables, measured with columns, record the conversion of a column it refuses \
-             (#258)",
+            "Polars casts a list literal to the dtype of the list it meets, as one value, where \
+             the tables, measured with columns, record the cast of a column it refuses (#258)",
         )
         .saying("not supported"),
         Known::new(
@@ -1087,8 +1084,8 @@ fn known_meetings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("method", ["Expr.list.concat", SETS[0], SETS[1], SETS[2], SETS[3]])
                 .contains_one_of("other", typed_null),
-            "Polars converts a typed null without casting any value, to a list, a moment or text, \
-             where the tables measure the unsupported conversion of the non-null values of the \
+            "Polars gives a typed null a list, a datetime or a string dtype without casting any \
+             value, where the tables measure the unsupported cast of the non-null values of the \
              dtype (#228)",
         )
         .saying_one_of(&[
@@ -1101,10 +1098,11 @@ fn known_meetings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("method", SETS)
                 .contains_one_of("other", ["a typed null", "null as "]),
-            "Polars means to accept a set beside a null, and its kernel reads the validity of the one \
-             value beside the validity of the lists of many rows or groups, and panics in the places \
-             and after the calls its engines decide, in a group, a window and the order of one (a \
-             Polars bug candidate, #292); the grid `list-set-nulls` crosses what follows the call",
+            "Polars means to accept a set beside a null, and its kernel reads the validity of the \
+             one value beside the validity of the lists of many rows or groups, and panics in the \
+             contexts and after the calls its engines decide, in a group, a window and the order \
+             of one (a Polars bug candidate, #292); the grid `list-set-nulls` crosses what follows \
+             the call",
         )
         .saying("assertion `left == right` failed"),
         Known::new(
@@ -1112,8 +1110,8 @@ fn known_meetings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.list.concat")
                 .is("form", "a typed null"),
-            "Polars converts a typed null receiver without casting any value, where the tables \
-             measure the unsupported conversion of the non-null values of the dtype (#228)",
+            "Polars gives a typed null receiver its dtype without casting any value, where the \
+             tables measure the unsupported cast of the non-null values of the dtype (#228)",
         )
         .saying_one_of(&[
             "casting from ",
@@ -1125,8 +1123,8 @@ fn known_meetings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.list.concat")
                 .contains_one_of("other", [" as none"]),
-            "a number typed in without a dtype is an operand whose dtype the walk leaves not known, \
-             where Polars settles it beside the receiver (#227)",
+            "a numeric literal without an explicit dtype is an operand whose dtype the walk leaves \
+             not known, where Polars settles it beside the receiver (#227)",
         )
         .saying("the dtype of an argument of"),
         Known::new(
@@ -1167,9 +1165,9 @@ fn known_meetings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.list.concat")
                 .contains_one_of("other", NO_CLASS_ELEMENTS),
-            "the tables do not measure the method on a list or an array of that element dtype, \
-             which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \
-             stricter by design",
+            "the tables do not measure the method on a list or an array of that inner dtype, which \
+             Polars may panic on, so the rule element-dtype-is-measured leaves it out: stricter by \
+             design",
         )
         .saying("rule element-dtype-is-measured"),
         Known::new(
@@ -1179,7 +1177,7 @@ fn known_meetings() -> Vec<Known<Kind>> {
                 .one_of("method", SETS)
                 .contains_one_of("other", NO_CLASS),
             "the tables have no class for Binary, Categorical or Enum, so the walk cannot judge a \
-             list or an array built of one beside a list of nulls, and refuses it at the rows, \
+             list or an array built of one beside a list of nulls, and refuses it at execution, \
              where Polars takes it (#237)",
         )
         .saying("to list type"),
@@ -1200,9 +1198,9 @@ fn known_meetings() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("method", "Expr.list.concat")
                 .contains_one_of("other", ["as Date", "as Datetime"]),
-            "a date typed in past the dates `Date` holds, and a moment at the edge of the 64-bit \
-             range, are read as text by Polars as it gathers them into a list of text, and panic in \
-             the limit of the calendar's range, which Polars already tracks (#292)",
+            "a date literal out of the range of `Date`, and a datetime at the edge of the `Int64` \
+             range, are cast to a string by Polars as it gathers them into a list of strings, and \
+             panic in the limit of the calendar's range, which Polars already tracks (#292)",
         )
         .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
         Known::new(
@@ -1239,12 +1237,12 @@ fn every_form_of_the_other_expression_is_what_polars_says() {
 }
 
 #[test]
-fn a_list_typed_in_is_what_polars_says() {
+fn a_list_literal_is_what_polars_says() {
     typed_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn a_list_typed_in_with_every_dtype_word_is_what_polars_says() {
+fn a_list_literal_with_every_dtype_word_is_what_polars_says() {
     typed_words_grid().assert_agree(&known(), 1_000);
 }
 
@@ -1259,7 +1257,7 @@ fn every_unit_zone_and_precision_in_a_list_is_what_polars_says() {
 }
 
 #[test]
-fn the_places_gather_takes_are_what_polars_says() {
+fn the_indices_gather_takes_are_what_polars_says() {
     oob_grid().assert_agree(&known(), 80);
 }
 
@@ -1274,7 +1272,7 @@ fn several_lists_given_to_concat_are_what_polars_says() {
 }
 
 #[test]
-fn each_method_is_what_polars_says_in_every_place() {
+fn each_method_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 500);
 }
 
@@ -1289,6 +1287,6 @@ fn a_set_of_lists_of_structs_beside_every_class_is_what_polars_says() {
 }
 
 #[test]
-fn a_set_of_lists_beside_a_null_is_what_polars_says_at_every_place() {
+fn a_set_of_lists_beside_a_null_is_what_polars_says_in_every_context() {
     set_nulls_grid().assert_agree(&known(), 1_000);
 }

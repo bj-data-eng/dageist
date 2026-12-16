@@ -2,17 +2,18 @@
 //!
 //! The functions are `polars.all_horizontal` and `any_horizontal`, which say whether all or any of
 //! the expressions hold in each row, `min_horizontal`, `max_horizontal`, `sum_horizontal` and
-//! `mean_horizontal`, which give the least, the greatest, the sum and the mean of the values of each
-//! row, `coalesce`, which gives the first value of each row that is not null, `concat_str`,
-//! which joins the texts of each row, and `cum_sum_horizontal`, which gives the running sum along each
-//! row as a struct with a field for each expression, named as the expression is.
+//! `mean_horizontal`, which give the least, the greatest, the sum and the mean of the values of
+//! each row, `coalesce`, which gives the first value of each row that is not null, `concat_str`,
+//! which joins the strings of each row, and `cum_sum_horizontal`, which gives the running sum along
+//! each row as a struct with a field for each expression, named as the expression is.
 //!
-//! Python refuses nothing of these before Polars is asked, as `horizontal.py`, `lazy.py` and
+//! Python refuses no argument of these before Polars is asked, as `horizontal.py`, `lazy.py` and
 //! `as_datatype.py` read: each parses its arguments into a list of expressions, a list given as the
 //! first argument is the same call as its items given one by one, and a string is a column. The
 //! catalogue holds the expressions as the arguments, as `polars.struct` does, and `coalesce` and
-//! `concat_str` as Python names them, `exprs` and `more_exprs`. Polars refuses, whatever the values,
-//! a call of no expression, and the classes that no supertype, no sum or no text joins.
+//! `concat_str` as Python names them, `exprs` and `more_exprs`. Polars refuses, whatever the
+//! values, a call of no expression, and the classes that no supertype, no sum or no string join
+//! takes.
 //!
 //! What the grids cross:
 //!
@@ -21,42 +22,43 @@
 //!   included, and how it is given: the column, one value of it, its first row, which runs on a table
 //!   of no rows and has no null among its values, a literal of the class, and a null of its dtype;
 //! - two expressions: every class beside every class, each a column, and the second of each form: a
-//!   column of every class in every form, a number typed in at the edges of the whole numbers and of
-//!   the numbers with a fraction given each dtype or none, and a null given each dtype or none,
-//!   beside a first expression of a few classes in every form;
-//! - two expressions of every unit, every zone and every precision a moment, a length of time and a
-//!   decimal have, each beside each: the dtype a call gives is held to Polars in full there;
+//!   column of every class in every form, a numeric literal at the edges of the integers and of the
+//!   floats given each dtype or no explicit dtype, and a null given each dtype or no explicit
+//!   dtype, beside a first expression of a few classes in every form;
+//! - two expressions of every time unit, every time zone and every precision a datetime, a duration
+//!   and a decimal have, each beside each: the dtype a call gives is held to Polars in full there;
 //! - three expressions, and a call of more, each a column of a class of each kind, and a call of
-//!   more whose moments, lengths of time and decimals are of different units, zones and precisions;
-//! - the flag `ignore_nulls` of `sum_horizontal`, `mean_horizontal` and `concat_str` set each way,
-//!   beside every class, and the separator of `concat_str`, a text at each of the edges of the
-//!   framework's texts;
+//!   more whose datetimes, durations and decimals are of different time units, time zones and
+//!   precisions;
+//! - the Boolean parameter `ignore_nulls` of `sum_horizontal`, `mean_horizontal` and `concat_str`
+//!   set each way, beside every class, and the separator of `concat_str`, a string at each of the
+//!   edges of the framework's strings;
 //! - the name each call gives, by a select that holds a column beside it, the column the call is
 //!   named after and the column it is not: two items of a select that are named alike are refused;
-//! - every place an expression stands: those of the tables, a window that does not join and one that
-//!   does, and a pivot's aggregate.
+//! - every context: those of the tables, a window that does not join and one that does, and a
+//!   pivot's aggregate.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
-//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
-//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
-//! the dtype of the schema is compared even where the rows then fail.
+//! Polars is asked as a step, on a table of three rows and on an empty table, as the tables count a
+//! combination. A cell is agreed on where the walk and Polars both allow it with the dtype Polars
+//! gives, the full name of it where both allow the call in a select, or both refuse it, and the
+//! dtype of the schema is compared even where execution then fails.
 //!
 //! What the axes leave out, and why:
 //!
 //! - `coalesce` and `concat_str` take their first expression as `exprs`, which Python requires, so
-//!   no call of none is written of them;
-//! - the flags are crossed with a first expression of every class in every form and a second of
-//!   every class in the form of a column only: the forms of a value the flags do not read are those
-//!   of the grids of the forms and of the places;
+//!   no call of no expression is written of them;
+//! - the Boolean parameters are crossed with a first expression of every class in every form and a
+//!   second of every class in the form of a column only: the forms of a value the Boolean
+//!   parameters do not read are those of the grids of the forms and of the contexts;
 //! - `eager` of `coalesce` is in Python's signature and is not offered: it takes Series, which a
 //!   step does not hold;
-//! - the flags, the separators, the forms of the second expression and the number of expressions are
-//!   crossed in a select only, and with the receivers that the rule of each reads: a place does not
-//!   read an argument differently, and the grid of every place crosses each function with the
-//!   arguments it is given where a cell varies nothing;
+//! - the Boolean parameters, the separators, the forms of the second expression and the number of
+//!   expressions are crossed in a select only, and with the receivers that the rule of each reads:
+//!   a context does not read an argument differently, and the grid of every context crosses each
+//!   function with its base arguments;
 //! - three expressions are crossed with a class of each kind, and a call of more with the classes
-//!   that decide what the functions give of whole numbers, floats, text and moments: the grid of the
-//!   pairs crosses every class beside every class.
+//!   that decide what the functions give of integers, floats, strings and datetimes: the grid of
+//!   the pairs crosses every class beside every class.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::doc::{self, call, chain, column, many, then};
@@ -70,7 +72,8 @@ use serde_json::{Map, Value, json};
 use super::rolling::{Form, NO_CLASS, Stand, given, known_unbuildable, select};
 use super::value_methods::{Operand, operand_forms, operands};
 
-/// The functions a call of none is written for: Python takes all their expressions as `*exprs`.
+/// The functions a call of no expression is written for: Python takes all their expressions as
+/// `*exprs`.
 const FUNCTIONS_OF_NONE: [&str; 7] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
@@ -122,13 +125,13 @@ impl Which {
         }
     }
 
-    /// Whether Python takes the first expression as a parameter of its own, `exprs`, and the rest as
-    /// `*more_exprs`, so that a call of none cannot be written.
+    /// Whether Python takes the first expression as a parameter of its own, `exprs`, and the rest
+    /// as `*more_exprs`, so that a call of no expression cannot be written.
     const fn first_is_required(self) -> bool {
         matches!(self, Self::Coalesce | Self::ConcatStr)
     }
 
-    /// The flag the function takes, where it takes one.
+    /// The Boolean parameter the function takes, where it takes one.
     const fn flag(self) -> Option<&'static str> {
         match self {
             Self::SumHorizontal | Self::MeanHorizontal | Self::ConcatStr => Some("ignore_nulls"),
@@ -164,7 +167,7 @@ fn every_function(name: &'static str) -> Choices<Which> {
     functions(name, |_| true, "")
 }
 
-/// What a cell asks: one call of a function, at a place.
+/// What a cell asks: one call of a function, in a context.
 #[derive(Debug, Clone)]
 struct Spec {
     which: Which,
@@ -173,9 +176,9 @@ struct Spec {
     /// The expressions the function is given, in order.
     given: Vec<Operand>,
     stand: Stand,
-    /// The time zone the first expression is converted to, where it is.
+    /// The time zone `dt.convert_time_zone` gives the first expression, where it is given one.
     first_zone: Option<&'static str>,
-    /// The time zone the second expression is converted to, where it is.
+    /// The time zone `dt.convert_time_zone` gives the second expression, where it is given one.
     second_zone: Option<&'static str>,
 }
 
@@ -232,7 +235,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     ))
 }
 
-/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+/// The case of the cell: the expression in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels: Vec<&str> = Vec::new();
@@ -307,15 +310,15 @@ impl Point {
         })
     }
 
-    /// The function is the one given, with nothing else set.
+    /// The function is the one given, with no other argument set.
     fn call(&mut self, which: Which) {
         self.which = Some(which);
         self.flag = None;
         self.separator = None;
     }
 
-    /// The expression at `at` is `operand`, in place of what it was, and the ones before it are
-    /// the column of whole numbers of 64 bits where there are none.
+    /// The expression at `at` is `operand`, instead of what it was, and the ones before it are the
+    /// column of `Int64` where there are none.
     fn give(&mut self, at: usize, operand: Operand) {
         while self.given.len() <= at {
             self.given.push(base_operand());
@@ -324,7 +327,7 @@ impl Point {
     }
 }
 
-/// What an expression is where a cell varies nothing: a column of whole numbers of 64 bits.
+/// What an expression is by default: a column of `Int64`.
 fn base_operand() -> Operand {
     Operand::Column(World::get().column("Int64").clone(), Form::Column)
 }
@@ -346,20 +349,20 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
 }
 
 /// Why the grids that cross an argument stand in a select only.
-const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only: a place does not \
-     read an argument differently, except that Polars may not evaluate a call at a place, and the \
-     refusals of the classes, the forms and the number of expressions are Polars', whatever the \
-     place; the grid of every place crosses each function with the arguments it is given where a \
-     cell varies nothing";
+const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only: a context does \
+     not read an argument differently, except that Polars may not evaluate a call in a context, \
+     and the refusals of the classes, the forms and the number of expressions are Polars', \
+     whatever the context; the grid of every context crosses each function with its base \
+     arguments";
 
 fn receivers() -> Choices<Column> {
     World::get().columns_of_run("receiver")
 }
 
-/// The columns that stand as the first expression where a grid crosses what follows it: a whole
-/// number, a float, text, a flag, a date and a moment, so that the classes the functions give a
-/// whole number, a float, text, a flag and a moment for are each met. The grid of the pairs crosses
-/// every class.
+/// The columns that stand as the first expression where a grid crosses what follows it: an integer,
+/// a float, a string, a Boolean, a date and a datetime, so that the classes the functions give an
+/// integer, a float, a string, a Boolean and a datetime for are each met. The grid of the pairs
+/// crosses every class.
 fn own_receivers() -> Choices<Column> {
     let mut axis = Choices::new("receiver");
     for label in [
@@ -374,13 +377,13 @@ fn own_receivers() -> Choices<Column> {
     }
     axis.leave_out(
         "every other class",
-        "the grid crosses what follows the first expression with a whole number, a float, text, a \
-         flag, a date and a moment: the grid of the pairs crosses every class",
+        "the grid crosses what follows the first expression with an integer, a float, a string, a \
+         Boolean, a date and a datetime: the grid of the pairs crosses every class",
     )
 }
 
 /// The classes three expressions and more are crossed with, one of each kind: the sums, the least
-/// and the greatest of a whole number, a float, text, a flag, a date, a moment and a length of time,
+/// and the greatest of an integer, a float, a string, a Boolean, a date, a datetime and a duration,
 /// the supertype of what Polars cannot find one for, a null, a decimal, a list, an array and a
 /// struct.
 const OF_EACH_KIND: [&str; 12] = [
@@ -420,7 +423,8 @@ fn none_grid() -> Verdicts<Outcome> {
             functions(
                 "function",
                 |which| !which.first_is_required(),
-                "Python requires the first expression of it as `exprs`, so no call of none is written",
+                "Python requires the first expression of it as `exprs`, so no call of no \
+                 expression is written",
             ),
             |point, which| {
                 point.call(*which);
@@ -494,7 +498,8 @@ fn forms_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of two moments in a time zone each: Polars finds no dtype that two zones have in common.
+/// The grid of two datetimes in a time zone each: Polars finds no dtype that two time zones have in
+/// common.
 fn zones_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-zones")
@@ -546,16 +551,16 @@ enum Beside {
     TheField,
     /// A field renamed `cum_sum`, the name of the running sum.
     CumSum,
-    /// A field renamed as the column of whole numbers is.
+    /// A field renamed as the column of integers is.
     TheWholeNumbers,
 }
 
 impl Named {
     /// The case: a select of the call and, where a cell has one, the field the item beside reads.
     ///
-    /// The expressions are the field `x` of a struct and a column of whole numbers, so that the call
-    /// is named after the field where it is named after its first expression, and `cum_sum` where
-    /// it is Polars' running sum. The item beside is a field of the struct, read under the name the
+    /// The expressions are the field `x` of a struct and a column of integers, so that the call is
+    /// named after the field where it is named after its first expression, and `cum_sum` where it
+    /// is Polars' running sum. The item beside is a field of the struct, read under the name the
     /// cell gives it: Polars refuses two items that write one name.
     fn case(&self) -> Result<Case, String> {
         let which = self.which.ok_or("no function")?;
@@ -650,10 +655,10 @@ fn names_grid() -> Verdicts<Outcome> {
         .judge(|point| question.judge(point.case()))
 }
 
-/// The moments, the lengths of time, the dates and the decimals the functions give a dtype of that
-/// differs with the unit, the zone or the precision of what they are given: each unit of a moment
-/// with and without a zone, each unit of a length of time, a date, a decimal of two precisions, and
-/// a whole number and a float, beside which a moment or a decimal is met.
+/// The datetimes, the durations, the dates and the decimals the functions give a dtype of that
+/// differs with the time unit, the time zone or the precision of what they are given: each time
+/// unit of a datetime with and without a time zone, each time unit of a duration, a date, a decimal
+/// of two precisions, and an integer and a float, beside which a datetime or a decimal is met.
 const OF_EVERY_UNIT: [&str; 14] = [
     "Datetime(ms)",
     "Datetime(us)",
@@ -671,7 +676,8 @@ const OF_EVERY_UNIT: [&str; 14] = [
     "Float64",
 ];
 
-/// The columns of every unit, zone and precision, each as the first or the second expression.
+/// The columns of every time unit, time zone and precision, each as the first or the second
+/// expression.
 fn of_every_unit(name: &'static str) -> Choices<Column> {
     let mut axis = Choices::new(name);
     for label in OF_EVERY_UNIT {
@@ -679,13 +685,14 @@ fn of_every_unit(name: &'static str) -> Choices<Column> {
     }
     axis.leave_out(
         "every other class",
-        "the grid crosses the units, the zones and the precisions a dtype of a call differs with: \
-         the grid of the pairs crosses every class beside every class, one of each unit",
+        "the grid crosses the time units, the time zones and the precisions a dtype of a call \
+         differs with: the grid of the pairs crosses every class beside every class, one of each \
+         time unit",
     )
 }
 
-/// The second expression of the grid of the units: a column of every unit, zone and precision, and
-/// the values typed in with a dtype: a whole number, a number with a fraction and a null.
+/// The second expression of the grid of the units: a column of every time unit, time zone and
+/// precision, and the literals with an explicit dtype: an integer, a float and a null.
 fn second_of_every_unit() -> Choices<Operand> {
     let mut axis = Choices::new("operand");
     for label in OF_EVERY_UNIT {
@@ -703,13 +710,14 @@ fn second_of_every_unit() -> Choices<Operand> {
     }
     axis.leave_out(
         "a value typed in without a dtype",
-        "the walk gives such a number no class to meet a unit, a zone or a precision with, so it \
-         cannot tell what the call gives (#227): the grid of the forms of the second expression \
-         crosses it beside a column",
+        "the walk gives such a number no class to meet a time unit, a time zone or a precision \
+         with, so it cannot tell what the call gives (#227): the grid of the forms of the second \
+         expression crosses it beside a column",
     )
 }
 
-/// The grid of two expressions of every unit, zone and precision, the second also a value typed in.
+/// The grid of two expressions of every time unit, time zone and precision, the second also a
+/// literal.
 fn units_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-units")
@@ -808,8 +816,8 @@ fn many_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of each flag, set each way, beside a first expression of every class in every form and
-/// a second of every class.
+/// The grid of each Boolean parameter, set each way, beside a first expression of every class in
+/// every form and a second of every class.
 fn flags_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-flags")
@@ -820,7 +828,7 @@ fn flags_grid() -> Verdicts<Outcome> {
             functions(
                 "function",
                 |which| which.flag().is_some(),
-                "the function takes no flag",
+                "the function takes no Boolean parameter",
             ),
             |point, which| point.call(*which),
         )
@@ -850,13 +858,13 @@ fn own_receivers_again() -> Choices<Column> {
     }
     axis.leave_out(
         "every other class",
-        "the separators are crossed with the classes that decide what `concat_str` gives of a whole \
-         number, text, a flag and a null: the grid of the pairs crosses every class",
+        "the separators are crossed with the classes that decide what `concat_str` gives of an \
+         integer, a string, a Boolean and a null: the grid of the pairs crosses every class",
     )
 }
 
-/// The grid of the separator of `concat_str`, a text at each edge, beside two texts and a whole
-/// number, with `ignore_nulls` set each way.
+/// The grid of the separator of `concat_str`, a string at each edge, beside two strings and an
+/// integer, with `ignore_nulls` set each way.
 fn separators_grid() -> Verdicts<Outcome> {
     let question = question();
     let mut separators = Choices::new("separator");
@@ -891,8 +899,8 @@ fn separators_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every place, for each function with two expressions of a few classes in every form of
-/// the first.
+/// The grid of every context, for each function with two expressions of a few classes in every form
+/// of the first.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("horizontal-places")
@@ -955,9 +963,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "a typed null"),
-                "Polars converts a typed null without casting any value, to a flag, to text or to \
-                 the dtype of the expression beside it, where the tables measure the unsupported \
-                 conversion of the non-null values of the dtype (#228)",
+                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
+                 beside it without casting any value, where the tables measure the unsupported \
+                 cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -967,9 +975,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().contains_one_of("operand", ["a typed null", "null as "]),
-                "Polars converts a typed null without casting any value, to a flag, to text or to \
-                 the dtype of the expression beside it, where the tables measure the unsupported \
-                 conversion of the non-null values of the dtype (#228)",
+                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
+                 beside it without casting any value, where the tables measure the unsupported \
+                 cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -997,9 +1005,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsPanicked,
                 Pattern::new().contains_one_of("operand", [" as Date", " as Datetime("]),
-                "Polars panics where a date typed in is past the dates it holds, or a moment at the \
-                 edge of the whole numbers of 64 bits is formatted, when it makes the value to meet \
-                 what is beside it (#292)",
+                "Polars panics where a date literal is out of the range of `Date`, or a datetime \
+                 at the edge of `Int64` is formatted, when it makes the value to meet what is \
+                 beside it (#292)",
             )
             .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
             Known::new(
@@ -1014,28 +1022,29 @@ fn known() -> Vec<Known<Kind>> {
                         "polars.sum_horizontal",
                     ],
                 ),
-                "a struct that is null is cast to the text that is beside it, which Polars does for \
-                 a null and refuses for a struct that holds a value: the tables measured a column \
-                 of structs that do, and the one value or the first row of it, which Polars reads \
-                 as the one value it is, holds none on the table of no rows (#258)",
+                "a struct that is null is cast to the string that is beside it, which Polars does \
+                 for a null and refuses for a struct that holds a value: the tables measured a \
+                 column of structs that do, and the one value or the first row of it, which Polars \
+                 reads as the one value it is, holds no value on the table of no rows (#258)",
             )
             .saying("conversion from `struct"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().one_of("function", ["polars.sum_horizontal"]),
-                "Polars fills the nulls of what it sums only where the values hold one, and refuses \
-                 that for a list, an array or a struct (\"fill null strategy not yet supported\"): \
-                 the tables measured a column that holds nulls, and the one value or the first row \
-                 of it holds none where the table has a row, which Polars sums as it is (#258)",
+                "Polars fills the nulls of what it sums only where the values hold one, and \
+                 refuses that for a list, an array or a struct (\"fill null strategy not yet \
+                 supported\"): the tables measured a column that holds nulls, and the one value or \
+                 the first row of it holds no null where the table has a row, which Polars sums as \
+                 it is (#258)",
             )
             .saying("fill null strategy not yet supported"),
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new().one_of("function", ["polars.sum_horizontal"]),
-                "Polars fills the nulls of what it sums where the values hold one, and refuses that \
-                 for a list, an array or a struct: the one value or the first row of a column is a \
-                 null on the table of no rows, which the tables, measured on a column of rows with \
-                 values and nulls both, say nothing of (#258)",
+                "Polars fills the nulls of what it sums where the values hold one, and refuses \
+                 that for a list, an array or a struct: the one value or the first row of a column \
+                 is a null on the table of no rows, which the tables, measured on a column of rows \
+                 with values and nulls both, do not cover (#258)",
             )
             .saying("fill null strategy not yet supported"),
             Known::new(
@@ -1043,10 +1052,10 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .is("function", "polars.sum_horizontal")
                     .is("ignore_nulls", "false"),
-                "Polars adds the lists and the arrays of a row one to another elementwise, which it \
-                 refuses where their lengths differ when the rows run: the lengths the data hold \
-                 decide, which the walk does not read, and a list typed in as one value is a list of \
-                 the length of its own",
+                "Polars adds the lists and the arrays of a row one to another elementwise, which \
+                 it refuses where their lengths differ at execution: the lengths the data hold \
+                 decide, which the walk does not read, and a list literal as one value is a list \
+                 of the length of its own",
             )
             .saying("list lengths differed"),
             Known::new(
@@ -1074,9 +1083,10 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("function", "polars.mean_horizontal"),
-                "Polars plans the mean of one decimal as a float and gives the decimal in its rows, \
-                 a disagreement of its own that the tables record as the refusal \"the schema says \
-                 Float64 and the rows give Decimal\", which the walk keeps (a Polars bug candidate, #292)",
+                "Polars resolves the mean of one decimal to a float and gives the decimal at \
+                 execution, a disagreement of its own that the tables record as the refusal \"the \
+                 schema says Float64 and the rows give Decimal\", which the walk keeps (a Polars \
+                 bug candidate, #292)",
             )
             .saying("the schema says Float"),
             Known::new(
@@ -1116,7 +1126,7 @@ fn every_form_of_a_second_expression_is_what_polars_says() {
 }
 
 #[test]
-fn moments_of_two_zones_are_what_polars_says() {
+fn datetimes_of_two_time_zones_are_what_polars_says() {
     zones_grid().assert_agree(&known(), 10);
 }
 
@@ -1141,7 +1151,7 @@ fn more_than_three_expressions_are_what_polars_says() {
 }
 
 #[test]
-fn every_flag_is_what_polars_says() {
+fn every_boolean_parameter_is_what_polars_says() {
     flags_grid().assert_agree(&known(), 100);
 }
 
@@ -1151,6 +1161,6 @@ fn every_separator_is_what_polars_says() {
 }
 
 #[test]
-fn a_horizontal_function_is_what_polars_says_in_every_place() {
+fn a_horizontal_function_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 1_000);
 }

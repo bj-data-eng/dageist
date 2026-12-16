@@ -4,17 +4,17 @@
 //! The methods are `Expr.min_by` and `max_by`, which give the value of one column where another is
 //! least or greatest, `top_k_by` and `bottom_k_by`, which give the `k` values that another column
 //! ranks highest or lowest, `dot`, which gives the dot product of two columns, `index_of`, which
-//! gives the place of the first row that holds a value, `is_empty`, which says whether a column
+//! gives the index of the first row that holds a value, `is_empty`, which says whether a column
 //! holds no rows, and `lower_bound` and `upper_bound`, which give the least and the greatest value a
 //! dtype holds.
 //!
-//! Python refuses nothing of these before Polars is asked, as `expr.py` reads: `by` of the four
+//! Python refuses no argument of these before Polars is asked, as `expr.py` reads: `by` of the four
 //! methods that follow another column is one expression or a list of them. `by` of `min_by` and
 //! `max_by` is one expression, and that of `top_k_by` and `bottom_k_by` a list of keys, of one key
-//! here and with one flag `reverse`: the grids of lists of keys and flags in `keys_and_flags.rs`
-//! cross the lists, and the flag for each key. Polars refuses, whatever the values, a `by` of
-//! another length than what it follows, an `element` that is not one value, one that is no dtype
-//! the values hold, and the receivers that hold no bound.
+//! here and with one Boolean `reverse`: the grids of lists of keys and Booleans in
+//! `keys_and_flags.rs` cross the lists, and the Boolean for each key. Polars refuses, whatever the
+//! values, a `by` of another length than what it follows, an `element` that is not one value, one
+//! that is no dtype the values hold, and the receivers that hold no bound.
 //!
 //! What the grids cross:
 //!
@@ -22,23 +22,23 @@
 //!   and structs included, and how it is given: the column, one value of it, its first row, which
 //!   runs on a table of no rows and has no null among its values, and a literal of the class;
 //! - the key `by` of the four methods that follow one, and the `other` of `dot`: a column of every
-//!   class and dtype of the world in each form, a typed null of the class, a number typed in at the
-//!   edges of the whole numbers and of the numbers with a fraction given each dtype or none, and a
-//!   null given each dtype or none, beside a receiver of each class in every form;
+//!   class and dtype of the world in each form, a typed null of the class, a numeric literal at the
+//!   edges of the integers and of the floats given each dtype or no explicit dtype, and a null
+//!   given each dtype or no explicit dtype, beside a receiver of each class in every form;
 //! - the `element` of `index_of`: the same, beside a receiver of every class, with the value of
 //!   the class of the receiver as the one it is held to;
-//! - the count `k` of `top_k_by` and `bottom_k_by`: the same forms, at the edges of the whole numbers
-//!   and the numbers with a fraction;
+//! - the count `k` of `top_k_by` and `bottom_k_by`: the same forms, at the edges of the integers
+//!   and the floats;
 //! - each class of `other` beside each class of receiver of `dot`, a column in each of the forms;
-//! - each flag, `reverse` and `ignore_nulls`, set each way;
-//! - every place an expression stands: those of the tables, a window that does not join and one
-//!   that does, and a pivot's aggregate;
-//! - a bound of a bound, with nothing, an absolute value, a sum or the first value between the
-//!   two, in every place, beside a column of a whole number, of text, of a float and of a date;
-//! - a number typed in, with or without a dtype, as the bound's receiver, after the calls that keep
-//!   it open, give it a dtype or are not followed.
+//! - each Boolean parameter, `reverse` and `ignore_nulls`, set each way;
+//! - every context: those of the tables, a window that does not join and one that does, and a
+//!   pivot's aggregate;
+//! - a bound of a bound, with no method, an absolute value, a sum or the first value between the
+//!   two, in every context, beside a column of an integer, of a string, of a float and of a date;
+//! - a numeric literal, with or without an explicit dtype, as the bound's receiver, after the
+//!   methods that keep it without a dtype, give it a dtype or are not followed.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
+//! Polars is asked as a step, on a table of three rows and on an empty table, as the tables
 //! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
 //! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
 //! the dtype of the schema is compared even where the rows then fail.
@@ -46,13 +46,12 @@
 //! What the axes leave out, and why:
 //!
 //! - the keys, the others, the elements and the counts are crossed in a select only, and with the
-//!   receivers that the rule of each reads: a place does not read an argument differently, and the
-//!   grid of every place crosses each method with the arguments it is given where a cell varies
-//!   nothing;
-//! - the flags are crossed in a select only, for the same reason;
-//! - the bound of a number typed in is crossed with the calls that come between, the number given a
-//!   dtype or not, in a select only: the grids of the open numbers hold it at every place, and a
-//!   quick run keeps one number of each sign and class;
+//!   receivers that the rule of each reads: a context does not read an argument differently, and
+//!   the grid of every context crosses each method with its base arguments;
+//! - the Boolean parameters are crossed in a select only, for the same reason;
+//! - the bound of a numeric literal is crossed with the methods that come between, the literal
+//!   given a dtype or not, in a select only: the grids of the open numbers hold it in every
+//!   context, and a quick run keeps one number of each sign and class;
 //! - the classes of `other` of `dot` and the classes of receiver of `index_of` are crossed with a
 //!   column alone, and the forms of each with a receiver of a few classes: the class decides which
 //!   pairs Polars multiplies and which values it looks up, and the form decides how many.
@@ -119,8 +118,8 @@ impl Which {
         }
     }
 
-    /// The name of the parameter that is another expression the values meet, where it is none of
-    /// the key, the count and the element.
+    /// The name of the parameter that is another expression the values meet, where it is not the
+    /// key, the count or the element.
     const fn other(self) -> Option<&'static str> {
         match self {
             Self::Dot => Some("other"),
@@ -138,7 +137,7 @@ impl Which {
         matches!(self, Self::IndexOf)
     }
 
-    /// The flag the method takes, where it takes one.
+    /// The Boolean parameter the method takes, where it takes one.
     const fn flag(self) -> Option<&'static str> {
         match self {
             Self::TopKBy | Self::BottomKBy => Some("reverse"),
@@ -169,12 +168,12 @@ fn methods(name: &'static str, keep: impl Fn(Which) -> bool) -> Choices<Which> {
 #[derive(Debug, Clone)]
 enum Given {
     Operand(Operand),
-    /// A literal of the class of the receiver where the editor types one in, else a null given its
+    /// A literal of the class of the receiver where the editor writes one, else a null given its
     /// dtype, else the first value of the receiver, which is one value of its own dtype.
     OfReceiver,
 }
 
-/// How the key is given where a cell varies nothing: a column of whole numbers of 64 bits.
+/// How the key is given by default: a column of `Int64`.
 fn base_key() -> Given {
     Given::Operand(Operand::Column(
         World::get().column("Int64").clone(),
@@ -182,8 +181,7 @@ fn base_key() -> Given {
     ))
 }
 
-/// What `k` is given where a cell varies nothing: a whole number typed in as the dtype of a whole
-/// number of 64 bits.
+/// What `k` is given by default: an integer literal of the dtype `Int64`.
 fn base_count() -> Given {
     Given::Operand(Operand::Literal(
         Written::Integer(2),
@@ -191,11 +189,11 @@ fn base_count() -> Given {
     ))
 }
 
-/// What a cell asks: one call of a method, at a place, on a column.
+/// What a cell asks: one call of a method, in a context, on a column.
 #[derive(Debug, Clone)]
 struct Spec {
     which: Which,
-    /// The flags and the choices a call is given.
+    /// The Booleans and the options a call is given.
     arguments: Map<String, Value>,
     receiver: Column,
     form: Form,
@@ -203,7 +201,7 @@ struct Spec {
     /// the parameter it is given as.
     operands: Vec<(&'static str, Given)>,
     stand: Stand,
-    /// The calls that stand between the receiver and the call: none, or a bound and what follows it.
+    /// The methods between the receiver and the call: no method, or a bound and what follows it.
     before: Vec<Value>,
 }
 
@@ -240,7 +238,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     for (name, given_as) in &spec.operands {
         let held = operand_expression(spec, given_as)?;
         // The ranking methods take their keys as a list, of one key here: the grids of lists of
-        // keys and flags hold the rest.
+        // keys and Booleans hold the rest.
         let held = if spec.which.counts() && *name == "by" {
             many(vec![held])
         } else {
@@ -252,7 +250,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     Ok(chain(start, links))
 }
 
-/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+/// The case of the cell: the expression in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels = vec![spec.receiver.label.as_str()];
@@ -303,8 +301,8 @@ fn receivers() -> Choices<Column> {
     World::get().columns_of_run("receiver")
 }
 
-/// The columns that stand as the receiver where a grid crosses an argument: one of a whole number,
-/// of text, of a float and of a date, so that a receiver a bound is held for, one it is refused for
+/// The columns that stand as the receiver where a grid crosses an argument: one of an integer, of a
+/// string, of a float and of a date, so that a receiver a bound is held for, one it is refused for
 /// and one it gives another dtype for are each met. The grid of the receivers crosses the rest.
 fn own_receivers() -> Choices<Column> {
     let mut axis = Choices::new("receiver");
@@ -313,7 +311,7 @@ fn own_receivers() -> Choices<Column> {
     }
     axis.leave_out(
         "every other class",
-        "the grid crosses an argument with a whole number, a text, a float and a date: the grid of \
+        "the grid crosses an argument with an integer, a string, a float and a date: the grid of \
          the receivers crosses every class",
     )
 }
@@ -343,9 +341,8 @@ impl Point {
         })
     }
 
-    /// The method is the one given, with what it is given where a cell varies nothing: a key of
-    /// whole numbers, another expression of whole numbers, the value of the receiver's own class
-    /// as the element, and the count of two.
+    /// The method is the one given, with its base arguments: a key of integers, another expression
+    /// of integers, the value of the receiver's own class as the element, and the count of two.
     fn call(&mut self, which: Which) {
         self.which = Some(which);
         self.arguments = Map::new();
@@ -364,7 +361,7 @@ impl Point {
         }
     }
 
-    /// The parameter `name` is given `given_as`, in place of what it was given.
+    /// The parameter `name` is given `given_as`, instead of what it was given.
     fn give(&mut self, name: &'static str, given_as: Given) {
         match self.operands.iter_mut().find(|(held, _)| *held == name) {
             Some(held) => held.1 = given_as,
@@ -386,11 +383,10 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
 }
 
 /// Why the grids that cross an argument stand in a select only.
-const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only: a place does not \
-     read an argument differently, except that Polars may not evaluate a call at a place, and the \
-     refusals of the keys, the others, the elements and the counts are Polars', whatever the \
-     place; the grid of every place crosses each method with the arguments it is given where a \
-     cell varies nothing";
+const SELECT_ONLY_ARGUMENTS: &str = "every argument is crossed in a select only: a context does \
+     not read an argument differently, except that Polars may not evaluate a call in a context, \
+     and the refusals of the keys, the others, the elements and the counts are Polars', whatever \
+     the context; the grid of every context crosses each method with its base arguments";
 
 fn forms() -> Choices<Form> {
     Form::axis("form")
@@ -413,8 +409,8 @@ fn receivers_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every place, for each method with its base arguments, over a column of a whole
-/// number, of text, of a float and of a date.
+/// The grid of every context, for each method with its base arguments, over a column of an integer,
+/// of a string, of a float and of a date.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("by-and-bounds-places")
@@ -486,8 +482,8 @@ impl Between {
     }
 }
 
-/// What stands between a number typed in and the bound that is asked of it: the calls that keep the
-/// number open, the ones that give it a dtype and the ones the walk does not follow.
+/// What stands between a numeric literal and the bound that is asked of it: the methods that keep
+/// it without a dtype, the ones that give it a dtype and the ones the walk does not follow.
 fn betweens() -> Choices<Between> {
     Choices::of(
         "between",
@@ -513,8 +509,8 @@ fn betweens() -> Choices<Between> {
     )
 }
 
-/// What stands between a bound and the bound of it: nothing, a call of one value that Polars
-/// evaluates, a call of the rows, and a call that gives the first value.
+/// What stands between a bound and the bound of it: no method, an elementwise method that Polars
+/// evaluates, an aggregation, and a method that gives the first value.
 fn betweens_of_a_bound() -> Choices<Between> {
     Choices::of(
         "between",
@@ -527,7 +523,7 @@ fn betweens_of_a_bound() -> Choices<Between> {
     )
 }
 
-/// One cell of the grid of the bounds of a number typed in.
+/// One cell of the grid of the bounds of a numeric literal.
 #[derive(Default)]
 struct UntypedPoint {
     which: Option<Which>,
@@ -537,17 +533,18 @@ struct UntypedPoint {
     stand: Option<Stand>,
 }
 
-/// Why the grid of the bound of a number typed in stands in a select only.
-const SELECT_ONLY_NUMBERS: &str = "a number typed in is crossed in a select only: the grids of the open numbers hold the \
-     bound of such a number at every place it stands, and a place does not read a bound differently";
+/// Why the grid of the bound of a numeric literal stands in a select only.
+const SELECT_ONLY_NUMBERS: &str = "a numeric literal is crossed in a select only: the grids of the \
+     open numbers hold the bound of such a literal in every context, and a context does not read a \
+     bound differently";
 
-/// The grid of the bound of a number, typed in with or without a dtype, after what stands between
-/// it and the bound.
+/// The grid of the bound of a numeric literal, with or without an explicit dtype, after what stands
+/// between it and the bound.
 fn untyped_grid() -> Verdicts<Outcome> {
     let question = question();
-    // At a quick run, one number of each kind the walk and Polars tell apart: a whole number by its
-    // sign and the smallest class of whole numbers that holds it, and a number with a fraction by its
-    // sign and by whether it has a fraction or is zero.
+    // At a quick run, one number of each class the walk and Polars tell apart: an integer by its
+    // sign and the smallest integer dtype that holds it, and a float by its sign and by whether it
+    // has a fraction or is zero.
     let numbers = literals::edge_integers()
         .and(literals::edge_floats())
         .named("number")
@@ -616,10 +613,10 @@ fn untyped_grid() -> Verdicts<Outcome> {
         })
 }
 
-/// The grid of a bound of a bound: a bound that follows a bound, with nothing, a call of one value or
-/// a call of the rows between them, at every place. Polars plans the last bound as a literal and drops
-/// everything before it, so that what stands between the two is not evaluated, wherever the chain
-/// stands.
+/// The grid of a bound of a bound: a bound that follows a bound, with no method, an elementwise
+/// method or an aggregation between them, in every context. In the query plan, Polars replaces the
+/// last bound with a literal and drops every expression before it, so that what stands between the
+/// two is not evaluated, in whatever context the expression stands.
 fn chained_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("by-and-bounds-chained")
@@ -651,7 +648,7 @@ fn chained_grid() -> Verdicts<Outcome> {
         .axis(
             Choices::of("form", [("a column", Form::Column)]).leave_out(
                 "every other form",
-                "the bound drops what it follows, whatever form that is: the grid of the places \
+                "the bound drops what it follows, whatever form that is: the grid of the contexts \
                  crosses every form with one bound",
             ),
             |point, form| point.form = Some(*form),
@@ -659,7 +656,7 @@ fn chained_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of each flag, set each way, beside every form of the receiver.
+/// The grid of each Boolean parameter, set each way, beside every form of the receiver.
 fn flags_grid() -> Verdicts<Outcome> {
     let question = question();
     let mut settings = Choices::new("setting");
@@ -686,8 +683,9 @@ fn flags_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// Every operand as an axis named `name`: the columns of the world in each form, a number typed in
-/// at the edges and a null, each given each dtype or none, as the grid of `truncdiv` crosses them.
+/// Every operand as an axis named `name`: the columns of the world in each form, a numeric literal
+/// at the edges and a null, each given each dtype or no explicit dtype, as the grid of `truncdiv`
+/// crosses them.
 fn given_operands(name: &'static str, parameter: &'static str) -> Choices<(&'static str, Given)> {
     let mut axis = Choices::new(name);
     for (label, operand) in operands(name).iter() {
@@ -813,7 +811,7 @@ fn pairs_grid() -> Verdicts<Outcome> {
 }
 
 /// The forms of a column as the key, the other expression or the element beside a receiver of every
-/// form, for a receiver of a whole number: how many values each is decides how Polars meets them.
+/// form, for a receiver of an integer: how many values each is decides how Polars meets them.
 fn forms_grid() -> Verdicts<Outcome> {
     let question = question();
     let mut operands = Choices::new("operand");
@@ -861,17 +859,17 @@ fn forms_grid() -> Verdicts<Outcome> {
 
 /// What the grids that cross every method of the catalogue leave apart of the methods of this one,
 /// where `axis` is the axis that names the method or the parameter of it that is given: an element
-/// typed in without a dtype beside a receiver Polars cannot cast it to, a number typed in as what
-/// `dot` multiplies by, the values of a group as the keys that rank one value, and a date that
-/// `add_business_days` is given that falls on a day the week mask leaves out.
+/// literal without an explicit dtype beside a receiver Polars cannot cast it to, a numeric literal
+/// as what `dot` multiplies by, the values of a group as the keys that rank one value, and a date
+/// that `add_business_days` is given that falls on a day the week mask leaves out.
 pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Known<Kind>> {
     [
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of(axis, ["Expr.index_of"]),
             "Polars casts the element of index_of to the dtype of the receiver without a loss, and \
-             refuses a number typed in without a dtype that the dtype cannot hold when it plans \
-             the step, which the walk does not read (#225, #504)",
+             refuses a numeric literal without an explicit dtype that the dtype cannot hold at \
+             schema resolution, which the walk does not read (#225, #504)",
         )
         .saying_one_of(&[
             "losslessly to i",
@@ -883,11 +881,11 @@ pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Know
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of(axis, ["Expr.index_of"]),
             "Polars casts the element of index_of to the dtype of the receiver without a loss, and \
-             refuses a number typed in without a dtype beside a Boolean, text, nulls, a list, an \
-             array or a struct, or a value of another dtype beside a number typed in as the \
-             receiver, or a float literal without an explicit dtype, whether it has a fraction or not, beside \
-             floats of fewer than 64 bits, where the walk allows it beside another dtype (#227, \
-             #504)",
+             refuses a numeric literal without an explicit dtype beside a Boolean, a string, \
+             nulls, a list, an array or a struct, or a value of another dtype beside a numeric \
+             literal as the receiver, or a float literal without an explicit dtype, whether it has \
+             a fraction or not, beside floats of fewer than 64 bits, where the walk allows it \
+             beside another dtype (#227, #504)",
         )
         .saying_one_of(&[
             "losslessly to bool",
@@ -902,9 +900,9 @@ pub(super) fn known_in_the_grids_of_every_method(axis: &'static str) -> Vec<Know
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().contains_one_of(axis, ["Expr.dot"]),
-            "Polars multiplies a list, an array or text by a number typed in without a dtype and \
-             refuses the sum of the product, as it refuses the sum of the product of two of them, \
-             which the walk allows beside a number typed in (#227)",
+            "Polars multiplies a list, an array or a string by a numeric literal without an \
+             explicit dtype and refuses the sum of the product, as it refuses the sum of the \
+             product of two of them, which the walk allows beside a numeric literal (#227)",
         )
         .saying("operation not supported for dtype"),
         Known::new(
@@ -983,10 +981,10 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new().one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"]),
-                "Polars reads the count of top_k_by and bottom_k_by as it reads that of top_k and \
-                 bottom_k, as an index of 32 bits: a count below nothing, a null, a text or a number \
-                 its dtype cannot hold is refused when the rows run, and the walk reads no value of \
-                 a count (#229)",
+                "Polars casts the count of top_k_by and bottom_k_by as it casts that of top_k and \
+                 bottom_k, to an index of 32 bits: a negative count, a null, a string or a number \
+                 its dtype cannot hold is refused at execution, and the walk reads no value of a \
+                 count (#229)",
             )
             .saying("invalid value of 'k' in top_k"),
             Known::new(
@@ -995,7 +993,7 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
                     .contains_one_of("operand", [" one value"]),
                 "the first value of a column of a table with no rows is a null, which is no count \
-                 Polars reads when the rows run: the rows decide, and the walk reads one value of a \
+                 Polars reads at execution: the rows decide, and the walk reads one value of a \
                  column as the count it is on a table that has a row",
             )
             .saying("the table with no rows: invalid value of 'k' in top_k"),
@@ -1059,10 +1057,11 @@ fn known() -> Vec<Known<Kind>> {
                     .is("method", "Expr.index_of")
                     .is("receiver", "Float16")
                     .contains_one_of("operand", [" as none"]),
-                "Polars casts an element typed in without a dtype to the dtype of the receiver, \
-                 without a loss, and refuses a number that 16 bit floats cannot hold so: any float \
-                 typed in without a dtype, whether it has a fraction or not, and the integers \
-                 32768 and -32768, which the walk does not read and allows (#225, #504)",
+                "Polars casts an element literal without an explicit dtype to the dtype of the \
+                 receiver, without a loss, and refuses a number that 16 bit floats cannot hold so: \
+                 any float literal without an explicit dtype, whether it has a fraction or not, \
+                 and the integers 32768 and -32768, which the walk does not read and allows (#225, \
+                 #504)",
             )
             .saying("losslessly"),
             Known::new(
@@ -1071,10 +1070,10 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("method", ["Expr.lower_bound", "Expr.upper_bound"])
                     .is("place", "aggregate > over.partition_by")
                     .one_of("form", ["one value", "the first row"]),
-                "Polars plans the bound of a dtype as a literal of it and drops the one value it \
-                 follows before it checks the partition of a window in a group, and the walk refuses \
-                 the key by what the tables say of the call before the bound, the one value that \
-                 Polars no longer evaluates (#278)",
+                "in the query plan, Polars replaces the bound of a dtype with a literal of it and \
+                 drops the one value it follows before it checks the partition of a window in a \
+                 group, and the walk refuses the key by what the tables say of the call before the \
+                 bound, the one value that Polars no longer evaluates (#278)",
             )
             .saying("non-elementwise `partition_by`"),
             Known::new(
@@ -1082,10 +1081,10 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .is("place", "aggregate > over.partition_by")
                     .one_of("between", ["its first value", "its sum"]),
-                "Polars plans the bound of a dtype as a literal of it and drops what it follows, a \
-                 value of the group among it, before it checks the partition of a window in a \
-                 group, and the walk refuses the key by what the tables say of the call before the \
-                 bound, which Polars no longer evaluates (#278)",
+                "in the query plan, Polars replaces the bound of a dtype with a literal of it and \
+                 drops what it follows, a value of the group among it, before it checks the \
+                 partition of a window in a group, and the walk refuses the key by what the tables \
+                 say of the call before the bound, which Polars no longer evaluates (#278)",
             )
             .saying("non-elementwise `partition_by`"),
             Known::new(
@@ -1096,7 +1095,7 @@ fn known() -> Vec<Known<Kind>> {
                     .is("receiver", "Date"),
                 "a key that is one value, as the dot product is, is taken whole by Polars and not \
                  evaluated in what orders the rows, so what it multiplies is not met, where the \
-                 walk refuses the product of a date by a whole number as it does where it is \
+                 walk refuses the product of a date by an integer as it does where it is \
                  evaluated: stricter by design",
             )
             .saying("not allowed on"),
@@ -1105,9 +1104,10 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .is("dtype", "without a dtype")
                     .is("between", "a fill with a number typed in"),
-                "a number typed in without a dtype that is filled with another number typed in is \
-                 the supertype of the two, which Polars gives a dtype and the walk leaves not \
-                 known, as it leaves the dtype of such a number beside another operand (#227)",
+                "a numeric literal without an explicit dtype that is filled with another numeric \
+                 literal is the supertype of the two, which Polars gives a dtype and the walk \
+                 leaves not known, as it leaves the dtype of such a literal beside another operand \
+                 (#227)",
             )
             .saying("the dtype of the expression before `Expr.fill_null` is not known"),
             Known::new(
@@ -1130,9 +1130,9 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .is("dtype", "without a dtype")
                     .is("between", "a running product"),
-                "Polars plans the running product of a number written with a fraction and typed \
-                 without a dtype as Int64 and gives Float64 where the rows run, so the bound of the \
-                 planned dtype is that of Int64, where the walk gives the Float64 of the rows (a \
+                "Polars resolves the running product of a float literal without an explicit dtype \
+                 to Int64 at schema resolution and gives Float64 at execution, so the bound of the \
+                 resolved dtype is that of Int64, where the walk gives the Float64 of execution (a \
                  Polars bug candidate, #292)",
             )
             .saying("Polars gives Int64"),
@@ -1146,8 +1146,8 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsPanicked,
                 Pattern::new().is("method", "Expr.dot"),
-                "Polars panics in a debug build where the sum of the products of two values typed \
-                 in overflows: a check that only a debug build makes, which a release build does \
+                "Polars panics in a debug build where the sum of the products of two literals \
+                 overflows: a check that only a debug build makes, which a release build does \
                  not",
             )
             .saying("attempt to add with overflow")
@@ -1163,12 +1163,12 @@ fn every_receiver_of_a_by_or_a_bound_is_what_polars_says() {
 }
 
 #[test]
-fn a_by_or_a_bound_is_what_polars_says_in_every_place() {
+fn a_by_or_a_bound_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn every_flag_of_a_by_or_a_bound_is_what_polars_says() {
+fn every_boolean_parameter_of_a_by_or_a_bound_is_what_polars_says() {
     flags_grid().assert_agree(&known(), 96);
 }
 
@@ -1203,11 +1203,11 @@ fn every_form_of_a_key_and_an_other_is_what_polars_says() {
 }
 
 #[test]
-fn a_bound_of_a_bound_is_what_polars_says_in_every_place() {
+fn a_bound_of_a_bound_is_what_polars_says_in_every_context() {
     chained_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn the_bound_of_a_number_typed_in_is_what_polars_says_at_every_place() {
+fn the_bound_of_a_numeric_literal_is_what_polars_says_in_every_context() {
     untyped_grid().assert_agree(&known(), 1_000);
 }

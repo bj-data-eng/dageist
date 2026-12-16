@@ -1,22 +1,23 @@
-//! The keys of a group by, each a call that makes values of what is typed in, alone, beside a column
-//! or a literal, as an operand or an argument of a literal, in a condition, read per list, reduced to
-//! one value, made of what is reduced, and the keys that make no values at all: a literal, a method
-//! of a literal that takes some of its values, a connected list, a struct, a text, a condition of
-//! literals. Each stands with every finish of a group by that reads a column, a literal or nothing,
-//! over a table of no rows and of three.
+//! The keys of a group by, each a call that makes values of its literal arguments, alone, beside a
+//! column or a literal, as an operand or an argument of a literal, in a condition, read per list,
+//! reduced to one value, made of what is reduced, and the keys that make no values at all: a
+//! literal, a method of a literal that takes some of its values, a connected list, a struct, a
+//! string, a condition of literals. Each stands with every finish of a group by that reads a
+//! column, a literal or no column, over a table of no rows and of three.
 //!
-//! Polars' streaming engine plans the groups of a group by by sizing them from a column of the
-//! table, and where no key depends on the table, one key is not one value and every aggregate reads
-//! no column either, as the count of the groups does, the projection has pruned the table to no
-//! column, and the plan panics. The engine asks Polars' own analysis of each key where it builds a
-//! group by that counts its groups: whether it depends on the table, as a column, the rows or a
-//! window over them does, and whether it is one value. The engine refuses the group by, by the rule
-//! `group-keys-depend-on-the-table`, before Polars is asked, where no key depends on the table and
-//! one is not one value. Polars is asked of the document by the harness's asker, which
-//! builds through the catalogue's functions and holds no check of the keys, and of a plan written
-//! by hand for the keys that read a connected list. Every call makes three values. A key that is a
-//! window over a literal of the values of a call is held in `window_keys`, in a process of its own: Polars
-//! gives such a key values it never wrote, and may read memory it does not hold.
+//! At schema resolution Polars' streaming engine plans the groups of a group by by sizing them from
+//! a column of the table, and where no key depends on the table, one key is not one value and every
+//! aggregate reads no column either, as the count of the groups does, the projection has pruned the
+//! table to no column, and the query plan panics. The engine asks Polars' own analysis of each key
+//! where it builds a group by that counts its groups: whether it depends on the table, as a column,
+//! the rows or a window over them does, and whether it is one value. The engine refuses the group
+//! by, by the rule `group-keys-depend-on-the-table`, before Polars is asked, where no key depends
+//! on the table and one is not one value. Polars is asked of the document by the harness's asker,
+//! which builds through the catalogue's functions and holds no check of the keys, and of a query
+//! plan written by hand for the keys that read a connected list. Every call makes three values. A
+//! key that is a window over a literal of the values of a call is held in `window_keys`, in a
+//! process of its own: Polars gives such a key values it never wrote, and may read memory it does
+//! not hold.
 
 use std::sync::LazyLock;
 
@@ -68,14 +69,15 @@ struct Point {
 }
 
 /// The keys of a group by: those given by position, those given by name, and, where Polars is asked
-/// of a plan written by hand, the keys as that plan has them.
+/// of a query plan written by hand, the keys as that plan has them.
 struct KeySet {
     positional: Vec<Value>,
     named: Vec<(&'static str, Value)>,
     native: Option<Vec<Expr>>,
 }
 
-/// How the keys are made of the call that makes values, which the shapes that make none ignore.
+/// How the keys are made of the call that makes values, which the shapes that make no values
+/// ignore.
 struct Shape {
     label: String,
     build: Box<dyn Fn(&Value) -> KeySet + Send + Sync>,
@@ -112,7 +114,7 @@ fn rows() -> Choices<usize> {
     Choices::of("table", [("no rows", 0), ("3 rows", 3)])
 }
 
-/// A date of the year 2000, typed in as the document says it.
+/// A date literal of the year 2000, as the document says it.
 fn date(day: i64) -> Value {
     chain(
         call(
@@ -123,7 +125,7 @@ fn date(day: i64) -> Value {
     )
 }
 
-/// A moment of the first of January 2000, a number of microseconds in.
+/// A datetime of the first of January 2000, a number of microseconds after its midnight.
 fn moment(microseconds: i64) -> Value {
     chain(
         call(
@@ -139,7 +141,7 @@ fn moment(microseconds: i64) -> Value {
     )
 }
 
-/// A time of day, a number of microseconds in.
+/// A time, a number of microseconds after midnight.
 fn time_of_day(microseconds: i64) -> Value {
     chain(
         call("polars.time", json!({ "microsecond": whole(microseconds) })),
@@ -560,7 +562,8 @@ fn shapes() -> Vec<Shape> {
             ))
         }),
     );
-    // The keys that stand in a window, which Polars plans as it plans the input they are given.
+    // The keys that stand in a window, which Polars resolves as it resolves the input they are
+    // given.
     let over =
         |expression: &Value, arguments: Value| alone(with_link(expression, "Expr.over", arguments));
     add(
@@ -826,7 +829,8 @@ fn keys() -> Choices<usize> {
     )
 }
 
-/// What finishes the group by, as the document says it, and as a plan written for Polars has it.
+/// What finishes the group by, as the document says it, and as a query plan written for Polars has
+/// it.
 fn finish_of(finish: Finish) -> (Vec<Value>, Vec<Expr>) {
     match finish {
         Finish::Len => (vec![call("LazyGroupBy.len", json!({}))], vec![len()]),
@@ -989,10 +993,10 @@ fn known() -> Vec<Known<Kind>> {
                 "the sum of the field of a struct of a literal",
             ],
         ),
-        "the tables of allowed combinations hold nothing for polars.struct as the start of a key, so the \
-         walk refuses the key by its structure, whatever it makes: stricter by design, where Polars \
-         takes a struct of values that are one value or of a count that a finish other than the count \
-         of the groups gives something to read",
+        "the tables of allowed combinations hold no entry for polars.struct as the first call of a \
+         key, so the walk refuses the key by its structure, whatever it makes: stricter by design, \
+         where Polars takes a struct of values that are one value or of a count that a finish \
+         other than the count of the groups gives something to read",
     )
     .saying("`polars.struct` is not supported"),
     ];
@@ -1018,9 +1022,9 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish() {
+fn a_group_by_of_literal_keys_is_held_to_polars_beside_every_finish() {
     const TEST: &str =
-        "group_keys::a_group_by_of_keys_typed_in_is_held_to_polars_beside_every_finish";
+        "group_keys::a_group_by_of_literal_keys_is_held_to_polars_beside_every_finish";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts =

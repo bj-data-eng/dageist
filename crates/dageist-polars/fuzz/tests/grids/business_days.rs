@@ -1,29 +1,29 @@
 //! `Expr.dt.add_business_days`, `Expr.dt.is_business_day` and `polars.business_day_count` held to
 //! Polars over grids, both ways.
 //!
-//! The three take a week mask, seven flags that Python reads as a sequence of that length of
-//! booleans, and holidays, which Python makes of an iterable of dates a series of the dtype
-//! `List(Date)` and takes of an expression as it is: Polars refuses an expression of another
-//! dtype when it works out the schema, whatever the values are. The grids cross:
+//! The three take a week mask, seven Booleans that Python takes as a sequence of that length, and
+//! holidays, which Python makes of an iterable of dates a series of the dtype `List(Date)` and
+//! takes of an expression as it is: Polars refuses an expression of another dtype at schema
+//! resolution, whatever the values are. The grids cross:
 //!
-//! - each entry with every class of column as the receiver, as the start and the end of a count,
+//! - each entry with every class of column as the receiver, as `start` and `end` of a count,
 //!   `add_business_days` with each `roll`, which the other two have no parameter of, and in every
-//!   place an expression stands;
-//! - the start and the end of a count as many values as the rows, one value of the column and two
+//!   context;
+//! - `start` and `end` of a count as many values as the rows, one value of the column and two
 //!   values of it, each beside each;
 //! - the number of days `n` of every form an expression parameter takes: a column of every class,
-//!   one value, the first row, a literal of every class, a typed null and a number typed without a
-//!   dtype;
-//! - the week masks at their edges, all off and all on, and every one that is not seven flags, with
-//!   a flag that is unset;
-//! - the holidays, omitted, typed in as a list of dates, a list of every kind of element and of every
-//!   class, empty and all null, and an expression of every dtype of the world, imploded or not, and
-//!   of every class in every form: one value, the first row, a literal, a typed null and a number
-//!   typed without a dtype, beside a receiver of every form too, so that what Polars refuses of the
-//!   holidays is held whatever the receiver is.
+//!   one value, the first row, a literal of every class, a typed null and a numeric literal without
+//!   an explicit dtype;
+//! - the week masks at their edges, all off and all on, and every one that is not seven Booleans,
+//!   with a Boolean that is unset;
+//! - the holidays, omitted, as a list literal of dates, a list literal of every inner dtype and of
+//!   every class, empty and all null, and an expression of every dtype of the world, imploded or
+//!   not, and of every class in every form: one value, the first row, a literal, a typed null and a
+//!   numeric literal without an explicit dtype, beside a receiver of every form too, so that what
+//!   Polars refuses of the holidays is held whatever the receiver is.
 //!
 //! The rows decide a date that is no business day where `roll` is `raise`, a null among the
-//! holidays and a date past what a date holds; a cell the rows decide is a line of its own.
+//! holidays and a date out of the range of `Date`; a cell the rows decide is a line of its own.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Outcome, Pattern};
@@ -69,7 +69,7 @@ impl Which {
     }
 }
 
-/// A week mask: the flags, each true, false or unset.
+/// A week mask: the Booleans, each true, false or unset.
 #[derive(Debug, Clone, PartialEq)]
 struct Mask(Vec<Option<bool>>);
 
@@ -87,8 +87,8 @@ impl Mask {
     }
 }
 
-/// The week masks a cell is given, `None` for one omitted: Python's default, every week mask at
-/// its edges, one of every length from none to nine, and masks with a flag that is unset.
+/// The week masks a cell is given, `None` for one omitted: Python's default, every week mask at its
+/// edges, one of every length from 0 to 9, and masks with a Boolean that is unset.
 fn masks() -> Choices<Option<Mask>> {
     let week = |set: bool| Mask(vec![Some(set); 7]);
     let mut axis = Choices::new("week_mask")
@@ -128,7 +128,7 @@ fn masks() -> Choices<Option<Mask>> {
     axis
 }
 
-/// The values of `roll`, none for the default.
+/// The values of `roll`, `None` for the default.
 fn rolls() -> Choices<Option<&'static str>> {
     Choices::of(
         "roll",
@@ -141,7 +141,7 @@ fn rolls() -> Choices<Option<&'static str>> {
     )
 }
 
-/// How the holidays are given, as the expression, none for omitted.
+/// How the holidays are given, as the expression, or `Omitted`.
 #[derive(Debug, Clone, PartialEq)]
 enum Holidays {
     Omitted,
@@ -149,7 +149,7 @@ enum Holidays {
     Expression(Value, Option<String>),
     /// A column of a class given as one value, the first row, a literal or a typed null of it.
     Form(Column, Form),
-    /// A number typed in without a dtype, whatever it is.
+    /// A numeric literal without an explicit dtype, whatever its value.
     Open(Written),
 }
 
@@ -163,10 +163,10 @@ impl Holidays {
     }
 }
 
-/// The holidays a cell is given: omitted, a list of a date, a list of every kind of element and
-/// of every class, a typed null of a list of dates, an expression of every dtype of the world, and
+/// The holidays a cell is given: omitted, a list of a date, a list of every inner dtype and of
+/// every class, a typed null of a list of dates, an expression of every dtype of the world, and
 /// every form of an expression of every class of it: one value, the first row, a literal and a
-/// typed null, and a number typed without a dtype, whole and with a fraction.
+/// typed null, and a numeric literal without an explicit dtype, integer and float.
 fn holidays() -> Choices<Holidays> {
     let mut axis = Choices::new("holidays").with("omitted", Holidays::Omitted);
     let a_date = Listed::of(vec![Written::Text("2020-01-06".to_owned())]);
@@ -246,7 +246,7 @@ enum Days {
     Of(Column, Form),
     /// A null of the class of the column.
     TypedNull(Column),
-    /// A whole number typed without a dtype.
+    /// An integer literal without an explicit dtype.
     Open(i64),
 }
 
@@ -289,7 +289,7 @@ fn days_expression(days: &Days) -> Result<Value, String> {
 struct Point {
     which: Option<Which>,
     receiver: Option<Column>,
-    /// How the receiver, or the start of a count, is given: a column where none is said.
+    /// How the receiver, or `start` of a count, is given: a column where it is `None`.
     receiver_form: Option<Form>,
     end: Option<Column>,
     n: Option<Days>,
@@ -297,7 +297,7 @@ struct Point {
     mask: Option<Option<Mask>>,
     holidays: Option<Holidays>,
     stand: Option<Stand>,
-    /// What follows the start and the end of a count, which says how many values each is.
+    /// The methods that follow `start` and `end` of a count, which say how many values each is.
     start_links: Vec<Value>,
     end_links: Vec<Value>,
 }
@@ -487,9 +487,9 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("receiver", NO_CLASS),
-            "Polars takes only a date or a moment as the receiver, and refuses Binary, Categorical \
-             and Enum, which the tables have no class for, so the walk does not tell what the call \
-             takes of one (#237)",
+            "Polars takes only a `Date` or a `Datetime` as the receiver, and refuses Binary, \
+             Categorical and Enum, which the tables have no class for, so the walk does not tell \
+             what the call takes of one (#237)",
         )
         .saying_one_of(&[
             "expected date or datetime",
@@ -500,7 +500,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("start", NO_CLASS),
-            "Polars takes only a date as the start of a count, and refuses Binary, Categorical and \
+            "Polars takes only a date as `start` of a count, and refuses Binary, Categorical and \
              Enum, which the tables have no class for, so the walk does not tell what the call \
              takes of one (#237)",
         )
@@ -512,7 +512,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("end", NO_CLASS),
-            "Polars takes only a date as the end of a count, and refuses Binary, Categorical and \
+            "Polars takes only a date as `end` of a count, and refuses Binary, Categorical and \
              Enum, which the tables have no class for, so the walk does not tell what the call \
              takes of one (#237)",
         )
@@ -542,10 +542,10 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::BuildRefusesOnly,
             Pattern::new().contains_one_of("holidays", ["a list typed in", "as List(Date)"]),
-            "a value of a kind the dtype given to the list reads, that it cannot hold: a text that \
-             is no date, or a number that is no element of the dtype: the step engine refuses the \
-             step as it builds the list, as Python's constructor of a series does, and the walk \
-             does not read the values (#259)",
+            "a value of a dtype the list's given inner dtype casts from, that it cannot hold: a \
+             string that is no date, or a number that is no value of the inner dtype: the engine \
+             refuses the step as it builds the list, as Python's constructor of a series does, and \
+             the walk does not read the values (#259)",
         )
         .saying_one_of(&[
             "could not find an appropriate format to parse",
@@ -558,9 +558,9 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("receiver form", "an open number of Date"),
-            "a number typed without a dtype as the receiver of a date call, or the start of a \
-             count: Polars reads it as a whole number of 32 bits and refuses it, and the walk \
-             leaves its dtype not known and allows the call (#227)",
+            "a numeric literal without an explicit dtype as the receiver of a date method, or \
+             `start` of a count: Polars infers it as `Int32` and refuses it, and the walk leaves \
+             its dtype not known and allows the call (#227)",
         )
         .saying_one_of(&["expected date or datetime", "expected `Date`"])
         .shared(),
@@ -716,7 +716,7 @@ fn the_number_of_days_in_every_form_is_what_polars_says() {
                     )
                 ))
                 .then(|| {
-                    "the number of days is read beside a date or a moment, which the grid of \
+                    "the number of days is read beside a `Date` or a `Datetime`, which the grid of \
                          the receivers crosses with every class"
                         .to_owned()
                 })
@@ -750,7 +750,7 @@ fn the_start_and_the_end_of_a_count_of_every_class_are_what_polars_says() {
         .assert_agree(&known(), 100);
 }
 
-/// How many values the start or the end of a count is: as many as the rows, one value of the
+/// How many values `start` or `end` of a count is: as many as the rows, one value of the
 /// column or two values of it.
 fn counted(name: &'static str) -> Choices<Vec<Value>> {
     Choices::new(name)
@@ -825,8 +825,8 @@ fn the_holidays_in_every_form_are_what_polars_says_beside_every_class() {
         .assert_agree(&known(), 100);
 }
 
-/// How the receiver, or the start of a count, is given: a date as a column, one value, the first
-/// row, a literal and a typed null, and a number typed without a dtype.
+/// How the receiver, or `start` of a count, is given: a date as a column, one value, the first row,
+/// a literal and a typed null, and a numeric literal without an explicit dtype.
 fn receiver_forms() -> Choices<(Column, Form)> {
     let date = World::get().column("Date").clone();
     let mut axis = Choices::new("receiver form");
@@ -864,14 +864,14 @@ fn the_holidays_in_every_form_are_what_polars_says_beside_a_receiver_of_every_fo
 }
 
 #[test]
-fn each_entry_stands_at_every_place_as_polars_says() {
+fn each_entry_stands_in_every_context_as_polars_says() {
     let question = question();
     base_grid(
         "business-days-places",
         World::get().classes("receiver").keep_unless(|_, held| {
             (held.class != Some(Representative::Date)).then(|| {
-                "a place does not read the receiver differently: the grid of the receivers crosses \
-                 every class"
+                "a context does not read the receiver differently: the grid of the receivers \
+                 crosses every class"
                     .to_owned()
             })
         }),

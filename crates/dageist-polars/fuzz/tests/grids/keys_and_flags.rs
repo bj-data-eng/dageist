@@ -1,59 +1,59 @@
-//! The lists of keys and of flags of five entries, held to Polars over grids, both ways.
+//! The lists of keys and of Booleans of five entries, held to Polars over grids, both ways.
 //!
 //! The entries are `Expr.top_k_by` and `Expr.bottom_k_by`, which give the `k` values of what they
-//! follow whose keys rank highest or lowest; `polars.arg_sort_by`, which gives the places of the rows
-//! in the order the keys put them; and the frame steps `LazyFrame.top_k` and `LazyFrame.bottom_k`,
-//! which keep the `k` rows whose keys rank highest or lowest. Each takes its keys as a list, and a
-//! flag for each key: `reverse` for the four that rank, `descending` and `nulls_last` for
-//! `arg_sort_by`. `Expr.sort_by` and `LazyFrame.sort`, which take keys and flags so already, are
-//! held beside them as the controls of the flags: what Python does of a list of flags is one thing
-//! for all seven.
+//! follow whose keys rank highest or lowest; `polars.arg_sort_by`, which gives the indices of the
+//! rows in the order the keys put them; and the frame steps `LazyFrame.top_k` and
+//! `LazyFrame.bottom_k`, which keep the `k` rows whose keys rank highest or lowest. Each takes its
+//! keys as a list, and a Boolean for each key: `reverse` for the four that rank, `descending` and
+//! `nulls_last` for `arg_sort_by`. `Expr.sort_by` and `LazyFrame.sort`, which take keys and
+//! Booleans so already, are held beside them as the controls of the Booleans: what Python does of a
+//! list of Booleans is one thing for all seven.
 //!
 //! What Python does before it asks Polars, as `expr/expr.py`, `functions/lazy.py` and
 //! `lazyframe/frame.py` read: it parses the keys into expressions, a string being a column, and
-//! `extend_bool` turns one flag into one for each key and refuses a list of flags that is not as
-//! long as the keys, with `ValueError: the length of `reverse` (1) does not match the length of
-//! `by` (2)`; a flag of the list that is not set is refused by the binding, with `TypeError: 'None'
-//! is not an instance of 'bool'`. `k` of the frame steps is an unsigned 32-bit number in the Polars
-//! the engine builds, so `OverflowError` for a negative one and for one above 4294967295. Everything
+//! `extend_bool` turns one Boolean into one for each key and refuses a list of Booleans that is not
+//! as long as the keys, with `ValueError: the length of `reverse` (1) does not match the length of
+//! `by` (2)`; a Boolean of the list that is not set is refused by the binding, with `TypeError:
+//! 'None' is not an instance of 'bool'`. `k` of the frame steps is a `UInt32` in the Polars the
+//! engine builds, so `OverflowError` for a negative one and for one above 4294967295. Everything
 //! else is Polars': it takes a key of every class, a nested one included, and a key beside a column
 //! whose count of values is not the rows', and it panics on a call of `top_k_by` or `bottom_k_by`
 //! with no key where the table has rows, which it is meant to accept, as it accepts the empty list
-//! of `sort_by` and of the steps: the walk allows it and a line names the panic. `arg_sort_by` takes
-//! its first key as a parameter of its own, so a document gives it none to hold.
+//! of `sort_by` and of the steps: the walk allows it and a line names the panic. `arg_sort_by`
+//! takes its first key as a parameter of its own, so a document gives it no empty list of keys.
 //!
 //! What the grids cross:
 //!
 //! - one key of every class and dtype of the world, as a column, beside a receiver of every class
 //!   (the ranking methods), and as the one key of each of the other entries;
 //! - two keys, every class beside every class, each a column;
-//! - three keys, each of a class of each kind: whole numbers, floats, text, flags, dates, moments,
-//!   lists, structs and nulls;
+//! - three keys, each of a class of each kind: integers, floats, strings, Booleans, dates,
+//!   datetimes, lists, structs and nulls;
 //! - the forms of a key beside a key: a column, one value of it, its first row, a literal, a typed
-//!   null, a number typed in and a null, in every combination of a first key of a few classes and a
+//!   null, a numeric literal and a null, in every combination of a first key of a few classes and a
 //!   second of every class and form;
-//! - the flags: omitted, one flag each way, and a list of every length from none to one more than
-//!   the keys, true and false, with an unset flag among them, for one key, two and three, beside a
-//!   first key of every class, in a grid of the four entries that take one parameter of flags,
-//!   `reverse`, and a grid of the three that take two, `descending` and `nulls_last`, which are
-//!   crossed with each other;
+//! - the Booleans: omitted, one Boolean each way, and a list of every length from zero to one more
+//!   than the keys, true and false, with an unset Boolean among them, for one key, two and three,
+//!   beside a first key of every class, in a grid of the four entries that take one parameter of
+//!   Booleans, `reverse`, and a grid of the three that take two, `descending` and `nulls_last`,
+//!   which are crossed with each other;
 //! - the count `k`: the forms of an expression (a column, one value, the first row, a literal, a
-//!   typed null and a number typed in) for the ranking methods, and the whole numbers at their
-//!   edges for the frame steps, which take a whole number and no expression;
+//!   typed null and a numeric literal) for the ranking methods, and the integers at their edges for
+//!   the frame steps, which take an integer and no expression;
 //! - the table: three rows with a null among them, and every column all null, and no rows, which
 //!   a call of no key is asked on as a table of its own, in the engine Polars picks, in memory and
 //!   streaming, for the engines differ on a ranking of a column given no key;
-//! - the dtype each entry gives: the receiver of every unit, zone and precision, stored and made
-//!   by `concat_list` and `concat_arr`, nested ones included, and a moment of every unit in one
-//!   zone of each kind of the zone database, for the ranking methods, and the schema of every
-//!   column of the world for the frame steps; and the calls that follow;
-//! - every place an expression stands: those of the tables, a window that does not join and one that
-//!   does, and a pivot's aggregate.
+//! - the dtype each entry gives: the receiver of every time unit, time zone and precision, stored
+//!   and made by `concat_list` and `concat_arr`, nested ones included, and a datetime of every time
+//!   unit in one time zone of each kind of the time zone database, for the ranking methods, and the
+//!   schema of every column of the world for the frame steps; and the calls that follow;
+//! - every context: those of the tables, a window that does not join and one that does, and a
+//!   pivot's aggregate.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
-//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
-//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
-//! the dtype of the schema is compared even where the rows then fail.
+//! Polars is asked as a step, on a table of three rows and on an empty table, as the tables count a
+//! combination. A cell is agreed on where the walk and Polars both allow it with the dtype Polars
+//! gives, the full name of it where both allow the call in a select, or both refuse it, and the
+//! dtype of the schema is compared even where execution then fails.
 //!
 //! What the axes leave out, and why:
 //!
@@ -62,9 +62,9 @@
 //! - a list of expressions as the first of `arg_sort_by` or of `sort_by`: Python reads it as the
 //!   same call as its items given one by one, which the document holds as the keys that follow;
 //! - the keys are crossed in a select only, and with the receivers that the rule of each reads: a
-//!   place does not read a key differently, and the grid of every place crosses each entry with the
-//!   keys it is given where a cell varies nothing;
-//! - the flags and `k` are crossed in a select only, for the same reason;
+//!   context does not read a key differently, and the grid of every context crosses each entry with
+//!   its base keys;
+//! - the Booleans and `k` are crossed in a select only, for the same reason;
 //! - the order of the rows that two engines give a tie or a null, which Polars does not promise:
 //!   the cells compare what is allowed and the dtype, and the value tests of the builders hold the
 //!   rows;
@@ -92,9 +92,9 @@ enum Which {
     ArgSortBy,
     TopK,
     BottomK,
-    /// A control of the flags: `Expr.sort_by`.
+    /// A control of the Booleans: `Expr.sort_by`.
     SortBy,
-    /// A control of the flags: `LazyFrame.sort`.
+    /// A control of the Booleans: `LazyFrame.sort`.
     Sort,
 }
 
@@ -141,8 +141,8 @@ impl Which {
         matches!(self, Self::TopKBy | Self::BottomKBy | Self::SortBy)
     }
 
-    /// Whether the entry takes a count `k`: an expression for the ranking methods of a column and a
-    /// whole number for the steps.
+    /// Whether the entry takes a count `k`: an expression for the ranking methods of a column and
+    /// an integer for the steps.
     const fn takes_k(self) -> bool {
         matches!(
             self,
@@ -150,7 +150,7 @@ impl Which {
         )
     }
 
-    /// The parameters that hold a flag for each key.
+    /// The parameters that hold a Boolean for each key.
     const fn flags(self) -> &'static [&'static str] {
         match self {
             Self::TopKBy | Self::BottomKBy | Self::TopK | Self::BottomK => &["reverse"],
@@ -177,8 +177,8 @@ fn methods(which: &[Which]) -> Choices<Which> {
     axis
 }
 
-/// What a cell gives one flag parameter: nothing, one flag, or a list of flags with their own
-/// length, which may hold an unset one.
+/// What a cell gives one Boolean parameter: no value, one Boolean, or a list of Booleans with their
+/// own length, which may hold an unset one.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 enum Setting {
     #[default]
@@ -202,10 +202,10 @@ impl Setting {
     }
 }
 
-/// The settings a parameter of flags is crossed with, beside `keys` keys: omitted, one flag each
-/// way, and a list of each length from none to one more than the keys, of flags that alternate
-/// from true and from false, with the list of the right length once more with its first flag unset
-/// and once with its last.
+/// The settings a parameter of Booleans is crossed with, beside `keys` keys: omitted, one Boolean
+/// each way, and a list of each length from zero to one more than the keys, of Booleans that
+/// alternate from true and from false, with the list of the right length once more with its first
+/// Boolean unset and once with its last.
 fn settings(name: &'static str, keys: usize) -> Choices<Setting> {
     let mut axis = Choices::new(name)
         .with("omitted", Setting::Omitted)
@@ -242,7 +242,7 @@ enum Count {
     Omitted,
     /// An expression, as an argument of the ranking methods of a column.
     Expression(Operand),
-    /// A whole number typed into a step.
+    /// An integer literal given to a step.
     Whole(i64),
 }
 
@@ -271,7 +271,7 @@ enum Receiver {
     Column(Column, Form),
     List(Column),
     Array(Column),
-    /// A moment in UTC converted to the zone, by the call that stands before the ranking.
+    /// A datetime in UTC converted to the time zone, by the call that stands before the ranking.
     Zoned(Column, String),
 }
 
@@ -284,7 +284,7 @@ impl Receiver {
         }
     }
 
-    /// How many calls stand between the start of the expression and the ranking.
+    /// How many calls stand between the first call of the expression and the ranking.
     const fn calls_before_the_ranking(&self) -> usize {
         match self {
             Self::Zoned(..) => 1,
@@ -293,7 +293,7 @@ impl Receiver {
     }
 }
 
-/// What a cell asks: one call of an entry, at a place.
+/// What a cell asks: one call of an entry, in a context.
 #[derive(Debug, Clone)]
 struct Spec {
     which: Which,
@@ -318,7 +318,7 @@ fn key_expression(operand: &Operand, stand: Stand) -> Result<Value, String> {
 }
 
 /// The arguments of the entry: its keys in the parameters Python holds them in, its count and its
-/// flags.
+/// Booleans.
 fn arguments(spec: &Spec) -> Result<Map<String, Value>, String> {
     let which = spec.which;
     let keys: Vec<Value> = spec
@@ -433,7 +433,7 @@ fn shaped(frame: DataFrame, table: Table) -> DataFrame {
     }
 }
 
-/// The case of the cell: the entry at its place, on a table of the columns the cell holds.
+/// The case of the cell: the entry in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let working = shaped(World::get().of(&labels(spec)), spec.table);
     if spec.which.is_frame() {
@@ -481,18 +481,18 @@ struct Point {
     receiver: Option<Receiver>,
     keys: Vec<Operand>,
     /// How many keys the cell holds, where an axis says: the keys that are given fill the first
-    /// places and the base key the rest.
+    /// positions and the base key the rest.
     count: Option<usize>,
     k: Option<Count>,
     flags: [Setting; 2],
     after: Vec<Value>,
     table: Option<Table>,
     stand: Option<Stand>,
-    /// The engine that runs the rows, where a grid asks for one: Polars' own choice otherwise.
+    /// The engine that executes the query, where a grid asks for one: Polars' own choice otherwise.
     engine: Option<Engine>,
 }
 
-/// What a key is where a cell varies nothing: the column of whole numbers of 64 bits.
+/// What a key is by default: the column of `Int64`.
 fn base_key() -> Operand {
     Operand::Column(World::get().column("Int64").clone(), Form::Column)
 }
@@ -542,9 +542,10 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
     let spec = point.spec();
     let held = spec.as_ref().is_ok_and(|spec| spec.stand == select());
     let case = spec.and_then(|spec| case_of(&spec));
-    // The dtype a call gives is held to Polars in full where the call makes it: the first link of a
-    // ranking that follows a column, and the start of `arg_sort_by`. A step gives no dtype but the
-    // table's, which the grid of the schema holds, and `sort_by` is the control of the flags alone.
+    // The dtype a call gives is held to Polars in full where the call makes it: the first method of
+    // a ranking that follows a column, and the call of `arg_sort_by`. A step gives no dtype but the
+    // table's, which the grid of the schema holds, and `sort_by` is the control of the Booleans
+    // alone.
     let before = point
         .receiver
         .as_ref()
@@ -600,8 +601,8 @@ fn kinds(name: &'static str) -> Choices<Operand> {
     }
     axis.leave_out(
         "every other class",
-        "the grid crosses a key of a whole number, a float, text, a flag, a date, a moment, a list, \
-         a struct and a null: the grid of the pairs crosses every class beside every class",
+        "the grid crosses a key of an integer, a float, a string, a Boolean, a date, a datetime, a \
+         list, a struct and a null: the grid of the pairs crosses every class beside every class",
     )
 }
 
@@ -612,8 +613,8 @@ fn receivers() -> Choices<Receiver> {
         .map(|held| Receiver::Column(held, Form::Column))
 }
 
-/// The receivers the grids that cross what follows it keep: a whole number, a float, text, a flag,
-/// a date and a moment.
+/// The receivers the grids that cross what follows it keep: an integer, a float, a string, a
+/// Boolean, a date and a datetime.
 fn own_receivers() -> Choices<Receiver> {
     let mut axis = Choices::new("receiver");
     for label in [
@@ -631,8 +632,8 @@ fn own_receivers() -> Choices<Receiver> {
     }
     axis.leave_out(
         "every other class",
-        "the grid crosses a receiver of a whole number, a float, text, a flag, a date and a moment: \
-         the grid of the receivers crosses every class beside a key of every class",
+        "the grid crosses a receiver of an integer, a float, a string, a Boolean, a date and a \
+         datetime: the grid of the receivers crosses every class beside a key of every class",
     )
 }
 
@@ -671,9 +672,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().contains_one_of(axis, [" as none"]),
-                "a number typed in without a dtype is no dtype the walk can give or meet beside \
-                 another, so it cannot tell what a call that takes it as a key or a count gives, and \
-                 does not offer it (#227)",
+                "a numeric literal without an explicit dtype is no dtype the walk can give or meet \
+                 beside another, so it cannot tell what a call that takes it as a key or a count \
+                 gives, and does not offer it (#227)",
             )
             .saying("is not known")
             .shared(),
@@ -682,9 +683,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::BuildRefusesOnly,
                 Pattern::new().contains_one_of(axis, [" as "]),
-                "a value typed in with a dtype it cannot be cast to is refused by the step engine \
-                 as it builds the literal, as Python's `lit` refuses it, and the walk reads no value \
-                 typed in (#259)",
+                "a literal with an explicit dtype it cannot be cast to is refused by the engine as \
+                 it builds the literal, as Python's `lit` refuses it, and the walk reads no \
+                 literal's value (#259)",
             )
             .saying("conversion from")
             .shared(),
@@ -695,8 +696,8 @@ fn known() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new().one_of("method", ["LazyFrame.bottom_k", "LazyFrame.top_k"]),
             "the catalogue holds the count of rows of `top_k` and `bottom_k` to the range Python's \
-             binding takes, an unsigned whole number of 32 bits, and refuses one outside it when it \
-             builds the step, as Python does; the walk reads no value typed in (#259)",
+             binding takes, a `UInt32`, and refuses one outside it when it builds the step, as \
+             Python does; the walk reads no literal's value (#259)",
         )
         .saying("takes an integer `")
         .shared(),
@@ -704,15 +705,15 @@ fn known() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new().one_of("method", ranking),
             "Polars reads the count of top_k_by and bottom_k_by as it reads that of top_k and \
-             bottom_k, as an index of 32 bits: a count below nothing, a null, a text or a number \
-             its dtype cannot hold is refused when the rows run, and the walk reads no value of \
-             a count (#229)",
+             bottom_k, as an index of 32 bits: a negative count, a null, a string or a number its \
+             dtype cannot hold is refused at execution, and the walk reads no value of a count \
+             (#229)",
         )
         .saying("invalid value of 'k' in top_k")
         .shared(),
     ]);
-    // The first row is a count that the data decide, which the walk refuses beside another value
-    // or in a place that wants one value or the rows, where Polars takes it.
+    // The first row is a count that the data decide, which the walk refuses beside another value or
+    // in a context that wants one value or the rows, where Polars takes it.
     for axis in KEY_AXES {
         known.push(
             Known::new(
@@ -730,10 +731,10 @@ fn known() -> Vec<Known<Kind>> {
     known.extend([Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new().one_of("method", ranking),
-        "the call gives at most as many values as it is given a count of, which the data and \
-             the arguments decide and which is the sample's rows by chance, and the walk refuses \
-             such a count where a place wants one value or the table's rows, a pivot's aggregate, \
-             the input of a window, a condition, or an expression's end or key: stricter by design \
+        "the call gives at most as many values as it is given a count of, which the data and the \
+             arguments decide and which is the sample's rows by chance, and the walk refuses such \
+             a count where a context wants one value or the table's rows, a pivot's aggregate, the \
+             input of a window, a condition, or an expression's end or key: stricter by design \
              (#232)",
     )
     .saying_one_of(&[
@@ -859,7 +860,7 @@ fn forms_verdicts() -> Verdicts<Outcome> {
     }
     let firsts = firsts.leave_out(
         "every other class",
-        "the grid crosses the forms of a first key of a whole number, text, a moment and a list: \
+        "the grid crosses the forms of a first key of an integer, a string, a datetime and a list: \
          the grid of the pairs crosses every class as a column",
     );
     Grid::<Point>::new("keys-forms")
@@ -882,11 +883,12 @@ fn every_form_of_a_key_is_what_polars_says() {
 }
 
 // ---------------------------------------------------------------------------
-// The flags
+// The Boolean parameters
 
-/// The flags of the entries that take one parameter of flags (`reverse`) or two (`descending` and
-/// `nulls_last`, which are crossed with each other), for `keys` keys, beside a first key of every
-/// class. A second parameter of flags exists only in the grid of the entries that take two.
+/// The Booleans of the entries that take one parameter of Booleans (`reverse`) or two (`descending`
+/// and `nulls_last`, which are crossed with each other), for `keys` keys, beside a first key of
+/// every class. A second parameter of Booleans exists only in the grid of the entries that take
+/// two.
 fn flags_verdicts(keys: usize, two_parameters: bool) -> Verdicts<Outcome> {
     let question = question();
     let name = match (keys, two_parameters) {
@@ -1057,11 +1059,11 @@ fn every_table_is_what_polars_says() {
 // ---------------------------------------------------------------------------
 // The dtype each entry gives
 
-/// The receivers of every unit, zone and precision, as a column, as a list or an array that an
-/// expression makes of it, and as the lists and arrays stored in the world; and a moment of every
-/// unit in a zone other than UTC, which the world stores in none, made by `convert_time_zone` of
-/// the moment in UTC, in one zone of each kind that the zone database holds at quick scale and in
-/// every name of it at full scale.
+/// The receivers of every time unit, time zone and precision, as a column, as a list or an array
+/// that an expression makes of it, and as the lists and arrays stored in the world; and a datetime
+/// of every time unit in a time zone other than UTC, which the world stores in none, made by
+/// `convert_time_zone` of the datetime in UTC, in one time zone of each kind that the time zone
+/// database holds at quick scale and in every name of it at full scale.
 fn receivers_of_every_unit() -> Choices<Receiver> {
     let mut axis = Choices::new("receiver");
     for label in OF_EVERY_UNIT {
@@ -1099,27 +1101,27 @@ fn receivers_of_every_unit() -> Choices<Receiver> {
     if thinned {
         axis = axis.leave_out(
             "every other name of the zone database",
-            "a quick run crosses one name of each kind of zone, which the walk reads alike: it \
-             follows the zone of a moment by its name, and the dtype it gives is told by the unit \
-             and the name",
+            "a quick run crosses one name of each kind of time zone, which the walk reads alike: \
+             it follows the time zone of a datetime by its name, and the dtype it gives is told by \
+             the time unit and the name",
         );
     }
     axis.leave_out(
         "every other class",
-        "the grid crosses a receiver of every unit, zone and precision the walk gives a dtype of: \
-         a moment, stored, made into a list and made into an array, in no zone and in UTC, a length \
-         of time of every unit and a decimal of two precisions, and a list or an array of each \
-         stored; and a moment of every unit in zones other than UTC, as a column: the zones of the \
-         world are none and UTC alone, so a moment in another zone is made by converting one in \
-         UTC; a list or an array of moments in a zone other than UTC is left out, for the walk \
-         gives the class alone of a list or an array of moments, which the lists and arrays of \
-         moments in UTC and in no zone hold; the grid of the receivers crosses every class, one \
-         of each unit",
+        "the grid crosses a receiver of every time unit, time zone and precision the walk gives a \
+         dtype of: a datetime, stored, made into a list and made into an array, in no time zone \
+         and in UTC, a duration of every time unit and a decimal of two precisions, and a list or \
+         an array of each stored; and a datetime of every time unit in time zones other than UTC, \
+         as a column: the time zones of the world are no time zone and UTC alone, so a datetime in \
+         another time zone is made by converting one in UTC; a list or an array of datetimes in a \
+         time zone other than UTC is left out, for the walk gives the class alone of a list or an \
+         array of datetimes, which the lists and arrays of datetimes in UTC and in no time zone \
+         hold; the grid of the receivers crosses every class, one of each time unit",
     )
 }
 
-/// The calls that follow, which meet the dtype the walk gave: none, one that every dtype takes,
-/// one that reads the value, and ones that only numbers and only moments take.
+/// The calls that follow, which meet the dtype the walk gave: no call, one that every dtype takes,
+/// one that reads the value, and ones that only numbers and only datetimes take.
 fn afters() -> Choices<Vec<Value>> {
     let mut axis = Choices::new("then").with("nothing", Vec::new());
     for entry in [
@@ -1156,8 +1158,8 @@ fn dtypes_verdicts() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// `arg_sort_by` gives the places as whole numbers of 32 bits, whatever its keys are, and the calls
-/// that follow meet them as such.
+/// `arg_sort_by` gives the indices as `UInt32`, whatever its keys are, and the calls that follow
+/// meet them as such.
 fn places_verdicts() -> Verdicts<Outcome> {
     let question = question().with_dtypes();
     Grid::<Point>::new("keys-places-dtype")
@@ -1177,20 +1179,20 @@ fn places_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_dtype_a_ranking_method_gives_is_what_polars_plans() {
+fn the_dtype_a_ranking_method_gives_is_what_polars_resolves() {
     dtypes_verdicts().assert_agree(&known(), 3304);
 }
 
 #[test]
-fn the_dtype_arg_sort_by_gives_is_what_polars_plans() {
+fn the_dtype_arg_sort_by_gives_is_what_polars_resolves() {
     places_verdicts().assert_agree(&known(), 126);
 }
 
 // ---------------------------------------------------------------------------
 // The schema the steps give
 
-/// A step keeps the columns of the table as they are: the schema it plans and the rows it runs are
-/// the dtypes the table has, for every column of the world.
+/// A step keeps the columns of the table as they are: its resolved schema and the result of its
+/// execution are the dtypes the table has, for every column of the world.
 fn same_schema(spec: &Spec) -> Result<(), String> {
     let case = case_of(spec)?;
     let one = &case.document.steps()[0];
@@ -1271,7 +1273,7 @@ fn the_schema_a_step_gives_is_the_one_of_the_table() {
 }
 
 // ---------------------------------------------------------------------------
-// Every place
+// Every context
 
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -1295,7 +1297,7 @@ fn places_grid() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn an_entry_of_keys_is_what_polars_says_in_every_place() {
+fn an_entry_of_keys_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 12312);
 }
 
@@ -1321,9 +1323,9 @@ fn engines() -> Choices<Engine> {
     )
 }
 
-/// The entries that take their keys as one list, given none: Python takes the list as it is, and
-/// Polars takes the steps in each engine, and the ranking methods of a column in memory on a table of
-/// no rows, and panics on them elsewhere.
+/// The entries that take their keys as one list, given no key: Python takes the list as it is, and
+/// Polars takes the steps in each engine, and the ranking methods of a column in memory on a table
+/// of no rows, and panics on them elsewhere.
 fn no_keys_verdicts() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("keys-none")
@@ -1362,12 +1364,13 @@ fn known_of_no_key() -> Vec<Known<Kind>> {
                 .one_of("method", ranking)
                 .is("keys", "no keys")
                 .one_of("engine", ["the one Polars picks", "streaming"]),
-            "Polars means to accept a list of no key, as it takes that of `sort_by`, of `sort` and of \
-             the steps `top_k` and `bottom_k`, and its typing of `by` is an expression or an iterable \
-             of them, but the streaming engine reads the first key of the ranking of a column \
-             without a check, an unwrap of a key that is not there in `polars-stream` `top_k.rs`, on \
-             a table that has rows and on one that has none; Polars picks that engine for the plan, \
-             so the call it picks panics as well (a Polars bug candidate, #292)",
+            "Polars means to accept a list of no key, as it takes that of `sort_by`, of `sort` and \
+             of the steps `top_k` and `bottom_k`, and its typing of `by` is an expression or an \
+             iterable of them, but the streaming engine reads the first key of the ranking of a \
+             column without a check, an unwrap of a key that is not there in `polars-stream` \
+             `top_k.rs`, on a table that has rows and on one that has no rows; Polars picks that \
+             engine for the plan, so the call it picks panics as well (a Polars bug candidate, \
+             #292)",
         )
         .saying("called `Option::unwrap()` on a `None` value"),
         Known::new(
@@ -1380,9 +1383,9 @@ fn known_of_no_key() -> Vec<Known<Kind>> {
                     "table",
                     ["three rows, a null among them", "every column all null"],
                 ),
-            "Polars means to accept a list of no key, as it takes that of `sort_by`, of `sort` and of \
-             the steps `top_k` and `bottom_k`, but the in-memory engine reads the first key of the \
-             ranking of a column without a check, an index past the end of the keys in \
+            "Polars means to accept a list of no key, as it takes that of `sort_by`, of `sort` and \
+             of the steps `top_k` and `bottom_k`, but the in-memory engine reads the first key of \
+             the ranking of a column without a check, an index out of bounds of the keys in \
              `polars-core` `arg_bottom_k.rs`, on a table that has rows; on a table of no rows it \
              gives no value, which the cells of that table say (a Polars bug candidate, #292)",
         )

@@ -3,47 +3,47 @@
 //! `Expr.list.set_union`, `set_difference`, `set_intersection` and `set_symmetric_difference` meet
 //! the lists of the receiver with the lists of `other`. Polars means to accept a null as either:
 //! the documentation of the methods names no dtype or value they refuse, a null of a list is a null
-//! of a list in a select, a filter, `with_columns` and a window of one group, and on a table with no
-//! rows, and a set beside a list of nulls is a set. Where the null is one value that meets the lists
-//! of many rows or groups, its kernel reads the validity of the one beside the validity of the many
-//! and panics ("validity mask length must match the number of values"), in places and after calls
-//! that its engine decides: a Polars bug (#292), which the worker reports as "Polars panicked" and
-//! the walk does not refuse, as it models what Polars is meant to accept. This grid names the cells
-//! where it panics, and holds every other cell to Polars both ways.
+//! of a list in a select, a filter, `with_columns` and a window of one group, and on a table with
+//! no rows, and a set beside a list of nulls is a set. Where the null is one value that meets the
+//! lists of many rows or groups, its kernel reads the validity of the one beside the validity of
+//! the many and panics ("validity mask length must match the number of values"), in contexts and
+//! after calls that its engine decides: a Polars bug (#292), which the worker reports as "Polars
+//! panicked" and the walk does not refuse, as it models what Polars is meant to accept. This grid
+//! names the cells where it panics, and holds every other cell to Polars both ways.
 //!
 //! What the grid crosses:
 //!
 //! - the side the null stands on, the receiver or the other list, beside a column of lists;
 //! - the null: a literal with no dtype, one given the dtype `List(Int64)`, one cast to it, one
-//!   whole-number null imploded (a list of one null), and a condition of nulls, on a literal, on an
+//!   integer null imploded (a list of one null), and a condition of nulls, on a literal, on an
 //!   aggregate and on a column, with and without an `otherwise`; the controls beside them, a column
-//!   of lists and a column of lists that are all null, which Polars takes at every place; and the
-//!   values that panic as a null does and are no null (the chains that the review of this batch
-//!   found, one value of a column made by a call that gives a wrong validity: `floordiv` and
-//!   `truncdiv` of the first of a column of lists, its `diff` by 0 and a count made by `is_empty` of
-//!   a typed null), which Polars means to accept as well, and `implode` of a typed null added to the
-//!   first of a column, whose dtype the walk cannot tell (#237);
+//!   of lists and a column of lists that are all null, which Polars takes in every context; and the
+//!   values that panic as a null does and are no null (the expressions that the review of this
+//!   batch found, one value of a column made by a call that gives a wrong validity: `floordiv` and
+//!   `truncdiv` of the first of a column of lists, its `diff` by 0 and a count made by `is_empty`
+//!   of a typed null), which Polars means to accept as well, and `implode` of a typed null added to
+//!   the first of a column, whose dtype the walk cannot tell (#237);
 //! - the four methods;
-//! - every place an expression stands: those of the tables, a window that does not join and one
-//!   that does, a pivot's aggregate, the step `with_columns`, a group by with no key and a window
-//!   over a key that is one value;
-//! - what follows the call: nothing, `first`, `implode`, the sum and the greatest of the lengths, a
+//! - every context: those of the tables, a window that does not join and one that does, a pivot's
+//!   aggregate, the step `with_columns`, a group by with no key and a window over a key that is one
+//!   value;
+//! - what follows the call: no call, `first`, `implode`, the sum and the greatest of the lengths, a
 //!   sort and a test of the lengths, where the engine Polars chooses for a group by or a window
-//!   runs a call it takes and panics on another. A place that needs a predicate is given the call
-//!   tested as one, and one that needs a value for each group the same tested for every value.
+//!   executes a call it takes and panics on another. A context that needs a predicate is given the
+//!   call tested as one, and one that needs a value for each group the same tested for every value.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none. A cell is
-//! agreed on where the walk and Polars both allow it with the dtype Polars gives, and a panic of
-//! Polars where the walk allows is a `Known` line that names it as a Polars bug candidate.
+//! Polars is asked as a step, on a table of three rows and on an empty table. A cell is agreed on
+//! where the walk and Polars both allow it with the dtype Polars gives, and a panic of Polars where
+//! the walk allows is a `Known` line that names it as a Polars bug candidate.
 //!
 //! What the axes leave out, and why:
 //!
 //! - the dtype of the typed null is `List(Int64)`: the grid `list-set-null-classes` crosses every
-//!   dtype word of a null typed in, and a typed null of every class, beside a receiver of every
-//!   class at every place and the same four methods, with nothing after the call;
-//! - the receiver and the other list are lists of whole numbers: what the elements are does not
-//!   change what a validity of one beside the validity of many does, which `list-set-null-classes`
-//!   holds, and the grids of the pairs cross every class beside every class;
+//!   dtype word of a null literal, and a typed null of every class, beside a receiver of every
+//!   class in every context and the same four methods, with no call after the call;
+//! - the receiver and the other list are lists of integers: what the elements are does not change
+//!   what a validity of one beside the validity of many does, which `list-set-null-classes` holds,
+//!   and the grids of the pairs cross every class beside every class;
 //! - a null that is an `Array`, which the document holds no dtype of, and a list of structs, which
 //!   the rule of the elements refuses first;
 //! - a null that a call other than `cast` and `implode` keeps or makes (`shift`, `sort`, `replace`,
@@ -137,11 +137,11 @@ impl Predicate {
 enum Given {
     /// A null literal that has no dtype.
     Untyped,
-    /// A null literal given the dtype of a list of whole numbers.
+    /// A null literal given the dtype of a list of integers.
     Typed,
-    /// A null literal cast to the dtype of a list of whole numbers.
+    /// A null literal cast to the dtype of a list of integers.
     Cast,
-    /// A null whole number, imploded: a list of one null, which is no null.
+    /// A null integer, imploded: a list of one null, which is no null.
     Imploded,
     /// A condition of typed nulls, on a predicate, with or without an `otherwise`.
     Condition(Predicate, bool),
@@ -151,7 +151,8 @@ enum Given {
     TruncDivided,
     /// The first of a column of lists, its difference by 0.
     DifferenceByNothing,
-    /// The first of a column of lists, cut by a count that `is_empty` of a typed null makes.
+    /// The first of a column of lists, its `list.head` of a count that `is_empty` of a typed null
+    /// makes.
     CutByAnEmptiness,
     /// A typed null imploded and added to the first of a column of numbers, cast to the lists.
     ImplodedNullAdded,
@@ -255,7 +256,7 @@ impl Tail {
     }
 }
 
-/// Where the call stands: a place of the framework's, or one of the three the grid adds.
+/// Where the call stands: a context of the framework's, or one of the three the grid adds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Where {
     Stand(Stand),
@@ -277,17 +278,17 @@ struct Point {
     tail: Option<Tail>,
 }
 
-/// A null literal typed as a list of whole numbers.
+/// A null literal given the dtype of a list of integers.
 fn typed_null() -> Value {
     Written::Null.expression(Some(LIST_OF_WHOLE_NUMBERS))
 }
 
-/// A whole number typed in as `Int64`, which an operator is given as its other value.
+/// An integer literal of the dtype `Int64`, which an operator is given as its other value.
 fn typed_one() -> Value {
     Written::Integer(1).expression(Some("Int64"))
 }
 
-/// A null literal cast to a list of whole numbers.
+/// A null literal cast to a list of integers.
 fn cast_null() -> Value {
     then(
         Written::Null.expression(None),
@@ -341,7 +342,7 @@ fn condition_of(predicate: Predicate, otherwise: bool, pivot: bool) -> Value {
     )
 }
 
-/// What a side is: a null, a value that is none, or the column the control reads.
+/// What a side is: a null, a value that is no null, or the column the control reads.
 fn side_of(given: Given, pivot: bool) -> Value {
     match given {
         Given::Untyped => Written::Null.expression(None),
@@ -393,7 +394,7 @@ fn side_of(given: Given, pivot: bool) -> Value {
     }
 }
 
-/// The call the cell asks, with what follows it, and whether the place holds a predicate.
+/// The call the cell asks, with what follows it, and whether the context holds a predicate.
 fn held(point: &Point, place: Where) -> Result<Value, String> {
     let side = point.side.ok_or("no side")?;
     let given = point.given.ok_or("no null")?;
@@ -414,7 +415,7 @@ fn held(point: &Point, place: Where) -> Result<Value, String> {
     Ok(then(receiver, links))
 }
 
-/// What a place that needs a predicate, or one value for each group, follows the call with.
+/// What a context that needs a predicate, or one value for each group, follows the call with.
 fn predicate_links(place: Where) -> Vec<Value> {
     let Where::Stand(Stand::Context(context)) = place else {
         return Vec::new();
@@ -596,10 +597,10 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new().one_of("null", one_value),
-            "Polars means to accept a set beside a null or a value that is no list of its rows, and its \
-             kernel reads the validity of the one value beside the validity of the lists of many rows or \
-             groups and panics, in the places and after the calls its engines decide (a Polars bug \
-             candidate, #292)",
+            "Polars means to accept a set beside a null or a value that is no list of its rows, \
+             and its kernel reads the validity of the one value beside the validity of the lists \
+             of many rows or groups and panics, in the contexts and after the calls its engines \
+             decide (a Polars bug candidate, #292)",
         )
         .saying_one_of(&[
             "validity mask length must match the number of values",
@@ -631,10 +632,10 @@ fn known() -> Vec<Known<Kind>> {
                     "the first of a column of lists, truncdiv one",
                 ],
             ),
-            "`floordiv` and `truncdiv` of the first of a column of lists by a number run alone in every \
-             place, and beside a set Polars panics on an assertion about lengths in the places and \
-             after the calls its engines decide, its in-memory engine in more of them than its \
-             streaming engine (a Polars bug candidate, #292)",
+            "`floordiv` and `truncdiv` of the first of a column of lists by a number run alone in \
+             every context, and beside a set Polars panics on an assertion about lengths in the \
+             contexts and after the calls its engines decide, its in-memory engine in more of them \
+             than its streaming engine (a Polars bug candidate, #292)",
         )
         .saying("assertion `left == right` failed"),
         Known::new(
@@ -648,7 +649,7 @@ fn known() -> Vec<Known<Kind>> {
              count that reads a column and a literal run in all three (a Polars bug candidate, #292)",
         )
         .saying("entered unreachable code"),
-        // What the walk cannot tell or refuses of the places and calls around the set.
+        // What the walk cannot tell or refuses of the contexts and calls around the set.
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("side", "receiver").one_of("null", at_then),
@@ -720,6 +721,6 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_set_of_lists_beside_a_null_is_what_polars_says_at_every_place_and_after_every_call() {
+fn a_set_of_lists_beside_a_null_is_what_polars_says_in_every_context_and_after_every_call() {
     set_nulls_grid().assert_agree(&known(), 10_000);
 }

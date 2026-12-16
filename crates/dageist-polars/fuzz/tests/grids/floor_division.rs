@@ -1,12 +1,13 @@
-//! A floor division, and a division that rounds toward zero, by a null, with the receiver a number
-//! typed without a dtype, which Polars keeps open, and every other receiver beside it.
+//! A floor division, and a division that rounds toward zero, by a null, with the receiver a numeric
+//! literal without an explicit dtype, which Polars keeps open, and every other receiver beside it.
 //!
-//! Polars divides an open number by a null through a kernel that borrows the null as a series
-//! of the dtype the open number falls back to, and panics where it is none, in both of its
-//! engines, so that the engine that asks it ends its process. A number that a call settles, a
-//! typed number, a column and an aggregate are divided by the same null and give a null. The
-//! grid crosses every receiver with every divisor, for `floordiv` and for `truncdiv`, in a select
-//! and in the aggregates of a group by, and holds the walk to what Polars does with each.
+//! Polars divides an open number by a null through a kernel that borrows the null as a series of
+//! the dtype the open number falls back to, and panics where there is no such dtype, in the
+//! in-memory and the streaming engine, so that the engine that asks it ends its process. A number
+//! that a call settles, a typed number, a column and an aggregate are divided by the same null and
+//! give a null. The grid crosses every receiver with every divisor, for `floordiv` and for
+//! `truncdiv`, in a select and in the aggregates of a group by, and holds the walk to what Polars
+//! does with each.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known};
@@ -103,7 +104,8 @@ fn receivers() -> Choices<Value> {
         ("an open whole number", whole(1)),
         ("an open number with a fraction", fraction(2.5)),
     ] {
-        // A call alone, the chains of two or more reaching other kernels than the division.
+        // A call alone, the expressions of two or more methods reaching other kernels than the
+        // division.
         for (calls, links) in open::calls()
             .into_iter()
             .filter(|(label, links)| links.len() <= 1 && !label.contains(", "))
@@ -114,13 +116,13 @@ fn receivers() -> Choices<Value> {
             {
                 axis = axis.leave_out(
                     label,
-                    "Polars plans the product of a number with a fraction typed without a dtype as \
-                     Int64 and runs it as Float64, and panics where a kernel reads the planned \
-                     dtype: a floor division in a select, as the receiver or as the divisor, by \
-                     anything planned as a whole number, and every group by or window that holds \
-                     it, whatever it is divided by. It is a panic of its own, not a cell of the \
-                     division by a null that this grid holds, and the walk does not refuse it \
-                     yet",
+                    "Polars resolves the product of a float literal without an explicit dtype to \
+                     Int64 at schema resolution and executes it as Float64, and panics where a \
+                     kernel reads the resolved dtype: a floor division in a select, as the \
+                     receiver or as the divisor, by any expression resolved to an integer, and \
+                     every group by or window that holds it, whatever it is divided by. It is a \
+                     panic of its own, not a cell of the division by a null that this grid holds, \
+                     and the walk does not refuse it yet",
                 );
                 continue;
             }

@@ -1,10 +1,11 @@
-//! A moment typed in with `polars.datetime`, alone and as the bounds of a range, in every time unit.
+//! A `Datetime` literal made with `polars.datetime`, alone and as the bounds of a range, in every
+//! time unit.
 //!
-//! Polars converts the parts to a count of the unit with chrono, and in nanoseconds unwraps a
-//! conversion that fails for a moment outside the 1677 to 2262 that an `i64` of nanoseconds
+//! Polars computes from the parts a count of the unit with chrono, and in nanoseconds unwraps a
+//! conversion that fails for a datetime outside the 1677 to 2262 that an `i64` of nanoseconds
 //! holds, so it panics in every build. The constants are at and past both edges of the nanoseconds
-//! and of the dates chrono holds, in the finest steps the parts give, and Polars, asked to run
-//! the step, is the oracle. A year read from a column cannot be told apart before the rows run.
+//! and of the dates chrono holds, in the finest steps the parts give, and Polars, asked to execute
+//! the step, is the oracle. A year read from a column cannot be told apart before execution.
 //!
 //! The grid runs in a process of its own, with no panic hook, for Polars panics on some cells.
 
@@ -27,29 +28,29 @@ use serde_json::{Value, json};
 
 use super::support;
 
-/// A part of a moment typed in: a whole number, or a number with a fraction.
+/// A part of a `Datetime` literal: an integer, or a float.
 #[derive(Clone, Copy)]
 enum Num {
     Whole(i64),
     Fraction(f64),
 }
 
-/// The parts of a moment: a year, a month, a day, an hour, a minute, a second and a microsecond.
+/// The parts of a datetime: a year, a month, a day, an hour, a minute, a second and a microsecond.
 type Parts = [Num; 7];
 
 fn whole_parts(parts: [i64; 7]) -> Parts {
     parts.map(Num::Whole)
 }
 
-/// The first of January, midnight, of a year typed in.
+/// The first of January, midnight, of a year given as a literal.
 fn with_year(year: Num) -> Parts {
     let mut parts = whole_parts([0, 1, 1, 0, 0, 0, 0]);
     parts[0] = year;
     parts
 }
 
-/// What the moment is made of: constants, or a year read from a column of two rows, 2024 and 9999,
-/// or from a column of two texts, "1500" and "2024".
+/// What the datetime is made of: constants, or a year read from a column of two rows, 2024 and
+/// 9999, or from a column of two strings, "1500" and "2024".
 #[derive(Clone, Copy)]
 enum Moment {
     Constants(Parts),
@@ -57,7 +58,7 @@ enum Moment {
     YearFromATextColumn,
 }
 
-/// Where the moment stands.
+/// Where the datetime stands.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Place {
     Alone,
@@ -72,7 +73,7 @@ struct Point {
     place: Option<Place>,
 }
 
-/// The moments, each with its label: the edges of the nanoseconds, the edges of the dates chrono
+/// The datetimes, each with its label: the edges of the nanoseconds, the edges of the dates chrono
 /// holds, and others between and beyond them. The nanoseconds go from 1677-09-21 00:12:43.145224192
 /// to 2262-04-11 23:47:16.854775807, which a microsecond reads as from `.145225` to `.854775`.
 fn moments() -> Choices<Moment> {
@@ -107,10 +108,10 @@ fn moments() -> Choices<Moment> {
         ("2024-02-30", [2024, 2, 30, 0, 0, 0, 0]),
         ("9999-13-01", [9999, 13, 1, 0, 0, 0, 0]),
     ];
-    // The forms the parts take that are not the plain whole numbers of a date and a clock: a second
-    // of 59 and microseconds of a second or more, which chrono reads as a leap second; the
-    // microseconds Polars multiplies by 1000 in an `i32`, which wraps; and a number with a
-    // fraction, which Polars casts to a whole number by cutting it.
+    // The forms the parts take that are not the plain integers of a date and a clock: a second of
+    // 59 and microseconds of a second or more, which chrono reads as a leap second; the
+    // microseconds Polars multiplies by 1000 in an `i32`, which wraps; and a float, which Polars
+    // casts to an integer by truncating it.
     let forms: [(&str, Parts); 8] = [
         (
             "2262-04-11 23:47:59 and 1000000 microseconds",
@@ -163,10 +164,10 @@ fn units() -> Choices<&'static str> {
 fn zones() -> Choices<&'static str> {
     Choices::of("zone", [("no zone", ""), ("UTC", "UTC")]).leave_out(
         "a zone with an offset",
-        "a moment of the extreme years made in a zone is read through the offset of the zone by \
-         chrono in every unit, which the grid of range counts holds where it panics; and in \
-         nanoseconds Polars makes the moment as it makes one with no zone and then moves it by the \
-         offset, which wraps without a word where the moment is at an edge of what nanoseconds \
+        "a datetime of the extreme years made in a time zone is computed through the offset of the \
+         zone by chrono in every unit, which the grid of range counts holds where it panics; and \
+         in nanoseconds Polars makes the datetime as it makes a naive one and then moves it by the \
+         offset, which wraps without a word where the datetime is at an edge of what nanoseconds \
          hold, as 2262-04-11 23:47:16 in New York comes out as 1677: a difference in what Polars \
          gives that the walk does not judge, and no panic",
     )
@@ -182,7 +183,7 @@ fn places_of() -> Choices<Place> {
     )
 }
 
-/// The call that makes the moment.
+/// The call that makes the datetime.
 fn made_moment(point: &Point) -> Value {
     let part = |value: Num| match value {
         Num::Whole(number) => whole(number),
@@ -253,11 +254,11 @@ fn verdicts() -> Verdicts<Outcome> {
         .judge(|point| question.judge(case(point)))
 }
 
-/// The moments that are no date or time, which Polars refuses in its own words when it runs the
-/// rows.
+/// The datetimes that are no valid date or time, which Polars refuses in its own words at
+/// execution.
 const NO_MOMENT: [&str; 4] = ["-262144-01-01", "262143-01-01", "2024-02-30", "9999-13-01"];
 
-/// The moments whose microseconds are more than an `i32` of nanoseconds, which Polars multiplies
+/// The datetimes whose microseconds are more than an `i32` of nanoseconds, which Polars multiplies
 /// by 1000 in an `i32`.
 const WRAPPING: [&str; 2] = [
     "2300-01-01 and 4294968 microseconds",
@@ -296,8 +297,8 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("moment", NO_MOMENT)
                 .one_of("unit", ["omitted", "ms", "us", "ns"]),
-            "a date or a time that does not exist is refused by Polars with an error when it runs \
-             the rows, and the walk reads no constant of the parts of a moment",
+            "a date or a time that does not exist is refused by Polars with an error at execution, \
+             and the walk reads no constant of the parts of a datetime",
         )
         .saying("Invalid date components"),
     );
@@ -305,8 +306,8 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_moment_typed_in_is_refused_before_polars_converts_it_where_nanoseconds_cannot_hold_it() {
-    const TEST: &str = "datetime_constants::a_moment_typed_in_is_refused_before_polars_converts_it_where_nanoseconds_cannot_hold_it";
+fn a_datetime_literal_is_refused_before_polars_converts_it_where_nanoseconds_cannot_hold_it() {
+    const TEST: &str = "datetime_constants::a_datetime_literal_is_refused_before_polars_converts_it_where_nanoseconds_cannot_hold_it";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = verdicts();
@@ -322,7 +323,7 @@ fn polars_part(part: Num) -> polars::prelude::Expr {
     }
 }
 
-/// Whether Polars panics when it makes the moment in nanoseconds, from its parts as constants.
+/// Whether Polars panics when it makes the datetime in nanoseconds, from its parts as constants.
 fn polars_panics(parts: Parts) -> bool {
     std::panic::catch_unwind(|| {
         let made = polars::prelude::datetime(DatetimeArgs {
@@ -355,8 +356,8 @@ struct Edge {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum EdgeKind {
-    /// Polars panics and the engine refuses the moment in its own words, or Polars does not panic
-    /// and the engine does not say the moment is beyond nanoseconds.
+    /// Polars panics and the engine refuses the datetime in its own words, or Polars does not panic
+    /// and the engine does not say the datetime is beyond nanoseconds.
     Agreed,
     Differs,
 }
@@ -460,8 +461,8 @@ fn judge_edge(edge: &Edge) -> Judged<Edged> {
 }
 
 #[test]
-fn the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on() {
-    const TEST: &str = "datetime_constants::the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on";
+fn the_datetimes_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on() {
+    const TEST: &str = "datetime_constants::the_datetimes_the_range_question_refuses_in_nanoseconds_are_those_polars_panics_on";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let edges = Choices::of(
@@ -470,7 +471,7 @@ fn the_moments_the_range_question_refuses_in_nanoseconds_are_those_polars_panics
                 .iter()
                 .filter_map(|(label, moment)| match moment {
                     // A debug build of Polars panics on the multiplication that wraps, which the
-                    // release does not, so that it says nothing of the moment it makes.
+                    // release does not, so that it says nothing of the datetime it makes.
                     Moment::Constants(_)
                         if cfg!(debug_assertions)
                             && label == "1970-01-01 and 4294968 microseconds" =>

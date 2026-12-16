@@ -1,12 +1,14 @@
-//! A duration typed in, asked of the engine and of Polars on every moment a method reads it of.
+//! A duration string, asked of the engine and of Polars on every `Date` and `Datetime` a method
+//! reads it of.
 //!
-//! The methods are those the catalogue says read a duration string, the moments are a `Date` and
-//! a `Datetime` of each unit with and without a zone, and the lengths are the edges of every unit
-//! Polars reads, with the forms that are no duration. Polars, run on the rows of the moment, is the
-//! oracle: the engine accepts what Polars runs, refuses what Polars refuses in Polars' words, and
-//! refuses what Polars panics on in words of its own, before Polars is asked: a length is a value
-//! and no chain, which the worker would answer as "Polars panicked" and be replaced after, its
-//! handles gone stale, so the refusal is kept for the words that name the length.
+//! The methods are those the catalogue says read a duration string, the receivers are a `Date` and
+//! a `Datetime` of each time unit, naive and time-zone-aware, and the durations are the edges of
+//! every unit Polars reads, with the forms that are no duration. Polars, executed on the rows of
+//! the receiver, is the oracle: the engine accepts what Polars executes, refuses what Polars
+//! refuses in Polars' words, and refuses what Polars panics on in words of its own, before Polars
+//! is asked: a duration string is a value and no expression, which the worker would answer as
+//! "Polars panicked" and be replaced after, its handles gone stale, so the refusal is kept for the
+//! words that name the duration.
 //!
 //! The grid runs in a process of its own, with no panic hook, for Polars panics on some cells and
 //! a panic is only a finding where the engine's answer is the words it panics with.
@@ -27,17 +29,17 @@ use super::support;
 const TOO_LARGE: &str =
     "Polars holds a `Duration` of at most `2^63 - 1` nanoseconds; write a shorter duration string";
 
-/// A moment Polars reads a duration of.
+/// A `Date` or `Datetime` receiver Polars reads a duration of.
 #[derive(Clone)]
 struct Moment {
     dtype: DataType,
 }
 
-/// A text, and what its units add up to where it is a duration of whole amounts of units.
+/// A string, and what its units add up to where it is a duration of integer amounts of units.
 #[derive(Clone)]
 struct Length {
     text: String,
-    /// The amounts and the units they are of, where the text is made of them.
+    /// The amounts and the units they are of, where the string is made of them.
     parts: Vec<(u64, &'static str)>,
 }
 
@@ -92,11 +94,11 @@ impl Length {
 
 const UNITS: [&str; 11] = ["ns", "us", "ms", "s", "m", "h", "d", "w", "mo", "q", "y"];
 
-/// The amounts at the edges of the units: nothing, one, a unit's worth of the finer one below it
+/// The amounts at the edges of the units: zero, one, a unit's worth of the finer one below it
 /// and the one past it, and a million of it.
 const AMOUNTS: [u64; 9] = [0, 1, 2, 999, 1000, 1001, 999_999, 1_000_000, 1_000_001];
 
-/// Lengths of more than one amount, and of one that is only the part of a unit.
+/// Durations of more than one amount, and of one that is only the part of a unit.
 const COMPOUNDS: [&[(u64, &str)]; 14] = [
     &[(0, "d"), (1, "ns")],
     &[(0, "d"), (999, "ns")],
@@ -126,7 +128,7 @@ const COMPOUNDS: [&[(u64, &str)]; 14] = [
     ],
 ];
 
-/// Texts that are no duration, or a duration written with a sign.
+/// Strings that are no duration, or a duration written with a sign.
 const OTHER_TEXTS: [&str; 15] = [
     "", "-", "+", "d", "1", "1x", "1d-1h", "1.5d", "1 d", "1D", "+1ns", "-1ns", "-0d", "+0d", "-1d",
 ];
@@ -169,8 +171,8 @@ fn lengths() -> Choices<Length> {
     )
 }
 
-/// The moments: a `Date`, and a `Datetime` of every unit with no zone and with UTC, which the
-/// world holds, and with the zones named here, which no column of the world has.
+/// The receivers: a `Date`, and a `Datetime` of every time unit, naive and with UTC, which the
+/// world holds, and with the time zones named here, which no column of the world has.
 fn moments() -> Choices<Moment> {
     let columns = World::get().columns("moment");
     let world = Choices::of(
@@ -226,7 +228,7 @@ fn methods() -> Choices<(&'static Entry, DurationUse)> {
     )
     .leave_out(
         "the rolling methods of a length of time",
-        "a window's length follows the key beside it, a whole number as much as a moment, and is \
+        "a window's length follows the key beside it, an integer as much as a datetime, and is \
          held with its key by the rolling grids",
     )
     .leave_out(
@@ -236,7 +238,7 @@ fn methods() -> Choices<(&'static Entry, DurationUse)> {
     )
 }
 
-/// What Polars says of the method run on the rows of the moment with the text.
+/// What Polars says of the method executed on the rows of the receiver with the string.
 enum Polars {
     Runs,
     Refuses(String),
@@ -332,7 +334,7 @@ impl Outcome for Verdict {
     }
 }
 
-/// The unit of a moment, as the engine says it in a refusal.
+/// The time unit of a receiver, as the engine says it in a refusal.
 fn unit_word(dtype: &DataType) -> &'static str {
     match dtype {
         DataType::Datetime(TimeUnit::Nanoseconds, _) => "ns",
@@ -370,8 +372,8 @@ fn judge(point: &Point) -> Judged<Verdict> {
             ),
         ),
         (Err(error), Polars::Panics(panic)) => {
-            // What Polars panics on as it divides by a length of nothing in the unit of the moment
-            // is the one thing that does, so that the words are the ones of that refusal.
+            // What Polars panics on as it divides by a duration of zero in the time unit of the
+            // receiver is the one thing that does, so that the words are the ones of that refusal.
             let expected = format!(
                 "interval {} is too small for time unit {} and was rounded down to zero",
                 length.text,
@@ -413,9 +415,9 @@ fn judge(point: &Point) -> Judged<Verdict> {
 }
 
 #[test]
-fn a_duration_typed_in_is_held_to_polars_on_every_moment_and_never_asked_to_panic() {
+fn a_duration_string_is_held_to_polars_on_every_receiver_and_never_asked_to_panic() {
     const TEST: &str =
-        "durations::a_duration_typed_in_is_held_to_polars_on_every_moment_and_never_asked_to_panic";
+        "durations::a_duration_string_is_held_to_polars_on_every_receiver_and_never_asked_to_panic";
     support::in_fresh_process(TEST, Vec::new, || {
         // Polars panics on some cells, and the default hook would print each of them.
         std::panic::set_hook(Box::new(|_| {}));

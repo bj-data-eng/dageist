@@ -12,8 +12,8 @@
 //! which is true unless it is set: Polars then meets the dtypes of the two at their supertype, and
 //! refuses two that differ where it is false. `extend_constant` reads `value` as one value cast to
 //! the dtype of its receiver, as `fill_null` does, and `n` as a count: Polars reads the first value
-//! of the expression it is given and refuses it where it is no one value, below nothing or null.
-//! `arg_true` reads a column of flags, and gives positions as the dtype of an index, whose number
+//! of the expression it is given and refuses it where it is no one value, negative or null.
+//! `arg_true` reads a column of Booleans, and gives indices as the dtype of an index, whose number
 //! the values decide.
 //!
 //! What the grids cross:
@@ -22,23 +22,24 @@
 //!   included, and how it is given: the column, one value of it, its first row, which runs on a table
 //!   of no rows and has no null among its values, a literal of the class, and a null of its dtype;
 //! - for `append`, the other expression: a column of every class beside every class, `upcast` set
-//!   each way and unset; the other in every form of every class, a number typed in at the edges of the
-//!   whole numbers and of the numbers with a fraction given each dtype or none, and a null given each
-//!   dtype or none; every unit, zone and precision a moment, a length of time and a decimal have;
+//!   each way and unset; the other in every form of every class, a numeric literal at the edges of
+//!   the integers and of the floats given each dtype or no explicit dtype, and a null given each
+//!   dtype or no explicit dtype; every time unit, time zone and precision a datetime, a duration
+//!   and a decimal have;
 //! - for `extend_constant`, the value: a column of every class in every form, and the framework's
-//!   literals of every class, given each dtype or none; and the count: a whole number typed in, a
-//!   number with a fraction, a text and a flag, a null, and a column of every class in every form;
-//! - the counts of what the methods are given: a column, one value, the first row, a call that gives
-//!   two values and one that gives one, a literal, a typed null and a number typed in;
+//!   literals of every class, given each dtype or no explicit dtype; and the count: an integer
+//!   literal, a float, a string and a Boolean, a null, and a column of every class in every form;
+//! - the counts of what the methods are given: a column, one value, the first row, a call that
+//!   gives two values and one that gives one, a literal, a typed null and a numeric literal;
 //! - the name each call gives, which is the receiver's, by a select that holds a column beside it;
-//! - every place an expression stands: those of the tables, a window that does not join and one that
-//!   does, and a pivot's aggregate; and the two steps that take several items, `select` and
-//!   `with_columns`, each alone and beside a column of the table.
+//! - every context: those of the tables, a window that does not join and one that does, and a
+//!   pivot's aggregate; and the two steps that take several items, `select` and `with_columns`,
+//!   each alone and beside a column of the table.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
-//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
-//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
-//! the dtype of the schema is compared even where the rows then fail.
+//! Polars is asked as a step, on a table of three rows and on an empty table, as the tables count a
+//! combination. A cell is agreed on where the walk and Polars both allow it with the dtype Polars
+//! gives, the full name of it where both allow the call in a select, or both refuse it, and the
+//! dtype of the schema is compared even where execution then fails.
 //!
 //! What the axes leave out, and why:
 //!
@@ -49,15 +50,15 @@
 //!   asked (`dageist_polars_fuzz::extension::past_what_is_asked`), so a cell beyond it, or one with
 //!   a count that calculates in a group or a window, is unbuildable and is named by the `Known`
 //!   line of the literals' grids;
-//! - `Count::plus`, which adds what two columns hold and stops at the largest count, and the bound of
-//!   2^64 of the count typed in: `Count::plus` is held by its unit test in `dageist-catalog`, for no
-//!   grid builds a column of that many values, and the bound by the grid of the counts of
-//!   `literal.rs` (`literal-counts`), which asks a float of 2^64 and past, that Polars cannot read as
-//!   a count and refuses before any value is made, and not by the grids here, which ask no count
+//! - `Count::plus`, which adds what two columns hold and stops at the largest count, and the bound
+//!   of 2^64 of the count literal: `Count::plus` is held by its unit test in `dageist-catalog`, for
+//!   no grid builds a column of that many values, and the bound by the grid of the counts of
+//!   `literal.rs` (`literal-counts`), which asks a float of 2^64 and past, that Polars cannot read
+//!   as a count and refuses before any value is made, and not by the grids here, which ask no count
 //!   past 70,000;
 //! - the settings are crossed in a select only, with the receivers that the rule of each reads: a
-//!   place does not read an argument differently, and the grid of every place crosses each method
-//!   with the arguments it is given where a cell varies nothing.
+//!   context does not read an argument differently, and the grid of every context crosses each
+//!   method with its base arguments.
 
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::axes;
@@ -116,7 +117,7 @@ fn every_method(name: &'static str) -> Choices<Which> {
     methods(name, |_| true, "")
 }
 
-/// The place of an item of `select`.
+/// The context of an item of `select`.
 fn select_context() -> dageist_catalog::allowed::Context {
     dageist_catalog::allowed::Context::step(dageist_catalog::allowed::Outer::Select)
 }
@@ -124,13 +125,13 @@ fn select_context() -> dageist_catalog::allowed::Context {
 /// What stands beside the call in a select.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside {
-    /// Nothing: the call is the one item.
+    /// No item: the call is the one item.
     Nothing,
     /// A column of the table, which has the rows the table has.
     AColumn,
 }
 
-/// What a cell asks: one call of a method, at a place.
+/// What a cell asks: one call of a method, in a context.
 #[derive(Debug, Clone)]
 struct Spec {
     which: Which,
@@ -143,12 +144,13 @@ struct Spec {
     value: Option<Operand>,
     count: Option<Operand>,
     beside: Beside,
-    /// Whether the call stands in `with_columns` and not in `select`, where the place is a select.
+    /// Whether the call stands in `with_columns` and not in `select`, where the context is a
+    /// select.
     with_columns: bool,
     stand: Stand,
-    /// The time zone the receiver is converted to, where it is.
+    /// The time zone `dt.convert_time_zone` gives the receiver, where it is given one.
     receiver_zone: Option<&'static str>,
-    /// The time zone the other expression is converted to, where it is.
+    /// The time zone `dt.convert_time_zone` gives the other expression, where it is given one.
     other_zone: Option<&'static str>,
 }
 
@@ -212,7 +214,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         }
         Which::ExtendConstant => {
             // Where the cell sets no value, the receiver's own first row is the value: it is of the
-            // dtype of the receiver whatever the dtype is, which no number typed in is.
+            // dtype of the receiver whatever the dtype is, which no numeric literal is.
             let value = match (&spec.value, column_of(&spec.receiver)) {
                 (Some(value), _) => operand_expression(value, spec.stand)?,
                 (None, Some(held)) => then(column(&held.name), [call("Expr.first", json!({}))]),
@@ -235,7 +237,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     ))
 }
 
-/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+/// The case of the cell: the expression in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels: Vec<&str> = Vec::new();
@@ -504,7 +506,8 @@ fn units_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of two moments in a time zone each: Polars finds no dtype that two zones have in common.
+/// The grid of two datetimes in a time zone each: Polars finds no dtype that two time zones have in
+/// common.
 fn zones_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("lengths-zones")
@@ -543,7 +546,8 @@ fn zones_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// What stands beside the call, in `select` and in `with_columns`: nothing, or a column of the table.
+/// What stands beside the call, in `select` and in `with_columns`: no item, or a column of the
+/// table.
 fn steps() -> Choices<(Beside, bool)> {
     Choices::of(
         "step",
@@ -610,7 +614,7 @@ fn receiver_counts_grid() -> Verdicts<Outcome> {
 }
 
 /// The value of `extend_constant`: a column of every class in every form, and the framework's
-/// literals of every class given each dtype or none.
+/// literals of every class given each dtype or no explicit dtype.
 fn values() -> Choices<Operand> {
     operands("value")
 }
@@ -652,8 +656,8 @@ const NOT_ASKED: &str = "Polars builds a column of the count at once and refuses
      count of more than 70,000 values asks it for memory, which the worker's settings bound and no \
      grid asks: the count is judged from its number, and not asked";
 
-/// The count of `extend_constant`: a whole number, a number with a fraction, a text and a flag typed
-/// in, a null given each dtype or none, and a column of every class in every form.
+/// The count of `extend_constant`: an integer, a float, a string and a Boolean literal, a null
+/// given each dtype or no explicit dtype, and a column of every class in every form.
 fn count_operands() -> Choices<Operand> {
     let mut axis = Choices::new("count");
     for (label, written) in super::value_methods::whole_numbers()
@@ -713,7 +717,7 @@ fn count_grid() -> Verdicts<Outcome> {
 }
 
 /// The grid of the name each call gives, which is the receiver's: a select that holds the call and
-/// the field `x` beside it, the receiver a field of a struct or a column of whole numbers.
+/// the field `x` beside it, the receiver a field of a struct or a column of integers.
 #[derive(Default)]
 struct Named {
     which: Option<Which>,
@@ -783,7 +787,7 @@ fn names_grid() -> Verdicts<Outcome> {
         .judge(|point| question.judge(point.case()))
 }
 
-/// The grid of every place, for each method with a receiver of a few classes in every form.
+/// The grid of every context, for each method with a receiver of a few classes in every form.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("lengths-places")
@@ -821,9 +825,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "a typed null"),
-                "Polars converts a typed null without casting any value, to a flag, to text or to \
-                 the dtype of the expression beside it, where the tables measure the unsupported \
-                 conversion of the non-null values of the dtype (#228)",
+                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
+                 beside it without casting any value, where the tables measure the unsupported \
+                 cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -833,9 +837,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().contains_one_of("operand", ["a typed null", "null as "]),
-                "Polars converts a typed null without casting any value, to a flag, to text or to \
-                 the dtype of the expression beside it, where the tables measure the unsupported \
-                 conversion of the non-null values of the dtype (#228)",
+                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
+                 beside it without casting any value, where the tables measure the unsupported \
+                 cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -860,9 +864,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsPanicked,
                 Pattern::new().contains_one_of("operand", [" as Date", " as Datetime("]),
-                "Polars panics where a date typed in is past the dates it holds, or a moment at the \
-                 edge of the whole numbers of 64 bits is formatted, when it makes the value to meet \
-                 what is beside it (#292)",
+                "Polars panics where a date literal is out of the range of `Date`, or a datetime \
+                 at the edge of `Int64` is formatted, when it makes the value to meet what is \
+                 beside it (#292)",
             )
             .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
             Known::new(
@@ -876,9 +880,9 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().contains_one_of("value", ["a typed null", "null as "]),
-                "Polars converts a typed null without casting any value, to a flag, to text or to \
-                 the dtype of the expression beside it, where the tables measure the unsupported \
-                 conversion of the non-null values of the dtype (#228)",
+                "Polars gives a typed null a Boolean, a string or the dtype of the expression \
+                 beside it without casting any value, where the tables measure the unsupported \
+                 cast of the non-null values of the dtype (#228)",
             )
             .saying_one_of(&[
                 "casting from ",
@@ -888,47 +892,46 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsPanicked,
                 Pattern::new().contains_one_of("value", [" as Date", " as Datetime("]),
-                "Polars panics where a date typed in is past the dates it holds, or a moment at the \
-                 edge of the whole numbers of 64 bits is formatted, when it makes the value to meet \
-                 what is beside it (#292)",
+                "Polars panics where a date literal is out of the range of `Date`, or a datetime \
+                 at the edge of `Int64` is formatted, when it makes the value to meet what is \
+                 beside it (#292)",
             )
             .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().contains_one_of("value", [" as none"]),
-                "a number typed in without a dtype is a value whose dtype the walk leaves not known \
-                 beside the receiver, where Polars settles it (#227)",
+                "a numeric literal without an explicit dtype is a value whose dtype the walk \
+                 leaves not known beside the receiver, where Polars settles it (#227)",
             )
             .saying("the dtype of an argument of"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().is("receiver", "an open number"),
-                "a whole number typed in without a dtype is a receiver whose dtype the walk leaves \
-                 not known beside another expression, where Polars reads it as a whole number of 32 \
-                 bits and settles the pair (#227)",
+                "an integer literal without an explicit dtype is a receiver whose dtype the walk \
+                 leaves not known beside another expression, where Polars infers it as `Int32` and \
+                 settles the pair (#227)",
             )
             .saying("the dtype of the expression before"),
             Known::new(
                 Kind::CannotTellPolarsAllows,
                 Pattern::new().contains_one_of("count", [" as none"]),
-                "a number with a fraction typed in without a dtype is a count whose dtype the walk \
-                 leaves not known, where Polars cuts it toward nothing and reads it as a count \
-                 (#227)",
+                "a float literal without an explicit dtype is a count whose dtype the walk leaves \
+                 not known, where Polars truncates it toward zero and reads it as a count (#227)",
             )
             .saying("the dtype of an argument of"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().contains_one_of("count", [" as String", "\"-0\" as none"]),
-                "Polars' streaming engine reads a text of a number with a fraction, or of minus \
-                 nothing, as a count where its in-memory engine refuses it as a text that is no \
-                 whole number of values; the walk follows the in-memory engine (#292)",
+                "Polars' streaming engine reads a string of a float, or of minus zero, as a count \
+                 where its in-memory engine refuses it as a string that is no integer count of \
+                 values; the walk follows the in-memory engine (#292)",
             )
             .saying("rule range-is-valid"),
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new().contains_one_of("count", [" one value"]),
-                "the count is the value of a column that the table of no rows has none of, which is \
-                 null, and Polars refuses a null count when the rows run: the data decide, which the \
+                "the count is the value of a column that the table of no rows has no row of, which \
+                 is null, and Polars refuses a null count at execution: the data decide, which the \
                  walk does not read",
             )
             .saying("n can not be None"),
@@ -953,10 +956,10 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .is("function", "Expr.arg_true")
                     .one_of("form", ["a literal", "one value", "the first row"]),
-                "the places of the true values of one value are one place or none, as the value \
+                "the indices of the true values of one value are one index or none, as the value \
                  decides, which the walk does not read: it takes the count as one the data decide, \
-                 which is neither one value nor the table's rows, where Polars allows the value that \
-                 is true: stricter by design",
+                 which is neither one value nor the table's rows, where Polars allows the value \
+                 that is true: stricter by design",
             )
             .saying_one_of(&["rule values-meet-in-count", "cannot end in"]),
             Known::new(
@@ -965,8 +968,9 @@ fn known() -> Vec<Known<Kind>> {
                     .is("function", "Expr.arg_true")
                     .is("place", "group_key")
                     .one_of("form", ["a literal", "a typed null"]),
-                "Polars' streaming engine panics when it plans a grouping by the places of the true \
-                 values of one value, where its in-memory engine answers (#292)",
+                "Polars' streaming engine panics when it builds the query plan of a grouping by \
+                 the indices of the true values of one value, where its in-memory engine answers \
+                 (#292)",
             )
             .saying("lower_group_by.rs"),
         ]
@@ -997,7 +1001,7 @@ fn every_unit_zone_and_precision_of_append_is_what_polars_says() {
 }
 
 #[test]
-fn moments_of_two_zones_appended_are_what_polars_says() {
+fn datetimes_of_two_time_zones_appended_are_what_polars_says() {
     zones_grid().assert_agree(&known(), 10);
 }
 
@@ -1027,6 +1031,6 @@ fn the_name_each_call_gives_is_what_polars_says() {
 }
 
 #[test]
-fn a_method_that_changes_the_length_is_what_polars_says_in_every_place() {
+fn a_method_that_changes_the_length_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 1_000);
 }
