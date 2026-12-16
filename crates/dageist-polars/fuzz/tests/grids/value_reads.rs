@@ -1,57 +1,60 @@
-//! Five methods that ask what the values are, read one, shorten them or convert them, held to
-//! Polars over grids, both ways.
+//! Five methods that ask what the values are, read one, shorten them or cast them, held to Polars
+//! over grids, both ways.
 //!
 //! The methods are `Expr.is_sorted`, which says whether the values are in order, `get`, which gives
-//! the value at a place, `rle`, which gives each run of equal values with its length, `to_physical`,
-//! which gives the values as they are stored, and `arr.reverse`, which reverses each
+//! the value at an index, `rle`, which gives each run of equal values with its length,
+//! `to_physical`, which gives the values as they are stored, and `arr.reverse`, which reverses each
 //! array of a column of arrays.
 //!
-//! Python refuses nothing of these before Polars is asked: `is_sorted` passes its two flags on as
-//! they are, each a flag or none; `get` reads its `index` as an expression, and a number written
-//! alone is a literal; `arr.reverse` is `eval(element().reverse())`. Polars refuses, whatever the
-//! values, a `get` whose index is not one value when the step is planned, and a receiver that is no
-//! array for `arr.reverse`. What the rows decide, a place past the values, an index that is no
-//! whole number, and the values a call after `rle` reads, is for a `Known` line.
+//! Python refuses nothing of these before Polars is asked: `is_sorted` passes its two Boolean
+//! parameters on as they are, each a Boolean or `None`; `get` reads its `index` as an expression,
+//! and a number written alone is a literal; `arr.reverse` is `eval(element().reverse())`. Polars
+//! refuses, whatever the values, a `get` whose index is not one value at schema resolution, and a
+//! receiver that is no array for `arr.reverse`. What the rows decide, an index out of bounds, an
+//! index that is no integer, and the values a call after `rle` reads, is for a `Known` line.
 //!
 //! What the grids cross:
 //!
-//! - the receiver of each method: a column of every class and dtype of the world, lists, arrays
-//!   and structs included, each unit, zone and precision a column of its own, in each form: the
-//!   column, one value of it, its first row, and a literal of the class (the grid of the
+//! - the receiver of each method: a column of every class and dtype of the world, lists, arrays and
+//!   structs included, each time unit, time zone and precision a column of its own, in each form:
+//!   the column, one value of it, its first row, and a literal of the class (the grid of the
 //!   receivers);
-//! - each engine Polars runs the rows with, the one it picks, the in-memory one and the streaming
-//!   one, in every grid but the grid of the indexes of `get`, which asks the one it picks;
-//! - every place an expression stands: those of the tables, a window that does not join and one
-//!   that does, and a pivot's aggregate (the grids of the places, of a call after a method, of the
-//!   elements `to_physical` stores and of the made indexes);
-//! - a call after each method, which reads what it gives: an aggregate, a cut of the rows and of
-//!   each array, a call of the dtype, a field of the struct `rle` gives, and a window around them;
+//! - each engine Polars executes a query with, the one it picks, the in-memory one and the
+//!   streaming one, in every grid but the grid of the indexes of `get`, which asks the one it
+//!   picks;
+//! - every context: those of the tables, a window that does not join and one that does, and a
+//!   pivot's aggregate (the grids of the contexts, of a call after a method, of the elements
+//!   `to_physical` stores and of the made indexes);
+//! - a call after each method, which reads what it gives: an aggregation, a slice of the rows and
+//!   of each array, a call of the dtype, a field of the struct `rle` gives, and a window around
+//!   them;
 //! - the elements `to_physical` stores as another dtype, in a list, an array and a struct, and a
 //!   call that reads them;
-//! - the flags: `descending` and `nulls_last` of `is_sorted` each not set, none, true and false;
-//!   `null_on_oob` of `get` not set, true and false beside two places the sample holds and two it
-//!   does not, and, in the grids of the indexes, not set and true;
-//! - the `index` of `get`: a column of every class in each form, a number typed in at the edges of
-//!   the whole numbers and of the numbers with a fraction given each dtype or none, a null given
-//!   each dtype or none, and the expressions that are one value before the rows run, which Polars
-//!   takes, and those that cut one value from values, which it refuses;
+//! - the Boolean parameters: `descending` and `nulls_last` of `is_sorted` each not set, null, true
+//!   and false; `null_on_oob` of `get` not set, true and false beside two indexes the sample holds
+//!   and two it does not, and, in the grids of the indexes, not set and true;
+//! - the `index` of `get`: a column of every class in each form, a numeric literal at the edges of
+//!   the integers and of the floats given each dtype or none, a null given each dtype or none, and
+//!   the expressions that are one value before execution, which Polars accepts, and those that
+//!   slice one value from values, which it refuses;
 //! - a struct made of each column, and a struct made of that struct.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
-//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
-//! Polars gives, the full name of it where both allow the call in a select, or both refuse it, and
-//! the dtype of the schema is compared even where the rows then fail.
+//! Polars is asked as a step, in the rows of a table of three and of a table of zero rows, as the
+//! tables count a combination. A cell is agreed on where the walk and Polars both allow it with the
+//! dtype Polars gives, the full name of it where both allow the call in a select, or both refuse
+//! it, and the dtype of schema resolution is compared even where the execution then fails.
 //!
 //! What the axes leave out, and why, each on its axis:
 //!
-//! - the index and the flags are crossed in a select, and the made indexes at every place: a place
-//!   does not read a flag or an index differently, except that Polars may not evaluate a call at a
-//!   place, which the grids of every place cross each method with its base arguments for;
-//! - `null_on_oob` as none: Python takes a `bool` for it and refuses `None` with a `TypeError`
+//! - the index and the Boolean parameters are crossed in a select, and the made indexes in every
+//!   context: a context does not read a Boolean parameter or an index differently, except that
+//!   Polars may not evaluate a call in a context, which the grids of every context cross each
+//!   method with its base arguments for;
+//! - `null_on_oob` as `None`: Python takes a `bool` for it and refuses `None` with a `TypeError`
 //!   before Polars is asked; as false in the grids of the indexes, where it is the same as not set
-//!   and the grid of its flag holds it;
-//! - the places and the calls after a method cross eight columns, which `own_receivers` names one
-//!   by one with the column of its kind that stands for each other, and the grid of the receivers
+//!   and the grid of its Boolean parameters holds it;
+//! - the contexts and the calls after a method cross eight columns, which `own_receivers` names one
+//!   by one with the column of its group that stands for each other, and the grid of the receivers
 //!   crosses every column;
 //! - no column of the world holds two equal neighbours, so no cell shows Polars refusing a count
 //!   of runs of `rle` that differs from the rows: the axis of the tables says so;
@@ -121,13 +124,13 @@ fn methods(name: &'static str, keep: impl Fn(Which) -> bool) -> Choices<Which> {
 /// What `index` of `get` is.
 #[derive(Debug, Clone)]
 enum Index {
-    /// An operand of the value grids: a column in a form, or a number or a null typed in.
+    /// An operand of the value grids: a column in a form, or a numeric or null literal.
     Given(Operand),
-    /// An expression that is one value before the rows run, or that cuts one value from values.
+    /// An expression that is one value before execution, or that slices one value from values.
     Made(Made),
 }
 
-/// An expression a document writes as the index of `get`, which is one value or is none.
+/// An expression a document writes as the index of `get`, which is one value or is not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Made {
     /// The first value of the first value of a column.
@@ -136,23 +139,23 @@ enum Made {
     FirstPlusOne,
     /// The number of rows, less one.
     LenLessOne,
-    /// A whole number typed in and another.
+    /// An integer literal and another.
     LiteralPlusLiteral,
-    /// A whole number given the dtype Int64 and another.
+    /// An integer literal given the dtype Int64 and another.
     TypedLiteralPlusLiteral,
-    /// The first value of a whole number typed in.
+    /// The first value of an integer literal.
     FirstOfLiteral,
-    /// The value `get` gives of a whole number typed in.
+    /// The value `get` gives of an integer literal.
     GetOfLiteral,
     /// The greatest value of a column.
     Greatest,
-    /// The sum of a column, which the table's rows do not hold a place of.
+    /// The sum of a column, which the table's rows do not hold an index of.
     Total,
     /// The sum of the first two values of a column.
     SumOfTwo,
-    /// The sum of a column, cut to its first value.
+    /// The sum of a column, sliced to its first value.
     TotalCut,
-    /// The first value of a column, cut to its first value.
+    /// The first value of a column, sliced to its first value.
     FirstCut,
 }
 
@@ -189,7 +192,7 @@ impl Made {
         }
     }
 
-    /// The expression, over the whole numbers of the column `n`.
+    /// The expression, over the integers of the column `n`.
     fn expression(self) -> Value {
         let first = || call("Expr.first", json!({}));
         let head = |count: i64| call("Expr.head", json!({ "n": doc::whole(count) }));
@@ -223,8 +226,8 @@ impl Made {
     }
 }
 
-/// How a flag is given: left to its default, none where Python's parameter takes none, true and
-/// false.
+/// How a Boolean parameter is given: left to its default, `None` where Python's parameter takes
+/// `None`, true and false.
 fn flag_words(name: &'static str, none: bool) -> Choices<Option<Option<bool>>> {
     let mut axis = Choices::new(name).with("not set", None);
     axis = if none {
@@ -232,7 +235,8 @@ fn flag_words(name: &'static str, none: bool) -> Choices<Option<Option<bool>>> {
     } else {
         axis.leave_out(
             "none",
-            "Python takes a bool for the flag and refuses None with a TypeError before Polars is asked",
+            "Python takes a bool for the Boolean parameter and refuses None with a TypeError before \
+             Polars is asked",
         )
     };
     axis.with("true", Some(Some(true)))
@@ -244,15 +248,16 @@ fn null_on_oob_of_the_indexes() -> Choices<bool> {
     Choices::of("null_on_oob", [("not set", false), ("true", true)])
         .leave_out(
             "false",
-            "it is what not set is, and the grid of the flags of `get` holds it",
+            "it is what not set is, and the grid of the Boolean parameters of `get` holds it",
         )
         .leave_out(
             "none",
-            "Python takes a bool for the flag and refuses None with a TypeError before Polars is asked",
+            "Python takes a bool for the Boolean parameter and refuses None with a TypeError before \
+             Polars is asked",
         )
 }
 
-/// The argument that holds a flag given `how`, where it is given.
+/// The argument that holds a Boolean parameter given `how`, where it is given.
 fn flag_argument(how: Option<bool>) -> Value {
     match how {
         Some(set) => doc::flag(set),
@@ -269,7 +274,7 @@ struct After {
 }
 
 /// The calls after each method, each as an axis choice labelled with both. The calls read what the
-/// method gives: an aggregate, a cut, a call that follows the dtype, and a field of a struct.
+/// method gives: an aggregation, a slice, a call that follows the dtype, and a field of a struct.
 fn afters() -> Choices<After> {
     let plain = |id: &str| call(id, json!({}));
     let typed_one = || Written::Integer(1).expression(Some("Int64"));
@@ -369,8 +374,8 @@ fn afters() -> Choices<After> {
         "arr.get",
         vec![call("Expr.arr.get", json!({ "index": doc::whole(0) }))],
     );
-    // The cuts of the rows, and the cuts of each array as an array, which the width of the array
-    // the cut makes is read from.
+    // The slices of the rows, and the slices of each array as an array, which the width of the
+    // array the slice makes is read from.
     add(
         Which::ArrReverse,
         "head",
@@ -424,7 +429,7 @@ fn afters() -> Choices<After> {
     axis
 }
 
-/// What the column a method follows is made into before the method is asked: nothing, a struct of
+/// What the column a method follows is made into before the method is asked: no change, a struct of
 /// it, or a struct of a struct of it, whose fields the walk carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Wrap {
@@ -433,7 +438,7 @@ enum Wrap {
     StructOfStruct,
 }
 
-/// What a cell asks: one call of a method, at a place, on a column.
+/// What a cell asks: one call of a method, in a context, on a column.
 #[derive(Debug, Clone)]
 struct Spec {
     which: Which,
@@ -442,7 +447,7 @@ struct Spec {
     form: Form,
     /// The `index` of `get`.
     index: Option<Index>,
-    /// The links that follow the call.
+    /// The methods that follow the call.
     after: Vec<Value>,
     /// What the receiver is made into first.
     wrap: Wrap,
@@ -478,7 +483,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     Ok(chain(start, links))
 }
 
-/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+/// The case of the cell: the expression in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels = vec![spec.receiver.label.as_str()];
@@ -529,18 +534,18 @@ const NO_EQUAL_NEIGHBOURS: &str = "no column of the world holds two equal values
      Polars refusing a count of runs of `rle` that differs from the table's rows";
 
 /// Every column of the world, as the receiver of the grids that cross every class: no quick run
-/// thins it, for each unit, zone and precision the walk claims is a column of its own and the axis
-/// is small.
+/// thins it, for each time unit, time zone and precision the walk claims is a column of its own and
+/// the axis is small.
 fn receivers() -> Choices<Column> {
     World::get()
         .columns("receiver")
         .leave_out("a table with equal neighbours", NO_EQUAL_NEIGHBOURS)
 }
 
-/// The columns that stand as the receiver where a grid crosses a place, a call after or an
-/// argument: one whole number, text, float, date, moment, list, array and struct, so that the kinds
-/// the methods read differently are each met. Every other column of the world is left out by
-/// name, with the column of its kind that stands for it where there is one; the grid of the
+/// The columns that stand as the receiver where a grid crosses a context, a call after or an
+/// argument: one integer, string, float, date, `Datetime`, list, array and struct, so that the
+/// groups the methods read differently are each met. Every other column of the world is left out by
+/// name, with the column of its group that stands for it where there is one; the grid of the
 /// receivers crosses every column.
 const OWN_RECEIVERS: [&str; 8] = [
     "Int64",
@@ -566,16 +571,16 @@ fn own_receivers() -> Choices<Column> {
                 .find(|kept| World::get().column(kept).kind() == kind);
             Some(match standing {
                 Some(kept) => format!(
-                    "`{kept}` stands for the kind {kind}; the grid of the receivers crosses it"
+                    "`{kept}` stands for the group {kind}; the grid of the receivers crosses it"
                 ),
-                None => format!("the grid of the receivers alone crosses the kind {kind}"),
+                None => format!("the grid of the receivers alone crosses the group {kind}"),
             })
         })
         .leave_out("a table with equal neighbours", NO_EQUAL_NEIGHBOURS)
 }
 
-/// The engines the rows are run in: the one Polars picks for the plan, and each of the two, which
-/// part on the order of the fields `rle` gives and on what a call after it reads.
+/// The engines a query is executed in: the one Polars picks for the query, and each of the two,
+/// which part on the order of the fields `rle` gives and on what a call after it reads.
 fn engines() -> Choices<Engine> {
     Choices::of(
         "engine",
@@ -619,9 +624,9 @@ impl Point {
         })
     }
 
-    /// The method is the one given, with the arguments it is given where a cell varies nothing:
-    /// the flags left to their defaults, and `get` given the place 0 and told to give a null where
-    /// the values hold none, as the tables measure it.
+    /// The method is the one given, with the arguments it is given where a cell varies nothing: the
+    /// Boolean parameters left to their defaults, and `get` given the index 0 and told to give a
+    /// null where the values hold none, as the tables measure it.
     fn call(&mut self, which: Which) {
         self.which = Some(which);
         self.arguments = Map::new();
@@ -635,7 +640,8 @@ impl Point {
     }
 }
 
-/// The dtype Polars plans for what the first expression of a select gives, as the tables write it.
+/// The dtype Polars resolves for what the first expression of a select gives, as the tables write
+/// it.
 fn planned_dtype(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let no_tables = |_: &str| None;
@@ -655,8 +661,8 @@ fn planned_dtype(case: &Case) -> Option<String> {
 }
 
 /// Where the dtype of the first column the rows of the select give, on the table of three rows and
-/// on the table of none, in the engine the cell asks, is not the dtype Polars plans for it, with the
-/// fields of a struct in the order each gives them: the words of how.
+/// on the table of zero rows, in the engine the cell asks, is not the dtype Polars resolves for it,
+/// with the fields of a struct in the order each gives them: the words of how.
 fn rows_dtype_differ_from_the_plan(case: &Case, engine: Engine) -> Option<String> {
     let planned = planned_dtype(case)?;
     let step = &case.document.steps()[0];
@@ -699,15 +705,15 @@ fn judged(point: &Point, question: &Question) -> Judged<dageist_polars_fuzz::jud
     let judged = question.judge(case);
     match (judged.outcome(), held_to_polars.flatten()) {
         (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),
-        // The dtype the rows give, which a cell both allow may not give as it plans: the case is
-        // built again where the cell is one of a select, as the plan is read from it.
+        // The dtype the rows give, which a cell both allow may not give as it resolves: the case is
+        // built again where the cell is one of a select, as the schema is read from it.
         (Outcome::BothAllow, None) if held => point
             .spec()
             .and_then(|spec| case_of(&spec).map(|case| (spec, case)))
             .ok()
             .and_then(|(spec, case)| {
                 // The dtype in full the walk gives after the method and at the end of the
-                // expression, and the dtype the rows give, held to the plan.
+                // expression, and the dtype the rows give, held to the schema.
                 dageist_polars_fuzz::judge::exact_link_dtype_difference(
                     &case,
                     spec.form.links().len(),
@@ -723,10 +729,11 @@ fn judged(point: &Point, question: &Question) -> Judged<dageist_polars_fuzz::jud
 }
 
 /// Why the grids that cross an argument stand in a select only.
-const SELECT_ONLY_ARGUMENTS: &str = "every flag and every index is crossed in a select only: a \
-     place does not read a flag or an index differently, except that Polars may not evaluate a \
-     call at a place, and the refusals of an index are Polars', whatever the place; the grids of \
-     every place cross each method with the arguments it is given where a cell varies nothing";
+const SELECT_ONLY_ARGUMENTS: &str = "every Boolean parameter and every index is crossed in a select \
+     only: a context does not read a Boolean parameter or an index differently, except that Polars \
+     may not evaluate a call in a context, and the refusals of an index are Polars', in every \
+     context; the grids of every context cross each method with the arguments it is given where a \
+     cell varies nothing";
 
 /// The grid of every class of receiver in every form and engine, for each method with its base
 /// arguments.
@@ -747,8 +754,8 @@ fn receivers_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every place, for each method with its base arguments, over the receivers of the
-/// kinds the methods read differently, in each engine.
+/// The grid of every context, for each method with its base arguments, over the receivers of the
+/// groups the methods read differently, in each engine.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-places")
@@ -766,7 +773,7 @@ fn places_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of a call after each method, at every place, over the receivers of the kinds the
+/// The grid of a call after each method, in every context, over the receivers of the groups the
 /// methods read differently, in each engine.
 fn after_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -785,7 +792,7 @@ fn after_grid() -> Verdicts<Outcome> {
             Choices::of("form", [("a column", Form::Column)]).leave_out(
                 "every other form",
                 "the form of the receiver does not change what a call after the method reads: the \
-                 grids of the receivers and of the places cross every form",
+                 grids of the receivers and of every context cross every form",
             ),
             |point, form| point.form = Some(*form),
         )
@@ -803,7 +810,7 @@ struct Stored {
 }
 
 /// The reads of the elements and fields `to_physical` stores as another dtype: the elements of a
-/// list and of an array of dates and of moments in no zone, and the field of a struct made of a
+/// list and of an array of dates and of naive `Datetime`s, and the field of a struct made of a
 /// column of each dtype it stores as another, a list and an array of dates among them.
 fn stored_elements() -> Choices<Stored> {
     let world = World::get();
@@ -873,27 +880,26 @@ fn stored_elements() -> Choices<Stored> {
     axis.leave_out(
         "a list or an array of moments in a zone, of lengths of time, of times of day \
          or of decimals",
-        "`to_physical` stores their elements as whole numbers of 64 bits, or of 128 \
-         bits for a decimal, which Polars takes, and the tables hold no row of them, so \
-         the walk refuses it by the rule element-dtype-is-measured and no read after it \
-         is asked: the grid of the receivers crosses each of these lists and arrays, \
-         with the line that holds the refusal citing #429",
+        "`to_physical` stores their elements as Int64, or as Int128 for a decimal, which Polars \
+         accepts, and the tables hold no row of them, so the walk refuses it by the rule \
+         element-dtype-is-measured and no read after it is asked: the grid of the receivers \
+         crosses each of these lists and arrays, with the line that holds the refusal citing #429",
     )
     .leave_out(
         "a list or an array of moments in no zone in the milliseconds or the \
          nanoseconds",
-        "the walk reads them as the class of moments in no zone, as it reads those of \
-         the microseconds, and `to_physical` stores them as the same whole numbers of \
-         64 bits, a list or an array of `Int64` whatever the unit, so that the cells \
-         crossed for the microseconds stand for them",
+        "the walk reads them as the class of naive Datetimes, as it reads those of the \
+         microseconds, and `to_physical` stores them as the same Int64, a list or an array of \
+         `Int64` whatever the time unit, so that the cells crossed for the microseconds stand for \
+         them",
     )
     .leave_out(
         "a list or an array of whole numbers, floats, text, flags or nulls",
-        "`to_physical` gives them as they are, so a read after it is the read of the \
-         list or the array itself, which the grids of the lists and arrays hold for \
-         each element dtype; those the tables do not measure, the numbers of other \
-         widths and the nulls, the walk refuses by the rule element-dtype-is-measured, \
-         with the line of the grid of the receivers that cites #429",
+        "`to_physical` gives them as they are, so a read after it is the read of the list or the \
+         array itself, which the grids of the lists and arrays hold for each inner dtype; those \
+         the tables do not measure, the numerics of other widths and the nulls, the walk refuses \
+         by the rule element-dtype-is-measured, with the line of the grid of the receivers that \
+         cites #429",
     )
     .leave_out(
         "a struct of a categorical or of an enum, its field",
@@ -903,33 +909,30 @@ fn stored_elements() -> Choices<Stored> {
     )
     .leave_out(
         "a struct of a column of another unit, zone, precision or class, its field",
-        "the fields crossed hold each way a dtype is stored: a date, a moment with and \
-         without a zone, a length of time, a time of day, a decimal, and a list and an \
-         array of dates, as a whole number of the width `to_physical` gives, and every \
-         other dtype is stored as it is; the grid of the structs crosses `to_physical` \
-         beside a struct of every column of the world",
+        "the fields crossed hold each way a dtype is stored: a date, a naive and a time-zone-aware \
+         Datetime, a Duration, a Time, a decimal, and a list and an array of dates, as an integer \
+         of the width `to_physical` gives, and every other dtype is stored as it is; the grid of \
+         the structs crosses `to_physical` beside a struct of every column of the world",
     )
     .leave_out(
         "the reads min and sort of a list or an array",
-        "`list.min`, `list.sort` and `arr.sort` give the elements, or a list or an \
-         array of them, as their own dtype before `to_physical` and as the stored one \
-         after, as `list.max`, `first` and `get` do; `arr.min` and `arr.max` of an \
-         array of dates or of moments in no zone panic in Polars 2.2.0 before \
-         `to_physical`, which the tables refuse by element-dtype-is-implemented, and \
-         give the stored numbers after; the tables hold a line of each for the stored \
-         class, which the walk reads",
+        "`list.min`, `list.sort` and `arr.sort` give the elements, or a list or an array of them, \
+         as their own dtype before `to_physical` and as the stored one after, as `list.max`, \
+         `first` and `get` do; `arr.min` and `arr.max` of an array of dates or of naive Datetimes \
+         panic in Polars 2.2.0 before `to_physical`, which the tables refuse by \
+         element-dtype-is-implemented, and give the stored numbers after; the tables hold a line \
+         of each for the stored class, which the walk reads",
     )
     .leave_out(
         "the reads mean, median, std and var of a list or an array",
-        "after `to_physical` they give a `Float64` of the stored numbers; before it, \
-         `mean` and `median` give a moment for a list of dates or of moments, which the \
-         tables hold, and a `Float64` of the numbers for an array of them, for which the \
-         tables hold a moment that the rows refuse, `std` gives a `Float64` of nulls for \
-         both, for which the tables hold a moment that the rows refuse, and `var` is \
-         refused by Polars for a list of them, which the tables hold, and gives a \
-         `Float64` of nulls for an array of them, for which the tables hold a moment \
-         that the rows refuse; the tables hold a line of each for the stored class, \
-         which the walk reads",
+        "after `to_physical` they give a `Float64` of the stored numbers; before it, `mean` and \
+         `median` give a Datetime for a list of dates or of Datetimes, which the tables hold, and \
+         a `Float64` of the numbers for an array of them, for which the tables hold a Datetime \
+         that the rows refuse, `std` gives a `Float64` of nulls for both, for which the tables \
+         hold a Datetime that the rows refuse, and `var` is refused by Polars for a list of them, \
+         which the tables hold, and gives a `Float64` of nulls for an array of them, for which the \
+         tables hold a Datetime that the rows refuse; the tables hold a line of each for the \
+         stored class, which the walk reads",
     )
     .leave_out(
         "the reads n_unique, arg_min and arg_max of a list or an array",
@@ -938,24 +941,24 @@ fn stored_elements() -> Choices<Stored> {
     )
     .leave_out(
         "the reads of a struct's field other than sum and max",
-        "`min`, `first`, `mean`, `median` and `std` of a field of dates are taken, \
-         refused or given as another dtype by what the field is stored as, as `sum` and \
-         `max` of the fields crossed are, and the tables hold a line of each for the \
-         stored class, which the walk reads; `n_unique` gives a `UInt32` either way",
+        "`min`, `first`, `mean`, `median` and `std` of a field of dates are accepted, refused or \
+         given as another dtype by what the field is stored as, as `sum` and `max` of the fields \
+         crossed are, and the tables hold a line of each for the stored class, which the walk \
+         reads; `n_unique` gives a `UInt32` either way",
     )
 }
 
 /// The grid of `to_physical` followed by a call that reads an element or a field whose dtype it
-/// changes, at every place, in each engine.
+/// changes, in every context, in each engine.
 fn stored_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-stored-elements")
         .axis(
             Stand::axis("place").keep_unless(|_, stand| {
                 (*stand == Stand::PivotAggregate).then(|| {
-                    "a pivot's aggregate starts from element(), whose class the walk does not know, \
-                     so a call that reads what `to_physical` stores of it cannot be told: the grid \
-                     of the places crosses it with no call after"
+                    "a pivot's aggregate begins with element(), whose class the walk does not \
+                     know, so a call that reads what `to_physical` stores of it cannot be told: \
+                     the grid of the contexts crosses it with no call after"
                         .to_owned()
                 })
             }),
@@ -986,7 +989,7 @@ fn stored_grid() -> Verdicts<Outcome> {
 
 /// The grid of every method beside a struct made of one column of every class and dtype, and a
 /// struct made of that struct, in each engine: the fields the walk carries are held to the fields
-/// Polars plans, `to_physical` of a date, a moment, a decimal and a list of them among them.
+/// Polars resolves, `to_physical` of a date, a `Datetime`, a decimal and a list of them among them.
 fn structs_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-structs")
@@ -1021,8 +1024,8 @@ fn structs_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of the two flags of `is_sorted`, each not set, none, true and false, beside every class
-/// of receiver, in each engine.
+/// The grid of the two Boolean parameters of `is_sorted`, each not set, null, true and false,
+/// beside every class of receiver, in each engine.
 fn sorted_flags_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-flags-of-is-sorted")
@@ -1047,7 +1050,8 @@ fn sorted_flags_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The flag `name` of the point, given as `how`: left out, or the argument that holds it.
+/// The Boolean parameter `name` of the point, given as `how`: left out, or the argument that holds
+/// it.
 fn set_flag(point: &mut Point, name: &str, how: Option<Option<bool>>) {
     match how {
         Some(held) => {
@@ -1059,11 +1063,11 @@ fn set_flag(point: &mut Point, name: &str, how: Option<Option<bool>>) {
     }
 }
 
-/// The places `get` reads in the grid of its flag: two that a table of three rows holds, counted
-/// from the start and from the end, and two it does not.
+/// The indexes `get` reads in the grid of its Boolean parameter: two that a table of three rows
+/// holds, counted from the start and from the end, and two it does not.
 const PLACES: [i64; 4] = [0, -1, 5, -5];
 
-/// The grid of `null_on_oob` of `get`, not set, true and false, beside the places a table of three
+/// The grid of `null_on_oob` of `get`, not set, true and false, beside the indexes a table of three
 /// rows holds and does not, and every class of receiver, in each engine.
 fn get_flags_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -1098,8 +1102,8 @@ fn get_flags_grid() -> Verdicts<Outcome> {
             )
             .leave_out(
                 "every other form",
-                "a flag does not read the form of the receiver differently from the form's own \
-                 count: the grid of the receivers crosses every form",
+                "a Boolean parameter does not read the form of the receiver differently from the \
+                 form's own count: the grid of the receivers crosses every form",
             ),
             |point, form| point.form = Some(*form),
         )
@@ -1107,8 +1111,8 @@ fn get_flags_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every `index` of `get` that is a column in a form, a number or a null typed in,
-/// beside a receiver of the kinds the methods read differently.
+/// The grid of every `index` of `get` that is a column in a form, a numeric or a null literal,
+/// beside a receiver of the groups the methods read differently.
 fn indexes_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("value-reads-indexes")
@@ -1149,8 +1153,8 @@ fn indexes_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of the expressions that are one value before the rows run, or cut one value from
-/// values, as the `index` of `get`, at every place, in each engine.
+/// The grid of the expressions that are one value before execution, or slice one value from values,
+/// as the `index` of `get`, in every context, in each engine.
 fn made_indexes_grid() -> Verdicts<Outcome> {
     let question = question();
     let mut shapes = Choices::new("index");
@@ -1199,24 +1203,24 @@ fn made_indexes_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// What the walk and Polars say apart where the call is not why: a place, and a class the tables
+/// What the walk and Polars say apart where the call is not why: a context, and a class the tables
 /// have no class of. Every line is shared, for the eight grids of this file use one list, and a
-/// grid that holds no cell of a line (the flags of `is_sorted` hold no first row of a form it does
-/// not cross) would call it stale.
+/// grid that holds no cell of a line (the Boolean parameters of `is_sorted` hold no first row of a
+/// form it does not cross) would call it stale.
 fn known_of_the_places() -> Vec<Known<Kind>> {
     [
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("receiver", NO_CLASS),
             "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
-             what a call gives of one or whether it takes it, and does not offer it (#237)",
+             what a call gives of one or whether it accepts one, and does not offer it (#237)",
         )
         .saying("is not known"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("form", "the first row"),
             "the first row is one value on every table that has a row, which Polars meets with \
-             each of the rows of the others or takes as one value, and the walk reads it as a \
+             each of the rows of the others or accepts as one value, and the walk reads it as a \
              count the data decide, which is neither one value nor the table's rows: stricter by \
              design",
         )
@@ -1227,7 +1231,7 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("place", "pivot aggregate"),
-            "Polars lets an aggregate that gives a value for each row of its group stand in a \
+            "Polars lets an aggregation that gives a value for each row of its group stand in a \
              pivot where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value"),
@@ -1236,12 +1240,12 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
     .into()
 }
 
-/// The engines of the plan Polars picks, and the streaming engine: where Polars 2.2.0 runs `rle` with
-/// the fields of its struct in the other order, `value` before `len`.
+/// The engines of the query Polars picks, and the streaming engine: where Polars 2.2.0 executes
+/// `rle` with the fields of its struct in the other order, `value` before `len`.
 const STREAMS: [&str; 2] = ["streaming", "the one Polars picks"];
 
-/// What the walk and Polars say apart of the places `get` reads, of the runs `rle` gives, of the
-/// lists and arrays `to_physical` is refused for and of the cuts of an array, as lines for each
+/// What the walk and Polars say apart of the indexes `get` reads, of the runs `rle` gives, of the
+/// lists and arrays `to_physical` is refused for and of the slices of an array, as lines for each
 /// grid: `axis` is the axis that names the method, or the call after it, whose label holds the
 /// method's id. Every line is shared, for the same reason as those of `known_of_the_places`.
 fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
@@ -1252,10 +1256,10 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
             Pattern::new()
                 .contains_one_of(axis, ["Expr.get"])
                 .one_of("null_on_oob", ["not set", "false"]),
-            "a place past the values is refused when the rows run, as the place of `gather` is, \
-             which a table of no rows holds for every place and a group of fewer values than the \
-             place does: the data decide, and the walk reads no value of a place. Where \
-             `null_on_oob` is true the same cells give a null, which the grid holds as the control",
+            "an index out of bounds is refused at execution, as the index of `gather` is, which a \
+             table of zero rows holds for every index and a group of fewer values than the index \
+             does: the data decide, and the walk reads no value of an index. Where `null_on_oob` \
+             is true the same cells give a null, which the grid holds as the control",
         )
         .saying_one_of(&[
             "gather indices are out of bounds",
@@ -1278,9 +1282,9 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         Known::new(
             Kind::DtypeDiffers,
             rle().one_of("engine", STREAMS),
-            "on a table of no rows the streaming engine of Polars 2.2.0 gives the fields of the \
-             struct `rle` makes in the other order, `value` before `len`, where it plans them \
-             `len` before `value`; Polars' main branch gives the planned order (#292)",
+            "on a table of zero rows the streaming engine of Polars 2.2.0 gives the fields of the \
+             struct `rle` makes in the other order, `value` before `len`, where it resolves them \
+             `len` before `value`; Polars' main branch gives the resolved order (#292)",
         )
         .saying("the table with no rows give Struct(value:"),
         Known::new(
@@ -1288,7 +1292,7 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
             rle().one_of("form", ["a literal", "one value"]),
             "the runs of one value are one run, a column of one row, which the walk counts as \
              exactly one and not as one value, and refuses where the count must be one value or \
-             the table's rows; Polars takes that run as the value of a condition and as the \
+             the table's rows; Polars accepts that run as the value of a condition and as the \
              partition of a window: stricter by design",
         )
         .saying_one_of(&[
@@ -1298,8 +1302,8 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             rle().one_of("engine", STREAMS),
-            "the streaming engine of Polars 2.2.0 runs `rle` with the fields of its struct in the \
-             other order, `value` before `len`, so `min`, `max`, `arg_max` and `sort` of the \
+            "the streaming engine of Polars 2.2.0 executes `rle` with the fields of its struct in \
+             the other order, `value` before `len`, so `min`, `max`, `arg_max` and `sort` of the \
              runs, and the runs as a sort key, are refused with \"struct field names differ\"; \
              Polars' main branch answers them (#292)",
         )
@@ -1309,27 +1313,27 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
             rle()
                 .one_of("engine", STREAMS)
                 .starts("receiver", "Struct("),
-            "the streaming engine of Polars 2.2.0 runs `rle` with the fields of its struct in the \
-             other order, `value` before `len`, so the first and the last of the runs of a column \
-             of structs are refused with \"expected `Struct`, got `u32`\" where they are an item \
-             of a select, a key, a partition or an arm of a condition; Polars' main branch answers \
-             them (#292)",
+            "the streaming engine of Polars 2.2.0 executes `rle` with the fields of its struct in \
+             the other order, `value` before `len`, so the first and the last of the runs of a \
+             column of structs are refused with \"expected `Struct`, got `u32`\" where they are an \
+             item of a select, a key, a partition or an arm of a condition; Polars' main branch \
+             answers them (#292)",
         )
         .saying("invalid series dtype: expected `Struct`"),
         Known::new(
             Kind::PolarsPanicked,
             rle().one_of("engine", STREAMS),
-            "the streaming engine of Polars 2.2.0 runs `rle` with the fields of its struct in the \
-             other order, `value` before `len`, so the first and the last of the runs panic; \
+            "the streaming engine of Polars 2.2.0 executes `rle` with the fields of its struct in \
+             the other order, `value` before `len`, so the first and the last of the runs panic; \
              Polars' main branch answers them (#292)",
         )
         .saying("values.dtype() == &self.in_dtype"),
         Known::new(
             Kind::PolarsPanicked,
             rle().one_of("engine", STREAMS),
-            "the streaming engine of Polars 2.2.0 runs `rle` with the fields of its struct in the \
-             other order, `value` before `len`, so a shift of the runs panics with \"struct field \
-             names differ\"; Polars' main branch answers it (#292)",
+            "the streaming engine of Polars 2.2.0 executes `rle` with the fields of its struct in \
+             the other order, `value` before `len`, so a shift of the runs panics with \"struct \
+             field names differ\"; Polars' main branch answers it (#292)",
         )
         .saying("should not fail: SchemaMismatch"),
         Known::new(
@@ -1353,34 +1357,34 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
                     "then mean",
                 ],
             ),
-            "a key that is wholly one value, as `get` and an aggregate give, is taken whole by \
-             Polars whatever calls it holds, as a sort key or an order key of a window, and is not \
-             evaluated: the walk refuses a call of such a key by what it refuses when it is run \
+            "a key that is wholly one value, as `get` and an aggregation give, is taken whole by \
+             Polars whatever methods it holds, as a sort key or an order key of a window, and is \
+             not evaluated: the walk refuses a call of such a key by what it refuses at execution \
              (the limit of a key that is wholly one value)",
         )
         .saying_one_of(&["not allowed on", "operation not supported for dtype"]),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().contains_one_of(axis, ["Expr.get", "Expr.arr.reverse"]),
-            "what `get` and `arr.reverse` give is the dtype of what they follow, whose unit, zone \
-             or precision, in itself or in its elements, the walk gives as the class's example \
-             where the column holds another, as it does after every call that keeps the dtype of \
-             what it follows (#425)",
+            "what `get` and `arr.reverse` give is the dtype of what they follow, whose time unit, \
+             time zone or precision, in itself or in its elements, the walk gives as the class's \
+             example where the column holds another, as it does after every call that keeps the \
+             dtype of what it follows (#425)",
         )
         .saying_one_of(&["Datetime(", "Duration(", "Decimal("]),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().contains_one_of(axis, ["Expr.rle"]),
             "the fields of a struct that `polars.struct` makes of a column are written with the \
-             dtype of the column's class's example, a unit, a zone or a precision among them, which \
-             `rle` gives as the value it holds (#425)",
+             dtype of the column's class's example, a time unit, a time zone or a precision among \
+             them, which `rle` gives as the value it holds (#425)",
         )
         .saying_one_of(&["Datetime(", "Duration(", "Decimal("]),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("index", "a number and a number"),
-            "a whole number typed in without a dtype that is added to another has the dtype Polars \
-             settles beside it, which the walk leaves not known (#227)",
+            "an integer literal without an explicit dtype that is added to another has the dtype \
+             Polars resolves beside it, which the walk leaves not known (#227)",
         )
         .saying("the dtype of the expression before `Expr.add` is not known"),
         Known::new(
@@ -1389,10 +1393,10 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
                 .contains_one_of(axis, ["Expr.to_physical"])
                 .contains_one_of("receiver", ["List(", "Array("]),
             "the tables measure `to_physical` of a list or an array by the dtype of its elements, \
-             on those of the whole numbers and the floats of 64 bits, text, flags, dates and \
-             moments in no zone; the rule element-dtype-is-measured refuses the others, which \
-             Polars takes, giving the list or the array of the dtype it stores the elements as, \
-             as the walk tells of a field of a struct (#429)",
+             on those of the integers and Float64, strings, Booleans, dates and naive Datetimes; \
+             the rule element-dtype-is-measured refuses the others, which Polars accepts, giving \
+             the list or the array of the dtype it stores the elements as, as the walk tells of a \
+             field of a struct (#429)",
         )
         .saying("rule element-dtype-is-measured"),
         Known::new(
@@ -1405,8 +1409,8 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
                     "Expr.arr.reverse then slice",
                 ],
             ),
-            "the first values, the last values and a part of the rows are a count the arguments \
-             decide, which Polars takes where it is as many as the group's rows or one value, as \
+            "the first values, the last values and a slice of the rows are a count the arguments \
+             decide, which Polars accepts where it is as many as the group's rows or one value, as \
              the sample's groups of two rows and of one make `head(2)` and `tail(2)`, and as \
              `slice(1, 1)` is, and the walk refuses it where the count must be one or the rows: \
              stricter by design (#232)",
@@ -1426,8 +1430,8 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
                 .is("place", "group_key")
                 .is("engine", "in memory"),
             "the first or the last two rows of a column of three are two values, which the \
-             in-memory engine of Polars refuses as the key of a group of three rows when the rows \
-             run, where the streaming engine, and the one Polars picks, take them; the walk allows \
+             in-memory engine of Polars refuses as the key of a group of three rows at execution, \
+             where the streaming engine, and the one Polars picks, accept them; the walk allows \
              them",
         )
         .saying("can't broadcast Series"),
@@ -1441,9 +1445,10 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
                     "Expr.arr.reverse then arr.slice as an array",
                 ],
             ),
-            "Polars 2.2.0 panics on the first values, the last values or a part of each array cut as \
-             an array, where the column holds a null array, with or without `arr.reverse` before \
-             the cut, and Polars' main branch panics so too (a Polars bug candidate, #292)",
+            "Polars 2.2.0 panics on the first values, the last values or a slice of each array \
+             sliced as an array, where the column holds a null array, with or without \
+             `arr.reverse` before the slice, and Polars' main branch panics so too (a Polars bug \
+             candidate, #292)",
         )
         .saying("length of values"),
     ]
@@ -1451,17 +1456,17 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
     .into();
     // A check of the debug build alone: a release build does not make it. On a release build of
     // Polars 2.2.0 the streaming engine gives the key of a group made of the runs wrong values, and
-    // panics on the partition of a window made of them at another place, which the grids do not
-    // meet, since they run as a debug build.
+    // panics on the partition of a window made of them in another context, which the grids do not
+    // meet, since they are built as a debug build.
     if cfg!(debug_assertions) {
         known.push(
             Known::new(
                 Kind::PolarsPanicked,
                 rle().one_of("engine", STREAMS),
-                "the streaming engine of Polars 2.2.0 runs `rle` with the fields of its struct in \
-                 the other order, `value` before `len`, so a key of a group, or the partition of a \
-                 window, that is made of the runs fails a check that a debug build of Polars makes \
-                 of the dtypes of the keys; Polars' main branch answers both (#292)",
+                "the streaming engine of Polars 2.2.0 executes `rle` with the fields of its struct \
+                 in the other order, `value` before `len`, so a key of a group, or the partition \
+                 of a window, that is made of the runs fails a check that a debug build of Polars \
+                 makes of the dtypes of the keys; Polars' main branch answers both (#292)",
             )
             .saying("df.columns().iter().zip(self.schema.iter_values())")
             .shared(),
@@ -1471,9 +1476,9 @@ fn known_of_get_and_rle(axis: &'static str) -> Vec<Known<Kind>> {
 }
 
 /// What the walk and Polars say apart over the methods of the batch, which each test names as it
-/// settles it. The lines of the other files of the grids are those a cell of this file is named
-/// by: the first of `known_arguments` (a filter's predicate), the lines of `known_operands` that
-/// name the casts of a number typed in, and no other.
+/// settles it. The lines of the other files of the grids are those a cell of this file is named by:
+/// the first of `known_arguments` (a filter's predicate), the lines of `known_operands` that name
+/// the casts of a numeric literal, and no other.
 fn known_of_the_methods() -> Vec<Known<Kind>> {
     let mut known = known_of_the_places();
     known.extend(super::value_methods::known_arguments());
@@ -1497,12 +1502,12 @@ fn every_receiver_of_the_value_reads_is_what_polars_says() {
 }
 
 #[test]
-fn a_value_read_is_what_polars_says_in_every_place() {
+fn a_value_read_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
-fn a_call_after_a_value_read_is_what_polars_says_in_every_place() {
+fn a_call_after_a_value_read_is_what_polars_says_in_every_context() {
     after_grid().assert_agree(&known(), 1_000);
 }
 
@@ -1528,12 +1533,12 @@ fn the_methods_of_the_grids_are_entries_of_the_catalogue() {
 }
 
 #[test]
-fn every_flag_of_is_sorted_is_what_polars_says() {
+fn every_boolean_parameter_of_is_sorted_is_what_polars_says() {
     sorted_flags_grid().assert_agree(&known(), 500);
 }
 
 #[test]
-fn every_flag_of_get_is_what_polars_says() {
+fn every_boolean_parameter_of_get_is_what_polars_says() {
     get_flags_grid().assert_agree(&known(), 500);
 }
 
@@ -1543,6 +1548,6 @@ fn every_index_of_get_is_what_polars_says() {
 }
 
 #[test]
-fn an_index_that_is_one_value_before_the_rows_run_is_what_polars_says_at_every_place() {
+fn an_index_that_is_one_value_before_execution_is_what_polars_says_in_every_context() {
     made_indexes_grid().assert_agree(&known(), 500);
 }

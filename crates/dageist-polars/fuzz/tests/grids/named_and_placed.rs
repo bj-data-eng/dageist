@@ -1,103 +1,115 @@
 //! `polars.row_index`, `ones`, `zeros`, `first`, `last` and `nth`, held to Polars over grids, both
-//! ways, with the names and dtypes each plans.
+//! ways, with the names and dtypes each resolves to.
 //!
 //! What Python does before it asks Polars, as `functions/lazy.py`, `functions/repeat.py` and
 //! `selectors.py` of the release read:
 //!
 //! - `row_index(name)` is `int_range(len(), dtype=<the index dtype>)` under the name it is given,
-//!   `index` unless told, so it is a `UInt32` and Polars refuses it, as it does any alias, in a join's
-//!   key, and `name.keep` after it, for it reads no column;
-//! - `ones(n, dtype)` and `zeros(n, dtype)` are `repeat` of the one or the zero `_one_or_zero_by_dtype`
-//!   makes for the dtype, under the name `ones` or `zeros`: the number for a whole number, a float and
-//!   a decimal, whether it is not nothing for `Boolean`, its digit for text, and a list of the value of
-//!   the elements, as wide as the array is, for a list and an array, which is a null where the elements
-//!   have no value of their own. Python refuses every other dtype with a `TypeError`. A decimal whose
-//!   scale is its precision holds no one, which Polars refuses where it casts the number to it: a
-//!   builder test of `dageist-polars` holds it, for no document writes the word of a decimal;
-//! - `first()` and `last()` are the selectors of the first and the last column of the table, and given
-//!   names they are `col(*names).first()` and `col(*names).last()`; `nth(*indices, strict)` is the
-//!   selector of the columns at the places, in the order written, counted from the end where a place is
-//!   below nothing, which Polars reads against the schema of the table the expression is planned on and
-//!   refuses a place it does not hold where `strict` is set, and a place written twice as a duplicate.
+//!   `index` by default, so it is a `UInt32` and Polars refuses it, as it does any alias, in a
+//!   join's key, and `name.keep` after it, for it reads no column;
+//! - `ones(n, dtype)` and `zeros(n, dtype)` are `repeat` of the one or the zero
+//!   `_one_or_zero_by_dtype` makes for the dtype, under the name `ones` or `zeros`: the number for
+//!   an integer, a float and a decimal, whether it is non-zero for `Boolean`, its digit for a
+//!   string, and a list of the value of the inner dtype, as wide as the array is, for a list and an
+//!   array, which is a null where the inner dtype has no value of its own. Python refuses every
+//!   other dtype with a `TypeError`. A decimal whose scale is its precision cannot hold one, which
+//!   Polars refuses where it casts the number to it: a builder test of `dageist-polars` holds it,
+//!   for no document writes the word of a decimal;
+//! - `first()` and `last()` are the selectors of the first and the last column of the table, and
+//!   given names they are `col(*names).first()` and `col(*names).last()`; `nth(*indices, strict)`
+//!   is the selector of the columns at the indices, in the order written, counted from the end
+//!   where an index is negative, which Polars resolves against the schema of the table the
+//!   expression is resolved on and refuses an index out of bounds where `strict` is set, and an
+//!   index written twice as a duplicate.
 //!
-//! The grids are named `named-and-placed-` and what follows. What they cross, each on the tables of three rows with a null among them, of no rows and of
-//! every column all null, and of no column where a cell can be built on it, and in each of Polars'
-//! engines, where the grid says no other:
+//! The grids are named `named-and-placed-` and what follows. What they cross, each on the tables of
+//! three rows with a null among them, of zero rows and of every column all null, and of zero
+//! columns where a cell can be built on it, and in the in-memory and the streaming engine, where
+//! the grid says no other:
 //!
-//! - `row-index`: the index with each name it is given (none, the name of a column of the table, and each
-//!   text of the edges of the texts a document writes, the empty one among them), and each call after it;
-//! - `ones-and-zeros-dtypes`: each dtype a document writes a word for, and the lists of lists that nest,
-//!   on the tables of rows and of none: a table of columns all null or of no column decides nothing the
-//!   dtype does not;
-//! - `ones-and-zeros-counts`: the count in every form, a whole number typed in with no dtype and with one,
-//!   a null, a number with a fraction, a text, a flag, the count of the rows, the first row of a column and a
-//!   column, each crossed with no dtype, a whole-number dtype and text; the grid `repeat-count` crosses a
-//!   whole number typed in with no dtype, a sum of two and the first row of columns of whole numbers,
-//!   floats and text with the places of the framework, for each entry the catalogue counts as a repeat;
-//! - `ones-and-zeros-followed`: each call and name method after `ones` and `zeros`;
-//! - `columns-of-every-class`: `first`, `last` and `nth` on a column of every class standing at each
-//!   place of a table of five columns, read from the front and from the back, with a call and a name
-//!   method after, on the tables of columns;
-//! - `first-and-last-of-names`: `first` and `last` given one name, several, the name twice, a name no
-//!   column has, and a pattern that picks the column, on the tables of columns;
-//! - `units-and-zones` and `units-after-a-call`: the columns that hold a unit, a zone or a precision, each
-//!   of its own, read by `first()`, `last()`, `nth(2)`, `nth(-3)` and by `polars.col` as a control, with
-//!   no call after and with `alias` and `first` after, the dtype compared in full;
-//! - `nth-places`: the places of `nth` counted from the width of the table (inside it, its two ends, past
-//!   each end, written twice, none, in each order, mixed with places the table does not hold) and the
-//!   whole numbers at the edges of the integers, with `strict` unset, true and false, on tables of five,
-//!   two and one columns;
-//! - `starts-on-every-table`: each start with each form of the parameters that decides what it gives, on
-//!   every table, the table of no column included;
-//! - `places` and `places-of-no-column`: each start in every place an expression stands, with nothing
-//!   after, a call that keeps the dtype, one that folds to one value, a name method and `name.keep`, on the
-//!   tables of columns, and for the places that read no column of the table, on the table of no column;
-//! - `beside-other-items` and `beside-other-items-of-no-column`: each start beside other items of a select
-//!   and of `with_columns`, on the tables of columns, and for the items that read no column, on the table
-//!   of no column;
-//! - `pivot-aggregate`: each start in a pivot's aggregate;
-//! - `step-parameters`: each start (`first`, `last`, `nth` at each place of `nth-places` with `strict`
-//!   unset, true and false, `row_index` and `ones(len())`) in each parameter of a step of the list that
-//!   takes an expression, alone, in a list or in pairs under a name, a join's key and a sort's further
-//!   keys among them, taken from the catalogue; the parameters a grid of the places builds are left out
-//!   by name on the axis;
-//! - `what-gives-none`: each call that joins its predicates and constraints but the `when` after a second
-//!   `then`, each function that flattens its inputs, `list.concat`, the keys of a window, a having, and
-//!   controls that do neither, given inputs that pick no column alone, beside a column, beside a constraint
-//!   and beside a start of several columns, as an item, as an operand, as the value of a condition, as the
-//!   value of a condition with `is_null` after the holder, the same in a condition with no `otherwise` that
-//!   is the first value of a second condition, and with a call after; a function that flattens its inputs
-//!   given only inputs that pick none is built in no cell, and a step or a having is asked once for every
-//!   choice of where it stands; the inputs also hold a call given what picks none, beside a column, an
-//!   unnest of a struct of no field, alone and before a column, and `polars.struct` is given a named input
-//!   after them, alone and with a read of its field, beside `polars.arg_sort_by` among the controls;
+//! - `row-index`: the index with each name it is given (none, the name of a column of the table,
+//!   and each string at the edges of the strings a document writes, the empty one among them), and
+//!   each method after it;
+//! - `ones-and-zeros-dtypes`: each dtype a document writes a word for, and the lists of lists that
+//!   nest, on the tables of rows and of zero rows: a table of columns all null or of zero columns
+//!   decides nothing the dtype does not;
+//! - `ones-and-zeros-counts`: the count in every form, an integer literal without and with an
+//!   explicit dtype, a null, a float, a string, a Boolean, the count of the rows, the first row of
+//!   a column and a column, each crossed with no dtype, an integer dtype and `String`; the grid
+//!   `repeat-count` crosses an integer literal without an explicit dtype, a sum of two and the
+//!   first row of columns of integers, floats and strings with the contexts of the framework, for
+//!   each entry the catalogue counts as a repeat;
+//! - `ones-and-zeros-followed`: each method and `name` method after `ones` and `zeros`;
+//! - `columns-of-every-class`: `first`, `last` and `nth` on a column of every class standing at
+//!   each index of a table of five columns, read from the front and from the back, with a method
+//!   and a `name` method after, on the tables of columns;
+//! - `first-and-last-of-names`: `first` and `last` given one name, several, the name twice, a name
+//!   no column has, and a pattern that picks the column, on the tables of columns;
+//! - `units-and-zones` and `units-after-a-call`: the columns that hold a time unit, a time zone or
+//!   a precision, each of its own, read by `first()`, `last()`, `nth(2)`, `nth(-3)` and by
+//!   `polars.col` as a control, with no method after and with `alias` and `first` after, the dtype
+//!   compared in full;
+//! - `nth-places`: the indices of `nth` counted from the width of the table (inside it, its two
+//!   ends, out of bounds at each end, written twice, none, in each order, mixed with indices out of
+//!   bounds) and the integers at the edges of the integer dtypes, with `strict` unset, true and
+//!   false, on tables of five, two and one columns;
+//! - `starts-on-every-table`: each function with each form of the parameters that decides what it
+//!   gives, on every table, the table of zero columns included;
+//! - `places` and `places-of-no-column`: each function in every context, with no method after, a
+//!   method that keeps the dtype, an aggregation, a `name` method and `name.keep`, on the tables of
+//!   columns, and for the contexts that read no column of the table, on the table of zero columns;
+//! - `beside-other-items` and `beside-other-items-of-no-column`: each function beside other items
+//!   of a select and of `with_columns`, on the tables of columns, and for the items that read no
+//!   column, on the table of zero columns;
+//! - `pivot-aggregate`: each function in a pivot's aggregate;
+//! - `step-parameters`: each function (`first`, `last`, `nth` at each index of `nth-places` with
+//!   `strict` unset, true and false, `row_index` and `ones(len())`) in each parameter of a step of
+//!   the list that takes an expression, alone, in a list or in pairs under a name, a join's key and
+//!   a sort's further keys among them, taken from the catalogue; the parameters a grid of the
+//!   contexts builds are left out by name on the axis;
+//! - `what-gives-none`: each method that combines its predicates and constraints but the `when`
+//!   after a second `then`, each function that flattens its inputs, `list.concat`, the keys of a
+//!   window, a having, and controls that do neither, given inputs that select no column alone,
+//!   beside a column, beside a constraint and beside a function of several columns, as an item, as
+//!   an operand, as the value of a condition, as the value of a condition with `is_null` after the
+//!   holder, the same in a condition with no `otherwise` that is the first value of a second
+//!   condition, and with a method after; a function that flattens its inputs given only inputs that
+//!   select no column is built in no cell, and a step or a having is asked once for every choice of
+//!   where it stands; the inputs also hold a method given what selects no column, beside a column,
+//!   an unnest of a struct of zero fields, alone and before a column, and `polars.struct` is given
+//!   a named input after them, alone and with a read of its field, beside `polars.arg_sort_by`
+//!   among the controls;
 //!
 //! What the axes leave out, and why, each on its axis and named in the tally:
 //!
 //! - `eager` of `ones` and `zeros`, which the editor never offers: the test of the ranges of
-//!   `tests/document/ranges.rs` holds that no function with a keyword-only `eager` offers it, and that
-//!   `repeat`, `ones` and `zeros` refuse a step that sets it, with the builder's words; the text form
-//!   reads and writes it;
-//! - a struct, a decimal and an array are left out of the dtypes of `ones` and `zeros`, and so are the
-//!   dtypes the tables have no class of: a document holds no word for the dtype, which the axis says as
-//!   `DocumentDtype` does; the builder tests of `dageist-polars` hold the arms of a decimal and of an array;
-//! - the names a pivot's aggregate gives are those of the columns the pivot makes, which no name of an
-//!   expression decides, so the grid of the pivot compares no name, which its tally says;
-//! - the table of columns all null is left out of the grids of the units, where the unit and the zone are
-//!   the schema's, which the rows do not change;
-//! - a cast to text after a start is crossed by the grids of the index and of `ones` and `zeros` only, a
-//!   cast of a list, an array or a struct to text being what the grids of the casts hold; a call that
-//!   tests for a null, a name method that changes the case and a window are crossed by the grids of the
-//!   index, of `ones` and `zeros`, of the classes and of the starts, and the grids of the places, of the
-//!   names and of the units keep the calls their axis names;
-//! - a quick run keeps one column of each kind of class for the grids that cross the classes, and one of
-//!   each sign and class of whole number for the far places of `nth`, which holds where the unit, zone,
-//!   precision or width of a column, or the size of a whole number far past the table, changes nothing the
-//!   starts do: they read the place and the dtype in full;
-//! - the place `join_right` is left out of the grids of the places, where a join's left key stands on both
-//!   sides: the right table of the case holds the same columns under other names, in the same order;
-//! - the places `nth` is given as a list, `nth([2, 0])`, which Python flattens to the places a document
-//!   writes one by one.
+//!   `tests/document/ranges.rs` holds that no function with a keyword-only `eager` offers it, and
+//!   that `repeat`, `ones` and `zeros` refuse a step that sets it, with the builder's words; the
+//!   text form reads and writes it;
+//! - a struct, a decimal and an array are left out of the dtypes of `ones` and `zeros`, and so are
+//!   the dtypes the tables have no class of: a document holds no word for the dtype, which the axis
+//!   says as `DocumentDtype` does; the builder tests of `dageist-polars` hold the arms of a decimal
+//!   and of an array;
+//! - the names a pivot's aggregate gives are those of the columns the pivot makes, which no name of
+//!   an expression decides, so the grid of the pivot compares no name, which its tally says;
+//! - the table of columns all null is left out of the grids of the units, where the time unit and
+//!   the time zone are the schema's, which the rows do not change;
+//! - a cast to `String` after a function is crossed by the grids of the index and of `ones` and
+//!   `zeros` only, a cast of a list, an array or a struct to `String` being what the grids of the
+//!   casts hold; a method that tests for a null, a `name` method that changes the case and a window
+//!   are crossed by the grids of the index, of `ones` and `zeros`, of the classes and of the
+//!   functions, and the grids of the contexts, of the names and of the units keep the methods their
+//!   axis names;
+//! - a quick run keeps one column of each group of classes for the grids that cross the classes,
+//!   and one of each sign and class of integer for the far indices of `nth`, which holds where the
+//!   time unit, time zone, precision or width of a column, or the size of an integer far out of
+//!   bounds of the table, changes nothing the functions do: they read the index and the dtype in
+//!   full;
+//! - the context `join_right` is left out of the grids of the contexts, where a join's left key
+//!   stands on both sides: the right table of the case holds the same columns under other names, in
+//!   the same order;
+//! - the indices `nth` is given as a list, `nth([2, 0])`, which Python flattens to the indices a
+//!   document writes one by one.
 
 use dageist_catalog::allowed::{Context, Outer, Representative};
 use dageist_engine_contract::DocumentDtype;
@@ -136,12 +148,12 @@ fn tables() -> Choices<Table> {
     )
 }
 
-/// The tables with a column to read: where a cell needs none to exist, the grid keeps the one with
-/// none as a choice of its own.
+/// The tables with a column to read: where a cell needs none to exist, the grid keeps the table of
+/// zero columns as a choice of its own.
 fn tables_of_columns() -> Choices<Table> {
     tables().keep_unless(|_, table| {
         (*table == Table::NoColumns)
-            .then(|| "a table of no column holds none to read by its place".to_owned())
+            .then(|| "a table of zero columns has no column to read by its index".to_owned())
     })
 }
 
@@ -173,7 +185,7 @@ fn engines() -> Choices<Engine> {
 }
 
 // ---------------------------------------------------------------------------
-// the starts
+// the functions an expression begins with
 
 /// `polars.row_index`, named or not.
 fn row_index(name: Option<&str>) -> Value {
@@ -184,7 +196,7 @@ fn row_index(name: Option<&str>) -> Value {
     call("polars.row_index", arguments)
 }
 
-/// `polars.ones` or `polars.zeros` of `count`, of the dtype `word` or of none.
+/// `polars.ones` or `polars.zeros` of `count`, of the dtype `word` or of no explicit dtype.
 fn made_of(entry: &str, count: Value, word: Option<&str>) -> Value {
     let mut arguments = json!({ "n": count });
     if let Some(word) = word {
@@ -203,7 +215,7 @@ fn of_the_table(entry: &str, names: &[&str]) -> Value {
     call(entry, arguments)
 }
 
-/// `polars.nth` of the places, with `strict` as it is given.
+/// `polars.nth` of the indices, with `strict` as it is given.
 fn nth(places: &[i64], strict: Option<bool>) -> Value {
     let mut arguments =
         json!({ "indices": many(places.iter().map(|place| integer(*place)).collect()) });
@@ -227,7 +239,7 @@ enum Position {
 }
 
 impl Position {
-    /// The place that counts the column from the front.
+    /// The index that counts the column from the front.
     const fn place_from_the_front(self) -> i64 {
         match self {
             Self::First => 0,
@@ -236,12 +248,12 @@ impl Position {
         }
     }
 
-    /// The place that counts the column from the end.
+    /// The index that counts the column from the end.
     const fn place_from_the_end(self) -> i64 {
         self.place_from_the_front() - WIDTH
     }
 
-    /// The table of five columns that holds `held` at this place.
+    /// The table of five columns that holds `held` at this index.
     fn table_of(self, held: &Column) -> DataFrame {
         let helpers = ["k", "n", "m", "f"];
         let mut names: Vec<String> = helpers.iter().map(|name| (*name).to_owned()).collect();
@@ -256,11 +268,11 @@ impl Position {
     }
 }
 
-/// A start that reads the column of the cell at a place of the table of five columns.
+/// A function that reads the column of the cell at an index of the table of five columns.
 #[derive(Clone)]
 struct Reading {
     position: Position,
-    /// The start; none where it is `polars.col` of the name of the column, as a control.
+    /// The function; `None` where it is `polars.col` of the name of the column, as a control.
     start: Option<Value>,
 }
 
@@ -284,7 +296,7 @@ fn readings() -> Choices<Reading> {
             from_the_end,
             at(position, nth(&[position.place_from_the_end()], None)),
         );
-        // The place by its number, from the front, where `first` or `last` is not the way.
+        // The index from the front, where `first` or `last` does not select it.
         match position {
             Position::First => {
                 axis = axis.with(
@@ -364,11 +376,11 @@ impl Names {
 struct Point {
     /// The column of the cell, where a grid crosses the classes.
     held: Option<Column>,
-    /// Where the column of the cell stands in the table, and the start that reads that place.
+    /// Where the column of the cell stands in the table, and the function that reads that index.
     reading: Option<Reading>,
-    /// A start the grid gives whole.
+    /// A function the grid gives whole.
     start: Option<Value>,
-    /// The places `nth` is given, counted from the width of the table, and whether it is strict.
+    /// The indices `nth` is given, counted from the width of the table, and whether it is strict.
     places: Option<Vec<At>>,
     strict: Option<Option<bool>>,
     /// The parameter of a step of the list that holds the expression.
@@ -382,15 +394,15 @@ struct Point {
     names: Option<Names>,
     /// The table before it is given its rows, where a grid builds its own.
     base: Option<DataFrame>,
-    /// What follows the start.
+    /// What follows the function.
     after: Vec<Value>,
-    /// The items that stand beside the start in a step that takes several, and the step.
+    /// The items that stand beside the function in a step that takes several, and the step.
     beside: Vec<Value>,
     step: Option<&'static str>,
     table: Option<Table>,
     engine: Option<Engine>,
     place: Option<Context>,
-    /// A step that holds what gives none, where the holder is a step.
+    /// A step that holds what gives no expression, where the holder is a step.
     whole_step: Option<StepOfNone>,
     /// What the grid of what gives no expression crosses.
     holds: Option<Holder>,
@@ -398,7 +410,7 @@ struct Point {
     stands: Option<Stands>,
 }
 
-/// The table of three rows that most cells run on: the column of whole numbers and the helpers.
+/// The table of three rows that most cells run on: the column of integers and the helpers.
 fn the_table() -> DataFrame {
     World::get().of(&["Int64"])
 }
@@ -413,7 +425,7 @@ fn working_of(point: &Point) -> DataFrame {
     shaped(&base, point.table.unwrap_or(Table::Rows))
 }
 
-/// The start of the cell.
+/// The function the cell begins with.
 fn start_of(point: &Point) -> Result<Value, String> {
     if let Some(start) = &point.start {
         return Ok(start.clone());
@@ -469,7 +481,7 @@ fn case(point: &Point) -> Result<Case, String> {
     let expression = expression_of(point)?;
     let place = point.place.unwrap_or_else(|| Context::step(Outer::Select));
     if point.step == Some("LazyFrame.pivot") {
-        // The aggregate of a pivot, which starts from `element()` where a place reads the table.
+        // The aggregate of a pivot, which begins with `element()` where a context reads the table.
         return Case::of_step(
             "LazyFrame.pivot",
             json!({
@@ -491,10 +503,10 @@ fn case(point: &Point) -> Result<Case, String> {
         let working = working_of(point);
         let connections = dageist_polars_fuzz::judge::Connections::new();
         return match (param.entry.id().as_str(), param.name()) {
-            // A join's `on` is the key of both tables, which hold the same columns here: a join of tables of
-            // other columns is left out, for the judge has one trace for the two sides the walk tells and
-            // Polars' trace of `on` reads the left table alone, so the editor's test of the keys of a join
-            // holds what a key gives on each of two tables that differ.
+            // A join's `on` is the key of both tables, which hold the same columns here: a join of
+            // tables of other columns is left out, for the judge has one trace for the two sides
+            // the walk tells and Polars' trace of `on` reads the left table alone, so the editor's
+            // test of the keys of a join holds what a key gives on each of two tables that differ.
             ("LazyFrame.join", "on") => Case::of_step(
                 "LazyFrame.join",
                 json!({ "other": { "table": "other" }, "on": many(vec![expression]) }),
@@ -584,8 +596,8 @@ fn question_of(point: &Point) -> Question {
     }
 }
 
-/// Judges the cell, and holds the dtype in full that the walk gives to what Polars plans where the
-/// expression stands in a select and both allow it.
+/// Judges the cell, and holds the dtype in full that the walk gives to what Polars resolves where
+/// the expression stands in a select and both allow it.
 fn judged(point: &Point) -> Judged<Outcome> {
     let built = case(point);
     let select = point.step.is_none()
@@ -616,10 +628,11 @@ fn classes() -> Choices<Column> {
     World::get().columns_of_run("column")
 }
 
-/// The calls that go on from a start: one that reads the value, one that gives one value, a name
-/// method, `alias`, `name.keep` and a window, and a cast to text where `with_a_cast` says: a cast of a
-/// list, an array or a struct to text is what the walk and Polars part on, whatever starts the chain,
-/// which the grids of the casts hold, so the starts of such a dtype are not followed by one.
+/// The methods that follow a function: one that reads the value, an aggregation, a `name` method,
+/// `alias`, `name.keep` and a window, and a cast to `String` where `with_a_cast` says: a cast of a
+/// list, an array or a struct to `String` is what the walk and Polars disagree on, whatever
+/// function the expression begins with, which the grids of the casts hold, so the functions of such
+/// a dtype are not followed by one.
 fn followers(with_a_cast: bool) -> Choices<Vec<Value>> {
     let mut axis = Choices::of(
         "after",
@@ -657,7 +670,7 @@ fn followers(with_a_cast: bool) -> Choices<Vec<Value>> {
     } else {
         axis = axis.leave_out(
             "a cast to text",
-            "a cast of a list, an array or a struct to text is held by the grids of the casts, and what the walk and Polars part on there does not depend on the start",
+            "a cast of a list, an array or a struct to String is held by the grids of the casts, and what the walk and Polars disagree on there does not depend on the function the expression begins with",
         );
     }
     axis
@@ -670,8 +683,8 @@ fn engine_axis() -> Choices<Engine> {
 // ---------------------------------------------------------------------------
 // row_index
 
-/// The names `row_index` is given: none, so `index`, the name of a column of the table, and each text of
-/// the edges of the texts a document writes, the empty text among them.
+/// The names `row_index` is given: none, so `index`, the name of a column of the table, and each
+/// string at the edges of the strings a document writes, the empty string among them.
 fn index_names() -> Choices<Option<String>> {
     let mut axis = Choices::new("name").with("none, so index", None).with(
         "the name of a column of the table",
@@ -703,14 +716,15 @@ fn row_index_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_index_of_the_rows_is_named_and_typed_as_polars_plans_it() {
+fn the_index_of_the_rows_is_named_and_typed_as_polars_resolves_it() {
     row_index_verdicts().assert_agree(&known(), 200);
 }
 
 // ---------------------------------------------------------------------------
 // ones and zeros
 
-/// The words of every dtype a document writes, and the lists of them that nest, after none.
+/// The words of every dtype a document writes, and the lists of them that nest, after no explicit
+/// dtype.
 fn made_dtypes() -> Choices<Option<String>> {
     use dageist_engine_contract::Dtype;
     let policy = dageist_polars_fuzz::asked_policy();
@@ -727,8 +741,8 @@ fn made_dtypes() -> Choices<Option<String>> {
         }
     }
     // A document holds no word for a decimal or an array, which the loop above leaves out with the
-    // reason a document gives, so the extras are the lists that nest and that hold a dtype Python has
-    // no one for.
+    // reason a document gives, so the extras are the lists that nest and that hold a dtype Python
+    // has no one for.
     let extras = [
         (
             "a list of lists of text",
@@ -754,8 +768,8 @@ fn made_dtypes() -> Choices<Option<String>> {
     axis
 }
 
-/// The kind of dtype a quick run keeps one of: the kind of its class, as the run says it, a list or
-/// an array by the kind of its elements, and each extra of its own.
+/// The group of dtypes a quick run keeps one of: the group of its class, as the run says it, a list
+/// or an array by the group of its inner dtype, and each extra of its own.
 fn kind_of_dtype(label: &str, _: &Option<String>) -> String {
     match Representative::from_name(label) {
         Some(Representative::List(inner)) => format!(
@@ -794,7 +808,7 @@ fn ones_and_zeros_verdicts() -> Verdicts<Outcome> {
         .axis(
             tables().keep_unless(|_, table| {
                 matches!(table, Table::AllNull | Table::NoColumns).then(|| {
-                    "the dtype decides a call that reads no column: a table of rows and of none hold the choices"
+                    "the dtype decides a function that reads no column: a table of rows and of zero rows hold the choices"
                         .to_owned()
                 })
             }),
@@ -809,11 +823,12 @@ fn the_ones_and_the_zeros_of_every_dtype_are_what_python_and_polars_say() {
     ones_and_zeros_verdicts().assert_agree(&known(), 300);
 }
 
-/// The counts a column of ones or zeros is given: a whole number typed in with no dtype, one typed in
-/// with a dtype, a null, a number with a fraction, a text, a flag, the count of the rows, the first row
-/// of a column and a column. The grid `repeat-count` crosses a whole number typed in with no dtype,
-/// the sum of two and the first row of a column of each dtype in every place, on no rows and on three,
-/// with no dtype word; here each is crossed with the dtypes, the four tables and the engines.
+/// The counts a column of ones or zeros is given: an integer literal without an explicit dtype, one
+/// with an explicit dtype, a null, a float, a string, a Boolean, the count of the rows, the first
+/// row of a column and a column. The grid `repeat-count` crosses an integer literal without an
+/// explicit dtype, the sum of two and the first row of a column of each dtype in every context, on
+/// zero rows and on three, with no dtype word; here each is crossed with the dtypes, the four
+/// tables and the engines.
 fn counts() -> Choices<Value> {
     let typed = |number: i64, word: &str| {
         chain(
@@ -950,7 +965,7 @@ fn reading_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn a_column_read_by_its_place_is_named_and_typed_as_polars_plans_it() {
+fn a_column_selected_by_its_index_is_named_and_typed_as_polars_resolves_it() {
     reading_verdicts().assert_agree(&known_with_classes(), 400);
 }
 
@@ -996,9 +1011,9 @@ fn the_first_and_the_last_value_of_columns_are_what_polars_says() {
     named_verdicts().assert_agree(&known_names_given(), 300);
 }
 
-/// Whether the dtype of a column holds a unit, a zone, a width or a precision, which the dtype in
-/// full holds and a class does not: a moment, a length of time, a decimal, and a list, an array or a
-/// struct of one.
+/// Whether the dtype of a column holds a time unit, a time zone, a width or a precision, which the
+/// dtype in full holds and a class does not: a `Datetime`, a `Duration`, a decimal, and a list, an
+/// array or a struct of one.
 fn holds_a_unit(dtype: &DataType) -> bool {
     match dtype {
         DataType::Datetime(..) | DataType::Duration(_) | DataType::Decimal(..) => true,
@@ -1008,22 +1023,22 @@ fn holds_a_unit(dtype: &DataType) -> bool {
     }
 }
 
-/// The columns that hold a unit, a zone or a precision, each of its own, which the walk gives in full
-/// where it gives a dtype: a quick run keeps one column of each kind of class, which holds no two
-/// units, so this axis keeps them all.
+/// The columns that hold a time unit, a time zone or a precision, each of its own, which the walk
+/// gives in full where it gives a dtype: a quick run keeps one column of each group of classes,
+/// which holds no two time units, so this axis keeps them all.
 fn columns_with_units() -> Choices<Column> {
     World::get().columns("column").keep_unless(|_, column| {
         (!holds_a_unit(&column.dtype)).then(|| {
-            "a column with no unit, zone or precision is held by the grid of every class".to_owned()
+            "a column with no time unit, time zone or precision is held by the grid of every class".to_owned()
         })
     })
 }
 
-/// The readings of the table that stand for the places: one at each position of the column.
+/// The readings of the table that stand for the indices: one at each position of the column.
 fn readings_that_stand_for_the_places() -> Choices<Reading> {
     readings().keep_unless(|label, _| {
         (!matches!(label, "first()" | "nth(2)" | "last()" | "nth(-3)")).then(|| {
-            "the place decides which column is read, and each position of the table has a reading that stands for the others"
+            "the index decides which column is read, and each position of the table has a reading that stands for the others"
                 .to_owned()
         })
     })
@@ -1046,7 +1061,7 @@ fn units_verdicts(
         .axis(
             tables_of_columns().keep_unless(|_, table| {
                 (*table == Table::AllNull).then(|| {
-                    "the unit and the zone are the schema's, which the rows do not change"
+                    "the time unit and the time zone are the schema's, which the rows do not change"
                         .to_owned()
                 })
             }),
@@ -1057,10 +1072,10 @@ fn units_verdicts(
 }
 
 #[test]
-fn a_column_with_a_unit_a_zone_or_a_precision_is_given_in_full_when_read_by_its_place() {
+fn a_column_with_a_time_unit_time_zone_or_precision_is_given_in_full_when_selected_by_index() {
     let nothing = followers(false).keep_unless(|label, _| {
         (label != "nothing").then(|| {
-            "what follows the start is held by the grid of every class, and by the grid of the units after a call"
+            "what follows the function is held by the grid of every class, and by the grid of the units after a call"
                 .to_owned()
         })
     });
@@ -1073,12 +1088,12 @@ fn a_column_with_a_unit_a_zone_or_a_precision_is_given_in_full_when_read_by_its_
 }
 
 #[test]
-fn a_column_with_a_unit_a_zone_or_a_precision_is_given_in_full_after_a_call() {
-    // The calls that keep the dtype of the column and the one that gives one value of it: what the
-    // walk gives after them is the dtype in full of the column, or an example of its class.
+fn a_column_with_a_time_unit_time_zone_or_precision_is_given_in_full_after_a_method() {
+    // The methods that keep the dtype of the column and the aggregation: what the walk gives after
+    // them is the dtype in full of the column, or an example of its class.
     let after = followers(false).keep_unless(|label, _| {
         (!matches!(label, "alias" | "first")).then(|| {
-            "a call that keeps or gives one value of the column is crossed; what else follows is held by the grid of every class"
+            "a method that keeps or aggregates the column is crossed; what else follows is held by the grid of every class"
                 .to_owned()
         })
     });
@@ -1091,25 +1106,25 @@ fn a_column_with_a_unit_a_zone_or_a_precision_is_given_in_full_after_a_call() {
 }
 
 // ---------------------------------------------------------------------------
-// the places of nth
+// the indices of nth
 
-/// A place of `nth`, as the table it is read against decides what it is: the table's width is not
-/// written in it.
+/// An index of `nth`, as the table it is resolved against decides what it is: the table's width is
+/// not written in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum At {
-    /// The place `place` counted from the front.
+    /// The index `place` counted from the front.
     Front(i64),
-    /// The last place of the table.
+    /// The last index of the table.
     Last,
-    /// The place `place` counted from the end, `-1` the last.
+    /// The index `place` counted from the end, `-1` the last.
     Back(i64),
-    /// The first place of the table, counted from the end.
+    /// The first index of the table, counted from the end.
     FirstFromTheEnd,
-    /// The place one past the last.
+    /// The index one after the last: out of bounds at the end.
     PastTheEnd,
-    /// The place one past the first, counted from the end.
+    /// The index one before the first, counted from the end: out of bounds at the front.
     PastTheStart,
-    /// A whole number the table's width does not decide, from the edges of the whole numbers.
+    /// An integer the table's width does not decide, from the edges of the integer dtypes.
     Far(i64),
 }
 
@@ -1127,9 +1142,10 @@ impl At {
     }
 }
 
-/// The places `nth` is given: inside the table, at its two ends, past each end, written twice, none, in
-/// another order, and mixed with a place the table lacks, each counted from the table's width, and the
-/// whole numbers at the edges of the integers, which the width does not decide.
+/// The indices `nth` is given: inside the table, at its two ends, out of bounds at each end,
+/// written twice, none, in another order, and mixed with an index out of bounds, each counted from
+/// the table's width, and the integers at the edges of the integer dtypes, which the width does not
+/// decide.
 fn places_given() -> Choices<Vec<At>> {
     let relative = Choices::of(
         "places",
@@ -1233,7 +1249,7 @@ fn nth_verdicts() -> Verdicts<Outcome> {
         .axis(
             tables().keep_unless(|_, table| {
                 (*table == Table::NoColumns).then(|| {
-                    "a table of no column is a width of its own, and the grid of the tables holds it"
+                    "a table of zero columns is a width of its own, and the grid of the tables holds it"
                         .to_owned()
                 })
             }),
@@ -1244,14 +1260,14 @@ fn nth_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_places_of_nth_are_what_polars_says() {
+fn the_indices_of_nth_are_what_polars_says() {
     nth_verdicts().assert_agree(&known_nth(), 500);
 }
 
 // ---------------------------------------------------------------------------
-// the starts alone, on every table
+// the functions alone, on every table
 
-/// Every start, with each form of its parameters that decides what it gives.
+/// Every function, with each form of its parameters that decides what it gives.
 fn starts() -> Choices<Value> {
     Choices::of(
         "start",
@@ -1311,14 +1327,15 @@ fn start_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn every_start_is_what_polars_says_on_every_table() {
+fn every_function_is_what_polars_says_on_every_table() {
     start_verdicts().assert_agree(&known_starts(), 600);
 }
 
 // ---------------------------------------------------------------------------
-// where an expression stands
+// the context an expression stands in
 
-/// The starts that stand at every place: one of each form that decides what is asked of the place.
+/// The functions that stand in every context: one of each form that decides what is asked of the
+/// context.
 fn starts_of_the_places() -> Choices<Value> {
     starts().keep_unless(|label, _| {
         (!matches!(
@@ -1337,25 +1354,25 @@ fn starts_of_the_places() -> Choices<Value> {
                 | "nth(9, strict=False)"
         ))
         .then(|| {
-            "the place an expression stands in decides what is asked of it, not the form of a parameter, which the grid of the starts holds"
+            "the context an expression stands in decides what is asked of it, not the form of a parameter, which the grid of the functions holds"
                 .to_owned()
         })
     })
 }
 
-/// What follows the start where it stands at a place: nothing, a call that keeps the dtype, one that
-/// folds to one value, a name method, and `name.keep`.
+/// What follows the function where it stands in a context: no method, a method that keeps the
+/// dtype, an aggregation, a `name` method, and `name.keep`.
 fn followers_at_a_place() -> Choices<Vec<Value>> {
     followers(false).keep_unless(|label, _| {
         (!matches!(label, "nothing" | "alias" | "first" | "prefix" | "keep")).then(|| {
-            "what else follows a start is held by the grids of the starts and of the classes, and the place decides what a call that keeps, folds or names is asked"
+            "what else follows a function is held by the grids of the functions and of the classes, and the context decides what a method that keeps, aggregates or names is asked"
                 .to_owned()
         })
     })
 }
 
-/// The tables the starts stand on at a place that reads a column of the table: the grid of the places
-/// that need none holds the table of no column.
+/// The tables the functions stand on in a context that reads a column of the table: the grid of the
+/// contexts that need no column holds the table of zero columns.
 fn place_verdicts(
     name: &'static str,
     places: Choices<Context>,
@@ -1375,7 +1392,7 @@ fn place_verdicts(
 }
 
 #[test]
-fn every_start_in_every_place_an_expression_stands_is_what_polars_says() {
+fn every_function_in_every_context_is_what_polars_says() {
     place_verdicts(
         "named-and-placed-places",
         places::places("place"),
@@ -1384,21 +1401,21 @@ fn every_start_in_every_place_an_expression_stands_is_what_polars_says() {
     .assert_agree(&known_places(false), 500);
 }
 
-/// The places that stand on a table of no column: an expression of a select, a filter, a sort, a join's
-/// key and a group's key read no column of the table; the places that nest it in a column of the world,
-/// and the aggregate and the having of a group by on a column `k`, need one.
+/// The contexts that stand on a table of zero columns: an expression of a select, a filter, a sort,
+/// a join's key and a group's key read no column of the table; the contexts that nest it in a
+/// column of the world, and the aggregate and the having of a group by on a column `k`, need one.
 fn places_of_no_column() -> Choices<Context> {
     places::places("place").keep_unless(|_, context| {
         (context.nested().is_some() || matches!(context.outer(), Outer::Aggregate | Outer::Having))
             .then(|| {
-                "the place is built around a column of the world, which a table of no column lacks"
+                "the context is built around a column of the world, which a table of zero columns lacks"
                     .to_owned()
             })
     })
 }
 
 #[test]
-fn every_start_in_a_place_that_needs_no_column_is_what_polars_says_on_a_table_of_none() {
+fn every_function_in_a_context_that_needs_no_column_is_what_polars_says_on_zero_columns() {
     place_verdicts(
         "named-and-placed-places-of-no-column",
         places_of_no_column(),
@@ -1410,7 +1427,7 @@ fn every_start_in_a_place_that_needs_no_column_is_what_polars_says_on_a_table_of
 // ---------------------------------------------------------------------------
 // beside other items
 
-/// What stands beside the start in a step that takes several items.
+/// What stands beside the function in a step that takes several items.
 fn beside() -> Choices<Vec<Value>> {
     Choices::of(
         "beside",
@@ -1443,11 +1460,11 @@ fn beside() -> Choices<Vec<Value>> {
     )
 }
 
-/// What stands beside the start where the table holds no column: what reads none.
+/// What stands beside the function where the table holds zero columns: what reads no column.
 fn beside_of_no_column() -> Choices<Vec<Value>> {
     beside().keep_unless(|label, _| {
         matches!(label, "a column" | "the column k").then(|| {
-            "a column the table lacks is no cell on a table of no column: the walk looks up no name of a column, as the grid of the names says"
+            "a column the table lacks is no cell on a table of zero columns: the walk looks up no name of a column, as the grid of the names says"
                 .to_owned()
         })
     })
@@ -1475,7 +1492,7 @@ fn step_verdicts(
                     label,
                     "row_index()" | "ones(2)" | "zeros(2, String)" | "first()" | "last()" | "nth(1)" | "nth(0, 2)"
                 ))
-                .then(|| "the step and what stands beside the start decide the names, not the form of a parameter".to_owned())
+                .then(|| "the step and what stands beside the function decide the names, not the form of a parameter".to_owned())
             }),
             |point, start| point.start = Some(start.clone()),
         )
@@ -1486,7 +1503,7 @@ fn step_verdicts(
 }
 
 #[test]
-fn a_start_beside_other_items_is_named_as_polars_names_it() {
+fn a_function_beside_other_items_is_named_as_polars_names_it() {
     step_verdicts(
         "named-and-placed-beside-other-items",
         beside(),
@@ -1496,7 +1513,7 @@ fn a_start_beside_other_items_is_named_as_polars_names_it() {
 }
 
 #[test]
-fn a_start_beside_items_that_read_no_column_is_named_as_polars_names_it_on_a_table_of_none() {
+fn a_function_beside_items_that_read_no_column_is_named_as_polars_names_it_on_zero_columns() {
     step_verdicts(
         "named-and-placed-beside-other-items-of-no-column",
         beside_of_no_column(),
@@ -1508,14 +1525,15 @@ fn a_start_beside_items_that_read_no_column_is_named_as_polars_names_it_on_a_tab
 // ---------------------------------------------------------------------------
 // a pivot's aggregate
 
-/// The starts of a pivot's aggregate: every start of the tables, and `element()`, which stands for
-/// the values of a cell of the pivot there and in no other context.
+/// The functions of a pivot's aggregate: every function of the tables, and `element()`, which
+/// stands for the values of a cell of the pivot there and in no other context.
 fn pivot_starts() -> Choices<Value> {
     starts().with("element()", call("polars.element", json!({})))
 }
 
-/// What follows a start in a pivot's aggregate: nothing, or the first value of what it gives, which
-/// the pivot takes for each cell, and a name method after that, which `keep` is also given at once.
+/// What follows a function in a pivot's aggregate: no method, or the first value of what it gives,
+/// which the pivot takes for each cell, and a `name` method after that, which `keep` is also given
+/// at once.
 fn pivot_followers() -> Choices<Vec<Value>> {
     let first = || call("Expr.first", json!({}));
     Choices::of(
@@ -1564,7 +1582,7 @@ fn pivot_verdicts() -> Verdicts<Outcome> {
         .axis(
             tables().keep_unless(|_, table| {
                 (*table == Table::NoColumns).then(|| {
-                    "a pivot takes its values from a column of the table, which a table of no column lacks".to_owned()
+                    "a pivot takes its values from a column of the table, which a table of zero columns lacks".to_owned()
                 })
             }),
             |point, table| point.table = Some(*table),
@@ -1574,16 +1592,16 @@ fn pivot_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn every_start_in_a_pivots_aggregate_is_what_polars_says() {
+fn every_function_in_a_pivots_aggregate_is_what_polars_says() {
     pivot_verdicts().assert_agree(&known_pivot(), 100);
 }
 
 // ---------------------------------------------------------------------------
 // the parameters of the steps of the list that hold an expression
 
-/// The parameters of the steps that the grids of the places, of the items beside one another and of
-/// a pivot's aggregate build themselves: the place of a select, `with_columns`, a filter, a sort, a join's
-/// two keys, a group's key and a pivot's aggregate.
+/// The parameters of the steps that the grids of the contexts, of the items beside one another and
+/// of a pivot's aggregate build themselves: the context of a select, `with_columns`, a filter, a
+/// sort, a join's two keys, a group's key and a pivot's aggregate.
 const BUILT_ELSEWHERE: [(&str, &str); 8] = [
     ("LazyFrame.select", "exprs"),
     ("LazyFrame.with_columns", "exprs"),
@@ -1625,7 +1643,7 @@ fn step_parameters() -> Choices<Param> {
             if BUILT_ELSEWHERE.contains(&(entry.id().as_str(), parameter.name())) {
                 axis = axis.leave_out(
                     param.label(),
-                    "the grids of the places, of the items beside one another or of a pivot's aggregate build this parameter",
+                    "the grids of the contexts, of the items beside one another or of a pivot's aggregate build this parameter",
                 );
                 continue;
             }
@@ -1652,10 +1670,10 @@ fn step_parameters() -> Choices<Param> {
     axis
 }
 
-/// The starts that read the table by place, and the others the six entries start from, as the
-/// parameters of a step hold them: `first`, `last`, `nth` at each place of the places grid counted from
-/// the table's width, with `strict` set or not, the index of the rows, and a count of ones that is the
-/// rows.
+/// The functions that read the table by index, and the others the six entries begin with, as the
+/// parameters of a step hold them: `first`, `last`, `nth` at each index of the grid of the indices
+/// counted from the table's width, with `strict` set or not, the index of the rows, and a count of
+/// ones that is the rows.
 fn starts_of_the_steps() -> Choices<Value> {
     let mut axis = Choices::new("start")
         .with("first()", of_the_table("polars.first", &[]))
@@ -1696,7 +1714,7 @@ fn step_parameter_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn a_start_in_a_parameter_of_a_step_of_the_list_is_what_polars_says() {
+fn a_function_in_a_parameter_of_a_step_of_the_list_is_what_polars_says() {
     let held: Vec<String> = step_parameters().labels().map(str::to_owned).collect();
     eprintln!(
         "the parameters of the steps the grid holds: {}",
@@ -1708,15 +1726,15 @@ fn a_start_in_a_parameter_of_a_step_of_the_list_is_what_polars_says() {
 // ---------------------------------------------------------------------------
 // what gives no expression
 
-/// A step that holds what gives none: a filter or a remove, which take predicates and constraints, and
-/// a having, which takes predicates alone.
+/// A step that holds what gives no expression: a filter or a remove, which take predicates and
+/// constraints, and a having, which takes predicates alone.
 #[derive(Clone)]
 enum StepOfNone {
     Step(&'static str, Value),
     Having(Value),
 }
 
-/// What an input of a column is: a number or a flag, which the call it is given to asks.
+/// What an input of a column is: numeric, Boolean or a list, which the method it is given to asks.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Of {
     Number,
@@ -1727,7 +1745,7 @@ enum Of {
 /// What holds the inputs, each from the catalogue.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Holder {
-    /// `polars.when`, whose predicates and constraints Python joins.
+    /// `polars.when`, whose predicates and constraints Python combines.
     Condition,
     /// The `when` after a `then`.
     ThenWhen,
@@ -1735,7 +1753,7 @@ enum Holder {
     ExprFilter,
     /// The steps that take predicates and constraints.
     StepFilter(&'static str),
-    /// A call that takes predicates and no constraint.
+    /// A method that takes predicates and no constraint.
     Having,
     /// A function that flattens its inputs, by its entry.
     Flattens(&'static str),
@@ -1745,13 +1763,14 @@ enum Holder {
     /// `over` with the inputs as the keys of its order, and of its partition.
     OverOrder,
     OverPartition,
-    /// Controls that flatten and join nothing.
+    /// Controls that neither flatten nor combine their inputs.
     Operator,
     FillNull,
     SortBy,
     Format,
     ArgSortBy,
-    /// `polars.struct` given the inputs, and then a named input, alone and with a field read of it.
+    /// `polars.struct` given the inputs, and then a named input, alone and with a read of its
+    /// field.
     StructNamed,
     StructNamedField,
 }
@@ -1822,9 +1841,9 @@ fn holders() -> Choices<Holder> {
             "LazyGroupBy.having" => axis.with(id, Holder::Having),
             "ChainedThen.when" => axis.leave_out(
                 id,
-                "the `when` after a second `then` is the call of `Then.when`, which the cells of that holder hold",
+                "the `when` after a second `then` is the method `Then.when`, which the cells of that holder hold",
             ),
-            other => axis.leave_out(other, "no cell builds a call that takes predicates here"),
+            other => axis.leave_out(other, "no cell builds a method that takes predicates here"),
         };
     }
     for id in FLATTENING {
@@ -1851,12 +1870,13 @@ fn holders() -> Choices<Holder> {
     .with("Expr.fill_null(value), a control", Holder::FillNull)
     .with("Expr.sort_by(by), a control", Holder::SortBy)
     .with("polars.format, a control", Holder::Format)
-    // Polars panics where it builds `arg_sort_by` whose first key has no root column name for it to take
-    // ("unable to find root column name for expr ...", a Polars bug candidate, #292): of the keys this grid
-    // gives it, one that picks no column, one that picks several, and an unnest of a struct of no field.
-    // Where the first key is a column and a later key picks no column, it gives no expression. The grid
-    // meets the panic in process: the tally counts it as `Polars panicked` among the cells the walk
-    // cannot tell and Polars refuses, which agree, so no `Known` line names it.
+    // Polars panics where it builds `arg_sort_by` whose first key has no root column name for it to
+    // take ("unable to find root column name for expr ...", a Polars bug candidate, #292): of the
+    // keys this grid gives it, one that selects no column, one that selects several, and an unnest
+    // of a struct of zero fields. Where the first key is a column and a later key selects no
+    // column, it gives no expression. The grid meets the panic in process: the tally counts it as
+    // `Polars panicked` among the cells the walk cannot tell and Polars refuses, which agree, so no
+    // `Known` line names it.
     .with("polars.arg_sort_by, a control", Holder::ArgSortBy)
     .with("polars.struct, then named inputs", Holder::StructNamed)
     .with(
@@ -1876,9 +1896,9 @@ enum Given {
     NoneBesideConstraint,
     NoneBesideSeveral,
     ColumnAlone,
-    /// A call that keeps the dtype of its receiver, given what picks no column, then a column.
+    /// A method that keeps the dtype of its receiver, given what selects no column, then a column.
     CallGivenNoneThenColumn,
-    /// An unnest of a struct of no field, alone and before a column.
+    /// An unnest of a struct of zero fields, alone and before a column.
     UnnestAlone,
     UnnestThenColumn,
 }
@@ -1999,15 +2019,16 @@ enum Stands {
     Itself,
     OperandOfAnOperator,
     ValueOfACondition,
-    /// The value of a condition, with a call after the holder that keeps its name and gives a flag.
+    /// The value of a condition, with a method after the holder that keeps its name and gives a
+    /// Boolean.
     ValueOfAConditionAfterACall,
-    /// The same as the first value of a condition that is the first value of a condition, the inner one
-    /// with no `otherwise`.
+    /// The same as the first value of a condition that is the first value of a condition, the inner
+    /// one with no `otherwise`.
     ValueOfAConditionInASecond,
     WithACallAfter,
 }
 
-/// The chain `expression` with `link` after it.
+/// The expression `expression` with the method `link` after it.
 fn with_link(expression: &Value, link: Value) -> Value {
     let mut links = expression["expression"]["then"]
         .as_array()
@@ -2040,9 +2061,9 @@ fn flattened_arguments(entry: &str, inputs: Vec<Value>) -> Value {
     }
 }
 
-/// What holds the inputs, as an expression, or a step. A step and a having take no place and stand
-/// nowhere, so the axes `stands` and `place` do not change their cells, and each is asked once for every
-/// choice of them.
+/// What holds the inputs, as an expression, or a step. A step and a having take no context and
+/// stand nowhere, so the axes `stands` and `place` do not change their cells, and each is asked
+/// once for every choice of them.
 fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNone>), String> {
     let inputs = given.inputs(holder.of());
     let constraints = if given == Given::NoneBesideConstraint {
@@ -2274,8 +2295,8 @@ fn standing(expression: Value, stands: Stands) -> Value {
             ],
         ),
         Stands::ValueOfAConditionInASecond => {
-            // The inner condition has no `otherwise`: it is the value of the outer one as it is, which
-            // the walk carries as a condition that is not finished.
+            // The inner condition has no `otherwise`: it is the value of the outer one as it is,
+            // which the walk carries as a condition that is not finished.
             let inner = chain(
                 call(
                     "polars.when",
@@ -2310,7 +2331,8 @@ fn standing(expression: Value, stands: Stands) -> Value {
     }
 }
 
-/// Where the grid of what gives none stands its holder: a select, `with_columns` and an aggregate.
+/// Where the grid of what gives no expression stands its holder: a select, `with_columns` and an
+/// aggregate.
 fn places_of_none() -> Choices<(&'static str, Context)> {
     Choices::of(
         "place",
@@ -2399,7 +2421,7 @@ fn what_gives_none_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn what_gives_no_expression_is_what_polars_gives_none_of() {
+fn what_gives_no_expression_is_what_polars_resolves_to_no_column() {
     what_gives_none_verdicts().assert_agree(&known_what_gives_none(), 500);
 }
 
@@ -2416,15 +2438,16 @@ fn known_with_classes() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of("column", ["Binary", "Categorical", "Enum"]),
-            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell what a \
-             call on one of them gives, where Polars allows the calls it can make of them (#237)",
+            "the tables have no class for Binary, Categorical or Enum, so the walk cannot tell \
+             what a method on one of them gives, where Polars allows the methods it can call on \
+             them (#237)",
         )
         .saying("is not known"),
     );
     known
 }
 
-/// The words the walk says where a start gives several columns, or none, and so no dtype.
+/// The words the walk says where a function gives several columns, or none, and so no dtype.
 const NO_DTYPE: [&str; 4] = [
     "the dtype of the expression before",
     "the dtype of the function the expression starts with is not known",
@@ -2432,15 +2455,16 @@ const NO_DTYPE: [&str; 4] = [
     "gives no expression",
 ];
 
-/// A start that picks other than one column, which the walk names where it reads them and gives no dtype.
+/// A function that selects other than one column, which the walk names where it reads them and
+/// gives no dtype.
 fn several_columns(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::CannotTellPolarsAllows,
         pattern,
-        "a start that reads the table by place gives the walk the name of each column it picks, where \
-         it picks several, and no dtype, and none where it picks no column, so it asks no call from \
-         there on, where Polars plans the call on each column it gives, or makes no expression of what \
-         gives none (#419)",
+        "a function that reads the table by index gives the walk the name of each column it \
+         selects, where it selects several, and no dtype, and no name where it selects no column, \
+         so it asks no method from there on, where Polars resolves the method on each column it \
+         gives, or makes no expression of what gives none (#419)",
     )
     .saying_one_of(&NO_DTYPE)
 }
@@ -2457,42 +2481,43 @@ fn a_name_the_table_lacks(pattern: Pattern) -> Known<Kind> {
     .saying("unable to find column")
 }
 
-/// A count a window is given that is made of values the walk does not hold to the rows of a table with
-/// none.
+/// A count a window is given that is made of values the walk does not hold to the rows of a table
+/// of zero rows.
 fn a_window_over_a_count_of_no_rows(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
-        "the walk refuses a window over a count of values by `window-input-is-not-counted`, whatever the \
-         table, and a table of no rows has no group to give the window, so Polars takes it: stricter by \
-         design",
+        "the walk refuses a window over a count of values by `window-input-is-not-counted`, \
+         whatever the table, and a table of zero rows has no group to give the window, so Polars \
+         accepts it: stricter by design",
     )
     .saying("window-input-is-not-counted")
 }
 
 /// A window over a count of values that is as many as the rows of each group of the window, which
-/// Polars takes.
+/// Polars accepts.
 fn a_window_over_the_rows_as_a_count(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
-        "the walk refuses a window over a count of values by `window-input-is-not-counted`, and Polars \
-         takes a count that is as many as the rows of each group of the window: `len()` is the rows of \
-         the group there, and a count of three is the rows of the one group that a table of three rows \
-         whose key is all null makes: stricter by design",
+        "the walk refuses a window over a count of values by `window-input-is-not-counted`, and \
+         Polars accepts a count that is as many as the rows of each group of the window: `len()` \
+         is the rows of the group there, and a count of three is the rows of the one group that a \
+         table of three rows whose key is all null makes: stricter by design",
     )
     .saying("window-input-is-not-counted")
 }
 
-/// A count the arguments make, which Polars takes where it is the rows of the table and the walk does
-/// not know it is.
+/// A count the arguments make, which Polars accepts where it is the rows of the table and the walk
+/// does not know it is.
 fn a_count_that_is_the_rows(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
-        "a count of ones or zeros that the arguments make is not known to be the table's rows, though \
-         `len()` and a count of three on a table of three rows are, so the walk refuses it where the \
-         rows are met or stand, which Polars takes because the two are as many: stricter by design",
+        "a count of ones or zeros that the arguments make is not known to be the table's rows, \
+         though `len()` and a count of three on a table of three rows are, so the walk refuses it \
+         where the rows are met or stand, which Polars accepts because the two are as many: \
+         stricter by design",
     )
     .saying_one_of(&[
         "values-meet-in-count",
@@ -2506,16 +2531,17 @@ fn known_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("count", "typed -1 as a signed byte"),
-            "the walk reads the count of a repeat as typed in only where it is a whole number given no \
-             dtype, so it takes a count of -1 given one for a count that the rows decide, where Polars \
-             refuses a count below nothing whatever the rows (#254)",
+            "the walk reads the count of a repeat as a literal only where it is an integer literal \
+             without an explicit dtype, so it accepts a count of -1 with one for a count that the \
+             rows decide, where Polars refuses a negative count whatever the rows (#254)",
         )
         .saying("could not parse value '-1' as a size"),
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("count", "a null of whole numbers"),
-            "the walk judges a null given a dtype as the value of that dtype, where Polars reads it as a \
-             count that is no number of values and refuses it, whatever the rows (#228)",
+            "the walk judges a null with an explicit dtype as the value of that dtype, where \
+             Polars reads it as a count that is no number of values and refuses it, whatever the \
+             rows (#228)",
         )
         .saying("could not parse value 'null' as a size"),
         Known::new(
@@ -2523,8 +2549,9 @@ fn known_counts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("count", "the first row of a column of whole numbers")
                 .one_of("table", ["every column all null", "no rows"]),
-            "the first row of a column is a number the rows decide, and it is a null where every row is \
-             one or where there is none, which Polars refuses as a count and the walk cannot know",
+            "the first row of a column is a number the rows decide, and it is a null where every \
+             row is null or where there is no row, which Polars refuses as a count and the walk \
+             cannot know",
         )
         .saying("could not parse value 'null' as a size"),
     ]);
@@ -2553,18 +2580,18 @@ fn known_names_given() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("names", "a pattern that picks the column"),
-            "the walk does not read which columns a pattern given to `first` or `last` picks, so it \
-             gives the expression no name and no dtype, where Polars picks the column the pattern \
-             names and plans it (#419)",
+            "the walk does not read which columns a pattern given to `first` or `last` selects, so \
+             it gives the expression no name and no dtype, where Polars selects the column the \
+             pattern names and resolves it (#419)",
         )
         .saying_one_of(&NO_DTYPE),
     );
     known
 }
 
-/// The columns the places pick of a table of `width` columns, each once, as the places of `nth` are
-/// counted: none where a place the table lacks is refused (`strict` is not false) or two places are one
-/// column, for Polars refuses both and the cell agrees.
+/// The columns the indices select of a table of `width` columns, each once, as the indices of `nth`
+/// are counted: `None` where an index out of bounds is refused (`strict` is not false) or two
+/// indices are one column, for Polars refuses both and the cell agrees.
 fn columns_picked(places: &[At], width: usize, strict: Option<bool>) -> Option<Vec<i64>> {
     let held = i64::try_from(width).expect("a width");
     let resolved: Vec<i64> = places.iter().map(|place| place.of(width)).collect();
@@ -2581,8 +2608,8 @@ fn columns_picked(places: &[At], width: usize, strict: Option<bool>) -> Option<V
     (distinct.len() == columns.len()).then_some(columns)
 }
 
-/// The labels of the places `nth` is given that pick none or several columns of a table of one of the
-/// widths of the grid, where the cell is not one that Polars refuses.
+/// The labels of the indices `nth` is given that select no column or several columns of a table of
+/// one of the widths of the grid, where the cell is not one that Polars refuses.
 fn places_that_pick_other_than_one() -> Vec<String> {
     let widths: Vec<usize> = widths().iter().map(|(_, names)| names.len()).collect();
     places_given()
@@ -2598,8 +2625,8 @@ fn places_that_pick_other_than_one() -> Vec<String> {
         .collect()
 }
 
-/// The labels of the places `nth` is given that are one place a table of one of the widths of the grid
-/// lacks: which `strict` set to false leaves out, so that none is picked.
+/// The labels of the indices `nth` is given that are one index out of bounds of a table of one of
+/// the widths of the grid: which `strict` set to false leaves out, so that no column is selected.
 fn single_places_a_table_lacks() -> Vec<String> {
     let widths: Vec<usize> = widths().iter().map(|(_, names)| names.len()).collect();
     places_given()
@@ -2627,7 +2654,7 @@ fn known_nth() -> Vec<Known<Kind>> {
     known
 }
 
-/// The starts that pick other than one column.
+/// The functions that select other than one column.
 const OTHER_THAN_ONE: [&str; 5] = [
     "last('c_Int64', 'k')",
     "nth()",
@@ -2663,8 +2690,8 @@ fn known_starts() -> Vec<Known<Kind>> {
     known
 }
 
-/// The words the walk says of what it refuses by a rule or by what the tables record at the rows, which
-/// a table of no rows has no row to evaluate.
+/// The words the walk says of what it refuses by a rule or by what the tables record at the rows,
+/// which a table of zero rows has no row to evaluate.
 const REFUSED_BY_THE_ROWS: [&str; 5] = [
     "rule condition-predicate-is-boolean",
     "rule having-gives-one-value",
@@ -2673,44 +2700,46 @@ const REFUSED_BY_THE_ROWS: [&str; 5] = [
     "tables of Polars at Rows",
 ];
 
-/// A part of an expression that Polars does not evaluate where the table holds no row, which the walk
-/// refuses as it does where the table holds rows.
+/// A part of an expression that Polars does not evaluate where the table holds no row, which the
+/// walk refuses as it does where the table holds rows.
 fn a_part_no_row_evaluates(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
-        "a table of no rows has no row and no group for Polars to evaluate a condition's predicate, a \
-         having's predicate, a window's key or the values a condition meets for, so the engine that does \
-         not evaluate the part takes the chain; the walk refuses it by the rule or by the tables as it \
-         does on a table of rows, where Polars refuses the same chain as well, unless the chain is a \
-         count of three ones, which is as many as the rows of the table of three rows: stricter by design, \
-         where Polars skips a part",
+        "a table of zero rows has no row and no group for Polars to evaluate a condition's \
+         predicate, a having's predicate, a window's key or the values a condition meets for, so \
+         the engine that does not evaluate the part accepts the expression; the walk refuses it by \
+         the rule or by the tables as it does on a table of rows, where Polars refuses the same \
+         expression as well, unless the expression is a count of three ones, which is as many as \
+         the rows of the table of three rows: stricter by design, where Polars skips a part",
     )
     .saying_one_of(&REFUSED_BY_THE_ROWS)
 }
 
-/// A count of values that is not the table's rows as the key of a sort, which Polars's streaming engine
-/// takes on a table of no column.
+/// A count of values that is not the table's rows as the key of a sort, which Polars's streaming
+/// engine accepts on a table of zero columns.
 fn a_count_as_the_key_of_a_sort_on_no_column(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
-        "the walk refuses a count of values as the key of a sort by the tables, not knowing it to be the \
-         table's rows, and here it is not: Polars's in-memory engine refuses it on a table of no column, as \
-         every engine does on a table of no rows, and its streaming engine takes it there (a Polars bug \
-         candidate, #292)",
+        "the walk refuses a count of values as the key of a sort by the tables, not knowing it to \
+         be the table's rows, and here it is not: Polars's in-memory engine refuses it on a table \
+         of zero columns, as the in-memory and the streaming engine do on a table of zero rows, \
+         and its streaming engine accepts it there (a Polars bug candidate, #292)",
     )
     .saying("tables of Polars at Rows")
 }
 
-/// A text column that is all null, or of no rows, has no value to cast to a Boolean that is not a null.
+/// A string column that is all null, or of zero rows, has no value to cast to a Boolean that is not
+/// a null.
 fn a_text_of_nulls_as_a_having(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
-        "the walk refuses a having's predicate of text by the rule having-casts-to-boolean, and whether a \
-         text casts to a Boolean is what the rows decide: a column that is all null casts, as a null does \
-         to every dtype, so Polars takes it where the three rows of text it is refused for do not",
+        "the walk refuses a having's predicate of dtype String by the rule \
+         having-casts-to-boolean, and whether a string casts to a Boolean is what the rows decide: \
+         a column that is all null casts, as a null does to every dtype, so Polars accepts it \
+         where the three rows of strings it is refused for do not",
     )
     .saying("rule having-casts-to-boolean")
 }
@@ -2720,10 +2749,11 @@ fn a_value_no_row_takes(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         pattern,
-        "a count of values that is not the table's rows is refused where a condition meets it, as the \
-         walk refuses it by the rule values-meet-in-count and by the tables, and a table whose columns are \
-         all null has a predicate that is null for every row, so no row takes the count as its value and \
-         Polars's in-memory engine does not meet its length: decided by data, which the walk does not read",
+        "a count of values that is not the table's rows is refused where a condition meets it, as \
+         the walk refuses it by the rule values-meet-in-count and by the tables, and a table whose \
+         columns are all null has a predicate that is null for every row, so no row takes the \
+         count as its value and Polars's in-memory engine does not meet its length: decided by \
+         data, which the walk does not read",
     )
     .saying_one_of(&["rule values-meet-in-count", "tables of Polars at Rows"])
 }
@@ -2733,16 +2763,17 @@ fn a_key_of_a_count_the_rows_decide(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::PolarsPanicked,
         pattern,
-        "a key of a count that is not the table's rows is a key whose fit the rows decide, which the walk \
-         does not know, so it allows the chain, where Polars is meant to refuse it by the rows, as the \
-         build of Polars main does in every engine and Polars 2.2.0 does beside a column, and its streaming \
-         engine unwraps a `None` where it lowers the group by instead (a Polars bug candidate, #292)",
+        "a key of a count that is not the table's rows is a key whose fit the rows decide, which \
+         the walk does not know, so it allows the expression, where Polars is meant to refuse it \
+         by the rows, as the build of Polars main does in the in-memory and the streaming engine \
+         and Polars 2.2.0 does beside a column, and its streaming engine unwraps a `None` where it \
+         lowers the group by instead (a Polars bug candidate, #292)",
     )
     .saying("Polars panicked")
 }
 
-/// The lines of the grids of the places: `no_column` is the grid of the places that stand on a table of
-/// no column, whose cells are those of that table alone.
+/// The lines of the grids of the contexts: `no_column` is the grid of the contexts that stand on a
+/// table of zero columns, whose cells are those of that table alone.
 fn known_places(no_column: bool) -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(several_columns(Pattern::new().one_of(
@@ -2811,9 +2842,10 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
                 .is("start", "row_index()")
                 .is("after", "first")
                 .is("place", "aggregate > over.order_by"),
-            "the tables record `row_index` going on at the key of a window in an aggregate as refused, \
-             which is the line the walk asks whatever call follows the start, where `first` makes the \
-             key one value, which Polars takes at the order key (#426)",
+            "the tables record `row_index` followed by a method at the key of a window in an \
+             aggregate as refused, which is the line the walk asks whatever method follows the \
+             function, where `first` makes the key one value, which Polars accepts at the order \
+             key (#426)",
         )
         .saying("tables of Polars at Rows"),
     );
@@ -2824,8 +2856,8 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
                 .is("start", "last()")
                 .is("place", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
-             other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars \
-             takes the condition as a Boolean, and the call is not why it is refused",
+             other rows by the rule filter-predicate-is-boolean, whatever the method is: Polars \
+             accepts the condition as a Boolean, and the method is not why it is refused",
         )
         .saying("rule filter-predicate-is-boolean"),
     );
@@ -2837,10 +2869,10 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
                 .is("start", "first()")
                 .is("after", "prefix")
                 .is("table", "no rows"),
-            "Polars' streaming engine unwraps a `None` where it merge-joins two tables of no rows on a key \
-             of whole numbers that a method of `name` renames, as it does for `col` of the same column, \
-             which its in-memory engine joins: Polars is meant to accept the chain (a Polars bug \
-             candidate, #292)",
+            "Polars' streaming engine unwraps a `None` where it merge-joins two tables of zero \
+             rows on a key of integers that a method of `name` renames, as it does for `col` of \
+             the same column, which its in-memory engine joins: Polars is meant to accept the \
+             expression (a Polars bug candidate, #292)",
         )
         .saying("Polars panicked"),
     );
@@ -2854,10 +2886,11 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
                     "table",
                     ["three rows, a null among them", "every column all null"],
                 ),
-            "Polars' streaming engine unwraps a `None` where it lowers a group by whose key is a count of \
-             one repeated value, as `repeat` is, which its in-memory engine groups and the build of Polars \
-             main groups in every engine: the count is the rows of the table, so Polars is meant to \
-             accept the chain (a Polars bug candidate, #292)",
+            "Polars' streaming engine unwraps a `None` where it lowers a group by whose key is a \
+             count of one repeated value, as `repeat` is, which its in-memory engine groups and \
+             the build of Polars main groups in the in-memory and the streaming engine: the count \
+             is the rows of the table, so Polars is meant to accept the expression (a Polars bug \
+             candidate, #292)",
         )
         .saying("Polars panicked"),
     );
@@ -2875,7 +2908,8 @@ fn known_places(no_column: bool) -> Vec<Known<Kind>> {
     known
 }
 
-/// The lines of the grids of the items beside a start: `no_column` is the grid whose table has no column.
+/// The lines of the grids of the items beside a function: `no_column` is the grid whose table has
+/// zero columns.
 fn known_beside(no_column: bool) -> Vec<Known<Kind>> {
     let mut known = known();
     if !no_column {
@@ -2935,16 +2969,16 @@ fn known_pivot() -> Vec<Known<Kind>> {
 // ---------------------------------------------------------------------------
 // the Known lines of the grids of the units and of the parameters of the steps
 
-/// Whether the column is of another unit, zone, precision or scale than the example of its class, which
-/// the walk gives after a call that keeps a dtype.
+/// Whether the column is of another time unit, time zone, precision or scale than the example of
+/// its class, which the walk gives after a method that keeps a dtype.
 fn another_than_the_example(column: &Column) -> bool {
     column
         .class
         .is_none_or(|class| dageist_polars_fuzz::polars_example_dtype(class) != column.dtype)
 }
 
-/// The labels of the columns of one kind that are of another unit, zone, precision or scale than the
-/// example of their class: `kind` says which dtype the column holds at the top.
+/// The labels of the columns of one group that are of another time unit, time zone, precision or
+/// scale than the example of their class: `kind` says which dtype the column holds at the top.
 fn labels_of_columns_of_another_dtype(kind: fn(&DataType) -> bool) -> Vec<String> {
     World::get()
         .columns("column")
@@ -2954,8 +2988,8 @@ fn labels_of_columns_of_another_dtype(kind: fn(&DataType) -> bool) -> Vec<String
         .collect()
 }
 
-/// A column read by a start or by `col`, followed by a call that keeps its dtype, which the walk gives as
-/// the example of the dtype's class.
+/// A column read by a function or by `col`, followed by a method that keeps its dtype, which the
+/// walk gives as the example of the dtype's class.
 fn the_dtype_of_a_kind_after_a_call(
     columns: Vec<String>,
     what: &'static str,
@@ -2982,15 +3016,16 @@ fn known_units_after_a_call() -> Vec<Known<Kind>> {
     known.push(the_dtype_of_a_kind_after_a_call(
         labels_of_columns_of_another_dtype(moment),
         "moments",
-        "the walk gives a moment after `alias` or `first` as the example of the class, `Datetime(us)` \
-         with or without a zone, where the column is of the unit milliseconds or nanoseconds, which \
-         Polars keeps (#425)",
+        "the walk gives a Datetime after `alias` or `first` as the example of the class, \
+         `Datetime(us)` naive or time-zone-aware, where the column is of the time unit \
+         milliseconds or nanoseconds, which Polars keeps (#425)",
     ));
     known.push(the_dtype_of_a_kind_after_a_call(
         labels_of_columns_of_another_dtype(length),
         "lengths of time",
-        "the walk gives a length of time after `alias` or `first` as the example of the class, \
-         `Duration(us)`, where the column is of the unit milliseconds or nanoseconds, which Polars keeps (#425)",
+        "the walk gives a Duration after `alias` or `first` as the example of the class, \
+         `Duration(us)`, where the column is of the time unit milliseconds or nanoseconds, which \
+         Polars keeps (#425)",
     ));
     known.push(the_dtype_of_a_kind_after_a_call(
         labels_of_columns_of_another_dtype(decimal),
@@ -3001,22 +3036,23 @@ fn known_units_after_a_call() -> Vec<Known<Kind>> {
     known.push(the_dtype_of_a_kind_after_a_call(
         labels_of_columns_of_another_dtype(list),
         "lists",
-        "the walk gives a list of a moment, a length of time or a decimal after `alias` or `first` as the \
-         list of the example of the elements' class, where the elements are of another unit, zone, \
-         precision or scale, which Polars keeps (#425)",
+        "the walk gives a list of a Datetime, a Duration or a decimal after `alias` or `first` as \
+         the list of the example of the inner dtype's class, where the inner dtype is of another \
+         time unit, time zone, precision or scale, which Polars keeps (#425)",
     ));
     known.push(the_dtype_of_a_kind_after_a_call(
         labels_of_columns_of_another_dtype(array),
         "arrays",
-        "the walk gives an array of a moment, a length of time or a decimal after `alias` or `first` as \
-         the array of the example of the elements' class, where the elements are of another unit, zone, \
-         precision or scale, which Polars keeps (#425)",
+        "the walk gives an array of a Datetime, a Duration or a decimal after `alias` or `first` \
+         as the array of the example of the inner dtype's class, where the inner dtype is of \
+         another time unit, time zone, precision or scale, which Polars keeps (#425)",
     ));
     known
 }
 
-/// The lines of the grid of the units with no call after the start: the control, `polars.col`, whose
-/// dtype the walk gives as the example of the class, where the starts by place give the column's own.
+/// The lines of the grid of the units with no method after the function: the control, `polars.col`,
+/// whose dtype the walk gives as the example of the class, where the functions that select by index
+/// give the column's own.
 fn known_units() -> Vec<Known<Kind>> {
     let mut known = known();
     let units = labels_of_columns_of_another_dtype(holds_a_unit);
@@ -3026,19 +3062,20 @@ fn known_units() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("reading", "col(the column's name)")
                 .one_of("column", units),
-            "the dtype the walk gives for `polars.col` is the example of the class of the column, which \
-             the verdict of `col` holds as the tables measured it, where the column is of another unit, \
-             zone, precision or scale; `row_index`, `ones`, `zeros`, `first`, `last` and `nth` give the \
-             dtype in full, their verdict being built from `start_dtype`, in `chain.rs` (#425)",
+            "the dtype the walk gives for `polars.col` is the example of the class of the column, \
+             which the verdict of `col` holds as the tables measured it, where the column is of \
+             another time unit, time zone, precision or scale; `row_index`, `ones`, `zeros`, \
+             `first`, `last` and `nth` give the dtype in full, their verdict being built from \
+             `start_dtype`, in `chain.rs` (#425)",
         )
         .saying("the walk gives"),
     );
     known
 }
 
-/// The starts, by their labels in the grid of the parameters of the steps, that pick other than one
-/// column of the table of five columns: none, or several, a place that `strict` set to false leaves
-/// out among them, where the cell is not one that Polars refuses.
+/// The functions, by their labels in the grid of the parameters of the steps, that select other
+/// than one column of the table of five columns: none, or several, an index that `strict` set to
+/// false leaves out among them, where the cell is not one that Polars refuses.
 fn starts_of_the_steps_that_pick_other_than_one() -> Vec<String> {
     let width = the_table().width();
     let mut labels = Vec::new();
@@ -3052,9 +3089,9 @@ fn starts_of_the_steps_that_pick_other_than_one() -> Vec<String> {
     labels
 }
 
-/// The starts that pick, of the first column and no other, by their labels in the grid of the
-/// parameters of the steps: `first()` and each place that counts the first column, where the others a
-/// table lacks are left out.
+/// The functions that select the first column and no other, by their labels in the grid of the
+/// parameters of the steps: `first()` and each index that counts the first column, where the
+/// indices out of bounds are left out.
 fn starts_of_the_steps_that_pick_the_first_column() -> Vec<String> {
     let width = the_table().width();
     let mut labels = vec!["first()".to_owned()];
@@ -3075,10 +3112,13 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new().one_of(
                 "parameter",
-                ["LazyFrame.filter(constraints)", "LazyFrame.remove(constraints)"],
+                [
+                    "LazyFrame.filter(constraints)",
+                    "LazyFrame.remove(constraints)",
+                ],
             ),
-            "the walk holds no named position for the value of a constraint of a step, so it cannot tell an \
-             expression given there (#179)",
+            "the walk holds no named position for the value of a constraint of a step, so it \
+             cannot tell an expression given there (#179)",
         )
         .saying("the context of the expression is not known"),
     );
@@ -3092,11 +3132,11 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("parameter", "LazyFrame.remove(predicates)"),
-            "the walk judges the predicates of `remove` as the predicates of `filter`, which must be \
-             Boolean (the rule filter-predicate-is-boolean), as Python's documentation of `remove` asks; \
-             Polars 2.2.0 builds `remove` as a filter that keeps the rows where the predicate does not \
-             equal `true`, a number compared as 1 and a text as \"true\", and so takes a predicate that is \
-             a whole number, a number with a fraction or text (#292)",
+            "the walk judges the predicates of `remove` as the predicates of `filter`, which must \
+             be Boolean (the rule filter-predicate-is-boolean), as Python's documentation of \
+             `remove` asks; Polars 2.2.0 builds `remove` as a filter that keeps the rows where the \
+             predicate does not equal `true`, a number compared as 1 and a string as \"true\", and \
+             so accepts a predicate that is an integer, a float or a string (#292)",
         )
         .saying("rule filter-predicate-is-boolean"),
     );
@@ -3107,15 +3147,15 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
                 .is("parameter", "LazyFrame.gather(indices)")
                 .one_of("start", starts_of_the_steps_that_pick_the_first_column())
                 .is("table", "three rows, a null among them"),
-            "the first column holds a whole number that is no place of a table of three rows, which Polars \
-             refuses as an index out of bounds and the walk cannot know, for the rows decide what the \
-             indices are",
+            "the first column holds an integer that is out of bounds of a table of three rows, \
+             which Polars refuses as an index out of bounds and the walk cannot know, for the rows \
+             decide what the indices are",
         )
         .saying("gather indices are out of bounds"),
     );
-    // Python builds `fill_null` through `_height_preserving_select`, which plans its value on the table
-    // and a last column, `__POLARS_INTERNAL_HEIGHT_COLUMN`, so the places it reads are counted against a
-    // table one column wider than the one the walk holds.
+    // Python builds `fill_null` through `_height_preserving_select`, which resolves its value on
+    // the table and a last column, `__POLARS_INTERNAL_HEIGHT_COLUMN`, so the indices it reads are
+    // counted against a table one column wider than the one the walk holds.
     let by_the_hidden_column = [
         "last()",
         "nth(the last, from the end), strict false",
@@ -3131,10 +3171,11 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("parameter", "LazyFrame.fill_null(value)")
                 .one_of("start", by_the_hidden_column),
-            "Python's hidden column of height makes the table Polars plans `fill_null` on one column \
-             wider, so `last()` and the last place read it, a place one past the end reads it beside the \
-             first, and a place one before the first reads the first, where the walk counts the \
-             columns the table holds and Polars is meant to count them too (a Polars bug candidate, #292)",
+            "Python's hidden column of height makes the table Polars resolves `fill_null` on one \
+             column wider, so `last()` and the last index read it, an index one after the last \
+             reads it beside the first, and an index one before the first reads the first, where \
+             the walk counts the columns the table holds and Polars is meant to count them too (a \
+             Polars bug candidate, #292)",
         )
         .saying_one_of(&[
             "failed to determine supertype of bool and struct",
@@ -3154,10 +3195,11 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
                         "nth(one past the start), strict unset, so true",
                     ],
                 ),
-            "Python's hidden column of height makes the table Polars plans `fill_null` on one column \
-             wider, so the place one before the first reads the first column, which Polars takes, where \
-             the walk counts the columns the table holds and refuses it by the rule \
-             column-place-is-in-the-table: Polars is meant to count them too (a Polars bug candidate, #292)",
+            "Python's hidden column of height makes the table Polars resolves `fill_null` on one \
+             column wider, so the index one before the first reads the first column, which Polars \
+             accepts, where the walk counts the columns the table holds and refuses it by the rule \
+             column-place-is-in-the-table: Polars is meant to count them too (a Polars bug \
+             candidate, #292)",
         )
         .saying("rule column-place-is-in-the-table"),
     );
@@ -3167,18 +3209,20 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("parameter", "LazyFrame.fill_null(value)")
                 .is("start", "nth(one past the start), strict false"),
-            "Python's hidden column of height makes the table Polars plans `fill_null` on one column \
-             wider, so the place one before the first reads the first column, which Polars takes, where \
-             the walk leaves the place out as the table lacks it and picks none: Polars is meant to \
-             count the columns the table holds (a Polars bug candidate, #292)",
+            "Python's hidden column of height makes the table Polars resolves `fill_null` on one \
+             column wider, so the index one before the first reads the first column, which Polars \
+             accepts, where the walk leaves the index out as the table lacks it and selects no \
+             column: Polars is meant to count the columns the table holds (a Polars bug candidate, \
+             #292)",
         )
         .saying_one_of(&NO_DTYPE),
     );
     known
 }
 
-/// The words the walk says where it cannot tell a call for a dtype or a name it does not give: a start of
-/// several columns has no dtype, nor has a call given one, and a call that takes its name from one has none.
+/// The words the walk says where it cannot tell a method for a dtype or a name it does not give: a
+/// function of several columns has no dtype, nor has a method given one, and a method that takes
+/// its name from one has none.
 const NO_DTYPE_OR_NAME: [&str; 4] = [
     "the dtype of an argument",
     "the dtype of the expression before",
@@ -3187,8 +3231,8 @@ const NO_DTYPE_OR_NAME: [&str; 4] = [
 ];
 
 /// The holders Polars takes the columns of all the inputs of, as the inputs of one call: the twelve
-/// functions that flatten their inputs, the conditions and the filters that join their predicates, and
-/// `list.concat` as the receiver and as the argument.
+/// functions that flatten their inputs, the conditions and the filters that combine their
+/// predicates, and `list.concat` as the receiver and as the argument.
 const TAKES_ALL_COLUMNS: [&str; 18] = [
     "polars.all_horizontal",
     "polars.any_horizontal",
@@ -3219,10 +3263,10 @@ const BESIDE_A_COLUMN: [&str; 5] = [
     "an unnest of a struct of no field, then a column",
 ];
 
-/// What the grid of what gives no expression leaves to `Known` lines: what cannot be built, what the walk
-/// does not model, each with the issue that tracks it, what the rows decide, and what is stricter or a
-/// limit by design. The cells where the walk gives an item no expression and Polars plans no column for
-/// it agree, and are no line's.
+/// What the grid of what gives no expression leaves to `Known` lines: what cannot be built, what
+/// the walk does not model, each with the issue that tracks it, what the rows decide, and what is
+/// stricter or a limit by design. The cells where the walk gives an item no expression and Polars
+/// resolves no column for it agree, and are no line's.
 fn known_what_gives_none() -> Vec<Known<Kind>> {
     let mut known = known();
     // The cells that cannot be built: the words are the leave-out of the axis.
@@ -3266,11 +3310,15 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
                         "none beside a start of several columns",
                     ],
                 ),
-            "Polars row-encodes the keys of a window's order where they are more than one, and takes the \
-             columns of all the keys as the inputs of that, so a key that picks no column is left out and \
-             the window stands; the walk gives a call given what gives no expression none (#419)",
+            "Polars row-encodes the keys of a window's order where they are more than one, and \
+             takes the columns of all the keys as the inputs of that, so a key that selects no \
+             column is left out and the window stands; the walk gives no expression to a method \
+             given what gives no expression (#419)",
         )
-        .saying_one_of(&["the names the expression gives are not known", "gives no expression"]),
+        .saying_one_of(&[
+            "the names the expression gives are not known",
+            "gives no expression",
+        ]),
     );
     known.push(
         Known::new(
@@ -3284,13 +3332,17 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
                         "an unnest of a struct of no field, then a column",
                     ],
                 ),
-            "Polars row-encodes the keys of a window's order where they are more than one, and takes the \
-             columns of all the keys as the inputs of that, so a key that gives no expression is left out \
-             and the window stands; the walk gives a call given what gives no expression none (#419)",
+            "Polars row-encodes the keys of a window's order where they are more than one, and \
+             takes the columns of all the keys as the inputs of that, so a key that gives no \
+             expression is left out and the window stands; the walk gives no expression to a \
+             method given what gives no expression (#419)",
         )
-        .saying_one_of(&["the names the expression gives are not known", "gives no expression"]),
+        .saying_one_of(&[
+            "the names the expression gives are not known",
+            "gives no expression",
+        ]),
     );
-    // The receiver of `list.concat`, and the arguments that give none.
+    // The receiver of `list.concat`, and the arguments that give no expression.
     known.push(
         Known::new(
             Kind::CannotTellPolarsAllows,
@@ -3304,11 +3356,15 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
                         "none then a column",
                     ],
                 ),
-            "`list.concat` takes the columns of its receiver and of its arguments as its inputs, so a \
-             receiver that picks no column is left out and the call is made of the rest; the walk gives \
-             what follows a start that picks no column none (#419)",
+            "`list.concat` takes the columns of its receiver and of its arguments as its inputs, \
+             so a receiver that selects no column is left out and the method is called on the \
+             rest; the walk gives what follows a function that selects no column no expression \
+             (#419)",
         )
-        .saying_one_of(&["the names the expression gives are not known", "gives no expression"]),
+        .saying_one_of(&[
+            "the names the expression gives are not known",
+            "gives no expression",
+        ]),
     );
     known.push(
         Known::new(
@@ -3323,11 +3379,14 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
                         "an unnest of a struct of no field, then a column",
                     ],
                 ),
-            "`list.concat` takes the columns of its receiver and of its arguments as its inputs, so a \
-             receiver that gives no expression is left out and the call is made of the rest; the walk \
-             gives a receiver that gives no expression none (#419)",
+            "`list.concat` takes the columns of its receiver and of its arguments as its inputs, \
+             so a receiver that gives no expression is left out and the method is called on the \
+             rest; the walk gives no expression to a receiver that gives no expression (#419)",
         )
-        .saying_one_of(&["the names the expression gives are not known", "gives no expression"]),
+        .saying_one_of(&[
+            "the names the expression gives are not known",
+            "gives no expression",
+        ]),
     );
     known.push(
         Known::new(
@@ -3342,9 +3401,9 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
                         "two that pick none",
                     ],
                 ),
-            "the walk leaves out the arguments of `list.concat` that pick no column, and with none left it \
-             has no argument to tell the dtype of the call from, where Polars plans the receiver as it is \
-             (#419)",
+            "the walk leaves out the arguments of `list.concat` that select no column, and with no \
+             argument left it has none to tell the dtype of the method from, where Polars resolves \
+             the receiver as it is (#419)",
         )
         .saying("the dtype"),
     );
@@ -3354,9 +3413,9 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("holder", "Expr.list.concat, the input its receiver")
                 .is("given", "a column then none"),
-            "the walk leaves out the arguments of `list.concat` that pick no column, and with none left it \
-             has no argument to tell the dtype of the call from, where Polars plans the receiver as it is \
-             (#419)",
+            "the walk leaves out the arguments of `list.concat` that select no column, and with no \
+             argument left it has none to tell the dtype of the method from, where Polars resolves \
+             the receiver as it is (#419)",
         )
         .saying("the dtype"),
     );
@@ -3366,23 +3425,24 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("holder", "Expr.list.concat, the input its argument")
                 .is("given", "an unnest of a struct of no field"),
-            "the walk leaves out the arguments of `list.concat` that give no expression, and with none left \
-             it has no argument to tell the dtype of the call from, where Polars plans the receiver as it \
-             is (#419)",
+            "the walk leaves out the arguments of `list.concat` that give no expression, and with \
+             no argument left it has none to tell the dtype of the method from, where Polars \
+             resolves the receiver as it is (#419)",
         )
         .saying("the dtype"),
     );
-    // A start of several columns beside what picks none.
+    // A function of several columns beside what selects no column.
     known.push(
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .one_of("holder", TAKES_ALL_COLUMNS)
                 .is("given", "none beside a start of several columns"),
-            "Polars takes the columns of all the inputs as the inputs of one call, so it leaves out the \
-             input that picks no column and makes the call of the several columns; the walk gives no dtype \
-             to a start that picks several columns nor to a call given one, and no name to a call that \
-             takes its name from one, so it cannot tell it (#419)",
+            "Polars takes the columns of all the inputs as the inputs of one call, so it leaves \
+             out the input that selects no column and calls the function on the several columns; \
+             the walk gives no dtype to a function that selects several columns nor to a method \
+             given one, and no name to a method that takes its name from one, so it cannot tell it \
+             (#419)",
         )
         .saying_one_of(&NO_DTYPE_OR_NAME),
     );
@@ -3393,10 +3453,10 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("holder", "Expr.filter")
                 .is("given", "none beside a constraint"),
-            "the walk takes no dtype of the number typed in as the value of a constraint of `Expr.filter`, \
-             so it cannot tell the dtype of an argument given one, and the tables hold no line for the \
-             value of a constraint, which they refuse by their structure where it is typed or is a column \
-             (#179)",
+            "the walk takes no dtype of the integer literal as the value of a constraint of \
+             `Expr.filter`, so it cannot tell the dtype of an argument given one, and the tables \
+             hold no line for the value of a constraint, which they refuse by their structure \
+             where it has an explicit dtype or is a column (#179)",
         )
         .saying("the dtype of an argument"),
     );
@@ -3420,12 +3480,13 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
                 .is("holder", "polars.concat_arr")
                 .one_of("given", BESIDE_A_COLUMN)
                 .is("stands", "the operand of an operator"),
-            "the dtype the walk gives after an operator is the example of the class the tables measured, an \
-             array two wide, where Polars plans the array as wide as it is, which here is one (#425)",
+            "the dtype the walk gives after an operator is the example of the class the tables \
+             measured, an array of width 2, where Polars resolves the array as wide as it is, \
+             which here is 1 (#425)",
         )
         .saying("the walk gives Array"),
     );
-    // A struct given a named input: the tables measure none.
+    // A struct given a named input: the tables measure no such call.
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
@@ -3441,18 +3502,19 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
         )
         .saying("`polars.struct` is not supported"),
     );
-    // `Expr.filter` beside the other values of its place.
+    // `Expr.filter` beside the other values of its context.
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .is("holder", "Expr.filter")
                 .one_of("given", BESIDE_A_COLUMN),
-            "the walk does not know how many values `filter` keeps, which the rows decide, so it refuses \
-             them beside the other values of the place by the rule values-meet-in-count; on this table \
-             Polars takes what the predicate keeps, which is one value, as many as stand beside them, or \
-             none: none beside the one value of a group, and none as the value of a condition that is null \
-             in every row, which the in-memory engine takes: decided by data",
+            "the walk does not know how many values `filter` keeps, which the rows decide, so it \
+             refuses them beside the other values of the context by the rule values-meet-in-count; \
+             on this table Polars accepts what the predicate keeps, which is one value, as many as \
+             stand beside them, or none: none beside the one value of a group, and none as the \
+             value of a condition that is null in every row, which the in-memory engine accepts: \
+             decided by data",
         )
         .saying("rule values-meet-in-count"),
     );
@@ -3462,10 +3524,11 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("holder", "Expr.filter")
                 .is("given", "two that pick none"),
-            "each predicate of the `filter` picks no column, and `all_horizontal`, which Python joins them \
-             with, is true of every row where it is given no column, so the filter keeps every value; the \
-             walk does not know how many values a `filter` keeps and refuses them beside the other values \
-             of the place by the rule values-meet-in-count (#419)",
+            "each predicate of the `filter` selects no column, and `all_horizontal`, which Python \
+             combines them with, is true of every row where it is given no column, so the filter \
+             keeps every value; the walk does not know how many values a `filter` keeps and \
+             refuses them beside the other values of the context by the rule values-meet-in-count \
+             (#419)",
         )
         .saying("rule values-meet-in-count"),
     );
@@ -3475,9 +3538,10 @@ fn known_what_gives_none() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("holder", "LazyGroupBy.having")
                 .is("table", "no rows"),
-            "a table of no rows has no group for Polars to evaluate a having's predicate for, so it takes \
-             a Boolean column that it refuses on a table of rows, which the walk refuses by the rule \
-             having-gives-one-value: stricter by design, where Polars skips a part",
+            "a table of zero rows has no group for Polars to evaluate a having's predicate for, so \
+             it accepts a Boolean column that it refuses on a table of rows, which the walk \
+             refuses by the rule having-gives-one-value: stricter by design, where Polars skips a \
+             part",
         )
         .saying("rule having-gives-one-value"),
     );

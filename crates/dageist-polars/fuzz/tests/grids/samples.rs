@@ -3,11 +3,11 @@
 //!
 //! Python takes `n`, `fraction`, `with_replacement`, `shuffle` and `seed`, and refuses a call that
 //! gives both `n` and `fraction` with a `ValueError` before it asks Polars, whatever the values, the
-//! receiver, the table and the engine; a call that gives neither takes one value. Polars reads `n`
-//! as a count it casts to an unsigned 32-bit whole number and `fraction` as a share, and draws the
-//! values at random, so the cells compare the dtypes and the refusals and not the values: a seeded
-//! and an unseeded sample are the same cell. `Expr.sample` reads `n` and `fraction` as one value; a
-//! list's sample may be given a column, a count for each list.
+//! receiver, the table and the engine; a call that gives neither takes one value. Polars casts `n`
+//! to `UInt32` and reads `fraction` as a fraction, and draws the values at random, so the cells
+//! compare the dtypes and the refusals and not the values: a seeded and an unseeded sample are the
+//! same cell. `Expr.sample` reads `n` and `fraction` as one value; a list's sample may be given a
+//! column, a count for each list.
 //!
 //! With replacement Polars draws all the values of a sample at once and refuses no size first, so no
 //! cell asks one that the guard of `dageist_polars_fuzz::sample` holds: samples that can draw more
@@ -22,47 +22,47 @@
 //!
 //! - the forms: both entries, every column of the world as what the call follows in four forms,
 //!   with neither `n` nor `fraction`, each given alone, both given, and an `n` that is a column, a
-//!   cut, an arithmetic of a column, the length of the table, the first value of a column, a sum
-//!   and the length of an imploded column, and a `fraction` that is a column and the first value
-//!   of one, each with `with_replacement` not set, false and true;
-//! - the numbers: each of `n` and `fraction` given a number a quick run keeps of every kind, typed
-//!   without a dtype and with each kind of dtype, with and without replacement;
-//! - the flags: `shuffle` not set, true, false and none, `with_replacement` not set and true, a
-//!   seed, and the size of the default and of two values;
-//! - the places: every place an expression stands, over a column, one value and the first row, with
-//!   seven calls that take the default, a count, the length of the table and fractions;
+//!   `head`, an arithmetic of a column, the length of the table, the first value of a column, a sum
+//!   and the length of an imploded column, and a `fraction` that is a column and the first value of
+//!   one, each with `with_replacement` not set, false and true;
+//! - the numbers: each of `n` and `fraction` given a number a quick run keeps of every group,
+//!   without an explicit dtype and with each group of dtype, with and without replacement;
+//! - the Boolean parameters: `shuffle` not set, true, false and null, `with_replacement` not set
+//!   and true, a seed, and the size of the default and of two values;
+//! - the contexts: every context, over a column, one value and the first row, with seven calls that
+//!   take the default, a count, the length of the table and fractions;
 //! - the counts: a sample, without replacement of 1 and 2 values and with it of the default and of
 //!   1 to 4 values, and one with replacement given the dtype `Boolean` as `n`, beside a column, a
 //!   `head` (the axis labels it "a cut") and another sample, in a `select`, in `with_columns` and
-//!   as the keys of a `group_by`, on the table's rows and on a table with none. These are the
-//!   contexts where the walk compares the counts of values that stand side by side, a count of
-//!   one value or of the table's rows being met by any other. With replacement a sample of equal
-//!   counts is allowed beside another, and one of unequal counts is refused, as the walk says; a
-//!   table with no rows gives a sample with replacement no value whatever `n` is.
+//!   as the keys of a `group_by`, on the table's rows and on a table of zero rows. These are the
+//!   contexts where the walk compares the counts of values that stand side by side, a count of one
+//!   value or of the table's rows being met by any other. With replacement a sample of equal counts
+//!   is allowed beside another, and one of unequal counts is refused, as the walk says; a table of
+//!   zero rows gives a sample with replacement no value whatever `n` is.
 //!
-//! Every grid asks each engine Polars runs the rows with, the one it picks, the in-memory one and
-//! the streaming one, on a table of three rows and, beside it, on a table of none, as the tables
-//! count a combination.
+//! Every grid asks each engine Polars executes a query with, the one it picks, the in-memory one
+//! and the streaming one, on a table of three rows and, beside it, on a table of zero rows, as the
+//! tables count a combination.
 //!
 //! What the grids leave out, and why:
 //!
 //! - the counts of the two branches of a condition and of the values of a replacement, where the
 //!   walk also compares counts (`Rule::ValuesMeetInCount`, in `walk/chain.rs`): the grid of the
-//!   places puts one sample at the value of a condition and at its predicate, against a column or
-//!   a null, and no grid of the samples puts two samples, or a sample and another counted value,
-//!   in the branches of a condition or among the values of a replacement. Other grids hold counted
-//!   values there: `group_keys.rs`, `ranges.rs` and `open.rs` put counted values in the branches
-//!   of a condition, and `replace.rs` crosses a column, one value and a count of two values as the
+//!   contexts puts one sample at the value of a condition and at its predicate, against a column or
+//!   a null, and no grid of the samples puts two samples, or a sample and another counted value, in
+//!   the branches of a condition or among the values of a replacement. Other grids hold counted
+//!   values there: `group_keys.rs`, `ranges.rs` and `open.rs` put counted values in the branches of
+//!   a condition, and `replace.rs` crosses a column, one value and a count of two values as the
 //!   `old`, `new` and `default` of a replacement.
 //!
 //! What the axes leave out, and why, each on its axis:
 //!
-//! - `with_replacement` given none, and `with_replacement` or `shuffle` given a string: Python
-//!   refuses it with a `TypeError`, where `shuffle` given none is accepted, is the default and is
-//!   crossed by the grid of the flags;
+//! - `with_replacement` given null, and `with_replacement` or `shuffle` given a string: Python
+//!   refuses it with a `TypeError`, where `shuffle` given null is accepted, is the default and is
+//!   crossed by the grid of the Boolean parameters;
 //! - the seed edges, which `seeds.rs` crosses over every method that takes one;
-//! - `n` written as none: a document holds no such argument;
-//! - the places beyond the grid of the places, and the numbers beyond the grid of the numbers.
+//! - `n` written as `None`: a document holds no such argument;
+//! - the contexts beyond the grid of the contexts, and the numbers beyond the grid of the numbers.
 
 use dageist_editor::document::WalkRefusal;
 use dageist_engine_contract::{RefusalSource, Rule};
@@ -84,7 +84,7 @@ const LIST_SAMPLE: &str = "Expr.list.sample";
 /// The rule that holds Python's refusal of a call that gives both `n` and `fraction`.
 const BOTH: &str = "sample-takes-n-or-a-fraction";
 
-/// A parameter that is a flag: not in the call, written as none, or set.
+/// A Boolean parameter: not in the call, written as null, or set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Flag {
     NotSet,
@@ -220,8 +220,8 @@ fn null() -> Value {
     Written::Null.expression(None)
 }
 
-/// The sizes of one value a call is given, as a size `n`: a column, a cut of it, an arithmetic of it,
-/// the length of the table, its first value and its sum.
+/// The sizes of one value a call is given, as a size `n`: a column, a `head` of it, an arithmetic
+/// of it, the length of the table, its first value and its sum.
 fn one_value_forms() -> Vec<(&'static str, Value)> {
     vec![
         ("n=a column", column("n")),
@@ -354,9 +354,9 @@ fn forms(name: &'static str) -> Choices<Given> {
     }
     axis.leave_out(
         "with_replacement given none, or either Boolean given a string",
-        "Python refuses it with a TypeError before Polars is asked, as it refuses a flag that is no \
-         Boolean for any method; shuffle given none is accepted and is its default, which the grid \
-         of the flags crosses",
+        "Python refuses it with a TypeError before Polars is asked, as it refuses a Boolean \
+         parameter given another dtype for any method; shuffle given null is accepted and is its \
+         default, which the grid of the Boolean parameters crosses",
     )
     .leave_out(
         "n written as none",
@@ -387,8 +387,8 @@ fn receivers() -> Choices<Start> {
             } else {
                 axis.leave_out(
                     name,
-                    "the editor types in no literal of a list, an array or a struct, nor of a \
-                     class whose dtype a document cannot write, or the tables have no class of",
+                    "the editor writes no literal of a list, an array or a struct, nor of a class \
+                     whose dtype a document cannot write, or the tables have no class of",
                 )
             };
         }
@@ -406,7 +406,7 @@ fn receivers() -> Choices<Start> {
 /// What a cell asks.
 #[derive(Debug, Clone)]
 enum Asks {
-    /// One call after a start, at a place.
+    /// One call after a base expression, in a context.
     One {
         method: Method,
         start: Start,
@@ -626,8 +626,8 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
 }
 
 const SELECT_ONLY_FORMS: &str = "every form of the call is crossed in a select only: the grid of the \
-     places crosses seven calls at every place over three forms of a column, and a place does not \
-     read what a sample is given differently, except that Polars may not evaluate a call there";
+     contexts crosses seven calls in every context over three forms of a column, and a context does \
+     not read what a sample is given differently, except that Polars may not evaluate a call there";
 
 fn forms_cells() -> Grid<Point> {
     Grid::<Point>::new("samples-forms")
@@ -646,8 +646,8 @@ fn forms_cells() -> Grid<Point> {
         .axis(engines(), |point, engine| point.engine = Some(*engine))
 }
 
-/// The numbers typed in as `n` and as `fraction`, with each dtype a literal is given, with and
-/// without replacement, as an axis named `size`.
+/// The numeric literals given as `n` and as `fraction`, with each dtype a literal is given, with
+/// and without replacement, as an axis named `size`.
 fn numbers() -> Choices<Given> {
     let values = literals::values_of_run(8);
     let words = literals::dtype_words_of_run();
@@ -697,7 +697,9 @@ fn default_and_two() -> Choices<Option<i64>> {
 
 fn flags_cells() -> Grid<Point> {
     Grid::<Point>::new("samples-flags")
-        .axis(methods(), |point, method| point.method = Some(method.clone()))
+        .axis(methods(), |point, method| {
+            point.method = Some(method.clone())
+        })
         .axis(default_and_two(), |point, size| {
             point.given = Some(Given {
                 n: size.map(small),
@@ -723,8 +725,8 @@ fn flags_cells() -> Grid<Point> {
             )
             .leave_out(
                 "false, none and a text",
-                "false is not set, which the grid of the forms crosses, and Python refuses none and a \
-                 text with a TypeError",
+                "false is not set, which the grid of the forms crosses, and Python refuses null \
+                 and a string with a TypeError",
             ),
             |point, flag| {
                 if let Some(given) = &mut point.given {
@@ -746,7 +748,7 @@ fn flags_cells() -> Grid<Point> {
         .axis(engines(), |point, engine| point.engine = Some(*engine))
 }
 
-/// The calls a place is crossed with, as an axis named `call`.
+/// The calls a context is crossed with, as an axis named `call`.
 fn place_calls() -> Choices<Given> {
     let call_of = |n: Option<Value>, fraction: Option<Value>, replacement: Flag| Given {
         n,
@@ -832,8 +834,8 @@ fn places_cells() -> Grid<Point> {
         .axis(engines(), |point, engine| point.engine = Some(*engine))
 }
 
-/// What stands beside a sample, as an axis named `beside`: a sample without replacement of 1 and
-/// of 2, and with replacement of the default and of 1 to 4 values, a cut of 1 to 4 values and a
+/// What stands beside a sample, as an axis named `beside`: a sample without replacement of 1 and of
+/// 2, and with replacement of the default and of 1 to 4 values, a `head` of 1 to 4 values and a
 /// column.
 fn besides() -> Choices<Beside> {
     let mut axis = Choices::new("beside");
@@ -952,28 +954,29 @@ const COUNT_WORDS: [&str; 3] = [
 /// line about one is scoped to these cells.
 type Without = fn(Pattern) -> Vec<Pattern>;
 
-/// What stands in every grid: what the editor cannot type in, a value that does not cast to the
-/// dtype it is typed as, a sample without replacement that Polars refuses for what it follows, and
-/// a share of a list outside 0 to 1 without replacement. `without` names the cells of the grid that
-/// give no replacement.
+/// What stands in every grid: what the editor cannot write, a value that does not cast to the dtype
+/// it is given, a sample without replacement that Polars refuses for what it follows, and a
+/// fraction of a list outside 0 to 1 without replacement. `without` names the cells of the grid
+/// that give no replacement.
 fn known_shared(without: Without) -> Vec<Known<Kind>> {
     let mut known: Vec<Known<Kind>> = known_unbuildable();
     known.extend([
         Known::new(
             Kind::BuildRefusesOnly,
             Pattern::new(),
-            "the value does not cast to the dtype it is given: a whole number past its edges, a \
-             text that is no number of it, a float that overflows it. The step engine refuses the \
-             step when it builds the literal, as Python's lit does, and the walk allows it, though \
-             it could foretell it by casting the value as the catalogue does (#225)",
+            "the value does not cast to the dtype it is given: an integer out of its range, a \
+             string that does not parse as a number of it, a float that overflows it. The step \
+             engine refuses the step when it builds the literal, as Python's lit does, and the \
+             walk allows it, though it could foretell it by casting the value as the catalogue \
+             does (#225)",
         )
         .saying_one_of(&["conversion from `", "casting from ", "cannot cast "])
         .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new(),
-            "the table of the schema refuses a conversion of a whole number to the dtype Null, \
-             which the null given as the count or the share is, where Polars folds it (#228)",
+            "the table of the schema refuses a cast of an integer to the dtype Null, which the \
+             null given as the count or the fraction is, where Polars folds it (#228)",
         )
         .saying("to `null` failed")
         .shared(),
@@ -983,9 +986,9 @@ fn known_shared(without: Without) -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             pattern,
             "without replacement Polars refuses a sample of more values than it follows, which the \
-             rows decide, a table of no rows having none to follow, and which the elements of a \
-             list decide for the sample of each list; the walk allows it where it does not know \
-             what the data hold",
+             rows decide, a table of zero rows having no value to follow, and which the elements \
+             of a list decide for the sample of each list; the walk allows it where it does not \
+             know what the data hold",
         )
         .saying(POPULATION)
         .shared()
@@ -998,8 +1001,8 @@ fn known_shared(without: Without) -> Vec<Known<Kind>> {
                     Kind::PolarsRefusesOnly,
                     pattern,
                     "Polars refuses a fraction of the values of a list outside 0 to 1 without \
-                     replacement, whatever the lists hold and on a table of no rows too, where the \
-                     walk reads no value of a fraction (#224)",
+                     replacement, whatever the lists hold and on a table of zero rows too, where \
+                     the walk reads no literal value of a fraction (#224)",
                 )
                 .saying("fraction must be between")
                 .shared()
@@ -1008,50 +1011,51 @@ fn known_shared(without: Without) -> Vec<Known<Kind>> {
     known
 }
 
-/// What the walk and Polars say apart where a call is given a number typed in as `n`.
+/// What the walk and Polars say apart where a call is given a numeric literal as `n`.
 fn known_of_the_typed_counts(axis: &'static str) -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().starts(axis, "n="),
-            "Polars casts the count to a whole number of 32 bits without a sign, strictly, when the \
-             rows run, and refuses a number below nothing, one it cannot cast, a text that is no \
-             whole number and a value of a date, a moment or a length of time; the walk reads no \
-             value of a count (#229)",
+            "Polars casts the count to UInt32, strictly, at execution, and refuses a negative \
+             number, one it cannot cast, a string that does not parse as an integer and a value of \
+             a Date, a Datetime or a Duration; the walk reads no value of a count (#229)",
         )
         .saying("failed in column 'literal'")
         .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts(axis, "n="),
-            "the tables measured the count as a text that is no number, and refuse the numeric text \
-             that Polars casts to a count where it takes one (#229)",
+            "the tables measured the count as a string that does not parse as a number, and refuse \
+             the numeric string that Polars casts to a count where it accepts one (#229)",
         )
         .saying("failed in column 'b'")
         .shared(),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().starts(axis, "n="),
-            "Polars casts a number with a fraction to the whole number of a count, cutting its \
-             fraction, and the walk does not know the dtype of a float given where a count of \
-             whole numbers goes (#229)",
+            "Polars casts a float to the integer of a count, truncating its fractional part, and \
+             the walk does not know the dtype of a float given where an integer count goes (#229)",
         )
         .saying("the dtype of an argument of")
         .shared(),
     ]
 }
 
-/// A number typed in that Polars panics on where it builds its own words for the value it refuses.
+/// A literal that Polars panics on where it builds its own message for the value it refuses.
 fn known_of_the_panics() -> Vec<Known<Kind>> {
-    vec![Known::new(
-        Kind::PolarsPanicked,
-        Pattern::new().contains_one_of("size", ["=2147483647 as Date", "=2147483647.0 as Date"]),
-        "Polars panics where a `Date` literal is past the dates it holds, when it formats the \
-         expression as it refuses the count or the fraction that is one, in the in-memory engine for \
-         `Expr.sample` and in both engines for `Expr.list.sample`, and refuses a `Date` within \
-         them as it refuses any other count (#292)",
-    )
-    .saying("out-of-range date")]
+    vec![
+        Known::new(
+            Kind::PolarsPanicked,
+            Pattern::new()
+                .contains_one_of("size", ["=2147483647 as Date", "=2147483647.0 as Date"]),
+            "Polars panics where a `Date` literal is out of the range of dates it holds, when it \
+         formats the expression as it refuses the count or the fraction that is one, in the \
+         in-memory engine for `Expr.sample` and in the in-memory and the streaming engine for \
+         `Expr.list.sample`, and refuses a `Date` within them as it refuses any other count (#292)",
+        )
+        .saying("out-of-range date"),
+    ]
 }
 
 /// What the walk and Polars say apart in the grids that cross numbers.
@@ -1067,13 +1071,13 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
     known
 }
 
-/// What the walk and Polars say apart in the grid of the flags.
+/// What the walk and Polars say apart in the grid of the Boolean parameters.
 fn known_of_the_flags() -> Vec<Known<Kind>> {
     known_shared(|pattern| vec![pattern.is("with_replacement", "not set")])
 }
 
 /// The cells of another grid where a sample without replacement asks Polars for more values than it
-/// follows, which the rows decide, and on a table of no rows the default of one value too; the
+/// follows, which the rows decide, and on a table of zero rows the default of one value too; the
 /// walk allows the call where it does not know what the data hold. `pattern` names the cells in the
 /// grid that holds the sample.
 pub(super) fn known_a_sample_the_rows_decide(pattern: Pattern) -> Known<Kind> {
@@ -1081,38 +1085,41 @@ pub(super) fn known_a_sample_the_rows_decide(pattern: Pattern) -> Known<Kind> {
         Kind::PolarsRefusesOnly,
         pattern,
         "without replacement Polars refuses a sample of more values than it follows, which the \
-         rows decide, a table of no rows having none to follow, where the walk allows it as it \
-         does not know what the data hold",
+         rows decide, a table of zero rows having no value to follow, where the walk allows it as \
+         it does not know what the data hold",
     )
     .saying(POPULATION)
     .shared()
 }
 
-/// One value that is a column and no scalar, which `sample` reads its count and its share as and
-/// Polars refuses where the rows run.
+/// One value that is a column and no scalar, which `sample` reads its count and its fraction as and
+/// Polars refuses at execution.
 pub(super) fn known_a_sample_given_a_column(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         pattern,
-        "Polars reads the count and the share of a sample, and the fill of a shift, as a scalar and \
-         refuses a column of one value where it plans the call, which the walk reads as one value \
+        "Polars reads the count and the fraction of a sample, and the fill of a shift, as a scalar \
+         and refuses a column of one value at schema resolution, which the walk reads as one value \
          (#252)",
     )
-    .saying_one_of(&["must be a scalar value in `sample`", "must be a scalar value in `shift_and_fill`"])
+    .saying_one_of(&[
+        "must be a scalar value in `sample`",
+        "must be a scalar value in `shift_and_fill`",
+    ])
     .shared()
 }
 
-/// A sample of what is one value, a value typed in, the first value of a column or the first row,
-/// of a count that is a number literal above 1 and no replacement, which Polars refuses whatever
-/// the rows are, where the walk knows the count of what the sample follows and allows it, as the
+/// A sample of what is one value, a literal, the first value of a column or the first row, of a
+/// count that is a numeric literal above 1 and no replacement, which Polars refuses whatever the
+/// rows are, where the walk knows the count of what the sample follows and allows it, as the
 /// pattern `pattern` names the cells. A count that the rows decide (the length of the table, the
-/// first value of a column, a sum) is no such cell: Polars takes it where the rows give no value.
+/// first value of a column, a sum) is no such cell: Polars accepts it where the rows give no value.
 fn known_of_a_count_the_arguments_fix(pattern: Pattern) -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         pattern,
         "without replacement Polars refuses a sample of more values than it follows, and where the \
-         walk knows the count of what the sample follows, one value typed in, the first value of a \
+         walk knows the count of what the sample follows, one literal value, the first value of a \
          column or its first row, it allows a count literal above it, which no rows change (#461)",
     )
     .saying(POPULATION)
@@ -1144,8 +1151,8 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
     known.extend([Known::new(
         Kind::CannotTellPolarsAllows,
         Pattern::new().contains_one_of("receiver", ["Binary ", "Categorical ", "Enum "]),
-        "the tables have no class for a binary, a categorical or an enum, so the walk does not \
-             know what a sample of one follows, where Polars takes the call (#237)",
+        "the tables have no class for Binary, Categorical or Enum, so the walk does not know what \
+         a sample of one follows, where Polars accepts the call (#237)",
     )
     .saying_one_of(&[
         "the dtype of the expression before `Expr.first` is not known",
@@ -1155,8 +1162,8 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
     known
 }
 
-/// The places of a key that orders a window or the `sort` step, which Polars refuses where the key
-/// is one value in the in-memory engine.
+/// The contexts of a key that orders a window or the `sort` step, which Polars refuses where the
+/// key is one value in the in-memory engine.
 const SORT_KEYS: [&str; 5] = [
     "sort",
     "sort > over.order_by",
@@ -1173,13 +1180,14 @@ fn known_of_the_walk_counts() -> Vec<Known<Kind>> {
         Pattern::new(),
         "a count that may be the rows, as the length of the table and a fraction of 1 are, or a \
          value beside a column, in a window and as a key, is refused by the walk as it refuses any \
-         count the data or the arguments decide, where Polars takes it: stricter by design (#232)",
+         count the data or the arguments decide, where Polars accepts it: stricter by design \
+         (#232)",
     )
     .saying_one_of(&COUNT_WORDS)
     .shared()]
 }
 
-/// What the walk and Polars say apart in the grid of the places.
+/// What the walk and Polars say apart in the grid of the contexts.
 fn known_of_the_places() -> Vec<Known<Kind>> {
     let mut known =
         known_shared(|pattern| vec![pattern.one_of("call", PLACE_CALLS_WITHOUT_REPLACEMENT)]);
@@ -1203,12 +1211,12 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
                 )
                 .one_of("form", ["one value", "the first row"])
                 .is("call", "sample(n=1, fraction=0.5)"),
-            "Python refuses a call that gives both `n` and `fraction` before it asks Polars, and the \
-             builder refuses it whatever the place; the walk refuses the key of the window before it \
-             reaches the call: the key of a window in what `group_by` evaluates in `agg` or `having` \
-             must be elementwise, which `first` and `head` are not, so the walk refuses the key \
-             of what the sample follows and the rule that holds Python's refusal is not the \
-             refusal it gives",
+            "Python refuses a call that gives both `n` and `fraction` before it asks Polars, and \
+             the builder refuses it in every context; the walk refuses the key of the window \
+             before it reaches the call: the key of a window in what `group_by` evaluates in `agg` \
+             or `having` must be elementwise, which `first` and `head` are not, so the walk \
+             refuses the key of what the sample follows and the rule that holds Python's refusal \
+             is not the refusal it gives",
         )
         .saying("cannot specify both"),
         Known::new(
@@ -1219,11 +1227,11 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
                     ["join_left > over.partition_by", "join_left > over.order_by"],
                 )
                 .is("call", "sample(n=1, fraction=0.5)"),
-            "Python refuses a call that gives both `n` and `fraction` before it asks Polars, and the \
-             builder refuses it whatever the place; the walk refuses the key of the window before it \
-             reaches the call, whatever the sample follows: the key of a join must be elementwise, \
-             which a window is not, so the walk refuses the key before the call and the rule \
-             that holds Python's refusal is not the refusal it gives",
+            "Python refuses a call that gives both `n` and `fraction` before it asks Polars, and \
+             the builder refuses it in every context; the walk refuses the key of the window \
+             before it reaches the call, whatever the sample follows: the key of a join must be \
+             elementwise, which a window is not, so the walk refuses the key before the call and \
+             the rule that holds Python's refusal is not the refusal it gives",
         )
         .saying("cannot specify both"),
         Known::new(
@@ -1242,20 +1250,21 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
                     ],
                 )
                 .one_of("engine", ["streaming", "the one Polars picks"]),
-            "the streaming engine of Polars, which the one it picks may be, evaluates the value of a \
-             condition for the rows where its predicate holds only where it has more than one \
+            "the streaming engine of Polars, which the one it picks may be, evaluates the value of \
+             a condition for the rows where its predicate holds only where it has more than one \
              thread, and for every row where it has one, so that a sample of two of each list is \
              refused for the list of one value, whose predicate is null, where Polars has one \
              thread and not where it has two, three or four: a run names these cells or none by \
-             the threads Polars has, and the walk allows the count the elements of the lists decide",
+             the threads Polars has, and the walk allows the count the elements of the lists \
+             decide",
         )
         .saying(POPULATION)
         .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("place", "pivot aggregate"),
-            "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
-             where the walk refuses it: stricter by design",
+            "Polars lets an aggregation that gives a value for each row of its group stand in a \
+             pivot where the walk refuses it: stricter by design",
         )
         .saying("rule pivot-aggregate-gives-one-value"),
         Known::new(
@@ -1264,8 +1273,8 @@ fn known_of_the_places() -> Vec<Known<Kind>> {
                 .is("form", "one value")
                 .one_of("place", SORT_KEYS),
             "a sample of one value is one value, which the streaming engine of Polars, and the one \
-             it picks, take as a key by repeating it, where the in-memory engine refuses it as a \
-             column of one value beside more rows; the walk says one value and allows it (#430)",
+             it picks, broadcast as a key, where the in-memory engine refuses it as a column of \
+             one value beside more rows; the walk says one value and allows it (#430)",
         )
         .saying_one_of(&[
             "sort expressions must have same length as DataFrame",
@@ -1302,9 +1311,9 @@ const FIRST_WITH_REPLACEMENT: [(&str, usize); 5] = [
     ("of 4, with replacement", 4),
 ];
 
-/// What stands beside a sample in the grid of the counts, with how many values it gives on the three
-/// rows of the world, and whether it is a column, which has the table's rows, or a cut of one value,
-/// a count the walk reads as one value: a sample of the default is one value.
+/// What stands beside a sample in the grid of the counts, with how many values it gives on the
+/// three rows of the world, and whether it is a column, which has the table's rows, or a `head` of
+/// one value, a count the walk reads as one value: a sample of the default is one value.
 const BESIDE: [(&str, usize, Beside2); 12] = [
     ("a sample of 1", 1, Beside2::Sample),
     ("a sample of 2", 2, Beside2::Sample),
@@ -1324,7 +1333,7 @@ const BESIDE: [(&str, usize, Beside2); 12] = [
     ("a column", 3, Beside2::Column),
 ];
 
-/// The kind of what stands beside a sample in [`BESIDE`].
+/// The form of what stands beside a sample in [`BESIDE`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside2 {
     Sample,
@@ -1332,11 +1341,11 @@ enum Beside2 {
     Column,
 }
 
-/// The labels of what stands beside `first` for which `meets` holds of its count and kind.
+/// The labels of what stands beside `first` for which `meets` holds of its count and form.
 fn besides_where(meets: impl Fn(usize, Beside2) -> bool) -> Vec<&'static str> {
     BESIDE
         .iter()
-        // A sample without replacement beside has no values on the table of no rows, where the
+        // A sample without replacement beside has no values on the table of zero rows, where the
         // cell is refused by Polars as the rows decide: the lines of the rows hold it.
         .filter(|(label, count, kind)| {
             (*kind != Beside2::Sample || label.ends_with("with replacement"))
@@ -1346,22 +1355,22 @@ fn besides_where(meets: impl Fn(usize, Beside2) -> bool) -> Vec<&'static str> {
         .collect()
 }
 
-/// The lines of the walk refusing a count that Polars takes, for one context of the counts. A
-/// sample with replacement stands first. Polars takes a value of one value beside values of another
-/// count, in the streaming engine and the one it picks, which broadcast it, and a count of as many
-/// values as the table has rows beside a column. The walk reads the count of a sample as neither
-/// one value nor the rows, and refuses it beside another count or a column.
+/// The lines of the walk refusing a count that Polars accepts, for one context of the counts. A
+/// sample with replacement stands first. Polars accepts one value beside values of another count,
+/// in the streaming engine and the one it picks, which broadcast it, and a count of as many values
+/// as the table has rows beside a column. The walk reads the count of a sample as neither one value
+/// nor the rows, and refuses it beside another count or a column.
 fn known_of_the_counts_it_refuses(context: &'static str, reason: &'static str) -> Vec<Known<Kind>> {
     FIRST_WITH_REPLACEMENT
         .iter()
         .filter_map(|(label, first)| {
             let besides = besides_where(|count, kind| match (context, kind) {
-                // A column added is as long as the rows, whatever stands beside it, so each
-                // count Polars takes there is one or the rows.
+                // A column added is as long as the rows, whatever stands beside it, so each count
+                // Polars accepts there is one or the rows.
                 ("with_columns", _) => matches!(*first, 1 | 3) && matches!(count, 1 | 3),
                 (_, Beside2::Column) => matches!(*first, 1 | 3),
-                // A cut of more than one value is a count the walk allows beside a sample of
-                // one value, and refuses where the cut is one value and the sample is not.
+                // A `head` of more than one value is a count the walk allows beside a sample of one
+                // value, and refuses where the `head` is one value and the sample is not.
                 (_, Beside2::Cut) => count == 1 && *first != 1,
                 (_, Beside2::Sample) => *first != count && (*first == 1 || count == 1),
             });
@@ -1383,10 +1392,10 @@ fn known_of_the_counts_it_refuses(context: &'static str, reason: &'static str) -
 /// The sample of 2 given the dtype `Boolean` that stands first in the grid of the counts.
 const FIRST_AS_BOOLEAN: &str = "of 2 as Boolean, with replacement";
 
-/// The lines of a count that is a literal given the dtype `Boolean`, which Polars casts to 1 and the
-/// walk reads no number of: the walk refuses a count it does not know beside a column and as a
-/// column a step adds, where Polars takes one value as it takes the sample of one, and allows it
-/// beside any sample, where the in-memory engine of Polars refuses one value beside more.
+/// The lines of a count that is a literal given the dtype `Boolean`, which Polars casts to 1 and
+/// the walk reads no number of: the walk refuses a count it does not know beside a column and as a
+/// column a step adds, where Polars accepts one value as it accepts the sample of one, and allows
+/// it beside any sample, where the in-memory engine of Polars refuses one value beside more.
 fn known_of_a_count_typed_as_a_boolean() -> Vec<Known<Kind>> {
     // The samples of two or more values that stand beside it, with and without replacement.
     let samples_of_more = || {
@@ -1455,12 +1464,12 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
     ));
     known.extend(known_of_the_counts_it_refuses(
         "with_columns",
-        "a column `with_columns` adds has as many values as the table has rows, which Polars takes \
-         of a sample or a `head` of one value, which the streaming engine and the one it picks \
-         broadcast, and of a sample or a `head` of as many values as the rows in every engine: the \
-         walk reads the count of a sample as one that the data or the arguments decide, which is \
-         neither one value nor the table's rows, and refuses it as a column a step adds: stricter \
-         by design (#232)",
+        "a column `with_columns` adds has as many values as the table has rows, which Polars \
+         accepts of a sample or a `head` of one value, which the streaming engine and the one it \
+         picks broadcast, and of a sample or a `head` of as many values as the rows in every \
+         engine: the walk reads the count of a sample as one that the data or the arguments \
+         decide, which is neither one value nor the table's rows, and refuses it as a column a \
+         step adds: stricter by design (#232)",
     ));
     known.extend(known_of_the_counts_it_refuses(
         "group keys",
@@ -1476,10 +1485,11 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().starts("beside", "a cut of"),
-            "a cut keeps as many values as it is given or the table's three rows, whichever is \
-             fewer, which differs from the count of a sample beside it where the cut is given more \
-             values than the rows, or a sample is given fewer values than the cut keeps, which the \
-             walk, reading a cut as at most as many values as it is given, may meet: the rows decide",
+            "a `head` keeps as many values as it is given or the table's three rows, whichever is \
+             fewer, which differs from the count of a sample beside it where the `head` is given \
+             more values than the rows, or a sample is given fewer values than the `head` keeps, \
+             which the walk, reading a `head` as at most as many values as it is given, may meet: \
+             the rows decide",
         )
         .saying_one_of(&[
             "lengths don't match",
@@ -1487,13 +1497,14 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new()
-                .is("in", "group keys")
-                .one_of("sample", ["of 2", "of 2, with replacement", "of 4, with replacement"]),
+            Pattern::new().is("in", "group keys").one_of(
+                "sample",
+                ["of 2", "of 2, with replacement", "of 4, with replacement"],
+            ),
             "the values a sample of two or of four makes are fewer or more than the rows of the \
-             table, which the in-memory engine of Polars refuses as a key of a group of the table's \
-             rows, and the streaming engine takes; the walk allows the count the data decide there \
-             (#430)",
+             table, which the in-memory engine of Polars refuses as a key of a group of the \
+             table's rows, and the streaming engine accepts; the walk allows the count the data \
+             decide there (#430)",
         )
         .saying("can't broadcast Series"),
     ]);
@@ -1506,22 +1517,22 @@ fn every_form_of_a_sample_is_what_python_and_polars_say() {
 }
 
 #[test]
-fn a_number_typed_as_a_size_is_what_python_and_polars_say() {
+fn a_numeric_literal_as_a_size_is_what_python_and_polars_say() {
     grid_of(numbers_cells()).assert_agree(&known_of_the_numbers(), 2_598);
 }
 
 #[test]
-fn the_flags_and_the_seed_of_a_sample_are_what_python_and_polars_say() {
+fn the_boolean_parameters_and_the_seed_of_a_sample_are_what_python_and_polars_say() {
     grid_of(flags_cells()).assert_agree(&known_of_the_flags(), 288);
 }
 
 #[test]
-fn a_sample_is_what_polars_says_in_every_place() {
+fn a_sample_is_what_polars_says_in_every_context() {
     grid_of(places_cells()).assert_agree(&known_of_the_places(), 5_412);
 }
 
 #[test]
-fn the_count_of_a_sample_is_what_polars_says_beside_a_column_a_cut_and_another_sample() {
+fn the_count_of_a_sample_is_what_polars_says_beside_a_column_a_head_and_another_sample() {
     grid_of(counts_cells()).assert_agree(&known_of_the_counts(), 864);
 }
 

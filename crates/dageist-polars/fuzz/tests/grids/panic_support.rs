@@ -1,6 +1,6 @@
 //! What the grids of the calls Polars panics on share: a call written twice, as a step document
-//! says it and as Polars is asked of it by hand, the place it stands in, what the engine does of
-//! the document and what Polars does of the plan written by hand, and how the two are sorted.
+//! says it and as Polars is asked of it by hand, the context it stands in, what the engine does of
+//! the document and what Polars does of the query written by hand, and how the two are sorted.
 //!
 //! Polars is asked by hand because the engine's own plan holds the checks that refuse what Polars
 //! panics on, which would hide what Polars does: the asker of the harness builds through the same
@@ -45,7 +45,8 @@ pub(super) fn grid_in_a_process_of_its_own<P: Default + 'static>(name: &'static 
 pub(super) struct Made {
     pub(super) json: Value,
     pub(super) native: Box<dyn Fn(&str) -> Expr + Send + Sync>,
-    /// Whether what it gives is text, for the test that makes it a predicate where one is needed.
+    /// Whether what it gives is a string, for the test that makes it a predicate where one is
+    /// needed.
     pub(super) text: bool,
 }
 
@@ -116,18 +117,18 @@ pub(super) fn tables(labels: &[&str], extras: &[Series], rows: usize) -> (DataFr
     (table, other)
 }
 
-/// What the cell is made of, at a place.
+/// What the cell is made of, in a context.
 pub(super) struct Cell {
     pub(super) document: Document,
     pub(super) table: DataFrame,
     pub(super) other: DataFrame,
-    /// The plan written for Polars by hand, where the cell has one, and otherwise Polars is asked of
-    /// the document by the harness's asker, which builds through the catalogue's functions and holds
-    /// none of the engine's refusals of what Polars panics on at the place a call is built.
+    /// The query written for Polars by hand, where the cell has one, and otherwise Polars is asked
+    /// of the document by the harness's asker, which builds through the catalogue's functions and
+    /// holds none of the engine's refusals of what Polars panics on in the context a call is built.
     pub(super) native: Option<LazyFrame>,
-    /// Whether the rows both give are compared in their values, which the engine's own plan of the
-    /// document makes: not where Polars is given a plan written by hand that the document's does not
-    /// match, as a list read by the engine as a literal series is.
+    /// Whether the rows both give are compared in their values, which the engine's own query of the
+    /// document makes: not where Polars is given a query written by hand that the document's does
+    /// not match, as a list the engine takes as a literal series is.
     pub(super) compares_values: bool,
     /// The step that makes the keys of a group by a column, with how many keys there are, where the
     /// cell holds Polars' keys to what Polars gives of the same keys as a column of a table: a
@@ -205,7 +206,7 @@ pub(super) fn asked_at(
     })
 }
 
-/// The column of the table `prefix` names, the one the place hosts the call on.
+/// The column of the table `prefix` names, the one the context hosts the call on.
 fn hosted(outer: Outer, prefix: &str) -> Expr {
     col(format!(
         "{prefix}{}",
@@ -216,7 +217,8 @@ fn hosted(outer: Outer, prefix: &str) -> Expr {
     ))
 }
 
-/// The plan of the call at the place, written for Polars by hand as [`places::at`] writes the step.
+/// The query of the call in the context, written for Polars by hand as [`places::at`] writes the
+/// step.
 fn native_at(
     context: Context,
     made: &Made,
@@ -278,7 +280,7 @@ fn native_at(
     })
 }
 
-/// The list a cell's document reads as the input `items`: three whole numbers.
+/// The list a cell's document reads as the input `items`: three integers.
 pub(super) fn items() -> Series {
     Series::new("items".into(), [1_i64, 2, 3])
 }
@@ -344,7 +346,7 @@ fn panic_words(payload: &(dyn std::any::Any + Send)) -> String {
         .to_owned()
 }
 
-/// What the engine says of the document of the cell: it walks it and runs the rows.
+/// What the engine says of the document of the cell: it walks it and executes it.
 pub(super) fn ran(cell: &Cell) -> Came {
     let inputs = inputs_of(&cell.other);
     let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -390,7 +392,7 @@ fn came(report: &Report) -> Came {
     }
 }
 
-/// What Polars says of the plan written by hand.
+/// What Polars says of the query written by hand.
 pub(super) enum Said {
     Rows(DataFrame),
     Refuses(String),
@@ -403,8 +405,8 @@ pub(super) enum Said {
     Wrong(String),
 }
 
-/// What Polars says of the plan: its rows, its refusal, or that it panicked, on this thread or on one
-/// of its own where it caught the panic itself and made it a refusal.
+/// What Polars says of the query: its rows, its refusal, or that it panicked, on this thread or on
+/// one of its own where it caught the panic itself and made it a refusal.
 pub(super) fn polars_says(plan: &LazyFrame) -> Said {
     match panics::watch(|| plan.clone().collect()) {
         Ok(Ok(rows)) => Said::Rows(rows),
@@ -420,9 +422,9 @@ pub(super) fn polars_says(plan: &LazyFrame) -> Said {
     }
 }
 
-/// What Polars says of the cell: of the plan written by hand where the cell has one, and otherwise of
-/// the document as the harness's asker builds it, which holds no check of what Polars panics on of
-/// the keys of a group by.
+/// What Polars says of the cell: of the query written by hand where the cell has one, and otherwise
+/// of the document as the harness's asker builds it, which holds no check of what Polars panics on
+/// of the keys of a group by.
 pub(super) fn polars_of(cell: &Cell) -> Said {
     match polars_asked(cell) {
         Said::Rows(rows) => match &cell.reference {
@@ -437,7 +439,7 @@ pub(super) fn polars_of(cell: &Cell) -> Said {
 }
 
 /// Why the keys of the group by that Polars gave are not the values of the same keys made a column,
-/// or none where they are, or where Polars cannot make the column.
+/// or `None` where they are, or where Polars cannot make the column.
 fn keys_differ(cell: &Cell, reference: &Reference, grouped: &DataFrame) -> Option<String> {
     let other = cell.other.clone();
     let tables = |name: &str| (name == OTHER).then(|| other.clone().lazy());
@@ -478,7 +480,7 @@ fn keys_differ(cell: &Cell, reference: &Reference, grouped: &DataFrame) -> Optio
         distinct(grouped, reference.keys)?,
         distinct(&made, reference.keys)?,
     );
-    // Two frames of no key are the same keys, whatever dtype each column of one is given.
+    // Two frames of zero keys are the same keys, whatever dtype each column of one is given.
     if kept.height() == 0 && written.height() == 0 {
         return None;
     }
@@ -515,12 +517,12 @@ fn polars_asked(cell: &Cell) -> Said {
 }
 
 /// What Polars says of the cell in whichever engine it picks: where it does not panic when it
-/// chooses, which is what [`polars_of`] asks, the document is asked of the engine that runs a plan
-/// in memory and of the one that streams it. Polars picks one by what the plan holds and falls
-/// back from the one to the other, so a call that panics in either is a call the engine may hand
-/// it. Asking each engine counts a panic in an engine that Polars might not pick for the plan, where
-/// Auto would not reach it: that only makes the rule that refuses the call stricter, never unsafe.
-/// Only a plan asked of the harness's asker is run in them: one written by hand is asked once.
+/// chooses, which is what [`polars_of`] asks, the document is asked of the in-memory and of the
+/// streaming engine. Polars picks one by what the query holds and falls back from the one to the
+/// other, so a call that panics in either is a call the engine may hand it. Asking each engine
+/// counts a panic in an engine that Polars might not pick for the query, where `Engine::Auto` would
+/// not reach it: that only makes the rule that refuses the call stricter, never unsafe. Only a
+/// query asked of the harness's asker is executed in both: one written by hand is asked once.
 pub(super) fn polars_of_every_engine(cell: &Cell) -> Said {
     let chosen = polars_of(cell);
     if cell.native.is_some() || matches!(chosen, Said::Panics(_) | Said::Ends(_)) {
@@ -547,9 +549,9 @@ pub(super) fn polars_of_every_engine(cell: &Cell) -> Said {
     chosen
 }
 
-/// Whether the rows the engine's own plan of the step gives are those Polars gives of the plan
-/// written by hand, row for row where the place gives the rows an order and as sets of rows where a
-/// group or a join makes it.
+/// Whether the rows the engine's own query of the step gives are those Polars gives of the query
+/// written by hand, row for row where the context gives the rows an order and as sets of rows where
+/// a group or a join makes it.
 pub(super) fn values_agree(
     cell: &Cell,
     polars: &DataFrame,
@@ -600,7 +602,7 @@ pub(super) fn values_agree(
     }
 }
 
-/// The kinds of a cell's outcome.
+/// The outcomes a cell is sorted into.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Kind {
     /// The engine and Polars give the same rows.
@@ -690,7 +692,7 @@ impl Outcome for Verdict {
     }
 }
 
-/// Sorts what the engine did and what Polars did of the cell. A cell whose plan Polars is not
+/// Sorts what the engine did and what Polars did of the cell. A cell whose query Polars is not
 /// asked of, for what it makes is not counted first, is `from_the_count` where the engine refused
 /// it in a typed way.
 pub(super) fn sort(cell: &Cell, context: Context, engine: &Came, polars: Option<&Said>) -> Verdict {

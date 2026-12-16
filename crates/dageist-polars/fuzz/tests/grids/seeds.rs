@@ -1,11 +1,10 @@
 //! The seed of every method of the catalogue that takes one, held to Python and Polars over a grid,
 //! both ways.
 //!
-//! Python passes the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by`, `sample`, `list.sample`
-//! and `shuffle` to
-//! Polars as an unsigned whole number of 64 bits, and refuses a seed below nothing, a seed past the
-//! largest unsigned whole number, a number with a fraction and a text with an error of its own
-//! before Polars is asked, whatever the receiver, the method of a rank, the table and the engine.
+//! Python passes the seed of `hash`, `rank`, `rolling_rank`, `rolling_rank_by`, `sample`,
+//! `list.sample` and `shuffle` to Polars as a `UInt64`, and refuses a negative seed, a seed out of
+//! the range of `UInt64`, a float and a string with an error of its own before Polars is asked,
+//! whatever the receiver, the method of a rank, the table and the engine.
 //! The methods are the catalogue's entries that have a parameter named `seed`, so a method that
 //! takes a seed and is catalogued later is crossed by the grid as it is built.
 //!
@@ -13,28 +12,29 @@
 //!
 //! - the method, as each call it makes: its entry, and for a rank the method of the rank beside
 //!   it, `random`, which draws by the seed, and the one left to its default, which does not;
-//! - the seed: not set; the whole numbers a quick run keeps one of each kind of, which are each
-//!   sign and the smallest class of whole numbers that holds them; the edges of the numbers a
-//!   document holds, each side of nothing and of the largest whole number of 64 bits with a sign;
-//!   and, as what the editor does not build, a number with a fraction and a text;
-//! - the receiver each method takes as its own: a column of text, of a whole number and of a float;
-//! - each engine Polars runs the rows with: the one it picks, the in-memory one and the streaming
-//!   one, on a table of three rows and, beside it, on a table of none, as the tables count a
-//!   combination.
+//! - the seed: not set; the integers a quick run keeps one of each group of, which are each sign
+//!   and the smallest integer class that holds them; the edges of the integers a document holds,
+//!   each side of zero and of the largest `Int64`; and, as what the editor does not build, a float
+//!   and a string;
+//! - the receiver each method takes as its own: a column of strings, of integers and of floats;
+//! - each engine Polars executes a query with: the one it picks, the in-memory one and the
+//!   streaming one, on a table of three rows and, beside it, on a table of zero rows, as the tables
+//!   count a combination.
 //!
 //! A cell is agreed on where the walk and Polars both allow it with the dtype Polars gives, the
-//! full name of it where both allow the call in a select, or both refuse it, and the dtype of the
-//! schema is compared even where the rows then fail.
+//! full name of it where both allow the call in a select, or both refuse it, and the dtype of
+//! schema resolution is compared even where the execution then fails.
 //!
 //! What the axes leave out, and why:
 //!
-//! - a seed above the largest whole number of 64 bits with a sign, which a document cannot write;
-//! - a seed written as a flag or a null: a document holds a flag for a parameter that takes a
-//!   flag, and a seed left to its default is the cell `not set`;
-//! - a seed typed in with a dtype: a seed is a whole number of the document, which takes none;
-//! - the places, the forms of the receiver and the other receivers: a place does not read a seed
-//!   differently, except that Polars may not evaluate a call at a place, and the grids of every
-//!   place and of every class cross each method with its seed left to its default.
+//! - a seed above the largest `Int64`, which a document cannot write;
+//! - a seed written as a Boolean or a null: a document holds a Boolean for a parameter that takes a
+//!   Boolean, and a seed left to its default is the cell `not set`;
+//! - a seed literal with an explicit dtype: a seed is an integer of the document, which takes no
+//!   dtype;
+//! - the contexts, the forms of the receiver and the other receivers: a context does not read a
+//!   seed differently, except that Polars may not evaluate a call in a context, and the grids of
+//!   every context and of every class cross each method with its seed left to its default.
 
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{Context, Outer};
@@ -51,11 +51,10 @@ use super::rolling::{Form, Stand, given, known_unbuildable};
 use super::samples::known_a_sample_the_rows_decide;
 use super::value_methods::{dtype_polars_gives, own_receiver, whole_numbers};
 
-/// The seeds a bound lies between: each side of nothing, and the edges of the whole numbers of 64
-/// bits with a sign.
+/// The seeds a bound lies between: each side of zero, and the edges of `Int64`.
 const SEED_EDGES: [i64; 6] = [i64::MIN, -1, 0, 1, i64::MAX - 1, i64::MAX];
 
-/// A seed a cell gives: none, or a value a document writes.
+/// A seed a cell gives: not set, or a value a document writes.
 #[derive(Debug, Clone, PartialEq)]
 enum Seed {
     /// The parameter is left to its default.
@@ -64,9 +63,9 @@ enum Seed {
     Given(Written),
 }
 
-/// The seeds the methods are given: not set, the whole numbers a quick run keeps one of each kind
-/// of, the edges of a seed, and the numbers with a fraction and the texts at the run's scale,
-/// which a document holds no seed as.
+/// The seeds the methods are given: not set, the integers a quick run keeps one of each group of,
+/// the edges of a seed, and the floats and the strings at the run's scale, which a document holds
+/// no seed as.
 fn seeds() -> Choices<Seed> {
     let mut axis = Choices::new("seed").with("not set", Seed::NotSet);
     let mut kept: Vec<Written> = Vec::new();
@@ -80,9 +79,9 @@ fn seeds() -> Choices<Seed> {
             axis = axis.with(written.label(), Seed::Given(written));
         }
     }
-    // A document writes a seed as a whole number, so what the editor does not build is one of a
-    // kind it reads alike: a quick run keeps a number with a fraction and a whole float of each
-    // sign, and a text that is a number and one that is none.
+    // A document writes a seed as an integer, so what the editor does not build is one of a group
+    // it reads alike: a quick run keeps a float with a fractional part and an integral float of
+    // each sign, and a string that parses as a number and one that does not.
     let floats = literals::edge_floats().one_of_each(
         Scale::of_run(),
         "sign of a number with a fraction and whether it is whole",
@@ -107,22 +106,21 @@ fn seeds() -> Choices<Seed> {
     }
     axis.leave_out(
         "9223372036854775808 to 18446744073709551615",
-        "Python and Polars take a seed up to the largest unsigned whole number of 64 bits, and a \
-         document holds a whole number of 64 bits with a sign, so a seed above its largest cannot \
-         be written",
+        "Python and Polars take a seed up to the largest UInt64, and a document holds an Int64, so \
+         a seed above its largest cannot be written",
     )
     .leave_out(
         "a flag and a null",
-        "a document holds a flag for a parameter that takes a flag, and a seed left to its \
+        "a document holds a Boolean for a parameter that takes a Boolean, and a seed left to its \
          default is the cell `not set`",
     )
     .leave_out(
         "a whole number given a dtype",
-        "a seed is a whole number of the document, which takes no dtype",
+        "a seed is an integer of the document, which takes no dtype",
     )
 }
 
-/// The labels of the seeds that are a float of any value or a text.
+/// The labels of the seeds that are a float of any value or a string.
 fn seeds_that_are_no_whole_number() -> Vec<String> {
     seeds()
         .iter()
@@ -212,7 +210,7 @@ fn methods(name: &'static str) -> Choices<Method> {
     axis
 }
 
-/// The engines the rows are run in: the one Polars picks for the plan, and each of the two.
+/// The engines a query is executed in: the one Polars picks for the query, and each of the two.
 fn engines() -> Choices<Engine> {
     Choices::of(
         "engine",
@@ -245,7 +243,7 @@ impl Spec {
     }
 }
 
-/// The key of a method of `_by`: a column of whole numbers, which a window of rows counts.
+/// The key of a method of `_by`: a column of integers, which a window of rows counts.
 fn key() -> &'static Column {
     World::get().column("Int64")
 }
@@ -331,10 +329,10 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
 }
 
 /// Why the grid stands in a select only.
-const SELECT_ONLY_SEEDS: &str = "a seed is crossed in a select only: a place does not read a seed \
-     differently, except that Polars may not evaluate a call at a place, and the refusals of a seed \
-     are Python's, whatever the place; the grids of every place cross each method with its seed \
-     left to its default";
+const SELECT_ONLY_SEEDS: &str = "a seed is crossed in a select only: a context does not read a \
+     seed differently, except that Polars may not evaluate a call in a context, and the refusals \
+     of a seed are Python's, in every context; the grids of every context cross each method with \
+     its seed left to its default";
 
 /// The grid of the seed of every method that takes one, beside each method of a rank, a receiver
 /// each takes and each engine.
@@ -360,9 +358,8 @@ fn known() -> Vec<Known<Kind>> {
         [Known::new(
             Kind::Unbuildable,
             Pattern::new().one_of("seed", seeds_that_are_no_whole_number()),
-            "the seed is a whole number in the document, so a float or a text is no \
-                 seed it can write; Python refuses a float and a text as a seed \
-                 with a TypeError",
+            "the seed is an integer in the document, so a float or a string is no seed it can \
+             write; Python refuses a float and a string as a seed with a TypeError",
         )
         .saying("`seed` takes an integer")]
         .map(Known::shared),

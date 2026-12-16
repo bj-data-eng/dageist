@@ -1,12 +1,13 @@
 //! A shift of a column filled with a value of another dtype than the column's, with the fill a
-//! number typed without a dtype, which Polars keeps open, and every other fill beside it.
+//! numeric literal without an explicit dtype, whose dtype Polars leaves unresolved, and every other
+//! fill beside it.
 //!
-//! Polars plans the shift of a date, a moment, a length of time or a time of day filled with an
-//! open number as the dtype of the column and builds the fill as another, and panics where the
-//! rows run, so that the engine that asks it ends its process. The same shift of every other
-//! column, and of a temporal column given a fill that Polars casts, gives a column. The grid
-//! crosses every column of a class with every fill in a select and in the aggregates of a group
-//! by, and holds the walk to what Polars does with each.
+//! Polars resolves the shift of a `Date`, a `Datetime`, a `Duration` or a `Time` filled with an
+//! unresolved literal as the dtype of the column at schema resolution and builds the fill as
+//! another, and panics at execution, so that the engine that asks it ends its process. The same
+//! shift of every other column, and of a temporal column given a fill that Polars casts, gives a
+//! column. The grid crosses every column of a class with every fill in a select and in the
+//! aggregates of a group by, and holds the walk to what Polars does with each.
 
 use dageist_catalog::allowed::Representative;
 use dageist_fuzz::grid::{Choices, Grid, Known, Pattern};
@@ -46,8 +47,8 @@ fn places() -> Choices<Place> {
     )
 }
 
-/// The columns the shift is asked of: every date, moment, length of time and time of day of the
-/// world, and a whole number, a number with a fraction and a text for the shifts that answer.
+/// The columns the shift is asked of: every `Date`, `Datetime`, `Duration` and `Time` of the world,
+/// and an integer, a float and a string for the shifts that answer.
 pub(super) fn columns() -> Choices<Column> {
     World::get().classes("column").keep_unless(|label, column| {
         let moment = matches!(
@@ -55,8 +56,8 @@ pub(super) fn columns() -> Choices<Column> {
             DataType::Date | DataType::Datetime(..) | DataType::Duration(..) | DataType::Time
         );
         (!moment && !matches!(label, "Int64" | "Float64" | "String")).then(|| {
-            "its shift is not the shift of a moment, and the three beside the moments hold the \
-             shifts that answer"
+            "its shift is not the shift of a temporal column, and the three beside the temporal \
+             columns hold the shifts that answer"
                 .to_owned()
         })
     })
@@ -68,8 +69,8 @@ pub(super) fn typed(class: Representative) -> Value {
         .expression()
 }
 
-/// What fills the places the shift leaves: numbers Polars keeps open, alone and through the calls of
-/// the grid of the open numbers, and values of a dtype of their own.
+/// What fills the rows the shift leaves: literals whose dtype Polars leaves unresolved, alone and
+/// through the methods of the grid of the unresolved literals, and values of a dtype of their own.
 pub(super) fn fills() -> Choices<Value> {
     let mut axis = Choices::new("fill");
     for (label, number) in [
@@ -86,19 +87,19 @@ pub(super) fn fills() -> Choices<Value> {
             {
                 axis = axis.leave_out(
                     label,
-                    "Polars plans the product of a number with a fraction typed without a dtype as \
-                     Int64 and runs it as Float64, and panics where a kernel reads the planned \
-                     dtype: every group by or window that holds it, whatever it fills. The shift \
-                     of a select answers it. It is a panic of its own, not a cell of the shift's \
-                     fill, and the walk does not refuse it yet",
+                    "Polars resolves the product of a float literal without an explicit dtype as \
+                     Int64 at schema resolution and executes it as Float64, and panics where a \
+                     kernel reads the resolved dtype: every group by or window that holds it, \
+                     whatever it fills. The shift of a select answers it. It is a panic of its \
+                     own, not a cell of the shift's fill, and the walk does not refuse it yet",
                 );
                 continue;
             }
             if calls.ends_with(" a column") {
                 axis = axis.leave_out(
                     label,
-                    "its operand is a column of the table of the grid of the open numbers, which \
-                     this grid's table does not hold",
+                    "its operand is a column of the table of the grid of the unresolved literals, \
+                     which this grid's table does not hold",
                 );
                 continue;
             }
@@ -115,13 +116,13 @@ pub(super) fn fills() -> Choices<Value> {
     }
     axis.leave_out(
         "a null typed without a dtype, or of the dtype Null",
-        "the table of the schema refuses the conversion of a whole number to the dtype Null for a \
-         shift's fill, where Polars folds the null: a line of the grids of the literals names it",
+        "the table of the schema refuses the cast of an integer to the dtype Null for a shift's \
+         fill, where Polars folds the null: a line of the grids of the literals names it",
     )
 }
 
-/// How many places the shift moves: the default of one, and counts that keep some of the three rows
-/// of the table and fill the rest, none of them or all of them.
+/// How many rows the shift moves by: the default of one, and counts that keep some of the three
+/// rows of the table and fill the rest, none of them or all of them.
 pub(super) fn counts() -> Choices<Option<i64>> {
     Choices::of(
         "count",
@@ -171,11 +172,11 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("count", ["0", "3", "-3", "100"]),
-            "Polars panics where a shift keeps some of the rows of a moment and fills the others \
-             with a number typed without a dtype, and gives a column where the count keeps none of \
-             the three rows, or all of them, which the rows decide and the walk does not read: it \
-             refuses every such shift, stricter by design where the count keeps none, or all, of \
-             the rows",
+            "Polars panics where a shift keeps some of the rows of a Datetime and fills the others \
+             with a literal without an explicit dtype, and gives a column where the count keeps \
+             none of the three rows, or all of them, which the rows decide and the walk does not \
+             read: it refuses every such shift, stricter by design where the count keeps none, or \
+             all, of the rows",
         )
         .saying("moment-is-not-shifted-in-an-open-number"),
         Known::new(
@@ -183,11 +184,12 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("place", "an aggregate of a group")
                 .one_of("count", ["the default of one", "1", "-1", "2"]),
-            "Polars answers a shift of a moment filled with a number typed without a dtype in the \
-             aggregates of a group by, where it evaluates the shift of the values of a group and \
-             fills as it casts, and panics in other places: the walk requires a typed fill for the \
-             shift of a moment wherever it stands, by design, since following every place and \
-             every call that reads the values was not tractable",
+            "Polars answers a shift of a Datetime filled with a literal without an explicit dtype \
+             in the aggregates of a group by, where it evaluates the shift of the values of a \
+             group and fills as it casts, and panics in other contexts: the walk requires a fill \
+             with an explicit dtype for the shift of a temporal column in every context, by \
+             design, since following every context and every method that reads the values was not \
+             tractable",
         )
         .saying("moment-is-not-shifted-in-an-open-number"),
     ];
@@ -198,7 +200,7 @@ fn known() -> Vec<Known<Kind>> {
 }
 
 #[test]
-fn a_shift_filled_with_an_open_number_is_what_polars_says_for_every_column() {
+fn a_shift_filled_with_an_unresolved_literal_is_what_polars_says_for_every_column() {
     let question = Question::any_refusal().at(Depth::Rows);
     Grid::<Point>::new("shift-fill")
         .axis(places(), |point, place| point.place = Some(*place))

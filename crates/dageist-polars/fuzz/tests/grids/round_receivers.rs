@@ -1,11 +1,13 @@
-//! A round by a length that is none in the unit of a moment, in the element of a pivot's
-//! aggregate, which is the one place the walk meets a value that no column of the step holds.
+//! A round by a duration that is zero in the time unit of a `Datetime`, in the element of a pivot's
+//! aggregate, which is the one context where the walk meets a value that no column of the step
+//! holds.
 //!
-//! Polars divides by the length in the unit of the moment and panics where it is none, so the
-//! question of a duration is asked of the unit that the value before the call has. Where the walk
-//! could not tell the unit and asked of nanoseconds, a round by a length of nanoseconds on a
-//! moment counted in microseconds would reach Polars; the grid holds that it does not: the walk
-//! refuses exactly the cells Polars refuses, every unit of the moment against every length.
+//! Polars divides by the duration in the time unit of the `Datetime` and panics where it is zero,
+//! so the question of a duration is asked of the time unit that the value before the call has.
+//! Where the walk could not tell the time unit and asked of nanoseconds, a round by a duration of
+//! nanoseconds on a `Datetime` in microseconds would reach Polars; the grid holds that it does not:
+//! the walk refuses exactly the cells Polars refuses, every time unit of the `Datetime` against
+//! every duration.
 
 use dageist_fuzz::grid::{Choices, Grid, Verdicts};
 use dageist_polars_fuzz::doc::{call, chain, text};

@@ -1,11 +1,12 @@
-//! A round by a length that is not typed in, of a moment with no zone or in UTC.
+//! A round by a duration that is not a literal, of a naive `Datetime` or one in UTC.
 //!
-//! Polars divides by the length in the unit of the moment where it rounds one of those, and
-//! panics where it is none, in every build. A length that is a column, or a text made of another,
-//! is read when the rows run, so that no length the document can tell is nothing: the walk refuses
-//! a round of such a moment by such a length, and holds one by a length typed in to Polars as the
-//! question of a duration does. The moments are every unit of a `Datetime`, with and without a
-//! zone, and a `Date`; the lengths are typed in, read from a column and made of a text.
+//! Polars divides by the duration in the time unit of the `Datetime` where it rounds one of those,
+//! and panics where it is zero, in every build. A duration that is a column, or a string made of
+//! another, is read at execution, so that no duration the document can tell is zero: the walk
+//! refuses a round of such a `Datetime` by such a duration, and holds one by a literal duration to
+//! Polars as the question of a duration does. The values are every time unit of a `Datetime`, naive
+//! and time-zone-aware, and a `Date`; the durations are literals, read from a column and made of a
+//! string.
 
 use dageist_fuzz::grid::{Choices, Known, Pattern, Verdicts};
 use dageist_polars_fuzz::doc::{call, column, column_then, many, text};
@@ -119,10 +120,10 @@ fn known() -> Vec<Known<Kind>> {
                     "a text of 1D lowercased",
                 ],
             ),
-            "the length of a round that is no text typed in is read when the rows run, and Polars \
-         divides by it in the unit of a moment with no zone or in UTC, so the walk refuses every \
-         round of one by such a length, those that Polars runs too: stricter by design, as the \
-         walk is where Polars panics",
+            "the duration of a round that is not a string literal is read at execution, and Polars \
+             divides by it in the time unit of a naive Datetime or one in UTC, so the walk refuses \
+             every round of one by such a duration, those that Polars executes too: stricter by \
+             design, as the walk is where Polars panics",
         )
         .saying("`every` is not a literal"),
         Known::new(
@@ -130,17 +131,16 @@ fn known() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("receiver", "Date")
                 .is("every", "a column of 0d"),
-            "a length of nothing read from a column is refused by Polars with an error where it \
-             rounds a date, when it runs the rows, and the walk reads no length that is not typed in",
+            "a zero duration read from a column is refused by Polars with an error where it rounds \
+             a date, at execution, and the walk reads no duration that is not a literal",
         )
         .saying("duration cannot be zero"),
     ]
 }
 
 #[test]
-fn a_round_by_a_length_that_is_not_typed_in_is_held_to_polars_on_every_moment() {
-    const TEST: &str =
-        "round_every::a_round_by_a_length_that_is_not_typed_in_is_held_to_polars_on_every_moment";
+fn a_round_by_a_duration_that_is_not_a_literal_is_held_to_polars_on_every_datetime() {
+    const TEST: &str = "round_every::a_round_by_a_duration_that_is_not_a_literal_is_held_to_polars_on_every_datetime";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = verdicts();

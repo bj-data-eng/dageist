@@ -1,23 +1,24 @@
-//! A list of values typed in, `polars.lit` of a list, held to Polars over grids, both ways.
+//! A list literal, `polars.lit` of a list, held to Polars over grids, both ways.
 //!
-//! Python types a list as one value of the dtype `List(T)`: `lit([1, 2, 3])` is `List(Int64)`,
+//! Python infers a list as one value of the dtype `List(T)`: `lit([1, 2, 3])` is `List(Int64)`,
 //! `lit([])` and `lit([None])` are `List(Null)`, and `lit(values, dtype=List(T))` builds the list
 //! of that dtype, strictly, as the constructor of a series does. The grids cross:
 //!
-//! - every sequence of kinds of element, of none to four, which Python types by the first element
-//!   that is not null and by what follows it, with every dtype a list is given, a list of each
-//!   scalar dtype, each scalar dtype itself and a list of lists;
+//! - every sequence of the classes of a list's elements, of zero to four elements, which Python
+//!   infers the dtype from by the first element that is not null and by what follows it, with
+//!   every dtype a list is given, a list of each scalar dtype, each scalar dtype itself and a list
+//!   of lists;
 //! - every value at the edges of every class, as the one element of a list, with the same dtypes,
-//!   and the texts a moment, a date or a time of day is read from;
-//! - lists of every kind in every place an expression stands, alone in a select and beside a column,
-//!   in `with_columns`, as the key of a window, a group by or a join, in an aggregate, a filter, a
+//!   and the strings a `Datetime`, a date or a `Time` is parsed from;
+//! - lists of every group in every context, alone in a select and beside a column, in
+//!   `with_columns`, as the key of a window, a group by or a join, in an aggregation, a filter, a
 //!   condition, over a window and as a pivot's aggregate;
-//! - every expression parameter of the catalogue given a list in place of its value, beside a column
-//!   of every class, in a select and in a window;
+//! - every expression parameter of the catalogue given a list in place of its value, beside a
+//!   column of every class, in a select and in a window;
 //! - `shift` filled with a list.
 //!
-//! A list stands for one value whatever the table has, so a select of one on a table of no rows
-//! gives a row, as a literal does; every cell is asked of the rows and of a table with none.
+//! A list stands for one value whatever the table has, so a select of one on a table of zero rows
+//! gives a row, as a literal does; every cell is asked of the rows and of a table of zero rows.
 //!
 //! What the axes leave out, they say: a list of lists, which a document does not hold, and a dtype
 //! of an array, which a document cannot write.
@@ -34,7 +35,7 @@ use serde_json::{Value, json};
 
 use super::rolling::{Stand, known_unbuildable};
 
-/// What a list is asked beside: nothing, or a column of whole numbers.
+/// What a list is asked beside: no column, or an integer column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Beside {
     /// The list alone, which is one value whatever the table has.
@@ -96,8 +97,8 @@ fn typed_grid(name: &'static str, lists: Choices<Listed>) -> Grid<Typed> {
         .axis(beside(), |point, beside| point.beside = Some(*beside))
 }
 
-/// What the grids of the places and the parameters name beside the value of a list: where a list
-/// typed in is one value of its dtype that Polars reads as the many values a parameter takes.
+/// What the grids of the contexts and the parameters name beside the value of a list: where a list
+/// literal is one value of its dtype that Polars reads as the many values a parameter takes.
 fn known_parameters() -> Vec<Known<Kind>> {
     let mut known = known_values();
     known.push(
@@ -105,7 +106,7 @@ fn known_parameters() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new(),
             "a date that is no business day, given `roll` as `raise` by its default, which Polars \
-             finds when it reads the rows: the data decide",
+             finds at execution: the data decide",
         )
         .saying("is not a business date")
         .shared(),
@@ -114,10 +115,10 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("parameter", "Expr.list.set_difference(other)"),
-            "Polars plans the dtype of a set of two lists as the receiver's and gives the elements \
-             of the supertype of both by the rows, so the dtype of its schema is not that of its \
-             rows, which the tables record as a refusal and the walk keeps (a Polars bug \
-             candidate, #292)",
+            "Polars resolves the dtype of a set of two lists as the receiver's at schema \
+             resolution and gives the elements of the supertype of both by the rows, so the dtype \
+             of its schema is not that of its rows, which the tables record as a refusal and the \
+             walk keeps (a Polars bug candidate, #292)",
         )
         .saying("the schema says")
         .shared(),
@@ -126,9 +127,8 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("parameter", "Expr.list.set_difference(other)"),
-            "Polars casts a list typed in to the dtype of the list it meets, as one value, where \
-             the tables, measured with columns, record the conversion of a column it refuses \
-             (#258)",
+            "Polars casts a list literal to the dtype of the list it meets, as one value, where \
+             the tables, measured with columns, record the cast of a column it refuses (#258)",
         )
         .saying("not supported")
         .shared(),
@@ -137,7 +137,7 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().contains_one_of("column", ["List(", "Array("]),
-            "the tables do not measure the method on a list or an array of that element dtype, \
+            "the tables do not measure the method on a list or an array of that inner dtype, \
              which Polars may panic on, so the rule element-dtype-is-measured leaves it out: \
              stricter by design",
         )
@@ -164,7 +164,7 @@ fn known_parameters() -> Vec<Known<Kind>> {
                     "Expr.replace_strict(new)",
                 ],
             ),
-            "Polars reads a list typed in, given where it takes the values to look for or to put, \
+            "Polars reads a list literal, given where it takes the values to look for or to put, \
              as those values: the quantiles that `approx_quantile` asks, the values `replace` \
              replaces, and the values `replace_strict` gives. The walk reads it through the tables \
              of a column of lists, which they refuse (#258)",
@@ -179,14 +179,14 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().is("parameter", "Expr.is_in(other)"),
-            "Polars takes a list typed in as the collection to look up a list in, as it takes one \
-             given to a list whose elements it nests as deeply, and deprecates it; the form is \
+            "Polars accepts a list literal as the collection to look up a list in, as it accepts \
+             one given to a list whose elements it nests as deeply, and deprecates it; the form is \
              omitted, so the walk refuses it by design",
         )
         .saying("rule is-in-takes-a-list"),
     );
-    // A flag or a null divided by a list of flags: the two pairs whose schema is not that of their
-    // rows. The other two give the dtype they plan, or panic, and the tables say so.
+    // A Boolean or a null divided by a list of Booleans: the two pairs whose schema is not that of
+    // their rows. The other two give the dtype they resolve, or panic, and the tables say so.
     let flags = ["[true]", "[true, true]", "[true, null]", "[null, true]"];
     known.push(
         Known::new(
@@ -195,9 +195,10 @@ fn known_parameters() -> Vec<Known<Kind>> {
                 .is("column", "Boolean")
                 .is("parameter", "Expr.floordiv(other)")
                 .one_of("list", flags),
-            "Polars plans the floor quotient of a flag by a list of flags as a list of flags and \
-             gives a list of 32-bit unsigned whole numbers by the rows, so the dtype of its schema \
-             is not that of its rows, which the walk refuses (a Polars bug candidate, #292)",
+            "Polars resolves the floor quotient of a Boolean by a list of Booleans as a list of \
+             Booleans at schema resolution and gives a list of UInt32 by the rows, so the dtype of \
+             its schema is not that of its rows, which the walk refuses (a Polars bug candidate, \
+             #292)",
         )
         .saying("the schema says List(Boolean) and the rows give"),
     );
@@ -208,10 +209,11 @@ fn known_parameters() -> Vec<Known<Kind>> {
                 .is("column", "Null")
                 .is("parameter", "Expr.truediv(other)")
                 .one_of("list", flags),
-            "Polars plans the quotient of a null by a list of flags as a list of flags and gives a \
-             list of numbers with a fraction by the rows, so the dtype of its schema is not that of \
-             its rows, which the walk refuses (a Polars bug candidate, #292); the floor quotient of \
-             a null by a list of flags panics in both engines, which the tables record as a refusal",
+            "Polars resolves the quotient of a null by a list of Booleans as a list of Booleans at \
+             schema resolution and gives a list of floats by the rows, so the dtype of its schema \
+             is not that of its rows, which the walk refuses (a Polars bug candidate, #292); the \
+             floor quotient of a null by a list of Booleans panics in the in-memory and the \
+             streaming engine, which the tables record as a refusal",
         )
         .saying("the schema says List(Boolean) and the rows give"),
     );
@@ -227,7 +229,7 @@ fn known_parameters() -> Vec<Known<Kind>> {
                 ],
             ),
             "lists added or divided are done element by element, and Polars refuses lists of \
-             another length where it reads the rows, which the data decide",
+             another length at execution, which the data decide",
         )
         .saying("list lengths differed"),
     );
@@ -238,10 +240,10 @@ fn known_parameters() -> Vec<Known<Kind>> {
                 "parameter",
                 ["Expr.extend_constant(value)", "Expr.index_of(element)"],
             ),
-            "a list typed in is met by arrays of another width in `extend_constant(value)` and \
+            "a list literal is met by arrays of another width in `extend_constant(value)` and \
              `index_of(element)`, where Polars casts it to their width and refuses it when it has \
              another count of elements; the walk does not carry the count of elements of a list \
-             typed in, so it does not tell a list of the width from one of another (#259)",
+             literal, so it does not tell a list of the width from one of another (#259)",
         )
         .saying("not all elements have the specified width"),
     );
@@ -249,7 +251,7 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("parameter", "Expr.replace_strict(new)"),
-            "Polars reads a list typed in as the values `replace_strict` gives, as many as the \
+            "Polars reads a list literal as the values `replace_strict` gives, as many as the \
              values it replaces, or one, and refuses another count or a dtype it cannot meet the \
              column with, which the walk does not read (#259)",
         )
@@ -262,9 +264,9 @@ fn known_parameters() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("parameter", "Expr.replace(old)"),
-            "Polars reads a list typed in as the values `replace` replaces and casts them to the \
-             dtype of a list column, which it refuses for a whole number; the walk does not read \
-             them so (#259)",
+            "Polars reads a list literal as the values `replace` replaces and casts them to the \
+             dtype of a list column, which it refuses for an integer; the walk does not read them \
+             so (#259)",
         )
         .saying("casting from"),
     );
@@ -275,8 +277,8 @@ fn known_parameters() -> Vec<Known<Kind>> {
                 "parameter",
                 ["Expr.eq(other)", "Expr.search_sorted(element)"],
             ),
-            "Polars casts a list of text typed in to the dtype of a list of booleans, dates or \
-             moments it is met by, which it refuses, and the walk does not tell the dtypes of \
+            "Polars casts a list literal of strings to the dtype of a list of Booleans, dates or \
+             Datetimes it is met by, which it refuses, and the walk does not tell the dtypes of \
              their elements apart there (#259)",
         )
         .saying_one_of(&[
@@ -304,7 +306,7 @@ fn known_fills() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new().one_of("column", nesting),
             "the tables measured the fill of a list, an array or a null with a number, which \
-             Polars refuses to cast to a list, and a list typed in is the one value of its dtype \
+             Polars refuses to cast to a list, and a list literal is the one value of its dtype \
              that Polars fills it with, as a list of the receiver's elements (#258)",
         )
         .saying("casting from"),
@@ -315,7 +317,7 @@ fn known_fills() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("column", scalars)
                 .is("place", "window"),
-            "a column of one value in a row, filled with a list typed in, keeps its dtype in the \
+            "a column of one value in a row, filled with a list literal, keeps its dtype in the \
              in-memory engine and drops the fill, and the streaming engine panics, which the walk \
              refuses in both (a Polars bug candidate, #292)",
         )
@@ -324,7 +326,7 @@ fn known_fills() -> Vec<Known<Kind>> {
     known
 }
 
-/// What the grids of the elements name: a value or a text the dtype the list is given cannot hold
+/// What the grids of the elements name: a value or a string the dtype the list is given cannot hold
 /// is refused by the step engine as it builds the list, as Python's constructor refuses it, which
 /// the walk does not foretell (#259).
 fn known_values() -> Vec<Known<Kind>> {
@@ -333,10 +335,10 @@ fn known_values() -> Vec<Known<Kind>> {
         Known::new(
             Kind::BuildRefusesOnly,
             Pattern::new().starts("dtype", "List("),
-            "a value of a kind the dtype given to the list reads, that it cannot hold: a whole \
-             number past what the dtype counts, or a text that is no date, moment or time of day: \
-             the step engine refuses the step as it builds the list, as Python's constructor of a \
-             series does, and the walk does not read the values (#259)",
+            "a value of a group the dtype given to the list reads, that it cannot hold: an integer \
+             out of the range of the dtype, or a string that does not parse as a date, a Datetime \
+             or a Time: the step engine refuses the step as it builds the list, as Python's \
+             constructor of a series does, and the walk does not read the values (#259)",
         )
         .saying_one_of(&[
             "could not find an appropriate format to parse",
@@ -365,16 +367,16 @@ fn a_list_of_one_value_at_the_edges_is_what_polars_says_with_every_dtype() {
 }
 
 #[test]
-fn a_list_of_texts_a_moment_is_read_from_is_what_polars_says_with_every_dtype() {
+fn a_list_of_strings_a_temporal_value_is_parsed_from_is_what_polars_says_with_every_dtype() {
     let question = question();
     typed_grid("typed-list-moments", lists::moment_texts())
         .judge(|point| question.judge(typed_case(point)))
         .assert_agree(&known_values(), 200);
 }
 
-/// The lists the grids of the places and of the parameters cross: one of each kind of the
+/// The lists the grids of the contexts and of the parameters cross: one of each group of the
 /// sequences up to two elements, whose first and next elements decide what Python makes of them,
-/// and a list of a date, which is typed as a list of its dtype.
+/// and a list of a date, whose dtype is inferred as a list of its dtype.
 fn lists_of_each_kind() -> Choices<(Listed, Option<&'static str>)> {
     let mut axis = Choices::new("list");
     for (label, list) in lists::sequences(2).iter() {
@@ -440,7 +442,7 @@ fn case_at(stand: Stand, held: Value, working: polars::prelude::DataFrame) -> Re
 }
 
 #[test]
-fn a_list_stands_at_every_place_as_polars_says() {
+fn a_list_stands_in_every_context_as_polars_says() {
     let question = question();
     Grid::<Placed>::new("typed-list-places")
         .axis(Stand::axis("place"), |point, stand| {
@@ -564,7 +566,7 @@ fn a_shift_filled_with_a_list_is_what_polars_says_for_every_column() {
         })
         .axis(
             Stand::select_only(
-                "the fill is crossed in a select and in a window: a place does not read it \
+                "the fill is crossed in a select and in a window: a context does not read it \
                  differently",
             )
             .and(Choices::of("place", [("window", Stand::Window)])),

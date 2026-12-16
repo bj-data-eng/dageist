@@ -1,17 +1,17 @@
-//! The count of a `repeat` and of the other entries the catalogue counts as one, typed in and read from
-//! the rows, of every dtype the rows hold it in, in every place an expression stands, over a table of no
-//! rows and of three.
+//! The count of a `repeat` and of the other entries the catalogue counts as one, a literal and read
+//! from the rows, of every dtype the rows hold it in, in every context, over a table of zero rows
+//! and of three.
 //!
 //! The entries are `polars.repeat` and each entry whose count is what its arguments fix and that is
-//! given a count `n`, which the catalogue says: `ones` and `zeros` make their value of a dtype, under the
-//! name of what they are, which Polars refuses in a join's key as it does an alias.
+//! given a count `n`, which the catalogue says: `ones` and `zeros` make their value of a dtype,
+//! under the name of what they are, which Polars refuses in a join's key as it does an alias.
 //!
 //! Polars' streaming engine reads the count of a repeat as the first value of a column and unwraps
-//! the conversion to a size, so that it panics on a count that is null or below nothing where the
-//! rows decide it, and the in-memory engine refuses it with an error. The engine refuses such a
-//! count in the words of the in-memory engine before the streaming one is asked, and leaves to
-//! Polars every count it takes: a count of a float that Polars reads as a size is still read by it.
-//! The counts are a few at most, so that no cell makes more than a few values.
+//! the cast to a size, so that it panics on a count that is null or negative where the rows decide
+//! it, and the in-memory engine refuses it with an error. The engine refuses such a count in the
+//! words of the in-memory engine before the streaming one is asked, and leaves to Polars every
+//! count it accepts: a count of a float that Polars casts to a size is still cast by it. The counts
+//! are a few at most, so that no cell makes more than a few values.
 
 use dageist_catalog::allowed::Context;
 use dageist_catalog::{Applies, Counting};
@@ -29,9 +29,9 @@ use super::support;
 /// How the count is given.
 #[derive(Debug, Clone, Copy)]
 enum Count {
-    /// A whole number typed in.
+    /// An integer literal.
     Typed(i64),
-    /// A sum of two whole numbers typed in, which is no literal the builder reads.
+    /// A sum of two integer literals, which is no literal the builder reads.
     Sum(i64),
     /// The first value of a column of the table of this name.
     Rows(&'static str),
@@ -112,8 +112,8 @@ fn counts_held() -> Vec<Series> {
     ]
 }
 
-/// The call of `entry`: a value repeated as many times as the count says. `repeat` is given its value;
-/// `ones` and `zeros` make their own, a float, under the name of what they are.
+/// The call of `entry`: a value repeated as many times as the count says. `repeat` is given its
+/// value; `ones` and `zeros` make their own, a float, under the name of what they are.
 fn made(entry: &'static str, count: Count) -> Made {
     let n = match count {
         Count::Typed(number) => whole(number),
@@ -174,10 +174,10 @@ fn known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new(),
             "the tables record Polars refusing a count of values that is neither one value nor the \
-             table's rows where it ends an expression of the place, with the words of lengths that do \
-             not match, and the walk refuses it whatever the count is: stricter by design, for Polars \
-             takes the count that is as many as the rows, and skips a part it has no row to evaluate \
-             (a table of no rows, a window it orders by the values)",
+             table's rows where it ends an expression of the context, with the words of lengths \
+             that do not match, and the walk refuses it whatever the count is: stricter by design, \
+             for Polars accepts the count that is as many as the rows, and skips a part it has no \
+             row to evaluate (a table of zero rows, a window it orders by the values)",
         )
         .saying(
             "An expression whose length the data or the arguments decide, neither 1 nor the height \
@@ -194,17 +194,19 @@ fn known() -> Vec<Known<Kind>> {
                     "rows: 3 as text",
                 ],
             ),
-            "the tables record the in-memory engine refusing a count that is no integer, with the words \
-             of the dtype it expects, and the walk refuses every count of a float or a text from the \
-             rows: stricter than the streaming engine, which reads a float or a text that is a size",
+            "the tables record the in-memory engine refusing a count that is not an integer, with \
+             the words of the dtype it expects, and the walk refuses every count of a float or a \
+             string from the rows: stricter than the streaming engine, which casts a float or a \
+             string that is a size",
         )
         .saying("expected expression of dtype 'integer'"),
         Known::new(
             Kind::Stricter,
             Pattern::new(),
-            "a count of values that the rows decide is as many as the rows or one value at the places \
-             of a condition, and the walk refuses it there by the rule values-meet-in-count, whatever \
-             the count is, where Polars takes the one that matches: stricter by design",
+            "a count of values that the rows decide is as many as the rows or one value in the \
+             contexts of a condition, and the walk refuses it there by the rule \
+             values-meet-in-count, whatever the count is, where Polars accepts the one that \
+             matches: stricter by design",
         )
         .saying("values-meet-in-count"),
         Known::new(
@@ -215,43 +217,45 @@ fn known() -> Vec<Known<Kind>> {
                     ["a sum typed 3", "a sum typed 0", "a sum typed -1"],
                 )
                 .is("table", "no rows"),
-            "a table of no rows has no group to evaluate the order of a window for, which Polars skips, \
-             and the walk refuses the key of a window in an aggregate or a having that holds a repeat by \
-             a count it cannot read as a literal, by the rule key-is-elementwise: stricter by design, \
-             where Polars skips a part",
+            "a table of zero rows has no group to evaluate the order of a window for, which Polars \
+             skips, and the walk refuses the key of a window in an aggregate or a having that \
+             holds a repeat by a count it cannot read as a literal, by the rule \
+             key-is-elementwise: stricter by design, where Polars skips a part",
         )
         .saying("key-is-elementwise"),
         Known::new(
             Kind::Stricter,
             Pattern::new().is("table", "no rows"),
-            "a table of no rows has no group to evaluate the key of a window for, so that Polars takes \
-             the window, and the walk refuses a key that is not elementwise: stricter by design, where \
-             Polars skips a part",
+            "a table of zero rows has no group to evaluate the key of a window for, so that Polars \
+             accepts the window, and the walk refuses a key that is not elementwise: stricter by \
+             design, where Polars skips a part",
         )
         .saying("window expression with non-elementwise"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().is("count", "typed -1").is("table", "no rows"),
-            "a table of no rows has no group or row to evaluate the repeat for, so that Polars takes a \
-             count below nothing it refuses where it makes the values, and the walk refuses it by the \
-             rule range-is-valid: stricter by design, where Polars skips a part",
+            Pattern::new()
+                .is("count", "typed -1")
+                .is("table", "no rows"),
+            "a table of zero rows has no group or row to evaluate the repeat for, so that Polars \
+             accepts a negative count it refuses where it makes the values, and the walk refuses \
+             it by the rule range-is-valid: stricter by design, where Polars skips a part",
         )
         .saying("range-is-valid"),
         Known::new(
             Kind::Stricter,
             Pattern::new().is("place", "having").is("table", "no rows"),
-            "a table of no rows has no group to evaluate a having's predicate for, so that Polars takes \
-             a predicate that gives a list for each group, and the walk refuses it by the rule \
-             having-gives-one-value: stricter by design, where Polars skips a part",
+            "a table of zero rows has no group to evaluate a having's predicate for, so that \
+             Polars accepts a predicate that gives a list for each group, and the walk refuses it \
+             by the rule having-gives-one-value: stricter by design, where Polars skips a part",
         )
         .saying("having-gives-one-value"),
     ]
 }
 
 #[test]
-fn a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_place() {
+fn a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_context() {
     const TEST: &str =
-        "repeat_count::a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_place";
+        "repeat_count::a_repeat_by_a_count_the_rows_decide_is_held_to_polars_in_every_context";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("repeat-count")

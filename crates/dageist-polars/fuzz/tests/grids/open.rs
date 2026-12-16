@@ -1,32 +1,35 @@
-//! A number typed without a dtype, which Polars keeps open as `dyn int` or `dyn float`, through
-//! every call that keeps it so, in every place it can stand, with Polars as the judge.
+//! A numeric literal without an explicit dtype, whose dtype Polars leaves unresolved as `dyn int`
+//! or `dyn float`, through every method that keeps it so, in every context it can stand in, with
+//! Polars as the judge.
 //!
-//! Polars does not settle such a number where it stands alone: it gives the number the class it
-//! falls back to ([`literals::falls_back_to`]) where the schema is worked out, and keeps it open as
-//! it is passed on through the calls that give back the dtype they follow, through `repeat`,
-//! through a condition whose values are open and through a struct. A join's key that holds one is
-//! refused against the other table's key where that is typed (`datatypes of join keys don't
-//! match`), though both give the class the number falls back to. A select, a filter and a sort key
-//! resolve the number where they end, so none of them is refused for it.
+//! Polars does not resolve such a literal where it stands alone: it gives the literal the class it
+//! falls back to ([`literals::falls_back_to`]) at schema resolution, and leaves its dtype
+//! unresolved as it is passed on through the methods that give back the dtype they follow, through
+//! `repeat`, through a condition whose values are unresolved and through a struct. A join's key
+//! that holds one is refused against the other table's key where that has an explicit dtype
+//! (`datatypes of join keys don't match`), though both give the class the literal falls back to. A
+//! select, a filter and a sort key resolve the literal where they end, so none of them is refused
+//! for it.
 //!
-//! The grid of the keys crosses the number, at the edges of the classes it falls back to and past
-//! them, with how it stands and the calls that follow it, and puts the chain as a join's key on
-//! either side against a key of the number typed, against a key of it open too, and against a key
-//! of it typed on both sides, which is the control. The walk has to tell a key that holds an open
-//! number, in the words of `an-open-number-in-a-key`, where Polars refuses it, and to tell the
-//! control without them. The grid of the other places puts the same chains in a select, a filter
-//! and a sort key, open and typed, where Polars refuses none of them for the number.
+//! The grid of the keys crosses the literal, at the edges of the classes it falls back to and out
+//! of their range, with how it stands and the methods that follow it, and puts the expression as a
+//! join's key on either side against a key of the literal with an explicit dtype, against a key of
+//! it unresolved too, and against a key of it with an explicit dtype on both sides, which is the
+//! control. The walk has to tell a key that holds an unresolved literal, in the words of
+//! `an-open-number-in-a-key`, where Polars refuses it, and to tell the control without them. The
+//! grid of the other contexts puts the same expressions in a select, a filter and a sort key,
+//! unresolved and with an explicit dtype, where Polars refuses none of them for the literal.
 //!
-//! The calls are the catalogue's, by what the tables say each does after every class a number falls
-//! back to ([`axes::does`]): every one that keeps it, aggregates it, changes it or keeps it for some,
-//! alone; every pair of those that keep or aggregate it; chains of three of one of each family of
-//! them and the original chains of `abs`, `neg`, `max` and `sum`. A struct of the number is
-//! followed by every call that reads a struct, and a whole number by
-//! every call that only whole numbers take. How the number stands, and the few calls given an
-//! operand or a value, are named cases.
+//! The methods are the catalogue's, by what the tables say each does after every class a literal
+//! falls back to ([`axes::does`]): every one that keeps it, aggregates it, changes it or keeps it
+//! for some, alone; every pair of those that keep or aggregate it; expressions of three methods of
+//! one of each family of them and the original expressions of `abs`, `neg`, `max` and `sum`. A
+//! struct of the literal is followed by every method that reads a struct, and an integer by every
+//! method that only integers take. How the literal stands, and the few methods given an operand or
+//! a value, are named cases.
 //!
-//! A second grid holds the class of a number that starts a comparison for missing values, beside a
-//! column of every whole number class, at every place.
+//! A second grid holds the class of a literal that begins a comparison that compares nulls, beside
+//! a column of every integer class, in every context.
 
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::{Entry, Family};
@@ -40,9 +43,9 @@ use dageist_polars_fuzz::with_questions;
 use dageist_polars_fuzz::world::{Column, World};
 use serde_json::{Value, json};
 
-/// The numbers a grid writes at the edges of every class, restricted to integers for the calls
-/// that only whole numbers take. A quick run keeps one of each kind present: an integer `Int32`
-/// holds, one past it, a float `Float32` holds and one past it.
+/// The literals a grid writes at the edges of every class, restricted to integers for the methods
+/// that only integers take. A quick run keeps one of each group present: an integer `Int32` holds,
+/// one out of its range, a float `Float32` holds and one out of its range.
 fn numbers(whole: bool) -> Choices<Written> {
     let mut numbers = literals::edge_integers()
         .and(literals::edge_floats())
@@ -64,7 +67,7 @@ fn numbers(whole: bool) -> Choices<Written> {
     numbers
         .keep_unless(|_, written| {
             (whole && !matches!(written, Written::Integer(_)))
-                .then(|| "a call only whole numbers take is crossed with whole numbers".to_owned())
+                .then(|| "a method only integers take is crossed with integers".to_owned())
         })
         .one_of_each(
             Scale::of_run(),
@@ -82,7 +85,8 @@ fn numbers(whole: bool) -> Choices<Written> {
         )
 }
 
-/// How a number stands: a named case of the shapes Polars keeps an open number open through.
+/// How a literal stands: a named case of the shapes Polars leaves the dtype of an unresolved
+/// literal unresolved through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Form {
     Alone,
@@ -123,7 +127,7 @@ impl Form {
     }
 }
 
-/// The chain a cell puts the number in: how it stands and the calls that follow it.
+/// The expression a cell puts the literal in: how it stands and the methods that follow it.
 #[derive(Debug, Clone)]
 struct Chain {
     form: Form,
@@ -161,15 +165,15 @@ fn typed_float() -> Value {
     Written::Float(2.5).expression(Some("Float64"))
 }
 
-/// The calls that keep or aggregate what they follow, and the first of each family of them.
+/// The methods that keep or aggregate what they follow, and the first of each family of them.
 fn kept() -> (Vec<&'static Entry>, Vec<&'static Entry>) {
     let kept: Vec<&Entry> = axes::calls_that_do("call", Does::Keeps, &literals::FALLBACKS)
         .and(axes::calls_that_do("call", Does::Aggregates, &literals::FALLBACKS).named("call"))
         .iter()
         .map(|(_, entry)| *entry)
         .collect();
-    // The chains of three take one call of each family: every call three deep is the cube of
-    // them, which no grid can run.
+    // The expressions of three methods take one method of each family: every expression three
+    // methods deep is the cube of them, which no grid can run.
     let mut families = std::collections::BTreeSet::new();
     let few = axes::calls_that_do("call", Does::Keeps, &literals::FALLBACKS)
         .and(axes::calls_that_do("call", Does::Aggregates, &literals::FALLBACKS).named("call"))
@@ -180,9 +184,10 @@ fn kept() -> (Vec<&'static Entry>, Vec<&'static Entry>) {
     (kept, few)
 }
 
-/// The calls a number is followed by, each chain with its label: every call that keeps, aggregates,
-/// changes or keeps for some what it follows, alone; every pair of the first two; the first of each
-/// family of them three deep; the original keeper and aggregate chains; and named operand cases.
+/// The methods a literal is followed by, each expression with its label: every method that keeps,
+/// aggregates, changes or keeps for some what it follows, alone; every pair of the first two; the
+/// first of each family of them three deep; the original keeper and aggregation expressions; and
+/// named operand cases.
 pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     let (kept, few) = kept();
     let [abs, neg, max, sum] = ["Expr.abs", "Expr.neg", "Expr.max", "Expr.sum"]
@@ -250,7 +255,7 @@ pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     let cast = || call("Expr.cast", json!({ "dtype": { "dtype": "Float64" } }));
     let abs = || named(abs);
     let max = || named(max);
-    // The calls given an operand or a value, and through a cast, a named case each.
+    // The methods given an operand or a value, and through a cast, a named case each.
     calls.extend([
         (
             "add an open number".to_owned(),
@@ -300,8 +305,8 @@ pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     calls
 }
 
-/// The calls that follow a struct of a number. Catalogue calls carry their family for thinning.
-/// Each named chain is retained in every run.
+/// The methods that follow a struct of a literal. Catalogue methods carry their family for
+/// thinning. Each named expression is retained in every run.
 fn struct_calls() -> Vec<(String, Vec<Value>, Option<Family>)> {
     let reads = axes::calls_on("call", Representative::Struct).keep_unless(|_, (entry, effect)| {
         (entry
@@ -345,9 +350,9 @@ fn struct_calls() -> Vec<(String, Vec<Value>, Option<Family>)> {
     calls
 }
 
-/// The calls only whole numbers take: those the tables allow after every whole number a number
-/// falls back to and refuse after a float, alone and with the first of each family of those that
-/// keep or aggregate what they follow, on either side.
+/// The methods only integers take: those the tables allow after every integer class a literal falls
+/// back to and refuse after a float, alone and with the first of each family of those that keep or
+/// aggregate what they follow, on either side.
 fn whole_calls() -> Vec<(String, Vec<Value>)> {
     let whole = [Representative::Int32, Representative::Int64];
     let only: Vec<&Entry> = axes::entries("call", dageist_catalog::Applies::Expression)
@@ -374,8 +379,9 @@ fn whole_calls() -> Vec<(String, Vec<Value>)> {
     calls
 }
 
-/// The chains a grid puts in its places, each by its form and its calls. A repeated number stands
-/// in a key only: Polars takes its length for the rows of the other table, which the walk cannot.
+/// The expressions a grid puts in its contexts, each by its form and its methods. A repeated
+/// literal stands in a key only: Polars takes its length for the rows of the other table, which the
+/// walk cannot.
 fn chains(repeated: bool, whole: bool) -> Choices<Chain> {
     let mut axis = Choices::new("chain");
     let mut add = |form: Form, label: &str, calls: Vec<Value>, family: Option<Family>| {
@@ -385,8 +391,8 @@ fn chains(repeated: bool, whole: bool) -> Choices<Chain> {
         );
     };
     if whole {
-        // What only whole numbers take, which a number with a fraction makes both refuse, so it
-        // is crossed with whole numbers alone.
+        // What only integers take, which a float literal makes both refuse, so it is crossed with
+        // integers alone.
         for form in [Form::Alone, Form::BothValues, Form::OneValue] {
             for (label, calls) in whole_calls() {
                 add(form, &label, calls, None);
@@ -430,7 +436,7 @@ fn chains(repeated: bool, whole: bool) -> Choices<Chain> {
     .map(|(chain, _)| chain)
 }
 
-/// Where the chain stands, and which of it is open.
+/// Where the expression stands, and which of it is unresolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Place {
     LeftOpen,
@@ -442,8 +448,8 @@ enum Place {
     Sort(bool),
 }
 
-/// The keys of a join: the chain of the number open on one side or both, against it typed, and
-/// typed on both sides, the control.
+/// The keys of a join: the expression of the literal unresolved on one side or both, against it
+/// with an explicit dtype, and with an explicit dtype on both sides, the control.
 fn keys() -> Choices<Place> {
     Choices::of(
         "place",
@@ -456,8 +462,8 @@ fn keys() -> Choices<Place> {
     )
 }
 
-/// The places a number is resolved where it ends: a select, a filter and a sort key, open and
-/// typed.
+/// The contexts a literal is resolved in where it ends: a select, a filter and a sort key,
+/// unresolved and with an explicit dtype.
 fn elsewhere() -> Choices<Place> {
     Choices::of(
         "place",
@@ -479,7 +485,7 @@ struct Point {
     place: Option<Place>,
 }
 
-/// The literal of the number, open or given the class it falls back to.
+/// The literal, unresolved or of the class it falls back to.
 fn literal(number: &Written, typed: bool) -> Value {
     let word = typed.then(|| {
         literals::falls_back_to(number)
@@ -490,7 +496,7 @@ fn literal(number: &Written, typed: bool) -> Value {
     number.call(word.as_deref())
 }
 
-/// The chain the number makes, open or typed.
+/// The expression the literal makes, unresolved or with an explicit dtype.
 fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
     let own = || chain(literal(number, typed), vec![]);
     let start = match chosen.form {
@@ -509,7 +515,8 @@ fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
             json!({ "exprs": many(vec![chain(literal(number, typed), vec![call("Expr.abs", json!({}))])]) }),
         ),
         Form::BothValues | Form::OneValue | Form::StructValues | Form::CountedValues => {
-            // A value of the condition, with the number open or typed as asked.
+            // A value of the condition, with the literal unresolved or with an explicit dtype as
+            // asked.
             let value = |typed: bool| {
                 let number = chain(literal(number, typed), vec![]);
                 match chosen.form {
@@ -621,8 +628,8 @@ fn whole_number_verdicts() -> Verdicts<Outcome> {
         .judge(|point| question.judge(case_of(point)))
 }
 
-/// The calls that are no elementwise ones by the tables of contexts: a key of a join refuses them
-/// after a whole number, which the walk refuses in a key.
+/// The methods that are not elementwise by the tables of contexts: a key of a join refuses them
+/// after an integer, which the walk refuses in a key.
 fn not_elementwise() -> Vec<String> {
     use dageist_catalog::allowed::{Context, Outer, Shape};
     use dageist_editor::allowed::{self, After, Chosen, OfferPlace as Standing};
@@ -651,8 +658,9 @@ fn not_elementwise() -> Vec<String> {
         .collect()
 }
 
-/// The bounds that Polars refuses of a number it keeps open, where the walk does not say the number
-/// is open, because the dtype of a condition of such numbers is not known to it.
+/// The bounds that Polars refuses of a literal whose dtype it leaves unresolved, where the walk
+/// does not say the literal is unresolved, because the dtype of a condition of such literals is not
+/// known to it.
 fn known_bounds_of_a_condition() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
@@ -663,16 +671,16 @@ fn known_bounds_of_a_condition() -> Known<Kind> {
                 "a condition with both values open, Expr.log10, Expr.lower_bound",
             ],
         ),
-        "Polars keeps the logarithm of a number with a fraction, typed without a dtype, open as it \
-         keeps the number, which the walk cannot say of a condition of such numbers, for it does \
-         not know the dtype of the condition (#227)",
+        "Polars leaves the logarithm of a float literal without an explicit dtype unresolved as it \
+         leaves the literal, which the walk cannot say of a condition of such literals, for it \
+         does not know the dtype of the condition (#227)",
     )
     .saying("cannot determine lower bound")
 }
 
-/// What the grid of the keys leaves, with the reason. A key the walk cannot tell for another
-/// reason than the open number it holds is one it neither refuses nor says is open: the grid counts
-/// it as allowed, and names it where Polars refuses it.
+/// What the grid of the keys leaves, with the reason. A key the walk cannot tell for another reason
+/// than the unresolved literal it holds is one it neither refuses nor says is unresolved: the grid
+/// counts it as allowed, and names it where Polars refuses it.
 fn known_keys() -> Vec<Known<Kind>> {
     let refused_for_the_number = |pattern: Pattern, reason: &'static str| {
         Known::new(Kind::PolarsRefusesOnly, pattern, reason).saying("datatypes of join keys")
@@ -682,59 +690,66 @@ fn known_keys() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().has_one_of("chain", not_elementwise()),
-            "a key made wholly of one value, a number or a condition of numbers, is one value that \
-             Polars takes whole whatever calls it holds, and the walk refuses the calls that are no \
-             elementwise ones, a running value, a difference, a rank, a fill, a shift, a reverse and a \
-             sort (the limit of a key that is wholly one value)",
+            "a key made wholly of one value, a literal or a condition of literals, is one value \
+             that Polars takes whole whatever methods it holds, and the walk refuses the methods \
+             that are not elementwise, a cumulative value, a difference, a rank, a fill, a shift, \
+             a reverse and a sort (the limit of a key that is wholly one value)",
         )
         .saying("must be elementwise"),
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("place", "both keys open"),
-            "the walk judges each key apart, so where a key holds an open number it cannot tell the \
-             key, though Polars matches the two keys that hold the same open number, as `dyn float` \
-             is `dyn float` on both sides",
+            "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
+             tell the key, though Polars matches the two keys that hold the same unresolved \
+             literal, as `dyn float` is `dyn float` on both sides",
         )
         .saying("stays open"),
         refused_for_the_number(
             Pattern::new()
                 .starts("chain", "a condition with both values open")
                 .has_one_of("chain", ["Expr.value_counts"]),
-            "the walk does not carry the fields of the counts that a condition of open numbers \
-             gives, so the key is not said to be open, though Polars keeps the number open in them",
+            "the walk does not carry the fields of the counts that a condition of unresolved \
+             literals gives, so the key is not said to be unresolved, though Polars leaves the \
+             literal unresolved in them",
         ),
         refused_for_the_number(
             Pattern::new()
-                .starts("chain", "a condition with both values structs of the number")
+                .starts(
+                    "chain",
+                    "a condition with both values structs of the number",
+                )
                 .contains_one_of("chain", [", field literal"]),
             "the walk does not carry the fields of a condition whose values are structs, so it \
-             cannot tell a field read from it, though the field is as open as the structs are",
+             cannot tell a field read from it, though the field is as unresolved as the structs \
+             are",
         ),
         refused_for_the_number(
             Pattern::new()
                 .starts("chain", "a condition with both values open")
                 .has_one_of("chain", ["Expr.log", "Expr.log10"]),
-            "a logarithm keeps a number with a fraction open and settles a whole number, and the \
-             walk does not know the dtype of the values of a condition of open numbers, so that \
-             it cannot tell which the key is, and does not say it is open, though Polars keeps it \
-             open where the values have a fraction",
+            "a logarithm leaves a float literal unresolved and resolves an integer literal, and \
+             the walk does not know the dtype of the values of a condition of unresolved literals, \
+             so that it cannot tell which the key is, and does not say it is unresolved, though \
+             Polars leaves it unresolved where the values are floats",
         ),
         refused_for_the_number(
             Pattern::new().contains_one_of("chain", ["add an open number"]),
-            "the walk gives no dtype to two numbers typed without a dtype that meet, so the key is \
-             not said to be open, though Polars keeps the sum of two open numbers open",
+            "the walk gives no dtype to two literals without an explicit dtype that meet, so the \
+             key is not said to be unresolved, though Polars leaves the sum of two unresolved \
+             literals unresolved",
         ),
         refused_for_the_number(
             Pattern::new().has_one_of("chain", ["Expr.product"]),
-            "Polars plans the product of a number with a fraction typed without a dtype as Int64 and \
-             runs it as Float64, a mismatch of its own between the planned and the executed dtype \
-             (for the number typed both are Float64), so the keys differ in the planned dtype for \
-             the number and not for being open",
+            "Polars resolves the schema of the product of a float literal without an explicit \
+             dtype as Int64 and executes it as Float64, a mismatch of its own between the dtype of \
+             schema resolution and of execution (for the literal with an explicit dtype both are \
+             Float64), so the keys differ in the resolved dtype for the literal and not for being \
+             unresolved",
         ),
     ]
 }
 
-/// What the grid of the other places leaves, with the reason.
+/// What the grid of the other contexts leaves, with the reason.
 fn known_elsewhere() -> Vec<Known<Kind>> {
     vec![
         known_bounds_of_a_condition(),
@@ -747,9 +762,9 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
                     "a struct of repeat of the number, Expr.unique_counts",
                 ],
             ),
-            "the repeated struct has one distinct value, so Polars broadcasts the single index \
-             or count across the filter's rows. The walk requires a compatible count before the \
-             rows run, which these data-dependent calls do not give",
+            "the repeated struct has one distinct value, so Polars broadcasts the single index or \
+             count across the filter's rows. The walk requires a compatible count before \
+             execution, which these data-dependent methods do not give",
         )
         .saying("rule values-meet-in-count"),
         Known::new(
@@ -765,8 +780,8 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
                 ],
             ),
             "the repeated struct has one distinct value, so Polars accepts the resulting \
-             single-value sort key. The walk requires a compatible count before the rows run, \
-             which these data-dependent calls do not give",
+             single-value sort key. The walk requires a compatible count before execution, which \
+             these data-dependent methods do not give",
         )
         .saying("cannot end in `sort"),
         Known::new(
@@ -781,35 +796,37 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
                     "a struct of repeat of the number, Expr.top_k",
                 ],
             ),
-            "the default cuts keep all three repeats, matching the table's rows, so Polars \
-             accepts the sort key. The walk refuses a counted sort key whose length is not \
-             known to match the table's rows",
+            "the default `k` and `n` keep all three repeats, matching the table's rows, so Polars \
+             accepts the sort key. The walk refuses a counted sort key whose length is not known \
+             to match the table's rows",
         )
         .saying("cannot end in `sort"),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().has_one_of("chain", ["Expr.product", "Expr.cum_prod"]),
-            "Polars plans the product, and the running product, of a number with a fraction typed \
-             without a dtype as Int64 and runs it as Float64, a mismatch of its own between the \
-             planned and the executed dtype (for the number typed both are Float64), so the dtype \
-             the walk gives, Float64, is the one the rows have",
+            "Polars resolves the schema of the product, and the cumulative product, of a float \
+             literal without an explicit dtype as Int64 and executes it as Float64, a mismatch of \
+             its own between the dtype of schema resolution and of execution (for the literal with \
+             an explicit dtype both are Float64), so the dtype the walk gives, Float64, is the one \
+             the rows have",
         )
         .saying("the walk gives Float"),
     ]
 }
 
 #[test]
-fn a_number_typed_without_a_dtype_stays_open_through_the_calls_that_keep_it_as_a_key() {
+fn a_literal_without_an_explicit_dtype_stays_unresolved_through_the_methods_that_keep_it_as_a_key()
+{
     keys_verdicts().assert_agree(&known_keys(), 80_000);
 }
 
 #[test]
-fn a_number_typed_without_a_dtype_is_judged_as_before_in_a_select_a_filter_and_a_sort_key() {
+fn a_literal_without_an_explicit_dtype_is_judged_as_before_in_a_select_a_filter_and_a_sort_key() {
     elsewhere_verdicts().assert_agree(&known_elsewhere(), 90_000);
 }
 
 #[test]
-fn a_whole_number_stays_open_through_the_calls_only_whole_numbers_take() {
+fn an_integer_literal_stays_unresolved_through_the_methods_only_integers_take() {
     let mut known: Vec<Known<Kind>> = known_keys().into_iter().map(Known::shared).collect();
     known.push(
         Known::new(
@@ -826,8 +843,8 @@ fn a_whole_number_stays_open_through_the_calls_only_whole_numbers_take() {
                         "a right key open, the left typed",
                     ],
                 ),
-            "Polars keeps a whole number typed without a dtype open through a bitwise \
-             aggregate of it, which the walk does not say is open (#227)",
+            "Polars leaves an integer literal without an explicit dtype unresolved through a \
+             bitwise aggregation of it, which the walk does not say is unresolved (#227)",
         )
         .saying("datatypes of join keys"),
     );
@@ -842,8 +859,9 @@ fn a_whole_number_stays_open_through_the_calls_only_whole_numbers_take() {
                     "the number, Expr.bitwise_xor, Expr.lower_bound",
                 ],
             ),
-            "Polars keeps a whole number typed without a dtype open through a bitwise aggregate of \
-             it, so that it has no least value to say, which the walk does not say is open (#227)",
+            "Polars leaves an integer literal without an explicit dtype unresolved through a \
+             bitwise aggregation of it, so that it has no lower bound to give, which the walk does \
+             not say is unresolved (#227)",
         )
         .saying("cannot determine lower bound"),
     );
@@ -851,7 +869,7 @@ fn a_whole_number_stays_open_through_the_calls_only_whole_numbers_take() {
 }
 
 // ---------------------------------------------------------------------------
-// A number that starts a comparison for missing values
+// A literal that begins a comparison that compares nulls
 
 #[derive(Default)]
 struct Missing {
@@ -862,18 +880,17 @@ struct Missing {
     key: bool,
 }
 
-/// The comparisons of the catalogue that compare missing values as values.
+/// The comparisons of the catalogue that compare nulls as values.
 fn missing_comparisons() -> Choices<Param> {
     axes::literal_parameters("method").keep_unless(|_, param| {
-        (!param.method().ends_with("_missing"))
-            .then(|| "it compares no missing value as a value".to_owned())
+        (!param.method().ends_with("_missing")).then(|| "it compares no null as a value".to_owned())
     })
 }
 
 fn missing_verdicts() -> Verdicts<Outcome> {
     let whole = World::get().classes("column").keep_unless(|_, column| {
         let kind = axes::kind_of_class(column.class.expect("a class"));
-        (!kind.ends_with("whole number")).then(|| "no whole number".to_owned())
+        (!kind.ends_with("whole number")).then(|| "no integer class".to_owned())
     });
     let numbers = literals::edge_integers()
         .and(literals::edge_floats())
@@ -932,6 +949,6 @@ fn missing_verdicts() -> Verdicts<Outcome> {
 }
 
 #[test]
-fn the_dtype_of_a_number_that_starts_a_missing_comparison_is_the_dtype_polars_gives() {
+fn the_dtype_of_a_literal_that_begins_a_missing_comparison_is_the_dtype_polars_gives() {
     missing_verdicts().assert_agree(&[], 2_000);
 }

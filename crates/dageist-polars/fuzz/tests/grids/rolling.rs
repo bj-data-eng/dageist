@@ -2,48 +2,48 @@
 //!
 //! A rolling method takes a statistic of the values in a window that slides along a column: the
 //! last `window_size` values, or, for a method of `_by`, the values of the rows that lie within a
-//! duration of the row's own key. The methods are the catalogue's entries whose names start with
+//! duration of the row's own key. The methods are the catalogue's entries whose names begin with
 //! `Expr.rolling_`. A rolling method the left-out list still waits to catalogue fails the grids as
 //! they are built, so that none is missed.
 //!
 //! What the grids cross:
 //!
 //! - the receiver: a column of every class and dtype of the world, lists, arrays and structs
-//!   included, and how it is given: the column, one value of it, its first row, which runs on a
-//!   table of no rows and has no null among its values, and a literal of the class;
+//!   included, and how it is given: the column, one value of it, its first row, which executes on a
+//!   table of zero rows and has no null among its values, and a literal of the class;
 //! - for the methods of `_by`, the key: a column of every class and dtype of the world, given the
-//!   same four ways, and a window written as the key reads it, `2i` for a whole number and `2d` for
-//!   a date or a moment;
+//!   same four ways, and a window written as the key reads it, `2i` for an integer and `2d` for a
+//!   `Date` or a `Datetime`;
 //! - each parameter of each method, one at a time, from the axes the catalogue and the framework
-//!   give: a flag set each way, every word of a choice, a whole number at every edge of every class
-//!   of whole numbers, and a number with a fraction at every edge of every class of floats; the
-//!   window and the least number of samples are crossed in pairs besides;
-//! - the length of the window of a method of `_by`: every unit Polars reads, in amounts at their
+//!   give: a Boolean set each way, every word of a choice, an integer at every edge of every
+//!   integer class, and a float at every edge of every class of floats; the window and
+//!   `min_samples` are crossed in pairs besides;
+//! - the length of the window of a method of `_by`: every unit Polars parses, in amounts at their
 //!   edges, with the forms that are no duration, against a key of every class;
-//! - every place an expression stands: those of the tables, a window that does not join and one
-//!   that does, and, for the methods that follow one column, a pivot's aggregate.
+//! - every context: those of the tables, a window that does not join and one that does, and, for
+//!   the methods that follow one column, a pivot's aggregate.
 //!
-//! Polars is asked as a step, in the rows of a table of three and of a table of none, as the tables
-//! count a combination. A cell is agreed on where the walk and Polars both allow it with the dtype
-//! Polars gives at each place of it, or both refuse it, and the dtype of the schema is compared even
-//! where the rows then fail.
+//! Polars is asked as a step, in the rows of a table of three and of a table of zero rows, as the
+//! tables count a combination. A cell is agreed on where the walk and Polars both allow it with the
+//! dtype Polars gives at each part of it, or both refuse it, and the dtype of schema resolution is
+//! compared even where the execution then fails.
 //!
 //! What the axes leave out, and why:
 //!
-//! - `weights` is in Python's signature and is not offered, since a step has no kind for a list of
-//!   numbers: no setting of it is given;
+//! - `weights` is in Python's signature and is not offered, since a step has no parameter kind for
+//!   a list of numbers: no setting of it is given;
 //! - a window of more than 70,000 values: Polars reserves a buffer of the width of the window for
 //!   the median, a quantile and a rank, so a width of millions asks it for memory, which the
 //!   worker's settings bound and no grid asks;
-//! - the share of a quantile is crossed with the numbers with a fraction at the edges of the
-//!   floats only: a whole number typed there is the float it names, so it adds no setting;
-//! - the settings are crossed with the key of a `_by` method of one class, the moment `Datetime(us)`:
-//!   a setting reads no dtype of the key, which the grid of the keys holds, each method with its
+//! - the share of a quantile is crossed with the floats at the edges of the float classes only: an
+//!   integer literal there is the float it names, so it adds no setting;
+//! - the settings are crossed with the key of a `_by` method of one class, `Datetime(us)`: a
+//!   setting reads no dtype of the key, which the grid of the keys holds, each method with its
 //!   defaults;
-//! - the grids of every place cross each method with its defaults, and each method that follows a
-//!   column besides with a least number of samples above its window, the one setting a rule of the
-//!   walk refuses; a pivot's aggregate reads the values of its group only, so the key of a method
-//!   of `_by` there is those values cast to the dtype of the key;
+//! - the grids of every context cross each method with its defaults, and each method that follows a
+//!   column besides with a `min_samples` above its window, the one setting a rule of the walk
+//!   refuses; a pivot's aggregate reads the values of its group only, so the key of a method of
+//!   `_by` there is those values cast to the dtype of the key;
 //! - `Expr.rolling` groups by a window, which is #243, and `Expr.rolling_map` takes a Python
 //!   function.
 
@@ -80,7 +80,8 @@ impl Method {
     }
 }
 
-/// The methods of one kind, as an axis named `name`: every entry that starts `Expr.rolling_`.
+/// The methods of one group, as an axis named `name`: every entry whose name begins with
+/// `Expr.rolling_`.
 ///
 /// # Panics
 ///
@@ -134,7 +135,7 @@ struct Call {
     arguments: Map<String, Value>,
 }
 
-/// The classes of whole numbers a window of a count of rows is read of.
+/// The integer classes a window of a count of rows is read of.
 pub(super) const COUNTED_KEYS: [&str; 4] = ["Int32", "Int64", "UInt32", "UInt64"];
 
 /// The settings of a method as calls, and those left out with why.
@@ -157,8 +158,8 @@ fn settings_of(method: &Method) -> Settings {
         if setting.label.starts_with("weights ") {
             left_out.push((
                 format!("{} {}", method.id(), setting.label),
-                "weights is in Python's signature and is not offered: a step has no kind for a \
-                 list of numbers",
+                "weights is in Python's signature and is not offered: a step has no parameter kind \
+                 for a list of numbers",
             ));
             continue;
         }
@@ -197,13 +198,13 @@ fn is_safe_window(window: &Option<Value>) -> bool {
         .is_none_or(|width| width.unsigned_abs() <= MOST_WINDOW.unsigned_abs())
 }
 
-/// The window and the least number of samples crossed, for each method that follows a column:
-/// both at the numbers that sit either side of each other.
+/// The window and `min_samples` crossed, for each method that follows a column: both at the numbers
+/// that sit either side of each other.
 const PAIRS: [i64; 5] = [0, 1, 2, 3, 5];
 
-/// The calls of every method of one kind, as an axis named `name`: its defaults and each parameter
-/// set one at a time; for a method that follows a column, the window and the least number of
-/// samples in pairs besides.
+/// The calls of every method of one group, as an axis named `name`: its defaults and each parameter
+/// set one at a time; for a method that follows a column, the window and `min_samples` in pairs
+/// besides.
 fn calls(name: &'static str, by: bool) -> Choices<Call> {
     let mut axis = Choices::new(name);
     for (_, method) in methods("method", by).iter() {
@@ -226,8 +227,8 @@ fn calls(name: &'static str, by: bool) -> Choices<Call> {
     axis
 }
 
-/// The call of a method that follows a column, given a window of `window` values and a least
-/// number of `samples`.
+/// The call of a method that follows a column, given a window of `window` values and a
+/// `min_samples` of `samples`.
 fn pair(method: &Method, window: i64, samples: i64) -> (String, Call) {
     let mut arguments = defaults_of(method);
     arguments.insert("window_size".to_owned(), json!({ "integer": window }));
@@ -268,7 +269,7 @@ fn defaults_of(method: &Method) -> Map<String, Value> {
     arguments
 }
 
-/// The calls of every method of one kind with their defaults, as an axis named `name`.
+/// The calls of every method of one group with their defaults, as an axis named `name`.
 fn defaults(name: &'static str, by: bool) -> Choices<Call> {
     let mut axis = Choices::new(name);
     for (id, method) in methods("method", by).iter() {
@@ -284,8 +285,8 @@ fn defaults(name: &'static str, by: bool) -> Choices<Call> {
 }
 
 /// The calls of every method that follows a column with its defaults, and each of them given more
-/// samples than its window holds: the least number of three samples of a window of two values,
-/// which Polars refuses for all the methods that read it, at the place where it evaluates them.
+/// samples than its window holds: a `min_samples` of three of a window of two values, which Polars
+/// refuses for all the methods that read it, in the context where it evaluates them.
 fn defaults_and_set_off(name: &'static str) -> Choices<Call> {
     let mut axis = defaults(name, false);
     for (_, method) in methods("method", false).iter() {
@@ -300,16 +301,16 @@ fn defaults_and_set_off(name: &'static str) -> Choices<Call> {
 pub(super) enum Form {
     /// The column.
     Column,
-    /// The first value of the column, which a table of no rows gives a null for.
+    /// The first value of the column, which a table of zero rows gives a null for.
     OneValue,
-    /// The first row of the column: no null of it, and no value of a table of no rows, so that it
-    /// runs on both tables where the column holds a null.
+    /// The first row of the column: no null of it, and no value of a table of zero rows, so that it
+    /// executes on both tables where the column holds a null.
     FirstRow,
     /// A literal of the class of the column.
     Literal,
-    /// A null given the dtype of the class of the column.
+    /// A null literal of the dtype of the class of the column.
     TypedNull,
-    /// A whole number typed in without a dtype, whatever the class of the column is.
+    /// An integer literal without an explicit dtype, whatever the class of the column is.
     OpenNumber,
 }
 
@@ -341,7 +342,7 @@ impl Form {
 /// Where the expression stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Stand {
-    /// A place of the tables.
+    /// A context of the tables.
     Context(Context),
     /// A window over the groups of a column, which gives a value for each row.
     Window,
@@ -356,7 +357,7 @@ pub(super) fn select() -> Stand {
 }
 
 impl Stand {
-    /// Every place of the tables, a window that does not join and one that does, and a pivot's
+    /// Every context of the tables, a window that does not join and one that does, and a pivot's
     /// aggregate.
     pub(super) fn axis(name: &'static str) -> Choices<Self> {
         let mut axis = Choices::new(name);
@@ -370,9 +371,9 @@ impl Stand {
                 (Outer::PivotAggregate, None) => axis,
                 (Outer::PivotAggregate, Some(_)) => axis.leave_out(
                     context.name(),
-                    "a pivot's aggregate starts from element(), which the grid gives the call \
-                     that ends it and no window or condition around it: the places that read a \
-                     key or a condition are held at the other places",
+                    "a pivot's aggregate begins with element(), which the grid gives the call that \
+                     ends it and no window or condition around it: the contexts that read a key or \
+                     a condition are held in the other contexts",
                 ),
                 _ => axis.with(context.name(), Self::Context(context)),
             };
@@ -383,7 +384,7 @@ impl Stand {
         axis.with("pivot aggregate", Self::PivotAggregate)
     }
 
-    /// A select, and every other place left out for `reason`.
+    /// A select, and every other context left out for `reason`.
     pub(super) fn select_only(reason: &'static str) -> Choices<Self> {
         let mut axis = Choices::of("place", [("select", select())]);
         for context in Context::all() {
@@ -399,17 +400,17 @@ impl Stand {
 }
 
 /// Why the grids that cross every setting stand in a select only.
-const SELECT_ONLY_SETTINGS: &str = "every setting is crossed in a select only: a place does not \
-     read a setting differently, except that Polars may not evaluate a call at a place, and the \
-     walk refuses the one setting that a rule of its own refuses, a least number of samples above \
-     the window, whatever the place; the grids of every place cross each method with its defaults \
-     and, for a method that follows a column, with that setting, at each place";
-pub(super) const SELECT_ONLY_KEYS: &str = "every key is crossed in a select only; the grids of every place \
-     cross each method with a key of one class at each place";
-pub(super) const SELECT_ONLY_WINDOWS: &str = "every length of a window is crossed in a select only: a place \
+const SELECT_ONLY_SETTINGS: &str = "every setting is crossed in a select only: a context does not \
+     read a setting differently, except that Polars may not evaluate a call in a context, and the \
+     walk refuses the one setting that a rule of its own refuses, a `min_samples` above the window, \
+     in every context; the grids of every context cross each method with its defaults and, for a \
+     method that follows a column, with that setting, in each context";
+pub(super) const SELECT_ONLY_KEYS: &str = "every key is crossed in a select only; the grids of every context \
+     cross each method with a key of one class in each context";
+pub(super) const SELECT_ONLY_WINDOWS: &str = "every length of a window is crossed in a select only: a context \
      does not read a duration differently";
 
-/// What a cell asks: one call of a rolling method, at a place.
+/// What a cell asks: one call of a rolling method, in a context.
 #[derive(Debug, Clone)]
 struct Spec {
     call: Call,
@@ -417,12 +418,13 @@ struct Spec {
     form: Form,
     /// The key of a method of `_by`, and how it is given.
     by: Option<(Column, Form)>,
-    /// The text the window of a method of `_by` is written as, where the cell says: the key's own.
+    /// The string the window of a method of `_by` is written as, where the cell says: the key's
+    /// own.
     window: Option<String>,
     stand: Stand,
 }
 
-/// The start of an expression that reads `column` as `form` gives it, with the links after it.
+/// The base expression that reads `column` as `form` gives it, with the methods after it.
 pub(super) fn given(
     column: &Column,
     form: Form,
@@ -455,8 +457,8 @@ pub(super) fn given(
     Ok((start, form.links()))
 }
 
-/// The text a window is written as, which the key reads: a count of rows for a whole number of 32
-/// or 64 bits, and a length of time for the rest.
+/// The string a window is written as, which the key reads: a count of rows for an integer of 32 or
+/// 64 bits, and a duration for the rest.
 fn window_of(key: &Column) -> String {
     if COUNTED_KEYS.contains(&key.label.as_str()) {
         "2i".to_owned()
@@ -494,7 +496,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     Ok(chain(start, links))
 }
 
-/// The case of the cell: the expression at its place, on a table of the columns the cell holds.
+/// The case of the cell: the expression in its context, on a table of the columns the cell holds.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
     let mut labels = vec![spec.receiver.label.as_str()];
@@ -543,9 +545,9 @@ fn receivers() -> Choices<Column> {
     World::get().columns_of_run("receiver")
 }
 
-/// What a quick run keeps one key of: a kind of column as the receivers are, and each class of
-/// whole number that a window counts rows of its own, since the length of a window of a key of one
-/// of them is a count of rows and of no other class of whole number a length of time.
+/// What a quick run keeps one key of: a group of column as the receivers are, and each integer
+/// class that a window counts rows of its own, since the length of a window of a key of one of them
+/// is a count of rows and of no other integer class a duration.
 pub(super) fn kind_of_key(key: &Column) -> String {
     if COUNTED_KEYS.contains(&key.label.as_str()) {
         key.label.clone()
@@ -554,9 +556,9 @@ pub(super) fn kind_of_key(key: &Column) -> String {
     }
 }
 
-/// Every column as the key of a method of `_by`: at a quick run one of each kind of column, as the
-/// receivers are, and each class of whole number that a window counts rows of, `Int32`, `Int64`,
-/// `UInt32` and `UInt64`, beside them.
+/// Every column as the key of a method of `_by`: at a quick run one of each group of column, as the
+/// receivers are, and each integer class that a window counts rows of, `Int32`, `Int64`, `UInt32`
+/// and `UInt64`, beside them.
 pub(super) fn keys() -> Choices<Column> {
     World::get().columns("by").one_of_each(
         Scale::of_run(),
@@ -567,7 +569,7 @@ pub(super) fn keys() -> Choices<Column> {
     )
 }
 
-/// The moment a key is, where a cell does not cross the keys.
+/// The `Datetime` dtype of the key, where a cell does not cross the keys.
 pub(super) const KEY: &str = "Datetime(us)";
 
 /// One cell of the grids.
@@ -670,14 +672,14 @@ pub(super) const UNITS: [&str; 12] = [
     "ns", "us", "ms", "s", "m", "h", "d", "w", "mo", "q", "y", "i",
 ];
 
-/// The amounts at the edges of the units: nothing, one, two, and a unit's worth of the finer one
-/// below it.
+/// The amounts at the edges of the units: zero, one, two, and a unit's worth of the finer one below
+/// it.
 const AMOUNTS: [u64; 6] = [0, 1, 2, 1000, 1_000_000, 106_751];
 
 /// Lengths of more than one amount.
 const COMPOUNDS: [&str; 6] = ["1d1h", "2d12h", "1mo1w1d", "1d1ns", "106751d23h", "106752d"];
 
-/// Texts that are no length, or one written with a sign.
+/// Strings that are no length, or one written with a sign.
 const OTHER_TEXTS: [&str; 15] = [
     "", "-", "+", "d", "1", "1x", "1d-1h", "1.5d", "1 d", "1D", "+1d", "-1d", "-1i", "-0d", "+0i",
 ];
@@ -737,9 +739,10 @@ fn windows_grid() -> Verdicts<Outcome> {
 
 /// How the key of a window is given, with the receiver it follows given in a form that is as many
 /// values as the key: a column beside a column, one value beside one value, the first row beside
-/// the first row and a literal beside a literal, a typed null and a number typed in without a dtype
-/// beside a literal. The length of a window is read of the key and not of the values, and the grid
-/// of the keys crosses every form of each with the other.
+/// the first row and a literal beside a literal, a null literal with an explicit dtype and an
+/// integer literal without an explicit dtype beside a literal. The length of a window is read of
+/// the key and not of the values, and the grid of the keys crosses every form of each with the
+/// other.
 pub(super) fn key_forms() -> Choices<(Form, Form)> {
     Choices::of(
         "by form",
@@ -754,7 +757,7 @@ pub(super) fn key_forms() -> Choices<(Form, Form)> {
     )
 }
 
-/// The grid of every place, over every receiver and each method that follows one column with its
+/// The grid of every context, over every receiver and each method that follows one column with its
 /// defaults, and with more samples than its window holds.
 fn places_grid() -> Verdicts<Outcome> {
     let question = question();
@@ -772,8 +775,8 @@ fn places_grid() -> Verdicts<Outcome> {
         .judge(|point| judged(point, &question))
 }
 
-/// The grid of every place, over every receiver and each method of `_by` with its defaults, given a
-/// key of one class.
+/// The grid of every context, over every receiver and each method of `_by` with its defaults, given
+/// a key of one class.
 fn by_places_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("rolling-by-places")
@@ -796,8 +799,8 @@ pub(super) fn known_unbuildable() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Unbuildable,
             Pattern::new(),
-            "the editor types in no literal or null of a list, an array or a struct, so none \
-             stands as the receiver or as the key of that class, nor one of a class whose dtype a \
+            "the editor writes no literal or null of a list, an array or a struct, so none stands \
+             as the receiver or as the key of that class, nor one of a class whose dtype a \
              document cannot write",
         )
         .saying("types in no")
@@ -823,7 +826,7 @@ pub(super) fn known_unbuildable() -> Vec<Known<Kind>> {
 /// The dtypes the tables have no class of, which no call is told of.
 pub(super) const NO_CLASS: [&str; 3] = ["Binary", "Categorical", "Enum"];
 
-/// The places that read a key, which Polars does not evaluate where the key is one value.
+/// The contexts that read a key, which Polars does not evaluate where the key is one value.
 pub(super) const KEYS: [&str; 8] = [
     "join_left",
     "sort",
@@ -853,9 +856,9 @@ fn known() -> Vec<Known<Kind>> {
                     .one_of("place", KEYS)
                     .one_of("form", ["one value", "a literal"]),
                 "a key that is wholly one value, a literal or the one value of a column, is taken \
-                 whole by Polars whatever calls it holds, as a sort key or an order key of a \
+                 whole by Polars whatever methods it holds, as a sort key or an order key of a \
                  window, and is not evaluated: the walk refuses a rolling method of such a key by \
-                 what it refuses when it is run (the limit of a key that is wholly one value)",
+                 what it refuses at execution (the limit of a key that is wholly one value)",
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
@@ -868,9 +871,9 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("form", "the first row"),
                 "the first row is one value on every table that has a row, which Polars meets with \
-                 each of the rows of the others or takes as one value, and the walk reads it as a \
-                 count the data decide, which is neither one value nor the table's rows: stricter \
-                 by design",
+                 each of the rows of the others or accepts as one value, and the walk reads it as \
+                 a count the data decide, which is neither one value nor the table's rows: \
+                 stricter by design",
             )
             .saying_one_of(&[
                 "rule values-meet-in-count",
@@ -881,16 +884,16 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new().is("place", "filter > condition.value"),
                 "the walk refuses a condition that gives the predicate of a filter and a null for \
                  the other rows by the rule filter-predicate-is-boolean, whatever the call is: \
-                 Polars takes the condition as a Boolean, and the call is not why it is refused",
+                 Polars accepts the condition as a Boolean, and the call is not why it is refused",
             )
             .saying("rule filter-predicate-is-boolean"),
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new().is("place", "having"),
                 "a rolling method of a literal, or of one value, that gives a null where a window \
-                 holds too few values is a null whatever its dtype is, which Polars takes as the \
+                 holds too few values is a null whatever its dtype is, which Polars accepts as the \
                  predicate of a `having`, where the walk reads the dtype of what it gives and \
-                 refuses text, a date or a time, as it does a null kept through a fill (#257)",
+                 refuses a string, a date or a time, as it does a null kept through a fill (#257)",
             )
             .saying("rule having-casts-to-boolean"),
         ]
@@ -908,10 +911,10 @@ fn known_windows() -> Vec<Known<Kind>> {
         Known::new(
             Kind::CannotTellPolarsAllows,
             Pattern::new().is("by form", "an open number"),
-            "a whole number typed in without a dtype is a key whose dtype the walk leaves not \
-             known, where Polars reads it as a whole number of 32 bits, which a window written in \
-             `i` is read of: the walk cannot tell the kind of window such a key is given, as it can \
-             of a key that is a column of a known class (#374)",
+            "an integer literal without an explicit dtype is a key whose dtype the walk leaves not \
+             known, where Polars casts it to Int32, which a window written in `i` is read of: the \
+             walk cannot tell the type of window such a key is given, as it can of a key that is a \
+             column of a known class (#374)",
         )
         .saying("the dtype of an argument of"),
         Known::new(
@@ -919,10 +922,10 @@ fn known_windows() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("by form", "a typed null")
                 .one_of("by", ["Duration(us)", "Time"]),
-            "Polars reads a window of a length of time beside a null of a length of time or of a \
-             time of day, which it takes for a temporal key, and does not read the dtype of a key \
-             that holds no value but a null, where the tables read the null as a column of that \
-             dtype and refuse it, as they refuse a column of it (#228)",
+            "Polars reads a window of a duration beside a null of Duration or of Time, which it \
+             takes for a temporal key, and does not read the dtype of a key that holds no value \
+             but a null, where the tables take the null as a column of that dtype and refuse it, \
+             as they refuse a column of it (#228)",
         )
         .saying("`by` argument of dtype"),
     ]
@@ -936,11 +939,11 @@ fn known_data() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("form", "the first row")
                 .one_of("by form", ["a literal", "one value"]),
-            "the first row is one value on a table that has a row and none on one that has not, \
-             where a key of one value is one on both, and Polars takes the two as it takes the \
-             same count; the walk reads the first row as a count the data decide, which is \
-             neither the key's one value nor the values' count, and refuses it beside the key: \
-             stricter by design",
+            "the first row is one value on a table that has a row and no value on one that has \
+             not, where a key of one value is one on both, and Polars accepts the two as it \
+             accepts the same count; the walk reads the first row as a count the data decide, \
+             which is neither the key's one value nor the values' count, and refuses it beside the \
+             key: stricter by design",
         )
         .saying("rule rolling-key-matches-the-values"),
         Known::new(
@@ -948,11 +951,11 @@ fn known_data() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("place", "pivot aggregate")
                 .is("form", "the first row"),
-            "a pivot's aggregate takes the key of a window, the group's own values, beside the first \
-             row of them, where Polars refuses the same beside a column of a table and in an \
-             aggregate of a group by for the lengths of the two: it evaluates the two as the \
-             values of each group and does not cut the key; the walk reads the first row as the \
-             count the data decide, which is not the key's count: stricter by design",
+            "a pivot's aggregate takes the key of a window, the group's own values, beside the \
+             first row of them, where Polars refuses the same beside a column of a table and in an \
+             aggregation of a group by for the lengths of the two: it evaluates the two as the \
+             values of each group and does not truncate the key; the walk reads the first row as \
+             the count the data decide, which is not the key's count: stricter by design",
         )
         .saying("rule rolling-key-matches-the-values"),
         Known::new(
@@ -979,16 +982,16 @@ fn known_data() -> Vec<Known<Kind>> {
                 ],
             ),
             "Polars gives the ranks of a group whose key holds a null as another dtype than the \
-             ranks of the groups that hold none, and cannot gather them into lists, where the \
+             ranks of the groups that hold no null, and cannot gather them into lists, where the \
              world's key holds a null; the rows decide it and the walk reads none",
         )
         .saying("cannot build list with different dtypes"),
         Known::new(
             Kind::PolarsPanicked,
             Pattern::new().starts("call", "Expr.rolling_rank window_size 0"),
-            "the rank of a window of no values panics in Polars' kernel of values that hold a \
-             null, where the rows run, and the world's values hold one; the rows decide it, and \
-             the worker reports the panic and is replaced",
+            "the rank of a window of zero values panics in Polars' kernel of values that hold a \
+             null, at execution, and the world's values hold one; the rows decide it, and the \
+             worker reports the panic and is replaced",
         )
         .saying("index out of bounds"),
     ]
@@ -1002,18 +1005,18 @@ fn known_polars() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().starts("call", "Expr.rolling_quantile"),
-            "Polars refuses a share outside 0 to 1 as it builds the step, and the walk reads no \
-             number of a share (#224)",
+            "Polars refuses a quantile outside 0 to 1 as it builds the step, and the walk reads no \
+             literal value of a quantile (#224)",
         )
         .saying("`quantile` should be between"),
         Known::new(
             Kind::BuildRefusesOnly,
             Pattern::new(),
-            "the catalogue holds a whole number typed in to the range the parameter of Python's \
-             binding takes, a count of values, of samples or of the deviation's divisor, below \
-             nothing or past the width of its unsigned number, and refuses one outside it when it \
-             builds the step, as Python does; the walk reads no such value (#259), and refuses only a \
-             seed below nothing, by the rule seed-is-unsigned",
+            "the catalogue holds an integer literal to the range the parameter of Python's binding \
+             takes, a count of values, of samples or of the deviation's divisor, negative or out \
+             of the range of its unsigned integer, and refuses one outside it when it builds the \
+             step, as Python does; the walk reads no such value (#259), and refuses only a \
+             negative seed, by the rule seed-is-unsigned",
         )
         .saying("takes an integer `"),
         Known::new(
@@ -1034,14 +1037,14 @@ fn known_polars() -> Vec<Known<Kind>> {
                     "String",
                 ],
             ),
-            "Polars 2.2.0 plans the mean, the median, a quantile, the standard deviation and the \
-             variance of the values in a window as the dtype of what they follow, or, of a date, \
-             as a moment, and runs the standard deviation and the variance of a date, a moment \
-             and a time, and each of the five of a narrow float, of text and of nulls, as floats \
-             of 64 bits, so that its plan and its rows disagree, which the walk reports as the \
-             refusal at the rows, as it does where Polars works out a schema of another dtype \
-             than the rows give: stricter by design, and a candidate to report to Polars (a build \
-             of its main branch has fixed all but the nulls)",
+            "Polars 2.2.0 resolves the mean, the median, a quantile, the standard deviation and \
+             the variance of the values in a window as the dtype of what they follow, or, of a \
+             Date, as a Datetime, at schema resolution, and executes the standard deviation and \
+             the variance of a Date, a Datetime and a Time, and each of the five of a narrow \
+             float, of strings and of nulls, as Float64, so that its schema and its rows disagree, \
+             which the walk reports as the refusal at execution, as it does where Polars resolves \
+             a schema of another dtype than the rows give: stricter by design, and a candidate to \
+             report to Polars (a build of its main branch has fixed all but the nulls)",
         )
         .saying("and the rows give Float"),
     ]
@@ -1072,11 +1075,11 @@ fn every_length_of_a_window_is_what_polars_says_of_a_key_of_every_class() {
 }
 
 #[test]
-fn a_rolling_method_is_what_polars_says_in_every_place() {
+fn a_rolling_method_is_what_polars_says_in_every_context() {
     places_grid().assert_agree(&known(), 109_000);
 }
 
 #[test]
-fn a_rolling_method_of_a_key_is_what_polars_says_in_every_place() {
+fn a_rolling_method_of_a_key_is_what_polars_says_in_every_context() {
     by_places_grid().assert_agree(&known(), 89_000);
 }

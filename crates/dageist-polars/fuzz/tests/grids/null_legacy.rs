@@ -1,7 +1,8 @@
 //! Nulls, comparisons and expression shapes from the document's row-level sweeps.
 //!
-//! These cases keep the original tables and expected answers. The Polars oracle plans
-//! the step with expression tracing and, when the plan succeeds, collects its first 100 rows.
+//! These cases keep the original tables and expected answers. The Polars oracle resolves the step's
+//! schema with expression tracing and, when schema resolution succeeds, collects its first 100
+//! rows.
 
 use dageist_editor::document::Document;
 use dageist_engine_contract::Inputs;
@@ -134,7 +135,7 @@ fn join_x(held: &DataType, label: impl Into<String>, key: Value, expected: Expec
     join_on(source_of(held), label, key, expected)
 }
 
-/// The legacy oracle is trace-enabled plan, then Engine::Auto on up to 100 rows.
+/// The legacy oracle is schema resolution with tracing, then `Engine::Auto` on up to 100 rows.
 /// Guard it here as in the original tests so a panic cannot count as a refusal.
 fn judge(trial: &Trial) -> Judged<Outcome> {
     let label = &trial.label;
@@ -940,7 +941,7 @@ fn fraction_cases() -> Vec<Trial> {
 }
 
 #[test]
-fn a_fraction_beside_whole_numbers_has_the_original_join_and_select_controls() {
+fn a_float_beside_integers_has_the_original_join_and_select_controls() {
     judge_named(
         "legacy-null-fraction-comparisons",
         fraction_cases(),
@@ -987,8 +988,9 @@ fn compare_in_join(name: &'static str, operands: Choices<Compared>, cells: usize
 }
 
 fn integer_operands() -> Choices<Compared> {
-    // The untyped values fit i64. Every one is within the signed 64- and 128-bit ranges.
-    // Polars does not decide an untyped i64 literal against UInt128, even below zero.
+    // The values without an explicit dtype fit i64. Every one is within the signed 64- and 128-bit
+    // ranges. Polars does not decide an i64 literal without an explicit dtype against UInt128, even
+    // where it is negative.
     let bounds = [
         (DataType::Int8, i128::from(i8::MIN), i128::from(i8::MAX)),
         (DataType::Int16, i128::from(i16::MIN), i128::from(i16::MAX)),
@@ -1042,17 +1044,17 @@ fn missing_comparisons_at_integer_width_boundaries_are_judged_on_the_original_ro
 }
 
 fn typed_operands() -> Choices<Compared> {
-    // Polars rounds a literal of 32 or 64 bit floats to the whole number it is, where that number
-    // casts exactly (below 2^24 for 32 bit floats beside the 8 and 16 bit whole numbers, which it
-    // meets in 32 bit floats, and below 2^53 otherwise), and decides the comparison where the column
-    // cannot hold it. It leaves a literal of 16 bit floats or of `Boolean` as it is, and a number
-    // that casts inexactly. A number with no dtype and a whole value is the whole number it is, as a
-    // fraction is no whole number's.
+    // Polars rounds a literal of 32 or 64 bit floats to the integer it is, where that integer casts
+    // exactly (below 2^24 for 32 bit floats beside the 8 and 16 bit integers, whose supertype with
+    // them is a 32 bit float, and below 2^53 otherwise), and decides the comparison where the
+    // column cannot hold it. It leaves a literal of 16 bit floats or of `Boolean` as it is, and a
+    // number that casts inexactly. A literal without an explicit dtype and an integral value is the
+    // integer it is, as a float with a fractional part is no integer.
     let integer = |number: i64| json!({ "integer": number });
     let float = |number: f64| json!({ "float": number });
     // The column, the literal, and whether Polars refuses the key.
     let cases: Vec<(DataType, Value, bool)> = vec![
-        // Whole numbers that no longer cast exactly are kept.
+        // Integers that no longer cast exactly are kept.
         (
             DataType::Int8,
             literal_of(integer(1_152_921_504_606_846_976), Some("Float64")),
@@ -1063,7 +1065,7 @@ fn typed_operands() -> Choices<Compared> {
             literal_of(integer(100_000_000), Some("Float32")),
             false,
         ),
-        // A 16 bit float and a flag are not rewritten.
+        // A 16 bit float and a Boolean are not rewritten.
         (
             DataType::Int8,
             literal_of(integer(300), Some("Float16")),
@@ -1084,7 +1086,8 @@ fn typed_operands() -> Choices<Compared> {
             literal_of(integer(-1), Some("Boolean")),
             false,
         ),
-        // Floats that are whole numbers the column cannot hold are decided, typed or not.
+        // Floats that are integers the column cannot hold are decided, with an explicit dtype or
+        // not.
         (DataType::Int8, literal_of(float(300.0), None), true),
         (DataType::UInt8, literal_of(float(-1.0), None), true),
         (DataType::UInt64, literal_of(float(-1.0), None), true),
@@ -1112,7 +1115,7 @@ fn typed_operands() -> Choices<Compared> {
         (DataType::Int16, literal_of(float(300.0), None), false),
         (DataType::Int8, literal_of(float(100.0), None), false),
         (DataType::UInt8, literal_of(float(0.0), None), false),
-        // A fraction is decided for the floats that Polars rounds.
+        // A float with a fractional part is decided for the floats that Polars rounds.
         (DataType::Int8, literal_of(float(1.5), None), true),
         (
             DataType::Int8,
@@ -1130,7 +1133,7 @@ fn typed_operands() -> Choices<Compared> {
             true,
         ),
         // The literal is the value cast to its dtype, as the step engine makes it, so a float or a
-        // text that casts to whole numbers is a whole-number literal, and text that casts to a
+        // string that casts to an integer dtype is an integer literal, and a string that casts to a
         // float is a float.
         (
             DataType::Int8,
@@ -1163,9 +1166,8 @@ fn typed_operands() -> Choices<Compared> {
             literal_of(json!({ "string": "100" }), Some("Int16")),
             false,
         ),
-        // A whole number above what 128 bits of signed whole numbers hold is held by `UInt128`
-        // alone, so Polars decides it for the unsigned columns of 8 to 64 bits and keeps it for
-        // the others.
+        // An integer above what a signed 128 bit integer holds is held by `UInt128` alone, so
+        // Polars decides it for the unsigned columns of 8 to 64 bits and keeps it for the others.
         (
             DataType::UInt8,
             literal_of(
