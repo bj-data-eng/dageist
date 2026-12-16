@@ -211,7 +211,7 @@ fn is_in_given_what_is_nested_as_the_value_it_follows_is_refused_by_a_rule_that_
         let (rule, said) = refused_by_a_rule(given.clone());
         assert_eq!(rule, RULE, "{name}");
         assert!(
-            said.contains("implode") && said.contains("list"),
+            said.contains("Implode") && said.contains("list literal"),
             "{name}: {said}"
         );
         let report = Document::read(&selecting(given), TimeZonePolicy::Validate)
@@ -238,7 +238,10 @@ fn is_in_given_a_numeric_literal_is_refused_by_the_same_rule() {
     let given = field_then("a", vec![is_in(whole(2))]);
     let (rule, said) = refused_by_a_rule(given);
     assert_eq!(rule, RULE);
-    assert!(said.contains("implode") && said.contains("list"), "{said}");
+    assert!(
+        said.contains("Implode") && said.contains("list literal"),
+        "{said}"
+    );
 }
 
 #[test]

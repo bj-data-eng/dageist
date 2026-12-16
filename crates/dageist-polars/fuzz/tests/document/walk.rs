@@ -197,13 +197,13 @@ fn a_connected_list_is_refused_where_the_rows_of_the_table_are_needed_with_polar
     assert!(refusal.at_end());
     let said = refusal.refusal().reason();
     assert!(
-        said.contains("a connected list") && said.contains("the values of another table"),
+        said.contains("A connected list") && said.contains("a column of another table"),
         "{said}"
     );
     // The same of an expression that goes on from the list and still gives a count of its values.
     let sorted = adding_day(from_input("holidays", vec![call("Expr.sort", json!({}))]));
     let said = sorted.refusal().expect("a refusal").refusal().reason();
-    assert!(said.contains("the values of another table"), "{said}");
+    assert!(said.contains("a column of another table"), "{said}");
 }
 
 #[test]
