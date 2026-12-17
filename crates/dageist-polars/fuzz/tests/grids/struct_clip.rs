@@ -85,7 +85,7 @@ fn contexts() -> Choices<Context> {
     )
 }
 
-fn typed(class: Representative) -> Value {
+fn literal_of(class: Representative) -> Value {
     literals::one_of(class)
         .expect("a literal of the class")
         .expression()
@@ -99,10 +99,10 @@ fn literal_values() -> Choices<Value> {
         [
             ("an open whole number", integer_literal(5)),
             ("an open number with a fraction", float_literal(0.5)),
-            ("an Int32 typed in", typed(Representative::Int32)),
-            ("an Int64 typed in", typed(Representative::Int64)),
-            ("a Float64 typed in", typed(Representative::Float64)),
-            ("a UInt8 typed in", typed(Representative::UInt8)),
+            ("an Int32 typed in", literal_of(Representative::Int32)),
+            ("an Int64 typed in", literal_of(Representative::Int64)),
+            ("a Float64 typed in", literal_of(Representative::Float64)),
+            ("a UInt8 typed in", literal_of(Representative::UInt8)),
             ("a text", Written::String("a".to_owned()).expression(None)),
             ("a flag", Written::Boolean(true).expression(None)),
             ("a null", Written::Null.expression(None)),

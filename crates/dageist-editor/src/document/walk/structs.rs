@@ -12,7 +12,7 @@ pub(super) struct StructInput {
     pub(super) name: Option<String>,
     pub(super) class: Option<Representative>,
     pub(super) fields: Option<Fields>,
-    pub(super) loose: bool,
+    pub(super) from_literal_without_dtype: bool,
     pub(super) width: Option<usize>,
 }
 
@@ -107,7 +107,8 @@ impl Walker<'_> {
                     .fields
                     .map(|at| self.fieldsets[at.0].clone())
                     .filter(|_| !sums),
-                loose: !sums && (operand.loose.is_some() || operand.open),
+                from_literal_without_dtype: !sums
+                    && (operand.literal_without_dtype.is_some() || operand.dynamic),
                 width: operand.width.filter(|_| !sums),
             })
             .collect()

@@ -448,16 +448,19 @@ fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not()
             );
         }
     }
-    let loose = |list: &[i64]| {
+    let literal_without_dtype = |list: &[i64]| {
         planned(
             "polars.nth",
             &given("indices", indices(list)).with("strict", boolean(false)),
         )
         .expect("an index the table lacks is left out")
     };
-    assert_eq!(loose(&[5, 0]), [("a".to_owned(), DataType::Int64)]);
-    assert_eq!(loose(&[0, -4, 2]).len(), 2);
-    assert!(loose(&[3, -4]).is_empty());
+    assert_eq!(
+        literal_without_dtype(&[5, 0]),
+        [("a".to_owned(), DataType::Int64)]
+    );
+    assert_eq!(literal_without_dtype(&[0, -4, 2]).len(), 2);
+    assert!(literal_without_dtype(&[3, -4]).is_empty());
 }
 
 /// Python refuses two indices of one column, `duplicate column name b`, wherever the columns are

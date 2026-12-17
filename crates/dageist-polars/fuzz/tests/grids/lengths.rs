@@ -404,7 +404,7 @@ fn forms() -> Choices<Form> {
             ("one value", Form::OneValue),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
-            ("a typed null", Form::TypedNull),
+            ("a typed null", Form::NullWithDtype),
         ],
     )
 }

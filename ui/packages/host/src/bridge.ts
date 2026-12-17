@@ -146,10 +146,10 @@ export function bridgeHost(): Host {
         argument: request.argument,
         candidates: request.candidates,
       }),
-    readTyped: async (request) =>
-      call('read_typed', decodeReadings, {
+    readLiteral: async (request) =>
+      call('read_literal', decodeReadings, {
         text: request.text,
-        typed: request.typed,
+        target: request.target,
         start: request.start,
         argument: request.argument,
       }),

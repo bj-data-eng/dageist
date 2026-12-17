@@ -130,8 +130,8 @@ fn a_pattern_is_written_and_read_as_a_type_of_its_own_and_one_that_is_no_regular
     };
     // A pattern is a string, written as it is entered, and a half-entered one is a document still:
     // the step is refused where it is built, with the reason, not where it is read.
-    for typed in [r#""\\d+""#, r#""(Comp""#] {
-        let text = step(&format!(r#"{{"pattern":{typed}}}"#));
+    for pattern in [r#""\\d+""#, r#""(Comp""#] {
+        let text = step(&format!(r#"{{"pattern":{pattern}}}"#));
         let document = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
         assert_eq!(document.write(), text);
     }

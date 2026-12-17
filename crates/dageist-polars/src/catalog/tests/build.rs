@@ -392,7 +392,7 @@ fn col_names_a_column_or_several() {
 }
 
 #[test]
-fn lit_gives_the_dtype_polars_gives_a_typed_value() {
+fn lit_gives_the_dtype_polars_gives_a_literal_with_dtype() {
     let cases = [
         (Argument::Integer(5), None, DataType::Int32),
         (Argument::Integer(5_000_000_000), None, DataType::Int64),

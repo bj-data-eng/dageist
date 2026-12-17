@@ -148,13 +148,13 @@ impl LocalPolarsQuestions for DurationProbe<'_> {
         Ok(Some(Dtype::String))
     }
 
-    fn typed_literal(
+    fn cast_literal(
         &self,
         _request: &RequestContext,
         _value: &LiteralValue,
         _dtype: &DocumentDtype,
     ) -> Result<Scalar, QueryError<LiteralError>> {
-        panic!("unexpected typed literal question");
+        panic!("unexpected cast literal question");
     }
 
     fn read_date(

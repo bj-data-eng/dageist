@@ -27,7 +27,7 @@ import type {
   NoneView,
   InsertionPointView,
   ParameterView,
-  TypedKind,
+  LiteralTargetKind,
   ValueRequest,
 } from '@dageist/host';
 import type { Entry, Offer, OfferGroup } from '@dageist/design';
@@ -48,7 +48,7 @@ import {
 } from '@dageist/design';
 
 import type { Asked } from './ask';
-import { useReadTyped } from './ask';
+import { useReadLiteral } from './ask';
 import { useDrafts, draftKey } from './drafts';
 import { useStepAt, useStepEdits } from './editor';
 import type { Sent } from './editSession';
@@ -550,7 +550,7 @@ export function DtypeDrawing({
 }
 
 /** Returns what the engine is asked to parse typed input as, for a literal of `type`. */
-function typedInto(type: LiteralType): TypedKind {
+function literalTargetOf(type: LiteralType): LiteralTargetKind {
   switch (type) {
     case 'duration':
       return { kind: 'duration' };
@@ -632,8 +632,8 @@ export function LiteralDrawing({
   const waiting = type === 'duration' || type === 'pattern' || type === 'path' ? type : 'value';
   const list = useListState();
   // The engine parses what is typed, only while the list is open.
-  const readings = useReadTyped(
-    list.open ? { text: list.typed, typed: typedInto(type), slot: null } : null,
+  const readings = useReadLiteral(
+    list.open ? { text: list.typed, target: literalTargetOf(type), slot: null } : null,
   );
   const shown: { label: string; look: 'plain' | 'quoted' | 'none' } =
     value === null
@@ -677,8 +677,8 @@ function TimeZoneDrawing({
 }): React.JSX.Element {
   const list = useListState();
   // The engine parses what is typed, only while the list is open.
-  const readings = useReadTyped(
-    list.open ? { text: list.typed, typed: typedInto('timeZone'), slot: null } : null,
+  const readings = useReadLiteral(
+    list.open ? { text: list.typed, target: literalTargetOf('timeZone'), slot: null } : null,
   );
   const value = shownOf(argument);
   const isNone = none !== null && argument?.kind === 'timeZone' && argument.zone === null;

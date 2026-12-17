@@ -605,7 +605,7 @@ fn native_worker_refuses_a_literal_looked_up_in_a_list_of_dynamic_literals_and_k
     use serde_json::json;
 
     let running = Running::over(
-        "lookup-open",
+        "lookup-without-dtype",
         df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
     );
     let repeat = |dtype: Option<&str>| {

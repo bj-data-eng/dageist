@@ -1357,7 +1357,7 @@ struct BaseLabels {
     /// by casting it strictly.
     cast_by_the_build: Vec<String>,
     /// An integer literal without an explicit dtype.
-    untyped: Vec<String>,
+    without_dtype: Vec<String>,
     /// A null of a dtype, or a column of nulls.
     nulls: Vec<String>,
 }
@@ -1366,7 +1366,7 @@ fn base_labels() -> BaseLabels {
     let mut labels = BaseLabels {
         cast_by_polars: Vec::new(),
         cast_by_the_build: Vec::new(),
-        untyped: Vec::new(),
+        without_dtype: Vec::new(),
         nulls: Vec::new(),
     };
     for (label, base) in bases("base").iter() {
@@ -1389,7 +1389,7 @@ fn base_labels() -> BaseLabels {
                     labels.cast_by_the_build.push(label.to_owned());
                 }
             }
-            Base::Literal(Written::Integer(_), None) => labels.untyped.push(label.to_owned()),
+            Base::Literal(Written::Integer(_), None) => labels.without_dtype.push(label.to_owned()),
             Base::Literal(Written::Null, _) => labels.nulls.push(label.to_owned()),
             Base::Column(column, _) if column.label == "Null" => {
                 labels.nulls.push(label.to_owned())
@@ -1440,7 +1440,7 @@ fn known_bases() -> Vec<Known<Kind>> {
             Kind::CannotTellPolarsAllows,
             Pattern::new()
                 .is("method", "Expr.str.to_integer")
-                .one_of("base", &labels.untyped),
+                .one_of("base", &labels.without_dtype),
             "a base literal without an explicit dtype takes the dtype of what it meets, and the \
              walk leaves its dtype not known beside a string, and does not read it as a base \
              (#227)",

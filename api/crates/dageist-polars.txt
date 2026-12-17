@@ -48,8 +48,6 @@ pub dageist_polars::catalog::PatternMeans::Literal
 pub dageist_polars::catalog::PatternMeans::RegularExpression
 pub struct dageist_polars::catalog::Arguments
 impl dageist_polars::catalog::Arguments
-pub fn dageist_polars::catalog::Arguments::bare(&self, parameter: &str) -> core::option::Option<dageist_catalog::fill::Scalar>
-pub fn dageist_polars::catalog::Arguments::bare_items(&self, parameter: &str) -> &[core::option::Option<dageist_catalog::fill::Scalar>]
 pub fn dageist_polars::catalog::Arguments::boolean(&self, parameter: &'static str, default: bool) -> core::result::Result<bool, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::choice(&self, parameter: &'static str, words: &[&'static str], default: &'static str) -> core::result::Result<&'static str, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::columns(&self, parameter: &'static str) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, dageist_engine_contract::build_error::BuildError>
@@ -62,13 +60,15 @@ pub fn dageist_polars::catalog::Arguments::get(&self, parameter: &str) -> core::
 pub fn dageist_polars::catalog::Arguments::new() -> Self
 pub fn dageist_polars::catalog::Arguments::pairs(&self, parameter: &'static str) -> core::result::Result<alloc::vec::Vec<(dageist_polars::catalog::Argument, dageist_polars::catalog::Argument)>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::pattern(&self, parameter: &'static str, means: dageist_polars::catalog::PatternMeans) -> core::result::Result<alloc::string::String, dageist_engine_contract::build_error::BuildError>
-pub fn dageist_polars::catalog::Arguments::reading_bare_of(self, call: &dageist_engine_contract::call::Call) -> Self
+pub fn dageist_polars::catalog::Arguments::reading_scalars_without_dtype_of(self, call: &dageist_engine_contract::call::Call) -> Self
 pub fn dageist_polars::catalog::Arguments::required_expression(&self, parameter: &'static str) -> core::result::Result<polars_plan::dsl::expr::Expr, dageist_engine_contract::build_error::BuildError>
+pub fn dageist_polars::catalog::Arguments::scalar_without_dtype(&self, parameter: &str) -> core::option::Option<dageist_catalog::fill::Scalar>
+pub fn dageist_polars::catalog::Arguments::scalars_without_dtype_in(&self, parameter: &str) -> &[core::option::Option<dageist_catalog::fill::Scalar>]
 pub fn dageist_polars::catalog::Arguments::string(&self, parameter: &'static str) -> core::result::Result<core::option::Option<alloc::string::String>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::strings(&self, parameter: &'static str) -> core::result::Result<core::option::Option<alloc::vec::Vec<alloc::string::String>>, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::table(&self, parameter: &'static str) -> core::result::Result<polars_lazy::frame::LazyFrame, dageist_engine_contract::build_error::BuildError>
 pub fn dageist_polars::catalog::Arguments::time_zone(&self, parameter: &'static str, takes_none: bool) -> core::result::Result<core::option::Option<polars_core::datatypes::temporal::time_zone::TimeZone>, dageist_engine_contract::build_error::BuildError>
-pub fn dageist_polars::catalog::Arguments::with_bare(self, parameter: &str, scalars: impl core::iter::traits::collect::IntoIterator<Item = core::option::Option<dageist_catalog::fill::Scalar>>) -> Self
+pub fn dageist_polars::catalog::Arguments::with_scalars_without_dtype(self, parameter: &str, scalars: impl core::iter::traits::collect::IntoIterator<Item = core::option::Option<dageist_catalog::fill::Scalar>>) -> Self
 pub const fn dageist_polars::catalog::any_datetime() -> polars_core::datatypes::dtype::DataType
 pub fn dageist_polars::catalog::builder(id: &dageist_catalog::EntryId) -> core::option::Option<dageist_polars::catalog::Build>
 pub fn dageist_polars::catalog::check_duration(text: &str, using: dageist_engine_contract::polars::duration::DurationUse, on: &polars_core::datatypes::dtype::DataType) -> core::result::Result<(), dageist_engine_contract::polars::duration::DurationError>
@@ -117,6 +117,7 @@ pub fn dageist_polars::InProcessEngine::block(&self, request: &dageist_engine_co
 pub fn dageist_polars::InProcessEngine::open_parquet(&self, request: &dageist_engine_contract::request::RequestContext, directory: &std::path::Path) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::handles::ParquetTable>
 pub fn dageist_polars::InProcessEngine::table_metadata(&self, request: &dageist_engine_contract::request::RequestContext, table: dageist_engine_contract::handles::TableRef<'_>) -> dageist_engine_contract::engine::OperationResult<dageist_engine_contract::operation::TableMetadata>
 impl dageist_engine_contract::polars::interface::LocalPolarsQuestions for dageist_polars::InProcessEngine
+pub fn dageist_polars::InProcessEngine::cast_literal(&self, context: &dageist_engine_contract::request::RequestContext, value: &dageist_engine_contract::scalar::LiteralValue, dtype: &dageist_engine_contract::dtype::DocumentDtype) -> core::result::Result<dageist_engine_contract::scalar::Scalar, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::literal::LiteralError>>
 pub fn dageist_polars::InProcessEngine::check_duration(&self, context: &dageist_engine_contract::request::RequestContext, text: &str, using: dageist_engine_contract::polars::duration::DurationUse, on: &dageist_engine_contract::polars::duration::TemporalDtype) -> core::result::Result<(), dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::duration::DurationError>>
 pub fn dageist_polars::InProcessEngine::check_json_path(&self, context: &dageist_engine_contract::request::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::pattern::PatternError>>
 pub fn dageist_polars::InProcessEngine::check_pattern(&self, context: &dageist_engine_contract::request::RequestContext, text: &str) -> core::result::Result<(), dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::pattern::PatternError>>
@@ -125,7 +126,6 @@ pub fn dageist_polars::InProcessEngine::pattern_groups(&self, context: &dageist_
 pub fn dageist_polars::InProcessEngine::range_count(&self, context: &dageist_engine_contract::request::RequestContext, request: &dageist_engine_contract::polars::range::RangeRequest) -> core::result::Result<dageist_engine_contract::polars::range::RangeCount, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::range::RangeError>>
 pub fn dageist_polars::InProcessEngine::read_date(&self, context: &dageist_engine_contract::request::RequestContext, text: &str) -> core::result::Result<alloc::string::String, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::literal::DateReadError>>
 pub fn dageist_polars::InProcessEngine::time_zone_policy(&self) -> dageist_engine_contract::timezone::TimeZonePolicy
-pub fn dageist_polars::InProcessEngine::typed_literal(&self, context: &dageist_engine_contract::request::RequestContext, value: &dageist_engine_contract::scalar::LiteralValue, dtype: &dageist_engine_contract::dtype::DocumentDtype) -> core::result::Result<dageist_engine_contract::scalar::Scalar, dageist_engine_contract::polars::interface::QueryError<dageist_engine_contract::polars::literal::LiteralError>>
 pub struct dageist_polars::ParquetTable
 impl dageist_polars::ParquetTable
 pub fn dageist_polars::ParquetTable::block(&self, offset: usize, length: usize, columns: &[alloc::string::String]) -> core::result::Result<dageist_engine_contract::operation::Block, dageist_engine_contract::error::EngineError>

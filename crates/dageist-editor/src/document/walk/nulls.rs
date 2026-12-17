@@ -15,11 +15,13 @@ use dageist_engine_contract::{Call, Dtype, Expression, Root, Schema, Value};
 fn is_a_comparison(method: &Call) -> bool {
     is_a_comparison_of_its_receiver(method)
         || (method.entry_id() == "Expr.is_between"
-            && operands(method).into_iter().any(is_an_untyped_null))
+            && operands(method)
+                .into_iter()
+                .any(is_a_null_literal_without_dtype))
 }
 
 /// Whether an expression is a null literal and no more, which is given no dtype.
-pub(super) fn is_an_untyped_null(expression: &Expression) -> bool {
+pub(super) fn is_a_null_literal_without_dtype(expression: &Expression) -> bool {
     is_a_null(expression)
         && matches!(expression.root(), Root::Call(root) if root.argument("dtype").is_none())
 }

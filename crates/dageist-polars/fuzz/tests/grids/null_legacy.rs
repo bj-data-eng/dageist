@@ -569,7 +569,7 @@ fn interval(lower: Value, upper: Value) -> Value {
     )
 }
 
-fn typed_null(word: &str) -> Value {
+fn null_with_dtype(word: &str) -> Value {
     expression_from(
         literal_of(json!({ "boolean": null }), Some(word)),
         Vec::new(),
@@ -669,7 +669,7 @@ fn null_join_cases() -> Vec<Trial> {
         ),
         join(
             "a typed null bounds a column of the same dtype",
-            key_of(column("a"), integer_literal(1), typed_null("Int64")),
+            key_of(column("a"), integer_literal(1), null_with_dtype("Int64")),
             ALLOW,
         ),
         join(
@@ -677,7 +677,7 @@ fn null_join_cases() -> Vec<Trial> {
             key_of(
                 column_then("a", vec![bare_call("Expr.max")]),
                 column("k"),
-                typed_null("Int32"),
+                null_with_dtype("Int32"),
             ),
             ALLOW,
         ),
@@ -1054,7 +1054,7 @@ fn missing_comparisons_at_integer_width_boundaries_are_judged_on_the_original_ro
     compare_in_join("legacy-null-integer-bounds", integer_operands(), 384);
 }
 
-fn typed_operands() -> Choices<Compared> {
+fn operands_with_dtypes() -> Choices<Compared> {
     // Polars rounds a literal of 32 or 64 bit floats to the integer it is, where that integer casts
     // exactly (below 2^24 for 32 bit floats beside the 8 and 16 bit integers, whose supertype with
     // them is a 32 bit float, and below 2^53 otherwise), and decides the comparison where the
@@ -1235,8 +1235,12 @@ fn typed_operands() -> Choices<Compared> {
 }
 
 #[test]
-fn missing_comparisons_with_typed_literals_keep_the_original_coercion_edges() {
-    compare_in_join("legacy-null-typed-comparisons", typed_operands(), 128);
+fn missing_comparisons_with_literals_with_dtype_keep_the_original_coercion_edges() {
+    compare_in_join(
+        "legacy-null-comparisons-with-dtypes",
+        operands_with_dtypes(),
+        128,
+    );
 }
 
 fn cast_controls() -> Vec<Trial> {

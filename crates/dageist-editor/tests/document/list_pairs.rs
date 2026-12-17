@@ -138,7 +138,7 @@ const SETS: [&str; 4] = [
 ];
 
 /// A null as the dtype `List(Int64)` gives it: a literal given the dtype.
-fn a_typed_null() -> Value {
+fn a_null_with_dtype() -> Value {
     call(
         "polars.lit",
         json!({ "value": { "boolean": null }, "dtype": { "dtype": "List(Int64)" } }),
@@ -164,14 +164,14 @@ fn a_set_beside_a_null_is_allowed_in_every_context() {
     // of the four sets, whatever the position and whatever follows.
     let nulls = [
         ("untyped", expression_from(a_null(), Vec::new())),
-        ("typed", expression_from(a_typed_null(), Vec::new())),
+        ("typed", expression_from(a_null_with_dtype(), Vec::new())),
         ("cast", a_cast_null()),
     ];
     for method in SETS {
         for (form, nulled) in &nulls {
-            let bare = on("whole", method, "other", nulled.clone());
+            let without_methods = on("whole", method, "other", nulled.clone());
             assert_eq!(
-                refused_by(bare.clone()),
+                refused_by(without_methods.clone()),
                 None,
                 "{method} beside a null {form} in a select"
             );
@@ -222,7 +222,7 @@ fn a_set_beside_a_null_is_allowed_in_every_context() {
 fn a_null_that_is_the_receiver_of_a_set_is_allowed_as_the_other_list_is() {
     for method in SETS {
         let expression = expression_from(
-            a_typed_null(),
+            a_null_with_dtype(),
             vec![call(method, json!({ "other": field("whole") }))],
         );
         assert_eq!(refused_by(expression), None, "{method} of a typed null");
@@ -323,7 +323,7 @@ fn number_root() -> Value {
     call("polars.lit", json!({ "value": { "integer": 1 } }))
 }
 
-fn typed_in_without_a_dtype() -> Value {
+fn literal_without_dtype() -> Value {
     integer_literal(1)
 }
 
@@ -335,19 +335,13 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
             "whole",
             "Expr.list.gather",
             "indices",
-            typed_in_without_a_dtype()
+            literal_without_dtype()
         ))
         .as_deref(),
         rule
     );
     assert_eq!(
-        refused_by(on(
-            "two",
-            "Expr.arr.dot",
-            "other",
-            typed_in_without_a_dtype()
-        ))
-        .as_deref(),
+        refused_by(on("two", "Expr.arr.dot", "other", literal_without_dtype())).as_deref(),
         rule
     );
     assert_eq!(
@@ -355,20 +349,20 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
             "two",
             "Expr.list.concat",
             "other",
-            many(vec![typed_in_without_a_dtype()])
+            many(vec![literal_without_dtype()])
         ))
         .as_deref(),
         rule
     );
     // The number stays open through the calls that keep it so, and when it is the value that is
     // joined to an array.
-    let kept_open = || expression_from(number_root(), vec![call("Expr.abs", json!({}))]);
+    let kept_dynamic = || expression_from(number_root(), vec![call("Expr.abs", json!({}))]);
     assert_eq!(
-        refused_by(on("whole", "Expr.list.gather", "indices", kept_open())).as_deref(),
+        refused_by(on("whole", "Expr.list.gather", "indices", kept_dynamic())).as_deref(),
         rule
     );
     assert_eq!(
-        refused_by(on("two", "Expr.arr.dot", "other", kept_open())).as_deref(),
+        refused_by(on("two", "Expr.arr.dot", "other", kept_dynamic())).as_deref(),
         rule
     );
     assert_eq!(
@@ -388,7 +382,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
             "whole",
             "Expr.list.concat",
             "other",
-            many(vec![typed_in_without_a_dtype()])
+            many(vec![literal_without_dtype()])
         ))
         .as_deref(),
         rule

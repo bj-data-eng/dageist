@@ -1089,7 +1089,7 @@ fn keys_that_an_unnest_of_one_field_names_alike_are_refused_as_a_repeated_pair()
 }
 
 #[test]
-fn a_field_of_an_untyped_number_adapts_to_what_it_meets_so_the_walk_says_no_dtype_for_it() {
+fn a_field_of_a_literal_without_dtype_adapts_to_what_it_meets_so_the_walk_says_no_dtype_for_it() {
     // Polars keeps a numeric literal without an explicit dtype open inside a struct, so reading its
     // field and meeting an unsigned integer gives that unsigned dtype, where a field of a column,
     // which has its dtype, meets it at the dtype both hold. The walk does not say which of the two
@@ -1375,8 +1375,8 @@ fn arithmetic_given_a_struct_to_meet_is_not_said_by_the_walk() {
 // ---------------------------------------------------------------------------
 // A numeric literal without an explicit dtype in a struct that is a join's key
 
-fn struct_of_a_number(typed: bool) -> Value {
-    let literal = if typed {
+fn struct_of_a_number(with_dtype: bool) -> Value {
+    let literal = if with_dtype {
         call(
             "polars.lit",
             json!({ "value": { "integer": 5 }, "dtype": { "dtype": "Int32" } }),
@@ -1394,7 +1394,8 @@ fn struct_of_a_number(typed: bool) -> Value {
 }
 
 #[test]
-fn a_struct_of_an_untyped_number_as_a_key_is_not_said_by_the_walk_where_polars_matches_its_dtype() {
+fn a_struct_of_a_literal_without_dtype_as_a_key_is_not_said_by_the_walk_where_polars_matches_its_dtype()
+ {
     // Polars keeps the number open in a key, so the key does not match the same struct with the
     // number given its dtype, though both resolve to one: the open number is `dyn` in the dtype
     // of the key, and does not match the dtype it resolves to on the other side.
@@ -1409,17 +1410,21 @@ fn a_struct_of_an_untyped_number_as_a_key_is_not_said_by_the_walk_where_polars_m
             }),
         )
     };
-    let open_and_typed = ask_step(key(false, true));
+    let without_and_with_dtype = ask_step(key(false, true));
     assert!(
-        matches!(open_and_typed.polars, Said::Refuses(_)),
+        matches!(without_and_with_dtype.polars, Said::Refuses(_)),
         "{:?}",
-        open_and_typed.polars
+        without_and_with_dtype.polars
     );
-    assert_the_walk_cannot_tell(&open_and_typed, "a key of an open number");
+    assert_the_walk_cannot_tell(&without_and_with_dtype, "a key of an open number");
     // Both given an explicit dtype, the keys are of one dtype, which the walk says.
-    let typed = ask_step(key(true, true));
-    assert_eq!(typed.polars, Said::Accepts, "{:?}", typed.polars);
-    assert!(typed.walk_refusal.is_none(), "{:?}", typed.walk_refusal);
+    let with_dtype = ask_step(key(true, true));
+    assert_eq!(with_dtype.polars, Said::Accepts, "{:?}", with_dtype.polars);
+    assert!(
+        with_dtype.walk_refusal.is_none(),
+        "{:?}",
+        with_dtype.walk_refusal
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1452,7 +1457,7 @@ fn a_struct_is_filled_forward_or_backward_and_by_no_other_strategy() {
 }
 
 #[test]
-fn a_struct_of_an_untyped_number_that_a_call_keeps_is_as_open_as_the_struct_as_a_key() {
+fn a_struct_of_a_literal_without_dtype_that_a_call_keeps_is_as_dynamic_as_the_struct_as_a_key() {
     // The struct stays open through the calls that keep it, as the largest of one does.
     for method in ["Expr.max", "Expr.last"] {
         let kept = expression_from(
@@ -1534,7 +1539,7 @@ fn two_inputs_that_write_one_name_are_refused_though_another_writes_none_known()
 }
 
 #[test]
-fn an_open_number_in_a_struct_in_a_struct_is_as_open_as_one_in_a_struct_as_a_key() {
+fn a_literal_without_dtype_in_a_struct_in_a_struct_is_as_dynamic_as_one_in_a_struct_as_a_key() {
     let inner = expression_from(
         call(
             "polars.struct",
@@ -1739,8 +1744,8 @@ fn an_unnest_of_one_value_beside_a_boolean_is_not_refused_for_what_it_is_though_
 }
 
 /// A numeric literal without an explicit dtype, or given the dtype that Polars gives it.
-fn a_float(typed: bool) -> Value {
-    if typed {
+fn a_float(with_dtype: bool) -> Value {
+    if with_dtype {
         call(
             "polars.lit",
             json!({ "value": { "float": 1e40 }, "dtype": { "dtype": "Float64" } }),
@@ -1750,8 +1755,8 @@ fn a_float(typed: bool) -> Value {
     }
 }
 
-fn an_integer(typed: bool) -> Value {
-    if typed {
+fn an_integer(with_dtype: bool) -> Value {
+    if with_dtype {
         call(
             "polars.lit",
             json!({ "value": { "integer": 5 }, "dtype": { "dtype": "Int32" } }),
@@ -1811,54 +1816,55 @@ fn assert_not_told_for(found: &Found, unknown: &Unknown, what: &str) {
 }
 
 #[test]
-fn the_counts_of_a_struct_of_an_open_number_are_as_open_as_the_struct_as_a_key() {
+fn the_counts_of_a_struct_of_a_literal_without_dtype_are_as_dynamic_as_the_struct_as_a_key() {
     // The number stays open in the field that `value_counts` writes of the struct it counts, so
     // the key is not told, as the struct is not.
-    let key = |typed: bool| {
+    let key = |with_dtype: bool| {
         expression_from(
-            struct_of(expression_from(a_float(typed), vec![])),
+            struct_of(expression_from(a_float(with_dtype), vec![])),
             vec![counts(), largest()],
         )
     };
     let found = join_of(key(false), key(true));
     assert_not_told_for(
         &found,
-        &Unknown::AnOpenNumberInAKey,
+        &Unknown::ALiteralWithoutDtypeInAKey,
         "the counts of a struct",
     );
     // With the number given an explicit dtype on both sides the keys are of one dtype, which the
     // walk says.
-    let typed = join_of(key(true), key(true));
-    assert_eq!(typed.polars, Said::Accepts, "{:?}", typed.polars);
+    let with_dtype = join_of(key(true), key(true));
+    assert_eq!(with_dtype.polars, Said::Accepts, "{:?}", with_dtype.polars);
     assert!(
-        typed.walk_knows_nothing_of_it.is_none(),
+        with_dtype.walk_knows_nothing_of_it.is_none(),
         "{:?}",
-        typed.walk_knows_nothing_of_it
+        with_dtype.walk_knows_nothing_of_it
     );
 }
 
 #[test]
-fn the_counts_of_an_open_number_are_as_open_as_the_number_in_a_struct_as_a_key() {
+fn the_counts_of_a_literal_without_dtype_are_as_dynamic_as_the_literal_in_a_struct_as_a_key() {
     // `value_counts` of a numeric literal without an explicit dtype writes it as the field of its
     // values, open as it was, which Polars does not match with the dtype the other key resolves to,
     // whichever side the key is on, whatever the number, and whatever goes on from the counts.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
-        ("the largest of the counts of a float", |typed| {
-            expression_from(a_float(typed), vec![counts(), largest()])
+        ("the largest of the counts of a float", |with_dtype| {
+            expression_from(a_float(with_dtype), vec![counts(), largest()])
         }),
-        ("the largest of the counts of a whole number", |typed| {
-            expression_from(an_integer(typed), vec![counts(), largest()])
-        }),
-        ("the first of the counts of a float", |typed| {
+        (
+            "the largest of the counts of a whole number",
+            |with_dtype| expression_from(an_integer(with_dtype), vec![counts(), largest()]),
+        ),
+        ("the first of the counts of a float", |with_dtype| {
             expression_from(
-                a_float(typed),
+                a_float(with_dtype),
                 vec![counts(), call("Expr.first", json!({}))],
             )
         }),
-        ("the proportions of a float", |typed| {
+        ("the proportions of a float", |with_dtype| {
             expression_from(
-                a_float(typed),
+                a_float(with_dtype),
                 vec![
                     call(
                         "Expr.value_counts",
@@ -1868,31 +1874,34 @@ fn the_counts_of_an_open_number_are_as_open_as_the_number_in_a_struct_as_a_key()
                 ],
             )
         }),
-        ("the counts of a float with its fields renamed", |typed| {
+        (
+            "the counts of a float with its fields renamed",
+            |with_dtype| {
+                expression_from(
+                    a_float(with_dtype),
+                    vec![counts(), rename(&["v", "n"]), largest()],
+                )
+            },
+        ),
+        ("the counts of a float without its counts", |with_dtype| {
             expression_from(
-                a_float(typed),
-                vec![counts(), rename(&["v", "n"]), largest()],
-            )
-        }),
-        ("the counts of a float without its counts", |typed| {
-            expression_from(
-                a_float(typed),
+                a_float(with_dtype),
                 vec![counts(), drop_fields(&["count"], None), largest()],
             )
         }),
-        ("the counts of the counts of a float", |typed| {
-            expression_from(a_float(typed), vec![counts(), counts(), largest()])
+        ("the counts of the counts of a float", |with_dtype| {
+            expression_from(a_float(with_dtype), vec![counts(), counts(), largest()])
         }),
-        ("a struct of the counts of a float", |typed| {
+        ("a struct of the counts of a float", |with_dtype| {
             expression_from(
-                struct_of(expression_from(a_float(typed), vec![counts()])),
+                struct_of(expression_from(a_float(with_dtype), vec![counts()])),
                 vec![largest()],
             )
         }),
     ];
     for (what, key) in cases {
-        for open_on_the_left in [true, false] {
-            let (left, right) = if open_on_the_left {
+        for without_dtype_on_the_left in [true, false] {
+            let (left, right) = if without_dtype_on_the_left {
                 (key(false), key(true))
             } else {
                 (key(true), key(false))
@@ -1916,42 +1925,48 @@ fn the_counts_of_an_open_number_are_as_open_as_the_number_in_a_struct_as_a_key()
                 found.walked_name
             );
         }
-        let typed = join_of(key(true), key(true));
-        assert_eq!(typed.polars, Said::Accepts, "{what}: {:?}", typed.polars);
-        assert!(
-            typed.walk_knows_nothing_of_it.is_none(),
+        let with_dtype = join_of(key(true), key(true));
+        assert_eq!(
+            with_dtype.polars,
+            Said::Accepts,
             "{what}: {:?}",
-            typed.walk_knows_nothing_of_it
+            with_dtype.polars
+        );
+        assert!(
+            with_dtype.walk_knows_nothing_of_it.is_none(),
+            "{what}: {:?}",
+            with_dtype.walk_knows_nothing_of_it
         );
     }
 }
 
 #[test]
-fn the_counts_of_an_open_number_are_told_as_an_open_number_in_a_key() {
+fn the_counts_of_a_literal_without_dtype_are_told_as_a_literal_without_dtype_in_a_key() {
     // Where the key ends in the struct of the counts, or in a call that keeps it, the words are
     // those of the open number, not of a dtype that is not known.
     for (what, key) in [
         (
             "the largest of the counts of a float",
-            (|typed| expression_from(a_float(typed), vec![counts(), largest()]))
+            (|with_dtype| expression_from(a_float(with_dtype), vec![counts(), largest()]))
                 as fn(bool) -> Value,
         ),
-        ("the largest of the counts of a whole number", |typed| {
-            expression_from(an_integer(typed), vec![counts(), largest()])
-        }),
+        (
+            "the largest of the counts of a whole number",
+            |with_dtype| expression_from(an_integer(with_dtype), vec![counts(), largest()]),
+        ),
     ] {
         let found = join_of(key(false), key(true));
-        assert_not_told_for(&found, &Unknown::AnOpenNumberInAKey, what);
+        assert_not_told_for(&found, &Unknown::ALiteralWithoutDtypeInAKey, what);
     }
 }
 
 #[test]
-fn a_field_read_from_the_counts_of_an_open_number_is_open_as_a_key() {
+fn a_field_read_from_the_counts_of_a_literal_without_dtype_is_dynamic_as_a_key() {
     // The field that holds the values is as open as the number it holds, and so is any call that
     // goes on from it, whose dtype the tables do not hold.
-    let key = |typed: bool| {
+    let key = |with_dtype: bool| {
         expression_from(
-            a_float(typed),
+            a_float(with_dtype),
             vec![counts(), the_field("literal"), largest()],
         )
     };
@@ -1970,13 +1985,14 @@ fn a_field_read_from_the_counts_of_an_open_number_is_open_as_a_key() {
 }
 
 #[test]
-fn a_struct_made_of_a_field_of_the_counts_of_an_open_number_is_as_open_as_the_number() {
+fn a_struct_made_of_a_field_of_the_counts_of_a_literal_without_dtype_is_as_dynamic_as_the_literal()
+{
     // A field read from what `value_counts` writes of an open number is open, and so is the
     // struct that is made of it, whose field's dtype the walk does not hold.
-    let key = |typed: bool| {
+    let key = |with_dtype: bool| {
         expression_from(
             struct_of(expression_from(
-                a_float(typed),
+                a_float(with_dtype),
                 vec![counts(), the_field("literal")],
             )),
             vec![largest()],
@@ -2082,7 +2098,7 @@ fn negated() -> Value {
 }
 
 #[test]
-fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
+fn a_literal_without_dtype_that_a_call_keeps_dynamic_is_not_told_as_a_join_key() {
     // Polars keeps a numeric literal without an explicit dtype open, as `dyn float` or `dyn int`,
     // through the calls that give back the dtype they follow, through `repeat`, through a condition
     // whose values are all open and through a struct, so a join's key that holds one is not matched
@@ -2090,73 +2106,84 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
     // follows the number.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
-        ("the absolute value of a float", |typed| {
-            expression_from(a_float(typed), vec![absolute()])
+        ("the absolute value of a float", |with_dtype| {
+            expression_from(a_float(with_dtype), vec![absolute()])
         }),
-        ("the negation of a float", |typed| {
-            expression_from(a_float(typed), vec![negated()])
+        ("the negation of a float", |with_dtype| {
+            expression_from(a_float(with_dtype), vec![negated()])
         }),
-        ("the absolute value of a whole number", |typed| {
-            expression_from(an_integer(typed), vec![absolute()])
+        ("the absolute value of a whole number", |with_dtype| {
+            expression_from(an_integer(with_dtype), vec![absolute()])
         }),
-        ("the negation of a whole number", |typed| {
-            expression_from(an_integer(typed), vec![negated()])
-        }),
-        ("the largest of the absolute value of a float", |typed| {
-            expression_from(a_float(typed), vec![absolute(), largest()])
-        }),
-        ("the sum of the absolute value of a whole number", |typed| {
-            expression_from(
-                an_integer(typed),
-                vec![absolute(), call("Expr.sum", json!({}))],
-            )
+        ("the negation of a whole number", |with_dtype| {
+            expression_from(an_integer(with_dtype), vec![negated()])
         }),
         (
-            "the first of the absolute value of a whole number",
-            |typed| {
+            "the largest of the absolute value of a float",
+            |with_dtype| expression_from(a_float(with_dtype), vec![absolute(), largest()]),
+        ),
+        (
+            "the sum of the absolute value of a whole number",
+            |with_dtype| {
                 expression_from(
-                    an_integer(typed),
+                    an_integer(with_dtype),
+                    vec![absolute(), call("Expr.sum", json!({}))],
+                )
+            },
+        ),
+        (
+            "the first of the absolute value of a whole number",
+            |with_dtype| {
+                expression_from(
+                    an_integer(with_dtype),
                     vec![absolute(), call("Expr.first", json!({}))],
                 )
             },
         ),
         (
             "the absolute value of the largest of the absolute value of a float",
-            |typed| expression_from(a_float(typed), vec![absolute(), largest(), absolute()]),
+            |with_dtype| {
+                expression_from(a_float(with_dtype), vec![absolute(), largest(), absolute()])
+            },
         ),
         (
             "the absolute value of the absolute value of a float",
-            |typed| expression_from(a_float(typed), vec![absolute(), absolute()]),
+            |with_dtype| expression_from(a_float(with_dtype), vec![absolute(), absolute()]),
         ),
         (
             "the largest of the counts of the absolute value of a float",
-            |typed| expression_from(a_float(typed), vec![absolute(), counts(), largest()]),
+            |with_dtype| {
+                expression_from(a_float(with_dtype), vec![absolute(), counts(), largest()])
+            },
         ),
-        ("the largest of a repeated float", |typed| {
+        ("the largest of a repeated float", |with_dtype| {
             expression_from(
-                repeated(expression_from(a_float(typed), vec![])),
+                repeated(expression_from(a_float(with_dtype), vec![])),
                 vec![largest()],
             )
         }),
-        ("the largest of a struct of a repeated float", |typed| {
+        (
+            "the largest of a struct of a repeated float",
+            |with_dtype| {
+                expression_from(
+                    struct_of(expression_from(
+                        repeated(expression_from(a_float(with_dtype), vec![])),
+                        vec![],
+                    )),
+                    vec![largest()],
+                )
+            },
+        ),
+        ("a struct of the absolute value of a float", |with_dtype| {
             expression_from(
-                struct_of(expression_from(
-                    repeated(expression_from(a_float(typed), vec![])),
-                    vec![],
-                )),
-                vec![largest()],
-            )
-        }),
-        ("a struct of the absolute value of a float", |typed| {
-            expression_from(
-                struct_of(expression_from(a_float(typed), vec![absolute()])),
+                struct_of(expression_from(a_float(with_dtype), vec![absolute()])),
                 vec![],
             )
         }),
         (
             "the largest of a condition whose values are the counts of a float",
-            |typed| {
-                let mut key = condition_of(|| expression_from(a_float(typed), vec![counts()]));
+            |with_dtype| {
+                let mut key = condition_of(|| expression_from(a_float(with_dtype), vec![counts()]));
                 key["expression"]["methods"]
                     .as_array_mut()
                     .expect("the links of an expression")
@@ -2166,9 +2193,12 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
         ),
         (
             "the largest of a condition whose values are structs of a float",
-            |typed| {
+            |with_dtype| {
                 let mut key = condition_of(|| {
-                    expression_from(struct_of(expression_from(a_float(typed), vec![])), vec![])
+                    expression_from(
+                        struct_of(expression_from(a_float(with_dtype), vec![])),
+                        vec![],
+                    )
                 });
                 key["expression"]["methods"]
                     .as_array_mut()
@@ -2179,23 +2209,32 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
         ),
     ];
     for (what, key) in cases {
-        for open_on_the_left in [true, false] {
-            let (left, right) = if open_on_the_left {
+        for without_dtype_on_the_left in [true, false] {
+            let (left, right) = if without_dtype_on_the_left {
                 (key(false), key(true))
             } else {
                 (key(true), key(false))
             };
-            assert_not_told_for(&join_of(left, right), &Unknown::AnOpenNumberInAKey, what);
+            assert_not_told_for(
+                &join_of(left, right),
+                &Unknown::ALiteralWithoutDtypeInAKey,
+                what,
+            );
         }
         // The number given an explicit dtype on both sides gives the keys one dtype, which the walk
         // tells.
-        let typed = join_of(key(true), key(true));
-        assert_eq!(typed.polars, Said::Accepts, "{what}: {:?}", typed.polars);
+        let with_dtype = join_of(key(true), key(true));
+        assert_eq!(
+            with_dtype.polars,
+            Said::Accepts,
+            "{what}: {:?}",
+            with_dtype.polars
+        );
         assert!(
-            typed.walk_refusal.is_none() && typed.walk_knows_nothing_of_it.is_none(),
+            with_dtype.walk_refusal.is_none() && with_dtype.walk_knows_nothing_of_it.is_none(),
             "{what}: {:?} {:?}",
-            typed.walk_refusal,
-            typed.walk_knows_nothing_of_it
+            with_dtype.walk_refusal,
+            with_dtype.walk_knows_nothing_of_it
         );
     }
 }
@@ -2207,21 +2246,22 @@ fn a_number_that_stands_alone_or_is_settled_by_what_it_meets_is_told_as_a_join_k
     // so none of them is open.
     type Key = fn(bool) -> Value;
     let cases: Vec<(&str, Key)> = vec![
-        ("a float alone", |typed| {
-            expression_from(a_float(typed), vec![])
+        ("a float alone", |with_dtype| {
+            expression_from(a_float(with_dtype), vec![])
         }),
-        ("the largest of a float", |typed| {
-            expression_from(a_float(typed), vec![largest()])
+        ("the largest of a float", |with_dtype| {
+            expression_from(a_float(with_dtype), vec![largest()])
         }),
-        ("the sum of a whole number", |typed| {
-            expression_from(an_integer(typed), vec![call("Expr.sum", json!({}))])
+        ("the sum of a whole number", |with_dtype| {
+            expression_from(an_integer(with_dtype), vec![call("Expr.sum", json!({}))])
         }),
-        ("the absolute value of a float, as a Boolean is", |typed| {
-            expression_from(a_float(typed), vec![call("Expr.is_nan", json!({}))])
-        }),
-        ("a float added to a typed one", |typed| {
+        (
+            "the absolute value of a float, as a Boolean is",
+            |with_dtype| expression_from(a_float(with_dtype), vec![call("Expr.is_nan", json!({}))]),
+        ),
+        ("a float added to a typed one", |with_dtype| {
             expression_from(
-                a_float(typed),
+                a_float(with_dtype),
                 vec![call(
                     "Expr.add",
                     json!({ "other": expression_from(a_float(true), vec![]) }),
@@ -2230,8 +2270,8 @@ fn a_number_that_stands_alone_or_is_settled_by_what_it_meets_is_told_as_a_join_k
         }),
     ];
     for (what, key) in cases {
-        for open_on_the_left in [true, false] {
-            let (left, right) = if open_on_the_left {
+        for without_dtype_on_the_left in [true, false] {
+            let (left, right) = if without_dtype_on_the_left {
                 (key(false), key(true))
             } else {
                 (key(true), key(false))

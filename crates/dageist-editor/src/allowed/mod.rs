@@ -28,17 +28,17 @@
 //! or a column compared with a null, and [`rule_forbids_a_repeated_pair_of_key_names`](dageist_catalog::allowed::rule_forbids_a_repeated_pair_of_key_names)
 //! for a join's key that makes a pair of output names again.
 //!
-//! [`read_typed`] answers what a string entered for an argument is: a number, a Boolean, a list
+//! [`read_literal`] answers what a string entered for an argument is: a number, a Boolean, a list
 //! of them and strings, a date or a duration, as the engine reads it, with the dtype Polars gives
 //! it.
 
 mod candidates;
 mod fields;
 mod literal;
+mod literal_reading;
 mod offers;
 #[cfg(test)]
 mod tests;
-mod typed;
 
 pub use candidates::{
     ArgumentSlot, Candidate, DefaultArgument, Fit, OptionOffer, OptionWord, Slot, default_argument,
@@ -46,13 +46,13 @@ pub use candidates::{
 };
 pub use fields::{Field, Fields, Input, RepeatedName};
 pub use literal::Literal;
+pub use literal_reading::{LiteralTarget, MAX_SAFE_INTEGER, Read, Unread, read_literal};
 pub use offers::chosen::Chosen;
 pub use offers::insertion_point::{After, ConditionState, InsertionPoint};
-pub use offers::open_numbers::refusal_parts;
-pub(crate) use offers::open_numbers::{
-    refused_as_ambiguous, refused_for_every_number, refused_for_every_receiver_number,
-    same_for_any_number,
+pub use offers::literals_without_dtype::refusal_parts;
+pub(crate) use offers::literals_without_dtype::{
+    refused_as_ambiguous, refused_for_every_literal_without_dtype,
+    refused_for_every_receiver_without_dtype, same_for_any_literal_without_dtype,
 };
 pub use offers::outcome::{Allowance, Ending, Offer, Unknown, Verdict};
 pub use offers::{offer, offer_input, offers, wrap, wrapped_parameter, wraps};
-pub use typed::{MAX_SAFE_INTEGER, Read, Typed, Unread, read_typed};

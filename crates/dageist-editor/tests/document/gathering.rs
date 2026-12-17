@@ -298,14 +298,14 @@ fn a_list_gathered_has_the_supertype_of_its_expressions_as_its_inner_dtype() {
 #[test]
 fn a_list_gathered_of_list_literals_holds_what_they_hold() {
     // Python Polars 2.2.0: `pl.concat_list(pl.lit([1, 2]), pl.lit([3]))` is `List(Int64)`.
-    let typed = |values: Vec<Value>| {
+    let literal_with_dtype = |values: Vec<Value>| {
         expression_from(call("polars.lit", json!({ "value": many(values) })), vec![])
     };
     let walk = selecting(
         "polars.concat_list",
         first_and_more(vec![
-            typed(vec![json!({ "integer": 1 }), json!({ "integer": 2 })]),
-            typed(vec![json!({ "integer": 3 })]),
+            literal_with_dtype(vec![json!({ "integer": 1 }), json!({ "integer": 2 })]),
+            literal_with_dtype(vec![json!({ "integer": 3 })]),
         ]),
     );
     assert_eq!(walk.refusal(), None);

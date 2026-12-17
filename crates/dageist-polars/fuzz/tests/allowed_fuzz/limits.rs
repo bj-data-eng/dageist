@@ -1154,7 +1154,7 @@ fn compares_with_a_null(call: &Call) -> bool {
     carries_nulls(call.entry_id())
         && operands(call)
             .into_iter()
-            .any(|(_, operand)| is_the_bare_null_literal(operand))
+            .any(|(_, operand)| is_the_null_literal_without_dtype(operand))
 }
 
 /// Whether a method of `chain`, which is at `location`, before the call at `at` is a bitwise call
@@ -1174,14 +1174,14 @@ fn gives_a_null_of_integers(
             is_a_bitwise_call(call)
                 && operands(call)
                     .into_iter()
-                    .any(|(_, operand)| is_the_bare_null_literal(operand))
+                    .any(|(_, operand)| is_the_null_literal_without_dtype(operand))
                 && class_after(prediction, location, method)
                     .is_some_and(|class| polars_example_dtype(class).is_integer())
         })
 }
 
 /// Whether `expression` is the null literal and no more.
-fn is_the_bare_null_literal(expression: &Expression) -> bool {
+fn is_the_null_literal_without_dtype(expression: &Expression) -> bool {
     expression.methods().is_empty()
         && matches!(expression.root(), Root::Call(root)
             if is(root, "polars.lit") && matches!(root.argument("value"), Some(Value::Boolean(None))))
@@ -5306,9 +5306,9 @@ fn applies(
                 && locate(case, &refused.location)
                     .call
                     .is_some_and(is_a_count_of_a_null)
-                && the_tables_stop_refusing_a_conversion_to_null_for_typed_elements(case)
+                && the_tables_stop_refusing_a_cast_to_null_for_elements_with_dtype(case)
                     == Some(true)
-                && polars_allows_the_null_typed_as_the_elements(case) == Some(true)
+                && polars_allows_the_null_with_the_elements_dtype(case) == Some(true)
         }
         (Limit::ASampleBeyondWhatItFollows, Disagreement::PolarsRefuses(refusal)) => {
             // What a sample follows is why where Polars stops refusing for a sample past it once
@@ -5330,11 +5330,11 @@ fn applies(
             // `CastingRules::FirstArgLossless`), which a null element always passes. It stays for
             // the day another function gains them.
             refusal.stage == Stage::Schema
-                && says_an_open_number_does_not_cast_without_a_loss(&refusal.reason)
+                && says_a_literal_without_dtype_does_not_cast_losslessly(&refusal.reason)
                 && held
                     .iter()
                     .any(|(_, held)| any_call(held, &is_an_index_of_given_an_element))
-                && refused_for_an_open_number_with_null_elements(case) == Some(false)
+                && refused_for_a_literal_without_dtype_with_null_elements(case) == Some(false)
         }
         _ => false,
     }
@@ -5403,7 +5403,7 @@ fn refused_for_a_sample_beyond_what_it_follows_with_samples_that_replace(
 /// does not hold, or an integer literal cast to a receiver that is itself a literal without an
 /// explicit dtype ("cannot cast <integer> losslessly to dyn float"). The refusal of an element with
 /// a dtype of its own, or of a string, says the dtypes it casts between, and is not it.
-fn says_an_open_number_does_not_cast_without_a_loss(reason: &str) -> bool {
+fn says_a_literal_without_dtype_does_not_cast_losslessly(reason: &str) -> bool {
     reason.starts_with("cannot cast losslessly from dyn float to ")
         || reason
             .strip_prefix("cannot cast ")
@@ -5447,11 +5447,11 @@ fn case_with_null_elements(case: &Case) -> Option<Case> {
 
 /// Whether Polars refuses the case for an element that does not cast without a loss still when
 /// each element is a null: the number is then no cause. `None` where no element can be made one.
-fn refused_for_an_open_number_with_null_elements(case: &Case) -> Option<bool> {
+fn refused_for_a_literal_without_dtype_with_null_elements(case: &Case) -> Option<bool> {
     changed(case_with_null_elements(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                says_an_open_number_does_not_cast_without_a_loss(&refusal.reason)
+                says_a_literal_without_dtype_does_not_cast_losslessly(&refusal.reason)
             })
         })
     })
@@ -5754,12 +5754,12 @@ fn is_a_count_of_a_null(call: &Call) -> bool {
         call.entry_id(),
         "Expr.list.count_matches" | "Expr.arr.count_matches"
     ) && matches!(call.argument("element"), Some(Value::Expression(element))
-        if is_the_bare_null_literal(element))
+        if is_the_null_literal_without_dtype(element))
 }
 
 /// The case with each null given as the element of a count of matches a null of the dtype of the
 /// values the list holds, which the tables measure as that dtype and not as an integer.
-fn case_with_typed_null_elements(case: &Case) -> Option<Case> {
+fn case_with_null_elements_with_dtype(case: &Case) -> Option<Case> {
     let dtype = case.receiver.element()?.class().example_dtype();
     let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).ok()?;
     case_changed(case, &|call| {
@@ -5793,8 +5793,8 @@ fn case_with_typed_null_elements(case: &Case) -> Option<Case> {
 
 /// Whether the tables stop refusing a conversion to Null, or a comparison with the null's dtype,
 /// once each null element is given the dtype of the values the list holds. `None` where none is.
-fn the_tables_stop_refusing_a_conversion_to_null_for_typed_elements(case: &Case) -> Option<bool> {
-    changed(case_with_typed_null_elements(case), case).map(|control| {
+fn the_tables_stop_refusing_a_cast_to_null_for_elements_with_dtype(case: &Case) -> Option<bool> {
+    changed(case_with_null_elements_with_dtype(case), case).map(|control| {
         !matches!(
             predict(&control).verdict,
             Verdict::Refuses(refused)
@@ -5807,8 +5807,8 @@ fn the_tables_stop_refusing_a_conversion_to_null_for_typed_elements(case: &Case)
 /// Whether Polars still allows the case once each null element of a count of matches is given the
 /// dtype of the values the list holds: the null is then no cause of what it says, and the tables'
 /// refusal is. `None` where no null is given that dtype.
-fn polars_allows_the_null_typed_as_the_elements(case: &Case) -> Option<bool> {
-    changed(case_with_typed_null_elements(case), case)
+fn polars_allows_the_null_with_the_elements_dtype(case: &Case) -> Option<bool> {
+    changed(case_with_null_elements_with_dtype(case), case)
         .map(|control| (0..RUNS).all(|_| observe(&control).refusal.is_none()))
 }
 
@@ -8730,9 +8730,9 @@ mod tests {
             polars_refuses(&read, None, Stage::Rows, INVALID_BASE, Vec::new()),
             vec![Limit::ABaseThatIsNoBase]
         );
-        let typed = to_integer(integer_literal(1));
+        let parsed = to_integer(integer_literal(1));
         assert_eq!(
-            polars_refuses(&typed, None, Stage::Rows, INVALID_BASE, Vec::new()),
+            polars_refuses(&parsed, None, Stage::Rows, INVALID_BASE, Vec::new()),
             Vec::<Limit>::new()
         );
     }
@@ -9380,7 +9380,7 @@ mod tests {
     }
 
     /// A null of the dtype Null, which is given as a dtype.
-    fn typed_null() -> Call {
+    fn null_literal_with_dtype() -> Call {
         let dtype = DocumentDtype::new(
             Representative::Null.example_dtype(),
             TimeZonePolicy::Validate,
@@ -9423,7 +9423,7 @@ mod tests {
         for expression in [
             // A null given the dtype Null, which the tables give a literal with none.
             expression_of(
-                typed_null(),
+                null_literal_with_dtype(),
                 vec![
                     or_of(expression_from(column("f"), &[])),
                     not(),
@@ -9444,7 +9444,7 @@ mod tests {
             expression_of(
                 column("f"),
                 vec![
-                    or_of(expression_from(typed_null(), &[])),
+                    or_of(expression_from(null_literal_with_dtype(), &[])),
                     not(),
                     call("Expr.min", vec![]),
                 ],
@@ -9476,7 +9476,7 @@ mod tests {
             expression_of(
                 column("f"),
                 vec![
-                    compared_with("Expr.eq", expression_from(typed_null(), &[])),
+                    compared_with("Expr.eq", expression_from(null_literal_with_dtype(), &[])),
                     and_of(expression_from(column("f"), &[])),
                     not(),
                 ],
@@ -9504,20 +9504,20 @@ mod tests {
         };
         for expression in [
             and_then_and(
-                and_of(expression_from(typed_null(), &[])),
+                and_of(expression_from(null_literal_with_dtype(), &[])),
                 and_of(expression_from(truth(), &[])),
             ),
             and_then_and(
-                and_of(expression_from(typed_null(), &[])),
+                and_of(expression_from(null_literal_with_dtype(), &[])),
                 or_of(expression_from(truth(), &[])),
             ),
             and_then_and(
-                or_of(expression_from(typed_null(), &[])),
+                or_of(expression_from(null_literal_with_dtype(), &[])),
                 and_of(expression_from(truth(), &[])),
             ),
             and_then_and(
                 and_of(expression_from(truth(), &[])),
-                or_of(expression_from(typed_null(), &[])),
+                or_of(expression_from(null_literal_with_dtype(), &[])),
             ),
             // A null that a call gives the dtype, and a null the expression begins with.
             and_then_and(
@@ -9525,7 +9525,7 @@ mod tests {
                 or_of(expression_from(truth(), &[])),
             ),
             expression_of(
-                typed_null(),
+                null_literal_with_dtype(),
                 vec![
                     and_of(expression_from(truth(), &[])),
                     and_of(expression_from(truth(), &[])),
@@ -9569,7 +9569,7 @@ mod tests {
             expression_of(
                 column("f"),
                 vec![
-                    and_of(expression_from(typed_null(), &[])),
+                    and_of(expression_from(null_literal_with_dtype(), &[])),
                     call("Expr.is_null", Vec::new()),
                     and_of(expression_from(truth(), &[])),
                     not(),
@@ -9578,7 +9578,7 @@ mod tests {
             expression_of(
                 column("f"),
                 vec![
-                    and_of(expression_from(typed_null(), &[])),
+                    and_of(expression_from(null_literal_with_dtype(), &[])),
                     xor_of(expression_from(truth(), &[])),
                     and_of(expression_from(truth(), &[])),
                     not(),
@@ -9587,7 +9587,10 @@ mod tests {
             // An `xor` is not what the negation is pushed through.
             expression_of(
                 column("f"),
-                vec![xor_of(expression_from(typed_null(), &[])), not()],
+                vec![
+                    xor_of(expression_from(null_literal_with_dtype(), &[])),
+                    not(),
+                ],
             ),
         ] {
             let case = select(vec![expression]);
@@ -9613,10 +9616,13 @@ mod tests {
     fn a_filter_predicate_that_ends_in_a_bitwise_call_that_meets_a_null_of_any_origin_is_excused() {
         for predicate in [
             // A null given the dtype Null, as the first call, and as the operand.
-            expression_of(typed_null(), vec![and_of(expression_from(truth(), &[]))]),
+            expression_of(
+                null_literal_with_dtype(),
+                vec![and_of(expression_from(truth(), &[]))],
+            ),
             expression_of(
                 column("f"),
-                vec![and_of(expression_from(typed_null(), &[]))],
+                vec![and_of(expression_from(null_literal_with_dtype(), &[]))],
             ),
             // A null that a call gives the dtype, before the `and` and in it.
             expression_of(
@@ -10647,7 +10653,7 @@ mod tests {
         // One that every dtype holds is not.
         assert_eq!(refused_for(float(100.0)), vec![]);
         // A float or a string given a dtype is cast to it, and is the number it casts to.
-        let typed = |value: Value, representative: Representative| {
+        let literal_with_dtype = |value: Value, representative: Representative| {
             let dtype =
                 DocumentDtype::new(representative.example_dtype(), TimeZonePolicy::Validate)
                     .expect("a dtype");
@@ -10660,15 +10666,21 @@ mod tests {
             )
         };
         assert_eq!(
-            refused_for(typed(Value::Float(300.0), Representative::Int16)),
+            refused_for(literal_with_dtype(
+                Value::Float(300.0),
+                Representative::Int16
+            )),
             vec![Limit::ANullComparisonInAKey]
         );
         assert_eq!(
-            refused_for(typed(Value::String("-1".to_owned()), Representative::Int8)),
+            refused_for(literal_with_dtype(
+                Value::String("-1".to_owned()),
+                Representative::Int8
+            )),
             vec![Limit::ANullComparisonInAKey]
         );
         assert_eq!(
-            refused_for(typed(
+            refused_for(literal_with_dtype(
                 Value::String("100".to_owned()),
                 Representative::Int16
             )),
@@ -10678,7 +10690,7 @@ mod tests {
         // keeps for every integer dtype is no cause. Floats that do not cast exactly, 16 bit
         // floats, Booleans and strings that are no number are kept.
         let kept = |value: Value, representative: Representative| {
-            refused_for(typed(value, representative))
+            refused_for(literal_with_dtype(value, representative))
         };
         assert_eq!(refused_for(float(9_007_199_254_740_992.0)), vec![]);
         assert_eq!(kept(Value::Float(300.0), Representative::Float16), vec![]);
@@ -14273,9 +14285,7 @@ mod tests {
             vec![Limit::ANullElementOfACount]
         );
         assert_eq!(
-            excused_by_kept(
-                "uncovered-a-null-element-of-a-count--a-null-typed-as-another-dtype.case"
-            ),
+            excused_by_kept("uncovered-a-null-element-of-a-count--a-null-with-another-dtype.case"),
             vec![Limit::ANullElementOfACount]
         );
     }

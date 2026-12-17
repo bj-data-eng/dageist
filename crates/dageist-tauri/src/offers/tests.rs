@@ -18,7 +18,7 @@ use tauri::{WebviewWindow, WebviewWindowBuilder};
 
 use super::{
     AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, InsertionPointRequest,
-    PositionRequest, TypedRequest, ValueTypeRequest, fits_view, offers_view, options_view,
+    LiteralTargetRequest, PositionRequest, ValueTypeRequest, fits_view, offers_view, options_view,
     read_view, step_entries_view, wraps_view,
 };
 use crate::failure::ErrorView;
@@ -41,7 +41,7 @@ fn window() -> WebviewWindow<MockRuntime> {
             super::offers_at,
             super::wraps_at,
             super::candidate_fits,
-            super::read_typed,
+            super::read_literal,
             super::option_offers,
             super::step_entries,
         ])
@@ -538,7 +538,7 @@ fn an_expired_date_read_returns_the_engine_command_error() {
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let error = read_view(
         "2026-03-10",
-        TypedRequest::Value {
+        LiteralTargetRequest::Value {
             value_type: ValueTypeRequest::Date,
         },
         None,
@@ -700,8 +700,8 @@ fn an_argument_is_judged_by_what_the_method_takes() {
 }
 
 #[test]
-fn a_typed_literal_is_no_candidate_of_a_slot_for_the_engine_reads_what_is_typed() {
-    // A numeric or string literal is asked of `read_typed`, which parses it and judges what it
+fn a_literal_is_no_candidate_of_a_slot_for_the_engine_reads_what_is_entered() {
+    // A numeric or string literal is asked of `read_literal`, which parses it and judges what it
     // parses, so `candidate_fits` takes only what a list holds: columns and connected inputs.
     for literal in [
         json!({ "kind": "integer", "value": 1 }),
@@ -757,11 +757,11 @@ fn reading_kinds(answer: &Value) -> Vec<&str> {
 }
 
 #[test]
-fn a_typed_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_gives() {
+fn an_entered_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_gives() {
     let read = |text: &str| {
         invoke(
-            "read_typed",
-            json!({ "text": text, "typed": { "kind": "expression" }, "start": null, "argument": null }),
+            "read_literal",
+            json!({ "text": text, "target": { "kind": "expression" }, "start": null, "argument": null }),
         )
         .expect("readings")
     };
@@ -791,11 +791,11 @@ fn a_typed_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_give
 }
 
 #[test]
-fn a_typed_number_is_shown_as_python_writes_it() {
-    let shown = |typed: Value, text: &str| {
+fn an_entered_number_is_shown_as_python_writes_it() {
+    let shown = |target: Value, text: &str| {
         let answer = invoke(
-            "read_typed",
-            json!({ "text": text, "typed": typed, "start": null, "argument": null }),
+            "read_literal",
+            json!({ "text": text, "target": target, "start": null, "argument": null }),
         )
         .expect("readings");
         answer["readings"][0]["literal"]["shown"]
@@ -829,10 +829,10 @@ fn a_typed_number_is_shown_as_python_writes_it() {
 }
 
 #[test]
-fn a_typed_string_is_shown_as_it_is_without_quotation_marks() {
+fn an_entered_string_is_shown_as_it_is_without_quotation_marks() {
     let answer = invoke(
-        "read_typed",
-        json!({ "text": " a \"b\" ", "typed": { "kind": "value", "type": "string" }, "start": null, "argument": null }),
+        "read_literal",
+        json!({ "text": " a \"b\" ", "target": { "kind": "value", "type": "string" }, "start": null, "argument": null }),
     )
     .expect("readings");
     assert_eq!(
@@ -842,12 +842,12 @@ fn a_typed_string_is_shown_as_it_is_without_quotation_marks() {
 }
 
 #[test]
-fn a_typed_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
+fn an_entered_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
     let answer = invoke(
-        "read_typed",
+        "read_literal",
         json!({
             "text": "1.5",
-            "typed": { "kind": "expression" },
+            "target": { "kind": "expression" },
             "start": null,
             "argument": {
                 "entry": "Expr.dt.offset_by",
@@ -877,11 +877,11 @@ fn a_typed_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() {
 }
 
 #[test]
-fn a_typed_string_parses_as_the_slot_it_is_typed_into_takes_it() {
-    let read = |typed: Value, text: &str| {
+fn an_entered_string_parses_as_the_literal_target_takes_it() {
+    let read = |target: Value, text: &str| {
         invoke(
-            "read_typed",
-            json!({ "text": text, "typed": typed, "start": null, "argument": null }),
+            "read_literal",
+            json!({ "text": text, "target": target, "start": null, "argument": null }),
         )
         .expect("readings")
     };
@@ -926,11 +926,11 @@ fn a_typed_string_parses_as_the_slot_it_is_typed_into_takes_it() {
         json!([{ "kind": "read", "literal": { "kind": "string", "value": "2d12h", "shown": "2d12h" }, "dtype": null, "fit": null }])
     );
     // What Polars does not read is unread, with Polars' own words.
-    for (typed, text) in [
+    for (target, text) in [
         (value("date"), "yesterday"),
         (json!({ "kind": "duration" }), "1x"),
     ] {
-        let answer = read(typed, text);
+        let answer = read(target, text);
         assert_eq!(reading_kinds(&answer), ["unread"], "{text}");
         assert!(
             !answer["readings"][0]["reason"]
@@ -943,17 +943,17 @@ fn a_typed_string_parses_as_the_slot_it_is_typed_into_takes_it() {
 }
 
 #[test]
-fn a_typed_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_kind() {
+fn an_entered_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_kind() {
     let insertion_point = json!({
         "positions": [{ "kind": "outer", "name": "select" }],
         "after": { "kind": "value", "dtype": "Int64", "shape": "many" }
     });
     for (entry, parameter) in [("Expr.nothing", "n"), ("Expr.shift", "m")] {
         let refused = invoke(
-            "read_typed",
+            "read_literal",
             json!({
                 "text": "1",
-                "typed": { "kind": "expression" },
+                "target": { "kind": "expression" },
                 "start": null,
                 "argument": { "entry": entry, "parameter": parameter, "insertionPoint": insertion_point }
             }),
@@ -962,10 +962,10 @@ fn a_typed_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its
         assert_eq!(refused["kind"], "unknownName", "{entry} {parameter}");
     }
     let refused = invoke(
-        "read_typed",
+        "read_literal",
         json!({
             "text": "1",
-            "typed": { "kind": "expression" },
+            "target": { "kind": "expression" },
             "start": [],
             "argument": null
         }),
@@ -973,18 +973,18 @@ fn a_typed_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its
     .expect_err("no position");
     assert_eq!(refused["kind"], "unknownName");
     // A kind that takes no typed string, and a type that is no type, are not arguments at all.
-    for typed in [
+    for target in [
         json!({ "kind": "boolean" }),
         json!({ "kind": "value", "type": "boolean" }),
         json!({ "kind": "value" }),
     ] {
         assert!(
             invoke(
-                "read_typed",
-                json!({ "text": "1", "typed": typed, "start": null, "argument": null }),
+                "read_literal",
+                json!({ "text": "1", "target": target, "start": null, "argument": null }),
             )
             .is_err(),
-            "{typed}"
+            "{target}"
         );
     }
 }
@@ -1475,11 +1475,11 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-expression.json",
+            "literal-expression.json",
             json_of(
                 &read_view(
                     "1.5",
-                    TypedRequest::Expression,
+                    LiteralTargetRequest::Expression,
                     None,
                     Some(&ArgumentRequest {
                         entry: "Expr.dt.offset_by".to_owned(),
@@ -1495,11 +1495,11 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-root-and-argument.json",
+            "literal-root-and-argument.json",
             json_of(
                 &read_view(
                     "1.5",
-                    TypedRequest::Expression,
+                    LiteralTargetRequest::Expression,
                     Some(&outer(Outer::Filter)),
                     Some(&ArgumentRequest {
                         entry: "Expr.shift".to_owned(),
@@ -1517,19 +1517,25 @@ fn the_snapshots_are_what_the_commands_return() {
         (
             // A Boolean, which a slot that takes a number or a string parses as a Boolean and as a
             // string.
-            "typed-boolean.json",
+            "literal-boolean.json",
             json_of(
-                &read_view("True", TypedRequest::Expression, None, None, questions)
-                    .expect("readings"),
+                &read_view(
+                    "True",
+                    LiteralTargetRequest::Expression,
+                    None,
+                    None,
+                    questions,
+                )
+                .expect("readings"),
             ),
         ),
         (
             // A list, read where it is what `is_in` looks up, with what the tables say of it there.
-            "typed-list.json",
+            "literal-list.json",
             json_of(
                 &read_view(
                     "[1, 2]",
-                    TypedRequest::Expression,
+                    LiteralTargetRequest::Expression,
                     None,
                     Some(&ArgumentRequest {
                         entry: "Expr.is_in".to_owned(),
@@ -1546,11 +1552,11 @@ fn the_snapshots_are_what_the_commands_return() {
         ),
         (
             // A list whose items Python reads as no one dtype, refused with its words.
-            "typed-list-unread.json",
+            "literal-list-unread.json",
             json_of(
                 &read_view(
                     "[1, \"a\"]",
-                    TypedRequest::Value {
+                    LiteralTargetRequest::Value {
                         value_type: ValueTypeRequest::AnyOrList,
                     },
                     None,
@@ -1561,11 +1567,11 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-integer.json",
+            "literal-integer.json",
             json_of(
                 &read_view(
                     "12",
-                    TypedRequest::Value {
+                    LiteralTargetRequest::Value {
                         value_type: ValueTypeRequest::Integer,
                     },
                     None,
@@ -1576,11 +1582,11 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-date.json",
+            "literal-date.json",
             json_of(
                 &read_view(
                     "10-03-2026",
-                    TypedRequest::Value {
+                    LiteralTargetRequest::Value {
                         value_type: ValueTypeRequest::Date,
                     },
                     None,
@@ -1591,14 +1597,15 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-unread.json",
+            "literal-unread.json",
             json_of(
-                &read_view("1x", TypedRequest::Duration, None, None, questions).expect("readings"),
+                &read_view("1x", LiteralTargetRequest::Duration, None, None, questions)
+                    .expect("readings"),
             ),
         ),
         (
             // The numbers and the strings the editor's starting steps hold, typed as a literal is.
-            "typed-sample-values.json",
+            "literal-sample-values.json",
             json_of(
                 &[
                     "1",
@@ -1615,8 +1622,14 @@ fn the_snapshots_are_what_the_commands_return() {
                     (
                         text.to_owned(),
                         json_of(
-                            &read_view(text, TypedRequest::Expression, None, None, questions)
-                                .expect("readings"),
+                            &read_view(
+                                text,
+                                LiteralTargetRequest::Expression,
+                                None,
+                                None,
+                                questions,
+                            )
+                            .expect("readings"),
                         ),
                     )
                 })

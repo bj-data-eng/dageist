@@ -2,7 +2,7 @@
 
 use super::super::{Argument, Arguments, BuildError, backend_error};
 use super::aggregates::{ddof, quantile_method};
-use super::functions::untyped_literal;
+use super::functions::literal_without_dtype;
 use super::ordering::{ranked_by, shift};
 use super::reading::{
     index, join_keys, name_of, optional_boolean, per_item_booleans, positional_and_named,
@@ -276,7 +276,7 @@ pub(super) fn frame_fill_null(
     arguments: &Arguments,
 ) -> Result<LazyFrame, BuildError> {
     let supertype = arguments.boolean("matches_supertype", true)?;
-    if let Some(scalar) = arguments.bare("value") {
+    if let Some(scalar) = arguments.scalar_without_dtype("value") {
         let filled = fill_null(
             picked_dtypes(scalar, supertype)?.as_selector().as_expr(),
             arguments,
@@ -326,7 +326,12 @@ pub(super) fn frame_unique(
     };
     // Python reads each key as a column name, a selector or an expression, and refuses a numeric or
     // a Boolean literal written bare before it asks Polars.
-    if let Some(scalar) = arguments.bare_items("subset").iter().flatten().next() {
+    if let Some(scalar) = arguments
+        .scalars_without_dtype_in("subset")
+        .iter()
+        .flatten()
+        .next()
+    {
         return Err(backend_error(PolarsError::InvalidOperation(
             format!("cannot turn '{}' into selector", scalar.python_type()).into(),
         )));
@@ -493,7 +498,7 @@ pub(super) fn frame_fill_nan(
     let value = arguments.get("value").ok_or(BuildError::Missing {
         parameter: "value".into(),
     })?;
-    Ok(frame.fill_nan(untyped_literal("value", value)?))
+    Ok(frame.fill_nan(literal_without_dtype("value", value)?))
 }
 
 pub(super) fn frame_with_row_index(

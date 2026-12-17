@@ -105,11 +105,11 @@ describe('what the expressions that are run begin with', () => {
       'column',
       'connectedValue',
       'connectedList',
-      'typedInteger',
-      'typedFloat',
-      'typedString',
-      'typedBoolean',
-      'typedList',
+      'literalInteger',
+      'literalFloat',
+      'literalString',
+      'literalBoolean',
+      'literalList',
       ...FUNCTIONS.map(() => 'function'),
       'function',
     ]);
@@ -127,27 +127,27 @@ describe('what the expressions that are run begin with', () => {
     ]);
   });
 
-  it('lead to the classes of dtype the host’s readings give typed input', () => {
+  it('lead to the classes of dtype the host’s readings give entered input', () => {
     // The host parses a typed integer as Int32, a float as Float64, and a string as String, or as
     // Date where it parses as a date.
-    expect(leadsTo('typedInteger', 'Int32', 'one')).toBe(true);
-    expect(leadsTo('typedInteger', 'Int64', 'one')).toBe(false);
-    expect(leadsTo('typedFloat', 'Float64', 'one')).toBe(true);
-    expect(leadsTo('typedString', 'String', 'one')).toBe(true);
-    expect(leadsTo('typedString', 'Date', 'one')).toBe(true);
-    expect(leadsTo('typedString', 'Int32', 'one')).toBe(false);
+    expect(leadsTo('literalInteger', 'Int32', 'one')).toBe(true);
+    expect(leadsTo('literalInteger', 'Int64', 'one')).toBe(false);
+    expect(leadsTo('literalFloat', 'Float64', 'one')).toBe(true);
+    expect(leadsTo('literalString', 'String', 'one')).toBe(true);
+    expect(leadsTo('literalString', 'Date', 'one')).toBe(true);
+    expect(leadsTo('literalString', 'Int32', 'one')).toBe(false);
   });
 
-  it('lead to the Boolean positions of one value for a typed Boolean, as the host parses it', () => {
-    expect(leadsTo('typedBoolean', 'Boolean', 'one')).toBe(true);
-    expect(leadsTo('typedBoolean', 'String', 'one')).toBe(false);
-    expect(leadsTo('typedBoolean', 'Boolean', 'many')).toBe(false);
+  it('lead to the Boolean positions of one value for a Boolean literal, as the host parses it', () => {
+    expect(leadsTo('literalBoolean', 'Boolean', 'one')).toBe(true);
+    expect(leadsTo('literalBoolean', 'String', 'one')).toBe(false);
+    expect(leadsTo('literalBoolean', 'Boolean', 'many')).toBe(false);
   });
 
-  it('lead to the positions of one list of the dtype the host gives a typed list of integers', () => {
-    expect(leadsTo('typedList', 'List(Int64)', 'one')).toBe(true);
-    expect(leadsTo('typedList', 'Int64', 'one')).toBe(false);
-    expect(leadsTo('typedList', 'List(Int64)', 'many')).toBe(false);
+  it('lead to the positions of one list of the dtype the host gives a list literal of integers', () => {
+    expect(leadsTo('literalList', 'List(Int64)', 'one')).toBe(true);
+    expect(leadsTo('literalList', 'Int64', 'one')).toBe(false);
+    expect(leadsTo('literalList', 'List(Int64)', 'many')).toBe(false);
   });
 
   it('lead to the positions of one value for a connected value and a literal, of many for a column, and of a count for a list', () => {
@@ -166,11 +166,11 @@ describe('the literals an expression begins with', () => {
   it('are drawn by a word that lists the literals, so that a value can be retyped where it stands', () => {
     // A literal with methods after it has no other word to be retyped by: what an expression
     // begins with is changed by the word it is drawn with.
-    const typed = ROOTS.filter((root) => root.kind.startsWith('typed'));
-    expect(typed).toHaveLength(5);
-    for (const start of typed) {
+    const literalRoots = ROOTS.filter((root) => root.kind.startsWith('literal'));
+    expect(literalRoots).toHaveLength(5);
+    for (const start of literalRoots) {
       const body = expressionBodyOf(start.expression);
-      expect(body.body, start.kind).toBe('typed');
+      expect(body.body, start.kind).toBe('literal');
       expect(listsOf(rootWordOf(body)), start.kind).toContain('values');
     }
   });

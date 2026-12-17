@@ -23,11 +23,11 @@ import offersConditionFixture from '../../../host/fixtures/offers-condition.json
 import offersRootFixture from '../../../host/fixtures/offers-root.json';
 import offersValueFixture from '../../../host/fixtures/offers-value.json';
 import optionsFixture from '../../../host/fixtures/options.json';
-import typedDateFixture from '../../../host/fixtures/typed-date.json';
-import typedExpressionFixture from '../../../host/fixtures/typed-expression.json';
-import typedRootAndArgumentFixture from '../../../host/fixtures/typed-root-and-argument.json';
-import typedUnreadFixture from '../../../host/fixtures/typed-unread.json';
-import typedIntegerFixture from '../../../host/fixtures/typed-integer.json';
+import literalDateFixture from '../../../host/fixtures/literal-date.json';
+import literalExpressionFixture from '../../../host/fixtures/literal-expression.json';
+import literalRootAndArgumentFixture from '../../../host/fixtures/literal-root-and-argument.json';
+import literalUnreadFixture from '../../../host/fixtures/literal-unread.json';
+import literalIntegerFixture from '../../../host/fixtures/literal-integer.json';
 import wrapsRootFixture from '../../../host/fixtures/wraps-root.json';
 import wrapsValueFixture from '../../../host/fixtures/wraps-value.json';
 import { replaced } from '../../../host/test-support/tamper';
@@ -525,10 +525,10 @@ describe('where a slot stands', () => {
   });
 });
 
-describe('how the engine parsed typed input', () => {
+describe('how the engine parsed entered input', () => {
   // `1.5` typed into the argument of `dt.offset_by`, where the engine allows a string and not a
   // float.
-  const asArgument = decodeReadings(typedExpressionFixture);
+  const asArgument = decodeReadings(literalExpressionFixture);
 
   it('gives each reading the literal and the dtype the engine gave it', () => {
     const [number, stringReading] = prepareReadings(asArgument, false);
@@ -560,7 +560,7 @@ describe('how the engine parsed typed input', () => {
     // `1.5` typed where it begins a filter's predicate and where it is the argument of `shift`: the
     // call may end an expression and gives a value for each row, and the float and the string may
     // not end a predicate.
-    const readings = prepareReadings(decodeReadings(typedRootAndArgumentFixture), true);
+    const readings = prepareReadings(decodeReadings(literalRootAndArgumentFixture), true);
     expect(readings).toHaveLength(2);
     for (const reading of readings) {
       expect(reading).toMatchObject({
@@ -576,7 +576,7 @@ describe('how the engine parsed typed input', () => {
   });
 
   it('judges nothing of a reading where no slot was asked about', () => {
-    expect(prepareReadings(decodeReadings(typedIntegerFixture), true)).toEqual([
+    expect(prepareReadings(decodeReadings(literalIntegerFixture), true)).toEqual([
       {
         kind: 'read',
         literal: { kind: 'integer', value: 12, shown: '12' },
@@ -588,7 +588,7 @@ describe('how the engine parsed typed input', () => {
   });
 
   it('gives a date as the day the engine read, with the dtype it gave', () => {
-    expect(prepareReadings(decodeReadings(typedDateFixture), false)).toEqual([
+    expect(prepareReadings(decodeReadings(literalDateFixture), false)).toEqual([
       {
         kind: 'read',
         literal: { kind: 'string', value: '2026-03-10', shown: '2026-03-10' },
@@ -599,20 +599,24 @@ describe('how the engine parsed typed input', () => {
     ]);
   });
 
-  it('gives the first line of why typed input is not what it was typed into', () => {
-    const [unread] = prepareReadings(decodeReadings(typedUnreadFixture), false);
+  it('gives the first line of why entered input is not what it was entered for', () => {
+    const [unread] = prepareReadings(decodeReadings(literalUnreadFixture), false);
     expect(unread).toEqual({
       kind: 'unread',
       reason:
         "unit: 'x' not supported; available units are: 'y', 'mo', 'q', 'w', 'd', 'h', 'm', 's', 'ms', 'us', 'ns'",
     });
     const longer = decodeReadings(
-      replaced(typedUnreadFixture, ['readings', 0, 'reason'], 'not a date\nPolars says more here'),
+      replaced(
+        literalUnreadFixture,
+        ['readings', 0, 'reason'],
+        'not a date\nPolars says more here',
+      ),
     );
     expect(prepareReadings(longer, false)).toEqual([{ kind: 'unread', reason: 'not a date' }]);
   });
 
-  it('has nothing to say of typed input the engine gives no reading', () => {
+  it('has nothing to say of entered input the engine gives no reading', () => {
     expect(prepareReadings({ readings: [] }, false)).toEqual([]);
   });
 });

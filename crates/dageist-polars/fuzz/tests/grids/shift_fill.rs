@@ -20,7 +20,7 @@ use dageist_polars_fuzz::world::{Column, World};
 use polars::prelude::DataType;
 use serde_json::{Value, json};
 
-use super::open;
+use super::literals_without_dtype;
 
 /// Where the shift is evaluated.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -65,7 +65,7 @@ pub(super) fn columns() -> Choices<Column> {
     })
 }
 
-pub(super) fn typed(class: Representative) -> Value {
+pub(super) fn literal_of(class: Representative) -> Value {
     literals::one_of(class)
         .expect("a literal of the class")
         .expression()
@@ -79,7 +79,7 @@ pub(super) fn fills() -> Choices<Value> {
         ("an open whole number", integer_literal(1)),
         ("an open number with a fraction", float_literal(0.5)),
     ] {
-        for (calls, methods) in open::calls()
+        for (calls, methods) in literals_without_dtype::calls()
             .into_iter()
             .filter(|(label, methods)| methods.len() <= 1 && !label.contains(", "))
         {
@@ -109,10 +109,10 @@ pub(super) fn fills() -> Choices<Value> {
         }
     }
     for (label, value) in [
-        ("an Int32 typed in", typed(Representative::Int32)),
-        ("an Int64 typed in", typed(Representative::Int64)),
-        ("a Float32 typed in", typed(Representative::Float32)),
-        ("a Float64 typed in", typed(Representative::Float64)),
+        ("an Int32 typed in", literal_of(Representative::Int32)),
+        ("an Int64 typed in", literal_of(Representative::Int64)),
+        ("a Float32 typed in", literal_of(Representative::Float32)),
+        ("a Float64 typed in", literal_of(Representative::Float64)),
     ] {
         axis = axis.with(label, value);
     }

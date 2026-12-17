@@ -225,7 +225,7 @@ pub fn expression_at<'a>(step: &'a Step, location: &Location) -> Option<&'a Expr
 
 /// Whether `expression` begins with a numeric literal without an explicit dtype: an integer or a
 /// float literal that is given no dtype.
-pub fn root_is_an_open_number(expression: &Expression) -> bool {
+pub fn root_is_a_numeric_literal_without_dtype(expression: &Expression) -> bool {
     matches!(expression.root(), Root::Call(call)
         if call.entry_id() == "polars.lit"
             && call.argument("dtype").is_none()
@@ -248,7 +248,8 @@ pub fn class_at_root(
     expression: &WalkedExpression,
     followed: Option<Representative>,
 ) -> Option<Representative> {
-    let opens = expression_at(step, expression.location()).is_some_and(root_is_an_open_number);
+    let without_dtype = expression_at(step, expression.location())
+        .is_some_and(root_is_a_numeric_literal_without_dtype);
     let given = expression
         .calls()
         .first()
@@ -256,7 +257,7 @@ pub fn class_at_root(
         .and_then(|verdict| verdict.allowance())
         .and_then(|allowance| allowance.result())
         .and_then(|result| result.class())
-        .filter(|_| opens);
+        .filter(|_| without_dtype);
     match (given, followed) {
         (Some(given), Some(followed)) if given != followed => Some(given),
         (_, followed) => followed,
@@ -675,7 +676,7 @@ impl<'a> Asking<'a> {
         }
         self.built(
             Arguments::for_entry(entry_of(call), given)
-                .map(|arguments| arguments.reading_bare_of(call)),
+                .map(|arguments| arguments.reading_scalars_without_dtype_of(call)),
         )
     }
 

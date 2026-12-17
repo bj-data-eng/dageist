@@ -5,11 +5,11 @@ use dageist_engine_contract::{
 
 use crate::allowed::{
     FillGiven, Inner, Opaque, Representative, ShiftFill, Shifted, forbids_fill_given,
-    forbids_shift_fill, forbids_unique_bare_key,
+    forbids_shift_fill, forbids_unique_key_without_dtype,
 };
 use crate::call::{fill_given_refused, unique_keys_refused};
 use crate::entry;
-use crate::fill::{Scalar, bare_scalar, filled_classes, fills, scalar_of};
+use crate::fill::{Scalar, filled_classes, fills, scalar_of, scalar_without_dtype};
 
 fn literal(value: Value, dtype: Option<Dtype>) -> Expression {
     let mut arguments = vec![NamedArgument::new("value", value)];
@@ -27,28 +27,28 @@ fn literal(value: Value, dtype: Option<Dtype>) -> Expression {
 /// Python's bare value: the document writes each other literal as an expression, with its dtype,
 /// and Python reads it as one.
 #[test]
-fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_bare_value() {
+fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_scalar_without_dtype() {
     assert_eq!(
-        bare_scalar(&literal(Value::Integer(1), None)),
+        scalar_without_dtype(&literal(Value::Integer(1), None)),
         Some(Scalar::Integer)
     );
     assert_eq!(
-        bare_scalar(&literal(Value::Float(1.5), None)),
+        scalar_without_dtype(&literal(Value::Float(1.5), None)),
         Some(Scalar::Float)
     );
     assert_eq!(
-        bare_scalar(&literal(Value::Boolean(Some(true)), None)),
+        scalar_without_dtype(&literal(Value::Boolean(Some(true)), None)),
         Some(Scalar::Boolean)
     );
-    for typed in [
+    for literal_with_dtype in [
         literal(Value::Integer(1), Some(Dtype::Int64)),
         literal(Value::Float(1.5), Some(Dtype::Float64)),
         literal(Value::Boolean(Some(true)), Some(Dtype::Boolean)),
     ] {
-        assert_eq!(bare_scalar(&typed), None);
+        assert_eq!(scalar_without_dtype(&literal_with_dtype), None);
     }
     assert_eq!(
-        bare_scalar(&literal(Value::String("x".to_owned()), None)),
+        scalar_without_dtype(&literal(Value::String("x".to_owned()), None)),
         None
     );
     let called = Call::from_parts(
@@ -74,7 +74,7 @@ fn only_a_numeric_or_boolean_literal_without_an_explicit_dtype_is_a_bare_value()
 /// floats and the decimals where `matches_supertype` is set and `Int64` where it is not, a float the
 /// same and `Float64`, and each the columns of the dtype Null.
 #[test]
-fn a_bare_value_fills_the_columns_of_its_python_type_and_the_dtype_null() {
+fn a_scalar_without_dtype_fills_the_columns_of_its_python_type_and_the_dtype_null() {
     use Representative as R;
     let numbers = [
         R::Int8,
@@ -181,7 +181,8 @@ fn a_fill_null_given_neither_or_both_is_refused_at_the_call_and_a_limit_at_the_l
 }
 
 #[test]
-fn a_bare_numeric_or_boolean_literal_is_refused_as_a_key_of_a_unique_and_one_with_a_dtype_is_not() {
+fn a_numeric_or_boolean_literal_without_dtype_is_refused_as_a_key_of_a_unique_and_one_with_a_dtype_is_not()
+ {
     let keyed = |expression: Expression| {
         let call = Call::from_parts(
             "LazyFrame.unique",
@@ -200,7 +201,7 @@ fn a_bare_numeric_or_boolean_literal_is_refused_as_a_key_of_a_unique_and_one_wit
     ] {
         assert_eq!(
             keyed(literal(value, None)),
-            Some(forbids_unique_bare_key(kind))
+            Some(forbids_unique_key_without_dtype(kind))
         );
     }
     assert_eq!(keyed(literal(Value::Integer(1), Some(Dtype::Int64))), None);
@@ -226,7 +227,10 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
     // A numeric literal without an explicit dtype is refused beside every nested dtype (a list, an
     // array, a struct) and every dtype of no class (a binary, a categorical, an enum).
     for shifted in nested.into_iter().chain(opaque.map(Shifted::Opaque)) {
-        assert!(refused(shifted, ShiftFill::OpenNumber), "{shifted:?}");
+        assert!(
+            refused(shifted, ShiftFill::LiteralWithoutDtype),
+            "{shifted:?}"
+        );
     }
     // It is not refused beside a column of a class of the tables, which the tables judge.
     for class in [
@@ -238,7 +242,7 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
         R::Null,
     ] {
         assert!(
-            !refused(Shifted::Class(class), ShiftFill::OpenNumber),
+            !refused(Shifted::Class(class), ShiftFill::LiteralWithoutDtype),
             "{class:?}"
         );
     }
@@ -309,7 +313,7 @@ fn a_shift_is_refused_a_fill_that_has_no_dtype_in_common_and_the_rest_is_left_to
         }
     }
     // The clause names the fill, which the case does not show, in dageist's words.
-    let said = forbids_shift_fill(Shifted::Class(R::Struct), ShiftFill::OpenNumber)
+    let said = forbids_shift_fill(Shifted::Class(R::Struct), ShiftFill::LiteralWithoutDtype)
         .expect("a struct shifted with a literal without an explicit dtype is refused")
         .1;
     assert_eq!(said, "`fill_value` is a literal without an explicit dtype");

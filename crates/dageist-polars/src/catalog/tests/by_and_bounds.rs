@@ -541,7 +541,7 @@ fn is_empty_says_whether_a_column_has_no_rows_and_no_values_where_asked() {
 #[test]
 fn lower_bound_and_upper_bound_give_the_least_and_the_greatest_value_a_dtype_holds() {
     let frame = df!("x" => [1_i64]).unwrap();
-    let typed = |dtype: DataType| {
+    let literal_with_dtype = |dtype: DataType| {
         frame
             .clone()
             .lazy()
@@ -550,7 +550,7 @@ fn lower_bound_and_upper_bound_give_the_least_and_the_greatest_value_a_dtype_hol
             .unwrap()
     };
     let bound = |id: &str, dtype: DataType| {
-        let frame = typed(dtype);
+        let frame = literal_with_dtype(dtype);
         let built = method(id, col("x"), &none()).unwrap();
         let found = selected(&frame, built);
         let column = found.column("out").unwrap();

@@ -83,8 +83,8 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
             }),
         ),
         (
-            "read_typed",
-            json!({ "text": "1", "typed": { "kind": "expression" }, "start": null, "argument": null }),
+            "read_literal",
+            json!({ "text": "1", "target": { "kind": "expression" }, "start": null, "argument": null }),
         ),
     ];
     let mut asked: Vec<_> = plain
@@ -181,7 +181,7 @@ fn window(workspace: Workspace, cache: &Path) -> WebviewWindow<MockRuntime> {
             crate::offers::offers_at,
             crate::offers::wraps_at,
             crate::offers::candidate_fits,
-            crate::offers::read_typed,
+            crate::offers::read_literal,
             crate::sample_table::open_sample_window,
             crate::sample_table::open_sample_result,
             crate::sample_table::table_block,

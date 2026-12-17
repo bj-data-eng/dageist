@@ -28,15 +28,15 @@ export type RootKind =
   /** A connected list. */
   | 'connectedList'
   /** An integer literal. */
-  | 'typedInteger'
+  | 'literalInteger'
   /** A float literal. */
-  | 'typedFloat'
+  | 'literalFloat'
   /** A string literal. */
-  | 'typedString'
+  | 'literalString'
   /** A Boolean literal, which a document may hold. */
-  | 'typedBoolean'
+  | 'literalBoolean'
   /** A list literal of integers, floats, strings and Booleans, which a document may hold. */
-  | 'typedList'
+  | 'literalList'
   /** A function an expression begins with. */
   | 'function';
 
@@ -68,7 +68,7 @@ export type Cover =
    * A kind of numeric, string or Boolean literal a document holds, which the editor has no way to
    * type.
    */
-  | { readonly kind: 'typed'; readonly literal: string }
+  | { readonly kind: 'literal'; readonly literal: string }
   /** What a document or a report holds that the editor does not show, by what it is. */
   | { readonly kind: 'shown'; readonly what: string };
 
@@ -85,7 +85,7 @@ export const FOUND_BY = {
   noContext: 'corpus',
   step: 'corpus',
   stepParameter: 'corpus',
-  typed: 'census',
+  literal: 'census',
   shown: 'census',
 } as const satisfies Readonly<Record<Cover['kind'], 'grid' | 'census' | 'corpus'>>;
 
@@ -114,8 +114,8 @@ export function coverKey(cover: Cover): string {
       return `step ${cover.entry}`;
     case 'stepParameter':
       return `stepParameter ${cover.entry} ${cover.parameter}`;
-    case 'typed':
-      return `typed ${cover.literal}`;
+    case 'literal':
+      return `literal ${cover.literal}`;
     case 'shown':
       return `shown ${cover.what}`;
     default:

@@ -167,9 +167,9 @@ fn a_numeric_literal_without_an_explicit_dtype_is_refused_by_the_rule_of_the_ope
 
 #[test]
 fn a_number_given_a_dtype_or_settled_is_taken() {
-    let typed = number(json!({ "integer": 1 }), Some("Int64"));
+    let literal_with_dtype = number(json!({ "integer": 1 }), Some("Int64"));
     assert_eq!(
-        reinterpreted(typed, Vec::new(), signed(false)).refusal(),
+        reinterpreted(literal_with_dtype, Vec::new(), signed(false)).refusal(),
         None
     );
     let cast = reinterpreted(

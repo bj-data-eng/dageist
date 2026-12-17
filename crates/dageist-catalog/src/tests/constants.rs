@@ -50,7 +50,7 @@ fn read(expression: Expression) -> Constant {
 
 #[test]
 fn an_integer_literal_a_cast_to_an_integer_dtype_and_a_difference_of_them_are_constants() {
-    assert_eq!(read(literal(2, None)), Constant::Bare(2));
+    assert_eq!(read(literal(2, None)), Constant::LiteralWithoutDtype(2));
     assert_eq!(read(literal(2, Some(Dtype::Int8))), Constant::Integer(2));
     assert_eq!(
         read(then(literal(2, None), cast(Dtype::Int64))),
@@ -143,12 +143,12 @@ fn a_difference_out_of_the_integer_range_is_no_constant_and_polars_panics_on_it(
         );
         assert_eq!(read(difference), Constant::NotConstant, "{left} - {right}");
     }
-    let typed_in = Call::from_parts(
+    let sub_of_an_integer = Call::from_parts(
         "Expr.sub",
         vec![NamedArgument::new("other", Value::Integer(1))],
     );
     assert_eq!(
-        read(then(literal(i64::MIN, None), typed_in)),
+        read(then(literal(i64::MIN, None), sub_of_an_integer)),
         Constant::NotConstant
     );
     // The difference at the edge that does not overflow is a constant.
@@ -170,7 +170,7 @@ fn the_width_of_a_slice_of_an_array_is_what_polars_gave_for_arrays_of_three() {
     let by = |entry: &str, given: &[(&'static str, i64)]| {
         let given: Vec<_> = given
             .iter()
-            .map(|(name, number)| (*name, Constant::Bare(*number)))
+            .map(|(name, number)| (*name, Constant::LiteralWithoutDtype(*number)))
             .collect();
         width_of_an_array_cut(entry, &given, 3)
     };
@@ -213,7 +213,7 @@ fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_
     assert_eq!(
         rule(
             "Expr.arr.head",
-            &head(Some(Constant::Bare(2))),
+            &head(Some(Constant::LiteralWithoutDtype(2))),
             &set,
             Some(3)
         ),
@@ -241,7 +241,7 @@ fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_
         ),
         None
     );
-    let index = |number| [("index", Constant::Bare(number))];
+    let index = |number| [("index", Constant::LiteralWithoutDtype(number))];
     for (number, refused) in [(2, false), (3, true), (5, true), (-3, false), (-4, true)] {
         assert_eq!(
             rule("Expr.arr.get", &index(number), &[], Some(3)),
@@ -272,7 +272,7 @@ fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_
     assert_eq!(rule("Expr.arr.get", &index(5), &[], None), None);
 }
 
-fn typed(value: Value, dtype: Dtype) -> Expression {
+fn literal_with_dtype(value: Value, dtype: Dtype) -> Expression {
     let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype");
     Expression::from_parts(
         Root::Call(Call::from_parts(
@@ -292,15 +292,15 @@ fn a_float_or_a_boolean_with_an_integer_dtype_is_the_integer_the_dtype_holds_of_
     // and `lit(True, dtype=Int8)` as 1, for every integer dtype but `UInt128`.
     for dtype in [Dtype::Int8, Dtype::UInt8, Dtype::Int64, Dtype::Int128] {
         assert_eq!(
-            read(typed(Value::Float(0.999_999_9), dtype.clone())),
+            read(literal_with_dtype(Value::Float(0.999_999_9), dtype.clone())),
             Constant::Integer(0)
         );
         assert_eq!(
-            read(typed(Value::Float(127.0), dtype.clone())),
+            read(literal_with_dtype(Value::Float(127.0), dtype.clone())),
             Constant::Integer(127)
         );
         assert_eq!(
-            read(typed(Value::Boolean(Some(true)), dtype)),
+            read(literal_with_dtype(Value::Boolean(Some(true)), dtype)),
             Constant::Integer(1)
         );
     }
@@ -309,14 +309,17 @@ fn a_float_or_a_boolean_with_an_integer_dtype_is_the_integer_the_dtype_holds_of_
         Value::Boolean(Some(true)),
         Value::Integer(1),
     ] {
-        assert_eq!(read(typed(value, Dtype::UInt128)), Constant::NotConstant);
+        assert_eq!(
+            read(literal_with_dtype(value, Dtype::UInt128)),
+            Constant::NotConstant
+        );
     }
     assert_eq!(
-        read(typed(Value::Float(1.0e30), Dtype::Int128)),
+        read(literal_with_dtype(Value::Float(1.0e30), Dtype::Int128)),
         Constant::NotConstant
     );
     assert_eq!(
-        read(typed(Value::Float(1.5), Dtype::Float64)),
+        read(literal_with_dtype(Value::Float(1.5), Dtype::Float64)),
         Constant::NotConstant
     );
 }

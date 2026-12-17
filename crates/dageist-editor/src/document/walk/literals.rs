@@ -5,8 +5,8 @@ use super::{Cur, Operand, WalkedCall};
 use crate::allowed;
 use crate::allowed::{After, Chosen, Ending, InsertionPoint, Literal, Unknown, Verdict};
 use dageist_catalog::allowed::{
-    Context, ListElement, Loose, Outer, Representative, ResultDtype, Shape, operand_adapts,
-    typed_list_dtype,
+    Context, ListElement, LiteralWithoutDtype, Outer, Representative, ResultDtype, Shape,
+    list_literal_dtype, operand_adapts,
 };
 use dageist_catalog::{Applies, Entry, Kind, Role};
 use dageist_engine_contract::polars::{QueryError, QuestionContext};
@@ -60,7 +60,7 @@ pub(super) fn cast_literal(
     };
     match questions
         .engine
-        .typed_literal(questions.request, &value, dtype)
+        .cast_literal(questions.request, &value, dtype)
     {
         Ok(scalar) => Ok(Some(scalar)),
         Err(QueryError::Rejected(_)) => Ok(None),
@@ -97,7 +97,7 @@ pub(super) fn widens(
 
 /// The dtype of a list literal, `polars.lit` of a list, or the rule that refuses it with Python's
 /// words, where `call` is one: the dtype it is given, or the one its elements type it with.
-pub(super) fn typed_list_of(
+pub(super) fn list_literal_of(
     call: &Call,
 ) -> Option<Result<Dtype, (dageist_engine_contract::Rule, String)>> {
     if call.entry_id() != "polars.lit" {
@@ -121,7 +121,7 @@ pub(super) fn typed_list_of(
         Some(Value::Dtype(dtype)) => Some(dtype.as_dtype()),
         _ => None,
     };
-    Some(typed_list_dtype(&elements, given))
+    Some(list_literal_dtype(&elements, given))
 }
 
 /// The class a literal has, when its dtype is known without another operand:
@@ -130,7 +130,7 @@ pub(super) fn literal_class(
     call: &Call,
     questions: QuestionContext<'_>,
 ) -> Result<Option<Representative>, EngineError> {
-    if let Some(list) = typed_list_of(call) {
+    if let Some(list) = list_literal_of(call) {
         return Ok(list.ok().as_ref().and_then(Representative::of));
     }
     if let Some(Value::Dtype(dtype)) = call.argument("dtype") {
@@ -148,13 +148,13 @@ pub(super) fn literal_class(
 }
 
 /// What `call` is when it is a numeric literal without an explicit dtype.
-pub(super) fn loose_number(call: &Call) -> Option<Loose> {
+pub(super) fn literal_without_dtype(call: &Call) -> Option<LiteralWithoutDtype> {
     if call.entry_id() != "polars.lit" || call.argument("dtype").is_some() {
         return None;
     }
     match call.argument("value") {
-        Some(Value::Integer(number)) => Some(Loose::integer(*number)),
-        Some(Value::Float(_)) => Some(Loose::float()),
+        Some(Value::Integer(number)) => Some(LiteralWithoutDtype::integer(*number)),
+        Some(Value::Float(_)) => Some(LiteralWithoutDtype::float()),
         _ => None,
     }
 }
@@ -169,32 +169,32 @@ pub(super) fn loose_number(call: &Call) -> Option<Loose> {
 /// last value of a condition is open where every value of the condition is. A field read from a
 /// struct that holds an open number is open, which the call's own words say where it stands in a
 /// key; what else follows such a struct, as the string it is encoded as does, is not.
-pub(super) fn open_after(
+pub(super) fn dynamic_after(
     entry: &'static Entry,
     arguments: &[(String, Operand)],
-    follows_open: bool,
+    follows_dynamic: bool,
     receiver: Option<Representative>,
     walked_call: &WalkedCall,
-    values_open: &[bool],
+    values_dynamic: &[bool],
     questions: QuestionContext<'_>,
 ) -> Result<bool, EngineError> {
     let allowance = walked_call.verdict().and_then(Verdict::allowance);
     if entry.id().as_str() == "Expr.struct.field"
         && matches!(
             allowance.map(allowed::Allowance::can_end),
-            Some(Ending::NotKnown(Unknown::AnOpenNumberInAKey))
+            Some(Ending::NotKnown(Unknown::ALiteralWithoutDtypeInAKey))
         )
     {
         return Ok(true);
     }
     match entry.id().as_str() {
         "Then.otherwise" | "ChainedThen.otherwise" => {
-            return Ok(!values_open.is_empty() && values_open.iter().all(|open| *open));
+            return Ok(!values_dynamic.is_empty() && values_dynamic.iter().all(|dynamic| *dynamic));
         }
         _ if entry.applies() == Applies::Condition => return Ok(false),
         _ => {}
     }
-    if !follows_open {
+    if !follows_dynamic {
         return Ok(false);
     }
     let result = allowance
@@ -209,28 +209,28 @@ pub(super) fn open_after(
     // A logarithm gives a float for an integer, which settles it, and gives back the float a
     // float literal is, which Polars keeps open, whatever its base is: the tables say it
     // for every number, so they cannot say it for this one.
-    let keeps_a_float_open = matches!(entry.id().as_str(), "Expr.log" | "Expr.log10")
+    let keeps_a_float_dynamic = matches!(entry.id().as_str(), "Expr.log" | "Expr.log10")
         && matches!(
             receiver,
             Some(Representative::Float16 | Representative::Float32 | Representative::Float64)
         );
-    let settled_by_a_typed_operand = arguments.iter().any(|(name, operand)| {
-        operand_adapts(entry, name) && !(operand.open || operand.loose.is_some())
+    let settled_by_an_operand_with_dtype = arguments.iter().any(|(name, operand)| {
+        operand_adapts(entry, name) && !(operand.dynamic || operand.literal_without_dtype.is_some())
     });
-    Ok((keeps_the_dtype || keeps_a_float_open) && !settled_by_a_typed_operand)
+    Ok((keeps_the_dtype || keeps_a_float_dynamic) && !settled_by_an_operand_with_dtype)
 }
 
 /// What an expression is to a lookup in a set that is made of it, as its methods go on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ForLookup {
     /// A typed value, or one that Polars settles: a set made of it is typed.
-    Typed,
+    Concrete,
     /// A number that Polars keeps open, through the calls that keep it open and through a call that
-    /// finds the supertype of numbers that are open too, which [`open_after`] does not follow, for
+    /// finds the supertype of numbers that are open too, which [`dynamic_after`] does not follow, for
     /// it gives such a call no dtype. A cumulative sum settles it, for it is made on the dtype the
-    /// number falls back to, so that this is not [`open_after`]'s answer; so does `fill_null`,
+    /// number falls back to, so that this is not [`dynamic_after`]'s answer; so does `fill_null`,
     /// which gives the supertype of the number and what it fills with.
-    Open,
+    Dynamic,
     /// The values of such numbers gathered into a list, kept through the calls that give a list
     /// back: `is_in` looks a value up in it as a set of the open dtype, which Polars cannot make.
     Gathered,

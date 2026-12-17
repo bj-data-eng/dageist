@@ -26,7 +26,7 @@ impl Walker<'_> {
             return None;
         }
         let (_, holidays) = arguments.iter().find(|(name, _)| name == "holidays")?;
-        let got = if holidays.loose.is_some() || holidays.open {
+        let got = if holidays.literal_without_dtype.is_some() || holidays.dynamic {
             "a literal without an explicit dtype".to_owned()
         } else if let Some(at) = holidays.full {
             let dtype = &self.fulls[at.0];

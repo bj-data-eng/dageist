@@ -13,7 +13,7 @@ use super::dtype::Representative;
 
 /// A numeric literal without an explicit dtype.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Loose(Number);
+pub struct LiteralWithoutDtype(Number);
 
 /// What a numeric literal without an explicit dtype is, apart from its dtype.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -24,7 +24,7 @@ enum Number {
     Float,
 }
 
-impl Loose {
+impl LiteralWithoutDtype {
     /// An integer literal without an explicit dtype.
     #[must_use]
     pub const fn integer(value: i64) -> Self {
@@ -183,7 +183,7 @@ pub fn keeps_its_dtype(entry: &Entry, name: &str) -> bool {
 /// of `entry`, is a count that Polars refuses: a length is cast to an unsigned integer, so a
 /// negative value is refused at schema resolution, which the tables, measured with the sample's
 /// columns, do not say.
-pub fn is_refused_as_a_count(entry: &Entry, name: &str, number: Loose) -> bool {
+pub fn is_refused_as_a_count(entry: &Entry, name: &str, number: LiteralWithoutDtype) -> bool {
     role(entry, name) == Some(Role::Length) && number.is_below_zero()
 }
 
@@ -218,7 +218,7 @@ pub fn operand_adapts(entry: &Entry, name: &str) -> bool {
 pub fn is_left_unresolved(
     entry: &Entry,
     name: &str,
-    number: Loose,
+    number: LiteralWithoutDtype,
     receiver: Representative,
 ) -> bool {
     match role(entry, name) {
@@ -236,7 +236,7 @@ pub fn is_left_unresolved(
 pub fn adapted_dtype(
     entry: &Entry,
     name: &str,
-    number: Loose,
+    number: LiteralWithoutDtype,
     receiver: Representative,
 ) -> Option<Representative> {
     if role(entry, name) == Some(Role::RoundedDivisor)
@@ -273,7 +273,7 @@ pub enum Receiver {
 /// operand `name`, where the operand says. `None` where Polars does not adapt it as an operand,
 /// or keep its dtype as one, that is, where the tables cannot say what it becomes: the value
 /// `shift` fills with, the rows it counts, or an expression that meets no operand.
-pub fn receiver_beside(entry: &Entry, name: &str, number: Loose) -> Option<Receiver> {
+pub fn receiver_beside(entry: &Entry, name: &str, number: LiteralWithoutDtype) -> Option<Receiver> {
     match role(entry, name)? {
         Role::Operand | Role::RoundedDivisor => Some(Receiver::Adapts),
         Role::Exponent | Role::Base | Role::Bound => Some(Receiver::Keeps),

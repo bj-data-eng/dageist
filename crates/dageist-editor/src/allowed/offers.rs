@@ -4,7 +4,7 @@
 pub(super) mod chosen;
 pub(super) mod insertion_point;
 mod judge;
-pub(super) mod open_numbers;
+pub(super) mod literals_without_dtype;
 pub(super) mod outcome;
 
 use dageist_catalog::call::CallPosition;

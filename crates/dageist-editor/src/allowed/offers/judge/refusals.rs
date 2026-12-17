@@ -161,7 +161,7 @@ pub(super) fn by_rules(
     // nested as a value that is no list is.
     if let After::Value { dtype, .. } = insertion_point.after {
         let numbers = chosen
-            .open_numbers
+            .literals_without_dtype
             .iter()
             .map(|name| (*name, Representative::Int64));
         for (name, argument) in chosen.arguments.iter().copied().chain(numbers) {
@@ -214,7 +214,7 @@ pub(super) fn in_polars_words(
         }
     }
     // A duration Polars does not read is refused in Polars' words, whatever follows it.
-    if !chosen.durations.is_empty() || chosen.unread_rounds {
+    if !chosen.durations.is_empty() || chosen.non_literal_every {
         let unit = chosen.unit.unwrap_or(TimeUnit::Microseconds);
         let temporal = match insertion_point.after {
             After::Value {
@@ -239,7 +239,7 @@ pub(super) fn in_polars_words(
         // be.
         let no_zone_or_utc = matches!(&temporal, TemporalDtype::Datetime(_, None))
             || matches!(&temporal, TemporalDtype::Datetime(_, Some(zone)) if zone == "UTC");
-        if chosen.unread_rounds && no_zone_or_utc {
+        if chosen.non_literal_every && no_zone_or_utc {
             return Ok(Some(rule_refusal_because(
                 Rule::DurationIsValid,
                 &"`every` is not a literal",

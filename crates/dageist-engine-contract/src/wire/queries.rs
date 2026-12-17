@@ -27,7 +27,7 @@ pub enum WireQuery {
         value: WireLiteralValue,
     },
     /// Casts an authored literal strictly to a document dtype.
-    TypedLiteral {
+    CastLiteral {
         /// The authored literal.
         value: WireLiteralValue,
         /// The requested authored dtype.
@@ -73,7 +73,7 @@ pub enum WireQueryAnswer {
     /// The resolved dtype of the literal without an explicit dtype, when known.
     LiteralDtype(WireResult<Option<WireDtype>, WireLiteralError>),
     /// The checked cast value.
-    TypedLiteral(WireResult<WireScalar, WireLiteralError>),
+    CastLiteral(WireResult<WireScalar, WireLiteralError>),
     /// Canonical date string.
     ReadDate(WireResult<String, WireDateReadError>),
     /// The regular-expression validation.
@@ -118,11 +118,11 @@ impl WireQuery {
                 |dtype| dtype.as_ref().map(WireDtype::from_model).transpose(),
                 |error| Ok(WireLiteralError::from_model(&error)),
             )?),
-            Self::TypedLiteral { value, dtype } => {
+            Self::CastLiteral { value, dtype } => {
                 let value = value.into_model()?;
                 let dtype = dtype.into_model(policy)?;
-                WireQueryAnswer::TypedLiteral(WireResult::from_query(
-                    questions.typed_literal(context, &value, &dtype),
+                WireQueryAnswer::CastLiteral(WireResult::from_query(
+                    questions.cast_literal(context, &value, &dtype),
                     |scalar| WireScalar::from_model(&scalar),
                     |error| Ok(WireLiteralError::from_model(&error)),
                 )?)
@@ -175,7 +175,7 @@ impl WireQuery {
     pub fn failure_answer(&self, error: WireEngineError) -> WireQueryAnswer {
         match self {
             Self::LiteralDtype { .. } => WireQueryAnswer::LiteralDtype(WireResult::Engine(error)),
-            Self::TypedLiteral { .. } => WireQueryAnswer::TypedLiteral(WireResult::Engine(error)),
+            Self::CastLiteral { .. } => WireQueryAnswer::CastLiteral(WireResult::Engine(error)),
             Self::ReadDate { .. } => WireQueryAnswer::ReadDate(WireResult::Engine(error)),
             Self::CheckPattern { .. } => WireQueryAnswer::CheckPattern(WireResult::Engine(error)),
             Self::CheckJsonPath { .. } => WireQueryAnswer::CheckJsonPath(WireResult::Engine(error)),
@@ -220,7 +220,7 @@ impl WireQueryAnswer {
     pub fn validate_for(&self, question: &WireQuery) -> Result<(), ModelError> {
         match (question, self) {
             (WireQuery::LiteralDtype { .. }, Self::LiteralDtype(_))
-            | (WireQuery::TypedLiteral { .. }, Self::TypedLiteral(_))
+            | (WireQuery::CastLiteral { .. }, Self::CastLiteral(_))
             | (WireQuery::ReadDate { .. }, Self::ReadDate(_))
             | (WireQuery::CheckPattern { .. }, Self::CheckPattern(_))
             | (WireQuery::CheckJsonPath { .. }, Self::CheckJsonPath(_))

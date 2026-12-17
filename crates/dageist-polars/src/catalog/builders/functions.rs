@@ -35,7 +35,7 @@ pub(super) fn polars_element(_: &Arguments) -> Result<Expr, BuildError> {
 /// A literal as Python's `lit` makes one of a value it is given without a dtype: a numeric
 /// literal without an explicit dtype stays dynamic, as in Python, and Polars gives it the dtype
 /// its other operand needs, or the narrowest it fits.
-pub(super) fn untyped_literal(
+pub(super) fn literal_without_dtype(
     parameter: &'static str,
     value: &Argument,
 ) -> Result<Expr, BuildError> {
@@ -64,12 +64,12 @@ pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
         Some(other) => return Err(Arguments::wrong("dtype", KindName::Dtype.name(), other)),
     };
     if let Argument::Many(items) = value {
-        return Ok(lit(typed_list(items, dtype)?));
+        return Ok(lit(list_literal(items, dtype)?));
     }
     let Some(dtype) = dtype else {
-        return untyped_literal("value", value);
+        return literal_without_dtype("value", value);
     };
-    Ok(lit(typed_literal(value, dtype)?))
+    Ok(lit(cast_literal(value, dtype)?))
 }
 
 /// The value of a list's element as Polars reads a Python one: an integer, a float, a string, a
@@ -130,7 +130,10 @@ fn first_that_differs<'a>(
 /// of is refused by the strict constructor of a `Series` as the list is built, as Python's is;
 /// the one thing it does not refuse is a null beside elements of more than one dtype, which is
 /// refused here with the words and the variant of the error Polars raises of an unexpected value.
-fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataType, PolarsError> {
+fn dtype_inferred_from_elements(
+    values: &[AnyValue<'static>],
+    kinds: Kinds,
+) -> Result<DataType, PolarsError> {
     let Some(first) = values.iter().find_map(|value| match value {
         AnyValue::Int64(_) => Some(DataType::Int64),
         AnyValue::Float64(_) => Some(DataType::Float64),
@@ -162,7 +165,7 @@ fn typed_by_elements(values: &[AnyValue<'static>], kinds: Kinds) -> Result<DataT
 /// names where the inner dtype is one; given `Null`, it is a null; any other dtype is refused:
 /// Python's constructor refuses a dtype that is not nested, and an `Array` or `Struct` dtype is
 /// not read here.
-pub(crate) fn typed_list(
+pub(crate) fn list_literal(
     items: &[Argument],
     dtype: Option<&DataType>,
 ) -> Result<Scalar, BuildError> {
@@ -173,7 +176,7 @@ pub(crate) fn typed_list(
     let name = "literal".into();
     let kinds = Kinds::of(&values);
     let inner = match dtype {
-        None => typed_by_elements(&values, kinds)
+        None => dtype_inferred_from_elements(&values, kinds)
             .and_then(|element| list_elements(name, &values, &element, kinds)),
         Some(DataType::List(element)) => list_elements(name, &values, element, kinds),
         // A list given the dtype `Null` is a null, as Python makes it.
@@ -195,7 +198,7 @@ pub(crate) fn typed_list(
 /// of the value to the dtype, strictly, and makes a scalar of it. It is the one location where a
 /// document's literal becomes a Polars value with an explicit dtype, which the walk asks as the
 /// step engine does.
-pub(crate) fn typed_literal(value: &Argument, dtype: &DataType) -> Result<Scalar, BuildError> {
+pub(crate) fn cast_literal(value: &Argument, dtype: &DataType) -> Result<Scalar, BuildError> {
     let name = "literal".into();
     let series = match value {
         Argument::Integer(value) => Series::new(name, [*value]),

@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use super::local::fixture_engine;
 use crate::allowed::{
-    self, After, Candidate, Chosen, InsertionPoint, Literal, Slot, Typed, Unread,
+    self, After, Candidate, Chosen, InsertionPoint, Literal, LiteralTarget, Slot, Unread,
 };
 use dageist_catalog::ValueType;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
@@ -60,13 +60,13 @@ impl LocalPolarsQuestions for FailingQuestion {
         fixture_engine().literal_dtype(context, value)
     }
 
-    fn typed_literal(
+    fn cast_literal(
         &self,
         context: &RequestContext,
         value: &LiteralValue,
         dtype: &DocumentDtype,
     ) -> Result<Scalar, QueryError<LiteralError>> {
-        fixture_engine().typed_literal(context, value, dtype)
+        fixture_engine().cast_literal(context, value, dtype)
     }
 
     fn read_date(
@@ -141,7 +141,7 @@ fn an_unanswered_literal_question_fails_a_fit_and_the_whole_ordered_read() {
     assert_eq!(fit.dtype(), Representative::String);
     assert_failed(allowed::fit(&candidate, &slot, failure));
 
-    let readings = allowed::read_typed("12", Typed::Expression, normal).unwrap();
+    let readings = allowed::read_literal("12", LiteralTarget::Expression, normal).unwrap();
     assert_eq!(readings.len(), 2);
     assert_eq!(
         readings[0].as_ref().unwrap().literal(),
@@ -151,7 +151,11 @@ fn an_unanswered_literal_question_fails_a_fit_and_the_whole_ordered_read() {
         readings[1].as_ref().unwrap().literal(),
         &Literal::String("12".to_owned()),
     );
-    assert_failed(allowed::read_typed("12", Typed::Expression, failure));
+    assert_failed(allowed::read_literal(
+        "12",
+        LiteralTarget::Expression,
+        failure,
+    ));
 }
 
 #[test]
@@ -210,25 +214,25 @@ fn engine_failure_reaches_a_queried_default_without_affecting_a_method_with_none
 fn date_and_duration_rejections_stay_unread_but_engine_failures_escape() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let normal = QuestionContext::new(fixture_engine(), &request);
-    let date = Typed::Value(ValueType::Date);
-    let date_answer = allowed::read_typed("2026-02-30", date, normal).unwrap();
+    let date = LiteralTarget::Value(ValueType::Date);
+    let date_answer = allowed::read_literal("2026-02-30", date, normal).unwrap();
     assert!(matches!(date_answer.as_slice(), [Err(Unread::NotADate(_))]));
     let failing = FailingQuestion(FailAt::Date);
-    assert_failed(allowed::read_typed(
+    assert_failed(allowed::read_literal(
         "2026-02-30",
         date,
         QuestionContext::new(&failing, &request),
     ));
 
-    let duration_answer = allowed::read_typed("1x", Typed::Duration, normal).unwrap();
+    let duration_answer = allowed::read_literal("1x", LiteralTarget::Duration, normal).unwrap();
     assert!(matches!(
         duration_answer.as_slice(),
         [Err(Unread::NotADuration(_))]
     ));
     let failing = FailingQuestion(FailAt::Duration);
-    assert_failed(allowed::read_typed(
+    assert_failed(allowed::read_literal(
         "1x",
-        Typed::Duration,
+        LiteralTarget::Duration,
         QuestionContext::new(&failing, &request),
     ));
 }

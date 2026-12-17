@@ -219,7 +219,7 @@ export function decodeFits(value: unknown): FitsView {
 }
 
 /**
- * Reads what the host's `read_typed` command sent.
+ * Reads what the host's `read_literal` command sent.
  *
  * @throws {DecodeError} When it is not the parsings of a typed string, saying where and why.
  */

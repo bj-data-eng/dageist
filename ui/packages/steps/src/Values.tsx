@@ -29,7 +29,7 @@ import type {
 } from '@dageist/host';
 
 import type { FitSlot } from './ask';
-import { useCandidateFits, useOffers, useReadTyped } from './ask';
+import { useCandidateFits, useOffers, useReadLiteral } from './ask';
 import type { ExpressionBlocksProps, MethodInsertionProps } from './expressionDrawing';
 import { useExpressionDrawing } from './expressionDrawing';
 import { useStepAt, useStepEdits } from './editor';
@@ -61,7 +61,7 @@ import {
   linesPath,
   removalOf,
 } from './model/conditions';
-import type { ExpressionView, Path, ComparisonLine, Typed } from './model/doc';
+import type { ExpressionView, Path, ComparisonLine, LiteralShape } from './model/doc';
 import {
   expressionOf,
   isWithin,
@@ -124,7 +124,7 @@ export interface ValueSlotProps {
    * What the document holds there when it is a list, which a parameter that takes a list of
    * integers holds itself and not as an expression; it is drawn as the one word it is shown by.
    */
-  readonly listed?: Typed | null | undefined;
+  readonly listed?: LiteralShape | null | undefined;
   /** The way to the value in the step, or `null` for one that is not in the document yet. */
   readonly path: Path | null;
   readonly frame: Frame;
@@ -192,8 +192,8 @@ export function ValueSlot({
   const slot: FitSlot | null =
     !rootKnown && argument === null ? null : { start: rootKnown ? positions : null, argument };
   const fits = useCandidateFits(slot, list.open, frame, node);
-  const readings = useReadTyped(
-    list.open ? { text: list.typed, typed: { kind: 'expression' }, slot } : null,
+  const readings = useReadLiteral(
+    list.open ? { text: list.typed, target: { kind: 'expression' }, slot } : null,
   );
   const offers = (typed: string): OfferGroup[] => {
     const rows = {

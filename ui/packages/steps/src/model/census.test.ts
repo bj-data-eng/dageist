@@ -39,7 +39,7 @@ describe('the census the host wrote', () => {
     expect(roots).toEqual(
       new Set(['column', 'connectedValue', 'connectedList', 'hole', 'literal', 'function']),
     );
-    expect(census.typedValues.map((value) => value.literal)).toEqual([
+    expect(census.literalValues.map((value) => value.literal)).toEqual([
       'integer',
       'float',
       'string',
@@ -90,7 +90,7 @@ describe('the census the host wrote', () => {
     // the host parses typed input as each of them, and the literal control shows each. A `Date`, a
     // `Time`, a `Datetime` or a `Duration` is not held by a document.
     expect(sorted([...planned.gaps.keys()])).toEqual(['shown resolution several']);
-    expect(census.typedValues.filter((value) => !value.readable)).toEqual([]);
+    expect(census.literalValues.filter((value) => !value.readable)).toEqual([]);
   });
 
   it('lists the families the view decodes and decides on', () => {
@@ -103,13 +103,13 @@ describe('the census the host wrote', () => {
     expect(census.defaultKinds).toHaveLength(8);
   });
 
-  it('parses the typed input of a date and of a duration where a slot takes one, and no other temporal value', () => {
+  it('parses the entered input of a date and of a duration where a slot takes one, and no other temporal value', () => {
     // A date is parsed as the string of the day with the class Date, in a slot that takes a date; a
     // duration has no class. Neither begins an expression: the literal an expression begins with is
     // an integer, a float, a string, a Boolean or a list.
-    const slots = census.typedReadings.map((reading) => reading.slot.kind);
+    const slots = census.literalReadings.map((reading) => reading.slot.kind);
     expect(slots).toContain('duration');
-    expect(census.typedReadings).toContainEqual({
+    expect(census.literalReadings).toContainEqual({
       slot: { kind: 'value', type: 'date' },
       literal: 'string',
       dtype: 'Date',
@@ -160,19 +160,19 @@ describe('a variant the census gains that the editor lacks', () => {
 
   it('fails the check where it is a literal of a kind the grid test begins no expression with, such as a date', () => {
     const withDate: Census = {
-      ...plus('typedValues', { literal: 'date', dtype: 'Date', readable: false }),
+      ...plus('literalValues', { literal: 'date', dtype: 'Date', readable: false }),
       roots: [...census.roots, { kind: 'literal', literal: 'date' }],
     };
     const run = planFor(withDate);
 
     expect(run.unplanned).toEqual([
+      'literal value date',
+      'literal value date: no argument',
       'root literal date',
-      'typed value date',
-      'typed value date: no argument',
     ]);
-    // It is a gap too, since the host parses no typed input as one, and the check fails until it is
+    // It is a gap too, since the host parses no entered input as one, and the check fails until it is
     // declared.
-    expect(compareCensus(run, GAPS)).toEqual({ undeclared: ['typed date'], stale: [] });
+    expect(compareCensus(run, GAPS)).toEqual({ undeclared: ['literal date'], stale: [] });
   });
 
   it('fails the check where it is a kind of parameter, an option or a shape the controls do not draw', () => {
@@ -266,10 +266,10 @@ describe('a gap that goes stale when the editor draws what it lacked', () => {
 });
 
 describe('a gap that appears when the host stops parsing what the editor types', () => {
-  it('finds a gap for a Boolean and for a list that the host parses no typed input as', () => {
+  it('finds a gap for a Boolean and for a list that the host parses no entered input as', () => {
     const unreadable: Census = {
       ...census,
-      typedValues: census.typedValues.map((value) =>
+      literalValues: census.literalValues.map((value) =>
         value.literal === 'boolean' || value.literal === 'list'
           ? { ...value, readable: false }
           : value,
@@ -277,15 +277,15 @@ describe('a gap that appears when the host stops parsing what the editor types',
     };
 
     expect(compareCensus(planFor(unreadable), GAPS)).toEqual({
-      undeclared: ['typed boolean', 'typed list'],
+      undeclared: ['literal boolean', 'literal list'],
       stale: [],
     });
   });
 
-  it('finds no gap for a Boolean and a list that the host parses, which are typed values of the census', () => {
-    const kinds = census.typedValues.map((value) => value.literal);
+  it('finds no gap for a Boolean and a list that the host parses, which are literal values of the census', () => {
+    const kinds = census.literalValues.map((value) => value.literal);
     expect(kinds).toEqual(['integer', 'float', 'string', 'boolean', 'list']);
-    expect(census.typedValues.every((value) => value.readable)).toBe(true);
-    expect(GAPS.filter((gap) => gap.cover.kind === 'typed')).toEqual([]);
+    expect(census.literalValues.every((value) => value.readable)).toBe(true);
+    expect(GAPS.filter((gap) => gap.cover.kind === 'literal')).toEqual([]);
   });
 });

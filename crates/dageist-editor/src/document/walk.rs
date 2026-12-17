@@ -42,7 +42,7 @@ use dageist_engine_contract::{Dtype, EngineError};
 
 use crate::allowed::{After, ConditionState, Ending, Fields, InsertionPoint, Verdict};
 use dageist_catalog::allowed::{
-    Context, Count, Loose, Opaque, Position as Slot, Representative, Shape,
+    Context, Count, LiteralWithoutDtype, Opaque, Position as Slot, Representative, Shape,
 };
 use dageist_engine_contract::Refusal;
 
@@ -397,21 +397,21 @@ struct Operand {
     dtype: Option<Representative>,
     /// Whether it is a numeric literal without an explicit dtype and alone, which adapts to
     /// the operand it is used with.
-    loose: Option<Loose>,
+    literal_without_dtype: Option<LiteralWithoutDtype>,
     /// Whether it is a number that Polars keeps open, as `dyn int` or `dyn float`: a numeric
     /// literal without an explicit dtype, alone or through the calls that give back the dtype they
     /// follow, `repeat` of one, and a condition whose values are all open. Polars settles it where
     /// it ends a select, a filter or a sort, and does not match it with the typed dtype of the
     /// other table's key where it ends a join's key.
-    open: bool,
+    dynamic: bool,
     /// Whether it is a number that Polars keeps open as a function that finds the supertype of it
     /// and other expressions does, which a cumulative sum and a fill of nulls settle and an
-    /// aggregate gives a dtype to, as [`ForLookup::Open`] says.
-    open_as_met: bool,
+    /// aggregate gives a dtype to, as [`ForLookup::Dynamic`] says.
+    dynamic_in_supertype: bool,
     /// Whether it is the values of such a number gathered into one list, or such a list through
     /// the calls that keep a list, which `is_in` looks a value up in: Polars makes the set to look
     /// in as a series of the open dtype and panics where the value is a literal.
-    gathered_open: bool,
+    gathered_dynamic: bool,
     shape: Shape,
     /// Whether it is made of literals alone: a value that no column and no aggregate of the table
     /// is part of.
@@ -483,7 +483,7 @@ enum Zone {
 
 /// The class of one value of a condition, and whether it is a numeric literal
 /// without an explicit dtype, which adapts to the numbers beside it.
-type Valued = (Option<Representative>, Option<Loose>);
+type Valued = (Option<Representative>, Option<LiteralWithoutDtype>);
 
 /// What surrounds a method of an expression besides the expression before it.
 #[derive(Clone, Copy)]
@@ -492,21 +492,21 @@ struct Around<'a> {
     branches_are_one: bool,
     /// What the expression begins with, when that is a numeric literal without an explicit dtype
     /// and the method follows it.
-    receiver_loose: Option<Loose>,
+    receiver_literal_without_dtype: Option<LiteralWithoutDtype>,
     /// Whether the value the method follows is a number that Polars keeps open, as the numeric
     /// literal without an explicit dtype that begins the expression, or what the calls before the
     /// method keep of it.
-    follows_open: bool,
+    follows_dynamic: bool,
     /// Whether the value the method follows is a number that Polars keeps open as a function that
     /// finds the supertype of it does, which a cumulative sum settles and a function that finds the
-    /// supertype of numeric literals without an explicit dtype keeps open, as [`ForLookup::Open`]
+    /// supertype of numeric literals without an explicit dtype keeps open, as [`ForLookup::Dynamic`]
     /// says.
-    follows_open_as_met: bool,
+    follows_dynamic_in_supertype: bool,
     /// Whether the value the method follows is a numeric literal that Polars keeps without an
     /// explicit dtype at the schema resolution of the call: the literal that begins the expression
     /// or the values of a condition that are such literals, through the calls that keep it open,
     /// until a cumulative sum or a call that settles it.
-    follows_an_untyped_number: bool,
+    follows_a_dynamic_value: bool,
     /// The unit the `Datetime` or the `Duration` the method follows is counted in, where it is
     /// known.
     unit: Option<TimeUnit>,

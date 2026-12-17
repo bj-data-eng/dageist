@@ -333,7 +333,7 @@ fn only_the_parameters_polars_reads_as_one_value_say_how_they_must_be_given_it()
 
 #[test]
 fn a_numeric_literal_is_neither_adapted_nor_kept_beside_the_peer_of_a_list_method() {
-    use crate::allowed::{Loose, operand_adapts, receiver_beside};
+    use crate::allowed::{LiteralWithoutDtype, operand_adapts, receiver_beside};
 
     // Polars gives a numeric literal the dtype of what a list method meets it with only where the
     // values meet as a list: the tables cannot say what it becomes beside a peer, so the walk keeps
@@ -346,7 +346,10 @@ fn a_numeric_literal_is_neither_adapted_nor_kept_beside_the_peer_of_a_list_metho
             }
             peers += 1;
             let id = entry.id().as_str();
-            for number in [Loose::integer(1), Loose::float()] {
+            for number in [
+                LiteralWithoutDtype::integer(1),
+                LiteralWithoutDtype::float(),
+            ] {
                 assert_eq!(
                     receiver_beside(entry, parameter.name(), number),
                     None,

@@ -151,7 +151,7 @@ const EWM_BY: [&str; 2] = ["Expr.ewm_mean_by", "Expr.ewm_sum_by"];
 /// numeric literal without an explicit dtype: one value beside the values the method follows, which
 /// Polars refuses as a key of another length, or, for a float, as neither a temporal value nor an
 /// index.
-fn known_a_key_typed_in_beside_a_weighted_method(axis: &'static str) -> Known<Kind> {
+fn known_a_key_without_dtype_beside_an_ewm_by_method(axis: &'static str) -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         methods(axis, &EWM_BY).one_of(
@@ -176,7 +176,7 @@ fn known_a_key_typed_in_beside_a_weighted_method(axis: &'static str) -> Known<Ki
 
 /// A numeric literal without an explicit dtype, which the grid gives a method's other arguments,
 /// beside a list, an array or a struct.
-fn known_a_number_beside_what_nests(axis: &'static str) -> Known<Kind> {
+fn known_a_literal_without_dtype_beside_a_nested_dtype(axis: &'static str) -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().contains_one_of(axis, NESTED),
@@ -534,14 +534,14 @@ fn keys_verdicts() -> Verdicts<Outcome> {
 
 fn keys_known() -> Vec<Known<Kind>> {
     let mut known = vec![
-        known_a_number_beside_what_nests("class"),
+        known_a_literal_without_dtype_beside_a_nested_dtype("class"),
         known_a_literal_without_dtype_beside_booleans_strings_and_nulls(),
         known_measured_in_a_select(),
         known_elements_not_measured(),
         known_reverse_of_non_numeric_arrays("form"),
         known_a_duration_window_beside_an_integer_key("form"),
         known_a_float_key("form"),
-        known_a_key_typed_in_beside_a_weighted_method("form"),
+        known_a_key_without_dtype_beside_an_ewm_by_method("form"),
         known_cast_target_the_document_cannot_write("form"),
         super::business_days::a_date_that_is_no_business_day(
             Kind::PolarsRefusesOnly,
@@ -863,11 +863,11 @@ fn what_does_not_aggregate_in_agg_is_what_polars_says_and_gives_a_list_of_its_dt
     let mut known = vec![
         known_elements_not_measured(),
         known_measured_in_a_select(),
-        known_a_number_beside_what_nests("class"),
+        known_a_literal_without_dtype_beside_a_nested_dtype("class"),
         known_reverse_of_non_numeric_arrays("then"),
         known_a_duration_window_beside_an_integer_key("then"),
         known_a_float_key("then"),
-        known_a_key_typed_in_beside_a_weighted_method("then"),
+        known_a_key_without_dtype_beside_an_ewm_by_method("then"),
         Known::new(
             Kind::DtypeDiffers,
             Pattern::new().has_one_of("then", ["Expr.arg_unique"]),
@@ -1351,13 +1351,13 @@ fn predicates_known() -> Vec<Known<Kind>> {
     let mut known = vec![
         known_measured_in_a_select(),
         known_strings_measured_as_1d(),
-        known_a_number_beside_what_nests("class"),
+        known_a_literal_without_dtype_beside_a_nested_dtype("class"),
         known_a_literal_without_dtype_beside_booleans_strings_and_nulls(),
         known_elements_not_measured(),
         known_cast_target_the_document_cannot_write("predicate"),
         known_a_duration_window_beside_an_integer_key("predicate"),
         known_a_float_key("predicate"),
-        known_a_key_typed_in_beside_a_weighted_method("predicate"),
+        known_a_key_without_dtype_beside_an_ewm_by_method("predicate"),
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new().starts("predicate", "a null of"),

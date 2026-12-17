@@ -73,13 +73,13 @@ fn select_of(item: Value, beside: Beside) -> Result<Case, String> {
 }
 
 #[derive(Default)]
-struct Typed {
+struct ListLiteral {
     list: Option<Listed>,
     word: Option<Option<String>>,
     beside: Option<Beside>,
 }
 
-fn typed_case(point: &Typed) -> Result<Case, String> {
+fn list_literal_case(point: &ListLiteral) -> Result<Case, String> {
     let list = point.list.as_ref().ok_or("no list")?;
     let word = point.word.as_ref().ok_or("no dtype")?;
     select_of(
@@ -95,8 +95,8 @@ fn beside() -> Choices<Beside> {
     )
 }
 
-fn typed_grid(name: &'static str, lists: Choices<Listed>) -> Grid<Typed> {
-    Grid::<Typed>::new(name)
+fn list_literal_grid(name: &'static str, lists: Choices<Listed>) -> Grid<ListLiteral> {
+    Grid::<ListLiteral>::new(name)
         .axis(lists, |point, list| point.list = Some(list.clone()))
         .axis(lists::dtype_words_of_run(), |point, word| {
             point.word = Some(word.clone());
@@ -360,8 +360,8 @@ fn known_values() -> Vec<Known<Kind>> {
 #[test]
 fn a_list_of_every_sequence_of_elements_is_what_polars_says_with_every_dtype() {
     let question = question();
-    typed_grid("typed-list-sequences", lists::sequences_of_run(4))
-        .judge(|point| question.judge(typed_case(point)))
+    list_literal_grid("list-literal-sequences", lists::sequences_of_run(4))
+        .judge(|point| question.judge(list_literal_case(point)))
         .assert_agree(&known_values(), 2_000);
 }
 
@@ -394,12 +394,12 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_both() {
         let list = Listed::of(items.iter().map(|item| item.written()).collect());
         for word in &durations {
             for beside in [Beside::Nothing, Beside::AColumn] {
-                let point = Typed {
+                let point = ListLiteral {
                     list: Some(list.clone()),
                     word: Some(word.clone()),
                     beside: Some(beside),
                 };
-                let judged = question.judge(typed_case(&point));
+                let judged = question.judge(list_literal_case(&point));
                 assert_eq!(
                     judged.outcome().kind(),
                     Kind::BothRefuse,
@@ -415,16 +415,16 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_both() {
 #[test]
 fn a_list_of_one_value_at_the_edges_is_what_polars_says_with_every_dtype() {
     let question = question();
-    typed_grid("typed-list-values", lists::of_each_value())
-        .judge(|point| question.judge(typed_case(point)))
+    list_literal_grid("list-literal-values", lists::of_each_value())
+        .judge(|point| question.judge(list_literal_case(point)))
         .assert_agree(&known_values(), 2_000);
 }
 
 #[test]
 fn a_list_of_strings_a_temporal_value_is_parsed_from_is_what_polars_says_with_every_dtype() {
     let question = question();
-    typed_grid("typed-list-datetimes", lists::temporal_strings())
-        .judge(|point| question.judge(typed_case(point)))
+    list_literal_grid("list-literal-datetimes", lists::temporal_strings())
+        .judge(|point| question.judge(list_literal_case(point)))
         .assert_agree(&known_values(), 200);
 }
 
@@ -502,7 +502,7 @@ fn case_at(
 #[test]
 fn a_list_is_in_every_context_as_polars_says() {
     let question = question();
-    Grid::<InContext>::new("typed-list-contexts")
+    Grid::<InContext>::new("list-literal-contexts")
         .axis(
             ExpressionContext::axis("context"),
             |point, expression_context| {
@@ -577,7 +577,7 @@ fn windows() -> Choices<bool> {
 #[test]
 fn a_list_given_as_any_expression_parameter_is_what_polars_says_in_a_select_and_a_window() {
     let question = question();
-    Grid::<Parameter>::new("typed-list-parameters")
+    Grid::<Parameter>::new("list-literal-parameters")
         .axis(World::get().classes("column"), |point, held| {
             point.column = Some(held.clone());
         })
@@ -618,7 +618,7 @@ fn shifted_case(point: &Shifted) -> Result<Case, String> {
 #[test]
 fn a_shift_filled_with_a_list_is_what_polars_says_for_every_column() {
     let question = question();
-    Grid::<Shifted>::new("typed-list-shift-fill")
+    Grid::<Shifted>::new("list-literal-shift-fill")
         .axis(World::get().classes("column"), |point, held| {
             point.column = Some(held.clone());
         })

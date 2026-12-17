@@ -460,15 +460,15 @@ fn receivers() -> Choices<(Column, Form)> {
             ("one value", Form::OneValue),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
-            ("a typed null", Form::TypedNull),
+            ("a typed null", Form::NullWithDtype),
         ] {
             let name = format!("{label} {form_label}");
-            let typed_in = match form {
+            let is_literal = match form {
                 Form::Literal => column.class.and_then(literals::one_of).is_some(),
-                Form::TypedNull => column.class.and_then(literals::null_of).is_some(),
+                Form::NullWithDtype => column.class.and_then(literals::null_of).is_some(),
                 _ => true,
             };
-            axis = if typed_in {
+            axis = if is_literal {
                 axis.with(name, (column.clone(), form))
             } else {
                 axis.leave_out(
@@ -481,7 +481,10 @@ fn receivers() -> Choices<(Column, Form)> {
     }
     axis.with(
         "an open whole number",
-        (World::get().column("Int64").clone(), Form::OpenNumber),
+        (
+            World::get().column("Int64").clone(),
+            Form::IntegerWithoutDtype,
+        ),
     )
 }
 
@@ -555,7 +558,7 @@ fn afters() -> Choices<After> {
             axes::calls_that_do("call after", Does::Aggregates, &literals::FALLBACKS),
         ),
     );
-    let typed = |number: i64| Written::Integer(number).expression(Some("Int64"));
+    let literal_with_dtype = |number: i64| Written::Integer(number).expression(Some("Int64"));
     let mut named_calls = Choices::new("call after");
     for (label, methods) in [
         (
@@ -586,11 +589,17 @@ fn afters() -> Choices<After> {
         ),
         (
             "Expr.search_sorted(1)",
-            vec![call("Expr.search_sorted", json!({ "element": typed(1) }))],
+            vec![call(
+                "Expr.search_sorted",
+                json!({ "element": literal_with_dtype(1) }),
+            )],
         ),
         (
             "Expr.index_of(1)",
-            vec![call("Expr.index_of", json!({ "element": typed(1) }))],
+            vec![call(
+                "Expr.index_of",
+                json!({ "element": literal_with_dtype(1) }),
+            )],
         ),
         ("Expr.median", vec![call("Expr.median", json!({}))]),
         (
@@ -963,7 +972,7 @@ fn after_data_grid() -> Verdicts<Outcome> {
                 "form",
                 [
                     ("a column", Form::Column),
-                    ("a typed null", Form::TypedNull),
+                    ("a typed null", Form::NullWithDtype),
                 ],
             )
             .leave_out(

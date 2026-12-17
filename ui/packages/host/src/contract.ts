@@ -1412,7 +1412,7 @@ export type LiteralView =
 
 /**
  * A value a list holds, which may be picked for a slot: the short name of the dtype of a column or
- * an input. What is typed is parsed by the engine instead, which `readTyped` asks.
+ * an input. What is typed is parsed by the engine instead, which `readLiteral` asks.
  */
 export type CandidateRequest =
   | { readonly kind: 'column'; readonly dtype: string }
@@ -1445,7 +1445,7 @@ export interface FitsRequest {
  * literal: an expression, a literal of a type, a duration, a pattern, a time zone or a path. The
  * engine parses the string as that slot takes it.
  */
-export type TypedKind =
+export type LiteralTargetKind =
   | { readonly kind: 'expression' }
   | { readonly kind: 'value'; readonly type: ValueTypeView }
   | { readonly kind: 'duration' }
@@ -1458,9 +1458,9 @@ export type TypedKind =
  * expression stands in, as for the fits of candidates, and the engine says what the tables
  * allow of each parsing there; where neither is given, the string is only parsed.
  */
-export interface TypedRequest {
+export interface LiteralTargetRequest {
   readonly text: string;
-  readonly typed: TypedKind;
+  readonly target: LiteralTargetKind;
   readonly start: readonly PositionView[] | null;
   readonly argument: ArgumentRequest | null;
 }
@@ -1771,7 +1771,7 @@ export interface Host {
    * is not that. It rejects with `unknownName` for an entry, a parameter or a position the engine
    * does not know.
    */
-  readonly readTyped: (request: TypedRequest) => Promise<ReadingsView>;
+  readonly readLiteral: (request: LiteralTargetRequest) => Promise<ReadingsView>;
   /**
    * Asks what the Boolean options and choices of the entry `entry` may be set to,
    * beside the options already `chosen`. It rejects with `unknownName` for an

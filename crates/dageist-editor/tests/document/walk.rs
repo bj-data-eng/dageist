@@ -533,7 +533,7 @@ fn an_integer_literal_without_an_explicit_dtype_is_the_dtype_polars_gives_it_and
 }
 
 #[test]
-fn an_untyped_number_is_asked_of_the_tables_as_the_dtype_polars_gives_it() {
+fn a_literal_without_dtype_is_asked_of_the_tables_as_the_dtype_polars_gives_it() {
     let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![
@@ -566,7 +566,7 @@ fn an_untyped_number_is_asked_of_the_tables_as_the_dtype_polars_gives_it() {
 }
 
 #[test]
-fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_it() {
+fn a_literal_without_dtype_that_ends_a_condition_takes_the_dtype_of_the_values_beside_it() {
     // `when(f).then(a).otherwise(0)`: the number adapts to the integers `a` holds, so the
     // condition gives `Int64`, as Polars gives it.
     let condition = expression_from(

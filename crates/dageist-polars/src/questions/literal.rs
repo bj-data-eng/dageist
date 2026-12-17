@@ -43,11 +43,11 @@ fn literal_argument_dtype(value: Argument) -> Result<Option<Dtype>, LiteralError
 /// # Errors
 ///
 /// When Polars refuses the cast or its result cannot be represented as a scalar.
-pub fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
+pub fn cast_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
     crate::startup::ensure();
     let dtype = try_to_polars_dtype(dtype.as_dtype())
         .map_err(|error| LiteralError::new(error.to_string()))?;
-    let scalar = catalog::typed_literal(&literal_argument(value), &dtype)
+    let scalar = catalog::cast_literal(&literal_argument(value), &dtype)
         .map_err(|error| LiteralError::new(error.to_string()))?;
     from_polars_scalar(&scalar).map_err(|error| LiteralError::new(error.to_string()))
 }
@@ -105,7 +105,7 @@ mod tests {
     }
 
     #[test]
-    fn typed_literals_keep_wide_integers_float_bits_and_typed_nulls() {
+    fn cast_literals_keep_wide_integers_float_bits_and_nulls_with_dtype() {
         for (literal, spelling, dtype, expected) in [
             (
                 LiteralValue::String(u128::MAX.to_string()),
@@ -128,7 +128,7 @@ mod tests {
         ] {
             let target =
                 DocumentDtype::parse(spelling, TimeZonePolicy::Validate).expect("a document dtype");
-            let scalar = typed_literal(&literal, &target).expect("a literal scalar");
+            let scalar = cast_literal(&literal, &target).expect("a literal scalar");
             assert_eq!(scalar.into_parts(), (dtype, expected), "{literal:?}");
         }
     }
@@ -137,7 +137,7 @@ mod tests {
     fn a_refused_literal_cast_keeps_the_native_reason() {
         let target =
             DocumentDtype::parse("Int8", TimeZonePolicy::Validate).expect("a document dtype");
-        let error = typed_literal(&LiteralValue::Integer(128), &target).expect_err("overflow");
+        let error = cast_literal(&LiteralValue::Integer(128), &target).expect_err("overflow");
         let native = Series::new("literal".into(), [128_i64])
             .strict_cast(&DataType::Int8)
             .expect_err("Polars refuses the narrowing cast");

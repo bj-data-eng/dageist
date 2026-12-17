@@ -16,13 +16,13 @@ import offersRootFixture from '../fixtures/offers-root.json';
 import offersValueFixture from '../fixtures/offers-value.json';
 import optionsFixture from '../fixtures/options.json';
 import stepEntriesFixture from '../fixtures/step-entries.json';
-import typedDateFixture from '../fixtures/typed-date.json';
-import typedExpressionFixture from '../fixtures/typed-expression.json';
-import typedBooleanFixture from '../fixtures/typed-boolean.json';
-import typedListUnreadFixture from '../fixtures/typed-list-unread.json';
-import typedListFixture from '../fixtures/typed-list.json';
-import typedUnreadFixture from '../fixtures/typed-unread.json';
-import typedIntegerFixture from '../fixtures/typed-integer.json';
+import literalDateFixture from '../fixtures/literal-date.json';
+import literalExpressionFixture from '../fixtures/literal-expression.json';
+import literalBooleanFixture from '../fixtures/literal-boolean.json';
+import literalListUnreadFixture from '../fixtures/literal-list-unread.json';
+import literalListFixture from '../fixtures/literal-list.json';
+import literalUnreadFixture from '../fixtures/literal-unread.json';
+import literalIntegerFixture from '../fixtures/literal-integer.json';
 import wrapsRootFixture from '../fixtures/wraps-root.json';
 import wrapsValueFixture from '../fixtures/wraps-value.json';
 import { replaced, withField, without } from '../test-support/tamper';
@@ -36,13 +36,13 @@ const fitsRoot: unknown = fitsRootFixture;
 const fitsArgument: unknown = fitsArgumentFixture;
 const options: unknown = optionsFixture;
 const stepEntries: unknown = stepEntriesFixture;
-const typedExpression: unknown = typedExpressionFixture;
-const typedInteger: unknown = typedIntegerFixture;
-const typedDate: unknown = typedDateFixture;
-const typedUnread: unknown = typedUnreadFixture;
-const typedBoolean: unknown = typedBooleanFixture;
-const typedList: unknown = typedListFixture;
-const typedListUnread: unknown = typedListUnreadFixture;
+const literalExpression: unknown = literalExpressionFixture;
+const literalInteger: unknown = literalIntegerFixture;
+const literalDate: unknown = literalDateFixture;
+const literalUnread: unknown = literalUnreadFixture;
+const literalBoolean: unknown = literalBooleanFixture;
+const literalList: unknown = literalListFixture;
+const literalListUnread: unknown = literalListUnreadFixture;
 const wrapsValue: unknown = wrapsValueFixture;
 const wrapsRoot: unknown = wrapsRootFixture;
 
@@ -267,10 +267,10 @@ describe('the fits of candidates for a slot', () => {
   });
 });
 
-describe('the parsings of a typed string', () => {
+describe('the parsings of an entered string', () => {
   it('give each literal the string parses as, with the dtype the engine gave it', () => {
     // `1.5` typed into the argument of `dt.offset_by`: a float, and the string.
-    const [number, stringReading] = decodeReadings(typedExpression).readings;
+    const [number, stringReading] = decodeReadings(literalExpression).readings;
     expect(number).toMatchObject({
       kind: 'read',
       literal: { kind: 'float', value: 1.5, shown: '1.5' },
@@ -285,7 +285,7 @@ describe('the parsings of a typed string', () => {
 
   it('say what the tables allow of each reading in the slot that was asked about', () => {
     // `dt.offset_by` takes a duration as a string: the float is refused when Polars runs rows.
-    const [number, stringReading] = decodeReadings(typedExpression).readings;
+    const [number, stringReading] = decodeReadings(literalExpression).readings;
     expect(number).toMatchObject({
       fit: {
         kind: 'judged',
@@ -299,7 +299,7 @@ describe('the parsings of a typed string', () => {
   });
 
   it('say nothing of the slot where none was asked about', () => {
-    expect(decodeReadings(typedInteger).readings).toEqual([
+    expect(decodeReadings(literalInteger).readings).toEqual([
       {
         kind: 'read',
         literal: { kind: 'integer', value: 12, shown: '12' },
@@ -311,7 +311,7 @@ describe('the parsings of a typed string', () => {
 
   it('give a date as the day Polars parsed, which has the dtype Date', () => {
     // `10-03-2026` is a day, month and year; the day is carried as its ISO string.
-    expect(decodeReadings(typedDate).readings).toEqual([
+    expect(decodeReadings(literalDate).readings).toEqual([
       {
         kind: 'read',
         literal: { kind: 'string', value: '2026-03-10', shown: '2026-03-10' },
@@ -322,7 +322,7 @@ describe('the parsings of a typed string', () => {
   });
 
   it('give a Boolean as the word the engine writes it with and the dtype Boolean', () => {
-    const [booleanReading, stringReading] = decodeReadings(typedBoolean).readings;
+    const [booleanReading, stringReading] = decodeReadings(literalBoolean).readings;
     expect(booleanReading).toEqual({
       kind: 'read',
       literal: { kind: 'boolean', value: true, shown: 'True' },
@@ -336,7 +336,7 @@ describe('the parsings of a typed string', () => {
   });
 
   it('give a list with its items, the dtype Python gives them and what the tables say of it where it is looked up', () => {
-    const [list, stringReading] = decodeReadings(typedList).readings;
+    const [list, stringReading] = decodeReadings(literalList).readings;
     expect(list).toMatchObject({
       kind: 'read',
       literal: {
@@ -358,7 +358,7 @@ describe('the parsings of a typed string', () => {
   });
 
   it('give the words Python says of a list it cannot parse as one dtype, before the string', () => {
-    const [refused, stringReading] = decodeReadings(typedListUnread).readings;
+    const [refused, stringReading] = decodeReadings(literalListUnread).readings;
     expect(refused?.kind).toBe('unread');
     expect(refused?.kind === 'unread' ? refused.reason : '').toContain(
       'unexpected value while building Series',
@@ -369,30 +369,31 @@ describe('the parsings of a typed string', () => {
     });
   });
 
-  it('give the reason a string is not what it was typed into', () => {
-    const [reading] = decodeReadings(typedUnread).readings;
+  it('give the reason a string is not what it was entered for', () => {
+    const [reading] = decodeReadings(literalUnread).readings;
     expect(reading?.kind).toBe('unread');
     expect(reading?.kind === 'unread' ? reading.reason : '').toContain('unit');
   });
 
   it('are refused with the path of what is wrong', () => {
     expect(
-      refusal(decodeReadings, replaced(typedExpression, ['readings', 0, 'kind'], 'maybe')).message,
+      refusal(decodeReadings, replaced(literalExpression, ['readings', 0, 'kind'], 'maybe'))
+        .message,
     ).toBe('$.readings[0].kind: must be one of "read", "unread", not "maybe"');
-    expect(refusal(decodeReadings, without(typedInteger, ['readings', 0], 'dtype')).message).toBe(
+    expect(refusal(decodeReadings, without(literalInteger, ['readings', 0], 'dtype')).message).toBe(
       '$.readings[0]: is missing the key "dtype"',
     );
     expect(
-      refusal(decodeReadings, replaced(typedInteger, ['readings', 0, 'literal', 'value'], 1.5))
+      refusal(decodeReadings, replaced(literalInteger, ['readings', 0, 'literal', 'value'], 1.5))
         .message,
     ).toBe('$.readings[0].literal.value: must be an integer, not 1.5');
     expect(
       refusal(
         decodeReadings,
-        replaced(typedList, ['readings', 0, 'literal', 'items', 1, 'value'], 'x'),
+        replaced(literalList, ['readings', 0, 'literal', 'items', 1, 'value'], 'x'),
       ).message,
     ).toBe('$.readings[0].literal.items[1].value: must be an integer, not a string');
-    expect(refusal(decodeReadings, withField(typedUnread, [], 'extra', 1)).message).toBe(
+    expect(refusal(decodeReadings, withField(literalUnread, [], 'extra', 1)).message).toBe(
       '$: has the key "extra", which the contract lacks',
     );
   });

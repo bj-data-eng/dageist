@@ -821,7 +821,7 @@ fn native_worker_resolves_frames_and_preserves_schema_rejections() {
         assert_eq!(
             engine
                 .literal_dtype(&request, &literal)
-                .expect("resolve the ordinary typed literal question"),
+                .expect("resolve the ordinary cast literal question"),
             Some(Dtype::Int32),
         );
     }
@@ -2339,9 +2339,9 @@ fn literals(local: &dyn PolarsQuestions, worker: &dyn PolarsQuestions, request: 
         let target =
             DocumentDtype::new(dtype.clone(), TimeZonePolicy::Validate).expect("an authored dtype");
         agrees(
-            "typed literal",
-            local.typed_literal(request, &literal, &target),
-            worker.typed_literal(request, &literal, &target),
+            "cast literal",
+            local.cast_literal(request, &literal, &target),
+            worker.cast_literal(request, &literal, &target),
             Scalar::new(dtype, value).expect("the expected scalar"),
         );
     }
@@ -2350,8 +2350,8 @@ fn literals(local: &dyn PolarsQuestions, worker: &dyn PolarsQuestions, request: 
     let too_wide = LiteralValue::Integer(128);
     agrees_on_refusal(
         "narrow integer cast",
-        local.typed_literal(request, &too_wide, &target),
-        worker.typed_literal(request, &too_wide, &target),
+        local.cast_literal(request, &too_wide, &target),
+        worker.cast_literal(request, &too_wide, &target),
     );
 }
 
@@ -2376,10 +2376,10 @@ fn streamed_literal(
     let target = DocumentDtype::new(Dtype::String, TimeZonePolicy::Validate)
         .expect("an authored string dtype");
     let expected = local
-        .typed_literal(request, &literal, &target)
+        .cast_literal(request, &literal, &target)
         .expect("Polars casts the large string in process");
     let streamed = worker
-        .typed_literal(request, &literal, &target)
+        .cast_literal(request, &literal, &target)
         .expect("Polars casts the large string over the worker connection");
 
     let LiteralValue::String(authored) = literal else {
@@ -2676,7 +2676,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                 assert_eq!(
                     questions
                         .engine
-                        .typed_literal(
+                        .cast_literal(
                             questions.request,
                             &zero,
                             &DocumentDtype::new(Dtype::Int64, TimeZonePolicy::Validate).unwrap(),

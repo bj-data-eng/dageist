@@ -285,10 +285,10 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
 
     let reply = call(
         &bridge,
-        "read_typed",
+        "read_literal",
         &json!({
             "text": "1.5",
-            "typed": { "kind": "expression" },
+            "target": { "kind": "expression" },
             "start": null,
             "argument": {
                 "entry": "Expr.dt.offset_by",
@@ -301,25 +301,25 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
         }),
     );
     assert_eq!(reply.status, 200);
-    assert_eq!(reply.json(), fixture("typed-expression.json"));
+    assert_eq!(reply.json(), fixture("literal-expression.json"));
 
-    for (file, typed, text) in [
+    for (file, target, text) in [
         (
-            "typed-integer.json",
+            "literal-integer.json",
             json!({ "kind": "value", "type": "integer" }),
             "12",
         ),
         (
-            "typed-date.json",
+            "literal-date.json",
             json!({ "kind": "value", "type": "date" }),
             "10-03-2026",
         ),
-        ("typed-unread.json", json!({ "kind": "duration" }), "1x"),
+        ("literal-unread.json", json!({ "kind": "duration" }), "1x"),
     ] {
         let reply = call(
             &bridge,
-            "read_typed",
-            &json!({ "text": text, "typed": typed, "start": null, "argument": null }),
+            "read_literal",
+            &json!({ "text": text, "target": target, "start": null, "argument": null }),
         );
         assert_eq!(reply.status, 200, "{file}");
         assert_eq!(reply.json(), fixture(file), "{file}");
@@ -354,10 +354,10 @@ fn a_date_reading_has_the_dates_display_dtype_and_the_string_literals_fit() {
     let bridge = bridge(&folder, PORT);
     let reply = call(
         &bridge,
-        "read_typed",
+        "read_literal",
         &json!({
             "text": "2026-03-10",
-            "typed": { "kind": "value", "type": "date" },
+            "target": { "kind": "value", "type": "date" },
             "start": [{ "kind": "outer", "name": "select" }]
         }),
     );
@@ -387,10 +387,10 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
     // command.
     let reply = call(
         &bridge,
-        "read_typed",
+        "read_literal",
         &json!({
             "text": "1",
-            "typed": { "kind": "expression" },
+            "target": { "kind": "expression" },
             "start": null,
             "argument": {
                 "entry": "Expr.nothing",

@@ -11,14 +11,14 @@
 import type { ConditionGroup } from './conditions';
 import { groupOf } from './conditions';
 import type { ExpressionView, Shape, ComparisonLine, WhenLayout } from './doc';
-import type { Typed } from './doc';
+import type { LiteralShape } from './doc';
 import {
   fieldNameOf,
   isElement,
   shapeOf,
   rootCall,
   comparisonLineOf,
-  typedOf,
+  literalShapeOf,
   whenOf,
 } from './doc';
 
@@ -59,7 +59,7 @@ export type ListedWord =
    * The word an expression begins with where it begins with a numeric or string literal, which also
    * retypes it.
    */
-  | { readonly word: 'typedRoot' }
+  | { readonly word: 'literalRoot' }
   /** The name of a method, which swaps the method and sets its options. */
   | { readonly word: 'method'; readonly options: boolean }
   /**
@@ -83,7 +83,7 @@ export type ListedWord =
 export const GROUPS_OF_WORD = {
   root: ['functions', 'inputs', 'fields'],
   rootFunction: ['options', 'functions', 'inputs', 'fields'],
-  typedRoot: ['values', 'functions', 'inputs', 'fields'],
+  literalRoot: ['values', 'functions', 'inputs', 'fields'],
   method: ['options', 'methods'],
   insertion: ['methods', 'wraps'],
   value: ['expression', 'values', 'inputs', 'fields', 'functions'],
@@ -112,7 +112,7 @@ export function listsOf(word: ListedWord): readonly Group[] {
     case 'insertion':
       return word.wraps ? groups : groups.filter((group) => group !== 'wraps');
     case 'root':
-    case 'typedRoot':
+    case 'literalRoot':
     case 'argument':
     case 'newStep':
       return groups;
@@ -182,7 +182,7 @@ export type ExpressionBody =
   /** `element`, which stands for the values of one cell of a pivot. */
   | { readonly body: 'element' }
   /** A numeric or string literal, drawn as the word it is shown by. */
-  | ({ readonly body: 'typed' } & Omit<Typed, 'kind'>)
+  | ({ readonly body: 'literal' } & Omit<LiteralShape, 'kind'>)
   /** A function with no word of its own, drawn as its name with what it was given. */
   | { readonly body: 'function' }
   /** A column, a connected input or no value yet, drawn as one word. */
@@ -194,8 +194,10 @@ export function expressionBodyOf(expression: ExpressionView): ExpressionBody {
   if (layout !== null) return { body: 'when', layout };
   const call = rootCall(expression.root);
   if (call !== null && isElement(call)) return { body: 'element' };
-  const typed = call === null ? null : typedOf(call);
-  if (typed !== null) return { body: 'typed', shown: typed.shown, isString: typed.isString };
+  const literal = call === null ? null : literalShapeOf(call);
+  if (literal !== null) {
+    return { body: 'literal', shown: literal.shown, isString: literal.isString };
+  }
   if (call !== null && fieldNameOf(call) === null) return { body: 'function' };
   return { body: 'root' };
 }
@@ -209,8 +211,8 @@ export function expressionBodyOf(expression: ExpressionView): ExpressionBody {
 export function rootWordOf(
   body: ExpressionBody,
   options = false,
-): Extract<ListedWord, { readonly word: 'root' | 'typedRoot' | 'rootFunction' }> {
-  if (body.body === 'typed') return { word: 'typedRoot' };
+): Extract<ListedWord, { readonly word: 'root' | 'literalRoot' | 'rootFunction' }> {
+  if (body.body === 'literal') return { word: 'literalRoot' };
   return body.body === 'function' ? { word: 'rootFunction', options } : { word: 'root' };
 }
 

@@ -14,7 +14,7 @@ import type {
   ProblemView,
   RunView,
   ShapeView,
-  TypedKind,
+  LiteralTargetKind,
   ValueTypeView,
 } from '@dageist/host';
 import {
@@ -75,12 +75,12 @@ class Findings {
 }
 
 /** The kind each kind of literal makes an expression begin with, by the words of the census. */
-const TYPED_ROOTS: Readonly<Record<string, string>> = {
-  integer: 'typedInteger',
-  float: 'typedFloat',
-  string: 'typedString',
-  boolean: 'typedBoolean',
-  list: 'typedList',
+const LITERAL_ROOTS: Readonly<Record<string, string>> = {
+  integer: 'literalInteger',
+  float: 'literalFloat',
+  string: 'literalString',
+  boolean: 'literalBoolean',
+  list: 'literalList',
 };
 
 /**
@@ -172,7 +172,7 @@ function formWords(form: CensusForm): string {
 }
 
 /** Returns the slot of typed input as the kind of parameter it is typed into. */
-function slotKind(slot: TypedKind): KindView {
+function slotKind(slot: LiteralTargetKind): KindView {
   switch (slot.kind) {
     case 'expression':
       return { kind: 'expression' };
@@ -211,13 +211,15 @@ function planRoots(census: Census, found: Findings): void {
         break;
       }
       case 'literal': {
-        const kind = Object.hasOwn(TYPED_ROOTS, root.literal) ? TYPED_ROOTS[root.literal] : null;
+        const kind = Object.hasOwn(LITERAL_ROOTS, root.literal)
+          ? LITERAL_ROOTS[root.literal]
+          : null;
         if (kind === null || kind === undefined || !runsRoot(kind)) {
           found.lacks(`root literal ${root.literal}`);
         }
-        const value = census.typedValues.find((typed) => typed.literal === root.literal);
+        const value = census.literalValues.find((candidate) => candidate.literal === root.literal);
         if (value === undefined) found.lacks(`root literal ${root.literal}: no kind of value`);
-        else if (!value.readable) found.gap({ kind: 'typed', literal: root.literal });
+        else if (!value.readable) found.gap({ kind: 'literal', literal: root.literal });
         break;
       }
       case 'function':
@@ -254,28 +256,30 @@ function heldArgument(literal: string): ArgumentView | null {
  * Holds the numeric, string and Boolean literals a document holds, and the parsings of typed input,
  * against the kinds an expression begins with and the controls.
  */
-function planTyped(census: Census, found: Findings): void {
-  for (const value of census.typedValues) {
-    const kind = Object.hasOwn(TYPED_ROOTS, value.literal) ? TYPED_ROOTS[value.literal] : undefined;
+function planLiterals(census: Census, found: Findings): void {
+  for (const value of census.literalValues) {
+    const kind = Object.hasOwn(LITERAL_ROOTS, value.literal)
+      ? LITERAL_ROOTS[value.literal]
+      : undefined;
     const root = ROOTS.find((candidate) => candidate.kind === kind);
     if (root === undefined || value.dtype === null) {
-      found.lacks(`typed value ${value.literal}`);
+      found.lacks(`literal value ${value.literal}`);
     } else if (!root.leads({ kind: 'value', dtype: value.dtype, shape: 'one' })) {
-      found.lacks(`typed value ${value.literal}: its root leads nowhere to ${value.dtype}`);
+      found.lacks(`literal value ${value.literal}: its root leads nowhere to ${value.dtype}`);
     }
     // A document that holds it must be shown by the words the model gives a literal.
     const held = heldArgument(value.literal);
-    if (held === null) found.lacks(`typed value ${value.literal}: no argument`);
+    if (held === null) found.lacks(`literal value ${value.literal}: no argument`);
     else if (shownOf(held) === null) found.gap({ kind: 'shown', what: `literal ${value.literal}` });
   }
-  for (const reading of census.typedReadings) {
+  for (const reading of census.literalReadings) {
     const words = `reading ${JSON.stringify(reading.slot)} ${reading.literal ?? 'unread'}`;
     if (oneControlOf(slotKind(reading.slot)).control === 'none') {
       found.lacks(`${words}: no control`);
     }
     if (reading.literal === null) continue;
-    const kind = Object.hasOwn(TYPED_ROOTS, reading.literal)
-      ? TYPED_ROOTS[reading.literal]
+    const kind = Object.hasOwn(LITERAL_ROOTS, reading.literal)
+      ? LITERAL_ROOTS[reading.literal]
       : undefined;
     if (kind === undefined) {
       found.lacks(`${words}: no root`);
@@ -1022,7 +1026,7 @@ function planRows(census: Census, found: Findings): void {
 export function planFor(census: Census, dtypeShown: DtypeShown = PREPARED_DTYPE): Planned {
   const found = new Findings();
   planRoots(census, found);
-  planTyped(census, found);
+  planLiterals(census, found);
   planParameters(census, found);
   planInsertionPoints(census, found);
   planReports(census, found);

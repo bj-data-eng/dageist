@@ -241,7 +241,7 @@ fn a_column_that_is_added_is_named_and_several_are_listed() {
     assert_eq!(added(&["a", "b", "c", "d"]), "4 columns");
 }
 #[test]
-fn a_typed_value_is_written_as_python_writes_it() {
+fn a_literal_with_dtype_is_written_as_python_writes_it() {
     // Worked out by hand: a string is quoted with its quotation marks, backslashes and control
     // characters escaped; a Boolean is `True`, `False` or `None`; an integral float keeps its `.0`.
     let literal =

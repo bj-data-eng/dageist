@@ -17,7 +17,7 @@ use dageist_polars_fuzz::doc::{
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 
-use super::open;
+use super::literals_without_dtype;
 use polars::prelude::{DataFrame, NamedFrom, Series};
 use serde_json::{Value, json};
 
@@ -75,13 +75,13 @@ fn working() -> DataFrame {
     .expect("a table of three rows")
 }
 
-fn typed(class: Representative) -> Value {
+fn literal_with_dtype(class: Representative) -> Value {
     literals::one_of(class)
         .expect("a literal of the class")
         .expression()
 }
 
-fn typed_null(class: Representative) -> Value {
+fn null_with_dtype(class: Representative) -> Value {
     literals::null_of(class)
         .expect("a null of the class")
         .expression()
@@ -108,7 +108,7 @@ fn receivers() -> Choices<Value> {
     ] {
         // A call alone, the expressions of two or more methods reaching other kernels than the
         // division.
-        for (calls, methods) in open::calls()
+        for (calls, methods) in literals_without_dtype::calls()
             .into_iter()
             .filter(|(label, methods)| methods.len() <= 1 && !label.contains(", "))
         {
@@ -140,11 +140,26 @@ fn receivers() -> Choices<Value> {
         }
     }
     for (label, value) in [
-        ("an Int32 typed in", typed(Representative::Int32)),
-        ("an Int64 typed in", typed(Representative::Int64)),
-        ("a UInt8 typed in", typed(Representative::UInt8)),
-        ("a Float32 typed in", typed(Representative::Float32)),
-        ("a Float64 typed in", typed(Representative::Float64)),
+        (
+            "an Int32 typed in",
+            literal_with_dtype(Representative::Int32),
+        ),
+        (
+            "an Int64 typed in",
+            literal_with_dtype(Representative::Int64),
+        ),
+        (
+            "a UInt8 typed in",
+            literal_with_dtype(Representative::UInt8),
+        ),
+        (
+            "a Float32 typed in",
+            literal_with_dtype(Representative::Float32),
+        ),
+        (
+            "a Float64 typed in",
+            literal_with_dtype(Representative::Float64),
+        ),
         ("a column of Int64", column("n")),
         ("a column of Float64", column("f")),
         (
@@ -166,10 +181,16 @@ fn divisors() -> Choices<Value> {
                 "a null typed without a dtype",
                 Written::Null.expression(None),
             ),
-            ("a null of the dtype Null", typed_null(Representative::Null)),
-            ("a null of Int32", typed_null(Representative::Int32)),
-            ("a null of Int64", typed_null(Representative::Int64)),
-            ("a null of Float64", typed_null(Representative::Float64)),
+            (
+                "a null of the dtype Null",
+                null_with_dtype(Representative::Null),
+            ),
+            ("a null of Int32", null_with_dtype(Representative::Int32)),
+            ("a null of Int64", null_with_dtype(Representative::Int64)),
+            (
+                "a null of Float64",
+                null_with_dtype(Representative::Float64),
+            ),
             (
                 "a null cast to Int64",
                 then(

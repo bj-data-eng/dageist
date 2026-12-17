@@ -167,9 +167,9 @@ enum Held {
     /// A literal, and the dtype it is given where it has one.
     Literal(Written, Option<String>),
     /// A list literal written with `polars.lit`, and the dtype it is given where it has one.
-    Typed(Listed, Option<String>),
+    ListLiteral(Listed, Option<String>),
     /// A list literal, made an array of the width of its elements by `list.to_array`.
-    TypedArray(Listed, Option<String>),
+    ArrayLiteral(Listed, Option<String>),
     /// A column gathered into a list, or into an array, by the function that makes one.
     Built(Column, Wrap),
     /// A column made the one field of a struct by `polars.struct`, and the struct gathered into a list
@@ -186,7 +186,7 @@ impl Held {
     fn reads(&self) -> Option<&Column> {
         match self {
             Self::Column(held, _) | Self::Built(held, _) | Self::Structed(held, _) => Some(held),
-            Self::Literal(..) | Self::Typed(..) | Self::TypedArray(..) => None,
+            Self::Literal(..) | Self::ListLiteral(..) | Self::ArrayLiteral(..) => None,
         }
     }
 }
@@ -208,8 +208,8 @@ fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<V
             Ok(expression_from(root, methods))
         }
         Held::Literal(written, word) => Ok(written.expression(word.as_deref())),
-        Held::Typed(list, word) => Ok(list.expression(word.as_deref())),
-        Held::TypedArray(list, word) => Ok(then(
+        Held::ListLiteral(list, word) => Ok(list.expression(word.as_deref())),
+        Held::ArrayLiteral(list, word) => Ok(then(
             list.expression(word.as_deref()),
             [call(
                 "Expr.list.to_array",
@@ -440,7 +440,7 @@ fn base_receiver(which: Which) -> Held {
 fn base_other(which: Which) -> Held {
     match which {
         Which::Dot => Held::column(World::get().column("Array(Int64, 2)")),
-        Which::Gather => Held::Typed(Listed::of(vec![Written::Integer(0)]), None),
+        Which::Gather => Held::ListLiteral(Listed::of(vec![Written::Integer(0)]), None),
         _ => Held::column(World::get().column("List(Int64)")),
     }
 }
@@ -510,16 +510,19 @@ fn forms_grid() -> Verdicts<Outcome> {
 
 /// The list literals: every sequence of element classes, up to two, and the list of one element of
 /// each class with the dtype of a list of it.
-fn typed_lists() -> Choices<Held> {
+fn list_literals() -> Choices<Held> {
     let mut axis = Choices::new("other");
     for (label, list) in lists::sequences(2).iter() {
-        axis = axis.with(format!("typed {label}"), Held::Typed(list.clone(), None));
+        axis = axis.with(
+            format!("typed {label}"),
+            Held::ListLiteral(list.clone(), None),
+        );
     }
     for class in Representative::ALL {
         if let Some((list, word)) = lists::one_of_class(class) {
             axis = axis.with(
                 format!("typed {}", list.label_as(Some(&word))),
-                Held::Typed(list, Some(word)),
+                Held::ListLiteral(list, Some(word)),
             );
         }
     }
@@ -527,19 +530,19 @@ fn typed_lists() -> Choices<Held> {
 }
 
 /// The same lists made arrays of the width of their elements.
-fn typed_arrays() -> Choices<Held> {
+fn array_literals() -> Choices<Held> {
     let mut axis = Choices::new("other");
     for (label, list) in lists::sequences(2).iter() {
         axis = axis.with(
             format!("typed {label} as an array"),
-            Held::TypedArray(list.clone(), None),
+            Held::ArrayLiteral(list.clone(), None),
         );
     }
     for class in Representative::ALL {
         if let Some((list, word)) = lists::one_of_class(class) {
             axis = axis.with(
                 format!("typed {} as an array", list.label_as(Some(&word))),
-                Held::TypedArray(list, Some(word)),
+                Held::ArrayLiteral(list, Some(word)),
             );
         }
     }
@@ -547,9 +550,9 @@ fn typed_arrays() -> Choices<Held> {
 }
 
 /// The grid of the list literals.
-fn typed_grid() -> Verdicts<Outcome> {
+fn list_literal_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("list-typed")
+    Grid::<Point>::new("list-literals")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
@@ -558,16 +561,16 @@ fn typed_grid() -> Verdicts<Outcome> {
         )
         .axis(every_method("method"), |point, which| point.call(*which))
         .axis(receivers(), |point, first| point.receive(first))
-        .axis(typed_lists().and(typed_arrays()), |point, second| {
+        .axis(list_literals().and(array_literals()), |point, second| {
             point.give(second.clone())
         })
         .judge(|point| judged(point, &question))
 }
 
 /// The grid of the list literals, given every dtype word, beside a list and an array.
-fn typed_words_grid() -> Verdicts<Outcome> {
+fn list_literal_dtypes_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("list-typed-words")
+    Grid::<Point>::new("list-literal-dtypes")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
@@ -578,7 +581,7 @@ fn typed_words_grid() -> Verdicts<Outcome> {
         .axis(receivers(), |point, first| point.receive(first))
         .axis(lists::dtype_words_of_run(), |point, word| {
             let list = Listed::of(vec![Written::Integer(1), Written::Integer(0)]);
-            point.give(Held::Typed(list, word.clone()));
+            point.give(Held::ListLiteral(list, word.clone()));
         })
         .judge(|point| judged(point, &question))
 }
@@ -707,18 +710,18 @@ fn oob_grid() -> Verdicts<Outcome> {
                 [
                     (
                         "the first",
-                        Held::Typed(Listed::of(vec![Written::Integer(0)]), None),
+                        Held::ListLiteral(Listed::of(vec![Written::Integer(0)]), None),
                     ),
                     (
                         "the first and one past the end",
-                        Held::Typed(
+                        Held::ListLiteral(
                             Listed::of(vec![Written::Integer(0), Written::Integer(9)]),
                             None,
                         ),
                     ),
                     (
                         "the last",
-                        Held::Typed(Listed::of(vec![Written::Integer(-1)]), None),
+                        Held::ListLiteral(Listed::of(vec![Written::Integer(-1)]), None),
                     ),
                     (
                         "a column of lists",
@@ -733,7 +736,7 @@ fn oob_grid() -> Verdicts<Outcome> {
 
 /// The arrays a width is crossed with, stored and built of an integer and of a null, beside which
 /// an array of nulls is no other width's, and array literals.
-fn widths(name: &'static str, typed: bool) -> Choices<Held> {
+fn widths(name: &'static str, list_literal: bool) -> Choices<Held> {
     let numbers = World::get().column("Int64");
     let nulls = World::get().column("Null");
     let mut axis = Choices::new(name)
@@ -756,18 +759,18 @@ fn widths(name: &'static str, typed: bool) -> Choices<Held> {
                 Held::Built(nulls.clone(), Wrap::Array(width)),
             );
     }
-    if typed {
+    if list_literal {
         axis = axis
             .with(
                 "typed of two as an array",
-                Held::TypedArray(
+                Held::ArrayLiteral(
                     Listed::of(vec![Written::Integer(2), Written::Integer(3)]),
                     None,
                 ),
             )
             .with(
                 "typed of three as an array",
-                Held::TypedArray(
+                Held::ArrayLiteral(
                     Listed::of(vec![
                         Written::Integer(2),
                         Written::Integer(3),
@@ -778,7 +781,7 @@ fn widths(name: &'static str, typed: bool) -> Choices<Held> {
             )
             .with(
                 "typed of two",
-                Held::Typed(
+                Held::ListLiteral(
                     Listed::of(vec![Written::Integer(2), Written::Integer(3)]),
                     None,
                 ),
@@ -936,7 +939,7 @@ fn null_others() -> Choices<Held> {
     for (label, column) in World::get().columns_of_run("operand").iter() {
         axis = axis.with(
             format!("{label} a typed null"),
-            Held::Column(column.clone(), Form::TypedNull),
+            Held::Column(column.clone(), Form::NullWithDtype),
         );
     }
     axis
@@ -1036,7 +1039,7 @@ const NO_CLASS_ELEMENTS: [&str; 12] = [
 /// What the grids leave to a `Known` line: the data, the schema and the rows of a set method, the
 /// numeric literal without an explicit dtype and the null given a dtype, and the first row.
 fn known_meetings() -> Vec<Known<Kind>> {
-    let typed_null = ["a typed null", "null as "];
+    let null_with_dtype = ["a typed null", "null as "];
     let first_row = "the first row is one value on every table that has a row, which Polars meets \
                      with each of the rows of the others or takes as one value, and the walk reads \
                      it as a count the data decide, which is neither one value nor the table's \
@@ -1126,7 +1129,7 @@ fn known_meetings() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("method", ["Expr.list.concat", SETS[0], SETS[1], SETS[2], SETS[3]])
-                .contains_one_of("other", typed_null),
+                .contains_one_of("other", null_with_dtype),
             "Polars gives a typed null a list, a datetime or a string dtype without casting any \
              value, where the tables measure the unsupported cast of the non-null values of the \
              dtype (#228)",
@@ -1281,12 +1284,12 @@ fn every_form_of_the_other_expression_is_what_polars_says() {
 
 #[test]
 fn a_list_literal_is_what_polars_says() {
-    typed_grid().assert_agree(&known(), 1_000);
+    list_literal_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]
 fn a_list_literal_with_every_dtype_word_is_what_polars_says() {
-    typed_words_grid().assert_agree(&known(), 1_000);
+    list_literal_dtypes_grid().assert_agree(&known(), 1_000);
 }
 
 #[test]

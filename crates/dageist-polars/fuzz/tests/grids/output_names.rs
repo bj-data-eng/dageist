@@ -261,12 +261,12 @@ impl Naming {
                 json!({ "suffix": string(&string_argument.of(name)) })
             }
             Self::Replace {
-                pattern: typed,
+                pattern: int64_literal,
                 value,
                 literal,
             } => {
                 let mut arguments = json!({
-                    "pattern": pattern(&typed.of(name)),
+                    "pattern": pattern(&int64_literal.of(name)),
                     "value": string(&value.of(name)),
                 });
                 if let Some(literal) = literal {
@@ -521,7 +521,7 @@ impl ConcatShape {
             ),
             Self::ArgumentOfTwo => (column_call(&long), vec![concat(two())]),
             Self::ListOfALiteral => (
-                typed_root(1),
+                int64_literal_call(1),
                 vec![call("Expr.implode", json!({})), concat(two())],
             ),
             Self::ListOfACondition => (
@@ -734,54 +734,63 @@ impl Receiver {
             ),
             Self::ThenColumn => (
                 when(vec![column("f")]),
-                vec![then_of(column(name)), otherwise_of(typed(1))],
+                vec![then_of(column(name)), otherwise_of(int64_literal(1))],
             ),
             Self::OtherwiseColumn => (
                 when(vec![column("f")]),
-                vec![then_of(typed(1)), otherwise_of(column(name))],
+                vec![then_of(int64_literal(1)), otherwise_of(column(name))],
             ),
             Self::PredicateColumn => (
                 when(vec![is_null(name)]),
-                vec![then_of(typed(1)), otherwise_of(typed(2))],
+                vec![then_of(int64_literal(1)), otherwise_of(int64_literal(2))],
             ),
             Self::LastPredicateColumn => (
                 when(vec![column("f")]),
                 vec![
-                    then_of(typed(1)),
+                    then_of(int64_literal(1)),
                     call(
                         "Then.when",
                         json!({ "predicates": many(vec![is_null(name)]) }),
                     ),
-                    call("ChainedWhen.then", json!({ "statement": typed(2) })),
-                    call("ChainedThen.otherwise", json!({ "statement": typed(3) })),
+                    call("ChainedWhen.then", json!({ "statement": int64_literal(2) })),
+                    call(
+                        "ChainedThen.otherwise",
+                        json!({ "statement": int64_literal(3) }),
+                    ),
                 ],
             ),
             Self::ConstraintOnly => (
-                when_by(Vec::new(), vec![("n", typed(1))]),
-                vec![then_of(typed(1)), otherwise_of(typed(2))],
+                when_by(Vec::new(), vec![("n", int64_literal(1))]),
+                vec![then_of(int64_literal(1)), otherwise_of(int64_literal(2))],
             ),
             Self::PredicateAndConstraint => (
-                when_by(vec![column("f")], vec![("n", typed(1))]),
-                vec![then_of(typed(1)), otherwise_of(typed(2))],
+                when_by(vec![column("f")], vec![("n", int64_literal(1))]),
+                vec![then_of(int64_literal(1)), otherwise_of(int64_literal(2))],
             ),
             Self::NumberFilteredByConstraint => (
-                typed_root(1),
-                vec![filter_by(vec![true_literal()], vec![("m", typed(1))])],
+                int64_literal_call(1),
+                vec![filter_by(
+                    vec![true_literal()],
+                    vec![("m", int64_literal(1))],
+                )],
             ),
             Self::LiteralFilteredByPredicateAndConstraint => (
-                typed_root(1),
-                vec![filter_by(vec![column("f")], vec![("m", typed(1))])],
+                int64_literal_call(1),
+                vec![filter_by(vec![column("f")], vec![("m", int64_literal(1))])],
             ),
             Self::ColumnFilteredByConstraint => (
                 column_call(name),
-                vec![filter_by(vec![true_literal()], vec![("m", typed(1))])],
+                vec![filter_by(
+                    vec![true_literal()],
+                    vec![("m", int64_literal(1))],
+                )],
             ),
             Self::ColumnAddedToAnother => (
                 column_call("m"),
                 vec![call("Expr.add", json!({ "other": column(name) }))],
             ),
             Self::ColumnAddedToANumber => (
-                typed_root(1),
+                int64_literal_call(1),
                 vec![call("Expr.add", json!({ "other": column(name) }))],
             ),
             Self::CoalesceOutOfOrder => (
@@ -808,7 +817,7 @@ impl Receiver {
             Self::DatetimeOutOfOrder => (
                 call(
                     "polars.datetime",
-                    json!({ "day": column("n"), "month": typed(1), "year": column(name) }),
+                    json!({ "day": column("n"), "month": int64_literal(1), "year": column(name) }),
                 ),
                 Vec::new(),
             ),
@@ -823,7 +832,7 @@ impl Receiver {
             Self::Nested(nest) => nest.receiver(name),
             Self::ConcatLists(shape) => shape.receiver(held),
             Self::WindowOutOfOrder => (
-                typed_root(1),
+                int64_literal_call(1),
                 vec![call(
                     "Expr.over",
                     json!({
@@ -881,7 +890,7 @@ impl Nest {
             Self::ConcatList => first("polars.concat_list"),
             Self::ConcatArr => first("polars.concat_arr"),
             Self::Add => (
-                typed_root(1),
+                int64_literal_call(1),
                 vec![call("Expr.add", json!({ "other": two() }))],
             ),
             Self::Arctan2 => (
@@ -918,11 +927,11 @@ fn when_by(predicates: Vec<Value>, constraints: Vec<(&str, Value)>) -> Value {
 }
 
 /// An `Int64` literal, whose dtype the walk knows.
-fn typed(number: i64) -> Value {
-    expression_from(typed_root(number), Vec::new())
+fn int64_literal(number: i64) -> Value {
+    expression_from(int64_literal_call(number), Vec::new())
 }
 
-fn typed_root(number: i64) -> Value {
+fn int64_literal_call(number: i64) -> Value {
     call(
         "polars.lit",
         json!({ "value": { "integer": number }, "dtype": dtype("Int64") }),

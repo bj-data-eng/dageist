@@ -965,7 +965,7 @@ fn a_replacement_of_one_value_is_not_given_a_count_of_more_than_one_to_meet_it()
 #[test]
 fn a_search_gives_an_index_for_each_value_it_looks_for() {
     // The sorted values of `a` are searched for one value, for the rows, and for a count.
-    let typed = expression_from(
+    let literal_with_dtype = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "integer": 2 }, "dtype": { "dtype": "Int64" } }),
@@ -982,7 +982,7 @@ fn a_search_gives_an_index_for_each_value_it_looks_for() {
         )])
     };
     for (name, element, shape, count) in [
-        ("one value", typed, Shape::One, None),
+        ("one value", literal_with_dtype, Shape::One, None),
         ("the rows", field("k"), Shape::Many, None),
         (
             "a count",
@@ -1231,13 +1231,13 @@ fn the_least_and_the_greatest_value_a_dtype_holds_are_one_value_of_the_dtype() {
 }
 
 /// A numeric literal without an explicit dtype, as the call that begins an expression.
-fn untyped(number: Value) -> Value {
+fn literal_without_dtype(number: Value) -> Value {
     call("polars.lit", json!({ "value": number }))
 }
 
 /// A numeric literal without an explicit dtype, as an expression that is an argument.
-fn untyped_argument(number: Value) -> Value {
-    expression_from(untyped(number), Vec::new())
+fn literal_without_dtype_argument(number: Value) -> Value {
+    expression_from(literal_without_dtype(number), Vec::new())
 }
 
 /// The walk of a select of one expression, which begins with `root` and goes on with `methods`.
@@ -1280,24 +1280,25 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
     let numbers = [json!({ "integer": 1 }), json!({ "float": 1.5 })];
     for bound_id in ["lower_bound", "upper_bound"] {
         for number in &numbers {
-            let alone = walk_of_expression(untyped(number.clone()), vec![bound(bound_id)]);
+            let alone =
+                walk_of_expression(literal_without_dtype(number.clone()), vec![bound(bound_id)]);
             assert!(refused_by_the_bound_rule(&alone), "{bound_id} of {number}");
-            let kept_open = walk_of_expression(
-                untyped(number.clone()),
+            let kept_dynamic = walk_of_expression(
+                literal_without_dtype(number.clone()),
                 vec![call("Expr.abs", json!({})), bound(bound_id)],
             );
             assert!(
-                refused_by_the_bound_rule(&kept_open),
+                refused_by_the_bound_rule(&kept_dynamic),
                 "{bound_id} of {number} through abs"
             );
             // A sum of two such numbers is open too, which the walk does not follow: it says it cannot
             // tell the dtype before the bound, and does not offer it, where Polars refuses it.
             let summed = walk_of_expression(
-                untyped(number.clone()),
+                literal_without_dtype(number.clone()),
                 vec![
                     call(
                         "Expr.add",
-                        json!({ "other": untyped_argument(number.clone()) }),
+                        json!({ "other": literal_without_dtype_argument(number.clone()) }),
                     ),
                     bound(bound_id),
                 ],
@@ -1313,8 +1314,8 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
                 "{bound_id} of {number} through a sum"
             );
             let (root, mut methods) = condition(
-                untyped_argument(number.clone()),
-                untyped_argument(number.clone()),
+                literal_without_dtype_argument(number.clone()),
+                literal_without_dtype_argument(number.clone()),
             );
             methods.push(bound(bound_id));
             let of_a_condition = walk_of_expression(root, methods);
@@ -1335,33 +1336,33 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
 /// `Int64`; and a condition of `1` and a column of `Int64` gives `Int64`.
 #[test]
 fn the_bound_of_a_number_that_has_a_dtype_is_no_refusal_of_the_rule() {
-    let typed = call(
+    let literal_with_dtype = call(
         "polars.lit",
         json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
     );
     let cases: Vec<(&str, Value, Vec<Value>)> = vec![
-        ("typed", typed.clone(), Vec::new()),
+        ("typed", literal_with_dtype.clone(), Vec::new()),
         (
             "cast",
-            untyped(json!({ "integer": 1 })),
+            literal_without_dtype(json!({ "integer": 1 })),
             vec![call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }))],
         ),
         (
             "running sum",
-            untyped(json!({ "integer": 1 })),
+            literal_without_dtype(json!({ "integer": 1 })),
             vec![call("Expr.cum_sum", json!({}))],
         ),
         (
             "running sum, then abs",
-            untyped(json!({ "integer": 1 })),
+            literal_without_dtype(json!({ "integer": 1 })),
             vec![call("Expr.cum_sum", json!({})), call("Expr.abs", json!({}))],
         ),
         (
             "fill with a value",
-            untyped(json!({ "integer": 1 })),
+            literal_without_dtype(json!({ "integer": 1 })),
             vec![call(
                 "Expr.fill_null",
-                json!({ "value": untyped_argument(json!({ "integer": 0 })) }),
+                json!({ "value": literal_without_dtype_argument(json!({ "integer": 0 })) }),
             )],
         ),
     ];
@@ -1372,7 +1373,10 @@ fn the_bound_of_a_number_that_has_a_dtype_is_no_refusal_of_the_rule() {
             let walk = walk_of_expression(root.clone(), methods);
             assert!(!refused_by_the_bound_rule(&walk), "{bound_id} of {name}");
         }
-        let (root, mut methods) = condition(untyped_argument(json!({ "integer": 1 })), field("a"));
+        let (root, mut methods) = condition(
+            literal_without_dtype_argument(json!({ "integer": 1 })),
+            field("a"),
+        );
         methods.push(bound(bound_id));
         let walk = walk_of_expression(root, methods);
         assert!(
@@ -1400,7 +1404,7 @@ fn a_bound_asked_of_a_condition_that_is_not_ended_is_refused_for_its_structure()
             vec![
                 call(
                     "When.then",
-                    json!({ "statement": untyped_argument(json!({ "integer": 1 })) }),
+                    json!({ "statement": literal_without_dtype_argument(json!({ "integer": 1 })) }),
                 ),
                 bound(bound_id),
             ],

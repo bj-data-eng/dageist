@@ -1245,7 +1245,7 @@ fn a_range_of_literal_bounds_is_counted_as_polars_makes_it_and_never_asked_to_pa
         }
         let size = shapes().len() * spans().len() * intervals().len() * closings().len();
         let verdicts =
-            super::panic_support::grid_in_a_process_of_its_own::<Point>("range-counts-typed-in")
+            super::panic_support::grid_in_a_process_of_its_own::<Point>("range-counts-literals")
                 .axis(shapes(), |point, shape| point.shape = Some(shape.clone()))
                 .axis(spans(), |point, span| point.span = Some(*span))
                 .axis(intervals(), |point, interval| {

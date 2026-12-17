@@ -83,8 +83,8 @@ pub trait LocalPolarsQuestions {
         value: &LiteralValue,
     ) -> Result<Option<Dtype>, QueryError<LiteralError>>;
 
-    /// Strictly casts the value as a typed literal.
-    fn typed_literal(
+    /// Strictly casts the value as a cast literal.
+    fn cast_literal(
         &self,
         context: &RequestContext,
         value: &LiteralValue,

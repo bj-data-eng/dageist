@@ -5,7 +5,7 @@ use super::arguments::option_words;
 use super::by_index::is_a_value_of_named_columns;
 use super::integers::{integer_value, is_a_replacement};
 use super::literals::cast_literal;
-use super::nulls::is_an_untyped_null;
+use super::nulls::is_a_null_literal_without_dtype;
 use super::{Operand, Taken, WalkRefusal, Walker};
 use crate::allowed;
 use crate::document::model::admitted_entry;
@@ -1008,10 +1008,10 @@ pub(super) fn imploded(values: Operand) -> Operand {
         .and_then(|class| Inner::of_class(class).map(Representative::List));
     Operand {
         dtype: listed,
-        loose: None,
-        open: false,
-        open_as_met: false,
-        gathered_open: false,
+        literal_without_dtype: None,
+        dynamic: false,
+        dynamic_in_supertype: false,
+        gathered_dynamic: false,
         shape: Shape::One,
         count: Count::NotKnown,
         known: values.known && listed.is_some(),
@@ -1191,7 +1191,7 @@ pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool
             // An interval with a null bound that has no dtype is folded whole into a null, and
             // what its other bound reads is not met.
             || (call.entry_id() == "Expr.is_between"
-                && operands(call).into_iter().any(is_an_untyped_null))
+                && operands(call).into_iter().any(is_a_null_literal_without_dtype))
             || operands(call)
                 .into_iter()
                 .all(|inside| wholly_single(inside, inside.methods().len(), true)))

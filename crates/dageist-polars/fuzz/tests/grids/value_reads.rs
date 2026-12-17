@@ -142,7 +142,7 @@ enum Made {
     /// An integer literal and another.
     LiteralPlusLiteral,
     /// An integer literal given the dtype Int64 and another.
-    TypedLiteralPlusLiteral,
+    ExplicitLiteralPlusLiteral,
     /// The first value of an integer literal.
     FirstOfLiteral,
     /// The value `get` gives of an integer literal.
@@ -165,7 +165,7 @@ impl Made {
         Self::FirstPlusOne,
         Self::LenLessOne,
         Self::LiteralPlusLiteral,
-        Self::TypedLiteralPlusLiteral,
+        Self::ExplicitLiteralPlusLiteral,
         Self::FirstOfLiteral,
         Self::GetOfLiteral,
         Self::Greatest,
@@ -181,7 +181,7 @@ impl Made {
             Self::FirstPlusOne => "the first value and one",
             Self::LenLessOne => "the rows less one",
             Self::LiteralPlusLiteral => "a number and a number",
-            Self::TypedLiteralPlusLiteral => "a number of Int64 and a number",
+            Self::ExplicitLiteralPlusLiteral => "a number of Int64 and a number",
             Self::FirstOfLiteral => "the first value of a number",
             Self::GetOfLiteral => "the value get gives of a number",
             Self::Greatest => "the greatest value",
@@ -208,7 +208,7 @@ impl Made {
                 )],
             ),
             Self::LiteralPlusLiteral => then(doc::integer_literal(1), [plus_one()]),
-            Self::TypedLiteralPlusLiteral => then(
+            Self::ExplicitLiteralPlusLiteral => then(
                 Written::Integer(1).expression(Some("Int64")),
                 [call(
                     "Expr.add",
@@ -283,7 +283,7 @@ struct After {
 /// method gives: an aggregation, a slice, a call that follows the dtype, and a field of a struct.
 fn afters() -> Choices<After> {
     let plain = |id: &str| call(id, json!({}));
-    let typed_one = || Written::Integer(1).expression(Some("Int64"));
+    let int64_one = || Written::Integer(1).expression(Some("Int64"));
     let mut listed: Vec<After> = Vec::new();
     let mut add = |which: Which, label: &'static str, methods: Vec<Value>| {
         listed.push(After {
@@ -304,7 +304,7 @@ fn afters() -> Choices<After> {
     add(
         Which::Get,
         "add",
-        vec![call("Expr.add", json!({ "other": typed_one() }))],
+        vec![call("Expr.add", json!({ "other": int64_one() }))],
     );
     add(
         Which::Rle,
@@ -358,7 +358,7 @@ fn afters() -> Choices<After> {
     add(
         Which::ToPhysical,
         "add",
-        vec![call("Expr.add", json!({ "other": typed_one() }))],
+        vec![call("Expr.add", json!({ "other": int64_one() }))],
     );
     for (label, id) in [
         ("first", "Expr.first"),

@@ -48,8 +48,8 @@ const RULES: &[(&str, &[u8])] = &[
     ),
     ("allowed/rules.rs", include_bytes!("allowed/rules.rs")),
     (
-        "allowed/typed_list.rs",
-        include_bytes!("allowed/typed_list.rs"),
+        "allowed/list_literal.rs",
+        include_bytes!("allowed/list_literal.rs"),
     ),
 ];
 

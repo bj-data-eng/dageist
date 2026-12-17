@@ -1,10 +1,10 @@
 //! Commands that answer what the step editor may offer: which calls may stand
-//! where an expression stands, which values fit a slot, how a string typed into
+//! where an expression stands, which values fit a slot, how a string entered for
 //! a slot parses, what an entry's options may be set to, and what a new step
 //! starts with.
 //!
 //! The engine's tables of allowed combinations decide every answer, and the
-//! engine parses every typed string; this module translates what the engine
+//! engine parses every entered string; this module translates what the engine
 //! says into serializable views and the view's requests into what the engine is
 //! asked. The shapes mirror `OffersView`, `FitsView`, `ReadingsView` and
 //! `OptionsView` in `ui/packages/host/src/contract.ts`, and `StepEntriesView`
@@ -19,7 +19,8 @@
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
 use dageist_catalog::{Applies, Entry, ValueType};
 use dageist_editor::allowed::{
-    self, After, ArgumentSlot, Candidate, ConditionState, InsertionPoint, Literal, Slot, Typed,
+    self, After, ArgumentSlot, Candidate, ConditionState, InsertionPoint, Literal, LiteralTarget,
+    Slot,
 };
 use dageist_editor::catalog::{self, StepFrame};
 use dageist_engine_contract::EngineError;
@@ -233,11 +234,11 @@ impl From<ValueTypeRequest> for ValueType {
     }
 }
 
-/// What a string is typed into: the kinds of parameter that take a typed value,
+/// What a string is entered for: the kinds of parameter that take a literal,
 /// written as the catalogue writes the kind of a parameter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) enum TypedRequest {
+pub(crate) enum LiteralTargetRequest {
     /// An expression: a numeric or string literal stands in it.
     Expression,
     /// A literal of a type.
@@ -255,15 +256,15 @@ pub(crate) enum TypedRequest {
     Path,
 }
 
-impl From<TypedRequest> for Typed {
-    fn from(typed: TypedRequest) -> Self {
-        match typed {
-            TypedRequest::Expression => Self::Expression,
-            TypedRequest::Value { value_type } => Self::Value(value_type.into()),
-            TypedRequest::Duration => Self::Duration,
-            TypedRequest::Pattern => Self::Pattern,
-            TypedRequest::TimeZone => Self::TimeZone,
-            TypedRequest::Path => Self::Path,
+impl From<LiteralTargetRequest> for LiteralTarget {
+    fn from(target: LiteralTargetRequest) -> Self {
+        match target {
+            LiteralTargetRequest::Expression => Self::Expression,
+            LiteralTargetRequest::Value { value_type } => Self::Value(value_type.into()),
+            LiteralTargetRequest::Duration => Self::Duration,
+            LiteralTargetRequest::Pattern => Self::Pattern,
+            LiteralTargetRequest::TimeZone => Self::TimeZone,
+            LiteralTargetRequest::Path => Self::Path,
         }
     }
 }
@@ -396,7 +397,7 @@ pub(crate) struct FitsView {
     fits: Vec<FitView>,
 }
 
-/// One way a typed string parses.
+/// One way an entered string parses.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum ReadingView {
@@ -410,11 +411,11 @@ enum ReadingView {
         /// Boxed, as a fit is much larger than the reason of a string that does not parse.
         fit: Option<Box<FitView>>,
     },
-    /// The string does not parse as what it was typed into, for this reason.
+    /// The string does not parse as what it was entered for, for this reason.
     Unread { reason: String },
 }
 
-/// How a string typed into a slot parses, each way in the order the slot offers it.
+/// How a string entered for a slot parses, each way in the order the slot offers it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct ReadingsView {
     readings: Vec<ReadingView>,
@@ -630,18 +631,18 @@ pub fn fits_view(
     Ok(FitsView { fits })
 }
 
-/// How `text` parses typed into `typed`, each way the engine parses it, and for each that parses,
+/// How `text` parses entered for `target`, each way the engine parses it, and for each that parses,
 /// what the tables say of it in the slot an expression found by following `start` and the
 /// argument `argument` name, when either is given.
 pub fn read_view(
     text: &str,
-    typed: TypedRequest,
+    target: LiteralTargetRequest,
     start: Option<&[PositionRequest]>,
     argument: Option<&ArgumentRequest>,
     questions: QuestionContext<'_>,
 ) -> Result<ReadingsView, ErrorView> {
     let slot = slot_of(start, argument)?;
-    let readings = allowed::read_typed(text, typed.into(), questions)?
+    let readings = allowed::read_literal(text, target.into(), questions)?
         .into_iter()
         .map(|reading| {
             Ok(match reading {
@@ -772,19 +773,19 @@ pub fn fits_answer(
     )
 }
 
-/// Answers how `text` parses typed into `typed`, asking the engine of `workspace`. Both transports
+/// Answers how `text` parses entered for `target`, asking the engine of `workspace`. Both transports
 /// answer through it.
 pub fn readings_answer(
     workspace: &Workspace,
     text: &str,
-    typed: TypedRequest,
+    target: LiteralTargetRequest,
     start: Option<&[PositionRequest]>,
     argument: Option<&ArgumentRequest>,
 ) -> Result<ReadingsView, ErrorView> {
     let request = Work::Question.request();
     read_view(
         text,
-        typed,
+        target,
         start,
         argument,
         QuestionContext::new(workspace.engine(), &request),
@@ -835,13 +836,13 @@ pub async fn candidate_fits<R: Runtime>(
     .await
 }
 
-/// Answers how `text` parses typed into `typed`, and where a slot is given, whether each reading
+/// Answers how `text` parses entered for `target`, and where a slot is given, whether each reading
 /// fits it: an expression that stands where `start` says, the argument `argument` names, or both.
 #[tauri::command]
-pub async fn read_typed<R: Runtime>(
+pub async fn read_literal<R: Runtime>(
     app: AppHandle<R>,
     text: String,
-    typed: TypedRequest,
+    target: LiteralTargetRequest,
     start: Option<Vec<PositionRequest>>,
     argument: Option<ArgumentRequest>,
 ) -> Result<ReadingsView, ErrorView> {
@@ -849,7 +850,7 @@ pub async fn read_typed<R: Runtime>(
         readings_answer(
             &app.state::<Workspace>(),
             &text,
-            typed,
+            target,
             start.as_deref(),
             argument.as_ref(),
         )

@@ -138,9 +138,9 @@ impl Predicate {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Given {
     /// A null literal that has no dtype.
-    Untyped,
+    NullWithoutDtype,
     /// A null literal given the dtype of a list of integers.
-    Typed,
+    NullWithDtype,
     /// A null literal cast to the dtype of a list of integers.
     Cast,
     /// A null integer, imploded: a list of one null, which is no null.
@@ -177,8 +177,8 @@ impl Given {
     /// Every form the grid crosses, with the label of the cell.
     fn all() -> Vec<(String, Self)> {
         let mut forms = vec![
-            ("a null with no dtype".to_owned(), Self::Untyped),
-            ("a null typed as a list".to_owned(), Self::Typed),
+            ("a null with no dtype".to_owned(), Self::NullWithoutDtype),
+            ("a null typed as a list".to_owned(), Self::NullWithDtype),
             ("a null cast to a list".to_owned(), Self::Cast),
             ("a null whole number imploded".to_owned(), Self::Imploded),
         ];
@@ -284,12 +284,12 @@ struct Point {
 }
 
 /// A null literal given the dtype of a list of integers.
-fn typed_null() -> Value {
+fn null_with_dtype() -> Value {
     Written::Null.expression(Some(LIST_OF_INT64))
 }
 
 /// An integer literal of the dtype `Int64`, which an operator is given as its other value.
-fn typed_one() -> Value {
+fn int64_one() -> Value {
     Written::Integer(1).expression(Some("Int64"))
 }
 
@@ -334,9 +334,12 @@ fn first_of_the_numbers(pivot: bool) -> Value {
 
 /// A condition whose values are typed nulls.
 fn condition_of(predicate: Predicate, otherwise: bool, pivot: bool) -> Value {
-    let mut methods = vec![call("When.then", json!({ "statement": typed_null() }))];
+    let mut methods = vec![call("When.then", json!({ "statement": null_with_dtype() }))];
     if otherwise {
-        methods.push(call("Then.otherwise", json!({ "statement": typed_null() })));
+        methods.push(call(
+            "Then.otherwise",
+            json!({ "statement": null_with_dtype() }),
+        ));
     }
     expression_from(
         call(
@@ -350,8 +353,8 @@ fn condition_of(predicate: Predicate, otherwise: bool, pivot: bool) -> Value {
 /// What a side is: a null, a value that is no null, or the column the control reads.
 fn side_of(given: Given, pivot: bool) -> Value {
     match given {
-        Given::Untyped => Written::Null.expression(None),
-        Given::Typed => typed_null(),
+        Given::NullWithoutDtype => Written::Null.expression(None),
+        Given::NullWithDtype => null_with_dtype(),
         Given::Cast => cast_null(),
         Given::Imploded => then(
             Written::Null.expression(Some("Int64")),
@@ -360,11 +363,11 @@ fn side_of(given: Given, pivot: bool) -> Value {
         Given::Condition(predicate, otherwise) => condition_of(predicate, otherwise, pivot),
         Given::FloorDivided => then(
             first_of_the_lists(pivot),
-            [call("Expr.floordiv", json!({ "other": typed_one() }))],
+            [call("Expr.floordiv", json!({ "other": int64_one() }))],
         ),
         Given::TruncDivided => then(
             first_of_the_lists(pivot),
-            [call("Expr.truncdiv", json!({ "other": typed_one() }))],
+            [call("Expr.truncdiv", json!({ "other": int64_one() }))],
         ),
         Given::DifferenceByNothing => then(
             first_of_the_lists(pivot),
@@ -375,13 +378,13 @@ fn side_of(given: Given, pivot: bool) -> Value {
             [call(
                 "Expr.list.head",
                 json!({ "n": then(
-                    typed_null(),
+                    null_with_dtype(),
                     [call("Expr.is_empty", json!({ "ignore_nulls": doc::boolean(true) }))],
                 ) }),
             )],
         ),
         Given::ImplodedNullAdded => then(
-            typed_null(),
+            null_with_dtype(),
             [
                 call("Expr.implode", json!({})),
                 call("Expr.add", json!({ "other": first_of_the_numbers(pivot) })),
@@ -501,7 +504,7 @@ fn case_of(point: &Point) -> Result<Case, String> {
             "LazyFrame.select",
             json!({ "exprs": many(vec![then(
                 held,
-                [call("Expr.over", json!({ "partition_by": many(vec![typed_one()]) }))],
+                [call("Expr.over", json!({ "partition_by": many(vec![int64_one()]) }))],
             )]) }),
             working,
             Connections::new(),
@@ -583,8 +586,8 @@ fn one_value_nulls() -> Vec<String> {
         .filter(|(_, given)| {
             matches!(
                 given,
-                Given::Untyped
-                    | Given::Typed
+                Given::NullWithoutDtype
+                    | Given::NullWithDtype
                     | Given::Cast
                     | Given::Condition(Predicate::Literal | Predicate::Aggregate, _)
             )

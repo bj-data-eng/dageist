@@ -30,7 +30,7 @@ pub enum Unknown {
     /// A numeric literal without an explicit dtype stays open in a join's key, through the calls
     /// that keep it so or as the field of a struct, and Polars does not match it with the other
     /// table's key as its dtype resolves.
-    AnOpenNumberInAKey,
+    ALiteralWithoutDtypeInAKey,
     /// A field read by several names gives several columns, which are no value of one dtype outside
     /// a select or a sort.
     SeveralColumnsOfAFieldRead,
@@ -52,7 +52,7 @@ impl Unknown {
         Self::TheFieldsOfAStruct,
         Self::AnUnnestAsAKey,
         Self::AnUnnestOfNoField,
-        Self::AnOpenNumberInAKey,
+        Self::ALiteralWithoutDtypeInAKey,
         Self::SeveralColumnsOfAFieldRead,
         Self::AnUnnestAmongPredicates,
         Self::ArithmeticOnAStruct,
@@ -68,7 +68,7 @@ impl Unknown {
             Self::TheFieldsOfAStruct => "the-fields-of-a-struct",
             Self::AnUnnestAsAKey => "an-unnest-as-a-key",
             Self::AnUnnestOfNoField => "an-unnest-of-no-field",
-            Self::AnOpenNumberInAKey => "an-open-number-in-a-key",
+            Self::ALiteralWithoutDtypeInAKey => "a-literal-without-dtype-in-a-key",
             Self::SeveralColumnsOfAFieldRead => "several-columns-of-a-field-read",
             Self::AnUnnestAmongPredicates => "an-unnest-among-predicates",
             Self::ArithmeticOnAStruct => "arithmetic-on-a-struct",
@@ -85,7 +85,7 @@ impl fmt::Display for Unknown {
             Self::TheFieldsOfAStruct => "the fields of the `Struct` are not known, so whether the method reads, drops or renames fields of it is not known",
             Self::AnUnnestAsAKey => "`struct.unnest` in a join key gives a key for each field, and the number of keys of the other table is not known",
             Self::AnUnnestOfNoField => "`struct.unnest` of a `Struct` with no fields gives no expression",
-            Self::AnOpenNumberInAKey => "an integer or float literal without an explicit dtype keeps a dynamic dtype, such as `dyn float`, in a join key, which does not match the dtype of the other table's key; give the literal an explicit dtype",
+            Self::ALiteralWithoutDtypeInAKey => "an integer or float literal without an explicit dtype keeps a dynamic dtype, such as `dyn float`, in a join key, which does not match the dtype of the other table's key; give the literal an explicit dtype",
             Self::SeveralColumnsOfAFieldRead => "`struct.field` of several names gives several columns, which are one expression only in `select` or `sort`",
             Self::AnUnnestAmongPredicates => "`struct.unnest` among the predicates of `filter` gives a predicate for each field, or no predicate",
             Self::ArithmeticOnAStruct => "arithmetic on a `Struct` is applied field by field, so its dtype depends on the dtype of each field",
@@ -143,7 +143,7 @@ impl Allowance {
     }
 
     /// The same allowance with the dtype and the shape a call gives for every number the
-    /// argument could be, as [`same_for_any_number`] finds them.
+    /// argument could be, as [`same_for_any_literal_without_dtype`] finds them.
     pub(in crate::allowed) fn with_result(mut self, result: ResultDtype, shape: Shape) -> Self {
         self.result = Some(result);
         self.shape = shape;

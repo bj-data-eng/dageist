@@ -453,8 +453,8 @@ enum Between {
     RunningThenAbsolute,
     RunningProduct,
     RunningGreatest,
-    SumWithNumber,
-    FilledWithNumber,
+    AddIntegerWithoutDtype,
+    FillNullIntegerWithoutDtype,
     FilledForward,
     FilledForwardThenAbsolute,
     CastToInt64,
@@ -473,11 +473,11 @@ impl Between {
             }
             Self::RunningProduct => vec![call("Expr.cum_prod", json!({}))],
             Self::RunningGreatest => vec![call("Expr.cum_max", json!({}))],
-            Self::SumWithNumber => vec![call(
+            Self::AddIntegerWithoutDtype => vec![call(
                 "Expr.add",
                 json!({ "other": Written::Integer(1).expression(None) }),
             )],
-            Self::FilledWithNumber => vec![call(
+            Self::FillNullIntegerWithoutDtype => vec![call(
                 "Expr.fill_null",
                 json!({ "value": Written::Integer(0).expression(None) }),
             )],
@@ -514,8 +514,14 @@ fn betweens() -> Choices<Between> {
             ),
             ("a running product", Between::RunningProduct),
             ("a running greatest", Between::RunningGreatest),
-            ("a sum with a number typed in", Between::SumWithNumber),
-            ("a fill with a number typed in", Between::FilledWithNumber),
+            (
+                "a sum with a number typed in",
+                Between::AddIntegerWithoutDtype,
+            ),
+            (
+                "a fill with a number typed in",
+                Between::FillNullIntegerWithoutDtype,
+            ),
             ("a fill from the row before", Between::FilledForward),
             (
                 "a fill from the row before, then its absolute value",
@@ -542,10 +548,10 @@ fn betweens_of_a_bound() -> Choices<Between> {
 
 /// One cell of the grid of the bounds of a numeric literal.
 #[derive(Default)]
-struct UntypedPoint {
+struct LiteralPoint {
     which: Option<Which>,
     number: Option<Written>,
-    typed: bool,
+    with_dtype: bool,
     between: Option<Between>,
     expression_context: Option<ExpressionContext>,
 }
@@ -557,7 +563,7 @@ const SELECT_ONLY_NUMBERS: &str = "a numeric literal is crossed in a select only
 
 /// The grid of the bound of a numeric literal, with or without an explicit dtype, after what stands
 /// between it and the bound.
-fn untyped_grid() -> Verdicts<Outcome> {
+fn literals_grid() -> Verdicts<Outcome> {
     let question = question();
     // At a quick run, one number of each class the walk and Polars tell apart: an integer by its
     // sign and the smallest integer dtype that holds it, and a float by its sign and by whether it
@@ -581,7 +587,7 @@ fn untyped_grid() -> Verdicts<Outcome> {
                 other => other.label(),
             },
         );
-    Grid::<UntypedPoint>::new("by-and-bounds-untyped")
+    Grid::<LiteralPoint>::new("by-and-bounds-literals")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_NUMBERS),
             |point, expression_context| {
@@ -600,7 +606,7 @@ fn untyped_grid() -> Verdicts<Outcome> {
                 "dtype",
                 [("without a dtype", false), ("as its own dtype", true)],
             ),
-            |point, typed| point.typed = *typed,
+            |point, with_dtype| point.with_dtype = *with_dtype,
         )
         .axis(betweens(), |point, between| point.between = Some(*between))
         .judge(|point| {
@@ -618,7 +624,7 @@ fn untyped_grid() -> Verdicts<Outcome> {
             else {
                 return Judged::new(Outcome::Unbuildable("a cell holds no choice".to_owned()));
             };
-            let word = point.typed.then_some(match number {
+            let word = point.with_dtype.then_some(match number {
                 Written::Float(_) => "Float64",
                 _ => "Int64",
             });
@@ -1260,5 +1266,5 @@ fn a_bound_of_a_bound_is_what_polars_says_in_every_context() {
 
 #[test]
 fn the_bound_of_a_numeric_literal_is_what_polars_says_in_every_context() {
-    untyped_grid().assert_agree(&known(), 1_000);
+    literals_grid().assert_agree(&known(), 1_000);
 }

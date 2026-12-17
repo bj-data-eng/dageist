@@ -46,7 +46,7 @@ const WORDS: readonly ListedWord[] = [
   { word: 'root' },
   { word: 'rootFunction', options: true },
   { word: 'rootFunction', options: false },
-  { word: 'typedRoot' },
+  { word: 'literalRoot' },
   { word: 'method', options: true },
   { word: 'method', options: false },
   { word: 'insertion', wraps: true },
@@ -110,7 +110,7 @@ describe('the groups a word lists', () => {
 
   it('are the literals first, then the functions, inputs and columns, for the word a literal begins with', () => {
     // The literal is retyped where it stands, so its list offers what a literal is parsed as.
-    expect(listsOf({ word: 'typedRoot' })).toEqual(['values', 'functions', 'inputs', 'fields']);
+    expect(listsOf({ word: 'literalRoot' })).toEqual(['values', 'functions', 'inputs', 'fields']);
   });
 
   it('are the options, where the method has some, then the methods, for the name of a method', () => {
@@ -303,7 +303,7 @@ describe('how an expression is laid out', () => {
 
   it('is as the numeric or string literal it begins with, not as the function that holds it', () => {
     expect(expressionBodyOf(expressionFrom(calls(lit({ kind: 'integer', shown: '5' }))))).toEqual({
-      body: 'typed',
+      body: 'literal',
       shown: '5',
       isString: false,
     });
@@ -311,18 +311,18 @@ describe('how an expression is laid out', () => {
       expressionBodyOf(
         expressionFrom(calls(lit({ kind: 'string', value: 'a' })), [bare('Expr.abs')]),
       ),
-    ).toEqual({ body: 'typed', shown: 'a', isString: true });
+    ).toEqual({ body: 'literal', shown: 'a', isString: true });
   });
 });
 
 describe('the word an expression begins with', () => {
   it('lists the literals where the expression begins with a numeric or string literal, so it can be retyped', () => {
-    const typed = expressionBodyOf(
+    const literalBody = expressionBodyOf(
       expressionFrom(calls(lit({ kind: 'integer', shown: '5' })), [bare('Expr.abs')]),
     );
 
-    expect(rootWordOf(typed)).toEqual({ word: 'typedRoot' });
-    expect(listsOf(rootWordOf(typed))).toContain('values');
+    expect(rootWordOf(literalBody)).toEqual({ word: 'literalRoot' });
+    expect(listsOf(rootWordOf(literalBody))).toContain('values');
   });
 
   it('is the word that lists the options of a function for an expression that begins with one, where it has some', () => {

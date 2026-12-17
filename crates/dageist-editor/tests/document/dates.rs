@@ -12,7 +12,7 @@ use crate::support::{
     FixtureEngine, RequestContext, call, col_then, document, expression_from, named, schema, step,
 };
 
-fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
+fn cast_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
     assert_eq!(value, &LiteralValue::Integer(1));
     let held = match dtype.as_dtype() {
         Dtype::Date => ScalarValue::Date(1),
@@ -21,14 +21,14 @@ fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, 
         {
             ScalarValue::Datetime(1)
         }
-        other => panic!("unexpected typed literal in a date walk: {other:?}"),
+        other => panic!("unexpected cast literal in a date walk: {other:?}"),
     };
     Ok(Scalar::new(dtype.as_dtype().clone(), held).expect("a checked value"))
 }
 
 fn walked(text: &str) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let engine = FixtureEngine::with_typed_literal(typed_literal);
+    let engine = FixtureEngine::with_cast_literal(cast_literal);
     let context = engine.context(&request);
     let source = schema([
         ("document_id", Dtype::String),

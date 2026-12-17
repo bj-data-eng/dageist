@@ -11,8 +11,8 @@ use super::counts::{
 use super::gathered::has_a_part;
 use super::integers::{Fold, fold_of_a_missing_comparison};
 use super::literals::{
-    ForLookup, keeps_the_class, loose_number, meets_the_receiver, open_after, takes_an_operand,
-    typed_list_of, widens,
+    ForLookup, dynamic_after, keeps_the_class, list_literal_of, literal_without_dtype,
+    meets_the_receiver, takes_an_operand, widens,
 };
 use super::nulls::{
     Comparisons, is_a_null, is_not_elementwise, keeps_a_null, root_is_a_null,
@@ -36,10 +36,10 @@ use crate::document::model::admitted_entry;
 use crate::document::ranges::{Made, made_by};
 use dageist_catalog::allowed::table::{meets, meets_by_supertype};
 use dageist_catalog::allowed::{
-    Context, Count, Inner, Loose, Nested, Outer, Receiver, Representative, ResultDtype, Shape,
-    adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, dtype_name, format_refusal,
-    is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
-    key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
+    Context, Count, Inner, LiteralWithoutDtype, Nested, Outer, Receiver, Representative,
+    ResultDtype, Shape, adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number, dtype_name,
+    format_refusal, is_count, is_left_unresolved, is_refused_as_a_count, is_required,
+    keeps_its_dtype, key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
     rule_forbids_a_column_place_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
     rule_forbids_a_datetime_nanoseconds_do_not_hold, rule_forbids_a_dtype_with_no_one_or_zero,
     rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
@@ -47,8 +47,8 @@ use dageist_catalog::allowed::{
     rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::call::{
-    constants, datetime_parts, durations, floats, json_paths, names, numbers, patterns, read_as,
-    replacement_lists_refused, time_zones, unread_rounds, week_mask_refused, zfill_too_wide,
+    constants, datetime_parts, durations, floats, json_paths, names, non_literal_every, numbers,
+    patterns, read_as, replacement_lists_refused, time_zones, week_mask_refused, zfill_too_wide,
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
@@ -116,10 +116,10 @@ impl Walker<'_> {
         let context = Context::from_positions(&self.slots);
         let unsaid = Operand {
             dtype: None,
-            loose: None,
-            open: false,
-            open_as_met: false,
-            gathered_open: false,
+            literal_without_dtype: None,
+            dynamic: false,
+            dynamic_in_supertype: false,
+            gathered_dynamic: false,
             shape: Shape::Many,
             literal: false,
             count: Count::NotKnown,
@@ -226,15 +226,15 @@ impl Walker<'_> {
                 // keeps it open beside the expressions it is combined with, and finds no supertype
                 // of it and a `Datetime`, so the supertype is left not known where the function
                 // finds the supertype of its expressions (#227).
-                let kept_open = |operand: &Operand| meets(root.entry_id()) && operand.open;
+                let kept_dynamic = |operand: &Operand| meets(root.entry_id()) && operand.dynamic;
                 let given: Vec<(&str, Representative)> = root_arguments
                     .iter()
-                    .filter(|(_, operand)| !kept_open(operand))
+                    .filter(|(_, operand)| !kept_dynamic(operand))
                     .filter_map(|(name, operand)| operand.dtype.map(|dtype| (name.as_str(), dtype)))
                     .collect();
                 let unclassed: Vec<&str> = root_arguments
                     .iter()
-                    .filter(|(_, operand)| operand.dtype.is_none() || kept_open(operand))
+                    .filter(|(_, operand)| operand.dtype.is_none() || kept_dynamic(operand))
                     .map(|(name, _)| name.as_str())
                     .collect();
                 let (words, _) = option_words(root, entry);
@@ -254,7 +254,7 @@ impl Walker<'_> {
                     .iter()
                     .map(|input| {
                         Input::new(input.name.as_deref(), input.class, input.fields.as_ref())
-                            .loose_if(input.loose)
+                            .literal_without_dtype_if(input.from_literal_without_dtype)
                             .with_width(input.width)
                     })
                     .collect();
@@ -328,7 +328,7 @@ impl Walker<'_> {
                 };
                 // A list literal is typed as Python's constructor of a series types it, which
                 // refuses what it cannot read as one dtype before Polars is asked.
-                if let Some(Err((rule, said))) = typed_list_of(root) {
+                if let Some(Err((rule, said))) = list_literal_of(root) {
                     verdict = Verdict::Refused(rule_refusal_because(rule, &said));
                 }
                 // The holidays are a list of dates, whatever the call is given besides, which
@@ -756,7 +756,7 @@ impl Walker<'_> {
             }
             _ => name.clone().map(|held| vec![held]),
         };
-        let mut listed_is_open = picks_by_a_pattern(expression.root())
+        let mut listed_is_dynamic = picks_by_a_pattern(expression.root())
             || matches!(expression.root(), Root::Call(root)
                 if is_by_index(root.entry_id()) && listed.is_none());
         // What is given what gives no expression, and does not leave it out, gives no column.
@@ -786,33 +786,33 @@ impl Walker<'_> {
         // Whether the value the expression has so far is a number that Polars keeps open: a numeric
         // literal without an explicit dtype, or `repeat` of one, and what the calls that keep it so
         // leave of it.
-        let mut open = match expression.root() {
+        let mut dynamic = match expression.root() {
             Root::Call(root) => {
-                loose_number(root).is_some()
+                literal_without_dtype(root).is_some()
                     || (root.entry_id() == "polars.repeat"
                         && root.argument("dtype").is_none()
                         && root_arguments
                             .iter()
-                            .any(|(name, operand)| name == "value" && operand.open))
+                            .any(|(name, operand)| name == "value" && operand.dynamic))
             }
             _ => false,
         };
         // Whether each value of the condition the expression holds is a number that Polars keeps
         // open.
-        let mut values_open: Vec<bool> = Vec::new();
+        let mut values_dynamic: Vec<bool> = Vec::new();
         // What the expression is to a lookup: a number that Polars keeps open, or the list that
         // gathers such numbers.
-        let mut for_lookup = if open {
-            ForLookup::Open
+        let mut for_lookup = if dynamic {
+            ForLookup::Dynamic
         } else {
-            ForLookup::Typed
+            ForLookup::Concrete
         };
         // Whether the value the expression has so far is a number that Polars resolves without a
         // dtype, where it resolves a call that asks for the dtype: it begins as a numeric literal
         // without one or as the values of a condition that are such numbers. It stays one through
         // the calls that keep it open, until a call settles it or a cumulative sum gives it the
         // dtype it falls back to.
-        let mut untyped_number = open;
+        let mut dynamic_value = dynamic;
         for (at, method) in expression.methods().iter().enumerate() {
             self.path.push(Segment::Method(at));
             // What follows a first call, or a call given an expression, that gives no expression is
@@ -840,23 +840,23 @@ impl Walker<'_> {
             }
             let arguments = without_what_is_left_out(method, arguments);
             if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
-                values_open.push(
-                    operand.loose.is_some()
-                        || operand.open
-                        || operand
-                            .fields
-                            .is_some_and(|at| self.fieldsets[at.0].has_a_loose_field()),
+                values_dynamic.push(
+                    operand.literal_without_dtype.is_some()
+                        || operand.dynamic
+                        || operand.fields.is_some_and(|at| {
+                            self.fieldsets[at.0].has_a_literal_without_dtype_field()
+                        }),
                 );
             }
-            let follows_open = open;
+            let follows_dynamic = dynamic;
             let receiver_class = match &cur {
                 Cur::Value { dtype, .. } => *dtype,
                 _ => None,
             };
             // The first method follows the first call, which is a numeric literal without an
             // explicit dtype when it is one.
-            let receiver_loose = match expression.root() {
-                Root::Call(root) if at == 0 => loose_number(root),
+            let receiver_literal_without_dtype = match expression.root() {
+                Root::Call(root) if at == 0 => literal_without_dtype(root),
                 _ => None,
             };
             // A condition whose predicates and values are all one value gives one value whether
@@ -912,10 +912,10 @@ impl Walker<'_> {
                 &mut last_end,
                 Around {
                     branches_are_one,
-                    receiver_loose,
-                    follows_open,
-                    follows_open_as_met: for_lookup == ForLookup::Open,
-                    follows_an_untyped_number: untyped_number,
+                    receiver_literal_without_dtype,
+                    follows_dynamic,
+                    follows_dynamic_in_supertype: for_lookup == ForLookup::Dynamic,
+                    follows_a_dynamic_value: dynamic_value,
                     unit,
                     width,
                     decimal: match expression.root() {
@@ -947,7 +947,7 @@ impl Walker<'_> {
                 && matches!(expression.root(), Root::Call(root)
                     if root.entry_id() == "polars.lit");
             let followed_for_lookup = if settled_by_an_aggregate {
-                ForLookup::Typed
+                ForLookup::Concrete
             } else {
                 for_lookup
             };
@@ -956,43 +956,43 @@ impl Walker<'_> {
                 .and_then(Verdict::allowance)
                 .and_then(allowed::Allowance::result)
                 .and_then(ResultDtype::class);
-            let meets_open_numbers = followed_for_lookup == ForLookup::Open
+            let meets_dynamic_literals = followed_for_lookup == ForLookup::Dynamic
                 && arguments
                     .iter()
                     .any(|(name, _)| operand_adapts(entry, name))
                 && arguments
                     .iter()
                     .filter(|(name, _)| operand_adapts(entry, name))
-                    .all(|(_, operand)| operand.open || operand.loose.is_some())
+                    .all(|(_, operand)| operand.dynamic || operand.literal_without_dtype.is_some())
                 && keeps_the_class(given_class, receiver_class);
-            open = open_after(
+            dynamic = dynamic_after(
                 entry,
                 &arguments,
-                follows_open && !settled_by_an_aggregate,
+                follows_dynamic && !settled_by_an_aggregate,
                 receiver_class,
                 &walked_call,
-                &values_open,
+                &values_dynamic,
                 self.questions,
             )?;
             // A cumulative sum is made on the dtype the number falls back to, so that what it gives
             // is typed. A list keeps what it gathers through the calls that give a list back.
             for_lookup = match followed_for_lookup {
-                ForLookup::Open if method.entry_id() == "Expr.implode" => ForLookup::Gathered,
-                ForLookup::Open
-                    if (open || meets_open_numbers)
+                ForLookup::Dynamic if method.entry_id() == "Expr.implode" => ForLookup::Gathered,
+                ForLookup::Dynamic
+                    if (dynamic || meets_dynamic_literals)
                         && !matches!(method.entry_id(), "Expr.cum_sum" | "Expr.fill_null") =>
                 {
-                    ForLookup::Open
+                    ForLookup::Dynamic
                 }
                 ForLookup::Gathered if keeps_the_class(given_class, receiver_class) => {
                     ForLookup::Gathered
                 }
-                _ => ForLookup::Typed,
+                _ => ForLookup::Concrete,
             };
-            untyped_number = match method.entry_id() {
-                "Then.otherwise" | "ChainedThen.otherwise" => open,
+            dynamic_value = match method.entry_id() {
+                "Then.otherwise" | "ChainedThen.otherwise" => dynamic,
                 "Expr.cum_sum" => false,
-                _ => untyped_number && open,
+                _ => dynamic_value && dynamic,
             };
             unit = unit_after(entry, unit, &walked_call);
             // A field read of an array has the width the field holds.
@@ -1020,9 +1020,9 @@ impl Walker<'_> {
             }
             name = name_after(method, name, fields_followed.as_ref(), &root);
             // An unnest of a struct whose fields are not known gives as many columns as it has.
-            listed_is_open |=
+            listed_is_dynamic |=
                 method.entry_id() == "Expr.struct.unnest" && fields_followed.is_none();
-            listed = if listed_is_open {
+            listed = if listed_is_dynamic {
                 None
             } else {
                 names_after(method, listed.as_deref(), fields_followed.as_ref(), &root)
@@ -1055,7 +1055,9 @@ impl Walker<'_> {
         // A condition that has no `otherwise` and holds a numeric literal without an explicit dtype
         // has no dtype to give it: Polars cannot resolve the number, and refuses at execution.
         if let Cur::Condition { values, .. } = &cur
-            && values.iter().any(|(_, loose)| loose.is_some())
+            && values
+                .iter()
+                .any(|(_, literal_without_dtype)| literal_without_dtype.is_some())
         {
             last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
         }
@@ -1103,7 +1105,7 @@ impl Walker<'_> {
             // Polars keeps a numeric literal without an explicit dtype open through the calls that
             // keep it so, as `dyn float` in the dtype of a join's key, which it does not match with
             // the dtype the other table's key resolves to: such a key is not told.
-            if open
+            if dynamic
                 && !expression.methods().is_empty()
                 && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
                 && context.nested().is_none()
@@ -1112,7 +1114,7 @@ impl Walker<'_> {
                     Some(Ending::Allowed | Ending::NotKnown(Unknown::TheResultsDtype)) | None
                 )
             {
-                ending = Some(Ending::NotKnown(Unknown::AnOpenNumberInAKey));
+                ending = Some(Ending::NotKnown(Unknown::ALiteralWithoutDtypeInAKey));
                 // What the key holds is the reason it is not told, rather than the dtype a call
                 // after a condition of open numbers lacks, which it is the first of to say.
                 if !not_known_before {
@@ -1274,13 +1276,15 @@ impl Walker<'_> {
                 taken,
             } => Operand {
                 dtype,
-                loose: match expression.root() {
-                    Root::Call(root) if expression.methods().is_empty() => loose_number(root),
+                literal_without_dtype: match expression.root() {
+                    Root::Call(root) if expression.methods().is_empty() => {
+                        literal_without_dtype(root)
+                    }
                     _ => None,
                 },
-                open,
-                open_as_met: for_lookup == ForLookup::Open,
-                gathered_open: for_lookup == ForLookup::Gathered,
+                dynamic,
+                dynamic_in_supertype: for_lookup == ForLookup::Dynamic,
+                gathered_dynamic: for_lookup == ForLookup::Gathered,
                 shape,
                 literal: is_made_of_literals(expression, expression.methods().len()),
                 count,
@@ -1312,10 +1316,10 @@ impl Walker<'_> {
                 ..
             } => Operand {
                 dtype: unify(&values),
-                loose: None,
-                open,
-                open_as_met: false,
-                gathered_open: false,
+                literal_without_dtype: None,
+                dynamic,
+                dynamic_in_supertype: false,
+                gathered_dynamic: false,
                 // A condition that is given one value for each group, and gives one for each, as
                 // its predicates and its values are one value, is one value in a group; elsewhere
                 // it is the rows, as what is made of one value and rows is.
@@ -1427,8 +1431,8 @@ impl Walker<'_> {
     ) -> Result<(Cur, WalkedCall), EngineError> {
         let Around {
             branches_are_one,
-            receiver_loose,
-            follows_open,
+            receiver_literal_without_dtype,
+            follows_dynamic,
             unit,
             width,
             decimal,
@@ -1487,7 +1491,7 @@ impl Walker<'_> {
         // adapts to it, as the dtype of that operand where it fits it, or keeps the dtype it has
         // alone, as the base of a power does. Where there is no such operand the tables, measured
         // with typed columns, cannot say what it follows.
-        let cur = match (cur, receiver_loose) {
+        let cur = match (cur, receiver_literal_without_dtype) {
             (
                 Cur::Value {
                     shape,
@@ -1513,7 +1517,7 @@ impl Walker<'_> {
                     meetings
                         .iter()
                         .filter(|(meeting, operand)| {
-                            *meeting == Receiver::Adapts && operand.loose.is_none()
+                            *meeting == Receiver::Adapts && operand.literal_without_dtype.is_none()
                         })
                         .map(|(_, operand)| operand.dtype)
                         .collect::<Option<Vec<_>>>()
@@ -1572,17 +1576,17 @@ impl Walker<'_> {
                 // A numeric literal without an explicit dtype that the call follows has none beside
                 // a date, a `Datetime`, a `Duration` or a `Time` it is given, where no dtype it
                 // could take lets the call stand: Polars refuses it as it refuses it given to them.
-                let refused = receiver_loose
+                let refused = receiver_literal_without_dtype
                     .and_then(|number| {
                         arguments
                             .iter()
                             .filter(|(name, operand)| {
-                                operand.loose.is_none()
+                                operand.literal_without_dtype.is_none()
                                     && receiver_beside(entry, name, number)
                                         == Some(Receiver::Adapts)
                             })
                             .find_map(|(name, operand)| {
-                                allowed::refused_for_every_receiver_number(
+                                allowed::refused_for_every_receiver_without_dtype(
                                     entry,
                                     context,
                                     *shape,
@@ -1633,22 +1637,22 @@ impl Walker<'_> {
         // what it follows. Its dtype is that of what the method follows where it fits it, and
         // otherwise not known to the tables, unless it counts rows.
         let receiver = match &cur {
-            Cur::Value { dtype, .. } if receiver_loose.is_none() => *dtype,
+            Cur::Value { dtype, .. } if receiver_literal_without_dtype.is_none() => *dtype,
             _ => None,
         };
-        let resolved: Vec<(&str, Option<Representative>, Option<Loose>)> = arguments
+        let resolved: Vec<(&str, Option<Representative>, Option<LiteralWithoutDtype>)> = arguments
             .iter()
             .map(|(name, operand)| {
-                let counts = operand.loose.is_some_and(|number| {
+                let counts = operand.literal_without_dtype.is_some_and(|number| {
                     number.is_integer() && !is_refused_as_a_count(entry, name, number)
                 });
                 let hidden = entry.applies() == Applies::Expression
-                    && operand.loose.is_some()
+                    && operand.literal_without_dtype.is_some()
                     && !(counts && is_count(entry, name))
                     && !keeps_its_dtype(entry, name);
                 let dtype = if hidden {
                     operand
-                        .loose
+                        .literal_without_dtype
                         .zip(receiver)
                         .filter(|_| operand_adapts(entry, name))
                         .filter(|(number, receiver)| {
@@ -1658,7 +1662,11 @@ impl Walker<'_> {
                 } else {
                     operand.dtype
                 };
-                (name.as_str(), dtype, operand.loose.filter(|_| hidden))
+                (
+                    name.as_str(),
+                    dtype,
+                    operand.literal_without_dtype.filter(|_| hidden),
+                )
             })
             .collect();
         let given: Vec<(&str, Representative)> = resolved
@@ -1694,7 +1702,7 @@ impl Walker<'_> {
         let patterns = patterns(method, entry);
         let json_paths = json_paths(method, entry);
         let durations = durations(method, entry);
-        let unread_rounds = unread_rounds(method, entry);
+        let non_literal_every = non_literal_every(method, entry);
         let datetime = datetime_parts(method, entry);
         let zfill_too_wide = zfill_too_wide(method, entry);
         let week_mask = week_mask_refused(method, entry);
@@ -1791,7 +1799,7 @@ impl Walker<'_> {
                 .iter()
                 .map(|(name, fields)| (*name, fields))
                 .collect();
-            let open_numbers: Vec<&str> = resolved
+            let literals_without_dtype: Vec<&str> = resolved
                 .iter()
                 .filter(|(_, _, number)| number.is_some())
                 .map(|(name, _, _)| *name)
@@ -1800,8 +1808,8 @@ impl Walker<'_> {
                 entry,
                 &insertion_point,
                 &Chosen::default()
-                    .with_open_numbers(&open_numbers)
-                    .following_an_open_number(follows_open)
+                    .with_literals_without_dtype(&literals_without_dtype)
+                    .following_a_literal_without_dtype(follows_dynamic)
                     .among_others(self.siblings_of_the_item())
                     .of_a_null_literal(null_kept)
                     .with_argument_fields(&argument_fields)
@@ -1811,7 +1819,7 @@ impl Walker<'_> {
                     .with_patterns(&patterns)
                     .with_json_paths(&json_paths)
                     .with_durations(&durations)
-                    .with_unread_rounds(unread_rounds)
+                    .with_non_literal_every(non_literal_every)
                     .with_datetime(datetime)
                     .with_zfill_too_wide(zfill_too_wide)
                     .with_week_mask(week_mask.as_ref())
@@ -1839,7 +1847,7 @@ impl Walker<'_> {
                     .find(|(given, _, _)| given == name)
                     .and_then(|(_, _, number)| *number)
                     .and_then(|number| {
-                        allowed::refused_for_every_number(
+                        allowed::refused_for_every_literal_without_dtype(
                             entry,
                             &insertion_point,
                             &Chosen::default()
@@ -1869,15 +1877,17 @@ impl Walker<'_> {
                 return Ok((Cur::Dead, walked_call));
             }
             let same = match (&verdict, missing.as_slice()) {
-                (Verdict::Allowed(_), [name]) if only_a_number => allowed::same_for_any_number(
-                    entry,
-                    &insertion_point,
-                    &Chosen::default()
-                        .with_arguments(&given)
-                        .with_options(&words),
-                    name,
-                    self.questions,
-                )?,
+                (Verdict::Allowed(_), [name]) if only_a_number => {
+                    allowed::same_for_any_literal_without_dtype(
+                        entry,
+                        &insertion_point,
+                        &Chosen::default()
+                            .with_arguments(&given)
+                            .with_options(&words),
+                        name,
+                        self.questions,
+                    )?
+                }
                 _ => None,
             };
             let (dtype, shape) = match same {
@@ -1945,7 +1955,7 @@ impl Walker<'_> {
             .map(|(_, operand)| *operand);
         let statement_class: Valued = (
             statement.and_then(|operand| operand.dtype),
-            statement.and_then(|operand| operand.loose),
+            statement.and_then(|operand| operand.literal_without_dtype),
         );
         // Whether the predicates and the value this method is given give one
         // value.
@@ -1988,14 +1998,14 @@ impl Walker<'_> {
             .iter()
             .map(|(name, fields)| (*name, fields))
             .collect();
-        let open_numbers: Vec<&str> = resolved
+        let literals_without_dtype: Vec<&str> = resolved
             .iter()
             .filter(|(_, _, number)| number.is_some())
             .map(|(name, _, _)| *name)
             .collect();
         let chosen = Chosen::default()
-            .with_open_numbers(&open_numbers)
-            .following_an_open_number(follows_open)
+            .with_literals_without_dtype(&literals_without_dtype)
+            .following_a_literal_without_dtype(follows_dynamic)
             .among_others(self.siblings_of_the_item())
             .of_a_null_literal(null_kept)
             .with_argument_fields(&argument_fields)
@@ -2005,7 +2015,7 @@ impl Walker<'_> {
             .with_patterns(&patterns)
             .with_json_paths(&json_paths)
             .with_durations(&durations)
-            .with_unread_rounds(unread_rounds)
+            .with_non_literal_every(non_literal_every)
             .with_datetime(datetime)
             .with_zfill_too_wide(zfill_too_wide)
             .with_week_mask(week_mask.as_ref())
@@ -2438,7 +2448,11 @@ impl Walker<'_> {
                         // Numeric literals without an explicit dtype that have no typed value
                         // beside them have none to give, and Polars cannot always resolve them
                         // at execution, so whether the expression may end here is not known.
-                        if dtype.is_none() && values.iter().any(|(_, loose)| loose.is_some()) {
+                        if dtype.is_none()
+                            && values
+                                .iter()
+                                .any(|(_, literal_without_dtype)| literal_without_dtype.is_some())
+                        {
                             *last_end = Some(Ending::NotKnown(Unknown::TheResultsDtype));
                         }
                         return Ok((
@@ -2568,9 +2582,9 @@ fn gathers_other_dtypes(arguments: &[(String, Operand)]) -> bool {
     // A numeric literal without an explicit dtype is of no dtype that another value has, and is of
     // the dtype of another such number only where it is of the same type.
     known.iter().enumerate().any(|(at, first)| {
-        first.open
+        first.dynamic
             && known.iter().enumerate().any(|(other, second)| {
-                at != other && (!second.open || second.dtype != first.dtype)
+                at != other && (!second.dynamic || second.dtype != first.dtype)
             })
     }) || known.iter().enumerate().any(|(at, first)| {
             known[at + 1..].iter().any(|second| {
@@ -2601,7 +2615,7 @@ fn words_of_another_dtype(
     if !other.known {
         return None;
     }
-    if other.open {
+    if other.dynamic {
         return Some("`other` is a literal without an explicit dtype".to_owned());
     }
     match (dtype, other.dtype) {
@@ -2731,10 +2745,10 @@ mod tests {
     fn operand(dtype: Representative) -> Operand {
         Operand {
             dtype: Some(dtype),
-            loose: None,
-            open: false,
-            open_as_met: false,
-            gathered_open: false,
+            literal_without_dtype: None,
+            dynamic: false,
+            dynamic_in_supertype: false,
+            gathered_dynamic: false,
             shape: Shape::Many,
             literal: false,
             count: Count::NotKnown,
@@ -2827,7 +2841,7 @@ mod tests {
     #[test]
     fn the_words_of_a_literal_without_an_explicit_dtype_say_so() {
         let other = Operand {
-            open: true,
+            dynamic: true,
             dtype: None,
             ..operand(Representative::Int64)
         };

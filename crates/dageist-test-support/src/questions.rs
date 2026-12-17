@@ -11,7 +11,7 @@ use dageist_engine_contract::{
 };
 
 pub type DurationReply = fn(&str, DurationUse, &TemporalDtype) -> Result<(), DurationError>;
-pub type TypedLiteralReply = fn(&LiteralValue, &DocumentDtype) -> Result<Scalar, LiteralError>;
+pub type CastLiteralReply = fn(&LiteralValue, &DocumentDtype) -> Result<Scalar, LiteralError>;
 pub type RangeReply = fn(&RangeRequest) -> Result<RangeCount, RangeError>;
 pub type PatternReply = fn(&str) -> Result<(), PatternError>;
 
@@ -20,7 +20,7 @@ pub type PatternReply = fn(&str) -> Result<(), PatternError>;
 pub struct FixtureQuestions {
     pub basic_literals: bool,
     pub duration: Option<DurationReply>,
-    pub typed_literal: Option<TypedLiteralReply>,
+    pub cast_literal: Option<CastLiteralReply>,
     pub range: Option<RangeReply>,
     /// Whether a string is a regular expression, for a test that asks the question.
     pub pattern: Option<PatternReply>,
@@ -71,19 +71,19 @@ impl LocalPolarsQuestions for FixtureQuestions {
         Ok(Some(dtype))
     }
 
-    fn typed_literal(
+    fn cast_literal(
         &self,
         context: &RequestContext,
         value: &LiteralValue,
         dtype: &DocumentDtype,
     ) -> Result<Scalar, QueryError<LiteralError>> {
         context.check().map_err(QueryError::Engine)?;
-        if let Some(reply) = self.typed_literal {
+        if let Some(reply) = self.cast_literal {
             return reply(value, dtype).map_err(QueryError::Rejected);
         }
         assert!(
             self.basic_literals,
-            "unexpected typed literal: {value:?} as {dtype:?}"
+            "unexpected cast literal: {value:?} as {dtype:?}"
         );
         let value = match (value, dtype.as_dtype()) {
             (LiteralValue::Integer(value @ (1 | 2)), Dtype::Int64)
@@ -94,7 +94,7 @@ impl LocalPolarsQuestions for FixtureQuestions {
                 LiteralValue::Null,
                 Dtype::UInt8 | Dtype::UInt32 | Dtype::Float32 | Dtype::Float64,
             ) => ScalarValue::Null,
-            _ => panic!("no typed literal reply specified for {value:?} as {dtype:?}"),
+            _ => panic!("no cast literal reply specified for {value:?} as {dtype:?}"),
         };
         Ok(Scalar::new(dtype.as_dtype().clone(), value).expect("a valid scripted literal"))
     }

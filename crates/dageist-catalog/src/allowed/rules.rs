@@ -924,7 +924,7 @@ pub fn forbids_unique_keys(keys: usize) -> Option<(Rule, String)> {
 /// Python takes as no column, selector or expression. `kind` names its Python type, as Python's
 /// words do: `int`, `float` or `bool`.
 #[must_use]
-pub fn forbids_unique_bare_key(kind: &str) -> (Rule, String) {
+pub fn forbids_unique_key_without_dtype(kind: &str) -> (Rule, String) {
     (
         Rule::UniqueKeyIsNotABareValue,
         format!("cannot turn '{kind}' into selector"),
@@ -1199,7 +1199,7 @@ pub enum Shifted {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShiftFill<'a> {
     /// A numeric literal without an explicit dtype, which Polars keeps open.
-    OpenNumber,
+    LiteralWithoutDtype,
     /// A value of a class of the tables, a null given a dtype among them, of which the caller holds
     /// the class alone.
     Class(Representative),
@@ -1240,13 +1240,13 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule
         )
     };
     let refused = match fill {
-        ShiftFill::OpenNumber => nested_or_opaque(shifted),
+        ShiftFill::LiteralWithoutDtype => nested_or_opaque(shifted),
         ShiftFill::Class(_) | ShiftFill::Dtype(_) => {
             // A dtype that has no class is not one the tables judge, and the rule leaves it to them.
             let class = match fill {
                 ShiftFill::Dtype(dtype) => Representative::of(dtype),
                 ShiftFill::Class(class) => Some(class),
-                ShiftFill::OpenNumber | ShiftFill::Opaque(_) => None,
+                ShiftFill::LiteralWithoutDtype | ShiftFill::Opaque(_) => None,
             };
             matches!(shifted, Shifted::Opaque(_))
                 && class.is_some_and(|class| {
@@ -1260,7 +1260,7 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule
     };
     // The shifted dtype is the case's; the fill's is not, so the clause names it.
     let fill_words = match fill {
-        ShiftFill::OpenNumber => "a literal without an explicit dtype".to_owned(),
+        ShiftFill::LiteralWithoutDtype => "a literal without an explicit dtype".to_owned(),
         ShiftFill::Class(class) => format!("`{}`", class.class_name()),
         ShiftFill::Dtype(dtype) => format!("`{}`", dtype_name(dtype)),
         ShiftFill::Opaque(Opaque::Binary) => "`Binary`".to_owned(),
@@ -1723,7 +1723,7 @@ pub fn forbids_constants(
                     Rule::ArrayCutIsOfAConstant,
                     format!("`{name}` applies an operator other than `sub`"),
                 )),
-                Constant::Bare(_) | Constant::Integer(_) => None,
+                Constant::LiteralWithoutDtype(_) | Constant::Integer(_) => None,
             });
     }
     if entry == "Expr.arr.get" && !set("null_on_oob", "true") {
@@ -1731,7 +1731,7 @@ pub fn forbids_constants(
         return constants
             .iter()
             .find_map(|(name, constant)| match constant {
-                Constant::Bare(index)
+                Constant::LiteralWithoutDtype(index)
                     if *name == "index" && (*index >= width || *index < width.saturating_neg()) =>
                 {
                     Some((Rule::ArrayPlaceIsInTheWidth, format!("`index={index}`")))

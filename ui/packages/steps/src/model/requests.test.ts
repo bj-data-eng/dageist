@@ -41,7 +41,7 @@ const valueOf = (
   type,
 });
 
-describe('a typed literal as what an expression begins with', () => {
+describe('a literal as what an expression begins with', () => {
   it('is one word of the numeric or string literal, which an edit puts in place of what the expression began with', () => {
     expect(literalRoot(integer(3))).toEqual({
       kind: 'literal',
@@ -58,7 +58,7 @@ describe('a typed literal as what an expression begins with', () => {
   });
 });
 
-describe('a typed literal as the argument of a parameter', () => {
+describe('a literal as the argument of a parameter', () => {
   it('is a one-word expression where the parameter takes an expression', () => {
     expect(literalArgument({ kind: 'expression' }, integer(3))).toEqual({
       kind: 'expression',

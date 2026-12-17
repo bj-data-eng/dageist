@@ -38,7 +38,7 @@ fn request(
         ControlBody::Request(WireRequest {
             remaining_ms,
             parent_document,
-            operation: WireOperation::Ask(WireQuery::TypedLiteral {
+            operation: WireOperation::Ask(WireQuery::CastLiteral {
                 value: WireLiteralValue::from_model(&LiteralValue::String(string.to_owned())),
                 dtype: WireDocumentDtype::from_model(&dtype).unwrap(),
             }),
@@ -51,7 +51,7 @@ fn reply(value: &Scalar) -> WireControl {
     WireControl::new(
         EPOCH,
         Some(ID),
-        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(
+        ControlBody::Reply(WireReply::Ask(WireQueryAnswer::CastLiteral(
             WireResult::Value(WireScalar::from_model(value).unwrap()),
         ))),
     )
@@ -113,7 +113,7 @@ fn receive(
 }
 
 #[test]
-fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
+fn large_cast_literal_query_and_answer_round_trip_through_sequential_chunks() {
     let string = "a".repeat(CONTROL_LIMIT);
     let budget = Cell::new(155);
     let original = request(&string, 99, None);
@@ -125,8 +125,8 @@ fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
     };
     assert_eq!(decoded.remaining_ms, 155);
     assert!(decoded.parent_document.is_none());
-    let WireOperation::Ask(WireQuery::TypedLiteral { value, dtype }) = decoded.operation else {
-        panic!("one typed string question expected");
+    let WireOperation::Ask(WireQuery::CastLiteral { value, dtype }) = decoded.operation else {
+        panic!("one cast literal question expected");
     };
     assert_eq!(
         dtype
@@ -143,7 +143,7 @@ fn large_typed_query_and_answer_round_trip_through_sequential_chunks() {
     let scalar = Scalar::new(Dtype::String, ScalarValue::String(string)).unwrap();
     let packet = ControlPacket::encode(&reply(&scalar), STREAM).unwrap();
     let decoded = receive(packet, TransferRole::Reply, None);
-    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(WireResult::Value(value)))) =
+    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::CastLiteral(WireResult::Value(value)))) =
         decoded.into_body()
     else {
         panic!("one successful scalar answer expected");
@@ -437,7 +437,7 @@ fn document_walk_and_children_use_exact_scoped_control_transfers() {
     };
     assert_eq!(request.parent_document, Some(parent));
     assert_eq!(request.remaining_ms, 155);
-    let WireOperation::Ask(WireQuery::TypedLiteral { value, .. }) = request.operation else {
+    let WireOperation::Ask(WireQuery::CastLiteral { value, .. }) = request.operation else {
         panic!("expected one literal question");
     };
     assert!(
@@ -451,10 +451,10 @@ fn document_walk_and_children_use_exact_scoped_control_transfers() {
         TransferRole::ChildReply { parent },
         None,
     );
-    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::TypedLiteral(WireResult::Value(value)))) =
+    let ControlBody::Reply(WireReply::Ask(WireQueryAnswer::CastLiteral(WireResult::Value(value)))) =
         reply.into_body()
     else {
-        panic!("expected one typed literal answer");
+        panic!("expected one cast literal answer");
     };
     assert_eq!(value.into_model().unwrap(), scalar);
 }

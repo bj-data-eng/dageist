@@ -42,7 +42,7 @@ fn columns() -> Schema {
 
 /// What the engine says of a numeric literal as a dtype of integers or of floats: the number
 /// as the dtype holds it, or a null.
-fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
+fn cast_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, LiteralError> {
     let held = match (value, dtype.as_dtype()) {
         (LiteralValue::Null, _) => ScalarValue::Null,
         (LiteralValue::Integer(number), Dtype::Int8 | Dtype::Int64) => {
@@ -58,7 +58,7 @@ fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, 
             ScalarValue::Float32((number.get() as f32).to_bits())
         }
         (LiteralValue::Float(number), Dtype::Float64) => ScalarValue::Float64(number.to_bits()),
-        other => panic!("unexpected typed literal: {other:?}"),
+        other => panic!("unexpected cast literal: {other:?}"),
     };
     Ok(Scalar::new(dtype.as_dtype().clone(), held).expect("a checked value"))
 }
@@ -66,7 +66,7 @@ fn typed_literal(value: &LiteralValue, dtype: &DocumentDtype) -> Result<Scalar, 
 /// The walk of `select(items)` over the columns.
 fn selecting(items: Vec<Value>) -> Walk {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
-    let engine = FixtureEngine::with_typed_literal(typed_literal);
+    let engine = FixtureEngine::with_cast_literal(cast_literal);
     let context = engine.context(&request);
     let written = document(vec![step(
         "s",
@@ -136,7 +136,7 @@ fn number(value: f64) -> Value {
     )
 }
 
-fn typed(value: Value, dtype: &str) -> Value {
+fn literal_with_dtype(value: Value, dtype: &str) -> Value {
     expression_from(
         call(
             "polars.lit",
@@ -334,12 +334,12 @@ fn append_without_an_upcast_refuses_a_numeric_literal_without_an_explicit_dtype(
         json!({ "other": integer_literal(1), "upcast": { "boolean": false } }),
     ));
     assert_eq!(refused, Some(Rule::AppendWithoutUpcastMeetsOneDtype.name()));
-    let (_, typed_in) = walked(method(
+    let (_, call_with_dtype_in_a_list) = walked(method(
         "a",
         "Expr.append",
-        json!({ "other": typed(json!({ "integer": 1 }), "Int64"), "upcast": { "boolean": false } }),
+        json!({ "other": literal_with_dtype(json!({ "integer": 1 }), "Int64"), "upcast": { "boolean": false } }),
     ));
-    assert_eq!(typed_in, None);
+    assert_eq!(call_with_dtype_in_a_list, None);
 }
 
 #[test]
@@ -380,7 +380,10 @@ fn extend_constant_reads_its_count_as_an_unsigned_integer() {
     assert_eq!(counted(string_literal("")), rule);
     assert_eq!(counted(string_literal("-1")), rule);
     assert_eq!(counted(string_literal("abc")), rule);
-    assert_eq!(counted(typed(json!({ "boolean": null }), "Int64")), rule);
+    assert_eq!(
+        counted(literal_with_dtype(json!({ "boolean": null }), "Int64")),
+        rule
+    );
     let null = expression_from(
         call("polars.lit", json!({ "value": { "boolean": null } })),
         vec![],
@@ -394,7 +397,7 @@ fn extend_constant_reads_a_count_of_the_dtype_it_is_given() {
         walked(method(
             "a",
             "Expr.extend_constant",
-            json!({ "value": integer_literal(0), "n": typed(value, dtype) }),
+            json!({ "value": integer_literal(0), "n": literal_with_dtype(value, dtype) }),
         ))
         .1
     };

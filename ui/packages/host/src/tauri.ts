@@ -131,10 +131,10 @@ export function tauriHost(): Host | null {
         argument: request.argument,
         candidates: request.candidates,
       }),
-    readTyped: async (request) =>
-      invokeDecoded('read_typed', decodeReadings, {
+    readLiteral: async (request) =>
+      invokeDecoded('read_literal', decodeReadings, {
         text: request.text,
-        typed: request.typed,
+        target: request.target,
         start: request.start,
         argument: request.argument,
       }),

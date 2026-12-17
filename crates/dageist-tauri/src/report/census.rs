@@ -20,13 +20,13 @@
 //! A word in a list is, where the view type is serialized, the word the host serializes for the
 //! variant, read from the serialized sample. The words of a few engine types are written here by
 //! an exhaustive `match`, which a test holds against the committed fixtures of the host:
-//! `kind_word`, `value_type_word`, `shape_word`, `typed_word`, `literal_word`, `before_word` and
+//! `kind_word`, `value_type_word`, `shape_word`, `held_literal_word`, `literal_word`, `before_word` and
 //! `slot_json`.
 
 use dageist_editor::document::{checked_call, field_expression};
 use std::collections::BTreeSet;
 
-use dageist_catalog::allowed::{ListElement, Representative, Shape, typed_list_dtype};
+use dageist_catalog::allowed::{ListElement, Representative, Shape, list_literal_dtype};
 use dageist_catalog::{EntryKind, Kind, Shape as ShapeOf, ValueType};
 use dageist_editor::allowed::{After, ConditionState, Literal, Unknown};
 use dageist_editor::catalog::Setting;
@@ -50,7 +50,7 @@ use crate::document::{
     EditAnswerView, ProblemView, ThingView, ValueKindView, WantedView, value_kind_view,
 };
 use crate::node::{InputView, OriginView};
-use crate::offers::{TypedRequest, ValueTypeRequest, read_view};
+use crate::offers::{LiteralTargetRequest, ValueTypeRequest, read_view};
 
 /// Lists the samples of every variant of a type, from the one definition that names them.
 ///
@@ -345,7 +345,7 @@ const fn is_root_kind(kind: EntryKind) -> bool {
 
 /// What a value a document holds is, where it is a numeric, string, Boolean or list literal, in the
 /// words of the editor, and `None` for every other kind of value.
-const fn typed_word(value: &Held) -> Option<&'static str> {
+const fn held_literal_word(value: &Held) -> Option<&'static str> {
     match value {
         Held::Integer(_) => Some("integer"),
         Held::Float(_) => Some("float"),
@@ -413,7 +413,7 @@ fn literals() -> Vec<Literal> {
 /// The class of dtype Polars gives a numeric, string, Boolean or list literal, as a document holds
 /// it. A numeric or string literal is one the host parses, which the engine asks Polars about; a
 /// Boolean literal is a `Boolean`, and a list of integers is a list of 64-bit ones.
-fn typed_class(
+fn literal_class(
     value: &Held,
     questions: QuestionContext<'_>,
 ) -> Result<Option<Representative>, EngineError> {
@@ -438,7 +438,7 @@ fn typed_class(
                 })
                 .collect();
             Ok(elements
-                .and_then(|elements| typed_list_dtype(&elements, None).ok())
+                .and_then(|elements| list_literal_dtype(&elements, None).ok())
                 .as_ref()
                 .and_then(Representative::of))
         }
@@ -458,15 +458,16 @@ fn typed_class(
 
 /// The kinds of numeric, string, Boolean or list literal that `polars.lit` takes in a document,
 /// each with the class of dtype Polars gives it and whether the host parses a typed string as one.
-fn typed_values(questions: QuestionContext<'_>) -> Vec<Value> {
+fn literal_values(questions: QuestionContext<'_>) -> Vec<Value> {
     let lit = dageist_catalog::entry("polars.lit").expect("the catalogue has lit");
     let readable: BTreeSet<&str> = literals().iter().map(literal_word).collect();
     held_values()
         .into_iter()
         .filter_map(|value| {
-            let literal = typed_word(&value)?;
+            let literal = held_literal_word(&value)?;
             checked_call(lit, [("value", value.clone())]).ok()?;
-            let dtype = typed_class(&value, questions).expect("the engine classifies the literal");
+            let dtype =
+                literal_class(&value, questions).expect("the engine classifies the literal");
             Some(json!({
                 "literal": literal,
                 "dtype": dtype.map(Representative::name),
@@ -490,22 +491,22 @@ fn value_types() -> Vec<ValueTypeRequest> {
     )
 }
 
-fn typed_slots() -> Vec<TypedRequest> {
-    every_variant!(TypedRequest;
-        Expression => [TypedRequest::Expression],
-        Value => value_types().into_iter().map(|value_type| TypedRequest::Value { value_type }),
-        Duration => [TypedRequest::Duration],
-        Pattern => [TypedRequest::Pattern],
-        TimeZone => [TypedRequest::TimeZone],
-        Path => [TypedRequest::Path],
+fn literal_targets() -> Vec<LiteralTargetRequest> {
+    every_variant!(LiteralTargetRequest;
+        Expression => [LiteralTargetRequest::Expression],
+        Value => value_types().into_iter().map(|value_type| LiteralTargetRequest::Value { value_type }),
+        Duration => [LiteralTargetRequest::Duration],
+        Pattern => [LiteralTargetRequest::Pattern],
+        TimeZone => [LiteralTargetRequest::TimeZone],
+        Path => [LiteralTargetRequest::Path],
     )
 }
 
 /// The slot a string is typed into, as the contract names it.
-fn slot_json(typed: TypedRequest) -> Value {
-    match typed {
-        TypedRequest::Expression => json!({ "kind": "expression" }),
-        TypedRequest::Value { value_type } => json!({
+fn slot_json(target: LiteralTargetRequest) -> Value {
+    match target {
+        LiteralTargetRequest::Expression => json!({ "kind": "expression" }),
+        LiteralTargetRequest::Value { value_type } => json!({
             "kind": "value",
             "type": match value_type {
                 ValueTypeRequest::Integer => "integer",
@@ -516,56 +517,56 @@ fn slot_json(typed: TypedRequest) -> Value {
                 ValueTypeRequest::AnyOrList => "anyorlist",
             },
         }),
-        TypedRequest::Duration => json!({ "kind": "duration" }),
-        TypedRequest::Pattern => json!({ "kind": "pattern" }),
-        TypedRequest::TimeZone => json!({ "kind": "timeZone" }),
-        TypedRequest::Path => json!({ "kind": "path" }),
+        LiteralTargetRequest::Duration => json!({ "kind": "duration" }),
+        LiteralTargetRequest::Pattern => json!({ "kind": "pattern" }),
+        LiteralTargetRequest::TimeZone => json!({ "kind": "timeZone" }),
+        LiteralTargetRequest::Path => json!({ "kind": "path" }),
     }
 }
 
 /// Strings typed into a slot, one for each way the slot can parse, or fail to parse, what is typed.
-const fn texts(typed: TypedRequest) -> &'static [&'static str] {
-    match typed {
-        TypedRequest::Expression
-        | TypedRequest::Value {
+const fn texts(target: LiteralTargetRequest) -> &'static [&'static str] {
+    match target {
+        LiteralTargetRequest::Expression
+        | LiteralTargetRequest::Value {
             value_type: ValueTypeRequest::Any | ValueTypeRequest::AnyOrList,
         } => &["12", "1.5", "text", "True", "[1, 2]", "[1, \"a\"]"],
-        TypedRequest::Value {
+        LiteralTargetRequest::Value {
             value_type: ValueTypeRequest::Integer,
         } => &["12", "1.5"],
-        TypedRequest::Value {
+        LiteralTargetRequest::Value {
             value_type: ValueTypeRequest::Float,
         } => &["1.5"],
-        TypedRequest::Value {
+        LiteralTargetRequest::Value {
             value_type: ValueTypeRequest::String,
         } => &["text"],
-        TypedRequest::Value {
+        LiteralTargetRequest::Value {
             value_type: ValueTypeRequest::Date,
         } => &["2026-03-10", "not a date"],
-        TypedRequest::Duration => &["1mo", "not a duration"],
-        TypedRequest::Pattern => &["a+"],
-        TypedRequest::TimeZone => &["UTC"],
-        TypedRequest::Path => &["a/b.csv"],
+        LiteralTargetRequest::Duration => &["1mo", "not a duration"],
+        LiteralTargetRequest::Pattern => &["a+"],
+        LiteralTargetRequest::TimeZone => &["UTC"],
+        LiteralTargetRequest::Path => &["a/b.csv"],
     }
 }
 
 /// How each slot that takes a typed string parses it: the kind of literal and the class of dtype of
 /// each reading, or `None` for a string it does not parse.
-fn typed_readings(questions: QuestionContext<'_>) -> Vec<Value> {
+fn literal_readings(questions: QuestionContext<'_>) -> Vec<Value> {
     let mut found: Vec<Value> = Vec::new();
-    for typed in typed_slots() {
-        for text in texts(typed) {
-            let readings = read_view(text, typed, None, None, questions).expect("read");
+    for target in literal_targets() {
+        for text in texts(target) {
+            let readings = read_view(text, target, None, None, questions).expect("read");
             let readings = serde_json::to_value(readings).expect("readings serialize");
             for reading in readings["readings"].as_array().expect("a list") {
                 let one = if reading["kind"] == "read" {
                     json!({
-                        "slot": slot_json(typed),
+                        "slot": slot_json(target),
                         "literal": reading["literal"]["kind"],
                         "dtype": reading["dtype"],
                     })
                 } else {
-                    json!({ "slot": slot_json(typed), "literal": null, "dtype": null })
+                    json!({ "slot": slot_json(target), "literal": null, "dtype": null })
                 };
                 if !found.contains(&one) {
                     found.push(one);
@@ -865,14 +866,14 @@ fn edit_answers() -> Vec<&'static str> {
 }
 
 /// What an expression in a document begins with, as the editor names the kinds of first call.
-fn roots(typed_values: &[Value]) -> Vec<Value> {
+fn roots(literal_values: &[Value]) -> Vec<Value> {
     every_variant!(Root;
         Call => {
             // A column, a numeric, string or Boolean literal, or another function that begins an
             // expression.
             let mut called = vec![json!({ "kind": "column" })];
             called.extend(
-                typed_values
+                literal_values
                     .iter()
                     .map(|value| json!({ "kind": "literal", "literal": value["literal"] })),
             );
@@ -899,11 +900,11 @@ fn roots(typed_values: &[Value]) -> Vec<Value> {
 pub(crate) fn census() -> Value {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
-    let typed_values = typed_values(questions);
+    let literal_values = literal_values(questions);
     json!({
-        "roots": roots(&typed_values),
-        "typedValues": typed_values,
-        "typedReadings": typed_readings(questions),
+        "roots": roots(&literal_values),
+        "literalValues": literal_values,
+        "literalReadings": literal_readings(questions),
         "parameterKinds": kinds().into_iter().map(kind_word).collect::<Vec<_>>(),
         "valueTypes": ValueType::ALL.map(value_type_word),
         "parameterShapes": shapes().into_iter().map(shape_word).collect::<Vec<_>>(),

@@ -152,7 +152,7 @@ enum Holidays {
     /// A column of a class given as one value, the first row, a literal or a typed null of it.
     Form(Column, Form),
     /// A numeric literal without an explicit dtype, whatever its value.
-    Open(Written),
+    LiteralWithoutDtype(Written),
 }
 
 impl Holidays {
@@ -229,7 +229,7 @@ fn holidays() -> Choices<Holidays> {
             (Form::OneValue, "one value"),
             (Form::FirstRow, "the first row"),
             (Form::Literal, "a literal"),
-            (Form::TypedNull, "a null"),
+            (Form::NullWithDtype, "a null"),
         ] {
             axis = axis.with(
                 format!("{words} of {label}"),
@@ -237,8 +237,14 @@ fn holidays() -> Choices<Holidays> {
             );
         }
     }
-    axis.with("an open 1", Holidays::Open(Written::Integer(1)))
-        .with("an open 1.5", Holidays::Open(Written::Float(1.5)))
+    axis.with(
+        "an open 1",
+        Holidays::LiteralWithoutDtype(Written::Integer(1)),
+    )
+    .with(
+        "an open 1.5",
+        Holidays::LiteralWithoutDtype(Written::Float(1.5)),
+    )
 }
 
 /// How `n`, the number of days, is given.
@@ -247,15 +253,15 @@ enum Days {
     /// A column, one value of it, its first row or a literal of its class.
     Of(Column, Form),
     /// A null of the class of the column.
-    TypedNull(Column),
+    NullWithDtype(Column),
     /// An integer literal without an explicit dtype.
-    Open(i64),
+    IntegerWithoutDtype(i64),
 }
 
 fn days() -> Choices<Days> {
     let mut axis = Choices::new("n")
-        .with("an open 1", Days::Open(1))
-        .with("an open -1", Days::Open(-1));
+        .with("an open 1", Days::IntegerWithoutDtype(1))
+        .with("an open -1", Days::IntegerWithoutDtype(-1));
     for (label, held) in World::get().classes("n").iter() {
         for (form, words) in [
             (Form::Column, "a column"),
@@ -265,19 +271,22 @@ fn days() -> Choices<Days> {
         ] {
             axis = axis.with(format!("{words} of {label}"), Days::Of(held.clone(), form));
         }
-        axis = axis.with(format!("a null of {label}"), Days::TypedNull(held.clone()));
+        axis = axis.with(
+            format!("a null of {label}"),
+            Days::NullWithDtype(held.clone()),
+        );
     }
     axis
 }
 
 fn days_expression(days: &Days) -> Result<Value, String> {
     match days {
-        Days::Open(number) => Ok(integer_literal(*number)),
+        Days::IntegerWithoutDtype(number) => Ok(integer_literal(*number)),
         Days::Of(held, form) => {
             let (root, methods) = given(held, *form, select(), "as the number of days")?;
             Ok(expression_from(root, methods))
         }
-        Days::TypedNull(held) => {
+        Days::NullWithDtype(held) => {
             let class = held.class.ok_or("the tables have no class of the dtype")?;
             let null = literals::null_of(class)
                 .ok_or_else(|| format!("the editor types in no null of {}", held.label))?;
@@ -334,7 +343,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
                 labels.push(held.label.clone());
             }
         }
-        Some(Holidays::Open(number)) => {
+        Some(Holidays::LiteralWithoutDtype(number)) => {
             arguments.insert("holidays".to_owned(), number.expression(None));
         }
         Some(Holidays::Omitted) | None => {}
@@ -351,7 +360,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
                 Some(days) => days_expression(days)?,
                 None => integer_literal(1),
             };
-            if let Some(Days::Of(held, _) | Days::TypedNull(held)) = &point.n {
+            if let Some(Days::Of(held, _) | Days::NullWithDtype(held)) = &point.n {
                 labels.push(held.label.clone());
             }
             arguments.insert("n".to_owned(), n);
@@ -839,8 +848,8 @@ fn receiver_forms() -> Choices<(Column, Form)> {
         (Form::OneValue, "one value"),
         (Form::FirstRow, "the first row"),
         (Form::Literal, "a literal"),
-        (Form::TypedNull, "a null"),
-        (Form::OpenNumber, "an open number"),
+        (Form::NullWithDtype, "a null"),
+        (Form::IntegerWithoutDtype, "an open number"),
     ] {
         axis = axis.with(format!("{words} of Date"), (date.clone(), form));
     }

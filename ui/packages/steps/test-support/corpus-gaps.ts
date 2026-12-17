@@ -185,15 +185,15 @@ function rootKindOf(root: RootView, inputs: readonly InputView[]): RootKind | nu
       if (root.call.entry === 'polars.lit') {
         switch (root.call.arguments[0]?.value.kind) {
           case 'integer':
-            return 'typedInteger';
+            return 'literalInteger';
           case 'float':
-            return 'typedFloat';
+            return 'literalFloat';
           case 'string':
-            return 'typedString';
+            return 'literalString';
           case 'boolean':
-            return 'typedBoolean';
+            return 'literalBoolean';
           case 'list':
-            return 'typedList';
+            return 'literalList';
           default:
             return 'function';
         }
@@ -679,11 +679,11 @@ function rootWord(root: RootView, inputs: readonly InputView[]): string {
       if (fieldNameOf(root.call) !== null) return 'column';
       if (root.call.entry === 'polars.lit') {
         const kind = root.call.arguments[0]?.value.kind;
-        if (kind === 'integer') return 'typed integer';
-        if (kind === 'float') return 'typed float';
-        if (kind === 'string') return 'typed string';
-        if (kind === 'boolean') return 'typed boolean';
-        if (kind === 'list') return 'typed list';
+        if (kind === 'integer') return 'literal integer';
+        if (kind === 'float') return 'literal float';
+        if (kind === 'string') return 'literal string';
+        if (kind === 'boolean') return 'literal boolean';
+        if (kind === 'list') return 'literal list';
       }
       return `function ${root.call.entry}`;
     }

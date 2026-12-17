@@ -31,7 +31,7 @@ fn group(key: &str) -> Dtypes {
 /// The sample table with a column of `Time`, one of a `Datetime` in a time zone, a column of lists
 /// of two integers, one of arrays of two and one of structs of an integer `x` and a string `y`,
 /// which it lacks.
-fn typed_sample() -> LazyFrame {
+fn sample_with_more_dtypes() -> LazyFrame {
     sample().with_columns([
         concat_list([col("i"), col("i") * lit(10)])
             .expect("a list of two")
@@ -64,7 +64,7 @@ fn typed_sample() -> LazyFrame {
 
 /// The dtype of the column `name` of the table.
 fn dtype_of(name: &str) -> DataType {
-    typed_sample()
+    sample_with_more_dtypes()
         .collect_schema()
         .expect("the table has a schema")
         .get(name)
@@ -366,7 +366,7 @@ fn operands(entry: &Entry, column: &str) -> Vec<&'static str> {
 /// is not resolved: `sqrt` of a date says it is a `Date` and gives a `Float64`, which the tables of
 /// allowed combinations refuse as they do any such call.
 fn polars_resolves(expr: Expr) -> PolarsResult<DataType> {
-    let frame = typed_sample().select([expr.alias("out")]);
+    let frame = sample_with_more_dtypes().select([expr.alias("out")]);
     let dtype = frame
         .clone()
         .collect_schema()?

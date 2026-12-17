@@ -159,7 +159,7 @@ impl LocalPolarsQuestions for RecoveringEngine {
     unused_operations! {
         fn literal_dtype(_request: &RequestContext, _value: &LiteralValue)
             -> Result<Option<Dtype>, QueryError<LiteralError>>;
-        fn typed_literal(_request: &RequestContext, _value: &LiteralValue, _dtype: &DocumentDtype)
+        fn cast_literal(_request: &RequestContext, _value: &LiteralValue, _dtype: &DocumentDtype)
             -> Result<Scalar, QueryError<LiteralError>>;
         fn read_date(_request: &RequestContext, _text: &str) -> Result<String, QueryError<DateReadError>>;
         fn check_pattern(_request: &RequestContext, _text: &str) -> Result<(), QueryError<PatternError>>;

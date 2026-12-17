@@ -735,7 +735,7 @@ const UNKNOWN_NOT_HELD: &[(&str, &str)] = &[
         "no document the corpus plans unnests a struct that has no field; one was not tried, and may be built",
     ),
     (
-        "an-open-number-in-a-key",
+        "a-literal-without-dtype-in-a-key",
         "no document the corpus plans makes a struct of a number typed without a dtype as a join's key; one was not tried, and may be built",
     ),
     (

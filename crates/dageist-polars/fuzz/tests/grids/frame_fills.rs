@@ -392,7 +392,7 @@ fn columns() -> Choices<Column> {
 
 /// The integer `number` as an expression a step is given, a literal without an explicit dtype, for
 /// a parameter that takes an expression.
-fn number(number: i64) -> Value {
+fn integer_without_dtype(number: i64) -> Value {
     Written::Integer(number).expression(None)
 }
 
@@ -555,7 +555,7 @@ fn shift_fills_verdicts() -> Verdicts<Outcome> {
         )
         .axis(counts(), |point, count| {
             if let Some(count) = count {
-                point.set("n", number(*count));
+                point.set("n", integer_without_dtype(*count));
             }
         })
         .axis(classes(), |point, column| {
@@ -706,7 +706,7 @@ fn fill_together_verdicts() -> Verdicts<Outcome> {
         .axis(together(), |point, given| {
             point.entry = Some(FILL_NULL);
             if given.value {
-                point.set("value", number(0));
+                point.set("value", integer_without_dtype(0));
             }
             if let Some(word) = given.strategy {
                 point.set("strategy", choice(word));
@@ -781,8 +781,8 @@ fn keys() -> Vec<(&'static str, Keys)> {
         ("one value of the column", Form::OneValue),
         ("the first row of the column", Form::FirstRow),
         ("a literal of its class", Form::Literal),
-        ("a typed null of its class", Form::TypedNull),
-        ("a whole number with no dtype", Form::OpenNumber),
+        ("a typed null of its class", Form::NullWithDtype),
+        ("a whole number with no dtype", Form::IntegerWithoutDtype),
     ] {
         all.push((label, Keys::Of(vec![Key::Held(form)])));
     }
@@ -895,14 +895,23 @@ fn every_unique_is_what_polars_says() {
 fn plain() -> Choices<(&'static str, Value)> {
     let mut axis = Choices::new("step")
         .with("shift", (SHIFT, json!({})))
-        .with("shift -1", (SHIFT, json!({ "n": number(-1) })))
-        .with("shift filled", (SHIFT, json!({ "fill_value": number(0) })))
-        .with("fill_null 0", (FILL_NULL, json!({ "value": number(0) })))
+        .with(
+            "shift -1",
+            (SHIFT, json!({ "n": integer_without_dtype(-1) })),
+        )
+        .with(
+            "shift filled",
+            (SHIFT, json!({ "fill_value": integer_without_dtype(0) })),
+        )
+        .with(
+            "fill_null 0",
+            (FILL_NULL, json!({ "value": integer_without_dtype(0) })),
+        )
         .with(
             "fill_null 0 without supertype",
             (
                 FILL_NULL,
-                json!({ "value": number(0), "matches_supertype": boolean(false) }),
+                json!({ "value": integer_without_dtype(0), "matches_supertype": boolean(false) }),
             ),
         );
     for word in FILL_STRATEGY {
@@ -1144,7 +1153,11 @@ fn dtype_steps(crossed: bool) -> Choices<Step> {
         .with("shift", (SHIFT, json!({}), None))
         .with(
             "shift filled",
-            (SHIFT, json!({ "fill_value": number(0) }), None),
+            (
+                SHIFT,
+                json!({ "fill_value": integer_without_dtype(0) }),
+                None,
+            ),
         );
     for filler in Filler::ALL {
         for (word, supertype) in [
@@ -1450,7 +1463,7 @@ fn known_unbuildable_here() -> Vec<Known<Kind>> {
 
 /// What a label of the `value` axis ends with where the fill is a numeric literal without an
 /// explicit dtype.
-const OPEN_NUMBER: &str = " as none";
+const WITHOUT_DTYPE: &str = " as none";
 
 /// The columns the tables have no class of, and the nested ones whose inner dtype no rule reads, as
 /// the rule `shift-fill-meets-the-shifted-dtype` reads them. A struct is not among them: it takes
@@ -1478,7 +1491,7 @@ const NO_DTYPE_IN_COMMON: &str = "Polars' streaming engine, which is the one it 
 /// A struct shifted with a numeric literal without an explicit dtype, which the development branch
 /// resolves to the dtype of the number as well, and which the source of Polars 2.2.0 marks to raise
 /// a type error in 3.0, where no row holds a struct to keep or to fill, in each engine.
-const STRUCT_FILLED_WITH_A_NUMBER_WHERE_NO_ROW_HOLDS_ONE: &str = "a struct shifted with a numeric \
+const STRUCT_SHIFT_FILLED_WITHOUT_DTYPE_WHERE_NO_ROW_HOLDS_ONE: &str = "a struct shifted with a numeric \
      literal without an explicit dtype, where the table has no row or holds nulls alone: Polars \
      resolves the column to the dtype of the number and gives a column of it instead of the \
      struct, in each of its engines and in the development branch, and its source marks the form \
@@ -1489,7 +1502,7 @@ const STRUCT_FILLED_WITH_A_NUMBER_WHERE_NO_ROW_HOLDS_ONE: &str = "a struct shift
 
 /// A struct shifted with a numeric literal without an explicit dtype on the three rows of the
 /// tables, in Polars' streaming engine.
-const STRUCT_FILLED_WITH_A_NUMBER_ON_ROWS: &str = "a struct shifted with a numeric literal without \
+const STRUCT_SHIFT_FILLED_WITHOUT_DTYPE_ON_ROWS: &str = "a struct shifted with a numeric literal without \
      an explicit dtype, on three rows that hold a struct: Polars' streaming engine, which is the \
      one it picks, gives a column of the dtype of the number where the count fills every row, and \
      a struct whose fields are cast to the dtype of the number, a string among them becoming nulls \
@@ -1527,13 +1540,13 @@ fn dtypes_line(pattern: &Pattern, reason: &'static str, saying: &'static str) ->
 /// The lines that name `pattern` for the cells whose fill is a numeric literal without an explicit
 /// dtype, in every engine: the grids that cross the fill name it as the `value`, and the grid of
 /// the dtypes asks it as its step `shift filled`.
-fn open_number_lines(
+fn without_dtype_lines(
     pattern: &Pattern,
     reason: &'static str,
     saying: &'static str,
 ) -> Vec<Known<Kind>> {
     [
-        pattern.clone().contains_one_of("value", [OPEN_NUMBER]),
+        pattern.clone().contains_one_of("value", [WITHOUT_DTYPE]),
         pattern.clone().is("step", "shift filled"),
     ]
     .into_iter()
@@ -1647,9 +1660,9 @@ fn known_by_design() -> Vec<Known<Kind>> {
     known.push(streaming_line(
         &Pattern::new()
             .contains_one_of("column", ["Struct("])
-            .contains_one_of("value", [OPEN_NUMBER])
+            .contains_one_of("value", [WITHOUT_DTYPE])
             .is("table", "three rows, a null among them"),
-        STRUCT_FILLED_WITH_A_NUMBER_ON_ROWS,
+        STRUCT_SHIFT_FILLED_WITHOUT_DTYPE_ON_ROWS,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
     known
@@ -1694,11 +1707,11 @@ fn known_in_memory() -> Vec<Known<Kind>> {
         )
         .saying("rule shift-fill-meets-the-shifted-dtype"),
     ];
-    known.extend(open_number_lines(
+    known.extend(without_dtype_lines(
         &Pattern::new()
             .contains_one_of("column", ["Struct("])
             .one_of("table", ["no rows", "every column all null"]),
-        STRUCT_FILLED_WITH_A_NUMBER_WHERE_NO_ROW_HOLDS_ONE,
+        STRUCT_SHIFT_FILLED_WITHOUT_DTYPE_WHERE_NO_ROW_HOLDS_ONE,
         "rule shift-fill-meets-the-shifted-dtype",
     ));
     known

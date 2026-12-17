@@ -29,7 +29,7 @@ const INTEGERS: [Representative; 10] = [
 
 /// Whether a dtype of integers holds `number`: it casts to the dtype and keeps its value.
 /// `Int128` holds every integer that fits 128 signed bits, and `UInt128` every one from zero
-/// up to that, the ones above it being [`Typed::AboveSigned`], which a string or a float given the
+/// up to that, the ones above it being [`ComparedLiteral::AboveSigned`], which a string or a float given the
 /// dtype of `UInt128` can be.
 const fn holds_strictly(dtype: Representative, number: i128) -> bool {
     match dtype {
@@ -48,12 +48,12 @@ const fn holds_strictly(dtype: Representative, number: i128) -> bool {
 
 /// A literal of a comparison of missing values, as the step engine makes it.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) enum Typed {
+pub(super) enum ComparedLiteral {
     /// An integer literal without an explicit dtype, which takes the dtype of the expression beside
     /// it.
     IntegerWithoutDtype(i64),
     /// A float given no dtype: a 64 bit float.
-    UntypedFloat(f64),
+    FloatWithoutDtype(f64),
     /// A 32 or 64 bit float, which is 32 bit where `narrow`.
     Float { value: f64, narrow: bool },
     /// An integer of a dtype of its own.
@@ -65,9 +65,12 @@ pub(super) enum Typed {
 }
 
 /// The literal that `call` makes, if it is `lit`. Given a dtype it is what the step engine makes,
-/// which is `typed_literal`: the value cast strictly to the dtype, so a float given a dtype of
+/// which is `cast_literal`: the value cast strictly to the dtype, so a float given a dtype of
 /// integers is an integer, and a string given a number's dtype is that number.
-fn literal_of(call: &Call, questions: QuestionContext<'_>) -> Result<Option<Typed>, EngineError> {
+fn literal_of(
+    call: &Call,
+    questions: QuestionContext<'_>,
+) -> Result<Option<ComparedLiteral>, EngineError> {
     if call.entry_id() != "polars.lit" {
         return Ok(None);
     }
@@ -76,37 +79,37 @@ fn literal_of(call: &Call, questions: QuestionContext<'_>) -> Result<Option<Type
     };
     Ok(match call.argument("dtype") {
         None => Some(match value {
-            Value::Integer(number) => Typed::IntegerWithoutDtype(*number),
-            Value::Float(number) => Typed::UntypedFloat(*number),
-            _ => Typed::Other,
+            Value::Integer(number) => ComparedLiteral::IntegerWithoutDtype(*number),
+            Value::Float(number) => ComparedLiteral::FloatWithoutDtype(*number),
+            _ => ComparedLiteral::Other,
         }),
         Some(Value::Dtype(dtype)) => {
             let Some(scalar) = cast_literal(value, dtype, questions)? else {
-                return Ok(Some(Typed::Other));
+                return Ok(Some(ComparedLiteral::Other));
             };
             Some(match (scalar.dtype(), scalar.value()) {
-                (Dtype::Float64, ScalarValue::Float64(bits)) => Typed::Float {
+                (Dtype::Float64, ScalarValue::Float64(bits)) => ComparedLiteral::Float {
                     value: f64::from_bits(*bits),
                     narrow: false,
                 },
-                (Dtype::Float32, ScalarValue::Float32(bits)) => Typed::Float {
+                (Dtype::Float32, ScalarValue::Float32(bits)) => ComparedLiteral::Float {
                     value: f64::from(f32::from_bits(*bits)),
                     narrow: true,
                 },
                 (Dtype::UInt128, ScalarValue::Unsigned(value))
                     if i128::try_from(*value).is_err() =>
                 {
-                    Typed::AboveSigned
+                    ComparedLiteral::AboveSigned
                 }
                 (dtype, value) => match (Representative::of(dtype), integer_value(value)) {
                     (Some(dtype), Some(value)) if is_an_integer(dtype) => {
-                        Typed::Integer { dtype, value }
+                        ComparedLiteral::Integer { dtype, value }
                     }
-                    _ => Typed::Other,
+                    _ => ComparedLiteral::Other,
                 },
             })
         }
-        Some(_) => Some(Typed::Other),
+        Some(_) => Some(ComparedLiteral::Other),
     })
 }
 
@@ -137,7 +140,7 @@ pub(super) fn integer_value(value: &ScalarValue) -> Option<i128> {
 ///
 /// A comparison with `UInt128` of an integer typed as a float is decided where the number is
 /// negative, as it is not where the number is typed as an integer.
-pub(super) fn decides(column: Representative, literal: Typed) -> bool {
+pub(super) fn decides(column: Representative, literal: ComparedLiteral) -> bool {
     if !is_an_integer(column) {
         return false;
     }
@@ -152,11 +155,11 @@ pub(super) fn decides(column: Representative, literal: Typed) -> bool {
     };
     match literal {
         // `UInt128` holds every number a document can write, even a negative one.
-        Typed::IntegerWithoutDtype(number) => {
+        ComparedLiteral::IntegerWithoutDtype(number) => {
             column != Representative::UInt128 && !holds_strictly(column, i128::from(number))
         }
-        Typed::UntypedFloat(value) => rounded(value, 2f64.powi(53)),
-        Typed::Float { value, narrow } => {
+        ComparedLiteral::FloatWithoutDtype(value) => rounded(value, 2f64.powi(53)),
+        ComparedLiteral::Float { value, narrow } => {
             let meets_as_float32 = matches!(
                 column,
                 Representative::Int8
@@ -173,19 +176,19 @@ pub(super) fn decides(column: Representative, literal: Typed) -> bool {
                 },
             )
         }
-        Typed::Integer { dtype, value } => {
+        ComparedLiteral::Integer { dtype, value } => {
             dtype != column && column != Representative::UInt128 && !holds_strictly(column, value)
         }
         // Polars decides it for the unsigned columns of 8 to 64 bits; with the rest of the integer
         // dtypes it has a supertype that holds it or none.
-        Typed::AboveSigned => matches!(
+        ComparedLiteral::AboveSigned => matches!(
             column,
             Representative::UInt8
                 | Representative::UInt16
                 | Representative::UInt32
                 | Representative::UInt64
         ),
-        Typed::Other => false,
+        ComparedLiteral::Other => false,
     }
 }
 
@@ -223,7 +226,7 @@ pub(super) fn fold_of_a_missing_comparison(
     // What is compared, and the literals it is compared with: the value the expression has come to
     // with the operands of the method, and, where the expression begins with a literal, the operand
     // it is given with the first call.
-    let mut compared: Vec<(Option<Representative>, Shape, Vec<Typed>)> = Vec::new();
+    let mut compared: Vec<(Option<Representative>, Shape, Vec<ComparedLiteral>)> = Vec::new();
     if let Cur::Value { dtype, shape, .. } = receiver {
         let literals = operands(method)
             .into_iter()
@@ -244,7 +247,7 @@ pub(super) fn fold_of_a_missing_comparison(
     }
     // A literal that some dtype of integers is decided for.
     let is_decided_for_some_dtype =
-        |literal: Typed| INTEGERS.iter().any(|dtype| decides(*dtype, literal));
+        |literal: ComparedLiteral| INTEGERS.iter().any(|dtype| decides(*dtype, literal));
     let mut fold = Fold::Kept;
     for (dtype, shape, literals) in compared {
         for literal in literals {

@@ -491,7 +491,7 @@ impl LocalPolarsQuestions for AfterAnIdleEnd {
     delegate! {
         fn literal_dtype(request: &RequestContext, value: &LiteralValue)
             -> Result<Option<Dtype>, QueryError<LiteralError>>;
-        fn typed_literal(request: &RequestContext, value: &LiteralValue, dtype: &DocumentDtype)
+        fn cast_literal(request: &RequestContext, value: &LiteralValue, dtype: &DocumentDtype)
             -> Result<Scalar, QueryError<LiteralError>>;
         fn read_date(request: &RequestContext, text: &str) -> Result<String, QueryError<DateReadError>>;
         fn check_pattern(request: &RequestContext, text: &str) -> Result<(), QueryError<PatternError>>;

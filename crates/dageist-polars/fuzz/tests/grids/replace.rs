@@ -107,9 +107,9 @@ enum Given {
     /// A literal of the receiver's class.
     Literal,
     /// A null literal of the receiver's class.
-    TypedNull,
+    NullWithDtype,
     /// A null literal without an explicit dtype.
-    UntypedNull,
+    NullWithoutDtype,
     /// The receiver's column.
     Column,
     /// The first value of the receiver's column.
@@ -122,8 +122,8 @@ impl Given {
     const ALL: [(&'static str, Self); 7] = [
         ("omitted", Self::Omitted),
         ("a literal", Self::Literal),
-        ("a typed null", Self::TypedNull),
-        ("an untyped null", Self::UntypedNull),
+        ("a typed null", Self::NullWithDtype),
+        ("an untyped null", Self::NullWithoutDtype),
         ("a column", Self::Column),
         ("one value of a column", Self::OneValue),
         ("a count of a column", Self::Count),
@@ -285,16 +285,18 @@ fn argument(spec: &Spec, arg: &Arg) -> Result<Option<Value>, String> {
         class_of_literals(receiver)
             .ok_or_else(|| "the tables have no class of the dtype".to_owned())
     };
-    let typed = |literal: Option<Literal>, what: &str| {
+    let literal_with_dtype = |literal: Option<Literal>, what: &str| {
         literal
             .map(|literal| literal.expression())
             .ok_or_else(|| format!("the editor types in no {what} of {}", receiver.label))
     };
     Ok(Some(match arg {
         Arg::Given(Given::Omitted) => return Ok(None),
-        Arg::Given(Given::Literal) => typed(literals::one_of(class()?), "literal")?,
-        Arg::Given(Given::TypedNull) => typed(literals::null_of(class()?), "null")?,
-        Arg::Given(Given::UntypedNull) => expression_from(
+        Arg::Given(Given::Literal) => literal_with_dtype(literals::one_of(class()?), "literal")?,
+        Arg::Given(Given::NullWithDtype) => {
+            literal_with_dtype(literals::null_of(class()?), "null")?
+        }
+        Arg::Given(Given::NullWithoutDtype) => expression_from(
             call("polars.lit", json!({ "value": { "boolean": null } })),
             Vec::new(),
         ),
@@ -601,11 +603,11 @@ fn scenarios() -> Choices<Scenario> {
             ),
             (
                 "a literal for a typed null",
-                case(Given::Literal, Given::TypedNull, Given::Literal),
+                case(Given::Literal, Given::NullWithDtype, Given::Literal),
             ),
             (
                 "a literal for an untyped null",
-                case(Given::Literal, Given::UntypedNull, Given::Literal),
+                case(Given::Literal, Given::NullWithoutDtype, Given::Literal),
             ),
             (
                 "a literal for a literal, no default",

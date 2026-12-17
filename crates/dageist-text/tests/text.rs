@@ -622,7 +622,7 @@ fn a_list_of_plain_values_given_to_a_method_that_takes_another_list_is_the_list_
  {
     // Python takes `[1, 2]` given where it takes another list or the indices to gather as the list
     // literal that `pl.lit([1, 2])` is, one value, and not as two integer expressions.
-    for (bare, typed) in [
+    for (plain, explicit) in [
         (
             "lf.with_columns(pl.col(\"a\").list.set_union([1, 2]))\n",
             "lf.with_columns(pl.col(\"a\").list.set_union(pl.lit([1, 2])))\n",
@@ -660,12 +660,12 @@ fn a_list_of_plain_values_given_to_a_method_that_takes_another_list_is_the_list_
             "lf.with_columns(pl.col(\"a\").str.replace_many(pl.lit([\"x\", \"y\"]), pl.lit([\"1\", \"2\"])))\n",
         ),
     ] {
-        let from_bare = read(bare, TimeZonePolicy::Validate)
-            .unwrap_or_else(|problem| panic!("{bare}: {problem:?}"));
-        let from_typed = read(typed, TimeZonePolicy::Validate)
-            .unwrap_or_else(|problem| panic!("{typed}: {problem:?}"));
-        assert_eq!(from_bare, from_typed, "{bare}");
-        assert_eq!(write(&from_bare).expect("written"), typed);
+        let from_plain = read(plain, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{plain}: {problem:?}"));
+        let from_explicit = read(explicit, TimeZonePolicy::Validate)
+            .unwrap_or_else(|problem| panic!("{explicit}: {problem:?}"));
+        assert_eq!(from_plain, from_explicit, "{plain}");
+        assert_eq!(write(&from_plain).expect("written"), explicit);
     }
 }
 
@@ -694,10 +694,10 @@ fn a_list_of_strings_given_to_concat_is_refused_and_never_read_as_a_list_literal
     );
     // The columns it stands for, written as columns, are read, and are no list literal.
     let columns = "lf.with_columns(pl.col(\"a\").list.concat([pl.col(\"b\"), pl.col(\"c\")]))\n";
-    let typed = "lf.with_columns(pl.col(\"a\").list.concat(pl.lit([\"b\", \"c\"])))\n";
+    let explicit_list = "lf.with_columns(pl.col(\"a\").list.concat(pl.lit([\"b\", \"c\"])))\n";
     let columns = read(columns, TimeZonePolicy::Validate).expect("read");
-    let typed = read(typed, TimeZonePolicy::Validate).expect("read");
-    assert_ne!(columns, typed);
+    let explicit_list = read(explicit_list, TimeZonePolicy::Validate).expect("read");
+    assert_ne!(columns, explicit_list);
     // A first item that is an integer makes the whole list one list literal, a string among the
     // rest too.
     let numbers_first = read(

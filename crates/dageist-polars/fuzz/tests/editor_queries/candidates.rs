@@ -48,7 +48,7 @@ fn polars_dtype(expression: polars::prelude::Expr) -> DataType {
 }
 
 #[test]
-fn a_typed_literal_has_the_dtype_polars_gives_it() {
+fn a_literal_with_dtype_has_the_dtype_polars_gives_it() {
     // An integer literal is the narrowest integer dtype it fits, a float literal a float, and a
     // string literal a String.
     let cases = [
