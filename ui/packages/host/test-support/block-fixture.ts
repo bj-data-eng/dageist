@@ -1,5 +1,5 @@
 /**
- * @file Test support: reads `table-block-window.json` and `table-block-result.json`,
+ * @file Test support: reads `table-block-working-window.json` and `table-block-result.json`,
  * which the host's tests write from the block command: what was asked for and the
  * frame the host answered, as a hexadecimal string. It is not something the host
  * sends, so it is not part of the package's front door.

@@ -131,7 +131,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -147,7 +147,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -183,7 +183,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -199,7 +199,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -373,7 +373,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -389,7 +389,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -425,7 +425,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -435,12 +435,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "UInt32",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -450,12 +450,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "UInt32",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "UInt32",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -471,7 +471,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -482,7 +482,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "UInt32",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -493,7 +493,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "UInt32",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -696,7 +696,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int32",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -712,7 +712,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int32",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -758,7 +758,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -774,7 +774,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -810,7 +810,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -820,12 +820,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -835,12 +835,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -856,7 +856,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -867,7 +867,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -878,7 +878,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -1034,7 +1034,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -1050,7 +1050,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -1187,7 +1187,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -1197,12 +1197,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Date",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -1218,7 +1218,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -1229,7 +1229,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Date",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -1411,7 +1411,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -1427,7 +1427,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -1461,7 +1461,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -1471,12 +1471,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Duration(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -1486,12 +1486,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Duration(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -1507,7 +1507,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -1518,7 +1518,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Duration(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -1529,7 +1529,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -1872,7 +1872,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "refused",
                     "refusal": {
@@ -1898,7 +1898,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -1943,7 +1943,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "refused",
                     "refusal": {
@@ -1963,12 +1963,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Boolean",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -1984,7 +1984,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -1995,7 +1995,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Boolean",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -2039,7 +2039,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2055,7 +2055,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -2099,7 +2099,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int32",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2115,7 +2115,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int32",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -2163,7 +2163,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2179,7 +2179,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -2215,7 +2215,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": null,
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2229,7 +2229,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": null,
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2243,7 +2243,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2253,12 +2253,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2268,12 +2268,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2309,7 +2309,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -2320,7 +2320,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -2331,7 +2331,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -2496,7 +2496,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2512,7 +2512,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -2548,7 +2548,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2564,7 +2564,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -2874,7 +2874,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "refused",
                     "refusal": {
@@ -2900,7 +2900,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -2945,7 +2945,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "refused",
                     "refusal": {
@@ -2965,12 +2965,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Boolean",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -2986,7 +2986,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -2997,7 +2997,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Boolean",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -3041,7 +3041,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -3057,7 +3057,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -3101,7 +3101,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -3117,7 +3117,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -3153,7 +3153,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": null,
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -3167,7 +3167,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": null,
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -3181,7 +3181,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -3217,7 +3217,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -3710,7 +3710,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Date",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "refused",
                     "refusal": {
@@ -3736,7 +3736,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Date",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -3781,7 +3781,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "refused",
                     "refusal": {
@@ -3801,12 +3801,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Date",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "refused",
                     "refusal": {
@@ -3826,12 +3826,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Date",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Boolean",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -3847,7 +3847,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -3858,7 +3858,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Date",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -3869,7 +3869,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Boolean",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -3913,7 +3913,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -3929,7 +3929,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -3992,7 +3992,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "refused",
                     "refusal": {
@@ -4018,7 +4018,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -4071,7 +4071,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "refused",
                     "refusal": {
@@ -4091,12 +4091,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Boolean",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4112,7 +4112,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -4123,7 +4123,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Boolean",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -4175,7 +4175,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4191,7 +4191,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -4243,7 +4243,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4259,7 +4259,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -4303,7 +4303,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": null,
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4317,7 +4317,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": null,
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4331,7 +4331,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4367,7 +4367,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -4403,7 +4403,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": null,
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4417,7 +4417,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": null,
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4431,7 +4431,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4467,7 +4467,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -4628,7 +4628,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Date",
-                  "shape": "counted",
+                  "resultLength": "counted",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4638,12 +4638,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Date",
-                  "shape": "counted"
+                  "resultLength": "counted"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "UInt32",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4659,7 +4659,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Date",
-                  "shape": "counted"
+                  "resultLength": "counted"
                 }
               },
               {
@@ -4670,7 +4670,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "UInt32",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],
@@ -4814,7 +4814,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "refused",
                     "refusal": {
@@ -4834,12 +4834,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Int64",
-                  "shape": "one",
+                  "resultLength": "scalar",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -4855,7 +4855,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               {
@@ -4866,7 +4866,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Int64",
-                  "shape": "one"
+                  "resultLength": "scalar"
                 }
               }
             ],

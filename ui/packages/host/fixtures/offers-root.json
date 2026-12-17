@@ -25,7 +25,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "ChainedThen.when",
@@ -43,7 +43,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "ChainedWhen.then",
@@ -61,7 +61,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.abs",
@@ -79,7 +79,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.add",
@@ -97,7 +97,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.alias",
@@ -115,7 +115,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.all",
@@ -133,7 +133,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.and_",
@@ -151,7 +151,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.any",
@@ -169,7 +169,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.append",
@@ -187,7 +187,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.approx_n_unique",
@@ -205,7 +205,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.approx_quantile",
@@ -223,7 +223,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arccos",
@@ -241,7 +241,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arccosh",
@@ -259,7 +259,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arcsin",
@@ -277,7 +277,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arcsinh",
@@ -295,7 +295,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arctan",
@@ -313,7 +313,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arctanh",
@@ -331,7 +331,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arg_max",
@@ -349,7 +349,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arg_min",
@@ -367,7 +367,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arg_sort",
@@ -385,7 +385,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arg_true",
@@ -403,7 +403,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arg_unique",
@@ -421,7 +421,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.all",
@@ -439,7 +439,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.any",
@@ -457,7 +457,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.arg_max",
@@ -475,7 +475,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.arg_min",
@@ -493,7 +493,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.contains",
@@ -511,7 +511,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.count_matches",
@@ -529,7 +529,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.dot",
@@ -547,7 +547,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.explode",
@@ -565,7 +565,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.first",
@@ -583,7 +583,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.get",
@@ -601,7 +601,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.head",
@@ -619,7 +619,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.join",
@@ -637,7 +637,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.last",
@@ -655,7 +655,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.len",
@@ -673,7 +673,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.max",
@@ -691,7 +691,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.mean",
@@ -709,7 +709,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.median",
@@ -727,7 +727,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.min",
@@ -745,7 +745,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.n_unique",
@@ -763,7 +763,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.reverse",
@@ -781,7 +781,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.shift",
@@ -799,7 +799,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.slice",
@@ -817,7 +817,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.sort",
@@ -835,7 +835,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.std",
@@ -853,7 +853,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.sum",
@@ -871,7 +871,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.tail",
@@ -889,7 +889,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.to_list",
@@ -907,7 +907,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.to_struct",
@@ -925,7 +925,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.unique",
@@ -943,7 +943,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.var",
@@ -961,7 +961,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.backward_fill",
@@ -979,7 +979,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_and",
@@ -997,7 +997,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_count_ones",
@@ -1015,7 +1015,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_count_zeros",
@@ -1033,7 +1033,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_leading_ones",
@@ -1051,7 +1051,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_leading_zeros",
@@ -1069,7 +1069,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_or",
@@ -1087,7 +1087,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_trailing_ones",
@@ -1105,7 +1105,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_trailing_zeros",
@@ -1123,7 +1123,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_xor",
@@ -1141,7 +1141,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bottom_k",
@@ -1159,7 +1159,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bottom_k_by",
@@ -1177,7 +1177,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cast",
@@ -1195,7 +1195,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cbrt",
@@ -1213,7 +1213,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ceil",
@@ -1231,7 +1231,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.clip",
@@ -1249,7 +1249,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cos",
@@ -1267,7 +1267,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cosh",
@@ -1285,7 +1285,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cot",
@@ -1303,7 +1303,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.count",
@@ -1321,7 +1321,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cum_count",
@@ -1339,7 +1339,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cum_max",
@@ -1357,7 +1357,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cum_min",
@@ -1375,7 +1375,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cum_prod",
@@ -1393,7 +1393,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cum_sum",
@@ -1411,7 +1411,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.degrees",
@@ -1429,7 +1429,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.diff",
@@ -1447,7 +1447,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dot",
@@ -1465,7 +1465,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.drop_nans",
@@ -1483,7 +1483,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.drop_nulls",
@@ -1501,7 +1501,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.add_business_days",
@@ -1519,7 +1519,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.base_utc_offset",
@@ -1537,7 +1537,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.cast_time_unit",
@@ -1555,7 +1555,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.century",
@@ -1573,7 +1573,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.combine",
@@ -1591,7 +1591,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.convert_time_zone",
@@ -1609,7 +1609,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.date",
@@ -1627,7 +1627,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.day",
@@ -1645,7 +1645,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.days_in_month",
@@ -1663,7 +1663,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.dst_offset",
@@ -1681,7 +1681,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.epoch",
@@ -1699,7 +1699,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.hour",
@@ -1717,7 +1717,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.is_business_day",
@@ -1735,7 +1735,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.is_leap_year",
@@ -1753,7 +1753,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.iso_year",
@@ -1771,7 +1771,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.microsecond",
@@ -1789,7 +1789,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.millennium",
@@ -1807,7 +1807,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.millisecond",
@@ -1825,7 +1825,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.minute",
@@ -1843,7 +1843,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.month",
@@ -1861,7 +1861,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.month_end",
@@ -1879,7 +1879,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.month_start",
@@ -1897,7 +1897,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.nanosecond",
@@ -1915,7 +1915,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.offset_by",
@@ -1933,7 +1933,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.ordinal_day",
@@ -1951,7 +1951,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.quarter",
@@ -1969,7 +1969,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.replace",
@@ -1987,7 +1987,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.replace_time_zone",
@@ -2005,7 +2005,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.round",
@@ -2023,7 +2023,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.second",
@@ -2041,7 +2041,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.strftime",
@@ -2059,7 +2059,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.time",
@@ -2077,7 +2077,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.timestamp",
@@ -2095,7 +2095,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.to_string",
@@ -2113,7 +2113,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_days",
@@ -2131,7 +2131,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_hours",
@@ -2149,7 +2149,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_microseconds",
@@ -2167,7 +2167,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_milliseconds",
@@ -2185,7 +2185,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_minutes",
@@ -2203,7 +2203,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_nanoseconds",
@@ -2221,7 +2221,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_seconds",
@@ -2239,7 +2239,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.truncate",
@@ -2257,7 +2257,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.week",
@@ -2275,7 +2275,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.weekday",
@@ -2293,7 +2293,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.year",
@@ -2311,7 +2311,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.entropy",
@@ -2329,7 +2329,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.eq",
@@ -2347,7 +2347,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.eq_missing",
@@ -2365,7 +2365,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.erf",
@@ -2383,7 +2383,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.erfc",
@@ -2401,7 +2401,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_mean",
@@ -2419,7 +2419,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_mean_by",
@@ -2437,7 +2437,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_std",
@@ -2455,7 +2455,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_sum",
@@ -2473,7 +2473,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_sum_by",
@@ -2491,7 +2491,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_var",
@@ -2509,7 +2509,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.exp",
@@ -2527,7 +2527,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.explode",
@@ -2545,7 +2545,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.extend_constant",
@@ -2563,7 +2563,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.fill_nan",
@@ -2581,7 +2581,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.fill_null",
@@ -2599,7 +2599,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.filter",
@@ -2617,7 +2617,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.first",
@@ -2635,7 +2635,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.floor",
@@ -2653,7 +2653,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.floordiv",
@@ -2671,7 +2671,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.forward_fill",
@@ -2689,7 +2689,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.gather",
@@ -2707,7 +2707,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.gather_every",
@@ -2725,7 +2725,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ge",
@@ -2743,7 +2743,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.get",
@@ -2761,7 +2761,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.gt",
@@ -2779,7 +2779,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.has_nulls",
@@ -2797,7 +2797,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.hash",
@@ -2815,7 +2815,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.head",
@@ -2833,7 +2833,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.implode",
@@ -2851,7 +2851,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.index_of",
@@ -2869,7 +2869,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_between",
@@ -2887,7 +2887,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_close",
@@ -2905,7 +2905,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_duplicated",
@@ -2923,7 +2923,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_empty",
@@ -2941,7 +2941,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_finite",
@@ -2959,7 +2959,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_first_distinct",
@@ -2977,7 +2977,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_in",
@@ -2995,7 +2995,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_infinite",
@@ -3013,7 +3013,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_last_distinct",
@@ -3031,7 +3031,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_nan",
@@ -3049,7 +3049,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_not_nan",
@@ -3067,7 +3067,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_not_null",
@@ -3085,7 +3085,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_null",
@@ -3103,7 +3103,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_sorted",
@@ -3121,7 +3121,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_unique",
@@ -3139,7 +3139,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.kurtosis",
@@ -3157,7 +3157,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.last",
@@ -3175,7 +3175,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.le",
@@ -3193,7 +3193,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.len",
@@ -3211,7 +3211,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.limit",
@@ -3229,7 +3229,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.all",
@@ -3247,7 +3247,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.any",
@@ -3265,7 +3265,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.arg_max",
@@ -3283,7 +3283,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.arg_min",
@@ -3301,7 +3301,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.concat",
@@ -3319,7 +3319,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.contains",
@@ -3337,7 +3337,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.count_matches",
@@ -3355,7 +3355,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.diff",
@@ -3373,7 +3373,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.drop_nulls",
@@ -3391,7 +3391,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.explode",
@@ -3409,7 +3409,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.first",
@@ -3427,7 +3427,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.gather",
@@ -3445,7 +3445,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.gather_every",
@@ -3463,7 +3463,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.get",
@@ -3481,7 +3481,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.head",
@@ -3499,7 +3499,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.join",
@@ -3517,7 +3517,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.last",
@@ -3535,7 +3535,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.len",
@@ -3553,7 +3553,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.max",
@@ -3571,7 +3571,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.mean",
@@ -3589,7 +3589,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.median",
@@ -3607,7 +3607,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.min",
@@ -3625,7 +3625,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.n_unique",
@@ -3643,7 +3643,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.reverse",
@@ -3661,7 +3661,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.sample",
@@ -3679,7 +3679,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.set_difference",
@@ -3697,7 +3697,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.set_intersection",
@@ -3715,7 +3715,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.set_symmetric_difference",
@@ -3733,7 +3733,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.set_union",
@@ -3751,7 +3751,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.shift",
@@ -3769,7 +3769,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.slice",
@@ -3787,7 +3787,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.sort",
@@ -3805,7 +3805,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.std",
@@ -3823,7 +3823,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.sum",
@@ -3841,7 +3841,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.tail",
@@ -3859,7 +3859,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.to_array",
@@ -3877,7 +3877,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.to_struct",
@@ -3895,7 +3895,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.unique",
@@ -3913,7 +3913,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.var",
@@ -3931,7 +3931,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.log",
@@ -3949,7 +3949,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.log10",
@@ -3967,7 +3967,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.log1p",
@@ -3985,7 +3985,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.lower_bound",
@@ -4003,7 +4003,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.lt",
@@ -4021,7 +4021,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.max",
@@ -4039,7 +4039,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.max_by",
@@ -4057,7 +4057,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.mean",
@@ -4075,7 +4075,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.median",
@@ -4093,7 +4093,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.min",
@@ -4111,7 +4111,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.min_by",
@@ -4129,7 +4129,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.mod",
@@ -4147,7 +4147,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.mode",
@@ -4165,7 +4165,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.mul",
@@ -4183,7 +4183,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.n_unique",
@@ -4201,7 +4201,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.keep",
@@ -4219,7 +4219,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.prefix",
@@ -4237,7 +4237,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.prefix_fields",
@@ -4255,7 +4255,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.replace",
@@ -4273,7 +4273,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.strip_prefix",
@@ -4291,7 +4291,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.strip_suffix",
@@ -4309,7 +4309,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.suffix",
@@ -4327,7 +4327,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.suffix_fields",
@@ -4345,7 +4345,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.to_lowercase",
@@ -4363,7 +4363,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.to_uppercase",
@@ -4381,7 +4381,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.nan_max",
@@ -4399,7 +4399,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.nan_min",
@@ -4417,7 +4417,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ne",
@@ -4435,7 +4435,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ne_missing",
@@ -4453,7 +4453,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.neg",
@@ -4471,7 +4471,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.not_",
@@ -4489,7 +4489,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.null_count",
@@ -4507,7 +4507,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.or_",
@@ -4525,7 +4525,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.over",
@@ -4543,7 +4543,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.pct_change",
@@ -4561,7 +4561,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.peak_max",
@@ -4579,7 +4579,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.peak_min",
@@ -4597,7 +4597,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.pow",
@@ -4615,7 +4615,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.product",
@@ -4633,7 +4633,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.quantile",
@@ -4651,7 +4651,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.radians",
@@ -4669,7 +4669,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rank",
@@ -4687,7 +4687,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.reinterpret",
@@ -4705,7 +4705,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.replace",
@@ -4723,7 +4723,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.replace_strict",
@@ -4741,7 +4741,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.reverse",
@@ -4759,7 +4759,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rle",
@@ -4777,7 +4777,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rle_id",
@@ -4795,7 +4795,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_kurtosis",
@@ -4813,7 +4813,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_max",
@@ -4831,7 +4831,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_max_by",
@@ -4849,7 +4849,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_mean",
@@ -4867,7 +4867,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_mean_by",
@@ -4885,7 +4885,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_median",
@@ -4903,7 +4903,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_median_by",
@@ -4921,7 +4921,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_min",
@@ -4939,7 +4939,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_min_by",
@@ -4957,7 +4957,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_quantile",
@@ -4975,7 +4975,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_quantile_by",
@@ -4993,7 +4993,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_rank",
@@ -5011,7 +5011,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_rank_by",
@@ -5029,7 +5029,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_skew",
@@ -5047,7 +5047,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_std",
@@ -5065,7 +5065,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_std_by",
@@ -5083,7 +5083,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_sum",
@@ -5101,7 +5101,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_sum_by",
@@ -5119,7 +5119,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_var",
@@ -5137,7 +5137,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_var_by",
@@ -5155,7 +5155,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.round",
@@ -5173,7 +5173,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.round_sig_figs",
@@ -5191,7 +5191,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sample",
@@ -5209,7 +5209,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.search_sorted",
@@ -5227,7 +5227,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.set_sorted",
@@ -5245,7 +5245,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.shift",
@@ -5263,7 +5263,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.shuffle",
@@ -5281,7 +5281,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sign",
@@ -5299,7 +5299,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sin",
@@ -5317,7 +5317,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sinh",
@@ -5335,7 +5335,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.skew",
@@ -5353,7 +5353,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.slice",
@@ -5371,7 +5371,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sort",
@@ -5389,7 +5389,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sort_by",
@@ -5407,7 +5407,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sqrt",
@@ -5425,7 +5425,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.std",
@@ -5443,7 +5443,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.contains",
@@ -5461,7 +5461,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.contains_any",
@@ -5479,7 +5479,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.count_matches",
@@ -5497,7 +5497,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.encode",
@@ -5515,7 +5515,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.ends_with",
@@ -5533,7 +5533,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.escape_regex",
@@ -5551,7 +5551,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.extract",
@@ -5569,7 +5569,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.extract_all",
@@ -5587,7 +5587,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.extract_groups",
@@ -5605,7 +5605,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.extract_many",
@@ -5623,7 +5623,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.find",
@@ -5641,7 +5641,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.find_many",
@@ -5659,7 +5659,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.from_code_point",
@@ -5677,7 +5677,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.head",
@@ -5695,7 +5695,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.join",
@@ -5713,7 +5713,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.json_path_match",
@@ -5731,7 +5731,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.len_bytes",
@@ -5749,7 +5749,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.len_chars",
@@ -5767,7 +5767,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.normalize",
@@ -5785,7 +5785,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.pad_end",
@@ -5803,7 +5803,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.pad_start",
@@ -5821,7 +5821,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.replace",
@@ -5839,7 +5839,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.replace_all",
@@ -5857,7 +5857,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.replace_many",
@@ -5875,7 +5875,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.reverse",
@@ -5893,7 +5893,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.slice",
@@ -5911,7 +5911,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.split",
@@ -5929,7 +5929,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.split_exact",
@@ -5947,7 +5947,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.splitn",
@@ -5965,7 +5965,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.starts_with",
@@ -5983,7 +5983,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strip_chars",
@@ -6001,7 +6001,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strip_chars_end",
@@ -6019,7 +6019,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strip_chars_start",
@@ -6037,7 +6037,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strip_prefix",
@@ -6055,7 +6055,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strip_suffix",
@@ -6073,7 +6073,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strptime",
@@ -6091,7 +6091,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.tail",
@@ -6109,7 +6109,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_date",
@@ -6127,7 +6127,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_datetime",
@@ -6145,7 +6145,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_decimal",
@@ -6163,7 +6163,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_integer",
@@ -6181,7 +6181,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_lowercase",
@@ -6199,7 +6199,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_time",
@@ -6217,7 +6217,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_titlecase",
@@ -6235,7 +6235,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_uppercase",
@@ -6253,7 +6253,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.zfill",
@@ -6271,7 +6271,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.struct.drop",
@@ -6289,7 +6289,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.struct.field",
@@ -6307,7 +6307,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.struct.json_encode",
@@ -6325,7 +6325,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.struct.rename_fields",
@@ -6343,7 +6343,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.struct.unnest",
@@ -6361,7 +6361,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sub",
@@ -6379,7 +6379,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sum",
@@ -6397,7 +6397,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.tail",
@@ -6415,7 +6415,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.tan",
@@ -6433,7 +6433,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.tanh",
@@ -6451,7 +6451,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.to_physical",
@@ -6469,7 +6469,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.top_k",
@@ -6487,7 +6487,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.top_k_by",
@@ -6505,7 +6505,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.truediv",
@@ -6523,7 +6523,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.truncate",
@@ -6541,7 +6541,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.truncdiv",
@@ -6559,7 +6559,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.unique",
@@ -6577,7 +6577,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.unique_counts",
@@ -6595,7 +6595,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.upper_bound",
@@ -6613,7 +6613,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.value_counts",
@@ -6631,7 +6631,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.var",
@@ -6649,7 +6649,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.x_log_y",
@@ -6667,7 +6667,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.xor",
@@ -6685,7 +6685,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Then.otherwise",
@@ -6703,7 +6703,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Then.when",
@@ -6721,7 +6721,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "When.then",
@@ -6739,273 +6739,273 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.all_horizontal",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.any_horizontal",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.arctan2",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.arg_sort_by",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.arg_where",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.business_day_count",
       "verdict": {
         "kind": "allowed",
         "result": "Int32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.coalesce",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.col",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.concat_arr",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.concat_list",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.concat_str",
       "verdict": {
         "kind": "allowed",
         "result": "String",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.corr",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.cov",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.cum_sum_horizontal",
       "verdict": {
         "kind": "allowed",
         "result": "Struct()",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.date",
       "verdict": {
         "kind": "allowed",
         "result": "Date",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.date_range",
       "verdict": {
         "kind": "allowed",
         "result": "Date",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.datetime",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.datetime_range",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.duration",
       "verdict": {
         "kind": "allowed",
         "result": "Duration(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": "weeks",
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.element",
@@ -7024,56 +7024,56 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.first",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.format",
       "verdict": {
         "kind": "allowed",
         "result": "String",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.from_epoch",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.int_range",
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -7087,273 +7087,273 @@
         }
       },
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.last",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.len",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.linear_space",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.lit",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.max_horizontal",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.mean_horizontal",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.min_horizontal",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.nth",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.ones",
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.repeat",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.rolling_corr",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.rolling_cov",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.row_index",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.struct",
       "verdict": {
         "kind": "allowed",
         "result": "Struct()",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.sum_horizontal",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.time",
       "verdict": {
         "kind": "allowed",
         "result": "Time",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": "hour",
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.time_range",
       "verdict": {
         "kind": "allowed",
         "result": "Time",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": "start",
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.when",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.zeros",
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     }
   ]
 }

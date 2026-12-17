@@ -11,8 +11,8 @@ import documentFixture from '../fixtures/node-document.json';
 import editedFixture from '../fixtures/edit-edited.json';
 import stepEntriesFixture from '../fixtures/step-entries.json';
 import rowsFixture from '../fixtures/step-rows.json';
-import blockFixture from '../fixtures/table-block-window.json';
-import windowFixture from '../fixtures/table-window.json';
+import blockFixture from '../fixtures/table-block-working-window.json';
+import workingWindowFixture from '../fixtures/table-working-window.json';
 import wrapsFixture from '../fixtures/wraps-value.json';
 import { readBlockFixture } from '../test-support/block-fixture';
 import { withProperty } from '../test-support/tamper';
@@ -233,10 +233,10 @@ describe('the host that calls the bridge', () => {
   it('names the arguments of the rows and the sample commands as the host does', async () => {
     bridgeAnswers(() => jsonResponse(rowsFixture));
     await bridgeHost().rowsAfterStep('00000000-0000-7000-8000-000000000006', 1, 'days_open', 7);
-    bridgeAnswers(() => jsonResponse(windowFixture));
+    bridgeAnswers(() => jsonResponse(workingWindowFixture));
     const table = await bridgeHost().openSampleWindow(10);
 
-    expect(table).toEqual(windowFixture);
+    expect(table).toEqual(workingWindowFixture);
     expect(sent[0]).toMatchObject({ path: '/bridge/open_sample_window', body: { keys: 10 } });
   });
 

@@ -110,7 +110,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -126,7 +126,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -170,7 +170,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "`sum` operation not supported for dtype `str`",
             "statement": null,
@@ -216,7 +216,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -226,14 +226,14 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "refused",
                   "refusal": {
                     "source": {
                       "by": "polars",
-                      "stage": "schema"
+                      "stage": "schemaResolution"
                     },
                     "reason": "`sum` operation not supported for dtype `str`",
                     "statement": null,
@@ -252,7 +252,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               null
@@ -283,7 +283,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "`sum` operation not supported for dtype `str`",
             "statement": null,

@@ -7,7 +7,7 @@
     "after": {
       "kind": "value",
       "dtype": "Datetime(us)",
-      "shape": "many"
+      "resultLength": "frameLength"
     }
   },
   "entries": [
@@ -27,7 +27,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "ChainedThen.when",
@@ -45,7 +45,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "ChainedWhen.then",
@@ -63,7 +63,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.abs",
@@ -72,7 +72,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`abs` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -82,35 +82,35 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.add",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.alias",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["name"]
+      "unsetParameters": ["name"]
     },
     {
       "entry": "Expr.all",
@@ -119,7 +119,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected boolean input for 'all_ignore_nulls()' (got datetime[μs])",
           "statement": null,
@@ -129,7 +129,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.and_",
@@ -138,7 +138,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "& not allowed on datetime[μs] and i8",
           "statement": null,
@@ -148,7 +148,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.any",
@@ -157,7 +157,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected boolean input for 'any_ignore_nulls()' (got datetime[μs])",
           "statement": null,
@@ -167,49 +167,49 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.append",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.approx_n_unique",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.approx_quantile",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arccos",
@@ -218,7 +218,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -228,7 +228,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arccosh",
@@ -237,7 +237,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -247,7 +247,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arcsin",
@@ -256,7 +256,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -266,7 +266,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arcsinh",
@@ -275,7 +275,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -285,7 +285,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arctan",
@@ -294,7 +294,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -304,7 +304,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arctanh",
@@ -313,7 +313,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -323,49 +323,49 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arg_max",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arg_min",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arg_sort",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arg_true",
@@ -374,7 +374,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "filter predicate must be of type `Boolean`, got `datetime[μs]`",
           "statement": null,
@@ -384,21 +384,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arg_unique",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.all",
@@ -407,7 +407,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -417,7 +417,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.any",
@@ -426,7 +426,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -436,7 +436,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.arg_max",
@@ -445,7 +445,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -455,7 +455,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.arg_min",
@@ -464,7 +464,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -474,7 +474,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.contains",
@@ -483,7 +483,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -493,7 +493,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.count_matches",
@@ -502,7 +502,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -512,7 +512,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.dot",
@@ -521,7 +521,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -531,7 +531,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.explode",
@@ -540,7 +540,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -550,7 +550,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.first",
@@ -559,7 +559,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -569,7 +569,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.get",
@@ -578,7 +578,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -588,7 +588,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.head",
@@ -597,7 +597,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -607,7 +607,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.join",
@@ -616,7 +616,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -626,7 +626,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.last",
@@ -635,7 +635,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -645,7 +645,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.len",
@@ -654,7 +654,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -664,7 +664,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.max",
@@ -673,7 +673,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -683,7 +683,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.mean",
@@ -692,7 +692,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -702,7 +702,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.median",
@@ -711,7 +711,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -721,7 +721,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.min",
@@ -730,7 +730,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -740,7 +740,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.n_unique",
@@ -749,7 +749,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -759,7 +759,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.reverse",
@@ -768,7 +768,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -778,7 +778,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.shift",
@@ -787,7 +787,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -797,7 +797,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.slice",
@@ -806,7 +806,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -816,7 +816,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.sort",
@@ -825,7 +825,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -835,7 +835,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.std",
@@ -844,7 +844,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -854,7 +854,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.sum",
@@ -863,7 +863,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -873,7 +873,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.tail",
@@ -882,7 +882,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -892,7 +892,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.to_list",
@@ -901,7 +901,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -911,7 +911,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.to_struct",
@@ -920,7 +920,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -930,7 +930,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.unique",
@@ -939,7 +939,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -949,7 +949,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.arr.var",
@@ -958,7 +958,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected Array datatype for array operation, got: Datetime('μs')",
           "statement": null,
@@ -968,21 +968,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.backward_fill",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_and",
@@ -991,7 +991,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "dtype datetime[μs] not supported in 'and' operation",
           "statement": null,
@@ -1001,7 +1001,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_count_ones",
@@ -1010,7 +1010,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "dtype datetime[μs] not supported in 'count_ones' operation",
           "statement": null,
@@ -1020,7 +1020,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_count_zeros",
@@ -1029,7 +1029,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "dtype datetime[μs] not supported in 'count_zeros' operation",
           "statement": null,
@@ -1039,7 +1039,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_leading_ones",
@@ -1048,7 +1048,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "dtype datetime[μs] not supported in 'leading_ones' operation",
           "statement": null,
@@ -1058,7 +1058,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_leading_zeros",
@@ -1067,7 +1067,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "dtype datetime[μs] not supported in 'leading_zeros' operation",
           "statement": null,
@@ -1077,7 +1077,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_or",
@@ -1086,7 +1086,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "dtype datetime[μs] not supported in 'or' operation",
           "statement": null,
@@ -1096,7 +1096,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_trailing_ones",
@@ -1105,7 +1105,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "dtype datetime[μs] not supported in 'trailing_ones' operation",
           "statement": null,
@@ -1115,7 +1115,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_trailing_zeros",
@@ -1124,7 +1124,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "dtype datetime[μs] not supported in 'trailing_zeros' operation",
           "statement": null,
@@ -1134,7 +1134,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bitwise_xor",
@@ -1143,7 +1143,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "dtype datetime[μs] not supported in 'xor' operation",
           "statement": null,
@@ -1153,14 +1153,14 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bottom_k",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -1174,35 +1174,35 @@
         }
       },
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.bottom_k_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cast",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["dtype"]
+      "unsetParameters": ["dtype"]
     },
     {
       "entry": "Expr.cbrt",
@@ -1211,7 +1211,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "the schema says Datetime(us) and the rows give Float64",
           "statement": "the schema says Datetime(us) and the rows give Float64",
@@ -1221,7 +1221,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ceil",
@@ -1230,7 +1230,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`ceil` operation not supported for dtype `datetime[μs]` (expected: numeric)",
           "statement": null,
@@ -1240,21 +1240,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.clip",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cos",
@@ -1263,7 +1263,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -1273,7 +1273,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cosh",
@@ -1282,7 +1282,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -1292,7 +1292,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cot",
@@ -1301,7 +1301,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -1311,63 +1311,63 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.count",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cum_count",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cum_max",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cum_min",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cum_prod",
@@ -1376,7 +1376,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`cum_prod` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -1386,7 +1386,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.cum_sum",
@@ -1395,7 +1395,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`cum_sum` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -1405,7 +1405,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.degrees",
@@ -1414,7 +1414,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -1424,14 +1424,14 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.diff",
       "verdict": {
         "kind": "allowed",
         "result": "Duration(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -1445,7 +1445,7 @@
         }
       },
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dot",
@@ -1454,7 +1454,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "* not allowed on datetime[μs] and i8",
           "statement": null,
@@ -1464,49 +1464,49 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.drop_nans",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.drop_nulls",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.add_business_days",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.base_utc_offset",
@@ -1515,7 +1515,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`base_utc_offset` operation not supported for dtype `datetime[μs]` (expected: time-zone-aware datetime)",
           "statement": null,
@@ -1525,105 +1525,105 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.cast_time_unit",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(ns)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["time_unit"]
+      "unsetParameters": ["time_unit"]
     },
     {
       "entry": "Expr.dt.century",
       "verdict": {
         "kind": "allowed",
         "result": "Int32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.combine",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.convert_time_zone",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us, UTC)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["time_zone"]
+      "unsetParameters": ["time_zone"]
     },
     {
       "entry": "Expr.dt.date",
       "verdict": {
         "kind": "allowed",
         "result": "Date",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.day",
       "verdict": {
         "kind": "allowed",
         "result": "Int8",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.days_in_month",
       "verdict": {
         "kind": "allowed",
         "result": "Int8",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.dst_offset",
@@ -1632,7 +1632,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`dst_offset` operation not supported for dtype `datetime[μs]` (expected: time-zone-aware datetime)",
           "statement": null,
@@ -1642,343 +1642,343 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.epoch",
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.hour",
       "verdict": {
         "kind": "allowed",
         "result": "Int8",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.is_business_day",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.is_leap_year",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.iso_year",
       "verdict": {
         "kind": "allowed",
         "result": "Int32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.microsecond",
       "verdict": {
         "kind": "allowed",
         "result": "Int32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.millennium",
       "verdict": {
         "kind": "allowed",
         "result": "Int32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.millisecond",
       "verdict": {
         "kind": "allowed",
         "result": "Int32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.minute",
       "verdict": {
         "kind": "allowed",
         "result": "Int8",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.month",
       "verdict": {
         "kind": "allowed",
         "result": "Int8",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.month_end",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.month_start",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.nanosecond",
       "verdict": {
         "kind": "allowed",
         "result": "Int32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.offset_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.ordinal_day",
       "verdict": {
         "kind": "allowed",
         "result": "Int16",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.quarter",
       "verdict": {
         "kind": "allowed",
         "result": "Int8",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.replace",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": "year",
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.replace_time_zone",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["time_zone"]
+      "unsetParameters": ["time_zone"]
     },
     {
       "entry": "Expr.dt.round",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.second",
       "verdict": {
         "kind": "allowed",
         "result": "Int8",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.strftime",
       "verdict": {
         "kind": "allowed",
         "result": "String",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["format"]
+      "unsetParameters": ["format"]
     },
     {
       "entry": "Expr.dt.time",
       "verdict": {
         "kind": "allowed",
         "result": "Time",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.timestamp",
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.to_string",
       "verdict": {
         "kind": "allowed",
         "result": "String",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_days",
@@ -1987,7 +1987,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
@@ -1997,7 +1997,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_hours",
@@ -2006,7 +2006,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
@@ -2016,7 +2016,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_microseconds",
@@ -2025,7 +2025,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
@@ -2035,7 +2035,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_milliseconds",
@@ -2044,7 +2044,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
@@ -2054,7 +2054,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_minutes",
@@ -2063,7 +2063,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
@@ -2073,7 +2073,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_nanoseconds",
@@ -2082,7 +2082,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
@@ -2092,7 +2092,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.total_seconds",
@@ -2101,7 +2101,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `Duration`, got `datetime[μs]`",
           "statement": null,
@@ -2111,63 +2111,63 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.truncate",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.week",
       "verdict": {
         "kind": "allowed",
         "result": "Int8",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.weekday",
       "verdict": {
         "kind": "allowed",
         "result": "Int8",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.dt.year",
       "verdict": {
         "kind": "allowed",
         "result": "Int32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.entropy",
@@ -2176,7 +2176,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`entropy` operation not supported for dtype `datetime[μs]` as argument 0",
           "statement": null,
@@ -2186,35 +2186,35 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.eq",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.eq_missing",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.erf",
@@ -2223,7 +2223,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`erf` operation not supported for dtype `datetime[μs]` as argument 0",
           "statement": null,
@@ -2233,7 +2233,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.erfc",
@@ -2242,7 +2242,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`erfc` operation not supported for dtype `datetime[μs]` as argument 0",
           "statement": null,
@@ -2252,7 +2252,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_mean",
@@ -2261,7 +2261,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "the schema says Datetime(us) and the rows give Float64",
           "statement": "the schema says Datetime(us) and the rows give Float64",
@@ -2271,7 +2271,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_mean_by",
@@ -2280,7 +2280,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "expected series to be Float64, Float32, Float16, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, or UInt32 (got series of type datetime[μs] and `by` of type i8)",
           "statement": null,
@@ -2290,7 +2290,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_std",
@@ -2299,7 +2299,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "the schema says Datetime(us) and the rows give Float64",
           "statement": "the schema says Datetime(us) and the rows give Float64",
@@ -2309,7 +2309,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_sum",
@@ -2318,7 +2318,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "the schema says Datetime(us) and the rows give Float64",
           "statement": "the schema says Datetime(us) and the rows give Float64",
@@ -2328,7 +2328,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_sum_by",
@@ -2337,7 +2337,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "expected series to be Float64, Float32, Float16, Int64, Int32, UInt64, UInt32, and `by` to be Date, Datetime, Int64, Int32, UInt64, or UInt32 (got series of type datetime[μs] and `by` of type i8)",
           "statement": null,
@@ -2347,7 +2347,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ewm_var",
@@ -2356,7 +2356,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "the schema says Datetime(us) and the rows give Float64",
           "statement": "the schema says Datetime(us) and the rows give Float64",
@@ -2366,7 +2366,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.exp",
@@ -2375,7 +2375,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`exp` operation not supported for dtype `datetime[μs]` as argument 0",
           "statement": null,
@@ -2385,35 +2385,35 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.explode",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.extend_constant",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["n"]
+      "unsetParameters": ["n"]
     },
     {
       "entry": "Expr.fill_nan",
@@ -2422,7 +2422,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "failed to determine supertype of datetime[μs] and i8",
           "statement": null,
@@ -2432,49 +2432,49 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.fill_null",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.filter",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.first",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.floor",
@@ -2483,7 +2483,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`floor` operation not supported for dtype `datetime[μs]` (expected: numeric)",
           "statement": null,
@@ -2493,7 +2493,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.floordiv",
@@ -2502,7 +2502,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "// not allowed on datetime[μs] and i8",
           "statement": null,
@@ -2512,126 +2512,126 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.forward_fill",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.gather",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.gather_every",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["n"]
+      "unsetParameters": ["n"]
     },
     {
       "entry": "Expr.ge",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.get",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.gt",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.has_nulls",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.hash",
       "verdict": {
         "kind": "allowed",
         "result": "UInt64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.head",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -2645,91 +2645,91 @@
         }
       },
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.implode",
       "verdict": {
         "kind": "allowed",
         "result": "List(Datetime(us))",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.index_of",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_between",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["upper_bound"]
+      "unsetParameters": ["upper_bound"]
     },
     {
       "entry": "Expr.is_close",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_duplicated",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_empty",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_finite",
@@ -2738,7 +2738,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`is_finite` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -2748,35 +2748,35 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_first_distinct",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_in",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_infinite",
@@ -2785,7 +2785,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`is_infinite` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -2795,21 +2795,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_last_distinct",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_nan",
@@ -2818,7 +2818,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`is_nan` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -2828,7 +2828,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_not_nan",
@@ -2837,7 +2837,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`is_not_nan` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -2847,126 +2847,126 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_not_null",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_null",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_sorted",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.is_unique",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.kurtosis",
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.last",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.le",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.len",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.limit",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -2980,7 +2980,7 @@
         }
       },
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.all",
@@ -2989,7 +2989,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "list.agg operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -2999,7 +2999,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.any",
@@ -3008,7 +3008,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "list.agg operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -3018,7 +3018,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.arg_max",
@@ -3027,7 +3027,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3037,7 +3037,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.arg_min",
@@ -3046,7 +3046,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3056,21 +3056,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.concat",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.contains",
@@ -3079,7 +3079,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3089,7 +3089,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.count_matches",
@@ -3098,7 +3098,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3108,7 +3108,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.diff",
@@ -3117,7 +3117,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "list.diff operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -3127,7 +3127,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.drop_nulls",
@@ -3136,7 +3136,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3146,21 +3146,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.explode",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.first",
@@ -3169,7 +3169,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3179,7 +3179,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.gather",
@@ -3188,7 +3188,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3198,7 +3198,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.gather_every",
@@ -3207,7 +3207,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3217,7 +3217,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.get",
@@ -3226,7 +3226,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3236,7 +3236,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.head",
@@ -3245,7 +3245,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3255,7 +3255,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.join",
@@ -3264,7 +3264,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "attempted list to_struct on non-list dtype: datetime[μs]",
           "statement": null,
@@ -3274,7 +3274,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.last",
@@ -3283,7 +3283,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3293,7 +3293,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.len",
@@ -3302,7 +3302,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3312,7 +3312,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.max",
@@ -3321,7 +3321,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3331,7 +3331,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.mean",
@@ -3340,7 +3340,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List or Array type, got dtype: datetime[μs]",
           "statement": null,
@@ -3350,7 +3350,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.median",
@@ -3359,7 +3359,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List or Array type, got dtype: datetime[μs]",
           "statement": null,
@@ -3369,7 +3369,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.min",
@@ -3378,7 +3378,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3388,7 +3388,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.n_unique",
@@ -3397,7 +3397,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "list.agg operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -3407,7 +3407,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.reverse",
@@ -3416,7 +3416,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "list.eval operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -3426,7 +3426,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.sample",
@@ -3435,7 +3435,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3445,7 +3445,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.set_difference",
@@ -3454,7 +3454,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3464,7 +3464,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.set_intersection",
@@ -3473,7 +3473,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3483,7 +3483,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.set_symmetric_difference",
@@ -3492,7 +3492,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3502,7 +3502,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.set_union",
@@ -3511,7 +3511,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3521,7 +3521,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.shift",
@@ -3530,7 +3530,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3540,7 +3540,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.slice",
@@ -3549,7 +3549,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3559,7 +3559,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.sort",
@@ -3568,7 +3568,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3578,7 +3578,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.std",
@@ -3587,7 +3587,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3597,7 +3597,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.sum",
@@ -3606,7 +3606,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List or Array type, got dtype: datetime[μs]",
           "statement": null,
@@ -3616,7 +3616,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.tail",
@@ -3625,7 +3625,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3635,7 +3635,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.to_array",
@@ -3644,7 +3644,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3654,7 +3654,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.to_struct",
@@ -3663,7 +3663,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "attempted list to_struct on non-list dtype: datetime[μs]",
           "statement": null,
@@ -3673,7 +3673,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.unique",
@@ -3682,7 +3682,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "list.eval operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -3692,7 +3692,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.list.var",
@@ -3701,7 +3701,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected List data type for list operation, got: Datetime('μs')",
           "statement": null,
@@ -3711,7 +3711,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.log",
@@ -3720,7 +3720,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`log` operation not supported for dtype `datetime[μs]` as argument 0",
           "statement": null,
@@ -3730,7 +3730,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.log10",
@@ -3739,7 +3739,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`log` operation not supported for dtype `datetime[μs]` as argument 0",
           "statement": null,
@@ -3749,7 +3749,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.log1p",
@@ -3758,7 +3758,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`log1p` operation not supported for dtype `datetime[μs]` as argument 0",
           "statement": null,
@@ -3768,119 +3768,119 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.lower_bound",
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.lt",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.max",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.max_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.mean",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.median",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.min",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.min_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.mod",
@@ -3889,7 +3889,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "% not allowed on datetime[μs] and i8",
           "statement": null,
@@ -3899,21 +3899,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.mode",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.mul",
@@ -3922,7 +3922,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "* not allowed on datetime[μs] and i8",
           "statement": null,
@@ -3932,49 +3932,49 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.n_unique",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.keep",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.prefix",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["prefix"]
+      "unsetParameters": ["prefix"]
     },
     {
       "entry": "Expr.name.prefix_fields",
@@ -3983,7 +3983,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "prefix_fields operation not supported for dtype `datetime[μs]` (expected: Struct)",
           "statement": null,
@@ -3993,63 +3993,63 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.replace",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["pattern", "value"]
+      "unsetParameters": ["pattern", "value"]
     },
     {
       "entry": "Expr.name.strip_prefix",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["prefix"]
+      "unsetParameters": ["prefix"]
     },
     {
       "entry": "Expr.name.strip_suffix",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["suffix"]
+      "unsetParameters": ["suffix"]
     },
     {
       "entry": "Expr.name.suffix",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["suffix"]
+      "unsetParameters": ["suffix"]
     },
     {
       "entry": "Expr.name.suffix_fields",
@@ -4058,7 +4058,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "suffix_fields operation not supported for dtype `datetime[μs]` (expected: Struct)",
           "statement": null,
@@ -4068,91 +4068,91 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.to_lowercase",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.name.to_uppercase",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.nan_max",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.nan_min",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ne",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.ne_missing",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.neg",
@@ -4161,7 +4161,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`neg` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -4171,7 +4171,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.not_",
@@ -4180,7 +4180,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "dtype Datetime('μs') not supported in 'not' operation",
           "statement": null,
@@ -4190,21 +4190,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.null_count",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.or_",
@@ -4213,7 +4213,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "| not allowed on datetime[μs] and i8",
           "statement": null,
@@ -4223,28 +4223,28 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.over",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": "partition_by",
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.pct_change",
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -4258,35 +4258,35 @@
         }
       },
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.peak_max",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.peak_min",
       "verdict": {
         "kind": "allowed",
         "result": "Boolean",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.pow",
@@ -4295,7 +4295,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`pow` operation not supported for dtype `datetime[μs]` as base",
           "statement": null,
@@ -4305,7 +4305,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.product",
@@ -4314,7 +4314,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`product` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -4324,21 +4324,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.quantile",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.radians",
@@ -4347,7 +4347,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -4357,21 +4357,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rank",
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.reinterpret",
@@ -4380,7 +4380,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "cannot reinterpret non-numeric input dtype 'Datetime('μs')'. Consider casting instead.",
           "statement": null,
@@ -4390,77 +4390,77 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.replace",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.replace_strict",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.reverse",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rle",
       "verdict": {
         "kind": "allowed",
         "result": "Struct(len: UInt32, value: ?)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rle_id",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_kurtosis",
@@ -4469,7 +4469,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`rolling_kurtosis` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -4479,175 +4479,175 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_max",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size"]
+      "unsetParameters": ["window_size"]
     },
     {
       "entry": "Expr.rolling_max_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size"]
+      "unsetParameters": ["window_size"]
     },
     {
       "entry": "Expr.rolling_mean",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size"]
+      "unsetParameters": ["window_size"]
     },
     {
       "entry": "Expr.rolling_mean_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size"]
+      "unsetParameters": ["window_size"]
     },
     {
       "entry": "Expr.rolling_median",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size"]
+      "unsetParameters": ["window_size"]
     },
     {
       "entry": "Expr.rolling_median_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size"]
+      "unsetParameters": ["window_size"]
     },
     {
       "entry": "Expr.rolling_min",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size"]
+      "unsetParameters": ["window_size"]
     },
     {
       "entry": "Expr.rolling_min_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size"]
+      "unsetParameters": ["window_size"]
     },
     {
       "entry": "Expr.rolling_quantile",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["quantile"]
+      "unsetParameters": ["quantile"]
     },
     {
       "entry": "Expr.rolling_quantile_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size", "quantile"]
+      "unsetParameters": ["window_size", "quantile"]
     },
     {
       "entry": "Expr.rolling_rank",
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size"]
+      "unsetParameters": ["window_size"]
     },
     {
       "entry": "Expr.rolling_rank_by",
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": ["window_size"]
+      "unsetParameters": ["window_size"]
     },
     {
       "entry": "Expr.rolling_skew",
@@ -4656,7 +4656,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`rolling_skew` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -4666,7 +4666,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_std",
@@ -4675,7 +4675,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "the schema says Datetime(us) and the rows give Float64",
           "statement": "the schema says Datetime(us) and the rows give Float64",
@@ -4685,7 +4685,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_std_by",
@@ -4694,7 +4694,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "unsupported data type: i8 for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time",
           "statement": null,
@@ -4704,7 +4704,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_sum",
@@ -4713,7 +4713,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "rolling_sum operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -4723,7 +4723,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_sum_by",
@@ -4732,7 +4732,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "rolling_sum_by operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -4742,7 +4742,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_var",
@@ -4751,7 +4751,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "the schema says Datetime(us) and the rows give Float64",
           "statement": "the schema says Datetime(us) and the rows give Float64",
@@ -4761,7 +4761,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.rolling_var_by",
@@ -4770,7 +4770,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "unsupported data type: i8 for temporal/index column, expected UInt64, UInt32, Int64, Int32, Datetime, Date, Duration, or Time",
           "statement": null,
@@ -4780,7 +4780,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.round",
@@ -4789,7 +4789,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "rounding ('half_to_even') operation not supported for dtype `datetime[μs]` (expected: numeric)",
           "statement": null,
@@ -4799,7 +4799,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.round_sig_figs",
@@ -4808,7 +4808,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "`round_sig_figs` operation not supported for dtype `datetime[μs]` (expected: numeric)",
           "statement": null,
@@ -4818,56 +4818,56 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sample",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": "n",
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.search_sorted",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.set_sorted",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.shift",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
@@ -4881,21 +4881,21 @@
         }
       },
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.shuffle",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sign",
@@ -4904,7 +4904,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`sign` operation not supported for dtype `datetime[μs]` as argument 0",
           "statement": null,
@@ -4914,7 +4914,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sin",
@@ -4923,7 +4923,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -4933,7 +4933,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sinh",
@@ -4942,7 +4942,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -4952,63 +4952,63 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.skew",
       "verdict": {
         "kind": "allowed",
         "result": "Float64",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.slice",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sort",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sort_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sqrt",
@@ -5017,7 +5017,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "the schema says Datetime(us) and the rows give Float64",
           "statement": "the schema says Datetime(us) and the rows give Float64",
@@ -5027,7 +5027,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.std",
@@ -5036,7 +5036,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`std` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -5046,7 +5046,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.contains",
@@ -5055,7 +5055,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected String type, got: datetime[μs]",
           "statement": null,
@@ -5065,7 +5065,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.contains_any",
@@ -5074,7 +5074,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`str.contains_any` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.",
           "statement": null,
@@ -5084,7 +5084,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.count_matches",
@@ -5093,7 +5093,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5103,7 +5103,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.encode",
@@ -5112,7 +5112,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5122,7 +5122,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.ends_with",
@@ -5131,7 +5131,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected String type, got: datetime[μs]",
           "statement": null,
@@ -5141,7 +5141,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.escape_regex",
@@ -5150,7 +5150,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5160,7 +5160,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.extract",
@@ -5169,7 +5169,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected String type, got: datetime[μs]",
           "statement": null,
@@ -5179,7 +5179,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.extract_all",
@@ -5188,7 +5188,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5198,7 +5198,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.extract_groups",
@@ -5207,7 +5207,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5217,7 +5217,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.extract_many",
@@ -5226,7 +5226,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`str.extract_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.",
           "statement": null,
@@ -5236,7 +5236,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.find",
@@ -5245,7 +5245,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected String type, got: datetime[μs]",
           "statement": null,
@@ -5255,7 +5255,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.find_many",
@@ -5264,7 +5264,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`str.find_many` with a flat string datatype is invalid. Use `implode` to wrap the string value into a list.",
           "statement": null,
@@ -5274,7 +5274,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.from_code_point",
@@ -5283,7 +5283,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "expected an integer code point, got datetime[μs]",
           "statement": null,
@@ -5293,7 +5293,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.head",
@@ -5302,7 +5302,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5312,21 +5312,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.join",
       "verdict": {
         "kind": "allowed",
         "result": "String",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.json_path_match",
@@ -5335,7 +5335,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5345,7 +5345,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.len_bytes",
@@ -5354,7 +5354,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5364,7 +5364,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.len_chars",
@@ -5373,7 +5373,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5383,7 +5383,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.normalize",
@@ -5392,7 +5392,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5402,7 +5402,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.pad_end",
@@ -5411,7 +5411,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5421,7 +5421,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.pad_start",
@@ -5430,7 +5430,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5440,7 +5440,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.replace",
@@ -5449,7 +5449,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected String type, got: datetime[μs]",
           "statement": null,
@@ -5459,7 +5459,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.replace_all",
@@ -5468,7 +5468,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected String type, got: datetime[μs]",
           "statement": null,
@@ -5478,7 +5478,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.replace_many",
@@ -5487,7 +5487,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`str.replace_many` with a flat i8 datatype as pattern is invalid. Use `implode` to wrap the string value into a list.",
           "statement": null,
@@ -5497,7 +5497,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.reverse",
@@ -5506,7 +5506,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5516,7 +5516,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.slice",
@@ -5525,7 +5525,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5535,7 +5535,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.split",
@@ -5544,7 +5544,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5554,7 +5554,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.split_exact",
@@ -5563,7 +5563,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5573,7 +5573,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.splitn",
@@ -5582,7 +5582,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5592,7 +5592,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.starts_with",
@@ -5601,7 +5601,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "expected String type, got: datetime[μs]",
           "statement": null,
@@ -5611,7 +5611,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strip_chars",
@@ -5620,7 +5620,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5630,7 +5630,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strip_chars_end",
@@ -5639,7 +5639,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5649,7 +5649,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strip_chars_start",
@@ -5658,7 +5658,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5668,7 +5668,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strip_prefix",
@@ -5677,7 +5677,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5687,7 +5687,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strip_suffix",
@@ -5696,7 +5696,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5706,7 +5706,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.strptime",
@@ -5715,7 +5715,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5725,7 +5725,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.tail",
@@ -5734,7 +5734,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5744,7 +5744,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_date",
@@ -5753,7 +5753,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5763,7 +5763,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_datetime",
@@ -5772,7 +5772,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5782,7 +5782,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_decimal",
@@ -5791,7 +5791,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5801,7 +5801,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_integer",
@@ -5810,7 +5810,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5820,7 +5820,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_lowercase",
@@ -5829,7 +5829,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5839,7 +5839,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_time",
@@ -5848,7 +5848,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5858,7 +5858,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_titlecase",
@@ -5867,7 +5867,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5877,7 +5877,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.to_uppercase",
@@ -5886,7 +5886,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5896,7 +5896,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.str.zfill",
@@ -5905,7 +5905,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "invalid series dtype: expected `String`, got `datetime[μs]`",
           "statement": null,
@@ -5915,7 +5915,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.struct.drop",
@@ -5924,7 +5924,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "struct.drop operation not supported for dtype `datetime[μs]` (expected: Struct)",
           "statement": null,
@@ -5934,7 +5934,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.struct.field",
@@ -5943,7 +5943,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "field not found: x",
           "statement": null,
@@ -5953,21 +5953,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.struct.json_encode",
       "verdict": {
         "kind": "allowed",
         "result": "String",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.struct.rename_fields",
@@ -5976,7 +5976,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "rename_fields operation not supported for dtype `datetime[μs]` (expected: Struct)",
           "statement": null,
@@ -5986,7 +5986,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.struct.unnest",
@@ -5995,7 +5995,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "struct.field operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -6005,21 +6005,21 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sub",
       "verdict": {
         "kind": "allowed",
         "result": null,
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.sum",
@@ -6028,7 +6028,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`sum` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -6038,14 +6038,14 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.tail",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -6059,7 +6059,7 @@
         }
       },
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.tan",
@@ -6068,7 +6068,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -6078,7 +6078,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.tanh",
@@ -6087,7 +6087,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "trigonometry operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -6097,28 +6097,28 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.to_physical",
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "many",
+        "resultLength": "frameLength",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.top_k",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
@@ -6132,21 +6132,21 @@
         }
       },
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.top_k_by",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.truediv",
@@ -6155,7 +6155,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "division of 'Datetime' datatype is not allowed",
           "statement": null,
@@ -6165,7 +6165,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.truncate",
@@ -6174,7 +6174,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "rows"
+            "stage": "execution"
           },
           "reason": "truncation ('to_zero') operation not supported for dtype `datetime[μs]` (expected: numeric)",
           "statement": null,
@@ -6184,7 +6184,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.truncdiv",
@@ -6193,7 +6193,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "trunc_div not allowed on datetime[μs] and i8",
           "statement": null,
@@ -6203,63 +6203,63 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.unique",
       "verdict": {
         "kind": "allowed",
         "result": "Datetime(us)",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.unique_counts",
       "verdict": {
         "kind": "allowed",
         "result": "UInt32",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.upper_bound",
       "verdict": {
         "kind": "allowed",
         "result": "Int64",
-        "shape": "one",
+        "resultLength": "scalar",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.value_counts",
       "verdict": {
         "kind": "allowed",
         "result": "Struct",
-        "shape": "counted",
+        "resultLength": "counted",
         "ending": {
           "kind": "allowed"
         }
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.var",
@@ -6268,7 +6268,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`var` operation not supported for dtype `datetime[μs]`",
           "statement": null,
@@ -6278,7 +6278,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.x_log_y",
@@ -6287,7 +6287,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "`x_log_y` operation not supported for dtype `datetime[μs]` as argument 0",
           "statement": null,
@@ -6297,7 +6297,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Expr.xor",
@@ -6306,7 +6306,7 @@
         "refusal": {
           "source": {
             "by": "polars",
-            "stage": "schema"
+            "stage": "schemaResolution"
           },
           "reason": "^ not allowed on datetime[μs] and i8",
           "statement": null,
@@ -6316,7 +6316,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Then.otherwise",
@@ -6334,7 +6334,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "Then.when",
@@ -6352,7 +6352,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "When.then",
@@ -6370,7 +6370,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.all_horizontal",
@@ -6388,7 +6388,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.any_horizontal",
@@ -6406,7 +6406,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.arctan2",
@@ -6424,7 +6424,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.arg_sort_by",
@@ -6442,7 +6442,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.arg_where",
@@ -6460,7 +6460,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.business_day_count",
@@ -6478,7 +6478,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.coalesce",
@@ -6496,7 +6496,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.col",
@@ -6514,7 +6514,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.concat_arr",
@@ -6532,7 +6532,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.concat_list",
@@ -6550,7 +6550,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.concat_str",
@@ -6568,7 +6568,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.corr",
@@ -6586,7 +6586,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.cov",
@@ -6604,7 +6604,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.cum_sum_horizontal",
@@ -6622,7 +6622,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.date",
@@ -6640,7 +6640,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.date_range",
@@ -6658,7 +6658,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.datetime",
@@ -6676,7 +6676,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.datetime_range",
@@ -6694,7 +6694,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.duration",
@@ -6712,7 +6712,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.element",
@@ -6730,7 +6730,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.first",
@@ -6748,7 +6748,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.format",
@@ -6766,7 +6766,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.from_epoch",
@@ -6784,7 +6784,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.int_range",
@@ -6802,7 +6802,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.last",
@@ -6820,7 +6820,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.len",
@@ -6838,7 +6838,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.linear_space",
@@ -6856,7 +6856,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.lit",
@@ -6874,7 +6874,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.max_horizontal",
@@ -6892,7 +6892,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.mean_horizontal",
@@ -6910,7 +6910,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.min_horizontal",
@@ -6928,7 +6928,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.nth",
@@ -6946,7 +6946,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.ones",
@@ -6964,7 +6964,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.repeat",
@@ -6982,7 +6982,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.rolling_corr",
@@ -7000,7 +7000,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.rolling_cov",
@@ -7018,7 +7018,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.row_index",
@@ -7036,7 +7036,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.struct",
@@ -7054,7 +7054,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.sum_horizontal",
@@ -7072,7 +7072,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.time",
@@ -7090,7 +7090,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.time_range",
@@ -7108,7 +7108,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.when",
@@ -7126,7 +7126,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     },
     {
       "entry": "polars.zeros",
@@ -7144,7 +7144,7 @@
       },
       "argument": null,
       "leftOut": null,
-      "slots": []
+      "unsetParameters": []
     }
   ]
 }

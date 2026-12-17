@@ -110,7 +110,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "String",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -126,7 +126,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "String",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               }
             ],
@@ -243,7 +243,7 @@
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -253,12 +253,12 @@
                 "follows": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 },
                 "verdict": {
                   "kind": "allowed",
                   "result": "Datetime(us)",
-                  "shape": "many",
+                  "resultLength": "frameLength",
                   "ending": {
                     "kind": "allowed"
                   }
@@ -274,7 +274,7 @@
                 "after": {
                   "kind": "value",
                   "dtype": "Datetime(us)",
-                  "shape": "many"
+                  "resultLength": "frameLength"
                 }
               },
               null

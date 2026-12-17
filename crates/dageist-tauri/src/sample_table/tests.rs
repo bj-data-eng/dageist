@@ -502,10 +502,10 @@ fn the_snapshots_are_what_the_commands_return() {
         "measure_003",
     ];
     let snapshots = [
-        ("table-window.json", table_view(&working_window)),
+        ("table-working-window.json", table_view(&working_window)),
         ("table-result.json", table_view(&stored)),
         (
-            "table-block-window.json",
+            "table-block-working-window.json",
             block_snapshot(&working_window, 3, 7, &columns),
         ),
         (

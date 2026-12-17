@@ -226,49 +226,49 @@
   ],
   "literalReadings": [
     {
-      "slot": {
+      "target": {
         "kind": "expression"
       },
       "literal": "integer",
       "dtype": "Int32"
     },
     {
-      "slot": {
+      "target": {
         "kind": "expression"
       },
       "literal": "string",
       "dtype": "String"
     },
     {
-      "slot": {
+      "target": {
         "kind": "expression"
       },
       "literal": "float",
       "dtype": "Float64"
     },
     {
-      "slot": {
+      "target": {
         "kind": "expression"
       },
       "literal": "boolean",
       "dtype": "Boolean"
     },
     {
-      "slot": {
+      "target": {
         "kind": "expression"
       },
       "literal": "list",
       "dtype": "List(Int64)"
     },
     {
-      "slot": {
+      "target": {
         "kind": "expression"
       },
       "literal": null,
       "dtype": null
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "integer"
       },
@@ -276,7 +276,7 @@
       "dtype": "Int32"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "integer"
       },
@@ -284,7 +284,7 @@
       "dtype": null
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "float"
       },
@@ -292,7 +292,7 @@
       "dtype": "Float64"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "string"
       },
@@ -300,7 +300,7 @@
       "dtype": "String"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "date"
       },
@@ -308,7 +308,7 @@
       "dtype": "Date"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "date"
       },
@@ -316,7 +316,7 @@
       "dtype": null
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "any"
       },
@@ -324,7 +324,7 @@
       "dtype": "Int32"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "any"
       },
@@ -332,7 +332,7 @@
       "dtype": "String"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "any"
       },
@@ -340,7 +340,7 @@
       "dtype": "Float64"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "any"
       },
@@ -348,7 +348,7 @@
       "dtype": "Boolean"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "anyorlist"
       },
@@ -356,7 +356,7 @@
       "dtype": "Int32"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "anyorlist"
       },
@@ -364,7 +364,7 @@
       "dtype": "String"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "anyorlist"
       },
@@ -372,7 +372,7 @@
       "dtype": "Float64"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "anyorlist"
       },
@@ -380,7 +380,7 @@
       "dtype": "Boolean"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "anyorlist"
       },
@@ -388,7 +388,7 @@
       "dtype": "List(Int64)"
     },
     {
-      "slot": {
+      "target": {
         "kind": "value",
         "type": "anyorlist"
       },
@@ -396,35 +396,35 @@
       "dtype": null
     },
     {
-      "slot": {
+      "target": {
         "kind": "duration"
       },
       "literal": "string",
       "dtype": null
     },
     {
-      "slot": {
+      "target": {
         "kind": "duration"
       },
       "literal": null,
       "dtype": null
     },
     {
-      "slot": {
+      "target": {
         "kind": "pattern"
       },
       "literal": "string",
       "dtype": null
     },
     {
-      "slot": {
+      "target": {
         "kind": "timeZone"
       },
       "literal": "string",
       "dtype": null
     },
     {
-      "slot": {
+      "target": {
         "kind": "path"
       },
       "literal": "string",
@@ -627,7 +627,16 @@
     }
   ],
   "optionKinds": ["boolean", "choice"],
-  "defaultKinds": ["required", "none", "boolean", "integer", "float", "string", "empty", "other"],
+  "defaultKinds": [
+    "required",
+    "pythonNone",
+    "boolean",
+    "integer",
+    "float",
+    "string",
+    "empty",
+    "other"
+  ],
   "settingKinds": [
     "unset",
     "boolean",
@@ -635,7 +644,7 @@
     "float",
     "string",
     "word",
-    "field",
+    "column",
     "element",
     "comparison",
     "list",
@@ -710,13 +719,13 @@
     "Array(Null, 2)",
     "Array(Decimal(10, 2), 2)"
   ],
-  "valueShapes": ["one", "many", "counted"],
+  "resultLengths": ["scalar", "frameLength", "counted"],
   "afterKinds": ["root", "value", "condition"],
   "conditionStates": ["when", "then", "chainedWhen", "chainedThen"],
   "resolutions": ["dtype", "several", "unfinished", "noContext", "refused"],
   "causes": ["unknownTable", "unknownInput", "build", "notAllowed", "polars"],
   "refusalSources": ["polars", "rule", "structure"],
-  "stages": ["schema", "rows", "empty"],
+  "stages": ["schemaResolution", "execution", "emptyExecution"],
   "rules": [
     {
       "name": "alias-is-no-join-key",
@@ -1133,7 +1142,7 @@
       "because": "arithmetic on a `Struct` is applied field by field, so its dtype depends on the dtype of each field"
     },
     {
-      "name": "structs-of-other-fields-meet",
+      "name": "supertype-of-structs-with-other-fields",
       "because": "`Struct`s with different fields are cast field by field to a supertype, which depends on the dtype of each field"
     }
   ],
@@ -1145,19 +1154,19 @@
       "outcome": "valid",
       "cause": null,
       "rows": "notCounted",
-      "after": "nothing"
+      "after": "clear"
     },
     {
       "outcome": "valid",
       "cause": null,
       "rows": "counted",
-      "after": "nothing"
+      "after": "clear"
     },
     {
       "outcome": "valid",
       "cause": null,
       "rows": "failed",
-      "after": "nothing"
+      "after": "clear"
     },
     {
       "outcome": "valid",
@@ -1169,7 +1178,7 @@
       "outcome": "refused",
       "cause": "unknownTable",
       "rows": "notCounted",
-      "after": "nothing"
+      "after": "clear"
     },
     {
       "outcome": "refused",
@@ -1181,7 +1190,7 @@
       "outcome": "refused",
       "cause": "unknownInput",
       "rows": "notCounted",
-      "after": "nothing"
+      "after": "clear"
     },
     {
       "outcome": "refused",
@@ -1193,7 +1202,7 @@
       "outcome": "refused",
       "cause": "build",
       "rows": "notCounted",
-      "after": "nothing"
+      "after": "clear"
     },
     {
       "outcome": "refused",
@@ -1205,7 +1214,7 @@
       "outcome": "refused",
       "cause": "notAllowed",
       "rows": "notCounted",
-      "after": "nothing"
+      "after": "clear"
     },
     {
       "outcome": "refused",
@@ -1217,7 +1226,7 @@
       "outcome": "refused",
       "cause": "polars",
       "rows": "notCounted",
-      "after": "nothing"
+      "after": "clear"
     },
     {
       "outcome": "refused",
@@ -1229,7 +1238,7 @@
       "outcome": "incomplete",
       "cause": null,
       "rows": "notCounted",
-      "after": "nothing"
+      "after": "clear"
     },
     {
       "outcome": "incomplete",
@@ -1260,12 +1269,12 @@
   "problemKinds": [
     "noStep",
     "stepChanged",
-    "nothing",
+    "absent",
     "doesNotFit",
     "wrongLocation",
     "notPerItem",
     "noDefault",
-    "outOfRange",
+    "outOfBounds",
     "unknownEntry",
     "notAStep",
     "takesNoExpression",
@@ -1320,5 +1329,5 @@
   ],
   "inputKinds": ["table", "value", "list"],
   "origins": ["node", "column", "parameter"],
-  "cells": ["text", "null"]
+  "cells": ["string", "null"]
 }

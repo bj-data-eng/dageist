@@ -25,7 +25,7 @@
         "verdict": {
           "kind": "allowed",
           "result": "Boolean",
-          "shape": "many",
+          "resultLength": "frameLength",
           "ending": {
             "kind": "allowed"
           }

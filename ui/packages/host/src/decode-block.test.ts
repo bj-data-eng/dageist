@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { DecodeError } from './decode';
 import { decodeBlock } from './decode-block';
 import resultFixture from '../fixtures/table-block-result.json';
-import windowFixture from '../fixtures/table-block-window.json';
+import workingWindowFixture from '../fixtures/table-block-working-window.json';
 import { readBlockFixture } from '../test-support/block-fixture';
 
 // The fixtures are the frames the host answered, written from Rust by its snapshot test. What
@@ -49,7 +49,7 @@ function streamOf(table: Table): Uint8Array {
 }
 
 describe('a block of a working window', () => {
-  const { request, frame } = readBlockFixture(windowFixture);
+  const { request, frame } = readBlockFixture(workingWindowFixture);
 
   it('is the numbers of its rows, its report and its cells, all as the host wrote them', () => {
     const block = decodeBlock(frame, request.columns);
@@ -108,7 +108,7 @@ describe('a block of a stored result', () => {
 
 describe('a block of every column', () => {
   it('is read for no columns asked for, which the host answers with all of them', () => {
-    const { request, frame } = readBlockFixture(windowFixture);
+    const { request, frame } = readBlockFixture(workingWindowFixture);
 
     const all = decodeBlock(frame, []);
 
@@ -167,7 +167,7 @@ describe('a block with a missing cell', () => {
 });
 
 describe('a block of the wrong shape', () => {
-  const { request, frame } = readBlockFixture(windowFixture);
+  const { request, frame } = readBlockFixture(workingWindowFixture);
   const header = { numbers: ['1'], report: 'a report' };
 
   it('is refused when it is not bytes, or too short to give the length of its header', () => {

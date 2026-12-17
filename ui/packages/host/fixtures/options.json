@@ -43,7 +43,7 @@
       "stuck": {
         "source": {
           "by": "polars",
-          "stage": "schema"
+          "stage": "schemaResolution"
         },
         "reason": "cross join should not pass join keys",
         "statement": null,
@@ -56,7 +56,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -69,7 +69,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -82,7 +82,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -95,7 +95,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -112,7 +112,7 @@
       "stuck": {
         "source": {
           "by": "polars",
-          "stage": "schema"
+          "stage": "schemaResolution"
         },
         "reason": "cross join should not pass join keys",
         "statement": null,
@@ -125,7 +125,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -138,7 +138,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -155,7 +155,7 @@
       "stuck": {
         "source": {
           "by": "polars",
-          "stage": "schema"
+          "stage": "schemaResolution"
         },
         "reason": "cross join should not pass join keys",
         "statement": null,
@@ -168,7 +168,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -181,7 +181,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -198,7 +198,7 @@
       "stuck": {
         "source": {
           "by": "polars",
-          "stage": "schema"
+          "stage": "schemaResolution"
         },
         "reason": "cross join should not pass join keys",
         "statement": null,
@@ -211,7 +211,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -224,7 +224,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -237,7 +237,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -250,7 +250,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -263,7 +263,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -280,7 +280,7 @@
       "stuck": {
         "source": {
           "by": "polars",
-          "stage": "schema"
+          "stage": "schemaResolution"
         },
         "reason": "cross join should not pass join keys",
         "statement": null,
@@ -293,7 +293,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -306,7 +306,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -319,7 +319,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -332,7 +332,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -345,7 +345,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -362,7 +362,7 @@
       "stuck": {
         "source": {
           "by": "polars",
-          "stage": "schema"
+          "stage": "schemaResolution"
         },
         "reason": "cross join should not pass join keys",
         "statement": null,
@@ -375,7 +375,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -388,7 +388,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -405,7 +405,7 @@
       "stuck": {
         "source": {
           "by": "polars",
-          "stage": "schema"
+          "stage": "schemaResolution"
         },
         "reason": "cross join should not pass join keys",
         "statement": null,
@@ -418,7 +418,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
@@ -431,7 +431,7 @@
           "refusal": {
             "source": {
               "by": "polars",
-              "stage": "schema"
+              "stage": "schemaResolution"
             },
             "reason": "cross join should not pass join keys",
             "statement": null,
