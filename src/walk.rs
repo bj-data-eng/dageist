@@ -38,7 +38,7 @@ pub enum Problem {
         /// Why.
         reason: String,
     },
-    /// A slot reads a node that gives nothing, because of its own problems.
+    /// A slot reads a node that gives no table, because of its own problems.
     NoTableGiven {
         /// The slot.
         slot: Slot,
@@ -83,7 +83,7 @@ impl fmt::Display for Problem {
             Self::NoTableGiven { slot: read, from } => {
                 write!(
                     formatter,
-                    "{} reads {from}, which gives nothing",
+                    "{} reads {from}, which gives no table",
                     slot(read)
                 )
             }

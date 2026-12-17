@@ -162,7 +162,7 @@ impl fmt::Display for WorkspaceError {
             ),
             Self::RelativePath { node, path } => write!(
                 formatter,
-                "the file of {node} is at {path:?}, which is not a whole path"
+                "the file of {node} is at {path:?}, which is not an absolute path"
             ),
         }
     }

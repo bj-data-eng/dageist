@@ -383,7 +383,7 @@ mod tests {
             .add_frame("table", "Orders", &frame)
             .expect("a table");
 
-        let null = Scalar::new(Dtype::Int64, ScalarValue::Null).expect("a typed null");
+        let null = Scalar::new(Dtype::Int64, ScalarValue::Null).expect("a null of an `Int64`");
         assert_eq!(
             inputs.add_parameter("table", null.clone()),
             Err(DuplicateInput("table".to_owned()))
