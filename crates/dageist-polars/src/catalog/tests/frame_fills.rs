@@ -67,7 +67,7 @@ fn integer(value: i64) -> Argument {
     Argument::Integer(value)
 }
 
-fn number(value: i64) -> Argument {
+fn integer_expression(value: i64) -> Argument {
     expression_arg(lit(value))
 }
 
@@ -98,11 +98,17 @@ fn shift_moves_every_column_one_row_down_and_leaves_the_rows_it_left_null() {
 
 #[test]
 fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_only_nulls() {
-    let up = stepped("LazyFrame.shift", &Arguments::new().with("n", number(-1)));
+    let up = stepped(
+        "LazyFrame.shift",
+        &Arguments::new().with("n", integer_expression(-1)),
+    );
     assert_eq!(integers(&up, "i"), [None, Some(3), None, None]);
     assert_eq!(floats(&up, "f"), [None, None, Some(2.5), None]);
     assert_eq!(strings(&up, "s"), [None, Some("c".into()), None, None]);
-    let past = stepped("LazyFrame.shift", &Arguments::new().with("n", number(5)));
+    let past = stepped(
+        "LazyFrame.shift",
+        &Arguments::new().with("n", integer_expression(5)),
+    );
     assert_eq!(dtypes(&past), every_dtype());
     assert_eq!(integers(&past, "i"), [None; 4]);
     assert_eq!(strings(&past, "s"), [None, None, None, None]);
@@ -114,8 +120,8 @@ fn shift_by_a_negative_count_moves_up_and_by_more_than_the_rows_leaves_only_null
 fn shift_fills_the_vacated_rows_with_the_value_in_the_dtype_of_each_column() {
     let numbers = table().select([col("i"), col("f"), col("u")]);
     let given = Arguments::new()
-        .with("n", number(2))
-        .with("fill_value", number(0));
+        .with("n", integer_expression(2))
+        .with("fill_value", integer_expression(0));
     let frame = run(step("LazyFrame.shift", numbers, &given).unwrap());
     assert_eq!(
         dtypes(&frame),
@@ -141,7 +147,7 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
     let frame = stepped(
         "LazyFrame.fill_null",
         &Arguments::new()
-            .with("value", number(0))
+            .with("value", integer_expression(0))
             .with_scalars_without_dtype("value", [Some(Scalar::Integer)]),
     );
     assert_eq!(dtypes(&frame), every_dtype());
@@ -166,7 +172,7 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
 #[test]
 fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset() {
     let given = Arguments::new()
-        .with("value", number(0))
+        .with("value", integer_expression(0))
         .with_scalars_without_dtype("value", [Some(Scalar::Integer)])
         .with("matches_supertype", boolean(false));
     let frame = stepped("LazyFrame.fill_null", &given);

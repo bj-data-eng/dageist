@@ -940,7 +940,7 @@ pub fn json_paths<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a s
 }
 
 /// The integers the call was given, each by its parameter's name.
-pub fn numbers(call: &Call, entry: &Entry) -> Vec<(&'static str, i64)> {
+pub fn integers(call: &Call, entry: &Entry) -> Vec<(&'static str, i64)> {
     entry
         .parameters()
         .iter()

@@ -120,7 +120,7 @@ impl Read {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unread {
     /// It is not numeric.
-    NotANumber,
+    NotNumeric,
     /// It is an integer written with a leading zero, such as `01`.
     LeadingZero,
     /// It is a number no `f64` holds.
@@ -142,7 +142,7 @@ pub enum Unread {
 impl fmt::Display for Unread {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotANumber => write!(
+            Self::NotNumeric => write!(
                 formatter,
                 "not {} or {}",
                 KindName::Integer,
@@ -246,7 +246,7 @@ const fn is_exact(value: i64) -> bool {
 /// The number `text` is, as the document reads one, before it is given a literal.
 fn written(text: &str) -> Result<WrittenNumber, Unread> {
     read_number(text).map_err(|problem| match problem {
-        NotWritten::NotANumber => Unread::NotANumber,
+        NotWritten::NotNumeric => Unread::NotNumeric,
         NotWritten::LeadingZero => Unread::LeadingZero,
         NotWritten::OutOfRange => Unread::OutOfRange,
     })
@@ -295,7 +295,7 @@ fn list_reading(
     list: Literal,
     questions: QuestionContext<'_>,
 ) -> Result<Result<Read, Unread>, EngineError> {
-    match list.list_type() {
+    match list.list_dtype() {
         Some(Err((_, words))) => {
             questions.request.check()?;
             Ok(Err(Unread::NotAListOfOneDtype(words)))

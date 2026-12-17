@@ -773,7 +773,7 @@ fn literal_value(kind: Kind, value: &LiteralValue, written: &Expr) -> Result<Val
     Ok(match value {
         LiteralValue::Integer(digits) => {
             let number = i64::from_str(digits).map_err(|_| {
-                ReadError::new(written.span, Problem::NumberOutOfRange(digits.clone()))
+                ReadError::new(written.span, Problem::IntegerOutOfRange(digits.clone()))
             })?;
             value_from_literal(&EditorLiteral::Integer(number), kind)
         }

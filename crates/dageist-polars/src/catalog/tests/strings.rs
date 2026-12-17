@@ -31,7 +31,7 @@ fn some(values: &[Option<&str>]) -> Vec<Option<String>> {
         .collect()
 }
 
-fn integer_literal(value: i64) -> Argument {
+fn integer_expression(value: i64) -> Argument {
     expression_arg(lit(value))
 }
 
@@ -201,30 +201,30 @@ fn a_substring_is_taken_from_an_offset_the_head_or_the_tail_as_the_documentation
         strings(
             &fruit,
             "Expr.str.slice",
-            &given("offset", integer_literal(-3))
+            &given("offset", integer_expression(-3))
         ),
         some(&[Some("ear"), None, Some("aya"), Some("uit")])
     );
     // Up to five characters from the start, and from the end.
     assert_eq!(
-        strings(&fruit, "Expr.str.head", &given("n", integer_literal(5))),
+        strings(&fruit, "Expr.str.head", &given("n", integer_expression(5))),
         some(&[Some("pear"), None, Some("papay"), Some("drago")])
     );
     assert_eq!(
-        strings(&fruit, "Expr.str.tail", &given("n", integer_literal(5))),
+        strings(&fruit, "Expr.str.tail", &given("n", integer_expression(5))),
         some(&[Some("pear"), None, Some("apaya"), Some("fruit")])
     );
     // A length ends the slice, from the offset.
     let slice = Arguments::new()
-        .with("offset", integer_literal(1))
-        .with("length", integer_literal(3));
+        .with("offset", integer_expression(1))
+        .with("length", integer_expression(3));
     assert_eq!(
         strings(&fruit, "Expr.str.slice", &slice),
         some(&[Some("ear"), None, Some("apa"), Some("rag")])
     );
     // A negative count leaves out that many from the other end.
     assert_eq!(
-        strings(&fruit, "Expr.str.head", &given("n", integer_literal(-2))),
+        strings(&fruit, "Expr.str.head", &given("n", integer_expression(-2))),
         some(&[Some("pe"), None, Some("papa"), Some("dragonfru")])
     );
 }
@@ -236,7 +236,7 @@ fn a_slice_counts_characters_and_a_count_may_be_a_column() {
         strings(
             &words,
             "Expr.str.slice",
-            &given("offset", integer_literal(1))
+            &given("offset", integer_expression(1))
         ),
         some(&[Some("éllo")])
     );
@@ -254,7 +254,7 @@ fn a_slice_counts_characters_and_a_count_may_be_a_column() {
 fn padding_adds_the_character_given_up_to_the_length_and_never_cuts() {
     let animals = df!("t" => [Some("cow"), Some("monkey"), Some("hippopotamus"), None]).unwrap();
     let to_eight = |character: Option<&str>| {
-        let mut arguments = given("length", integer_literal(8));
+        let mut arguments = given("length", integer_expression(8));
         if let Some(character) = character {
             arguments = arguments.with("fill_char", string(character));
         }
@@ -292,7 +292,7 @@ fn zeros_are_added_after_a_sign_to_the_length() {
         strings(
             &numbers,
             "Expr.str.zfill",
-            &given("length", integer_literal(4))
+            &given("length", integer_expression(4))
         ),
         some(&[Some("-001"), Some("0123"), Some("999999"), None])
     );
@@ -306,7 +306,7 @@ fn a_fill_character_is_one_character_as_python_takes_it() {
                 id,
                 col("t"),
                 &Arguments::new()
-                    .with("length", integer_literal(4))
+                    .with("length", integer_expression(4))
                     .with("fill_char", string(wrong)),
             );
             assert!(
@@ -328,7 +328,7 @@ fn a_fill_character_is_one_character_as_python_takes_it() {
             &fruit,
             "Expr.str.pad_end",
             &Arguments::new()
-                .with("length", integer_literal(6))
+                .with("length", integer_expression(6))
                 .with("fill_char", string("é"))
         ),
         some(&[Some("pearéé")])

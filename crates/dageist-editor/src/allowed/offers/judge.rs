@@ -852,7 +852,7 @@ pub(super) fn judge(
     let made_width = (id == "Expr.list.to_array")
         .then(|| {
             chosen
-                .numbers
+                .integers
                 .iter()
                 .find(|(name, _)| *name == "width")
                 .and_then(|(_, width)| usize::try_from(*width).ok())

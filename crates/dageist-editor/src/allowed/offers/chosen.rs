@@ -67,7 +67,7 @@ pub struct Chosen<'a> {
     /// or drop, the new names of the fields, the name of a count.
     pub(in crate::allowed) names: &'a [(&'a str, &'a str)],
     /// The integers the call is given, each by the parameter that holds it.
-    pub(in crate::allowed) numbers: &'a [(&'a str, i64)],
+    pub(in crate::allowed) integers: &'a [(&'a str, i64)],
     /// The floats the call is given, each by the parameter that holds it, where the call is a call
     /// of a document; `None` where the call is an offer, which is given no float yet.
     pub(in crate::allowed) floats: Option<&'a [(&'a str, f64)]>,
@@ -236,8 +236,8 @@ impl<'a> Chosen<'a> {
     /// The arguments that are a numeric literal without an explicit dtype, by the parameter that
     /// holds each.
     #[must_use]
-    pub const fn with_literals_without_dtype(mut self, numbers: &'a [&'a str]) -> Self {
-        self.literals_without_dtype = numbers;
+    pub const fn with_literals_without_dtype(mut self, literals: &'a [&'a str]) -> Self {
+        self.literals_without_dtype = literals;
         self
     }
 
@@ -275,8 +275,8 @@ impl<'a> Chosen<'a> {
     /// The integers the call is given, each as `(parameter, number)`: how many parts a string is
     /// split into.
     #[must_use]
-    pub const fn with_numbers(mut self, numbers: &'a [(&'a str, i64)]) -> Self {
-        self.numbers = numbers;
+    pub const fn with_integers(mut self, integers: &'a [(&'a str, i64)]) -> Self {
+        self.integers = integers;
         self
     }
 

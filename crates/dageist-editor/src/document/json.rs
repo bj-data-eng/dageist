@@ -213,7 +213,7 @@ pub(crate) enum NotWritten {
     /// A number too large for an `f64`.
     OutOfRange,
     /// Anything else: a string that is not numeric, or more than a number.
-    NotANumber,
+    NotNumeric,
 }
 
 /// Reads `text` as the one number it is, by the grammar the document's JSON
@@ -222,16 +222,16 @@ pub(crate) fn read_number(text: &str) -> Result<WrittenNumber, NotWritten> {
     let mut reader = Reader { text, at: 0 };
     reader.skip_space();
     if !matches!(reader.peek_byte(), Some(b'-' | b'0'..=b'9')) {
-        return Err(NotWritten::NotANumber);
+        return Err(NotWritten::NotNumeric);
     }
     let number = reader.number().map_err(|error| match error.problem {
         SyntaxProblem::LeadingZero => NotWritten::LeadingZero,
-        SyntaxProblem::NumberOutOfRange => NotWritten::OutOfRange,
-        _ => NotWritten::NotANumber,
+        SyntaxProblem::IntegerOutOfRange => NotWritten::OutOfRange,
+        _ => NotWritten::NotNumeric,
     })?;
     reader.skip_space();
     if reader.peek().is_some() {
-        return Err(NotWritten::NotANumber);
+        return Err(NotWritten::NotNumeric);
     }
     match number {
         Number::Integer(value) => Ok(WrittenNumber::Integer(value)),
@@ -266,7 +266,7 @@ pub enum SyntaxProblem {
     /// An integer written with a leading zero, such as `01`.
     LeadingZero,
     /// A number too large for an `f64`, which has no infinity in JSON.
-    NumberOutOfRange,
+    IntegerOutOfRange,
     /// An object that has this key twice.
     DuplicateKey(String),
     /// Arrays and objects open inside each other more than
@@ -294,7 +294,7 @@ impl fmt::Display for SyntaxProblem {
                 formatter.write_str("a \\u escape of half a surrogate pair has no other half")
             }
             Self::LeadingZero => formatter.write_str("a number has no leading zero"),
-            Self::NumberOutOfRange => formatter.write_str("the number is too large"),
+            Self::IntegerOutOfRange => formatter.write_str("the number is too large"),
             Self::DuplicateKey(key) => write!(formatter, "the key {key:?} is used twice"),
             Self::TooDeep => write!(
                 formatter,
@@ -553,7 +553,7 @@ impl Reader<'_> {
         // Rust rounds a decimal to the nearest `f64`, as IEEE 754 asks.
         match written.parse::<f64>() {
             Ok(value) if value.is_finite() => Ok(Number::Float(value)),
-            _ => Err(self.fail_at(start, SyntaxProblem::NumberOutOfRange)),
+            _ => Err(self.fail_at(start, SyntaxProblem::IntegerOutOfRange)),
         }
     }
 

@@ -2692,7 +2692,7 @@ impl Gen<'_> {
                         .with_options(&words)
                         .following_fields(fields)
                         .with_names(&names)
-                        .with_numbers(&numbers)
+                        .with_integers(&numbers)
                         .named(output_name),
                     questions,
                 )

@@ -49,9 +49,9 @@ fn duration() -> DataType {
     DataType::Duration(TimeUnit::Microseconds)
 }
 
-/// The column's one value as a number: a `Datetime`, a `Duration` and a date by their count, a
+/// The column's one value as a float: a `Datetime`, a `Duration` and a date by their count, a
 /// Boolean as 0 or 1. `None` for a null.
-fn number(frame: &DataFrame, name: &str) -> Option<f64> {
+fn physical_float(frame: &DataFrame, name: &str) -> Option<f64> {
     let series: Series = frame
         .column(name)
         .unwrap()
@@ -74,7 +74,7 @@ fn assert_column(frame: &DataFrame, name: &str, dtype: &DataType, expected: Opti
         dtype,
         "dtype of {name}"
     );
-    let found = number(frame, name);
+    let found = physical_float(frame, name);
     match (found, expected) {
         (Some(found), Some(expected)) => assert!(
             (found - expected).abs() <= expected.abs() * 1e-12,
@@ -209,8 +209,8 @@ fn count_and_null_count_give_a_u32_of_the_values_and_of_the_nulls_for_every_dtyp
     }
 }
 
-fn ddof(number: i64) -> Arguments {
-    no_arguments().with("ddof", Argument::Integer(number))
+fn ddof(ddof_value: i64) -> Arguments {
+    no_arguments().with("ddof", Argument::Integer(ddof_value))
 }
 
 /// `ddof` is the count the divisor is less than: the variance of `i` is 7 where it is 1, 5.25 where
@@ -267,13 +267,13 @@ fn std_and_var_divide_by_the_count_less_ddof_and_leave_a_date_and_a_string_null(
 #[test]
 fn std_and_var_refuse_the_degrees_of_freedom_a_byte_does_not_hold() {
     for id in ["LazyFrame.std", "LazyFrame.var"] {
-        for number in [-1, 256] {
+        for ddof_value in [-1, 256] {
             assert!(
                 matches!(
-                    step(id, table(), &ddof(number)),
+                    step(id, table(), &ddof(ddof_value)),
                     Err(BuildError::OutOfRange { .. })
                 ),
-                "{id} {number}"
+                "{id} {ddof_value}"
             );
         }
         assert!(step(id, table(), &ddof(255)).is_ok(), "{id} 255");
@@ -426,13 +426,13 @@ fn every_step_over_no_rows_gives_one_row_with_the_sum_and_the_counts_zero() {
     ] {
         let frame = run(step(id, empty(), &no_arguments()).unwrap());
         assert_eq!(frame.height(), 1, "{id}");
-        assert_eq!(number(&frame, "i"), None, "{id}");
-        assert_eq!(number(&frame, "dur"), None, "{id}");
+        assert_eq!(physical_float(&frame, "i"), None, "{id}");
+        assert_eq!(physical_float(&frame, "dur"), None, "{id}");
     }
     let share = quantile(Argument::Expression(lit(0.5)), None);
     let frame = run(step("LazyFrame.quantile", empty(), &share).unwrap());
     assert_eq!(frame.height(), 1);
-    assert_eq!(number(&frame, "i"), None);
+    assert_eq!(physical_float(&frame, "i"), None);
 }
 
 /// A table whose every value is null: the sum is zero, the number of values is zero and the number of

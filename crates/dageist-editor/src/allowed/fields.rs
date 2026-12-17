@@ -412,12 +412,12 @@ fn word<'a>(chosen: &Chosen<'a>, parameter: &str) -> Option<&'a str> {
 }
 
 /// The integer a call is given for `parameter`.
-fn number(chosen: &Chosen<'_>, parameter: &str) -> Option<i64> {
+fn integer(chosen: &Chosen<'_>, parameter: &str) -> Option<i64> {
     chosen
-        .numbers
+        .integers
         .iter()
         .find(|(name, _)| *name == parameter)
-        .map(|(_, number)| *number)
+        .map(|(_, integer)| *integer)
 }
 
 /// Fields `field_0` and on, each a `String`, `count` of them.
@@ -615,10 +615,10 @@ pub(super) fn gives(
         }
         "Expr.str.split_exact" => {
             let fields =
-                number(chosen, "n").and_then(|parts| string_fields(parts.saturating_add(1)));
+                integer(chosen, "n").and_then(|parts| string_fields(parts.saturating_add(1)));
             Ok(Gives::Struct(fields))
         }
-        "Expr.str.splitn" => Ok(Gives::Struct(number(chosen, "n").and_then(string_fields))),
+        "Expr.str.splitn" => Ok(Gives::Struct(integer(chosen, "n").and_then(string_fields))),
         "Expr.list.to_struct" => {
             let names = given(chosen, "fields");
             let element = receiver

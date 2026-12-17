@@ -7,8 +7,8 @@ use super::outcome::Verdict;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::table::ResultLength;
 use dageist_catalog::allowed::{
-    Context, LiteralWithoutDtype, ReasonParts, Representative, ResultDtype,
-    could_be_taken_by_a_number, reason_parts,
+    Context, LiteralWithoutDtype, ReasonParts, Representative, ResultDtype, is_numeric,
+    reason_parts,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, Refusal, RefusalSource, Stage};
@@ -31,7 +31,7 @@ pub(crate) fn same_for_any_literal_without_dtype(
     let mut found: Option<(ResultDtype, ResultLength)> = None;
     for class in Representative::ALL
         .into_iter()
-        .filter(|class| could_be_taken_by_a_number(*class))
+        .filter(|class| is_numeric(*class))
     {
         let mut arguments = chosen.arguments.to_vec();
         arguments.push((parameter, class));
@@ -139,7 +139,7 @@ fn refused_for_every_dtype(
     let mut refusals: Vec<(Representative, Refusal)> = Vec::new();
     for class in Representative::ALL
         .into_iter()
-        .filter(|class| could_be_taken_by_a_number(*class) && number.fits(*class))
+        .filter(|class| is_numeric(*class) && number.fits(*class))
     {
         match offered(class)? {
             Verdict::Allowed(_) => return Ok(None),

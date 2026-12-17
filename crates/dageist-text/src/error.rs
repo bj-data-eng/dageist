@@ -81,7 +81,7 @@ pub enum Problem {
     /// A literal followed by methods, such as `(1).abs()`, which Python calls on the Python `int`.
     MethodOfALiteral,
     /// An integer literal that no 64-bit integer holds, as written.
-    NumberOutOfRange(String),
+    IntegerOutOfRange(String),
     /// A name that stands for something else where an input would: `lf`, `pl`, `dg` or a Python
     /// keyword.
     ReservedName(String),
@@ -145,7 +145,7 @@ impl fmt::Display for Problem {
             ),
             Self::MethodOfALiteral => formatter
                 .write_str("a literal has no methods here; start the chain from `pl.lit(...)`"),
-            Self::NumberOutOfRange(written) => {
+            Self::IntegerOutOfRange(written) => {
                 write!(
                     formatter,
                     "{written} is beyond what a whole number of 64 bits holds"

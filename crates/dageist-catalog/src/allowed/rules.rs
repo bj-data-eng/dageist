@@ -844,7 +844,7 @@ pub fn forbids_receiver(entry: &str, receiver: &Dtype) -> Option<Rule> {
 /// Python checks every argument before it asks Polars, so a `rolling_rank` given a negative seed
 /// and more samples than its window holds is refused for the seed.
 #[must_use]
-pub fn forbids_numbers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, String)> {
+pub fn forbids_integers(entry: &str, numbers: &[(&str, i64)]) -> Option<(Rule, String)> {
     if let Some((_, seed)) = numbers.iter().find(|(name, _)| *name == "seed")
         && *seed < 0
     {
@@ -1550,7 +1550,7 @@ pub fn is_a_set_of_lists(entry: &str) -> bool {
 /// where it meets a null, a list or an array, which it makes of them the dtype of the other.
 #[must_use]
 pub fn supertype_has_no_kernel(first: &Dtype, second: &Dtype) -> bool {
-    fn is_a_number(dtype: &Dtype) -> bool {
+    fn is_integer_or_float(dtype: &Dtype) -> bool {
         matches!(
             dtype,
             Dtype::Int8
@@ -1578,7 +1578,7 @@ pub fn supertype_has_no_kernel(first: &Dtype, second: &Dtype) -> bool {
         (Dtype::Null, Dtype::Struct(_) | Dtype::Null | Dtype::List(_) | Dtype::Array(..))
         | (Dtype::Struct(_) | Dtype::List(_) | Dtype::Array(..), Dtype::Null) => true,
         (number, Dtype::Struct(fields)) | (Dtype::Struct(fields), number) => {
-            is_a_number(number) && fields.len() == 1
+            is_integer_or_float(number) && fields.len() == 1
         }
         _ => false,
     }

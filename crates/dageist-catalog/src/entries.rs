@@ -401,7 +401,7 @@ const OTHER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Rol
 const DOT_OTHER: Parameter = OTHER.not_broadcasting();
 
 /// The parameter `is_close` takes, which only a numeric value adapts to the one it follows.
-const CLOSE_OTHER: Parameter = OTHER.adapting_numbers_only();
+const CLOSE_OTHER: Parameter = OTHER.adapting_to_numeric_only();
 
 /// The parameter `truediv` takes, which is divided by.
 const DIVISOR: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Divisor);

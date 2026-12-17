@@ -80,7 +80,7 @@ impl Literal {
             Self::List(_) => {
                 questions.request.check()?;
                 return Ok(self
-                    .list_type()
+                    .list_dtype()
                     .and_then(Result::ok)
                     .as_ref()
                     .and_then(Representative::of));
@@ -106,7 +106,7 @@ impl Literal {
     /// The dtype Python gives a list of `items`, or the rule and the words that refuse it where
     /// it gives it none. `None` for what is no list.
     ///
-    pub(crate) fn list_type(
+    pub(crate) fn list_dtype(
         &self,
     ) -> Option<Result<dageist_engine_contract::Dtype, (dageist_engine_contract::Rule, String)>>
     {

@@ -21,7 +21,7 @@ fn integer_literal(value: i64) -> Argument {
     Argument::Integer(value)
 }
 
-fn number(value: i64) -> Argument {
+fn integer_expression(value: i64) -> Argument {
     expression_arg(lit(value))
 }
 
@@ -52,7 +52,7 @@ fn fill(strategy: &str) -> Arguments {
 #[test]
 fn a_value_fills_the_nulls_of_a_column() {
     let frame = df!("x" => [Some(1_i64), None, Some(3)]).unwrap();
-    let given = Arguments::new().with("value", number(0));
+    let given = Arguments::new().with("value", integer_expression(0));
     let out = run_on(&frame, "Expr.fill_null", &given);
     assert_eq!(integers(&out, "out"), [Some(1), Some(0), Some(3)]);
 }
@@ -129,10 +129,10 @@ fn a_fill_takes_a_value_or_a_strategy_as_python_does_and_a_limit_only_for_forwar
         Err(BuildError::Rejected(error)) => error.to_string(),
         other => panic!("expected Polars' refusal, found {:?}", other.map(|_| ())),
     };
-    let value = Arguments::new().with("value", number(0));
+    let value = Arguments::new().with("value", integer_expression(0));
     assert!(refused(Arguments::new()).contains("must specify either a fill `value` or `strategy`"));
     assert!(
-        refused(fill("forward").with("value", number(0)))
+        refused(fill("forward").with("value", integer_expression(0)))
             .contains("cannot specify both `value` and `strategy`")
     );
     // Python refuses a limit beside a value, and beside every strategy but the two it bounds.
@@ -183,7 +183,7 @@ fn a_limit_python_cannot_take_as_an_unsigned_32_bit_number_is_out_of_range() {
 #[test]
 fn nan_is_filled_and_dropped_apart_from_null() {
     let frame = df!("x" => [Some(1.0_f64), Some(f64::NAN), None, Some(3.0)]).unwrap();
-    let given = Arguments::new().with("value", number(0));
+    let given = Arguments::new().with("value", integer_expression(0));
     let filled = run_on(&frame, "Expr.fill_nan", &given);
     // The null stays a null, and the NaN becomes the value.
     assert_eq!(
@@ -281,8 +281,8 @@ fn the_sides_of_an_interval_that_are_closed_are_the_ones_that_hold_their_bound()
     let frame = df!("x" => [1_i64, 2, 3, 4, 5]).unwrap();
     let between = |closed: Option<&str>| {
         let mut given = Arguments::new()
-            .with("lower_bound", number(2))
-            .with("upper_bound", number(4));
+            .with("lower_bound", integer_expression(2))
+            .with("upper_bound", integer_expression(4));
         if let Some(closed) = closed {
             given = given.with("closed", choice(closed));
         }
@@ -436,12 +436,12 @@ fn a_cast_refuses_a_value_that_does_not_fit_unless_it_is_not_strict_or_wraps() {
 fn a_replacement_swaps_the_values_it_lists_and_keeps_the_dtype() {
     let frame = df!("x" => [1_i64, 2, 3]).unwrap();
     let given = Arguments::new()
-        .with("old", number(2))
-        .with("new", number(20));
+        .with("old", integer_expression(2))
+        .with("new", integer_expression(20));
     let out = run_on(&frame, "Expr.replace", &given);
     assert_eq!(integers(&out, "out"), [Some(1), Some(20), Some(3)]);
     assert_eq!(out.column("out").unwrap().dtype(), &DataType::Int64);
-    let without = Arguments::new().with("old", number(2));
+    let without = Arguments::new().with("old", integer_expression(2));
     let error = method("Expr.replace", col("x"), &without).unwrap_err();
     assert!(matches!(&error, BuildError::Missing { parameter } if parameter.as_ref() == "new"));
 }
@@ -450,9 +450,9 @@ fn a_replacement_swaps_the_values_it_lists_and_keeps_the_dtype() {
 fn a_strict_replacement_gives_the_default_for_the_values_it_does_not_list() {
     let frame = df!("x" => [1_i64, 2, 3]).unwrap();
     let given = Arguments::new()
-        .with("old", number(1))
-        .with("new", number(10))
-        .with("default", number(0));
+        .with("old", integer_expression(1))
+        .with("new", integer_expression(10))
+        .with("default", integer_expression(0));
     let out = run_on(&frame, "Expr.replace_strict", &given);
     // The dtype is the one of what replaces, not of what is replaced, unless it is asked for:
     // an integer literal without an explicit dtype is an `Int32`.
@@ -464,8 +464,8 @@ fn a_strict_replacement_gives_the_default_for_the_values_it_does_not_list() {
     assert_eq!(out.column("out").unwrap().dtype(), &DataType::Int64);
     // A value that is not listed is refused at execution, where there is no default.
     let no_default = Arguments::new()
-        .with("old", number(1))
-        .with("new", number(10));
+        .with("old", integer_expression(1))
+        .with("new", integer_expression(10));
     let expr: Expr = method("Expr.replace_strict", col("x"), &no_default).unwrap();
     let error = frame.lazy().select([expr]).collect().unwrap_err();
     assert!(error.to_string().contains("incomplete mapping"));

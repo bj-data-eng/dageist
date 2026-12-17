@@ -132,7 +132,7 @@ fn a_number_too_large_for_an_f64_is_a_syntax_error_at_its_start() {
     let Err(ReadError::Syntax(error)) = Document::read(text, TimeZonePolicy::Validate) else {
         panic!("a syntax error");
     };
-    assert_eq!(error.problem(), &SyntaxProblem::NumberOutOfRange);
+    assert_eq!(error.problem(), &SyntaxProblem::IntegerOutOfRange);
     assert_eq!((error.line(), error.column()), (1, 12));
 }
 

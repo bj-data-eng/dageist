@@ -5,7 +5,7 @@ use dageist_catalog::Applies;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::{
     Representative, forbids, forbids_an_array_slice_of, forbids_argument_of_classes,
-    forbids_constants, forbids_conversion, forbids_decay, forbids_numbers,
+    forbids_constants, forbids_conversion, forbids_decay, forbids_integers,
     forbids_overlapping_with_leftmost, forbids_receiver, rule_refusal, rule_refusal_because,
 };
 use dageist_engine_contract::polars::{QueryError, QuestionContext, TemporalDtype};
@@ -129,7 +129,7 @@ pub(super) fn by_rules(
     if let Some((rule, said)) = forbids_conversion(
         id,
         chosen.names,
-        chosen.numbers,
+        chosen.integers,
         chosen.constants,
         chosen.options,
         chosen.time_zones,
@@ -138,7 +138,7 @@ pub(super) fn by_rules(
         return Some(rule_refusal_because(rule, &said));
     }
     // A window that needs more samples than it holds is refused by Polars, whatever the values.
-    if let Some((rule, said)) = forbids_numbers(id, chosen.numbers) {
+    if let Some((rule, said)) = forbids_integers(id, chosen.integers) {
         return Some(rule_refusal_because(rule, &said));
     }
     // An `Array` of an inner dtype stored as another dtype is not sliced as an `Array`.

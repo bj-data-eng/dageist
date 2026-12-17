@@ -39,9 +39,9 @@ use crate::document::ranges::{Made, made_by};
 use dageist_catalog::allowed::table::{coerces, coerces_to_supertype};
 use dageist_catalog::allowed::{
     Context, Count, Inner, LiteralWithoutDtype, Nested, Outer, Receiver, Representative,
-    ResultDtype, ResultLength, adapted_dtype, adapts_numbers_only, could_be_taken_by_a_number,
-    dtype_name, format_refusal, is_count, is_left_unresolved, is_refused_as_a_count, is_required,
-    keeps_its_dtype, key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
+    ResultDtype, ResultLength, adapted_dtype, adapts_to_numeric_only, dtype_name, format_refusal,
+    is_count, is_left_unresolved, is_numeric, is_refused_as_a_count, is_required, keeps_its_dtype,
+    key_count_rule, operand_adapts, receiver_beside, refusal_of_a_connected_list,
     rule_forbids_a_column_place_the_table_lacks, rule_forbids_a_column_read_in_a_pivot,
     rule_forbids_a_datetime_nanoseconds_do_not_hold, rule_forbids_a_dtype_with_no_one_or_zero,
     rule_forbids_a_folded_function_in_a_join_key, rule_forbids_a_key_known_not_elementwise,
@@ -49,7 +49,7 @@ use dageist_catalog::allowed::{
     rule_refusal, rule_refusal_because, unknown_dtype,
 };
 use dageist_catalog::call::{
-    constants, datetime_parts, durations, floats, json_paths, names, non_literal_every, numbers,
+    constants, datetime_parts, durations, floats, integers, json_paths, names, non_literal_every,
     parsed_dtype, patterns, replacement_lists_refused, time_zones, week_mask_refused,
     zfill_too_wide,
 };
@@ -267,7 +267,7 @@ impl Walker<'_> {
                     .collect();
                 root_given = inputs_made.first().and_then(|input| input.name.clone());
                 let names = names(root, entry);
-                let numbers = numbers(root, entry);
+                let numbers = integers(root, entry);
                 let datetime = datetime_parts(root, entry);
                 let week_mask = week_mask_refused(root, entry);
                 let chosen = Chosen::default()
@@ -280,7 +280,7 @@ impl Walker<'_> {
                             && matches!(root.argument("value"), Some(Value::Boolean(None))),
                     )
                     .with_names(&names)
-                    .with_numbers(&numbers)
+                    .with_integers(&numbers)
                     .with_struct_arguments(&input_names);
                 let chosen = match class {
                     Some(dtype) => chosen.giving(dtype),
@@ -1473,7 +1473,7 @@ impl Walker<'_> {
         let fields_followed: Option<Fields> = fields.map(|at| self.fieldsets[at.0].clone());
         let entry = admitted_entry(method);
         let names = names(method, entry);
-        let numbers = numbers(method, entry);
+        let numbers = integers(method, entry);
         let floats = floats(method, entry);
         let parsed_dtype = parsed_dtype(method, entry);
         let constants = constants(method, entry);
@@ -1712,8 +1712,8 @@ impl Walker<'_> {
                     && is_required(entry, name)
                     // A number that adapts to numbers only is no number of any dtype beside
                     // another, which Polars refuses for some methods.
-                    && (!adapts_numbers_only(entry, name)
-                        || receiver.is_some_and(could_be_taken_by_a_number))
+                    && (!adapts_to_numeric_only(entry, name)
+                        || receiver.is_some_and(is_numeric))
             }
             _ => false,
         };
@@ -1852,7 +1852,7 @@ impl Walker<'_> {
                     .following_width(width)
                     .following_fields(fields_followed.as_ref())
                     .with_names(&names)
-                    .with_numbers(&numbers)
+                    .with_integers(&numbers)
                     .with_floats(&floats)
                     .with_strptime_dtype(parsed_dtype.as_ref())
                     .with_constants(&constants)
@@ -2052,7 +2052,7 @@ impl Walker<'_> {
             .following_width(width)
             .following_fields(fields_followed.as_ref())
             .with_names(&names)
-            .with_numbers(&numbers)
+            .with_integers(&numbers)
             .with_floats(&floats)
             .with_strptime_dtype(parsed_dtype.as_ref())
             .with_constants(&constants)

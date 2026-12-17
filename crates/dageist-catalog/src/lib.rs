@@ -537,7 +537,7 @@ pub struct Parameter {
     as_many_as: Option<AsManyAs>,
     converts: &'static [&'static str],
     lenient_beside: Option<&'static str>,
-    adapts_numbers_only: bool,
+    adapts_to_numeric_only: bool,
     broadcasts: bool,
     literal_parameter: Option<&'static str>,
     names_the_fields_of_the_result: bool,
@@ -568,7 +568,7 @@ impl Parameter {
             as_many_as: None,
             converts: &[],
             lenient_beside: None,
-            adapts_numbers_only: false,
+            adapts_to_numeric_only: false,
             broadcasts: true,
             literal_parameter: None,
             names_the_fields_of_the_result: false,
@@ -658,8 +658,8 @@ impl Parameter {
     /// dtype of the numeric value it follows and no other: beside a `Date` or a `Duration` Polars
     /// refuses it as ambiguous, where it takes a numeric literal of a dtype, so the tables, which
     /// measured numeric columns of a dtype, say nothing of what the method gives with it.
-    const fn adapting_numbers_only(mut self) -> Self {
-        self.adapts_numbers_only = true;
+    const fn adapting_to_numeric_only(mut self) -> Self {
+        self.adapts_to_numeric_only = true;
         self
     }
 
@@ -971,8 +971,8 @@ impl Parameter {
     /// dtype of a numeric value the method follows and, beside any other dtype, is refused by
     /// Polars as ambiguous where a numeric literal of a dtype is not.
     #[must_use]
-    pub const fn adapts_numbers_only(&self) -> bool {
-        self.adapts_numbers_only
+    pub const fn adapts_to_numeric_only(&self) -> bool {
+        self.adapts_to_numeric_only
     }
 
     /// The expression parameter whose value this one meets in the supertype of both dtypes, if
