@@ -301,20 +301,20 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
         }),
     );
     assert_eq!(reply.status, 200);
-    assert_eq!(reply.json(), fixture("typed-expression.json"));
+    assert_eq!(reply.json(), fixture("literal-expression.json"));
 
     for (file, target, text) in [
         (
-            "typed-integer.json",
+            "literal-integer.json",
             json!({ "kind": "value", "type": "integer" }),
             "12",
         ),
         (
-            "typed-date.json",
+            "literal-date.json",
             json!({ "kind": "value", "type": "date" }),
             "10-03-2026",
         ),
-        ("typed-unread.json", json!({ "kind": "duration" }), "1x"),
+        ("literal-unread.json", json!({ "kind": "duration" }), "1x"),
     ] {
         let reply = call(
             &bridge,

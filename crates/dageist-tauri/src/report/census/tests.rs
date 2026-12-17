@@ -531,12 +531,12 @@ fn every_reading_the_host_wrote_of_an_entered_string_is_among_the_census_reading
         })
         .collect();
     for file in [
-        "typed-integer.json",
-        "typed-expression.json",
-        "typed-date.json",
-        "typed-root-and-argument.json",
-        "typed-boolean.json",
-        "typed-list.json",
+        "literal-integer.json",
+        "literal-expression.json",
+        "literal-date.json",
+        "literal-root-and-argument.json",
+        "literal-boolean.json",
+        "literal-list.json",
     ] {
         for reading in committed(file)["readings"].as_array().expect("readings") {
             if reading["kind"] != "read" {
@@ -748,11 +748,11 @@ fn the_words_written_by_hand_are_those_the_host_wrote_in_its_snapshots() {
     assert_eq!(listed(&held, "parameterShapes").len(), 3);
     // The words of a literal and a slot are those of the readings the host wrote.
     let literals: BTreeSet<String> = [
-        "typed-integer.json",
-        "typed-expression.json",
-        "typed-date.json",
-        "typed-boolean.json",
-        "typed-list.json",
+        "literal-integer.json",
+        "literal-expression.json",
+        "literal-date.json",
+        "literal-boolean.json",
+        "literal-list.json",
     ]
     .iter()
     .flat_map(|file| {

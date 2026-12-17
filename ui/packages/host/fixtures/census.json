@@ -197,7 +197,7 @@
       "kind": "hole"
     }
   ],
-  "typedValues": [
+  "literalValues": [
     {
       "literal": "integer",
       "dtype": "Int32",
@@ -224,7 +224,7 @@
       "readable": true
     }
   ],
-  "typedReadings": [
+  "literalReadings": [
     {
       "slot": {
         "kind": "expression"
@@ -1117,7 +1117,7 @@
       "because": "`struct.unnest` of a `Struct` with no fields gives no expression"
     },
     {
-      "name": "an-open-number-in-a-key",
+      "name": "a-literal-without-dtype-in-a-key",
       "because": "an integer or float literal without an explicit dtype keeps a dynamic dtype, such as `dyn float`, in a join key, which does not match the dtype of the other table's key; give the literal an explicit dtype"
     },
     {

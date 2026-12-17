@@ -20,12 +20,12 @@ import catalogueFixture from '../../host/fixtures/catalogue.json';
 import censusFixture from '../../host/fixtures/census.json';
 import gridFixture from '../../host/fixtures/offers-grid.json';
 import nodeInputsFixture from '../../host/fixtures/node-inputs.json';
-import literalDateFixture from '../../host/fixtures/typed-date.json';
-import literalExpressionFixture from '../../host/fixtures/typed-expression.json';
-import literalBooleanFixture from '../../host/fixtures/typed-boolean.json';
-import literalListFixture from '../../host/fixtures/typed-list.json';
-import literalSampleValuesFixture from '../../host/fixtures/typed-sample-values.json';
-import literalIntegerFixture from '../../host/fixtures/typed-integer.json';
+import literalDateFixture from '../../host/fixtures/literal-date.json';
+import literalExpressionFixture from '../../host/fixtures/literal-expression.json';
+import literalBooleanFixture from '../../host/fixtures/literal-boolean.json';
+import literalListFixture from '../../host/fixtures/literal-list.json';
+import literalSampleValuesFixture from '../../host/fixtures/literal-sample-values.json';
+import literalIntegerFixture from '../../host/fixtures/literal-integer.json';
 import { decodeCensus } from '../../host/test-support/census';
 import { allowedAt, decodeGrid } from '../../host/test-support/grid';
 import type { Grid } from '../../host/test-support/grid';
@@ -81,7 +81,7 @@ const LITERALS: ReadonlyMap<
 > = literalReadings();
 
 /**
- * Reads the parsings of every `typed-*.json` the host wrote, by the kind each makes an expression
+ * Reads the parsings of every `literal-*.json` the host wrote, by the kind each makes an expression
  * begin with.
  */
 function literalReadings(): ReadonlyMap<

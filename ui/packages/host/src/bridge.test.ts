@@ -6,7 +6,7 @@ import memoryFixture from '../fixtures/memory.json';
 import nodeFixture from '../fixtures/node-inputs.json';
 import offersFixture from '../fixtures/offers-value.json';
 import optionsFixture from '../fixtures/options.json';
-import literalFixture from '../fixtures/typed-expression.json';
+import literalFixture from '../fixtures/literal-expression.json';
 import documentFixture from '../fixtures/node-document.json';
 import editedFixture from '../fixtures/edit-edited.json';
 import stepEntriesFixture from '../fixtures/step-entries.json';

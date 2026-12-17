@@ -1475,7 +1475,7 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-expression.json",
+            "literal-expression.json",
             json_of(
                 &read_view(
                     "1.5",
@@ -1495,7 +1495,7 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-root-and-argument.json",
+            "literal-root-and-argument.json",
             json_of(
                 &read_view(
                     "1.5",
@@ -1517,7 +1517,7 @@ fn the_snapshots_are_what_the_commands_return() {
         (
             // A Boolean, which a slot that takes a number or a string parses as a Boolean and as a
             // string.
-            "typed-boolean.json",
+            "literal-boolean.json",
             json_of(
                 &read_view(
                     "True",
@@ -1531,7 +1531,7 @@ fn the_snapshots_are_what_the_commands_return() {
         ),
         (
             // A list, read where it is what `is_in` looks up, with what the tables say of it there.
-            "typed-list.json",
+            "literal-list.json",
             json_of(
                 &read_view(
                     "[1, 2]",
@@ -1552,7 +1552,7 @@ fn the_snapshots_are_what_the_commands_return() {
         ),
         (
             // A list whose items Python reads as no one dtype, refused with its words.
-            "typed-list-unread.json",
+            "literal-list-unread.json",
             json_of(
                 &read_view(
                     "[1, \"a\"]",
@@ -1567,7 +1567,7 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-integer.json",
+            "literal-integer.json",
             json_of(
                 &read_view(
                     "12",
@@ -1582,7 +1582,7 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-date.json",
+            "literal-date.json",
             json_of(
                 &read_view(
                     "10-03-2026",
@@ -1597,7 +1597,7 @@ fn the_snapshots_are_what_the_commands_return() {
             ),
         ),
         (
-            "typed-unread.json",
+            "literal-unread.json",
             json_of(
                 &read_view("1x", LiteralTargetRequest::Duration, None, None, questions)
                     .expect("readings"),
@@ -1605,7 +1605,7 @@ fn the_snapshots_are_what_the_commands_return() {
         ),
         (
             // The numbers and the strings the editor's starting steps hold, typed as a literal is.
-            "typed-sample-values.json",
+            "literal-sample-values.json",
             json_of(
                 &[
                     "1",

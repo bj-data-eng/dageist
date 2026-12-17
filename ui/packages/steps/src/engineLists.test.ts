@@ -4,9 +4,9 @@ import type { OfferGroup } from '@dageist/design';
 import { decodeCatalogue, decodeReadings, decodeWraps } from '@dageist/host';
 
 import catalogueFixture from '../../host/fixtures/catalogue.json';
-import literalBooleanFixture from '../../host/fixtures/typed-boolean.json';
-import literalListUnreadFixture from '../../host/fixtures/typed-list-unread.json';
-import literalListFixture from '../../host/fixtures/typed-list.json';
+import literalBooleanFixture from '../../host/fixtures/literal-boolean.json';
+import literalListUnreadFixture from '../../host/fixtures/literal-list-unread.json';
+import literalListFixture from '../../host/fixtures/literal-list.json';
 import wrapsValueFixture from '../../host/fixtures/wraps-value.json';
 import type { Maker, Makers } from './engineLists';
 import { listedGroups, readingRows, wrapFunctions } from './engineLists';

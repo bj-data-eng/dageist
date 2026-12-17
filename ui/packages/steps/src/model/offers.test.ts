@@ -23,11 +23,11 @@ import offersConditionFixture from '../../../host/fixtures/offers-condition.json
 import offersRootFixture from '../../../host/fixtures/offers-root.json';
 import offersValueFixture from '../../../host/fixtures/offers-value.json';
 import optionsFixture from '../../../host/fixtures/options.json';
-import literalDateFixture from '../../../host/fixtures/typed-date.json';
-import literalExpressionFixture from '../../../host/fixtures/typed-expression.json';
-import literalRootAndArgumentFixture from '../../../host/fixtures/typed-root-and-argument.json';
-import literalUnreadFixture from '../../../host/fixtures/typed-unread.json';
-import literalIntegerFixture from '../../../host/fixtures/typed-integer.json';
+import literalDateFixture from '../../../host/fixtures/literal-date.json';
+import literalExpressionFixture from '../../../host/fixtures/literal-expression.json';
+import literalRootAndArgumentFixture from '../../../host/fixtures/literal-root-and-argument.json';
+import literalUnreadFixture from '../../../host/fixtures/literal-unread.json';
+import literalIntegerFixture from '../../../host/fixtures/literal-integer.json';
 import wrapsRootFixture from '../../../host/fixtures/wraps-root.json';
 import wrapsValueFixture from '../../../host/fixtures/wraps-value.json';
 import { replaced } from '../../../host/test-support/tamper';
