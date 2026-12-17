@@ -1,5 +1,5 @@
 {
-  "starts": [
+  "entries": [
     {
       "entry": "LazyFrame.bottom_k"
     },

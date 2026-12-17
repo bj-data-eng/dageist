@@ -74,11 +74,11 @@
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "dtype",
             "dtype": "String"
           },
-          "links": []
+          "methods": []
         }
       ],
       "walk": {
@@ -105,7 +105,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",
@@ -160,7 +160,7 @@
               "index": 0
             },
             {
-              "kind": "link",
+              "kind": "method",
               "index": 0
             },
             {
@@ -168,7 +168,7 @@
               "name": "n"
             },
             {
-              "kind": "start"
+              "kind": "root"
             }
           ]
         }
@@ -193,7 +193,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -238,7 +238,7 @@
             "calls": [
               {
                 "follows": {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 "verdict": {
                   "kind": "allowed",

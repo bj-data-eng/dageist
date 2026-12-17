@@ -11,11 +11,11 @@
             {
               "parameter": "by",
               "value": {
-                "kind": "many",
+                "kind": "list",
                 "items": [
                   {
                     "kind": "expression",
-                    "start": {
+                    "root": {
                       "kind": "call",
                       "call": {
                         "entry": "polars.col",
@@ -30,11 +30,11 @@
                         ]
                       }
                     },
-                    "links": []
+                    "methods": []
                   },
                   {
                     "kind": "expression",
-                    "start": {
+                    "root": {
                       "kind": "call",
                       "call": {
                         "entry": "polars.col",
@@ -49,14 +49,14 @@
                         ]
                       }
                     },
-                    "links": []
+                    "methods": []
                   }
                 ]
               }
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "step_index",
@@ -67,7 +67,7 @@
               "parameter": "named_exprs",
               "value": {
                 "kind": "pairs",
-                "entries": [
+                "pairs": [
                   {
                     "key": {
                       "kind": "columns",
@@ -75,7 +75,7 @@
                     },
                     "value": {
                       "kind": "expression",
-                      "start": {
+                      "root": {
                         "kind": "call",
                         "call": {
                           "entry": "polars.col",
@@ -90,7 +90,7 @@
                           ]
                         }
                       },
-                      "links": [
+                      "methods": [
                         {
                           "entry": "Expr.cum_count",
                           "arguments": []
@@ -101,11 +101,11 @@
                             {
                               "parameter": "partition_by",
                               "value": {
-                                "kind": "many",
+                                "kind": "list",
                                 "items": [
                                   {
                                     "kind": "expression",
-                                    "start": {
+                                    "root": {
                                       "kind": "call",
                                       "call": {
                                         "entry": "polars.col",
@@ -120,7 +120,7 @@
                                         ]
                                       }
                                     },
-                                    "links": []
+                                    "methods": []
                                   }
                                 ]
                               }
@@ -135,7 +135,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "resolved_at",
@@ -146,7 +146,7 @@
               "parameter": "named_exprs",
               "value": {
                 "kind": "pairs",
-                "entries": [
+                "pairs": [
                   {
                     "key": {
                       "kind": "columns",
@@ -154,7 +154,7 @@
                     },
                     "value": {
                       "kind": "expression",
-                      "start": {
+                      "root": {
                         "kind": "call",
                         "call": {
                           "entry": "polars.col",
@@ -169,7 +169,7 @@
                           ]
                         }
                       },
-                      "links": [
+                      "methods": [
                         {
                           "entry": "Expr.shift",
                           "arguments": [
@@ -177,7 +177,7 @@
                               "parameter": "n",
                               "value": {
                                 "kind": "expression",
-                                "start": {
+                                "root": {
                                   "kind": "call",
                                   "call": {
                                     "entry": "polars.lit",
@@ -192,7 +192,7 @@
                                     ]
                                   }
                                 },
-                                "links": []
+                                "methods": []
                               }
                             }
                           ]
@@ -203,11 +203,11 @@
                             {
                               "parameter": "partition_by",
                               "value": {
-                                "kind": "many",
+                                "kind": "list",
                                 "items": [
                                   {
                                     "kind": "expression",
-                                    "start": {
+                                    "root": {
                                       "kind": "call",
                                       "call": {
                                         "entry": "polars.col",
@@ -222,7 +222,7 @@
                                         ]
                                       }
                                     },
-                                    "links": []
+                                    "methods": []
                                   }
                                 ]
                               }
@@ -237,7 +237,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "received_at",
@@ -248,7 +248,7 @@
               "parameter": "named_exprs",
               "value": {
                 "kind": "pairs",
-                "entries": [
+                "pairs": [
                   {
                     "key": {
                       "kind": "columns",
@@ -256,7 +256,7 @@
                     },
                     "value": {
                       "kind": "expression",
-                      "start": {
+                      "root": {
                         "kind": "call",
                         "call": {
                           "entry": "polars.col",
@@ -271,7 +271,7 @@
                           ]
                         }
                       },
-                      "links": []
+                      "methods": []
                     }
                   }
                 ]
@@ -279,7 +279,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "resolved_day",
@@ -290,7 +290,7 @@
               "parameter": "named_exprs",
               "value": {
                 "kind": "pairs",
-                "entries": [
+                "pairs": [
                   {
                     "key": {
                       "kind": "columns",
@@ -298,7 +298,7 @@
                     },
                     "value": {
                       "kind": "expression",
-                      "start": {
+                      "root": {
                         "kind": "call",
                         "call": {
                           "entry": "polars.col",
@@ -313,7 +313,7 @@
                           ]
                         }
                       },
-                      "links": [
+                      "methods": [
                         {
                           "entry": "Expr.dt.date",
                           "arguments": []
@@ -326,7 +326,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "days_open",
@@ -337,7 +337,7 @@
               "parameter": "named_exprs",
               "value": {
                 "kind": "pairs",
-                "entries": [
+                "pairs": [
                   {
                     "key": {
                       "kind": "columns",
@@ -345,7 +345,7 @@
                     },
                     "value": {
                       "kind": "expression",
-                      "start": {
+                      "root": {
                         "kind": "call",
                         "call": {
                           "entry": "polars.col",
@@ -360,7 +360,7 @@
                           ]
                         }
                       },
-                      "links": [
+                      "methods": [
                         {
                           "entry": "Expr.sub",
                           "arguments": [
@@ -368,7 +368,7 @@
                               "parameter": "other",
                               "value": {
                                 "kind": "expression",
-                                "start": {
+                                "root": {
                                   "kind": "call",
                                   "call": {
                                     "entry": "polars.col",
@@ -383,7 +383,7 @@
                                     ]
                                   }
                                 },
-                                "links": []
+                                "methods": []
                               }
                             }
                           ]
@@ -400,7 +400,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "a_days",
@@ -411,7 +411,7 @@
               "parameter": "named_exprs",
               "value": {
                 "kind": "pairs",
-                "entries": [
+                "pairs": [
                   {
                     "key": {
                       "kind": "columns",
@@ -419,7 +419,7 @@
                     },
                     "value": {
                       "kind": "expression",
-                      "start": {
+                      "root": {
                         "kind": "call",
                         "call": {
                           "entry": "polars.when",
@@ -427,11 +427,11 @@
                             {
                               "parameter": "predicates",
                               "value": {
-                                "kind": "many",
+                                "kind": "list",
                                 "items": [
                                   {
                                     "kind": "expression",
-                                    "start": {
+                                    "root": {
                                       "kind": "call",
                                       "call": {
                                         "entry": "polars.col",
@@ -446,7 +446,7 @@
                                         ]
                                       }
                                     },
-                                    "links": [
+                                    "methods": [
                                       {
                                         "entry": "Expr.eq",
                                         "arguments": [
@@ -454,7 +454,7 @@
                                             "parameter": "other",
                                             "value": {
                                               "kind": "expression",
-                                              "start": {
+                                              "root": {
                                                 "kind": "call",
                                                 "call": {
                                                   "entry": "polars.lit",
@@ -469,7 +469,7 @@
                                                   ]
                                                 }
                                               },
-                                              "links": []
+                                              "methods": []
                                             }
                                           }
                                         ]
@@ -482,7 +482,7 @@
                           ]
                         }
                       },
-                      "links": [
+                      "methods": [
                         {
                           "entry": "When.then",
                           "arguments": [
@@ -490,7 +490,7 @@
                               "parameter": "statement",
                               "value": {
                                 "kind": "expression",
-                                "start": {
+                                "root": {
                                   "kind": "call",
                                   "call": {
                                     "entry": "polars.col",
@@ -505,7 +505,7 @@
                                     ]
                                   }
                                 },
-                                "links": []
+                                "methods": []
                               }
                             }
                           ]
@@ -517,7 +517,7 @@
                               "parameter": "statement",
                               "value": {
                                 "kind": "expression",
-                                "start": {
+                                "root": {
                                   "kind": "call",
                                   "call": {
                                     "entry": "polars.lit",
@@ -532,7 +532,7 @@
                                     ]
                                   }
                                 },
-                                "links": []
+                                "methods": []
                               }
                             }
                           ]
@@ -547,11 +547,11 @@
                             {
                               "parameter": "partition_by",
                               "value": {
-                                "kind": "many",
+                                "kind": "list",
                                 "items": [
                                   {
                                     "kind": "expression",
-                                    "start": {
+                                    "root": {
                                       "kind": "call",
                                       "call": {
                                         "entry": "polars.col",
@@ -566,7 +566,7 @@
                                         ]
                                       }
                                     },
-                                    "links": []
+                                    "methods": []
                                   }
                                 ]
                               }
@@ -581,7 +581,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "join",
@@ -598,11 +598,11 @@
             {
               "parameter": "left_on",
               "value": {
-                "kind": "many",
+                "kind": "list",
                 "items": [
                   {
                     "kind": "expression",
-                    "start": {
+                    "root": {
                       "kind": "call",
                       "call": {
                         "entry": "polars.col",
@@ -617,7 +617,7 @@
                         ]
                       }
                     },
-                    "links": []
+                    "methods": []
                   }
                 ]
               }
@@ -625,11 +625,11 @@
             {
               "parameter": "right_on",
               "value": {
-                "kind": "many",
+                "kind": "list",
                 "items": [
                   {
                     "kind": "expression",
-                    "start": {
+                    "root": {
                       "kind": "call",
                       "call": {
                         "entry": "polars.col",
@@ -644,7 +644,7 @@
                         ]
                       }
                     },
-                    "links": []
+                    "methods": []
                   }
                 ]
               }
@@ -665,7 +665,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "sla_status",
@@ -676,7 +676,7 @@
               "parameter": "named_exprs",
               "value": {
                 "kind": "pairs",
-                "entries": [
+                "pairs": [
                   {
                     "key": {
                       "kind": "columns",
@@ -684,7 +684,7 @@
                     },
                     "value": {
                       "kind": "expression",
-                      "start": {
+                      "root": {
                         "kind": "call",
                         "call": {
                           "entry": "polars.when",
@@ -692,11 +692,11 @@
                             {
                               "parameter": "predicates",
                               "value": {
-                                "kind": "many",
+                                "kind": "list",
                                 "items": [
                                   {
                                     "kind": "expression",
-                                    "start": {
+                                    "root": {
                                       "kind": "call",
                                       "call": {
                                         "entry": "polars.col",
@@ -711,7 +711,7 @@
                                         ]
                                       }
                                     },
-                                    "links": [
+                                    "methods": [
                                       {
                                         "entry": "Expr.le",
                                         "arguments": [
@@ -719,7 +719,7 @@
                                             "parameter": "other",
                                             "value": {
                                               "kind": "expression",
-                                              "start": {
+                                              "root": {
                                                 "kind": "call",
                                                 "call": {
                                                   "entry": "polars.col",
@@ -734,7 +734,7 @@
                                                   ]
                                                 }
                                               },
-                                              "links": []
+                                              "methods": []
                                             }
                                           }
                                         ]
@@ -747,7 +747,7 @@
                           ]
                         }
                       },
-                      "links": [
+                      "methods": [
                         {
                           "entry": "When.then",
                           "arguments": [
@@ -755,7 +755,7 @@
                               "parameter": "statement",
                               "value": {
                                 "kind": "expression",
-                                "start": {
+                                "root": {
                                   "kind": "call",
                                   "call": {
                                     "entry": "polars.lit",
@@ -770,7 +770,7 @@
                                     ]
                                   }
                                 },
-                                "links": []
+                                "methods": []
                               }
                             }
                           ]
@@ -782,7 +782,7 @@
                               "parameter": "statement",
                               "value": {
                                 "kind": "expression",
-                                "start": {
+                                "root": {
                                   "kind": "call",
                                   "call": {
                                     "entry": "polars.lit",
@@ -797,7 +797,7 @@
                                     ]
                                   }
                                 },
-                                "links": []
+                                "methods": []
                               }
                             }
                           ]
@@ -810,7 +810,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "flag",
@@ -821,7 +821,7 @@
               "parameter": "named_exprs",
               "value": {
                 "kind": "pairs",
-                "entries": [
+                "pairs": [
                   {
                     "key": {
                       "kind": "columns",
@@ -829,7 +829,7 @@
                     },
                     "value": {
                       "kind": "expression",
-                      "start": {
+                      "root": {
                         "kind": "call",
                         "call": {
                           "entry": "polars.when",
@@ -837,11 +837,11 @@
                             {
                               "parameter": "predicates",
                               "value": {
-                                "kind": "many",
+                                "kind": "list",
                                 "items": [
                                   {
                                     "kind": "expression",
-                                    "start": {
+                                    "root": {
                                       "kind": "call",
                                       "call": {
                                         "entry": "polars.col",
@@ -856,7 +856,7 @@
                                         ]
                                       }
                                     },
-                                    "links": [
+                                    "methods": [
                                       {
                                         "entry": "Expr.dt.date",
                                         "arguments": []
@@ -868,11 +868,11 @@
                                             "parameter": "other",
                                             "value": {
                                               "kind": "expression",
-                                              "start": {
+                                              "root": {
                                                 "kind": "input",
                                                 "name": "as_of"
                                               },
-                                              "links": []
+                                              "methods": []
                                             }
                                           }
                                         ]
@@ -885,7 +885,7 @@
                           ]
                         }
                       },
-                      "links": [
+                      "methods": [
                         {
                           "entry": "When.then",
                           "arguments": [
@@ -893,7 +893,7 @@
                               "parameter": "statement",
                               "value": {
                                 "kind": "expression",
-                                "start": {
+                                "root": {
                                   "kind": "call",
                                   "call": {
                                     "entry": "polars.lit",
@@ -908,7 +908,7 @@
                                     ]
                                   }
                                 },
-                                "links": []
+                                "methods": []
                               }
                             }
                           ]
@@ -920,7 +920,7 @@
                               "parameter": "statement",
                               "value": {
                                 "kind": "expression",
-                                "start": {
+                                "root": {
                                   "kind": "call",
                                   "call": {
                                     "entry": "polars.when",
@@ -928,11 +928,11 @@
                                       {
                                         "parameter": "predicates",
                                         "value": {
-                                          "kind": "many",
+                                          "kind": "list",
                                           "items": [
                                             {
                                               "kind": "expression",
-                                              "start": {
+                                              "root": {
                                                 "kind": "call",
                                                 "call": {
                                                   "entry": "polars.col",
@@ -947,7 +947,7 @@
                                                   ]
                                                 }
                                               },
-                                              "links": [
+                                              "methods": [
                                                 {
                                                   "entry": "Expr.gt",
                                                   "arguments": [
@@ -955,11 +955,11 @@
                                                       "parameter": "other",
                                                       "value": {
                                                         "kind": "expression",
-                                                        "start": {
+                                                        "root": {
                                                           "kind": "input",
                                                           "name": "sla_cutoff"
                                                         },
-                                                        "links": []
+                                                        "methods": []
                                                       }
                                                     }
                                                   ]
@@ -972,7 +972,7 @@
                                     ]
                                   }
                                 },
-                                "links": [
+                                "methods": [
                                   {
                                     "entry": "When.then",
                                     "arguments": [
@@ -980,7 +980,7 @@
                                         "parameter": "statement",
                                         "value": {
                                           "kind": "expression",
-                                          "start": {
+                                          "root": {
                                             "kind": "call",
                                             "call": {
                                               "entry": "polars.lit",
@@ -995,7 +995,7 @@
                                               ]
                                             }
                                           },
-                                          "links": []
+                                          "methods": []
                                         }
                                       }
                                     ]
@@ -1007,7 +1007,7 @@
                                         "parameter": "statement",
                                         "value": {
                                           "kind": "expression",
-                                          "start": {
+                                          "root": {
                                             "kind": "call",
                                             "call": {
                                               "entry": "polars.lit",
@@ -1022,7 +1022,7 @@
                                               ]
                                             }
                                           },
-                                          "links": []
+                                          "methods": []
                                         }
                                       }
                                     ]
@@ -1040,7 +1040,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "holiday_count",
@@ -1051,7 +1051,7 @@
               "parameter": "named_exprs",
               "value": {
                 "kind": "pairs",
-                "entries": [
+                "pairs": [
                   {
                     "key": {
                       "kind": "columns",
@@ -1059,11 +1059,11 @@
                     },
                     "value": {
                       "kind": "expression",
-                      "start": {
+                      "root": {
                         "kind": "input",
                         "name": "holidays"
                       },
-                      "links": [
+                      "methods": [
                         {
                           "entry": "Expr.len",
                           "arguments": []
@@ -1076,7 +1076,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       },
       {
         "id": "pivot",
@@ -1122,14 +1122,14 @@
               "parameter": "aggregate_function",
               "value": {
                 "kind": "expression",
-                "start": {
+                "root": {
                   "kind": "call",
                   "call": {
                     "entry": "polars.element",
                     "arguments": []
                   }
                 },
-                "links": [
+                "methods": [
                   {
                     "entry": "Expr.first",
                     "arguments": []
@@ -1139,7 +1139,7 @@
             }
           ]
         },
-        "links": []
+        "methods": []
       }
     ]
   },
@@ -1219,11 +1219,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -1240,11 +1240,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Datetime(us)"
             },
-            "links": []
+            "methods": []
           }
         ],
         "walk": {
@@ -1271,7 +1271,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -1323,7 +1323,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -1427,7 +1427,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -1440,11 +1440,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -1461,11 +1461,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "UInt32"
@@ -1493,7 +1493,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -1513,7 +1513,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -1565,7 +1565,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -1730,7 +1730,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -1739,11 +1739,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Int32"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -1759,7 +1759,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -1772,11 +1772,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -1793,11 +1793,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Datetime(us)"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "Datetime(us)"
@@ -1825,7 +1825,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 0
                   },
                   {
@@ -1841,7 +1841,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -1883,7 +1883,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -1903,7 +1903,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -1955,7 +1955,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -2055,7 +2055,7 @@
                 "index": 0
               },
               {
-                "kind": "link",
+                "kind": "method",
                 "index": 0
               },
               {
@@ -2148,11 +2148,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Datetime(us)"
             },
-            "links": []
+            "methods": []
           }
         ],
         "walk": {
@@ -2179,7 +2179,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -2296,11 +2296,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Datetime(us)"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "Date"
@@ -2332,7 +2332,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -2478,7 +2478,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -2487,11 +2487,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Datetime(us)"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -2508,11 +2508,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Datetime(us)"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "Duration(us)"
@@ -2540,7 +2540,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 0
                   },
                   {
@@ -2556,7 +2556,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -2606,7 +2606,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -2782,7 +2782,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -2793,7 +2793,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -2802,11 +2802,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -2822,7 +2822,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -2834,11 +2834,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "Boolean"
@@ -2859,7 +2859,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -2868,11 +2868,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Int64"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -2888,7 +2888,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -2897,11 +2897,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Int32"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -2917,7 +2917,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 3
                 },
                 {
@@ -2930,11 +2930,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -2951,10 +2951,10 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "unfinished"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "Int64"
@@ -2990,7 +2990,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   {
                     "kind": "parameter",
@@ -3001,7 +3001,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 0
                   },
                   {
@@ -3017,7 +3017,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -3069,7 +3069,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   {
                     "kind": "parameter",
@@ -3088,7 +3088,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -3168,7 +3168,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 0
                   },
                   {
@@ -3184,7 +3184,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -3228,7 +3228,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -3244,7 +3244,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -3288,7 +3288,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 3
                   },
                   {
@@ -3308,7 +3308,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -3360,7 +3360,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -3589,11 +3589,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -3610,11 +3610,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           }
         ],
         "walk": {
@@ -3641,7 +3641,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -3693,7 +3693,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -3825,7 +3825,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -3836,7 +3836,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -3845,11 +3845,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Int64"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -3865,7 +3865,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -3877,11 +3877,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Int64"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "Boolean"
@@ -3902,7 +3902,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -3911,11 +3911,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -3931,7 +3931,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -3940,11 +3940,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -3961,10 +3961,10 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "unfinished"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "String"
@@ -3992,7 +3992,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   {
                     "kind": "parameter",
@@ -4003,7 +4003,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 0
                   },
                   {
@@ -4019,7 +4019,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -4071,7 +4071,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   {
                     "kind": "parameter",
@@ -4090,7 +4090,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -4170,7 +4170,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 0
                   },
                   {
@@ -4186,7 +4186,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -4230,7 +4230,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -4246,7 +4246,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -4298,7 +4298,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -4482,7 +4482,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -4493,7 +4493,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4502,11 +4502,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Date"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -4522,7 +4522,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -4534,11 +4534,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Datetime(us)"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "Date"
@@ -4563,7 +4563,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -4572,11 +4572,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -4592,7 +4592,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4600,7 +4600,7 @@
                   "name": "statement"
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -4611,7 +4611,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -4620,11 +4620,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Int64"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -4640,7 +4640,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4648,7 +4648,7 @@
                   "name": "statement"
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 },
                 {
                   "kind": "parameter",
@@ -4660,11 +4660,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Int64"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "Boolean"
@@ -4685,7 +4685,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4693,7 +4693,7 @@
                   "name": "statement"
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 0
                 },
                 {
@@ -4702,11 +4702,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -4722,7 +4722,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4730,7 +4730,7 @@
                   "name": "statement"
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4739,11 +4739,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "String"
             },
-            "links": []
+            "methods": []
           },
           {
             "location": {
@@ -4759,7 +4759,7 @@
                   "index": 0
                 },
                 {
-                  "kind": "link",
+                  "kind": "method",
                   "index": 1
                 },
                 {
@@ -4768,10 +4768,10 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "unfinished"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "String"
@@ -4797,10 +4797,10 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "unfinished"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "String"
@@ -4828,7 +4828,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   {
                     "kind": "parameter",
@@ -4839,7 +4839,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -4855,7 +4855,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -4907,7 +4907,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   {
                     "kind": "parameter",
@@ -4926,7 +4926,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -5042,7 +5042,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 0
                   },
                   {
@@ -5058,7 +5058,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -5102,7 +5102,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -5110,7 +5110,7 @@
                     "name": "statement"
                   },
                   {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   {
                     "kind": "parameter",
@@ -5121,7 +5121,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 0
                   },
                   {
@@ -5137,7 +5137,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -5189,7 +5189,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -5197,7 +5197,7 @@
                     "name": "statement"
                   },
                   {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   {
                     "kind": "parameter",
@@ -5216,7 +5216,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -5296,7 +5296,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -5304,7 +5304,7 @@
                     "name": "statement"
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 0
                   },
                   {
@@ -5320,7 +5320,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -5364,7 +5364,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -5372,7 +5372,7 @@
                     "name": "statement"
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -5388,7 +5388,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -5432,7 +5432,7 @@
                     "index": 0
                   },
                   {
-                    "kind": "link",
+                    "kind": "method",
                     "index": 1
                   },
                   {
@@ -5448,7 +5448,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -5548,7 +5548,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -5737,11 +5737,11 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "dtype",
               "dtype": "Date"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "dtype",
                 "dtype": "UInt32"
@@ -5773,7 +5773,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",
@@ -5929,10 +5929,10 @@
                 }
               ]
             },
-            "start": {
+            "root": {
               "kind": "noContext"
             },
-            "links": [
+            "methods": [
               {
                 "kind": "noContext"
               }
@@ -5959,7 +5959,7 @@
               "calls": [
                 {
                   "follows": {
-                    "kind": "start"
+                    "kind": "root"
                   },
                   "verdict": {
                     "kind": "allowed",

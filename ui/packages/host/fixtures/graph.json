@@ -138,7 +138,7 @@
       "slots": [
         {
           "slot": {
-            "kind": "start"
+            "kind": "table"
           },
           "takes": "table",
           "from": {

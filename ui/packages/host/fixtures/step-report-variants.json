@@ -57,15 +57,15 @@
                 "index": 1
               },
               {
-                "kind": "start"
+                "kind": "root"
               }
             ]
           },
-          "start": {
+          "root": {
             "kind": "several",
             "dtypes": ["Int64", "String"]
           },
-          "links": [
+          "methods": [
             {
               "kind": "refused",
               "reason": "no"
@@ -89,7 +89,7 @@
                   "index": 1
                 },
                 {
-                  "kind": "start"
+                  "kind": "root"
                 }
               ]
             },
@@ -172,7 +172,7 @@
                 "index": 1
               },
               {
-                "kind": "start"
+                "kind": "root"
               }
             ]
           },
@@ -218,7 +218,7 @@
               "index": 0
             },
             {
-              "kind": "link",
+              "kind": "method",
               "index": 1
             },
             {
@@ -240,7 +240,7 @@
           "stepId": "unknown_table",
           "path": [
             {
-              "kind": "start"
+              "kind": "root"
             }
           ]
         },
@@ -275,7 +275,7 @@
           "stepId": "unknown_input",
           "path": [
             {
-              "kind": "start"
+              "kind": "root"
             }
           ]
         },
@@ -310,7 +310,7 @@
           "stepId": "build",
           "path": [
             {
-              "kind": "start"
+              "kind": "root"
             }
           ]
         },
@@ -345,7 +345,7 @@
           "stepId": "rule",
           "path": [
             {
-              "kind": "start"
+              "kind": "root"
             }
           ]
         },
@@ -389,7 +389,7 @@
           "stepId": "rows_stage",
           "path": [
             {
-              "kind": "start"
+              "kind": "root"
             }
           ]
         },
@@ -433,7 +433,7 @@
           "stepId": "polars",
           "path": [
             {
-              "kind": "start"
+              "kind": "root"
             }
           ]
         },
@@ -574,7 +574,7 @@
           "stepId": "ruled",
           "path": [
             {
-              "kind": "start"
+              "kind": "root"
             }
           ]
         },
