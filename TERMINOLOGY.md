@@ -69,10 +69,13 @@ refusals and errors, documentation, comments, test names and identifiers.
 | workspace | A folder holding a graph, its step documents and their history. |
 | graph | The directed acyclic graph of nodes on the canvas. |
 | node | One source, transform, output or parameters node in the graph. |
+| canvas position; node bounds | Where a node is on the canvas; its position with the width and height it was given. |
 | step | One operation on a table inside a transform, such as `join` or `filter`. |
 | step document | The ordered steps of one transform, as stored. |
+| location | The path to a step, or to an expression, argument or element inside one, in a step document. |
 | table | The tabular data a source, a transform or a step gives: a Polars `DataFrame` or `LazyFrame`. |
 | catalogue | The Polars operations dageist offers, with their parameters. |
+| insertion point | Where an entry would be added in an expression: the context it is in and what precedes it. |
 | rule | A named constraint dageist enforces on a step document. |
 | refusal | dageist's answer that a step, expression or argument is not valid, with its reason. |
 | engine | dageist's process that runs Polars. Polars' own engines are always named in full. |
