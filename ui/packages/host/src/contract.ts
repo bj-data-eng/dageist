@@ -1352,8 +1352,8 @@ export type EditRequest =
   | { readonly kind: 'setRoot'; readonly expression: EditLocation; readonly root: RootRequest }
   | { readonly kind: 'setRootFunction'; readonly expression: EditLocation; readonly entry: string }
   /**
-   * The expression up to and including the method at `location`, or what it begins with where `location`
-   * is that, made the first value of the function `entry`, which the expression begins with
+   * The expression up to and including the method at `location`, or its root where `location`
+   * is that, made the first value of the function `entry`, which is the root of the expression
    * instead; the methods after `location` follow it.
    */
   | { readonly kind: 'wrapExpression'; readonly location: EditLocation; readonly entry: string }
@@ -1523,13 +1523,13 @@ export interface WrapOfferView {
 }
 
 /**
- * Every function an expression begins with, offered or refused as the one that holds an expression.
+ * Every root function of an expression, offered or refused as the one that holds an expression.
  * Mirrors `WrapsView` in crates/dageist-tauri/src/offers.rs.
  */
 export interface WrapsView {
   /** The position of the expression so far, as the engine took it. */
   readonly insertionPoint: InsertionPointView;
-  /** One for each function an expression begins with, ordered by identifier. */
+  /** One for each root function of an expression, ordered by identifier. */
   readonly entries: readonly WrapOfferView[];
 }
 
@@ -1755,7 +1755,7 @@ export interface Host {
   readonly offersAt: (insertionPoint: InsertionPointRequest) => Promise<OffersView>;
   /**
    * Asks which functions may hold, as their first value, the expression that has come to `insertionPoint`:
-   * every function an expression begins with, offered or refused, with the engine's reason. It
+   * every root function of an expression, offered or refused, with the engine's reason. It
    * rejects with `unknownName` for a position the engine does not know.
    */
   readonly wrapsAt: (insertionPoint: InsertionPointRequest) => Promise<WrapsView>;

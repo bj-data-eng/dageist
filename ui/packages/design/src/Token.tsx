@@ -14,7 +14,7 @@ import { cx } from './cx';
 export type Tone =
   | 'column'
   | 'function'
-  /** A function an expression begins with, which is written in a colour of its own. */
+  /** A root function of an expression, which is written in a colour of its own. */
   | 'call'
   | 'value'
   | 'compare'

@@ -1,5 +1,5 @@
 /**
- * @file A function an expression begins with, drawn as the editor draws `when`: its name, and under
+ * @file A root function of an expression, drawn as the editor draws `when`: its name, and under
  * it what it is given on lines of its own. A function that takes several values owns a list of
  * them, one expression to a line, with a faint word waiting to add one; a function whose values
  * are named parameters shows each by its Polars name with an expression of its own; its other
@@ -188,7 +188,7 @@ function ValueLines({ list, call, callPath, schema }: ValueLinesProps): React.JS
   );
 }
 
-/** What a function an expression begins with shows and reports. */
+/** What a root function of an expression shows and reports. */
 export interface RootFunctionProps {
   /** The function's entry, or `null` where the catalogue lacks it. */
   readonly entry: EntryView | null;
@@ -204,7 +204,7 @@ export interface RootFunctionProps {
 }
 
 /**
- * Draws a function an expression begins with: its name, with the options that are not expressions
+ * Draws a root function of an expression: its name, with the options that are not expressions
  * after it, then what it is given on lines of its own beneath, and the methods that carry on from
  * it on a last line. A function that is given nothing on lines of its own is drawn on one line.
  */

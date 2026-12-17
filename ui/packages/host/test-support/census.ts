@@ -42,7 +42,7 @@ export type CensusRoot =
   | { readonly kind: 'hole' }
   /** A numeric, string or Boolean literal, by the kind of literal. */
   | { readonly kind: 'literal'; readonly literal: string }
-  /** A function an expression begins with, by its entry. */
+  /** A root function of an expression, by its entry. */
   | { readonly kind: 'function'; readonly entry: string };
 
 /** A numeric, string or Boolean literal a document holds. */

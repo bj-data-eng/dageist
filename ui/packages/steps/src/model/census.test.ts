@@ -152,7 +152,7 @@ describe('a variant the census gains that the editor lacks', () => {
     ]);
   });
 
-  it('fails the check where it is a function an expression begins with and the grid test runs none of that name', () => {
+  it('fails the check where it is a root function of an expression and the grid test runs none of that name', () => {
     expect(
       planFor(plus('roots', { kind: 'function', entry: 'polars.a_new_start' })).unplanned,
     ).toEqual(['root function polars.a_new_start']);

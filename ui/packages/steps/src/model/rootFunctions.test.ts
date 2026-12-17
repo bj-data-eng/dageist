@@ -19,7 +19,7 @@ import {
   valuesOf,
 } from './rootFunctions';
 
-// What each function an expression begins with is laid out as, written from what the catalogue
+// What each root function of an expression is laid out as, written from what the catalogue
 // says of its parameters and from how Polars names them, not from what the functions print.
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
@@ -394,7 +394,7 @@ describe('what opens once an expression has been put inside a function as its fi
   });
 });
 
-describe('the colour of a function an expression begins with', () => {
+describe('the colour of a root function of an expression', () => {
   it('is a call’s own, which is none of those of a column, a value, an input or a method', () => {
     expect(ROOT_FUNCTION_TONE).toBe('call');
     for (const other of ['column', 'value', 'input', 'table', 'function', 'ink']) {

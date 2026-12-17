@@ -910,7 +910,7 @@ export function ExpressionBlocks({
                       buttonRef={first ? setRootWord : keepNothing}
                       describedAs={
                         first
-                          ? `Function ${shownName}, which the expression begins with`
+                          ? `Function ${shownName}, the root of the expression`
                           : `Method ${shownName} of ${pair}`
                       }
                       placeholder={first ? 'Search the functions' : 'Search the methods'}
@@ -998,7 +998,7 @@ export function ExpressionBlocks({
               wrong={rootWrong || elementRoot === null}
               names
               buttonRef={setRootWord}
-              describedAs={`Function ${elementWord}, which the expression begins with`}
+              describedAs={`Function ${elementWord}, the root of the expression`}
               placeholder="Search the functions"
               offers={(typed) => [
                 titled(
@@ -1027,7 +1027,7 @@ export function ExpressionBlocks({
           ROOT_FUNCTION_TONE,
           'plain',
           [`${rootEntry?.name ?? rootCall.entry} · ${rootEntry?.hint ?? 'not in the catalogue'}`],
-          `Function ${rootEntry?.name ?? rootCall.entry}, which the expression begins with`,
+          `Function ${rootEntry?.name ?? rootCall.entry}, the root of the expression`,
         )}
         methods={methods.length > 0 ? methodsDrawn : null}
       />
@@ -1041,7 +1041,7 @@ export function ExpressionBlocks({
           'value',
           expressionBody.isString ? 'quoted' : 'plain',
           [],
-          `Literal ${expressionBody.shown}, which the expression begins with`,
+          `Literal ${expressionBody.shown}, the root of the expression`,
         )}
         {methodsDrawn}
       </>
@@ -1055,8 +1055,8 @@ export function ExpressionBlocks({
           unset ? 'none' : 'plain',
           rootInput === null ? columnHint(column) : inputLines(rootInput),
           unset
-            ? 'The column, input or function the expression begins with, not set'
-            : `${root.kind === 'input' ? 'Input' : 'Column'} ${rootName}, which the expression begins with`,
+            ? 'The root of the expression, a column, an input or a function, is not set'
+            : `${root.kind === 'input' ? 'Input' : 'Column'} ${rootName}, the root of the expression`,
         )}
         {methodsDrawn}
       </>

@@ -33,7 +33,7 @@
   --color-value: #f3c98b;
   --color-compare: #ff9d5c;
   --color-dtype: #7fd6a4;
-  /* A function that begins an expression. */
+  /* A function that is the root of an expression. */
   --color-call: var(--color-verb-select);
   /* Something that cannot be worked out. */
   --color-wrong: #ff7385;

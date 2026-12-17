@@ -511,7 +511,7 @@ const FRAME_METHOD: &str = "a `LazyFrame` method";
 /// What an expression begins with, where another call is given.
 const EXPRESSION_ROOT: &str =
     "a function call that is the root of an expression, such as `polars.col` or `polars.when`";
-/// What follows the function an expression begins with, where another call is given.
+/// What follows the root function of an expression, where another call is given.
 const EXPRESSION_METHOD: &str =
     "an `Expr` method, or `then`, `when` or `otherwise` after `polars.when(...)`";
 

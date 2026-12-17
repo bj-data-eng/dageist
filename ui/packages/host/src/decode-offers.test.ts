@@ -73,7 +73,7 @@ describe('the functions that may hold an expression', () => {
     expect(decodeWraps(wrapsRoot).insertionPoint.after).toEqual({ kind: 'root' });
   });
 
-  it('are every function an expression begins with, and no method', () => {
+  it('are every root function of an expression, and no method', () => {
     const entries = decodeWraps(wrapsValue).entries;
     expect(entries.map((entry) => entry.entry)).toContain('polars.coalesce');
     expect(entries.some((entry) => entry.entry.startsWith('Expr.'))).toBe(false);

@@ -152,7 +152,7 @@ describe('how an entry is picked', () => {
     expect(routeOf(entryOf('polars.lit'))).toEqual({ route: 'group', group: 'values' });
   });
 
-  it('is from the functions for `when`, `element` and every other function an expression begins with', () => {
+  it('is from the functions for `when`, `element` and every other root function of an expression', () => {
     for (const id of [
       'polars.when',
       'polars.element',
@@ -206,7 +206,7 @@ describe('whether an entry can be picked at a context position', () => {
     expect(canPick(catalogue, entryOf('When.then'), AT_ROOT)).toBe(false);
     expect(canPick(catalogue, entryOf('Then.when'), CONDITION)).toBe(true);
     expect(canPick(catalogue, entryOf('Then.when'), AT_ROOT)).toBe(false);
-    // A function an expression begins with is picked where an expression begins, and nowhere after
+    // A root function of an expression is picked where an expression begins, and nowhere after
     // a value.
     expect(canPick(catalogue, entryOf('polars.int_range'), AT_ROOT)).toBe(true);
     expect(canPick(catalogue, entryOf('polars.int_range'), VALUE)).toBe(false);

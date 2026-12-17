@@ -175,7 +175,7 @@ if (COLUMN === undefined || VALUE === undefined || LIST === undefined) {
 }
 
 /**
- * Every function an expression begins with but `col` and `lit`, which are the column and the
+ * Every root function of an expression but `col` and `lit`, which are the column and the
  * literal.
  */
 export const FUNCTIONS = [...catalogue.entries.values()].filter(

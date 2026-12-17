@@ -106,7 +106,7 @@ function leadsTo(
 }
 
 describe('what the expressions that are run begin with', () => {
-  it('are a column, a connected value, a connected list, a literal of each kind a document holds, and each function an expression begins with', () => {
+  it('are a column, a connected value, a connected list, a literal of each kind a document holds, and each root function of an expression', () => {
     expect(ROOTS.map((root) => root.kind)).toEqual([
       'column',
       'connectedValue',
@@ -202,7 +202,7 @@ describe('the grid, run through the functions the components call', () => {
   });
 
   it('finds no entry the engine allows that no list offers', () => {
-    // Every function an expression begins with is offered where an expression begins, and every
+    // Every root function of an expression is offered where an expression begins, and every
     // method of a condition, the further cases' included, is made with `when` and its words.
     expect(
       sorted(

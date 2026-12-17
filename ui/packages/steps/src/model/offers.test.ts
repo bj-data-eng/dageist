@@ -248,7 +248,7 @@ describe('the calls the engine offers at the beginning of an expression', () => 
     expect(root.find((offer) => offer.name === 'col')).toMatchObject({ reason: null });
   });
 
-  it('are every function an expression begins with, `when` first and the others by the words the catalogue gives them', () => {
+  it('are every root function of an expression, `when` first and the others by the words the catalogue gives them', () => {
     const rows = rootOffers(catalogue, atRoot);
     const names = rows.map((row) => row.name);
     // `when` begins most expressions that are more than a value, and the rest follow in the

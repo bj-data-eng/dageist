@@ -663,12 +663,11 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, of which Polars does not broadcast a receiver of one value to many
-    /// values: it takes one value only, as `shift`'s `n` and `fill_value`, which Polars refuses
-    /// many values of, or the values it takes are listed and met by a rule of their own, as the
-    /// values of a replacement are. Every other expression parameter of a method is met by a
-    /// receiver of one value with each of its values, so a method of one value given an operand of
-    /// many gives many.
+    /// The same parameter, of which Polars does not broadcast a scalar receiver to many values:
+    /// it takes a scalar only, as `shift`'s `n` and `fill_value`, which Polars refuses many values
+    /// of, or the values it takes are listed and held by a rule of their own, as the values of a
+    /// replacement are. A scalar receiver is broadcast to every other expression parameter of a
+    /// method, so a method of a scalar given an operand of many values gives many.
     const fn not_broadcasting(mut self) -> Self {
         self.broadcasts = false;
         self

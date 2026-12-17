@@ -547,7 +547,7 @@ fn float_unreadable(number: f64) -> Option<String> {
 fn string_unreadable(string: &str) -> Option<String> {
     string.parse::<u64>().err().map(|_| {
         format!(
-            "n \"{string}\" is not an integer: Polars parses the string `extend_constant` adds by as a `UInt64`"
+            "n \"{string}\" is not a `UInt64`: Polars parses the string `extend_constant` adds by as a `UInt64`"
         )
     })
 }

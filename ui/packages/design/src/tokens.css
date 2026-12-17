@@ -73,7 +73,7 @@
 }
 
 /*
- * What a function that begins an expression is given, in a grid: the name of each named part in a
+ * What a function that is the root of an expression is given, in a grid: the name of each named part in a
  * column of its own, so that the values start in one place, and the values of a list in the
  * column of the values, under one another. A column with no name in it has no width.
  */

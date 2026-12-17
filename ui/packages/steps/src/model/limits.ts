@@ -37,7 +37,7 @@ export type RootKind =
   | 'literalBoolean'
   /** A list literal of integers, floats, strings and Booleans, which a document may hold. */
   | 'literalList'
-  /** A function an expression begins with. */
+  /** A root function of an expression. */
   | 'function';
 
 /** What a declared gap covers. */
