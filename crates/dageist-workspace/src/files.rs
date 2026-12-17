@@ -195,7 +195,7 @@ struct BoundsFile {
 }
 
 /// `value` as the file holds it: JSON laid out two spaces deep, ending with a new line.
-fn text_of(value: &impl Serialize) -> Result<Vec<u8>, WorkspaceError> {
+fn bytes_of(value: &impl Serialize) -> Result<Vec<u8>, WorkspaceError> {
     let mut text = serde_json::to_vec_pretty(value).map_err(|error| WorkspaceError::Format {
         path: String::new(),
         message: error.to_string(),
@@ -413,7 +413,7 @@ pub(crate) fn files_of(saved: &Saved, root: &Path) -> Result<Files, WorkspaceErr
     files.insert(IGNORE.to_owned(), ignore_text().into_bytes());
     files.insert(
         WORKSPACE.to_owned(),
-        text_of(&WorkspaceFile { version: VERSION })?,
+        bytes_of(&WorkspaceFile { version: VERSION })?,
     );
     let bounds: BTreeMap<String, BoundsFile> = saved
         .layout
@@ -430,12 +430,12 @@ pub(crate) fn files_of(saved: &Saved, root: &Path) -> Result<Files, WorkspaceErr
             )
         })
         .collect();
-    files.insert(LAYOUT.to_owned(), text_of(&bounds)?);
+    files.insert(LAYOUT.to_owned(), bytes_of(&bounds)?);
     for (id, node) in saved.graph.nodes() {
         let folder = node_folder(id);
         files.insert(
             format!("{folder}/{NODE}"),
-            text_of(&node_file(root, id, node.name(), node.body())?)?,
+            bytes_of(&node_file(root, id, node.name(), node.body())?)?,
         );
     }
     for (id, document) in &saved.documents {

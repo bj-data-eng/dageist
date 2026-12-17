@@ -16,7 +16,7 @@ use crate::scenarios::*;
 
 /// Answers the questions that come, as a healthy worker does, and says what it was asked.
 ///
-/// In the first generation the question named `PANIC_TEXT` is answered as a panic of Polars,
+/// In the first generation the question named `PANIC_QUESTION` is answered as a panic of Polars,
 /// after which the worker ends; the questions asked before it are held without an answer, and the
 /// worker writes `request` when it holds the first of them. A worker that replaces it answers every
 /// question. Each text asked of a generation is written on a line of its `questions` file, in the
@@ -45,7 +45,7 @@ pub(crate) fn serve_panic_fixture(
             .unwrap();
         writeln!(lines, "{text}").unwrap();
         drop(lines);
-        if first && text != PANIC_TEXT {
+        if first && text != PANIC_QUESTION {
             fs::write(epoch_marker(root, "request", epoch), []).unwrap();
             continue;
         }

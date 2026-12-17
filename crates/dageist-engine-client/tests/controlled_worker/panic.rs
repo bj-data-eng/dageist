@@ -34,7 +34,7 @@ fn a_panic_of_polars_fails_its_question_and_the_question_beside_it_is_asked_of_t
     thread::scope(|scope| {
         let beside = scope.spawn(|| client.parse_date(&context(CALL_BUDGET), "beside"));
         fixture.wait_for_request(original.epoch);
-        let error = question_failure(client.parse_date(&context(CALL_BUDGET), PANIC_TEXT));
+        let error = question_failure(client.parse_date(&context(CALL_BUDGET), PANIC_QUESTION));
         assert!(error.is_panicked(), "the failure is a panic: {error:?}");
         assert!(!error.is_worth_asking_again());
         let said = error.to_string();
@@ -58,7 +58,7 @@ fn a_panic_of_polars_fails_its_question_and_the_question_beside_it_is_asked_of_t
     assert_ne!(replacement.epoch, original.epoch);
     assert_eq!(
         asked(&fixture, original.epoch),
-        ["beside", PANIC_TEXT],
+        ["beside", PANIC_QUESTION],
         "the first worker was asked both"
     );
     assert_eq!(
@@ -68,11 +68,14 @@ fn a_panic_of_polars_fails_its_question_and_the_question_beside_it_is_asked_of_t
     );
 
     assert_eq!(
-        parse_date(&client, PANIC_TEXT),
+        parse_date(&client, PANIC_QUESTION),
         "2:the question that panics",
         "its caller asks it again, and the next worker answers"
     );
-    assert_eq!(asked(&fixture, replacement.epoch), ["beside", PANIC_TEXT]);
+    assert_eq!(
+        asked(&fixture, replacement.epoch),
+        ["beside", PANIC_QUESTION]
+    );
     client.shutdown().unwrap();
 }
 

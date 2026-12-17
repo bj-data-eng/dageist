@@ -33,7 +33,7 @@ pub(super) const LANE_THREAD_PREFIX: &str = "engine-native-";
 /// The names the worker's other threads begin with.
 const WORKER_THREAD_PREFIX: &str = "engine-";
 /// What a panic that carries no string message says.
-const NO_TEXT: &str = "a panic with no text";
+const NO_MESSAGE: &str = "a panic with no text";
 
 /// What a panic said and where it was raised.
 #[derive(Clone)]
@@ -78,7 +78,7 @@ pub(super) fn install_hook() {
         let recorded = Recorded {
             message: info
                 .payload_as_str()
-                .map_or_else(|| NO_TEXT.to_owned(), ToOwned::to_owned),
+                .map_or_else(|| NO_MESSAGE.to_owned(), ToOwned::to_owned),
             location,
         };
         RAISED_HERE.with(|here| *here.borrow_mut() = Some(recorded.clone()));
@@ -99,18 +99,18 @@ fn location_of(info: &PanicHookInfo<'_>) -> Option<String> {
     })
 }
 
-fn text_of(payload: &(dyn Any + Send)) -> String {
+fn message_of(payload: &(dyn Any + Send)) -> String {
     payload
         .downcast_ref::<&str>()
         .map(|text| (*text).to_owned())
         .or_else(|| payload.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| NO_TEXT.to_owned())
+        .unwrap_or_else(|| NO_MESSAGE.to_owned())
 }
 
 /// The panic of Polars that unwound to the caller, with where the hook saw it raised: on this
 /// thread, or on another that the unwind came from, whichever said the same.
 pub(super) fn caught(payload: &(dyn Any + Send)) -> PolarsPanic {
-    let message = text_of(payload);
+    let message = message_of(payload);
     let here = RAISED_HERE.with(|here| here.borrow_mut().take());
     let anywhere = RAISED_ANYWHERE
         .lock()
@@ -148,8 +148,8 @@ mod tests {
 
     #[test]
     fn a_payload_that_is_a_string_is_the_panics_message() {
-        assert_eq!(text_of(&"literal"), "literal");
-        assert_eq!(text_of(&String::from("formatted")), "formatted");
-        assert_eq!(text_of(&7_u8), NO_TEXT);
+        assert_eq!(message_of(&"literal"), "literal");
+        assert_eq!(message_of(&String::from("formatted")), "formatted");
+        assert_eq!(message_of(&7_u8), NO_MESSAGE);
     }
 }

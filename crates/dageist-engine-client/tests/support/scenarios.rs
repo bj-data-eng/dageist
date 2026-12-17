@@ -62,7 +62,7 @@ pub(crate) const MEMORY_BEFORE_REPLACEMENT_EXIT: &str = "exit-twice-after-memory
 pub(crate) const PANIC_BESIDE_QUESTION: &str = "panic-beside-question";
 
 /// The question the worker of `PANIC_BESIDE_QUESTION` answers as a panic of Polars.
-pub(crate) const PANIC_TEXT: &str = "the question that panics";
+pub(crate) const PANIC_QUESTION: &str = "the question that panics";
 
 /// What the panic says, and where it was raised.
 pub(crate) const PANIC_MESSAGE: &str = "cannot get ref Float64 from Boolean";
