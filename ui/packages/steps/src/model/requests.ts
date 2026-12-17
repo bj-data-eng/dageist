@@ -142,13 +142,13 @@ export function literalArgument(
       }
       return itemArgument(literal);
     case 'duration':
-      return { kind: 'duration', text: stringOf(literal) };
+      return { kind: 'duration', value: stringOf(literal) };
     case 'pattern':
-      return { kind: 'pattern', text: stringOf(literal) };
+      return { kind: 'pattern', value: stringOf(literal) };
     case 'timeZone':
       return { kind: 'timeZone', zone: stringOf(literal) };
     case 'path':
-      return { kind: 'path', text: stringOf(literal) };
+      return { kind: 'path', value: stringOf(literal) };
     default:
       return { kind: 'string', value: stringOf(literal) };
   }

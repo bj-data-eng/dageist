@@ -47,7 +47,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
     // execution, for it takes the exponent as an unsigned integer: no table says so, and the steps
     // after it are not counted. A step that takes every 0th row is refused by a rule and is no such
     // step.
-    let below_nothing = checked_expression(
+    let negative_one = checked_expression(
         Root::Call(call("polars.lit", vec![("value", Value::Integer(-1))])),
         vec![],
     )
@@ -59,7 +59,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
         )),
         vec![call(
             "Expr.pow",
-            vec![("exponent", Value::Expression(below_nothing))],
+            vec![("exponent", Value::Expression(negative_one))],
         )],
     )
     .expect("a chain");

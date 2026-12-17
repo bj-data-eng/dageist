@@ -159,7 +159,7 @@ export type ShapeView =
  */
 export type DefaultView =
   | { readonly kind: 'required' }
-  | { readonly kind: 'none' }
+  | { readonly kind: 'pythonNone' }
   | { readonly kind: 'boolean'; readonly value: boolean }
   | { readonly kind: 'integer'; readonly value: number }
   | { readonly kind: 'float'; readonly value: number }
@@ -1046,11 +1046,11 @@ export type ArgumentView =
   | { readonly kind: 'boolean'; readonly value: boolean | null }
   | { readonly kind: 'choice'; readonly word: string }
   | { readonly kind: 'dtype'; readonly name: string }
-  | { readonly kind: 'duration'; readonly text: string }
-  | { readonly kind: 'pattern'; readonly text: string }
+  | { readonly kind: 'duration'; readonly value: string }
+  | { readonly kind: 'pattern'; readonly value: string }
   | { readonly kind: 'timeZone'; readonly zone: string | null }
   | { readonly kind: 'table'; readonly name: string }
-  | { readonly kind: 'path'; readonly text: string }
+  | { readonly kind: 'path'; readonly value: string }
   | { readonly kind: 'pairs'; readonly pairs: readonly ArgumentPairView[] }
   | { readonly kind: 'list'; readonly items: readonly ArgumentView[] };
 
@@ -1154,12 +1154,12 @@ export type WantedView = (typeof WANTED)[number];
 export const PROBLEM_KINDS = [
   'noStep',
   'stepChanged',
-  'nothing',
+  'absent',
   'doesNotFit',
   'wrongLocation',
   'notPerItem',
   'noDefault',
-  'outOfRange',
+  'outOfBounds',
   'unknownEntry',
   'notAStep',
   'takesNoExpression',
@@ -1177,7 +1177,7 @@ export type ProblemView =
   /** The location names a step by an identifier the step at its index does not have. */
   | { readonly kind: 'stepChanged'; readonly found: string }
   /** Nothing is at the location. */
-  | { readonly kind: 'nothing' }
+  | { readonly kind: 'absent' }
   /** What is there has no such part. */
   | { readonly kind: 'doesNotFit'; readonly found: ThingView }
   /** The location names another kind of thing than the edit needs. */
@@ -1187,7 +1187,7 @@ export type ProblemView =
   /** The parameter has no default for the items it has no value for. */
   | { readonly kind: 'noDefault' }
   /** An index out of bounds. */
-  | { readonly kind: 'outOfRange'; readonly index: number; readonly len: number }
+  | { readonly kind: 'outOfBounds'; readonly index: number; readonly length: number }
   /** An entry the catalogue lacks. */
   | { readonly kind: 'unknownEntry'; readonly entry: string }
   /** An entry that adds no step. */
@@ -1266,11 +1266,11 @@ export type ValueRequest =
   | { readonly kind: 'boolean'; readonly value: boolean | null }
   | { readonly kind: 'choice'; readonly word: string }
   | { readonly kind: 'dtype'; readonly name: string }
-  | { readonly kind: 'duration'; readonly text: string }
-  | { readonly kind: 'pattern'; readonly text: string }
+  | { readonly kind: 'duration'; readonly value: string }
+  | { readonly kind: 'pattern'; readonly value: string }
   | { readonly kind: 'timeZone'; readonly zone: string | null }
   | { readonly kind: 'table'; readonly name: string }
-  | { readonly kind: 'path'; readonly text: string }
+  | { readonly kind: 'path'; readonly value: string }
   | {
       readonly kind: 'pairs';
       readonly pairs: ReadonlyArray<{ readonly key: ValueRequest; readonly value: ValueRequest }>;

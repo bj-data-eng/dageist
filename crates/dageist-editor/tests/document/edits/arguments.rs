@@ -1031,12 +1031,15 @@ fn an_item_is_not_moved_to_a_position_that_is_not_one_or_from_a_position_that_is
     assert_eq!(error.location(), &list);
     assert!(matches!(
         error.problem(),
-        EditProblem::OutOfRange { index: 2, len: 2 }
+        EditProblem::OutOfBounds {
+            index: 2,
+            length: 2
+        }
     ));
     let past = list.clone().then(Segment::Item(5));
     assert!(matches!(
         refused(document.move_item(&past, 0)).problem(),
-        EditProblem::Nothing
+        EditProblem::Absent
     ));
     assert!(matches!(
         refused(document.move_item(&list, 0)).problem(),
@@ -1075,10 +1078,13 @@ fn an_entry_is_moved_among_the_entries_of_pairs_by_its_key_or_its_value() {
     let beyond = refused(document.move_pair(&part(Segment::Key(0)), 3));
     assert!(matches!(
         beyond.problem(),
-        EditProblem::OutOfRange { index: 3, len: 3 }
+        EditProblem::OutOfBounds {
+            index: 3,
+            length: 3
+        }
     ));
     let none = refused(document.move_pair(&part(Segment::Key(4)), 0));
-    assert!(matches!(none.problem(), EditProblem::Nothing));
+    assert!(matches!(none.problem(), EditProblem::Absent));
 }
 
 fn shifted(n: Json) -> Json {

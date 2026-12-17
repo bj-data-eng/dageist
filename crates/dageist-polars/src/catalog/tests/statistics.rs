@@ -503,8 +503,8 @@ fn extend_constant_reads_the_first_value_of_a_count_of_a_column_as_polars_does()
     let first_null = col("i").shift(lit(1)).first();
     let said = refused(table(), extended(first_null));
     assert!(said.contains("n can not be None"), "{said}");
-    let below_nothing = (col("i") * lit(-1_i64)).first();
-    assert!(refused(table(), extended(below_nothing)).contains("failed"));
+    let negative_first = (col("i") * lit(-1_i64)).first();
+    assert!(refused(table(), extended(negative_first)).contains("failed"));
     let not_a_number = (col("i").cast(DataType::String) + lit("x")).first();
     assert!(refused(table(), extended(not_a_number)).contains("failed"));
     // The column's first value counts: the rest are not asked.
@@ -518,6 +518,9 @@ fn extend_constant_reads_the_first_value_of_a_count_of_a_column_as_polars_does()
     assert_eq!(selected(table(), extended(a_float)).height(), 7);
     let a_string = col("i").cast(DataType::String).first();
     assert_eq!(selected(table(), extended(a_string)).height(), 7);
-    let before_nothing = (col("i").cast(DataType::Float64) * lit(-0.5_f64)).first();
-    assert_eq!(selected(table(), extended(before_nothing)).height(), 6);
+    let negative_float_first = (col("i").cast(DataType::Float64) * lit(-0.5_f64)).first();
+    assert_eq!(
+        selected(table(), extended(negative_float_first)).height(),
+        6
+    );
 }

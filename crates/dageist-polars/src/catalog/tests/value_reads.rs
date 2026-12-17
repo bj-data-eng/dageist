@@ -10,7 +10,7 @@ use polars::prelude::{
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, expression_arg, method, none, run};
+use super::build::{boolean, expression_arg, method, no_arguments, run};
 
 /// The frame `frame` selected through `expression`, as the column `out`.
 fn selected(frame: &DataFrame, expression: Expr) -> Series {
@@ -65,7 +65,8 @@ fn is_sorted_reads_each_boolean_as_absent_true_false_and_none() {
         [sorted(first, arguments), sorted(second, arguments)]
     };
     let by_descending = |argument: Option<Argument>| {
-        let arguments = argument.map_or_else(none, |argument| given("descending", argument));
+        let arguments =
+            argument.map_or_else(no_arguments, |argument| given("descending", argument));
         both(&arguments, &falling, &rising)
     };
     assert_eq!(by_descending(None), [Some(false), Some(true)]);
@@ -79,7 +80,8 @@ fn is_sorted_reads_each_boolean_as_absent_true_false_and_none() {
     );
     assert_eq!(by_descending(Some(unset())), [Some(true), Some(true)]);
     let by_nulls_last = |argument: Option<Argument>| {
-        let arguments = argument.map_or_else(none, |argument| given("nulls_last", argument));
+        let arguments =
+            argument.map_or_else(no_arguments, |argument| given("nulls_last", argument));
         both(&arguments, &nulls_first, &nulls_last)
     };
     assert_eq!(by_nulls_last(None), [Some(true), Some(false)]);
@@ -98,7 +100,7 @@ fn is_sorted_reads_each_boolean_as_absent_true_false_and_none() {
         .with("descending", boolean(true))
         .with("nulls_last", boolean(true));
     assert_eq!(sorted(&falling_then_nulls, &both_set), Some(true));
-    assert_eq!(sorted(&falling_then_nulls, &none()), Some(false));
+    assert_eq!(sorted(&falling_then_nulls, &no_arguments()), Some(false));
     // An argument that is not a Boolean is refused as it is for any parameter.
     let wrong = given("descending", Argument::String("yes".to_owned()));
     assert!(method("Expr.is_sorted", col("x"), &wrong).is_err());
@@ -230,7 +232,7 @@ fn get_keeps_the_dtype_and_gives_a_null_for_a_null_index() {
 #[test]
 fn get_is_given_an_index() {
     assert!(matches!(
-        method("Expr.get", col("x"), &none()),
+        method("Expr.get", col("x"), &no_arguments()),
         Err(BuildError::Missing { parameter }) if parameter == "index"
     ));
 }
@@ -243,7 +245,10 @@ fn get_is_given_an_index() {
 fn rle_gives_the_length_before_the_value_of_each_run() {
     let frame =
         df!("x" => [Some(1_i64), Some(1), Some(2), Some(2), Some(2), None, None, Some(1)]).unwrap();
-    let runs = selected(&frame, method("Expr.rle", col("x"), &none()).unwrap());
+    let runs = selected(
+        &frame,
+        method("Expr.rle", col("x"), &no_arguments()).unwrap(),
+    );
     assert_eq!(
         runs.dtype(),
         &DataType::Struct(vec![
@@ -270,7 +275,10 @@ fn rle_gives_the_length_before_the_value_of_each_run() {
     assert_eq!(values, [Some(1), Some(2), None, Some(1)]);
     // Strings: a, a, b, null, null.
     let words = df!("s" => [Some("a"), Some("a"), Some("b"), None, None]).unwrap();
-    let runs = selected(&words, method("Expr.rle", col("s"), &none()).unwrap());
+    let runs = selected(
+        &words,
+        method("Expr.rle", col("s"), &no_arguments()).unwrap(),
+    );
     let fields = runs.struct_().expect("a struct");
     assert_eq!(
         fields.field_by_name("value").unwrap().dtype(),
@@ -327,7 +335,7 @@ fn to_physical_gives_the_values_as_they_are_stored() {
     let stored = |name: &str| {
         selected(
             &frame,
-            method("Expr.to_physical", col(name), &none()).expect("the method builds"),
+            method("Expr.to_physical", col(name), &no_arguments()).expect("the method builds"),
         )
     };
     let integer_values = |name: &str| -> Vec<Option<i64>> {
@@ -372,7 +380,7 @@ fn to_physical_gives_the_digits_of_a_decimal_as_a_number_of_128_bits() {
     let frame = DataFrame::new(3, vec![decimals.into()]).unwrap();
     let stored = selected(
         &frame,
-        method("Expr.to_physical", col("c"), &none()).expect("the method builds"),
+        method("Expr.to_physical", col("c"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(stored.dtype(), &DataType::Int128);
     let values: Vec<Option<i128>> = (0..3)
@@ -408,7 +416,7 @@ fn to_physical_gives_the_same_inside_a_list_an_array_and_a_struct() {
     let frame = DataFrame::new(3, vec![days.clone().into()]).unwrap();
     let stored = selected(
         &frame,
-        method("Expr.to_physical", col("l"), &none()).expect("the method builds"),
+        method("Expr.to_physical", col("l"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(stored.dtype(), &DataType::List(Box::new(DataType::Int32)));
     let first = stored.list().unwrap().get_as_series(0).unwrap();
@@ -434,7 +442,7 @@ fn to_physical_gives_the_same_inside_a_list_an_array_and_a_struct() {
     let frame = DataFrame::new(2, vec![pairs.into()]).unwrap();
     let stored = selected(
         &frame,
-        method("Expr.to_physical", col("a"), &none()).expect("the method builds"),
+        method("Expr.to_physical", col("a"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(
         stored.dtype(),
@@ -451,7 +459,7 @@ fn to_physical_gives_the_same_inside_a_list_an_array_and_a_struct() {
     let frame = DataFrame::new(3, vec![made.into()]).unwrap();
     let stored = selected(
         &frame,
-        method("Expr.to_physical", col("st"), &none()).expect("the method builds"),
+        method("Expr.to_physical", col("st"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(
         stored.dtype(),
@@ -491,7 +499,7 @@ fn arr_reverse_reverses_each_array_and_keeps_its_width_and_dtype() {
     let frame = DataFrame::new(3, vec![arrays.into()]).unwrap();
     let reversed = selected(
         &frame,
-        method("Expr.arr.reverse", col("a"), &none()).expect("the method builds"),
+        method("Expr.arr.reverse", col("a"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(
         reversed.dtype(),
@@ -518,7 +526,7 @@ fn arr_reverse_reverses_each_array_and_keeps_its_width_and_dtype() {
     let frame = DataFrame::new(2, vec![words.into()]).unwrap();
     let reversed = selected(
         &frame,
-        method("Expr.arr.reverse", col("a"), &none()).expect("the method builds"),
+        method("Expr.arr.reverse", col("a"), &no_arguments()).expect("the method builds"),
     );
     assert_eq!(
         reversed.dtype(),

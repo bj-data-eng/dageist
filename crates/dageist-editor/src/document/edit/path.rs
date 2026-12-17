@@ -216,7 +216,7 @@ pub(super) fn rebuild_call(
         return Err(Fault::beyond(1, EditProblem::DoesNotFit { found: Thing::Call }).shifted(at));
     };
     let Some(given) = call.argument(name) else {
-        return Err(Fault::beyond(1, EditProblem::Nothing).shifted(at));
+        return Err(Fault::beyond(1, EditProblem::Absent).shifted(at));
     };
     let value = rebuild_value(given, rest, at + 1, leaf)?;
     with_named_argument(call, name, Some(value)).map_err(|fault| fault.shifted(at))
@@ -249,7 +249,7 @@ pub(super) fn rebuild_value(
         )
         .shifted(at)
     };
-    let nothing = || Fault::beyond(1, EditProblem::Nothing).shifted(at);
+    let nothing = || Fault::beyond(1, EditProblem::Absent).shifted(at);
     match (segment, value) {
         (Segment::Item(index), Value::List(items)) => {
             let item = items.get(*index).ok_or_else(nothing)?;

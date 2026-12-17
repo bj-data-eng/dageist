@@ -250,14 +250,14 @@ fn what_is_no_group_cannot_be_taken_apart_or_made_another_group() {
         EditProblem::NotAGroup { entry: Some(ANY) }
     ));
     let past = refused(document.ungroup_item(&predicate_at(5)));
-    assert!(matches!(past.problem(), EditProblem::Nothing));
+    assert!(matches!(past.problem(), EditProblem::Absent));
 }
 
 #[test]
 fn only_a_list_with_a_test_is_grouped_and_only_an_item_is_taken_apart() {
     let empty = read(vec![filter(vec![])]);
     let nothing = refused(empty.group_items(&predicates(), ANY));
-    assert!(matches!(nothing.problem(), EditProblem::Nothing));
+    assert!(matches!(nothing.problem(), EditProblem::Absent));
     let document = read(vec![filter(vec![greater("a", 1)])]);
     let item = refused(document.group_items(&predicate_at(0), ANY));
     assert!(matches!(item.problem(), EditProblem::WrongLocation { .. }));
@@ -400,12 +400,18 @@ fn a_case_that_is_not_there_and_an_expression_that_is_no_condition_are_refused()
     let none = refused(document.remove_case(&expression(), 0));
     assert!(matches!(
         none.problem(),
-        EditProblem::OutOfRange { index: 0, len: 0 }
+        EditProblem::OutOfBounds {
+            index: 0,
+            length: 0
+        }
     ));
     let past = refused(document.insert_case(&expression(), 1));
     assert!(matches!(
         past.problem(),
-        EditProblem::OutOfRange { index: 1, len: 0 }
+        EditProblem::OutOfBounds {
+            index: 1,
+            length: 0
+        }
     ));
     let plain = read(vec![select(col_then("a", vec![]))]);
     let error = refused(plain.insert_case(&expression(), 0));

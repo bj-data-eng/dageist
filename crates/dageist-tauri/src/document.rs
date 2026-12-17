@@ -102,15 +102,15 @@ pub enum ArgumentView {
     /// A dtype, as the document spells it.
     Dtype { name: String },
     /// A duration string.
-    Duration { text: String },
+    Duration { value: String },
     /// A regular expression, as typed.
-    Pattern { text: String },
+    Pattern { value: String },
     /// A time zone as typed, or `None`.
     TimeZone { zone: Option<String> },
     /// The name of a connected table.
     Table { name: String },
     /// A file, folder or cloud location.
-    Path { text: String },
+    Path { value: String },
     /// Key and value entries.
     Pairs { pairs: Vec<PairView> },
     /// An ordered list.
@@ -181,11 +181,17 @@ fn argument_view(value: &Value) -> ArgumentView {
         Value::Dtype(dtype) => ArgumentView::Dtype {
             name: dtype.to_string(),
         },
-        Value::Duration(text) => ArgumentView::Duration { text: text.clone() },
-        Value::Pattern(text) => ArgumentView::Pattern { text: text.clone() },
+        Value::Duration(text) => ArgumentView::Duration {
+            value: text.clone(),
+        },
+        Value::Pattern(text) => ArgumentView::Pattern {
+            value: text.clone(),
+        },
         Value::TimeZone(zone) => ArgumentView::TimeZone { zone: zone.clone() },
         Value::Table(name) => ArgumentView::Table { name: name.clone() },
-        Value::Path(text) => ArgumentView::Path { text: text.clone() },
+        Value::Path(text) => ArgumentView::Path {
+            value: text.clone(),
+        },
         Value::Pairs(pairs) => ArgumentView::Pairs {
             pairs: pairs
                 .iter()
@@ -334,11 +340,11 @@ pub(crate) enum ValueRequest {
     Boolean { value: Option<bool> },
     Choice { word: String },
     Dtype { name: String },
-    Duration { text: String },
-    Pattern { text: String },
+    Duration { value: String },
+    Pattern { value: String },
     TimeZone { zone: Option<String> },
     Table { name: String },
-    Path { text: String },
+    Path { value: String },
     Pairs { pairs: Vec<PairRequest> },
     List { items: Vec<ValueRequest> },
 }
@@ -362,11 +368,11 @@ impl ValueRequest {
                     )
                 })?)
             }
-            Self::Duration { text } => Value::Duration(text.clone()),
-            Self::Pattern { text } => Value::Pattern(text.clone()),
+            Self::Duration { value: text } => Value::Duration(text.clone()),
+            Self::Pattern { value: text } => Value::Pattern(text.clone()),
             Self::TimeZone { zone } => Value::TimeZone(zone.clone()),
             Self::Table { name } => Value::Table(name.clone()),
-            Self::Path { text } => Value::Path(text.clone()),
+            Self::Path { value: text } => Value::Path(text.clone()),
             Self::Pairs { pairs } => Value::Pairs(
                 pairs
                     .iter()
@@ -827,7 +833,7 @@ pub(crate) enum ProblemView {
     /// The location names a step by an identifier the step at its index does not have.
     StepChanged { found: String },
     /// Nothing is at the location.
-    Nothing,
+    Absent,
     /// What is there has no such part.
     DoesNotFit { found: ThingView },
     /// The location names another kind of thing than the edit works on.
@@ -837,7 +843,7 @@ pub(crate) enum ProblemView {
     /// The parameter has no default for the items it has no value for.
     NoDefault,
     /// An index out of bounds.
-    OutOfRange { index: usize, len: usize },
+    OutOfBounds { index: usize, length: usize },
     /// An entry the catalogue lacks.
     UnknownEntry { entry: String },
     /// An entry that starts no step.
@@ -864,12 +870,12 @@ impl ProblemView {
     pub(crate) const KINDS: [&'static str; 16] = [
         "noStep",
         "stepChanged",
-        "nothing",
+        "absent",
         "doesNotFit",
         "wrongLocation",
         "notPerItem",
         "noDefault",
-        "outOfRange",
+        "outOfBounds",
         "unknownEntry",
         "notAStep",
         "takesNoExpression",
@@ -888,7 +894,7 @@ fn problem_view(problem: &EditProblem) -> Result<ProblemView, ErrorView> {
         EditProblem::StepChanged { found } => ProblemView::StepChanged {
             found: found.as_str().to_owned(),
         },
-        EditProblem::Nothing => ProblemView::Nothing,
+        EditProblem::Absent => ProblemView::Absent,
         EditProblem::DoesNotFit { found } => ProblemView::DoesNotFit {
             found: thing_view(*found),
         },
@@ -898,9 +904,9 @@ fn problem_view(problem: &EditProblem) -> Result<ProblemView, ErrorView> {
         },
         EditProblem::NotPerItem => ProblemView::NotPerItem,
         EditProblem::NoDefault => ProblemView::NoDefault,
-        EditProblem::OutOfRange { index, len } => ProblemView::OutOfRange {
+        EditProblem::OutOfBounds { index, length: len } => ProblemView::OutOfBounds {
             index: *index,
-            len: *len,
+            length: *len,
         },
         EditProblem::UnknownEntry(entry) => ProblemView::UnknownEntry {
             entry: entry.clone(),

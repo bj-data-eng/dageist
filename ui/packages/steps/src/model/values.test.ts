@@ -40,9 +40,9 @@ describe('how a literal is shown', () => {
     expect(shownOf({ kind: 'integer', shown: '12' })).toEqual({ isString: false, shown: '12' });
     expect(shownOf({ kind: 'float', shown: '1.5' })).toEqual({ isString: false, shown: '1.5' });
     expect(shownOf({ kind: 'string', value: 'a b' })).toEqual({ isString: true, shown: 'a b' });
-    expect(shownOf({ kind: 'duration', text: '1mo' })).toEqual({ isString: true, shown: '1mo' });
-    expect(shownOf({ kind: 'pattern', text: 'a+' })).toEqual({ isString: true, shown: 'a+' });
-    expect(shownOf({ kind: 'path', text: 'a/b.csv' })).toEqual({
+    expect(shownOf({ kind: 'duration', value: '1mo' })).toEqual({ isString: true, shown: '1mo' });
+    expect(shownOf({ kind: 'pattern', value: 'a+' })).toEqual({ isString: true, shown: 'a+' });
+    expect(shownOf({ kind: 'path', value: 'a/b.csv' })).toEqual({
       isString: true,
       shown: 'a/b.csv',
     });

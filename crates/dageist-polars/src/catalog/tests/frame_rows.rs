@@ -15,7 +15,8 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, LazyFrame, col, df, lit};
 use crate::catalog::{Argument, Arguments};
 
 use super::build::{
-    boolean, columns, expression_arg, integers, many, none, pairs, run, schema, step, string,
+    boolean, columns, expression_arg, integers, many, no_arguments, pairs, run, schema, step,
+    string,
 };
 
 fn table() -> LazyFrame {
@@ -185,7 +186,7 @@ fn a_constraint_removes_the_rows_its_column_equals_and_all_of_them_together() {
 /// columns and their dtypes.
 #[test]
 fn a_remove_of_no_predicate_and_no_constraint_removes_every_row() {
-    let frame = stepped("LazyFrame.remove", &none());
+    let frame = stepped("LazyFrame.remove", &no_arguments());
     kept_the_table(&frame);
     assert_eq!(frame.height(), 0);
 }
@@ -395,7 +396,7 @@ fn select_seq_repeats_the_one_value_beside_a_column() {
 /// Python's `select_seq()`: no expression gives a table of no columns.
 #[test]
 fn select_seq_of_no_expressions_is_a_table_of_no_columns() {
-    let frame = stepped("LazyFrame.select_seq", &none());
+    let frame = stepped("LazyFrame.select_seq", &no_arguments());
     assert_eq!(frame.width(), 0);
 }
 
@@ -441,7 +442,7 @@ fn with_columns_seq_repeats_the_one_value_and_of_no_expressions_keeps_the_table(
     assert_eq!(integers(&frame, "t"), [Some(8); 4]);
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), Some(4)]);
 
-    let frame = stepped("LazyFrame.with_columns_seq", &none());
+    let frame = stepped("LazyFrame.with_columns_seq", &no_arguments());
     assert_eq!(names(&frame), ["i", "s", "b", "u"]);
     assert_eq!(dtypes(&frame), own_dtypes());
 }
@@ -454,7 +455,7 @@ fn the_schemas_the_steps_plan_are_the_dtypes_they_run_to() {
             "LazyFrame.remove",
             predicates(vec![expression_arg(col("b"))]),
         ),
-        ("LazyFrame.remove", none()),
+        ("LazyFrame.remove", no_arguments()),
         (
             "LazyFrame.gather",
             Arguments::new().with("indices", indices(&[0, 2])),

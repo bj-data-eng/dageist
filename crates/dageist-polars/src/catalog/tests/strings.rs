@@ -9,7 +9,7 @@ use crate::catalog::{Argument, Arguments};
 use crate::questions::{check_pattern, pattern_groups};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, dtype_of, expression_arg, method, none, run, string};
+use super::build::{boolean, dtype_of, expression_arg, method, no_arguments, run, string};
 
 /// The string `id` gives each row of `frame`'s column `t`, a null as `None`.
 fn strings(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<String>> {
@@ -49,7 +49,7 @@ fn the_case_of_a_string_changes_as_the_documentation_shows() {
     ])
     .unwrap();
     assert_eq!(
-        strings(&quotes, "Expr.str.to_titlecase", &none()),
+        strings(&quotes, "Expr.str.to_titlecase", &no_arguments()),
         some(&[
             Some("'E.T. Phone Home'"),
             Some("You Talkin' To Me?"),
@@ -59,11 +59,11 @@ fn the_case_of_a_string_changes_as_the_documentation_shows() {
     );
     let mixed = df!("t" => [Some("Café Ünï"), None]).unwrap();
     assert_eq!(
-        strings(&mixed, "Expr.str.to_uppercase", &none()),
+        strings(&mixed, "Expr.str.to_uppercase", &no_arguments()),
         some(&[Some("CAFÉ ÜNÏ"), None])
     );
     assert_eq!(
-        strings(&mixed, "Expr.str.to_lowercase", &none()),
+        strings(&mixed, "Expr.str.to_lowercase", &no_arguments()),
         some(&[Some("café ünï"), None])
     );
 }
@@ -72,7 +72,7 @@ fn the_case_of_a_string_changes_as_the_documentation_shows() {
 fn a_string_is_reversed_by_characters_and_not_by_bytes() {
     let words = df!("t" => [Some("héllo"), Some(""), None]).unwrap();
     assert_eq!(
-        strings(&words, "Expr.str.reverse", &none()),
+        strings(&words, "Expr.str.reverse", &no_arguments()),
         some(&[Some("olléh"), Some(""), None])
     );
 }
@@ -82,7 +82,7 @@ fn lengths_count_characters_and_bytes_and_are_unsigned_counts() {
     // `Café` is four characters and five bytes, `東京` two characters and six bytes.
     let words = df!("t" => [Some("Café"), Some("345"), Some("東京"), None]).unwrap();
     let counted = |id: &str| -> Vec<Option<u32>> {
-        let expr = method(id, col("t"), &none()).expect("the method builds");
+        let expr = method(id, col("t"), &no_arguments()).expect("the method builds");
         run(words.clone().lazy().select([expr.alias("out")]))
             .column("out")
             .expect("a column")
@@ -105,7 +105,7 @@ fn lengths_count_characters_and_bytes_and_are_unsigned_counts() {
 fn trimming_takes_whitespace_when_no_characters_are_given_and_those_given_otherwise() {
     let words = df!("t" => [" hello", "\nworld"]).unwrap();
     assert_eq!(
-        strings(&words, "Expr.str.strip_chars", &none()),
+        strings(&words, "Expr.str.strip_chars", &no_arguments()),
         some(&[Some("hello"), Some("world")])
     );
     // A string given strips the characters in it from both ends, and whitespace only if it
@@ -501,13 +501,13 @@ fn a_join_gives_one_string_and_skips_nulls_unless_it_is_asked_to_keep_them() {
         joined(&given("delimiter", string("-"))),
         some(&[Some("1-3")])
     );
-    assert_eq!(joined(&none()), some(&[Some("13")]));
+    assert_eq!(joined(&no_arguments()), some(&[Some("13")]));
     assert_eq!(
         joined(&given("ignore_nulls", boolean(false))),
         some(&[None])
     );
     // One value, whatever the rows, and a string, whatever it joins.
-    let one = method("Expr.str.join", col("i"), &none()).unwrap();
+    let one = method("Expr.str.join", col("i"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&one), DataType::String);
 }
 
@@ -518,7 +518,7 @@ fn a_str_method_refuses_integers() {
         "Expr.str.len_chars",
         "Expr.str.reverse",
     ] {
-        let on_numbers = method(id, col("i"), &none()).expect("the method builds");
+        let on_numbers = method(id, col("i"), &no_arguments()).expect("the method builds");
         let frame = super::build::sample().select([on_numbers.alias("out")]);
         assert!(
             frame.clone().collect().is_err(),
@@ -963,7 +963,7 @@ fn the_groups_of_a_pattern_are_the_fields_of_a_struct_of_what_each_matched() {
 fn the_characters_of_a_pattern_are_escaped_to_mean_themselves() {
     let rows = dated();
     assert_eq!(
-        strings(&rows, "Expr.str.escape_regex", &none()),
+        strings(&rows, "Expr.str.escape_regex", &no_arguments()),
         some(&[
             Some("Crab"),
             Some("cat and dog"),

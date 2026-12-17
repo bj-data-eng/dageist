@@ -104,7 +104,7 @@ impl Document {
         let kept = through.map_or(0, |at| at + 1);
         self.with_expression(location, expression.path().len(), &|held| {
             if kept > held.methods().len() {
-                return Err(Fault::beyond(1, EditProblem::Nothing));
+                return Err(Fault::beyond(1, EditProblem::Absent));
             }
             let expression =
                 checked_expression(held.root().clone(), held.methods()[..kept].to_vec())
@@ -156,9 +156,9 @@ impl Document {
         self.with_expression(expression, expression.path().len(), &|held| {
             let mut methods = held.methods().to_vec();
             if at > methods.len() {
-                return Err(Fault::here(EditProblem::OutOfRange {
+                return Err(Fault::here(EditProblem::OutOfBounds {
                     index: at,
-                    len: methods.len(),
+                    length: methods.len(),
                 }));
             }
             methods.insert(at, call.clone());
@@ -195,7 +195,7 @@ impl Document {
             let old = held
                 .methods()
                 .get(at)
-                .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
+                .ok_or_else(|| Fault::beyond(1, EditProblem::Absent))?;
             let made = method_call(entry, insertion_point, Some(old), questions)
                 .map_err(|fault| fault.shifted(1))?;
             let mut methods = held.methods().to_vec();
@@ -216,7 +216,7 @@ impl Document {
         let (expression, at) = method_of(method)?;
         self.with_expression(method, expression.path().len(), &|held| {
             if at >= held.methods().len() {
-                return Err(Fault::beyond(1, EditProblem::Nothing));
+                return Err(Fault::beyond(1, EditProblem::Absent));
             }
             let mut methods = held.methods().to_vec();
             methods.remove(at);
@@ -237,10 +237,13 @@ impl Document {
         self.with_expression(method, expression.path().len(), &|held| {
             let len = held.methods().len();
             if at >= len {
-                return Err(Fault::beyond(1, EditProblem::Nothing));
+                return Err(Fault::beyond(1, EditProblem::Absent));
             }
             if to >= len {
-                return Err(Fault::here(EditProblem::OutOfRange { index: to, len }));
+                return Err(Fault::here(EditProblem::OutOfBounds {
+                    index: to,
+                    length: len,
+                }));
             }
             let mut methods = held.methods().to_vec();
             let moved = methods.remove(at);

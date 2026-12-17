@@ -140,7 +140,7 @@ describe('a variant the census gains that the editor lacks', () => {
     ]);
   });
 
-  it('fails the check where it is a class of dtype, a shape or a state of a condition the grid does not hold', () => {
+  it('fails the check where it is a class of dtype, a result length or a state of a condition the grid does not hold', () => {
     expect(planFor(plus('dtypeClasses', 'Decimal(38, 9)')).unplanned).toEqual([
       'dtype class Decimal(38, 9): not in the grid',
     ]);

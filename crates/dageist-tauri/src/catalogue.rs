@@ -111,8 +111,7 @@ pub(crate) enum DefaultView {
     /// It must be given.
     Required,
     /// Python's `None`: unset, which leaves the choice to Polars.
-    #[serde(rename = "none")]
-    Unset,
+    PythonNone,
     Boolean {
         value: bool,
     },
@@ -388,7 +387,7 @@ const fn applies_view(applies: Applies) -> AppliesView {
 fn default_view(default: ParameterDefault) -> DefaultView {
     match default.value() {
         DefaultValue::Required => DefaultView::Required,
-        DefaultValue::Unset => DefaultView::Unset,
+        DefaultValue::Unset => DefaultView::PythonNone,
         DefaultValue::Boolean(value) => DefaultView::Boolean { value },
         DefaultValue::Integer(value) => DefaultView::Integer { value },
         DefaultValue::Float(value) => DefaultView::Float { value },
@@ -708,7 +707,7 @@ mod tests {
                         "hint": "value to fill the resulting nulls with",
                         "kind": { "kind": "expression" },
                         "shape": { "shape": "one" },
-                        "default": { "kind": "none" },
+                        "default": { "kind": "pythonNone" },
                         "defaultSetting": null,
                         "contextPosition": null,
                         "offered": true
@@ -837,7 +836,11 @@ mod tests {
         // `LazyFrame.join(..., coalesce=None, allow_parallel=True)`, `filter(*predicates)`,
         // `filter(**constraints)`, and `LazyFrame.pivot(separator='_')`.
         let cases = [
-            ("LazyFrame.join", "coalesce", json!({ "kind": "none" })),
+            (
+                "LazyFrame.join",
+                "coalesce",
+                json!({ "kind": "pythonNone" }),
+            ),
             (
                 "LazyFrame.join",
                 "allow_parallel",

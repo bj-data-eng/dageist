@@ -42,7 +42,7 @@ pub enum ResultLength {
 }
 
 impl ResultLength {
-    /// Every shape.
+    /// Every result length.
     pub const ALL: [Self; 3] = [Self::Scalar, Self::FrameLength, Self::Counted];
 
     /// The word the tables use.
@@ -55,7 +55,7 @@ impl ResultLength {
         }
     }
 
-    /// The shape the tables write as `word`.
+    /// The result length the tables write as `word`.
     #[must_use]
     pub fn from_name(word: &str) -> Option<Self> {
         Self::ALL

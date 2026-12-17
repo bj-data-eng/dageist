@@ -78,7 +78,7 @@ pub enum EditProblem {
     },
     /// No part is at the `Location`: a parameter that is not given, or an item,
     /// entry or method out of bounds.
-    Nothing,
+    Absent,
     /// The last segment of the `Location` names a part that what is there does not
     /// have, such as an item of an argument that is not a list.
     DoesNotFit {
@@ -101,11 +101,11 @@ pub enum EditProblem {
     NoDefault,
     /// An index out of bounds of what the edit puts something into, or moves
     /// something within.
-    OutOfRange {
+    OutOfBounds {
         /// The position that was asked for.
         index: usize,
         /// How many there are.
-        len: usize,
+        length: usize,
     },
     /// An identifier that is no entry of the catalogue.
     UnknownEntry(String),
@@ -167,7 +167,7 @@ impl fmt::Display for EditProblem {
                 "the step at the index given is now {:?}: the location is out of date",
                 found.as_str()
             ),
-            Self::Nothing => {
+            Self::Absent => {
                 formatter.write_str("no argument, item or method is at the location given")
             }
             Self::DoesNotFit { found } => {
@@ -185,8 +185,11 @@ impl fmt::Display for EditProblem {
             Self::NoDefault => {
                 formatter.write_str("the parameter has no default for the items it is not set for")
             }
-            Self::OutOfRange { index, len } => {
-                write!(formatter, "index {index} is out of bounds for length {len}")
+            Self::OutOfBounds { index, length } => {
+                write!(
+                    formatter,
+                    "index {index} is out of bounds for length {length}"
+                )
             }
             Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry `{entry}`"),
             Self::NotAStep { entry } => write!(formatter, "`{entry}` cannot start a step"),

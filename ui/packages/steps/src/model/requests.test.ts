@@ -203,13 +203,13 @@ describe('a literal as the argument of a parameter', () => {
   it('is the string where the parameter takes a duration, a pattern, a time zone or a path', () => {
     expect(literalArgument({ kind: 'duration' }, stringLiteral('1d'))).toEqual({
       kind: 'duration',
-      text: '1d',
+      value: '1d',
     });
     expect(
       literalArgument({ kind: 'pattern', literalParameter: null }, stringLiteral('a.*')),
     ).toEqual({
       kind: 'pattern',
-      text: 'a.*',
+      value: 'a.*',
     });
     expect(literalArgument({ kind: 'timeZone', none: null }, stringLiteral('UTC'))).toEqual({
       kind: 'timeZone',
@@ -217,7 +217,7 @@ describe('a literal as the argument of a parameter', () => {
     });
     expect(literalArgument({ kind: 'path' }, stringLiteral('a/b'))).toEqual({
       kind: 'path',
-      text: 'a/b',
+      value: 'a/b',
     });
   });
 

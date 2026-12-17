@@ -37,7 +37,7 @@ fn integer_literal(value: i64) -> Argument {
     Argument::Integer(value)
 }
 
-fn nothing() -> Argument {
+fn null_boolean() -> Argument {
     Argument::Boolean(None)
 }
 
@@ -63,14 +63,14 @@ fn a_list_of_floats_is_a_list_of_floats_of_64_bits() {
 
 #[test]
 fn the_first_element_that_is_no_null_types_the_list_and_a_null_is_kept() {
-    let (dtype, value) = selected(&listed(vec![nothing(), integer_literal(1)], None));
+    let (dtype, value) = selected(&listed(vec![null_boolean(), integer_literal(1)], None));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Int64)));
     assert_eq!(value, "[null, 1]");
     let (dtype, value) = selected(&listed(vec![string("a"), string("b")], None));
     assert_eq!(dtype, DataType::List(Box::new(DataType::String)));
     assert_eq!(value, "[\"a\", \"b\"]");
     let (dtype, value) = selected(&listed(
-        vec![Argument::Boolean(Some(true)), nothing()],
+        vec![Argument::Boolean(Some(true)), null_boolean()],
         None,
     ));
     assert_eq!(dtype, DataType::List(Box::new(DataType::Boolean)));
@@ -347,7 +347,7 @@ fn a_string_that_follows_another_pattern_than_the_first_is_refused_not_made_a_nu
     assert_eq!(spaced.null_count(), 0);
     let times = elements(vec![string("01:02:03"), string("1:2:3")], DataType::Time);
     assert_eq!(times.null_count(), 0);
-    let kept = elements(vec![string("2020-01-06"), nothing()], DataType::Date);
+    let kept = elements(vec![string("2020-01-06"), null_boolean()], DataType::Date);
     assert_eq!(kept.null_count(), 1);
     assert_eq!(format!("{}", kept.get(0).expect("a day")), "2020-01-06");
 }
@@ -387,7 +387,7 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_what_the_literal_takes(
         ),
     ] {
         let given = listed(
-            vec![string("x"), nothing()],
+            vec![string("x"), null_boolean()],
             Some(DataType::List(Box::new(DataType::Duration(unit)))),
         );
         let refused = function("polars.lit", &given).expect_err("a string as a length of time");
@@ -397,7 +397,7 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_what_the_literal_takes(
 
 #[test]
 fn booleans_and_strings_are_held_only_by_their_own_dtype() {
-    let booleans = elements(vec![boolean(true), nothing()], DataType::Boolean);
+    let booleans = elements(vec![boolean(true), null_boolean()], DataType::Boolean);
     assert_eq!(
         booleans.get(1).expect("a null"),
         polars::prelude::AnyValue::Null
@@ -474,29 +474,33 @@ fn a_null_beside_elements_of_more_than_one_dtype_is_refused_as_polars_refuses_it
     // Polars attaches to an error it raises while it builds a `Series`.
     for (items, said) in [
         (
-            vec![Argument::Boolean(Some(true)), integer_literal(1), nothing()],
+            vec![
+                Argument::Boolean(Some(true)),
+                integer_literal(1),
+                null_boolean(),
+            ],
             "unexpected value while building Series of type Int64; found value of type Boolean: true",
         ),
         (
-            vec![nothing(), integer_literal(1), Argument::Float(1.5)],
+            vec![null_boolean(), integer_literal(1), Argument::Float(1.5)],
             "unexpected value while building Series of type Float64; found value of type Int64: 1",
         ),
         (
-            vec![integer_literal(1), nothing(), string("a")],
+            vec![integer_literal(1), null_boolean(), string("a")],
             "unexpected value while building Series of type String; found value of type Int64: 1",
         ),
         (
-            vec![string("a"), nothing(), Argument::Float(1.5)],
+            vec![string("a"), null_boolean(), Argument::Float(1.5)],
             "unexpected value while building Series of type String; found value of type Float64: 1.5",
         ),
         (
-            vec![string("a"), nothing(), Argument::Boolean(Some(true))],
+            vec![string("a"), null_boolean(), Argument::Boolean(Some(true))],
             "unexpected value while building Series of type String; found value of type Boolean: true",
         ),
         (
             vec![
                 Argument::Float(1.5),
-                nothing(),
+                null_boolean(),
                 Argument::Boolean(Some(true)),
             ],
             "unexpected value while building Series of type Float64; found value of type Boolean: true",
@@ -505,7 +509,7 @@ fn a_null_beside_elements_of_more_than_one_dtype_is_refused_as_polars_refuses_it
             vec![
                 integer_literal(1),
                 Argument::Float(1.5),
-                nothing(),
+                null_boolean(),
                 string("a"),
             ],
             "unexpected value while building Series of type String; found value of type Int64: 1",

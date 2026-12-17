@@ -8,7 +8,7 @@ use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
 use super::build::{
-    boolean, choice, dtype_of, expression_arg, floats, integers, method, none, run,
+    boolean, choice, dtype_of, expression_arg, floats, integers, method, no_arguments, run,
 };
 
 /// `entry` applied to the column `x` of `frame` and run: the column it gives.
@@ -114,11 +114,11 @@ fn a_limit_stops_a_forward_or_backward_fill_after_that_many_nulls_in_a_row() {
     );
     // Without a limit every null with a value before it is filled.
     assert_eq!(
-        limited("Expr.forward_fill", none()),
+        limited("Expr.forward_fill", no_arguments()),
         [None, Some(1), Some(1), Some(1), Some(5), Some(5)]
     );
     assert_eq!(
-        limited("Expr.backward_fill", none()),
+        limited("Expr.backward_fill", no_arguments()),
         [Some(1), Some(1), Some(5), Some(5), Some(5), None]
     );
 }
@@ -190,14 +190,14 @@ fn nan_is_filled_and_dropped_apart_from_null() {
         floats(&filled, "out"),
         [Some(1.0), Some(0.0), None, Some(3.0)]
     );
-    let dropped = run_on(&frame, "Expr.drop_nans", &none());
+    let dropped = run_on(&frame, "Expr.drop_nans", &no_arguments());
     assert_eq!(floats(&dropped, "out"), [Some(1.0), None, Some(3.0)]);
 }
 
 #[test]
 fn drop_nulls_leaves_the_values_that_are_not_null_and_so_fewer_rows() {
     let frame = df!("x" => [Some(1_i64), None, Some(3), None]).unwrap();
-    let out = run_on(&frame, "Expr.drop_nulls", &none());
+    let out = run_on(&frame, "Expr.drop_nulls", &no_arguments());
     assert_eq!(integers(&out, "out"), [Some(1), Some(3)]);
 }
 
@@ -207,7 +207,7 @@ fn the_tests_of_a_number_tell_nan_and_infinity_from_the_rest() {
         "x" => [Some(1.0_f64), Some(f64::NAN), Some(f64::INFINITY), Some(f64::NEG_INFINITY), None]
     )
     .unwrap();
-    let test = |id: &str| test_of(&frame, id, &none());
+    let test = |id: &str| test_of(&frame, id, &no_arguments());
     assert_eq!(
         test("Expr.is_nan"),
         [Some(false), Some(true), Some(false), Some(false), None]
@@ -230,7 +230,7 @@ fn the_tests_of_a_number_tell_nan_and_infinity_from_the_rest() {
 #[test]
 fn the_tests_of_repetition_look_at_the_whole_column_and_count_a_null_as_a_value() {
     let frame = df!("x" => [Some(1_i64), Some(2), Some(1), Some(3), None, None]).unwrap();
-    let test = |id: &str| test_of(&frame, id, &none());
+    let test = |id: &str| test_of(&frame, id, &no_arguments());
     // 1 occurs twice and null twice, 2 and 3 once each.
     let (yes, no) = (Some(true), Some(false));
     assert_eq!(test("Expr.is_duplicated"), [yes, no, yes, no, yes, yes]);
@@ -244,18 +244,24 @@ fn the_tests_of_repetition_look_at_the_whole_column_and_count_a_null_as_a_value(
 fn the_nulls_of_a_column_are_counted_and_a_column_without_nulls_counts_zero() {
     let with = df!("x" => [Some(1_i64), None, Some(3), None]).unwrap();
     let without = df!("x" => [1_i64, 2]).unwrap();
-    let count = run_on(&with, "Expr.null_count", &none());
+    let count = run_on(&with, "Expr.null_count", &no_arguments());
     assert_eq!(integers_u32(&count), [2]);
     assert_eq!(
-        integers_u32(&run_on(&without, "Expr.null_count", &none())),
+        integers_u32(&run_on(&without, "Expr.null_count", &no_arguments())),
         [0]
     );
-    assert_eq!(test_of(&with, "Expr.has_nulls", &none()), [Some(true)]);
-    assert_eq!(test_of(&without, "Expr.has_nulls", &none()), [Some(false)]);
+    assert_eq!(
+        test_of(&with, "Expr.has_nulls", &no_arguments()),
+        [Some(true)]
+    );
+    assert_eq!(
+        test_of(&without, "Expr.has_nulls", &no_arguments()),
+        [Some(false)]
+    );
     // The count is an index-sized number, and `has_nulls` gives one value that is a Boolean.
-    let counted = method("Expr.null_count", col("i"), &none()).unwrap();
+    let counted = method("Expr.null_count", col("i"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&counted), DataType::UInt32);
-    let held = method("Expr.has_nulls", col("i"), &none()).unwrap();
+    let held = method("Expr.has_nulls", col("i"), &no_arguments()).unwrap();
     assert_eq!(dtype_of(&held), DataType::Boolean);
 }
 
@@ -309,7 +315,7 @@ fn two_numbers_are_close_within_the_tolerances_and_nan_is_equal_to_itself_only_w
     );
     // With no tolerance but the default relative one, only values equal to nine digits are close.
     assert_eq!(
-        run_close(&frame, none()),
+        run_close(&frame, no_arguments()),
         [Some(false), Some(false), Some(false)]
     );
     let near = df!(
@@ -317,11 +323,11 @@ fn two_numbers_are_close_within_the_tolerances_and_nan_is_equal_to_itself_only_w
         "y" => [1.000_000_000_1_f64, 1.01],
     )
     .unwrap();
-    assert_eq!(run_close(&near, none()), [Some(true), Some(false)]);
+    assert_eq!(run_close(&near, no_arguments()), [Some(true), Some(false)]);
     let relaxed = Arguments::new().with("rel_tol", Argument::Float(0.1));
     assert_eq!(run_close(&near, relaxed), [Some(true), Some(true)]);
     let nans = df!("x" => [f64::NAN], "y" => [f64::NAN]).unwrap();
-    assert_eq!(run_close(&nans, none()), [Some(false)]);
+    assert_eq!(run_close(&nans, no_arguments()), [Some(false)]);
     let equal = Arguments::new().with("nans_equal", boolean(true));
     assert_eq!(run_close(&nans, equal), [Some(true)]);
 }
@@ -354,7 +360,7 @@ fn cast_to(frame: &DataFrame, dtype: DataType, extra: Arguments) -> Result<DataF
 
 #[test]
 fn a_cast_to_a_dtype_gives_that_dtype_and_must_give_it() {
-    let missing = method("Expr.cast", col("i"), &none()).unwrap_err();
+    let missing = method("Expr.cast", col("i"), &no_arguments()).unwrap_err();
     assert!(matches!(
         missing,
         BuildError::Missing { parameter } if parameter.as_ref() == "dtype"
@@ -365,7 +371,7 @@ fn a_cast_to_a_dtype_gives_that_dtype_and_must_give_it() {
         assert_eq!(dtype_of(&built), dtype);
     }
     let frame = df!("x" => [1_i64, 2, 3]).unwrap();
-    let string = cast_to(&frame, DataType::String, none()).unwrap();
+    let string = cast_to(&frame, DataType::String, no_arguments()).unwrap();
     let values: Vec<_> = string
         .column("out")
         .unwrap()
@@ -387,7 +393,7 @@ fn a_cast_to_a_dtype_gives_that_dtype_and_must_give_it() {
 #[test]
 fn a_cast_refuses_a_value_that_does_not_fit_unless_it_is_not_strict_or_wraps() {
     let frame = df!("x" => [1_i64, 2, 300]).unwrap();
-    let strict = cast_to(&frame, DataType::UInt8, none());
+    let strict = cast_to(&frame, DataType::UInt8, no_arguments());
     assert!(
         strict
             .unwrap_err()
@@ -474,7 +480,7 @@ fn the_nulls_methods_keep_the_dtype_they_are_given_and_the_checks_give_a_boolean
         "Expr.backward_fill",
     ] {
         for (column, expected) in [("i", DataType::Int64), ("s", DataType::String)] {
-            let built = method(id, col(column), &none()).unwrap();
+            let built = method(id, col(column), &no_arguments()).unwrap();
             assert_eq!(dtype_of(&built), expected, "{id} of {column}");
         }
     }
@@ -488,7 +494,7 @@ fn the_nulls_methods_keep_the_dtype_they_are_given_and_the_checks_give_a_boolean
         "Expr.is_first_distinct",
         "Expr.is_last_distinct",
     ] {
-        let built = method(id, col("f"), &none()).unwrap();
+        let built = method(id, col("f"), &no_arguments()).unwrap();
         assert_eq!(dtype_of(&built), DataType::Boolean, "{id}");
     }
 }

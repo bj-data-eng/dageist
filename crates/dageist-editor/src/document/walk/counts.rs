@@ -498,7 +498,7 @@ pub(super) fn extension_count_unreadable(
     }
     let literal = match method.argument("n") {
         Some(Value::Integer(number)) => {
-            return Ok((*number < 0).then(|| below_nothing(i128::from(*number))));
+            return Ok((*number < 0).then(|| negative_count(i128::from(*number))));
         }
         Some(Value::Expression(expression)) if expression.methods().is_empty() => {
             match expression.root() {
@@ -512,7 +512,9 @@ pub(super) fn extension_count_unreadable(
         return Ok(None);
     };
     Ok(match (literal.argument("dtype"), value) {
-        (None, Value::Integer(number)) => (*number < 0).then(|| below_nothing(i128::from(*number))),
+        (None, Value::Integer(number)) => {
+            (*number < 0).then(|| negative_count(i128::from(*number)))
+        }
         (None, Value::Float(number)) => float_unreadable(*number),
         (None, Value::String(string)) => string_unreadable(string),
         (None, Value::Boolean(None)) => Some(NULL_COUNT.to_owned()),
@@ -527,7 +529,7 @@ pub(super) fn extension_count_unreadable(
 const NULL_COUNT: &str =
     "n can not be None for extend_constant: Polars reads it as the number of values to add";
 
-fn below_nothing(number: i128) -> String {
+fn negative_count(number: i128) -> String {
     format!(
         "n {number} is below nothing: Polars reads the number of values extend_constant adds as an unsigned whole number"
     )
@@ -553,14 +555,14 @@ fn string_unreadable(string: &str) -> Option<String> {
 fn scalar_unreadable(value: &ScalarValue) -> Option<String> {
     match value {
         ScalarValue::Null => Some(NULL_COUNT.to_owned()),
-        ScalarValue::Integer(number) => (*number < 0).then(|| below_nothing(*number)),
+        ScalarValue::Integer(number) => (*number < 0).then(|| negative_count(*number)),
         ScalarValue::Float32(bits) => float_unreadable(f64::from(f32::from_bits(*bits))),
         ScalarValue::Float64(bits) => float_unreadable(f64::from_bits(*bits)),
         ScalarValue::Float16(bits) => float_unreadable(half_value(*bits)),
         ScalarValue::String(string) => string_unreadable(string),
-        ScalarValue::Date(number) => (*number < 0).then(|| below_nothing(i128::from(*number))),
+        ScalarValue::Date(number) => (*number < 0).then(|| negative_count(i128::from(*number))),
         ScalarValue::Datetime(number) | ScalarValue::Duration(number) => {
-            (*number < 0).then(|| below_nothing(i128::from(*number)))
+            (*number < 0).then(|| negative_count(i128::from(*number)))
         }
         ScalarValue::Unsigned(_)
         | ScalarValue::Boolean(_)

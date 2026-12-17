@@ -109,7 +109,7 @@ describe('the catalogue the host sends', () => {
           hint: 'value to fill the resulting nulls with',
           kind: { kind: 'expression' },
           shape: { shape: 'one' },
-          default: { kind: 'none' },
+          default: { kind: 'pythonNone' },
           defaultSetting: null,
           contextPosition: null,
           offered: true,

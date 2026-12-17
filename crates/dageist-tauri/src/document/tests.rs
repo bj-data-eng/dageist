@@ -998,7 +998,7 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
     )
     .expect("an answer");
     assert_eq!(answer["status"], "refused");
-    assert_eq!(answer["problem"]["kind"], "outOfRange");
+    assert_eq!(answer["problem"]["kind"], "outOfBounds");
 }
 
 #[test]

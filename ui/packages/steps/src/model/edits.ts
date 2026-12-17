@@ -21,12 +21,12 @@ export function handlingOf(problem: ProblemView): Handling {
       return 'askForValue';
     case 'noStep':
     case 'stepChanged':
-    case 'nothing':
+    case 'absent':
     case 'doesNotFit':
     case 'wrongLocation':
     case 'notPerItem':
     case 'noDefault':
-    case 'outOfRange':
+    case 'outOfBounds':
     case 'unknownEntry':
     case 'notAStep':
     case 'takesNoExpression':

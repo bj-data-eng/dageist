@@ -8,7 +8,7 @@ use polars::prelude::{DataFrame, DataType, IntoLazy, TimeUnit, col, df, lit};
 use crate::catalog::Arguments;
 use dageist_catalog::entry;
 
-use super::build::{boolean, choice, expression_arg, method, none, run, string};
+use super::build::{boolean, choice, expression_arg, method, no_arguments, run, string};
 
 /// 2024-02-29 13:45:30.123456 (a Thursday, in a leap year) and 2023-02-10, which are
 /// 1,709,214,330,123,456 microseconds and 19,398 days after the Unix epoch, each beside a null.
@@ -62,7 +62,7 @@ fn a_datetime_is_split_into_its_calendar_components_with_the_dtypes_polars_docum
         ("Expr.dt.second", DataType::Int8, 30),
     ];
     for (id, dtype, expected) in parts {
-        let (found, values) = integers(id, "t", &none());
+        let (found, values) = integers(id, "t", &no_arguments());
         assert_eq!(found, dtype, "{id}");
         assert_eq!(values, [Some(expected), None], "{id}");
     }
@@ -72,7 +72,7 @@ fn a_datetime_is_split_into_its_calendar_components_with_the_dtypes_polars_docum
         ("Expr.dt.nanosecond", 123_456_000),
     ];
     for (id, expected) in fractions {
-        let (found, values) = integers(id, "t", &none());
+        let (found, values) = integers(id, "t", &no_arguments());
         assert_eq!(found, DataType::Int32, "{id}");
         assert_eq!(values, [Some(expected), None], "{id}");
     }
@@ -91,23 +91,23 @@ fn the_parts_of_a_date_are_those_of_the_calendar_and_a_year_of_28_days_is_no_lea
         ("Expr.dt.days_in_month", 28),
     ];
     for (id, expected) in parts {
-        let (_, values) = integers(id, "d", &none());
+        let (_, values) = integers(id, "d", &no_arguments());
         assert_eq!(values, [Some(expected), None], "{id}");
     }
-    let (dtype, leap) = integers("Expr.dt.is_leap_year", "d", &none());
+    let (dtype, leap) = integers("Expr.dt.is_leap_year", "d", &no_arguments());
     assert_eq!(dtype, DataType::Boolean);
     assert_eq!(leap, [Some(0), None]);
-    let (_, leap) = integers("Expr.dt.is_leap_year", "t", &none());
+    let (_, leap) = integers("Expr.dt.is_leap_year", "t", &no_arguments());
     assert_eq!(leap, [Some(1), None]);
 }
 
 #[test]
 fn the_last_day_of_the_month_keeps_the_dtype_of_what_it_follows() {
     // 2023-02-28 is 19,416 days after the Unix epoch.
-    let (dtype, days) = integers("Expr.dt.month_end", "d", &none());
+    let (dtype, days) = integers("Expr.dt.month_end", "d", &no_arguments());
     assert_eq!(dtype, DataType::Date);
     assert_eq!(days, [Some(19_416), None]);
-    let (dtype, _) = integers("Expr.dt.month_end", "t", &none());
+    let (dtype, _) = integers("Expr.dt.month_end", "t", &no_arguments());
     assert_eq!(dtype, DataType::Datetime(TimeUnit::Microseconds, None));
 }
 
@@ -159,7 +159,7 @@ fn a_duration_is_counted_in_integer_and_in_fractional_units() {
         ("Expr.dt.total_nanoseconds", 93_784_500_000_000),
     ];
     for (id, expected) in totals {
-        let expr = method(id, col("n"), &none()).expect("the method builds");
+        let expr = method(id, col("n"), &no_arguments()).expect("the method builds");
         let out = run(a_length_of_time().lazy().select([expr.alias("out")]));
         let column = out.column("out").expect("a column");
         assert_eq!(column.dtype(), &DataType::Int64, "{id}");
@@ -211,9 +211,9 @@ fn a_datetime_is_counted_since_the_unix_epoch_in_the_unit_asked_for() {
         assert_eq!(values, [Some(expected), None], "{id} {unit}");
     }
     // The unit is `us` where none is given.
-    let (_, values) = integers("Expr.dt.timestamp", "t", &none());
+    let (_, values) = integers("Expr.dt.timestamp", "t", &no_arguments());
     assert_eq!(values, [Some(1_709_214_330_123_456), None]);
-    let (_, values) = integers("Expr.dt.epoch", "t", &none());
+    let (_, values) = integers("Expr.dt.epoch", "t", &no_arguments());
     assert_eq!(values, [Some(1_709_214_330_123_456), None]);
     // A date is counted from midnight, in days or in seconds.
     let given = Arguments::new().with("time_unit", choice("d"));
@@ -395,7 +395,7 @@ fn a_datetime_is_written_by_a_format_and_by_iso_where_none_is_given() {
     let written = |id: &str, column: &str, format: Option<&str>| {
         let given = match format {
             Some(format) => Arguments::new().with("format", string(format)),
-            None => none(),
+            None => no_arguments(),
         };
         let expr = method(id, col(column), &given).expect("the method builds");
         let out = run(datetime_and_date().lazy().select([expr.alias("out")]));

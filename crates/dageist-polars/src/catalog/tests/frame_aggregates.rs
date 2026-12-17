@@ -20,7 +20,7 @@ use polars::prelude::{
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{choice, expression_arg, none, run, step};
+use super::build::{choice, expression_arg, no_arguments, run, step};
 
 const DAYS: [Option<i32>; 5] = [Some(18_262), Some(18_264), None, Some(18_266), Some(18_270)];
 
@@ -123,7 +123,7 @@ fn assert_answers(
 fn max_and_min_are_the_largest_and_smallest_of_every_column_in_its_dtype() {
     assert_answers(
         "LazyFrame.max",
-        &none(),
+        &no_arguments(),
         [
             (DataType::Int64, Some(7.0)),
             (DataType::Float64, Some(4.0)),
@@ -135,7 +135,7 @@ fn max_and_min_are_the_largest_and_smallest_of_every_column_in_its_dtype() {
     );
     assert_answers(
         "LazyFrame.min",
-        &none(),
+        &no_arguments(),
         [
             (DataType::Int64, Some(1.0)),
             (DataType::Float64, Some(0.5)),
@@ -153,7 +153,7 @@ fn max_and_min_are_the_largest_and_smallest_of_every_column_in_its_dtype() {
 fn mean_and_median_are_floats_and_datetimes_and_a_null_string() {
     assert_answers(
         "LazyFrame.mean",
-        &none(),
+        &no_arguments(),
         [
             (DataType::Float64, Some(3.5)),
             (DataType::Float64, Some(2.125)),
@@ -165,7 +165,7 @@ fn mean_and_median_are_floats_and_datetimes_and_a_null_string() {
     );
     assert_answers(
         "LazyFrame.median",
-        &none(),
+        &no_arguments(),
         [
             (DataType::Float64, Some(3.0)),
             (DataType::Float64, Some(2.0)),
@@ -183,7 +183,7 @@ fn mean_and_median_are_floats_and_datetimes_and_a_null_string() {
 fn sum_counts_the_true_booleans_and_leaves_a_date_and_a_string_null() {
     assert_answers(
         "LazyFrame.sum",
-        &none(),
+        &no_arguments(),
         [
             (DataType::Int64, Some(14.0)),
             (DataType::Float64, Some(8.5)),
@@ -200,17 +200,17 @@ fn count_and_null_count_give_a_u32_of_the_values_and_of_the_nulls_for_every_dtyp
     for (id, expected) in [("LazyFrame.count", 4.0), ("LazyFrame.null_count", 1.0)] {
         assert_answers(
             id,
-            &none(),
+            &no_arguments(),
             std::array::from_fn(|_| (DataType::UInt32, Some(expected))),
             (DataType::UInt32, None),
         );
-        let frame = stepped(id, &none());
+        let frame = stepped(id, &no_arguments());
         assert_column(&frame, "s", &DataType::UInt32, Some(expected));
     }
 }
 
 fn ddof(number: i64) -> Arguments {
-    none().with("ddof", Argument::Integer(number))
+    no_arguments().with("ddof", Argument::Integer(number))
 }
 
 /// `ddof` is the count the divisor is less than: the variance of `i` is 7 where it is 1, 5.25 where
@@ -228,7 +228,7 @@ fn std_and_var_divide_by_the_count_less_ddof_and_leave_a_date_and_a_string_null(
     };
     assert_answers(
         "LazyFrame.var",
-        &none(),
+        &no_arguments(),
         answers(7.0, 2.229_166_666_666_666_5, 0.25),
         (DataType::String, None),
     );
@@ -246,7 +246,7 @@ fn std_and_var_divide_by_the_count_less_ddof_and_leave_a_date_and_a_string_null(
     );
     assert_answers(
         "LazyFrame.std",
-        &none(),
+        &no_arguments(),
         answers(2.645_751_311_064_590_7, 1.493_039_405_597_409_7, 0.5),
         (DataType::String, None),
     );
@@ -279,7 +279,11 @@ fn std_and_var_refuse_the_degrees_of_freedom_a_byte_does_not_hold() {
         assert!(step(id, table(), &ddof(255)).is_ok(), "{id} 255");
         assert!(
             matches!(
-                step(id, table(), &none().with("ddof", Argument::Float(1.5))),
+                step(
+                    id,
+                    table(),
+                    &no_arguments().with("ddof", Argument::Float(1.5))
+                ),
                 Err(BuildError::WrongKind { .. })
             ),
             "{id} 1.5"
@@ -288,7 +292,7 @@ fn std_and_var_refuse_the_degrees_of_freedom_a_byte_does_not_hold() {
 }
 
 fn quantile(share: Argument, method: Option<&str>) -> Arguments {
-    let arguments = none().with("quantile", share);
+    let arguments = no_arguments().with("quantile", share);
     match method {
         Some(word) => arguments.with("interpolation", choice(word)),
         None => arguments,
@@ -388,7 +392,7 @@ fn quantile_takes_its_share_as_a_number_or_an_expression_of_one_value() {
 #[test]
 fn quantile_needs_a_share_and_one_of_the_words_python_takes() {
     assert!(matches!(
-        step("LazyFrame.quantile", table(), &none()),
+        step("LazyFrame.quantile", table(), &no_arguments()),
         Err(BuildError::Missing { .. })
     ));
     let word = quantile(Argument::Expression(lit(0.5)), Some("nearly"));
@@ -400,7 +404,7 @@ fn quantile_needs_a_share_and_one_of_the_words_python_takes() {
 #[test]
 fn every_step_over_no_rows_gives_one_row_with_the_sum_and_the_counts_zero() {
     let empty = || table().limit(0);
-    let frame = run(step("LazyFrame.sum", empty(), &none()).unwrap());
+    let frame = run(step("LazyFrame.sum", empty(), &no_arguments()).unwrap());
     assert_eq!(frame.height(), 1);
     assert_column(&frame, "i", &DataType::Int64, Some(0.0));
     assert_column(&frame, "f", &DataType::Float64, Some(0.0));
@@ -408,7 +412,7 @@ fn every_step_over_no_rows_gives_one_row_with_the_sum_and_the_counts_zero() {
     assert_column(&frame, "dur", &duration(), Some(0.0));
     assert_eq!(string_value(&frame), None);
     for id in ["LazyFrame.count", "LazyFrame.null_count"] {
-        let frame = run(step(id, empty(), &none()).unwrap());
+        let frame = run(step(id, empty(), &no_arguments()).unwrap());
         assert_eq!(frame.height(), 1, "{id}");
         assert_column(&frame, "i", &DataType::UInt32, Some(0.0));
     }
@@ -420,7 +424,7 @@ fn every_step_over_no_rows_gives_one_row_with_the_sum_and_the_counts_zero() {
         "LazyFrame.std",
         "LazyFrame.var",
     ] {
-        let frame = run(step(id, empty(), &none()).unwrap());
+        let frame = run(step(id, empty(), &no_arguments()).unwrap());
         assert_eq!(frame.height(), 1, "{id}");
         assert_eq!(number(&frame, "i"), None, "{id}");
         assert_eq!(number(&frame, "dur"), None, "{id}");
@@ -443,16 +447,16 @@ fn every_step_over_all_nulls_counts_the_nulls_and_gives_no_value() {
         .unwrap()
         .lazy()
     };
-    let frame = run(step("LazyFrame.null_count", nulls(), &none()).unwrap());
+    let frame = run(step("LazyFrame.null_count", nulls(), &no_arguments()).unwrap());
     assert_column(&frame, "i", &DataType::UInt32, Some(3.0));
     assert_column(&frame, "s", &DataType::UInt32, Some(3.0));
-    let frame = run(step("LazyFrame.count", nulls(), &none()).unwrap());
+    let frame = run(step("LazyFrame.count", nulls(), &no_arguments()).unwrap());
     assert_column(&frame, "i", &DataType::UInt32, Some(0.0));
-    let frame = run(step("LazyFrame.sum", nulls(), &none()).unwrap());
+    let frame = run(step("LazyFrame.sum", nulls(), &no_arguments()).unwrap());
     assert_column(&frame, "i", &DataType::Int64, Some(0.0));
-    let frame = run(step("LazyFrame.mean", nulls(), &none()).unwrap());
+    let frame = run(step("LazyFrame.mean", nulls(), &no_arguments()).unwrap());
     assert_column(&frame, "i", &DataType::Float64, None);
-    let frame = run(step("LazyFrame.max", nulls(), &none()).unwrap());
+    let frame = run(step("LazyFrame.max", nulls(), &no_arguments()).unwrap());
     assert_column(&frame, "i", &DataType::Int64, None);
 }
 
@@ -465,16 +469,16 @@ fn every_step_over_a_table_of_no_column_gives_the_one_row_python_gives() {
     let without_columns = || table().drop(by_name(["i", "f", "b", "s", "d", "dur"], true, true));
     let share = quantile(Argument::Expression(lit(0.5)), None);
     let shapes: Vec<(&str, (usize, usize))> = [
-        ("LazyFrame.max", none()),
-        ("LazyFrame.min", none()),
-        ("LazyFrame.mean", none()),
-        ("LazyFrame.median", none()),
-        ("LazyFrame.sum", none()),
-        ("LazyFrame.std", none()),
-        ("LazyFrame.var", none()),
+        ("LazyFrame.max", no_arguments()),
+        ("LazyFrame.min", no_arguments()),
+        ("LazyFrame.mean", no_arguments()),
+        ("LazyFrame.median", no_arguments()),
+        ("LazyFrame.sum", no_arguments()),
+        ("LazyFrame.std", no_arguments()),
+        ("LazyFrame.var", no_arguments()),
         ("LazyFrame.quantile", share),
-        ("LazyFrame.null_count", none()),
-        ("LazyFrame.count", none()),
+        ("LazyFrame.null_count", no_arguments()),
+        ("LazyFrame.count", no_arguments()),
     ]
     .into_iter()
     .map(|(id, arguments)| {
@@ -508,7 +512,7 @@ fn sum_widens_the_integers_below_32_bits_and_keeps_the_wider_ones() {
             .map(|(name, given, _)| col("n").cast(given.clone()).alias(*name))
             .collect::<Vec<_>>(),
     );
-    let frame = run(step("LazyFrame.sum", table, &none()).unwrap());
+    let frame = run(step("LazyFrame.sum", table, &no_arguments()).unwrap());
     for (name, _, expected) in widths {
         assert_column(&frame, name, &expected, Some(2.0));
     }

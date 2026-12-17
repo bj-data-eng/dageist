@@ -18,7 +18,7 @@ use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
 use super::build::{
-    boolean, columns, floats, integers, many, none, pairs, run, schema, step, string,
+    boolean, columns, floats, integers, many, no_arguments, pairs, run, schema, step, string,
 };
 
 fn scalars() -> LazyFrame {
@@ -442,7 +442,7 @@ fn cast_of_a_column_that_is_not_there_is_refused_by_polars() {
 #[test]
 fn cast_without_dtypes_or_with_another_kind_is_refused() {
     assert!(matches!(
-        step("LazyFrame.cast", scalars(), &none()),
+        step("LazyFrame.cast", scalars(), &no_arguments()),
         Err(BuildError::Missing { parameter }) if parameter == "dtypes"
     ));
     assert!(matches!(
@@ -628,7 +628,7 @@ fn explode_refuses_a_column_that_is_no_list_at_execution_and_takes_it_where_the_
 #[test]
 fn explode_without_columns_is_missing() {
     assert!(matches!(
-        step("LazyFrame.explode", lists(), &none()),
+        step("LazyFrame.explode", lists(), &no_arguments()),
         Err(BuildError::Missing { parameter }) if parameter == "columns"
     ));
 }
@@ -677,7 +677,7 @@ fn unnest_names_each_column_by_the_struct_the_separator_and_the_field() {
 /// Python's `unnest()`: every struct column, and `unnest("s", "t")`: the two it names.
 #[test]
 fn unnest_of_no_column_takes_every_struct_and_of_two_takes_both() {
-    let all = run(unnested(&none()));
+    let all = run(unnested(&no_arguments()));
     assert_eq!(names_of(&all), ["k", "x", "y", "z"]);
     assert_eq!(floats(&all, "z"), [Some(1.5), Some(0.0)]);
     let two = run(unnested(
@@ -691,7 +691,7 @@ fn unnest_of_no_column_takes_every_struct_and_of_two_takes_both() {
 /// Python's `unnest()` of a table with no struct: the table as it was.
 #[test]
 fn unnest_of_no_column_of_a_table_with_no_struct_changes_nothing() {
-    let frame = run(step("LazyFrame.unnest", wide(), &none()).unwrap());
+    let frame = run(step("LazyFrame.unnest", wide(), &no_arguments()).unwrap());
     assert_eq!(names_of(&frame), ["k", "a", "b", "c"]);
 }
 
@@ -726,7 +726,7 @@ fn unpivoted(frame: LazyFrame, arguments: &Arguments) -> DataFrame {
 #[test]
 fn unpivot_gives_a_row_for_each_column_and_row_with_the_dtype_of_the_columns_together() {
     let numbers = wide().select([polars::prelude::col("a"), polars::prelude::col("b")]);
-    let frame = unpivoted(numbers, &none());
+    let frame = unpivoted(numbers, &no_arguments());
     assert_eq!(
         dtypes(&frame),
         named(

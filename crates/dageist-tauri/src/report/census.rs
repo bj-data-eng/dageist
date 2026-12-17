@@ -765,7 +765,7 @@ fn resolutions() -> Vec<ResolutionView> {
 fn defaults() -> Vec<DefaultView> {
     every_variant!(DefaultView;
         Required => [DefaultView::Required],
-        Unset => [DefaultView::Unset],
+        PythonNone => [DefaultView::PythonNone],
         Boolean => [DefaultView::Boolean { value: false }],
         Integer => [DefaultView::Integer { value: 0 }],
         Float => [DefaultView::Float { value: 0.0 }],
@@ -800,12 +800,12 @@ fn problems() -> Vec<ProblemView> {
     every_variant!(ProblemView;
         NoStep => [ProblemView::NoStep { steps: 0 }],
         StepChanged => [ProblemView::StepChanged { found: String::new() }],
-        Nothing => [ProblemView::Nothing],
+        Absent => [ProblemView::Absent],
         DoesNotFit => [ProblemView::DoesNotFit { found: ThingView::Step }],
         WrongLocation => [ProblemView::WrongLocation { needs: WantedView::Call, found: ThingView::Step }],
         NotPerItem => [ProblemView::NotPerItem],
         NoDefault => [ProblemView::NoDefault],
-        OutOfRange => [ProblemView::OutOfRange { index: 0, len: 0 }],
+        OutOfBounds => [ProblemView::OutOfBounds { index: 0, length: 0 }],
         UnknownEntry => [ProblemView::UnknownEntry { entry: String::new() }],
         NotAStep => [ProblemView::NotAStep { entry: "" }],
         TakesNoExpression => [ProblemView::TakesNoExpression { entry: "" }],

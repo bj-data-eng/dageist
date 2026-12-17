@@ -74,21 +74,21 @@ fn a_location_with_no_part_at_its_end_is_refused_at_the_segment_that_has_none() 
     assert_refused(
         document.set_argument(&past, Value::Columns(vec!["x".to_owned()])),
         &past,
-        |problem| matches!(problem, EditProblem::Nothing),
+        |problem| matches!(problem, EditProblem::Absent),
     );
     assert_refused(document.remove_item(&past), &past, |problem| {
-        matches!(problem, EditProblem::Nothing)
+        matches!(problem, EditProblem::Absent)
     });
     let not_given = inside(2, "third", vec![parameter("validate")]);
     assert_refused(document.clear_argument(&not_given), &not_given, |problem| {
-        matches!(problem, EditProblem::Nothing)
+        matches!(problem, EditProblem::Absent)
     });
     // The way stops at the first segment that has no part there.
     let deeper = inside(2, "third", vec![parameter("validate"), Segment::Item(0)]);
     assert_refused(
         document.set_argument(&deeper, Value::Integer(1)),
         &not_given,
-        |problem| matches!(problem, EditProblem::Nothing),
+        |problem| matches!(problem, EditProblem::Absent),
     );
 }
 
@@ -194,18 +194,42 @@ fn a_position_out_of_bounds_is_refused_for_the_list_it_was_asked_in() {
     assert_refused(
         document.insert_item(&columns, 5, Value::Columns(vec!["x".to_owned()])),
         &columns,
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 5, len: 1 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 5,
+                    length: 1
+                }
+            )
+        },
     );
     assert_refused(
         document.move_step(&step_at(0, "first"), 3),
         &step_at(0, "first"),
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 3, len: 3 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 3,
+                    length: 3
+                }
+            )
+        },
     );
     let expression = inside(0, "first", vec![parameter("exprs"), Segment::Item(0)]);
     assert_refused(
         document.insert_method(&expression, 2, "Expr.abs", None, questions),
         &expression,
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 2, len: 0 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 2,
+                    length: 0
+                }
+            )
+        },
     );
     let frame = StepFrame {
         columns: &[],
@@ -214,7 +238,15 @@ fn a_position_out_of_bounds_is_refused_for_the_list_it_was_asked_in() {
     assert_refused(
         document.add_step(4, "LazyFrame.head", &frame),
         &dageist_engine_contract::Location::default(),
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 4, len: 3 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 4,
+                    length: 3
+                }
+            )
+        },
     );
 }
 
@@ -358,7 +390,15 @@ fn a_per_key_value_is_refused_for_a_key_the_sort_does_not_have() {
             Value::Boolean(Some(true)),
         ),
         &inside(0, "order", vec![parameter("descending")]),
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 5, len: 2 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 5,
+                    length: 2
+                }
+            )
+        },
     );
 }
 
@@ -408,7 +448,15 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
     assert_refused(
         document.move_method(&expression.clone().then(Segment::Method(0)), 2),
         &expression,
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 2, len: 2 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 2,
+                    length: 2
+                }
+            )
+        },
     );
     let mapping = inside(1, "renamed", vec![parameter("mapping")]);
     assert_refused(
@@ -419,7 +467,15 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
             Value::String("y".to_owned()),
         ),
         &mapping,
-        |problem| matches!(problem, EditProblem::OutOfRange { index: 2, len: 1 }),
+        |problem| {
+            matches!(
+                problem,
+                EditProblem::OutOfBounds {
+                    index: 2,
+                    length: 1
+                }
+            )
+        },
     );
 }
 
@@ -429,7 +485,7 @@ fn a_refusal_of_a_location_with_the_largest_index_can_be_shown() {
     // Each segment that counts from one when it is shown, at the largest number there is.
     let list = Thing::Value(ValueKind::List);
     let ways = [
-        (Segment::Item(usize::MAX), EditProblem::Nothing),
+        (Segment::Item(usize::MAX), EditProblem::Absent),
         (
             Segment::Key(usize::MAX),
             EditProblem::DoesNotFit { found: list },
@@ -462,7 +518,7 @@ fn a_refusal_of_a_location_with_the_largest_index_can_be_shown() {
         vec![parameter("columns"), Segment::Item(usize::MAX)],
     );
     let error = refused(document.remove_item(&item));
-    assert!(matches!(error.problem(), EditProblem::Nothing));
+    assert!(matches!(error.problem(), EditProblem::Absent));
     assert!(error.to_string().contains("item"), "{error}");
     // A step number that no document has, with no identifier to show it by.
     let error = refused(
@@ -516,7 +572,7 @@ fn a_location_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_
     // The `Location` for the old step is not refused: it clears an argument the new step does not
     // have.
     let error = refused(again.clear_argument(&old_location));
-    assert!(matches!(error.problem(), EditProblem::Nothing));
+    assert!(matches!(error.problem(), EditProblem::Absent));
     // ... and it edits the new step where the way leads somewhere in it.
     let edited = again
         .set_argument(&old_location, Value::Boolean(Some(false)))

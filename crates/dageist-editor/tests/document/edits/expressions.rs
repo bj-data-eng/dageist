@@ -739,7 +739,7 @@ fn only_a_method_or_a_first_call_is_wrapped_and_a_method_that_is_not_there_is_no
     let error = refused(document.wrap_expression(&item(), "polars.coalesce"));
     assert!(matches!(error.problem(), EditProblem::WrongLocation { .. }));
     let past = refused(document.wrap_expression(&method(3), "polars.coalesce"));
-    assert!(matches!(past.problem(), EditProblem::Nothing));
+    assert!(matches!(past.problem(), EditProblem::Absent));
     assert_eq!(past.location(), &method(3));
 }
 

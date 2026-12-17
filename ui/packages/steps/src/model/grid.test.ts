@@ -93,7 +93,7 @@ describe('the context positions the engine was asked about', () => {
 
 /**
  * Whether an expression that begins with `kind` leads to a position of a value of the class `dtype`
- * and shape `shape`.
+ * and result length `resultLength`.
  */
 function leadsTo(
   kind: string,

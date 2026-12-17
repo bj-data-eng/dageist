@@ -110,7 +110,7 @@ export function shownOf(argument: ArgumentView | undefined): Shown | null {
     case 'duration':
     case 'pattern':
     case 'path':
-      return { isString: true, shown: argument.text };
+      return { isString: true, shown: argument.value };
     case 'field':
       return { isString: true, shown: argument.name };
     case 'timeZone':

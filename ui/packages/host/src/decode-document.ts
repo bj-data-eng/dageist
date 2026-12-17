@@ -142,17 +142,17 @@ function readArgumentTagged(): Decode<ArgumentView> {
       }),
     },
     duration: {
-      fields: ['text'],
+      fields: ['value'],
       read: (fields, path) => ({
         kind: 'duration',
-        text: readProperty(fields, path, 'text', readString),
+        value: readProperty(fields, path, 'value', readString),
       }),
     },
     pattern: {
-      fields: ['text'],
+      fields: ['value'],
       read: (fields, path) => ({
         kind: 'pattern',
-        text: readProperty(fields, path, 'text', readString),
+        value: readProperty(fields, path, 'value', readString),
       }),
     },
     timeZone: {
@@ -170,10 +170,10 @@ function readArgumentTagged(): Decode<ArgumentView> {
       }),
     },
     path: {
-      fields: ['text'],
+      fields: ['value'],
       read: (fields, path) => ({
         kind: 'path',
-        text: readProperty(fields, path, 'text', readString),
+        value: readProperty(fields, path, 'value', readString),
       }),
     },
     pairs: {
@@ -243,7 +243,7 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
       found: readProperty(fields, path, 'found', readString),
     }),
   },
-  nothing: { fields: [], read: () => ({ kind: 'nothing' }) },
+  absent: { fields: [], read: () => ({ kind: 'absent' }) },
   doesNotFit: {
     fields: ['found'],
     read: (fields, path) => ({
@@ -261,12 +261,12 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
   },
   notPerItem: { fields: [], read: () => ({ kind: 'notPerItem' }) },
   noDefault: { fields: [], read: () => ({ kind: 'noDefault' }) },
-  outOfRange: {
-    fields: ['index', 'len'],
+  outOfBounds: {
+    fields: ['index', 'length'],
     read: (fields, path) => ({
-      kind: 'outOfRange',
+      kind: 'outOfBounds',
       index: readProperty(fields, path, 'index', readCount),
-      len: readProperty(fields, path, 'len', readCount),
+      length: readProperty(fields, path, 'length', readCount),
     }),
   },
   unknownEntry: {

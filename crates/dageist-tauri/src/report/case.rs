@@ -43,7 +43,7 @@ enum Held<'a> {
     Call(&'a Call),
     Value(&'a Value),
     /// The beginning of an expression that calls no function: a hole or an input.
-    Nothing,
+    NoFunction,
     /// A column name in a list of column names.
     Column(&'a str),
 }
@@ -111,7 +111,7 @@ fn follow<'a>(
                 });
                 match expression.root() {
                     Root::Call(call) => Held::Call(call),
-                    Root::Hole | Root::Input(_) => Held::Nothing,
+                    Root::Hole | Root::Input(_) => Held::NoFunction,
                 }
             }
             (Held::Value(Value::Expression(expression)), Segment::Method(method)) => {

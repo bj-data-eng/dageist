@@ -203,7 +203,10 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
     let error = refused(document.insert_group_call(&step_at(0, "g"), 3, "LazyGroupBy.sum"));
     assert!(matches!(
         error.problem(),
-        EditProblem::OutOfRange { index: 3, len: 2 }
+        EditProblem::OutOfBounds {
+            index: 3,
+            length: 2
+        }
     ));
     let error = refused(document.insert_group_call(&step_at(0, "g"), 0, "Expr.sum"));
     assert!(
@@ -217,7 +220,7 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
         "{error}"
     );
     let error = refused(document.remove_group_call(&inside(0, "g", vec![Segment::Method(2)])));
-    assert!(matches!(error.problem(), EditProblem::Nothing), "{error}");
+    assert!(matches!(error.problem(), EditProblem::Absent), "{error}");
 }
 
 #[test]

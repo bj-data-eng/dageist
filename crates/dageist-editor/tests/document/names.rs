@@ -68,7 +68,7 @@ fn suffix(word: &str) -> Value {
     call("Expr.name.suffix", json!({ "suffix": string(word) }))
 }
 
-fn nothing(entry: &str) -> Value {
+fn without_arguments(entry: &str) -> Value {
     call(entry, json!({}))
 }
 
@@ -132,7 +132,7 @@ fn a_prefix_a_suffix_and_an_alias_change_the_name_in_the_order_they_are_called()
 #[test]
 fn a_call_that_is_no_name_method_keeps_the_name() {
     assert_eq!(
-        names_of(vec![alias("w"), nothing("Expr.is_null")]),
+        names_of(vec![alias("w"), without_arguments("Expr.is_null")]),
         named(&["Ab", "w", "w"])
     );
 }
@@ -160,11 +160,14 @@ fn the_string_of_a_name_is_stripped_and_cased_as_polars_does_it() {
         Some("ab".to_owned())
     );
     assert_eq!(
-        names_of(vec![nothing("Expr.name.to_lowercase")])[1],
+        names_of(vec![without_arguments("Expr.name.to_lowercase")])[1],
         Some("ab".to_owned())
     );
     assert_eq!(
-        names_of(vec![alias("ßÄ"), nothing("Expr.name.to_uppercase")])[2],
+        names_of(vec![
+            alias("ßÄ"),
+            without_arguments("Expr.name.to_uppercase")
+        ])[2],
         Some("SSÄ".to_owned())
     );
 }
@@ -189,14 +192,14 @@ fn replace_gives_the_name_where_the_pattern_reads_as_the_string_it_is_and_none_w
 #[test]
 fn keep_gives_the_name_of_the_first_column_the_expression_reads() {
     assert_eq!(
-        names_of(vec![alias("w"), nothing("Expr.name.keep")]),
+        names_of(vec![alias("w"), without_arguments("Expr.name.keep")]),
         named(&["Ab", "w", "Ab"])
     );
     let lit_plus_column = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![
             call("Expr.add", json!({ "other": column_argument("k") })),
-            nothing("Expr.name.keep"),
+            without_arguments("Expr.name.keep"),
         ],
     );
     let walk = selecting(vec![lit_plus_column]);
@@ -219,7 +222,7 @@ fn keep_is_refused_of_an_expression_that_reads_no_column() {
     ] {
         let walk = selecting(vec![expression_from(
             root.clone(),
-            vec![nothing("Expr.name.keep")],
+            vec![without_arguments("Expr.name.keep")],
         )]);
         assert_eq!(
             rule_of(&walk),
@@ -231,7 +234,7 @@ fn keep_is_refused_of_an_expression_that_reads_no_column() {
     let before_a_column = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         vec![
-            nothing("Expr.name.keep"),
+            without_arguments("Expr.name.keep"),
             call("Expr.add", json!({ "other": column_argument("k") })),
         ],
     );
@@ -242,7 +245,7 @@ fn keep_is_refused_of_an_expression_that_reads_no_column() {
     // A literal that is aliased is no column either, and one beside a column is.
     let aliased = expression_from(
         call("polars.lit", json!({ "value": { "integer": 1 } })),
-        vec![alias("x"), nothing("Expr.name.keep")],
+        vec![alias("x"), without_arguments("Expr.name.keep")],
     );
     assert_eq!(
         rule_of(&selecting(vec![aliased])),
@@ -292,13 +295,19 @@ fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
     // Polars puts the values of a group in place of `element()`, so `keep` finds a column, before
     // or after a method that takes one value of them, and whatever the expression has besides.
     for after in [
-        vec![nothing("Expr.name.keep")],
-        vec![nothing("Expr.first"), nothing("Expr.name.keep")],
-        vec![nothing("Expr.name.keep"), nothing("Expr.first")],
+        vec![without_arguments("Expr.name.keep")],
+        vec![
+            without_arguments("Expr.first"),
+            without_arguments("Expr.name.keep"),
+        ],
+        vec![
+            without_arguments("Expr.name.keep"),
+            without_arguments("Expr.first"),
+        ],
         vec![
             call("Expr.add", json!({ "other": integer_literal(1) })),
-            nothing("Expr.first"),
-            nothing("Expr.name.keep"),
+            without_arguments("Expr.first"),
+            without_arguments("Expr.name.keep"),
         ],
     ] {
         let walk = pivoting(expression_from(
@@ -321,7 +330,10 @@ fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
     ] {
         let walk = pivoting(expression_from(
             root.clone(),
-            vec![nothing("Expr.first"), nothing("Expr.name.keep")],
+            vec![
+                without_arguments("Expr.first"),
+                without_arguments("Expr.name.keep"),
+            ],
         ));
         assert_eq!(
             rule_of(&walk),
@@ -375,7 +387,7 @@ fn a_function_that_names_several_columns_gives_each_the_name_a_call_gives_it() {
         assert_eq!(
             all_names(
                 root.clone(),
-                vec![prefix("p_"), nothing("Expr.name.to_uppercase")]
+                vec![prefix("p_"), without_arguments("Expr.name.to_uppercase")]
             ),
             vec![
                 listed(&["Ab", "k"]),
@@ -386,7 +398,10 @@ fn a_function_that_names_several_columns_gives_each_the_name_a_call_gives_it() {
         // Each keeps the name of its own column, and `alias` writes one name for all of them, which
         // Polars refuses where a step writes two columns of one name.
         assert_eq!(
-            all_names(root.clone(), vec![alias("w"), nothing("Expr.name.keep")]),
+            all_names(
+                root.clone(),
+                vec![alias("w"), without_arguments("Expr.name.keep")]
+            ),
             vec![
                 listed(&["Ab", "k"]),
                 listed(&["w", "w"]),
@@ -505,7 +520,7 @@ fn keep_after_a_method_that_makes_one_function_of_its_columns_goes_back_to_the_f
     assert_eq!(
         kept(
             call("polars.lit", json!({ "value": { "integer": 1 } })),
-            vec![nothing("Expr.implode"), concat_of(two_columns())]
+            vec![without_arguments("Expr.implode"), concat_of(two_columns())]
         ),
         Ok(listed(&["Ab"]))
     );
@@ -548,7 +563,7 @@ fn a_pattern_gives_no_name_to_what_it_picks_nor_to_what_follows() {
 
 #[test]
 fn the_fields_of_a_struct_unnested_are_the_names_of_the_columns_they_give() {
-    let unnest = || nothing("Expr.struct.unnest");
+    let unnest = || without_arguments("Expr.struct.unnest");
     assert_eq!(
         all_names(
             call("polars.col", json!({ "name": { "columns": ["t"] } })),
@@ -601,7 +616,7 @@ fn a_number() -> Value {
 
 /// The name `keep` gives the expression it ends, or the refusal of the walk.
 fn kept(root: Value, mut methods: Vec<Value>) -> Result<Option<Vec<String>>, Option<&'static str>> {
-    methods.push(nothing("Expr.name.keep"));
+    methods.push(without_arguments("Expr.name.keep"));
     let walk = selecting(vec![expression_from(root, methods)]);
     match rule_of(&walk) {
         Some(rule) => Err(Some(rule)),
@@ -794,7 +809,10 @@ fn alias_is_refused_anywhere_in_a_join_key_and_the_name_methods_are_not() {
     assert_eq!(rule_of(&nested), Some(Rule::AliasIsNoJoinKey.name()));
     let prefixed = joined_on(col_then("Ab", vec![prefix("p_")]));
     assert_eq!(rule_of(&prefixed), None);
-    let upper = joined_on(col_then("Ab", vec![nothing("Expr.name.to_uppercase")]));
+    let upper = joined_on(col_then(
+        "Ab",
+        vec![without_arguments("Expr.name.to_uppercase")],
+    ));
     assert_eq!(rule_of(&upper), None);
 }
 

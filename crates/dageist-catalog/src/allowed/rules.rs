@@ -1849,7 +1849,7 @@ pub fn forbids_repeated_key_names(context: Context) -> Option<Rule> {
 }
 
 /// The rule that forbids an expression to end in `context` with a value of the
-/// dtype `result` and the shape `shape`, if one does.
+/// dtype `result` and the result length `result_length`, if one does.
 ///
 /// `among_others` is how many other predicates stand beside the one the expression is, where it
 /// is an item of a list of them.

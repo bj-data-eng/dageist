@@ -702,7 +702,7 @@ function resolutionOf(word: string): unknown {
 function defaultOf(word: string): unknown {
   switch (word) {
     case 'required':
-    case 'none':
+    case 'pythonNone':
     case 'empty':
     case 'other':
       return { kind: word };
@@ -757,7 +757,7 @@ function problemOf(kind: string, found: unknown, needs: string): unknown {
       return { kind, steps: 1 };
     case 'stepChanged':
       return { kind, found: 'a' };
-    case 'nothing':
+    case 'absent':
     case 'notPerItem':
     case 'noDefault':
       return { kind };
@@ -765,8 +765,8 @@ function problemOf(kind: string, found: unknown, needs: string): unknown {
       return { kind, found };
     case 'wrongLocation':
       return { kind, needs, found };
-    case 'outOfRange':
-      return { kind, index: 3, len: 2 };
+    case 'outOfBounds':
+      return { kind, index: 3, length: 2 };
     case 'unknownEntry':
     case 'notAStep':
     case 'takesNoExpression':

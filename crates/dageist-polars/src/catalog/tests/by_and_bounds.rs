@@ -7,7 +7,7 @@ use polars::prelude::{DataFrame, DataType, Expr, IntoLazy, NULL, TimeUnit, col, 
 use crate::catalog::{Argument, Arguments};
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, expression_arg, integers, many, method, none, run, step};
+use super::build::{boolean, expression_arg, integers, many, method, no_arguments, run, step};
 
 /// The frame `frame` selected through `expression`, as the column `out`.
 fn selected(frame: &DataFrame, expression: Expr) -> DataFrame {
@@ -93,12 +93,12 @@ fn min_by_and_max_by_give_the_value_where_the_key_is_lowest_and_highest() {
     assert_eq!(string_values(&frame, named), [Some("b".to_owned())]);
     let named = method("Expr.max_by", col("s"), &by).unwrap();
     assert_eq!(string_values(&frame, named), [Some("d".to_owned())]);
-    let missing = method("Expr.min_by", col("x"), &none());
+    let missing = method("Expr.min_by", col("x"), &no_arguments());
     assert!(matches!(
         missing,
         Err(BuildError::Missing { parameter }) if parameter == "by"
     ));
-    let missing = method("Expr.max_by", col("x"), &none());
+    let missing = method("Expr.max_by", col("x"), &no_arguments());
     assert!(matches!(
         missing,
         Err(BuildError::Missing { parameter }) if parameter == "by"
@@ -271,7 +271,7 @@ fn top_k_by_and_bottom_k_by_refuse_keys_and_booleans_that_do_not_pair() {
         );
         assert!(
             matches!(
-                method(id, col("x"), &none()),
+                method(id, col("x"), &no_arguments()),
                 Err(BuildError::Missing { parameter }) if parameter == "by"
             ),
             "{id}: no key"
@@ -470,7 +470,7 @@ fn dot_adds_up_the_products_of_the_values() {
     let wide = method("Expr.dot", col("x"), &other("y")).unwrap();
     assert_eq!(dtype_of(&narrow, wide.clone()), DataType::Int64);
     assert_eq!(integer_values(&narrow, wide), [Some(32)]);
-    let missing = method("Expr.dot", col("x"), &none());
+    let missing = method("Expr.dot", col("x"), &no_arguments());
     assert!(matches!(
         missing,
         Err(BuildError::Missing { parameter }) if parameter == "other"
@@ -500,7 +500,7 @@ fn index_of_gives_the_index_of_the_first_row_that_holds_the_value() {
     assert_eq!(of("n", lit(3)), [Some(2)]);
     assert_eq!(of("n", lit(NULL)), [Some(1)]);
     assert_eq!(of("x", lit(NULL)), [None]);
-    let missing = method("Expr.index_of", col("x"), &none());
+    let missing = method("Expr.index_of", col("x"), &no_arguments());
     assert!(matches!(
         missing,
         Err(BuildError::Missing { parameter }) if parameter == "element"
@@ -551,7 +551,7 @@ fn lower_bound_and_upper_bound_give_the_least_and_the_greatest_value_a_dtype_hol
     };
     let bound = |id: &str, dtype: DataType| {
         let frame = literal_with_dtype(dtype);
-        let built = method(id, col("x"), &none()).unwrap();
+        let built = method(id, col("x"), &no_arguments()).unwrap();
         let found = selected(&frame, built);
         let column = found.column("out").unwrap();
         (

@@ -10,7 +10,9 @@ use crate::catalog::{Argument, Arguments, Build};
 use dageist_catalog::entry;
 use dageist_engine_contract::BuildError;
 
-use super::build::{boolean, builder_for, choice, expression_arg, many, none, pairs, run, schema};
+use super::build::{
+    boolean, builder_for, choice, expression_arg, many, no_arguments, pairs, run, schema,
+};
 
 /// Three rows, a key with a repeat, and an integer, a float and a string to aggregate. The
 /// integers hold a null, which the first and the last of a group may skip.
@@ -151,7 +153,7 @@ fn having_keeps_the_groups_every_predicate_holds_for() {
     let frame = run(grouped(
         &[("LazyGroupBy.having", having)],
         "LazyGroupBy.len",
-        &none(),
+        &no_arguments(),
     )
     .expect("a chain"));
     assert_eq!(frame.height(), 1);
@@ -309,7 +311,7 @@ fn a_key_given_by_name_is_a_column_of_that_name() {
     let Build::GroupedEnd(end) = builder_for(entry("LazyGroupBy.len").expect("an entry")) else {
         panic!("len finishes a chain");
     };
-    let frame = run(end(root(table(), &keys).expect("a chain"), &none()).expect("a chain"))
+    let frame = run(end(root(table(), &keys).expect("a chain"), &no_arguments()).expect("a chain"))
         .sort(["key"], SortMultipleOptions::default())
         .expect("a sort");
     assert_eq!(frame.get_column_names(), ["key", "len"]);

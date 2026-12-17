@@ -118,7 +118,7 @@ const readShape: Decode<ShapeView> = readTagged<ShapeView>('shape', {
 
 const readDefault: Decode<DefaultView> = readTagged<DefaultView>('kind', {
   required: { fields: [], read: () => ({ kind: 'required' }) },
-  none: { fields: [], read: () => ({ kind: 'none' }) },
+  pythonNone: { fields: [], read: () => ({ kind: 'pythonNone' }) },
   boolean: {
     fields: ['value'],
     read: (fields, path) => ({

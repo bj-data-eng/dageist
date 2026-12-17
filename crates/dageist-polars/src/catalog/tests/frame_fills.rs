@@ -16,7 +16,8 @@ use dageist_catalog::fill::Scalar;
 use crate::catalog::{Argument, Arguments};
 
 use super::build::{
-    boolean, choice, expression_arg, floats, function, integers, many, none, run, schema, step,
+    boolean, choice, expression_arg, floats, function, integers, many, no_arguments, run, schema,
+    step,
 };
 
 fn table() -> LazyFrame {
@@ -83,7 +84,7 @@ fn every_dtype() -> Vec<DataType> {
 
 #[test]
 fn shift_moves_every_column_one_row_down_and_leaves_the_rows_it_left_null() {
-    let frame = stepped("LazyFrame.shift", &none());
+    let frame = stepped("LazyFrame.shift", &no_arguments());
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(integers(&frame, "i"), [None, Some(1), None, Some(3)]);
     assert_eq!(floats(&frame, "f"), [None, Some(0.5), None, None]);
@@ -128,7 +129,7 @@ fn shift_fills_the_vacated_rows_with_the_value_in_the_dtype_of_each_column() {
 #[test]
 fn a_shift_of_a_table_of_no_columns_keeps_its_rows() {
     let frame = DataFrame::empty_with_height(3).lazy();
-    let frame = run(step("LazyFrame.shift", frame, &none()).unwrap());
+    let frame = run(step("LazyFrame.shift", frame, &no_arguments()).unwrap());
     assert_eq!(frame.width(), 0);
     assert_eq!(frame.height(), 3);
 }
@@ -343,7 +344,7 @@ fn a_fill_of_a_table_of_no_columns_keeps_its_rows() {
 /// all null.
 #[test]
 fn clear_keeps_the_schema_and_holds_no_rows_or_n_rows_of_nulls() {
-    let empty = stepped("LazyFrame.clear", &none());
+    let empty = stepped("LazyFrame.clear", &no_arguments());
     assert_eq!(dtypes(&empty), every_dtype());
     assert_eq!(empty.height(), 0);
     let nulls = stepped("LazyFrame.clear", &Arguments::new().with("n", integer(2)));
@@ -594,7 +595,7 @@ fn unique_by_an_expression_compares_the_rows_by_its_value() {
 
 #[test]
 fn unique_gives_its_table_the_schema_it_was_given() {
-    let frame = step("LazyFrame.unique", repeated(), &none()).unwrap();
+    let frame = step("LazyFrame.unique", repeated(), &no_arguments()).unwrap();
     let schema = schema(frame);
     assert_eq!(
         schema.iter_values().cloned().collect::<Vec<_>>(),
