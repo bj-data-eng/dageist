@@ -642,18 +642,18 @@ pub fn fits_view(
     Ok(FitsView { fits })
 }
 
-/// How `text` parses entered for `target`, each way the engine parses it, and for each that parses,
+/// How `entered` parses for `target`, each way the engine parses it, and for each that parses,
 /// what the tables say of it in the slot an expression found by following `root_context_positions` and the
 /// argument `argument` name, when either is given.
 pub fn read_view(
-    text: &str,
+    entered: &str,
     target: LiteralTargetRequest,
     root_context_positions: Option<&[ContextPositionRequest]>,
     argument: Option<&ArgumentRequest>,
     questions: QuestionContext<'_>,
 ) -> Result<ReadingsView, ErrorView> {
     let slot = slot_of(root_context_positions, argument)?;
-    let readings = allowed::read_literal(text, target.into(), questions)?
+    let readings = allowed::read_literal(entered, target.into(), questions)?
         .into_iter()
         .map(|reading| {
             Ok(match reading {
@@ -784,18 +784,18 @@ pub fn fits_answer(
     )
 }
 
-/// Answers how `text` parses entered for `target`, asking the engine of `workspace`. Both transports
+/// Answers how the string `entered` parses for `target`, asking the engine of `workspace`. Both transports
 /// answer through it.
 pub fn readings_answer(
     workspace: &Workspace,
-    text: &str,
+    entered: &str,
     target: LiteralTargetRequest,
     root_context_positions: Option<&[ContextPositionRequest]>,
     argument: Option<&ArgumentRequest>,
 ) -> Result<ReadingsView, ErrorView> {
     let request = Work::Question.request();
     read_view(
-        text,
+        entered,
         target,
         root_context_positions,
         argument,
@@ -851,7 +851,7 @@ pub async fn candidate_fits<R: Runtime>(
     .await
 }
 
-/// Answers how `text` parses entered for `target`, and where a slot is given, whether each reading
+/// Answers how the string `text` parses entered for `target`, and where a slot is given, whether each reading
 /// fits it: an expression at the insertion point `root_context_positions` gives, the argument `argument` names, or both.
 #[tauri::command]
 pub async fn read_literal<R: Runtime>(

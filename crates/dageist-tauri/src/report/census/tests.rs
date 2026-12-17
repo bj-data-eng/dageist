@@ -416,11 +416,11 @@ fn an_entered_string_is_parsed_as_a_boolean_only_as_python_writes_one_and_never_
  {
     // What the host parses of the words that would be a `Datetime` is a string, in every slot, and
     // of a Boolean written in any case but Python's.
-    for text in ["true", "TRUE", "2026-03-10T10:00:00", "10:00:00"] {
-        for reading in literal_readings_of(text) {
+    for entered in ["true", "TRUE", "2026-03-10T10:00:00", "10:00:00"] {
+        for reading in literal_readings_of(entered) {
             assert!(
                 ["integer", "float", "string"].contains(&reading.as_str()) || reading == "unread",
-                "{text}: {reading}"
+                "{entered}: {reading}"
             );
         }
     }
@@ -445,8 +445,8 @@ fn an_entered_string_parses_as_a_boolean_where_python_writes_one_and_a_list_wher
     }
 }
 
-/// How the slot named `slot` parses `text`: the kind of literal, or `unread`.
-fn literal_readings_of_in(text: &str, slot: &str) -> Vec<String> {
+/// How the slot named `slot` parses `entered`: the kind of literal, or `unread`.
+fn literal_readings_of_in(entered: &str, slot: &str) -> Vec<String> {
     use crate::offers::{LiteralTargetRequest, ValueTypeRequest, read_view};
 
     let request = RequestContext::within(std::time::Duration::from_secs(60));
@@ -462,7 +462,7 @@ fn literal_readings_of_in(text: &str, slot: &str) -> Vec<String> {
         "date" => value(ValueTypeRequest::Date),
         other => panic!("no slot {other}"),
     };
-    let readings = read_view(text, slot, None, None, questions).expect("read");
+    let readings = read_view(entered, slot, None, None, questions).expect("read");
     let readings = serde_json::to_value(readings).expect("readings serialize");
     readings["readings"]
         .as_array()
@@ -481,8 +481,8 @@ fn literal_readings_of_in(text: &str, slot: &str) -> Vec<String> {
         .collect()
 }
 
-/// How each slot parses `text`: the kind of literal, or `unread`.
-fn literal_readings_of(text: &str) -> Vec<String> {
+/// How each slot parses `entered`: the kind of literal, or `unread`.
+fn literal_readings_of(entered: &str) -> Vec<String> {
     use crate::offers::{LiteralTargetRequest, ValueTypeRequest, read_view};
 
     let request = RequestContext::within(std::time::Duration::from_secs(60));
@@ -500,7 +500,7 @@ fn literal_readings_of(text: &str) -> Vec<String> {
     slots
         .into_iter()
         .flat_map(|slot| {
-            let readings = read_view(text, slot, None, None, questions).expect("read");
+            let readings = read_view(entered, slot, None, None, questions).expect("read");
             let readings = serde_json::to_value(readings).expect("readings serialize");
             readings["readings"]
                 .as_array()

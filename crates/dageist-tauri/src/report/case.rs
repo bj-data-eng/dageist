@@ -282,8 +282,8 @@ mod tests {
 
     /// The document of `steps`, in order, written as a document's JSON holds them.
     fn steps(steps: &[Json]) -> Document {
-        let text = json!({ "version": 1, "steps": steps }).to_string();
-        Document::read(&text, TimeZonePolicy::Validate).expect("a document")
+        let json = json!({ "version": 1, "steps": steps }).to_string();
+        Document::read(&json, TimeZonePolicy::Validate).expect("a document")
     }
 
     /// A step that explodes the columns `names`.
@@ -548,11 +548,11 @@ mod tests {
         // inside the step's arguments, not arguments of the step's own call.
         let adding = document(&adds("total", &column("amount", &[method("Expr.abs")])));
         let report = report(&adding);
-        let named = |text: &str, location: Location| {
+        let named = |expression: &str, location: Location| {
             assert_eq!(
                 case_of(&adding, &report.steps()[0], &source(), &location, false),
                 Some(CaseView {
-                    text: text.to_owned(),
+                    text: expression.to_owned(),
                     dtype: None
                 }),
                 "{location}"

@@ -601,9 +601,8 @@ fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_ex
         json!({ "kind": "takesNoExpression", "entry": "polars.col" })
     );
     assert_eq!(
-        answer["message"].as_str().map(
-            |text| text.ends_with("`polars.col` takes no expression to pass the expression to")
-        ),
+        answer["message"].as_str().map(|message| message
+            .ends_with("`polars.col` takes no expression to pass the expression to")),
         Some(true),
         "{answer}"
     );

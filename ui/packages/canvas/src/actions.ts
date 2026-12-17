@@ -15,7 +15,7 @@ export interface GraphActions {
   readonly editSteps: (node: string) => void;
   /** Adds a node of `kind` that reads the table of `node`. */
   readonly addFollowing: (node: string, kind: NodeKind) => void;
-  readonly setParameter: (node: string, name: string, dtype: string, text: string) => void;
+  readonly setParameter: (node: string, name: string, dtype: string, entered: string) => void;
   readonly removeParameter: (node: string, name: string) => void;
   /** Fills a list slot of `node` from the column `column` of the table `from` gives. */
   readonly connectColumn: (node: string, slot: SlotView, from: string, column: string) => void;

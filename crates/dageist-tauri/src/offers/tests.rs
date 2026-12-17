@@ -65,7 +65,7 @@ fn invoke(command: &str, arguments: Value) -> Result<Value, Value> {
         invoke_key: INVOKE_KEY.to_owned(),
     };
     match tauri::test::get_ipc_response(&window(), request)? {
-        InvokeResponseBody::Json(text) => Ok(serde_json::from_str(&text).expect("JSON")),
+        InvokeResponseBody::Json(body) => Ok(serde_json::from_str(&body).expect("JSON")),
         other => panic!("expected JSON, got {other:?}"),
     }
 }
@@ -770,10 +770,10 @@ fn reading_kinds(answer: &Value) -> Vec<&str> {
 
 #[test]
 fn an_entered_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_gives() {
-    let read = |text: &str| {
+    let read = |entered: &str| {
         invoke(
             "read_literal",
-            json!({ "text": text, "target": { "kind": "expression" }, "rootContextPositions": null, "argument": null }),
+            json!({ "text": entered, "target": { "kind": "expression" }, "rootContextPositions": null, "argument": null }),
         )
         .expect("readings")
     };
@@ -804,21 +804,21 @@ fn an_entered_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_g
 
 #[test]
 fn an_entered_number_is_shown_as_python_writes_it() {
-    let shown = |target: Value, text: &str| {
+    let shown = |target: Value, entered: &str| {
         let answer = invoke(
             "read_literal",
-            json!({ "text": text, "target": target, "rootContextPositions": null, "argument": null }),
+            json!({ "text": entered, "target": target, "rootContextPositions": null, "argument": null }),
         )
         .expect("readings");
         answer["readings"][0]["literal"]["shown"]
             .as_str()
-            .unwrap_or_else(|| panic!("{text} is shown"))
+            .unwrap_or_else(|| panic!("{entered} is shown"))
             .to_owned()
     };
     let expression = || json!({ "kind": "expression" });
     // Python's `repr` of the number: a whole float keeps its fraction, and an exponent is
     // written, with a sign and two digits at least, only below 1e-4 and from 1e16 on.
-    for (text, words) in [
+    for (entered, words) in [
         ("1.0", "1.0"),
         ("-3", "-3"),
         ("2.50", "2.5"),
@@ -832,7 +832,7 @@ fn an_entered_number_is_shown_as_python_writes_it() {
         // Past the largest integer a JSON number carries exactly, the nearest float.
         ("9007199254740993", "9007199254740992.0"),
     ] {
-        assert_eq!(shown(expression(), text), words, "{text}");
+        assert_eq!(shown(expression(), entered), words, "{entered}");
     }
     // A slot that takes a float parses an integer as one.
     let float_slot = json!({ "kind": "value", "type": "float" });
@@ -890,10 +890,10 @@ fn an_entered_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() 
 
 #[test]
 fn an_entered_string_parses_as_the_literal_target_takes_it() {
-    let read = |target: Value, text: &str| {
+    let read = |target: Value, entered: &str| {
         invoke(
             "read_literal",
-            json!({ "text": text, "target": target, "rootContextPositions": null, "argument": null }),
+            json!({ "text": entered, "target": target, "rootContextPositions": null, "argument": null }),
         )
         .expect("readings")
     };
@@ -938,18 +938,18 @@ fn an_entered_string_parses_as_the_literal_target_takes_it() {
         json!([{ "kind": "read", "literal": { "kind": "string", "value": "2d12h", "shown": "2d12h" }, "dtype": null, "fit": null }])
     );
     // What Polars does not read is unread, with Polars' own words.
-    for (target, text) in [
+    for (target, entered) in [
         (value("date"), "yesterday"),
         (json!({ "kind": "duration" }), "1x"),
     ] {
-        let answer = read(target, text);
-        assert_eq!(reading_kinds(&answer), ["unread"], "{text}");
+        let answer = read(target, entered);
+        assert_eq!(reading_kinds(&answer), ["unread"], "{entered}");
         assert!(
             !answer["readings"][0]["reason"]
                 .as_str()
                 .expect("a reason")
                 .is_empty(),
-            "{text}"
+            "{entered}"
         );
     }
 }
@@ -1092,7 +1092,7 @@ fn an_option_says_which_word_it_starts_with_when_it_is_added() {
     assert!(stuck("how").is_null());
 }
 
-/// The names `texts` as the strings a request holds.
+/// The `names` as the strings a request holds.
 fn names(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
@@ -1635,12 +1635,12 @@ fn the_snapshots_are_what_the_commands_return() {
                     "ok",
                 ]
                 .into_iter()
-                .map(|text| {
+                .map(|entered| {
                     (
-                        text.to_owned(),
+                        entered.to_owned(),
                         json_of(
                             &read_view(
-                                text,
+                                entered,
                                 LiteralTargetRequest::Expression,
                                 None,
                                 None,

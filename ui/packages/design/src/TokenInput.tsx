@@ -27,8 +27,8 @@ export interface TokenInputProps {
   readonly onCommit: (value: string) => void;
 }
 
-function widthOf(text: string): string {
-  return `${String(Math.max(text.length, 1))}ch`;
+function widthOf(value: string): string {
+  return `${String(Math.max(value.length, 1))}ch`;
 }
 
 /** Shows `value` in a block that can be entered, and calls `onCommit` when an edit is finished. */

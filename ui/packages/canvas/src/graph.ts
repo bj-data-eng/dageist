@@ -80,7 +80,7 @@ export type BoxOutput =
       readonly pin: string;
       readonly name: string;
       readonly dtype: string;
-      readonly text: string;
+      readonly value: string;
     };
 
 /** A node as the canvas draws it. */
@@ -149,7 +149,7 @@ function outputsOf(node: NodeBoxView): BoxOutput[] {
         pin: parameterPin(value.name),
         name: value.name,
         dtype: value.dtype,
-        text: value.value,
+        value: value.value,
       }));
     case 'output':
       return [];

@@ -486,13 +486,13 @@ fn unknown(error: impl std::fmt::Display) -> ErrorView {
     ErrorView::of(ErrorKind::UnknownName, error.to_string())
 }
 
-/// `text` parsed as a node id.
-pub(crate) fn known_id(text: &str) -> Result<NodeId, ErrorView> {
-    NodeId::new(text).map_err(unknown)
+/// `id` parsed as a node id.
+pub(crate) fn known_id(id: &str) -> Result<NodeId, ErrorView> {
+    NodeId::new(id).map_err(unknown)
 }
 
-fn input_name(text: &str) -> Result<InputName, ErrorView> {
-    InputName::new(text).map_err(unknown)
+fn input_name(name: &str) -> Result<InputName, ErrorView> {
+    InputName::new(name).map_err(unknown)
 }
 
 /// One edit of the graph, as the view sends it.

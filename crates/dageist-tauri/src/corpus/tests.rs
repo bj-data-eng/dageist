@@ -80,7 +80,7 @@ fn no_sample_of_the_corpus_holds_a_number_past_3() {
     let mut samples = 0;
     for (file, cases) in planned() {
         for case in cases {
-            let text = case.document.write();
+            let written = case.document.write();
             for call in calls_of(&case.document) {
                 if !matches!(call.entry_id(), "Expr.sample" | "Expr.list.sample") {
                     continue;
@@ -106,7 +106,7 @@ fn no_sample_of_the_corpus_holds_a_number_past_3() {
                     Some(Value::Boolean(Some(true)))
                 ) {
                     assert!(
-                        !text.contains(&format!(r#""input":"{LIST}""#)),
+                        !written.contains(&format!(r#""input":"{LIST}""#)),
                         "{file}: {} draws with replacement from the connected list",
                         case.name
                     );

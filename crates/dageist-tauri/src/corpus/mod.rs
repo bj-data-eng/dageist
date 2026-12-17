@@ -148,11 +148,11 @@ fn seeded(document: &Document) -> Document {
             _ => {}
         }
     }
-    let mut text: serde_json::Value =
+    let mut json: serde_json::Value =
         serde_json::from_str(&document.write()).expect("a document is JSON");
-    seed_in(&mut text);
+    seed_in(&mut json);
     Document::read(
-        &text.to_string(),
+        &json.to_string(),
         dageist_engine_contract::TimeZonePolicy::Validate,
     )
     .expect("a document with a seed is a document")

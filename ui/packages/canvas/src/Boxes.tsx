@@ -390,9 +390,9 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
             defaultValue={parameter.value}
             className="min-w-0 flex-1 rounded border border-line bg-canvas px-1 font-mono text-value outline-none"
             onBlur={(event) => {
-              const text = event.currentTarget.value;
-              if (text !== parameter.value) {
-                setParameter(box.id, parameter.name, parameter.dtype, text);
+              const entered = event.currentTarget.value;
+              if (entered !== parameter.value) {
+                setParameter(box.id, parameter.name, parameter.dtype, entered);
               }
             }}
             onKeyDown={(event) => {
@@ -415,13 +415,13 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
           onSubmit={(event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
-            const text = (field: string): string => {
+            const stringOf = (field: string): string => {
               const value = form.get(field);
               return typeof value === 'string' ? value : '';
             };
-            const name = text('name').trim();
+            const name = stringOf('name').trim();
             if (name === '') return;
-            setParameter(box.id, name, text('dtype'), text('text'));
+            setParameter(box.id, name, stringOf('dtype'), stringOf('value'));
             setAdding(false);
           }}
         >
@@ -441,7 +441,7 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
             ))}
           </select>
           <input
-            name="text"
+            name="value"
             aria-label="Literal of the new value"
             placeholder="literal"
             className="w-20 min-w-0 flex-1 rounded border border-line bg-canvas px-1 font-mono outline-none"

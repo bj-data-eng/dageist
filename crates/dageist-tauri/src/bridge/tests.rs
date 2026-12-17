@@ -40,8 +40,8 @@ fn fixture(file: &str) -> Value {
         "{}/../../ui/packages/host/fixtures/{file}",
         env!("CARGO_MANIFEST_DIR")
     );
-    let text = fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
-    serde_json::from_str(&text).expect("a snapshot is JSON")
+    let contents = fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path}: {error}"));
+    serde_json::from_str(&contents).expect("a snapshot is JSON")
 }
 
 struct SampleFolder {
@@ -303,7 +303,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
     assert_eq!(reply.status, 200);
     assert_eq!(reply.json(), fixture("literal-expression.json"));
 
-    for (file, target, text) in [
+    for (file, target, entered) in [
         (
             "literal-integer.json",
             json!({ "kind": "value", "type": "integer" }),
@@ -319,7 +319,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
         let reply = call(
             &bridge,
             "read_literal",
-            &json!({ "text": text, "target": target, "rootContextPositions": null, "argument": null }),
+            &json!({ "text": entered, "target": target, "rootContextPositions": null, "argument": null }),
         );
         assert_eq!(reply.status, 200, "{file}");
         assert_eq!(reply.json(), fixture(file), "{file}");
@@ -1361,7 +1361,7 @@ fn the_memory_is_read_by_the_same_command_in_both_transports() {
         assert!(
             machine["total"]
                 .as_str()
-                .is_some_and(|text| text.ends_with("B")),
+                .is_some_and(|size| size.ends_with("B")),
             "{view}"
         );
         assert!(machine["used"].as_str().is_some(), "{view}");

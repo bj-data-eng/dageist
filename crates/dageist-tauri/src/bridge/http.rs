@@ -221,7 +221,7 @@ pub fn read_request(reader: &mut impl BufRead) -> Result<Request, ReadError> {
     }
     let length = match request.header("content-length") {
         None => 0,
-        Some(text) => parse_length(text)?,
+        Some(value) => parse_length(value)?,
     };
     if length > MAX_BODY_BYTES {
         return Err(ReadError::BodyTooLarge);
@@ -293,12 +293,12 @@ fn parse_header(line: &str) -> Result<(String, String), ReadError> {
     Ok((name.to_owned(), value.trim_matches([' ', '\t']).to_owned()))
 }
 
-fn parse_length(text: &str) -> Result<usize, ReadError> {
-    if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+fn parse_length(digits: &str) -> Result<usize, ReadError> {
+    if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(ReadError::Malformed("the content length is not an integer"));
     }
     // An integer too long for `usize` is longer than any body that is taken.
-    text.parse().or(Ok(usize::MAX))
+    digits.parse().or(Ok(usize::MAX))
 }
 
 #[cfg(test)]

@@ -136,7 +136,7 @@ function BodyRows({
           }}
         >
           {columns.map((cells, index) => {
-            const text = cells[row] ?? null;
+            const cell = cells[row] ?? null;
             return (
               <span
                 // Cells never move within a row, so their position identifies them.
@@ -146,11 +146,11 @@ function BodyRows({
                 className={cx(
                   'shrink-0 overflow-hidden border-r border-line px-2.5 text-ellipsis whitespace-nowrap',
                   numeric[index] === true && 'text-right',
-                  text === null && 'text-muted',
+                  cell === null && 'text-muted',
                 )}
                 style={{ width: COLUMN_WIDTH }}
               >
-                {text ?? '—'}
+                {cell ?? '—'}
               </span>
             );
           })}
@@ -169,7 +169,7 @@ export interface TableGridProps {
   /** Fetches a block of the table. */
   readonly fetchBlock: (request: BlockRequest) => Promise<BlockView>;
   /** Receives a one-line description of each block as it is drawn, or of a failure. */
-  readonly onReport: (text: string) => void;
+  readonly onReport: (report: string) => void;
 }
 
 /** Draws `view` as a grid and keeps it filled as it scrolls. */

@@ -449,14 +449,14 @@ impl Command {
             }
             Self::ReadLiteral => {
                 let ReadLiteralArguments {
-                    text,
+                    text: entered,
                     target,
                     root_context_positions,
                     argument,
                 } = arguments(body)?;
                 json(&readings_answer(
                     &session.workspace,
-                    &text,
+                    &entered,
                     target,
                     root_context_positions.as_deref(),
                     argument.as_ref(),

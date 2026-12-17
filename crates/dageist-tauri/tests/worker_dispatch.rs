@@ -31,9 +31,9 @@ fn invoke(arguments: &[&str], override_path: Option<&Path>) -> (ExitStatus, Stri
     let stderr = child.stderr.take().expect("capture host stderr");
     let (sent, received) = mpsc::sync_channel(1);
     thread::spawn(move || {
-        let mut text = Vec::new();
-        let read = stderr.take(8192).read_to_end(&mut text);
-        let _ = sent.send(read.map(|_| String::from_utf8_lossy(&text).into_owned()));
+        let mut bytes = Vec::new();
+        let read = stderr.take(8192).read_to_end(&mut bytes);
+        let _ = sent.send(read.map(|_| String::from_utf8_lossy(&bytes).into_owned()));
     });
 
     let deadline = Instant::now() + WAIT;
@@ -48,23 +48,23 @@ fn invoke(arguments: &[&str], override_path: Option<&Path>) -> (ExitStatus, Stri
             }
         }
     };
-    let text = received
+    let stderr = received
         .recv_timeout(WAIT)
         .expect("host closes its diagnostics")
         .expect("read bounded host diagnostics");
-    (status, text)
+    (status, stderr)
 }
 
 #[cfg(feature = "embedded-polars")]
 #[test]
 fn exact_engine_polars_enters_the_embedded_worker_before_usage() {
     // The stock worker exits successfully on clean stdin EOF before Hello.
-    let (status, text) = invoke(&["engine", "polars"], None);
+    let (status, stderr) = invoke(&["engine", "polars"], None);
     assert!(
         status.success(),
-        "the embedded worker must accept stdin EOF: {text}"
+        "the embedded worker must accept stdin EOF: {stderr}"
     );
-    assert!(text.is_empty(), "{text}");
+    assert!(stderr.is_empty(), "{stderr}");
 }
 
 #[cfg(not(feature = "embedded-polars"))]
@@ -86,11 +86,14 @@ fn exact_engine_polars_names_the_external_worker_when_embedding_is_off() {
         (None, &default_path),
         (Some(override_path.as_path()), &override_path),
     ] {
-        let (status, text) = invoke(&["engine", "polars"], configured);
+        let (status, stderr) = invoke(&["engine", "polars"], configured);
         assert!(!status.success());
-        assert!(text.contains(expected.to_string_lossy().as_ref()), "{text}");
-        assert!(text.contains("DAGEIST_POLARS_ENGINE"), "{text}");
-        assert!(!text.contains("usage: dageist"), "{text}");
+        assert!(
+            stderr.contains(expected.to_string_lossy().as_ref()),
+            "{stderr}"
+        );
+        assert!(stderr.contains("DAGEIST_POLARS_ENGINE"), "{stderr}");
+        assert!(!stderr.contains("usage: dageist"), "{stderr}");
     }
 }
 
@@ -106,11 +109,11 @@ fn desktop_and_bridge_refuse_a_relative_worker_override() {
     ];
     for arguments in [&[][..], &["bridge", "--port", "0"][..]] {
         for path in relative_paths {
-            let (status, text) = invoke(arguments, Some(path));
-            assert_eq!(status.code(), Some(1), "{arguments:?}, {path:?}: {text}");
+            let (status, stderr) = invoke(arguments, Some(path));
+            assert_eq!(status.code(), Some(1), "{arguments:?}, {path:?}: {stderr}");
             assert!(
-                text.contains("DAGEIST_POLARS_ENGINE must be an absolute path"),
-                "{arguments:?}, {path:?}: {text}"
+                stderr.contains("DAGEIST_POLARS_ENGINE must be an absolute path"),
+                "{arguments:?}, {path:?}: {stderr}"
             );
         }
     }
@@ -126,8 +129,8 @@ fn other_internal_spellings_and_invalid_bridge_arguments_use_ordinary_usage() {
         &["bridge", "--port"],
     ];
     for &arguments in malformed {
-        let (status, text) = invoke(arguments, None);
-        assert_eq!(status.code(), Some(2), "{arguments:?}: {text}");
-        assert!(text.contains("usage: dageist"), "{arguments:?}: {text}");
+        let (status, stderr) = invoke(arguments, None);
+        assert_eq!(status.code(), Some(2), "{arguments:?}: {stderr}");
+        assert!(stderr.contains("usage: dageist"), "{arguments:?}: {stderr}");
     }
 }

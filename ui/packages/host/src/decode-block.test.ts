@@ -24,12 +24,12 @@ function refusal(value: unknown, names: readonly string[]): DecodeError {
 
 /** The bytes of a frame with `header` as its header, and `arrow` after it. */
 function frameOf(header: unknown, arrow: Uint8Array): ArrayBuffer {
-  const text =
+  const encoded =
     header instanceof Uint8Array ? header : new TextEncoder().encode(JSON.stringify(header));
-  const bytes = new Uint8Array(4 + text.length + arrow.length);
-  new DataView(bytes.buffer).setUint32(0, text.length);
-  bytes.set(text, 4);
-  bytes.set(arrow, 4 + text.length);
+  const bytes = new Uint8Array(4 + encoded.length + arrow.length);
+  new DataView(bytes.buffer).setUint32(0, encoded.length);
+  bytes.set(encoded, 4);
+  bytes.set(arrow, 4 + encoded.length);
   return bytes.buffer;
 }
 

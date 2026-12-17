@@ -876,7 +876,7 @@ export function ExpressionBlocks({
           const whenCall = held.whenIndex === null ? when.call : methods[held.whenIndex];
           const entry =
             whenCall === undefined ? null : (catalogue.entries.get(whenCall.entry) ?? null);
-          const text = entry?.name ?? whenWord.text;
+          const shownName = entry?.name ?? whenWord.text;
           const hint = entry?.hint ?? whenWord.hint;
           const first = held.further === null;
           const caseAt = held.further;
@@ -901,24 +901,24 @@ export function ExpressionBlocks({
                   }
                   add={first ? addAfter(`Add a method after ${whenWord.text}`, before) : null}
                 >
-                  <Hint lines={[`${text} · ${hint}`]} code={false}>
+                  <Hint lines={[`${shownName} · ${hint}`]} code={false}>
                     <Picker
-                      label={text}
+                      label={shownName}
                       tone="function"
                       look="plain"
                       names
                       buttonRef={first ? setRootWord : keepNothing}
                       describedAs={
                         first
-                          ? `Function ${text}, which the expression begins with`
-                          : `Method ${text} of ${pair}`
+                          ? `Function ${shownName}, which the expression begins with`
+                          : `Method ${shownName} of ${pair}`
                       }
                       placeholder={first ? 'Search the functions' : 'Search the methods'}
                       offers={(typed) => [
                         titled(
                           first ? 'Functions' : 'Methods',
-                          matches(typed, text, hint)
-                            ? [offer(text, 'function', hint, () => undefined)]
+                          matches(typed, shownName, hint)
+                            ? [offer(shownName, 'function', hint, () => undefined)]
                             : [],
                         ),
                       ]}

@@ -839,8 +839,8 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 
     // A step that groups by a column and gives the count of its rows the name of that column gives
     // two columns of one name.
-    let named = |text: &str| {
-        Document::read(text, TimeZonePolicy::Validate)
+    let named = |json: &str| {
+        Document::read(json, TimeZonePolicy::Validate)
             .unwrap_or_else(|error| panic!("a document of the corpus: {error}"))
     };
     let key = |name: &str| {

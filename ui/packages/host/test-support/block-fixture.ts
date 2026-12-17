@@ -33,9 +33,9 @@ const readRequest: Decode<BlockRequest> = readRecord(
 );
 
 /** The bytes that `text`, written in hexadecimal, stands for. */
-export function bytesOfHex(text: string): ArrayBuffer {
-  const pairs = text.match(/[0-9a-f]{2}/gu) ?? [];
-  if (pairs.length * 2 !== text.length) throw new DecodeError(ROOT, 'is not hexadecimal text');
+export function bytesOfHex(hex: string): ArrayBuffer {
+  const pairs = hex.match(/[0-9a-f]{2}/gu) ?? [];
+  if (pairs.length * 2 !== hex.length) throw new DecodeError(ROOT, 'is not hexadecimal text');
   return Uint8Array.from(pairs, (pair) => Number(`0x${pair}`)).buffer;
 }
 

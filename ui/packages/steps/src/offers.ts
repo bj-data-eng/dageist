@@ -8,10 +8,10 @@ import type { Dtype, Schema } from './model/schema';
 import { findColumn } from './model/schema';
 import { columnsInOrder } from './model/ordering';
 
-/** Reports whether what was typed is found in any of `texts`. Nothing typed finds everything. */
-export function matches(typed: string, ...texts: readonly string[]): boolean {
+/** Reports whether what was typed is found in any of `candidates`. Nothing typed finds everything. */
+export function matches(typed: string, ...candidates: readonly string[]): boolean {
   const sought = typed.trim().toLowerCase();
-  return sought === '' || texts.some((text) => text.toLowerCase().includes(sought));
+  return sought === '' || candidates.some((candidate) => candidate.toLowerCase().includes(sought));
 }
 
 /** Returns a row that shows `label` as a plain block in `tone`, changed by whatever is in `more`. */

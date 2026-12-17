@@ -40,14 +40,14 @@ fn window(workspace: Workspace) -> WebviewWindow<MockRuntime> {
         .expect("the mock window builds")
 }
 
-/// The document written as `text`.
-pub(crate) fn read(text: &str) -> Document {
-    Document::read(text, TimeZonePolicy::Validate).expect("a document")
+/// The document written as `json`.
+pub(crate) fn read(json: &str) -> Document {
+    Document::read(json, TimeZonePolicy::Validate).expect("a document")
 }
 
-/// The starting graph, whose transform's steps are written as `text`.
-pub(crate) fn documents_of(text: &str) -> Workspace {
-    sample_of(Document::read(text, TimeZonePolicy::Validate).expect("a document"))
+/// The starting graph, whose transform's steps are written as `json`.
+pub(crate) fn documents_of(json: &str) -> Workspace {
+    sample_of(Document::read(json, TimeZonePolicy::Validate).expect("a document"))
 }
 
 /// Calls `command` as the view's IPC does on a node whose steps are the sample's, and gives the
@@ -56,9 +56,9 @@ fn invoke(command: &str, arguments: Value) -> Result<Value, Value> {
     invoke_on(documents_of(steps_text()), command, arguments)
 }
 
-/// What running the document written as `text` reports, as `node_document` answers it.
-fn run_text(text: impl AsRef<str>) -> Value {
-    invoke_on(documents_of(text.as_ref()), "node_document", json!({})).expect("a state")["run"]
+/// What running the document written as `json` reports, as `node_document` answers it.
+fn run_json(json: impl AsRef<str>) -> Value {
+    invoke_on(documents_of(json.as_ref()), "node_document", json!({})).expect("a state")["run"]
         .clone()
 }
 
@@ -82,7 +82,7 @@ pub(crate) fn invoke_on(
         invoke_key: INVOKE_KEY.to_owned(),
     };
     match tauri::test::get_ipc_response(&window(workspace), request)? {
-        InvokeResponseBody::Json(text) => Ok(serde_json::from_str(&text).expect("JSON")),
+        InvokeResponseBody::Json(body) => Ok(serde_json::from_str(&body).expect("JSON")),
         other => panic!("expected JSON, got {other:?}"),
     }
 }
@@ -308,7 +308,7 @@ fn failing_text() -> String {
 
 #[test]
 fn the_run_command_reports_the_columns_a_step_added_or_replaced() {
-    let answer = run_text(steps_text());
+    let answer = run_json(steps_text());
     let steps = &answer["steps"];
     // `resolved_day` is the fifth step, and adds the one column.
     assert_eq!(
@@ -332,7 +332,7 @@ fn the_run_command_reports_the_columns_a_step_added_or_replaced() {
         ])
     );
     // A column the step writes is replaced, even as the string it was.
-    let written = run_text(filter_text());
+    let written = run_json(filter_text());
     assert_eq!(
         written["steps"][1]["outcome"]["changes"],
         json!([change("owner", "replaced"), change("slow", "added")])
@@ -341,7 +341,7 @@ fn the_run_command_reports_the_columns_a_step_added_or_replaced() {
 
 #[test]
 fn the_run_command_reports_the_rows_each_step_kept_with_the_first_values_it_added() {
-    let answer = run_text(steps_text());
+    let answer = run_json(steps_text());
     let steps = &answer["steps"];
     assert_eq!(steps[0]["count"], counted(7, 7, json!([])));
     // After the sort A-1001 has four rows. The step before the first in a document has none.
@@ -381,7 +381,7 @@ fn the_run_command_reports_the_rows_each_step_kept_with_the_first_values_it_adde
 
 #[test]
 fn a_filter_keeps_the_rows_that_pass_of_the_rows_it_received() {
-    let answer = run_text(filter_text());
+    let answer = run_json(filter_text());
     // Four of the seven rows have more than one day; the step after is given those four.
     assert_eq!(answer["steps"][0]["count"], counted(7, 4, json!([])));
     assert_eq!(
@@ -403,7 +403,7 @@ fn a_filter_keeps_the_rows_that_pass_of_the_rows_it_received() {
 
 #[test]
 fn a_step_that_is_refused_is_not_counted_and_nor_are_the_steps_after_it() {
-    let answer = run_text(refused_text());
+    let answer = run_json(refused_text());
     let steps = &answer["steps"];
     assert_eq!(steps[0]["count"], counted(7, 7, json!([])));
     assert_eq!(steps[1]["count"], json!({ "kind": "notCounted" }));
@@ -412,7 +412,7 @@ fn a_step_that_is_refused_is_not_counted_and_nor_are_the_steps_after_it() {
 
 #[test]
 fn a_step_that_fails_at_execution_fails_there_and_the_steps_after_it_name_it() {
-    let answer = run_text(failing_text());
+    let answer = run_json(failing_text());
     let steps = &answer["steps"];
     // The step is valid by its schema.
     assert_eq!(steps[0]["outcome"]["status"], "valid");
@@ -435,7 +435,7 @@ fn a_step_that_fails_at_execution_fails_there_and_the_steps_after_it_name_it() {
 
 #[test]
 fn the_run_command_reports_each_step_with_its_columns_and_laziness() {
-    let answer = run_text(steps_text());
+    let answer = run_json(steps_text());
     assert_eq!(answer["source"], document_columns());
     let steps = answer["steps"].as_array().expect("steps");
     let ids: Vec<&str> = steps
@@ -480,7 +480,7 @@ fn the_run_command_reports_each_step_with_its_columns_and_laziness() {
 
 #[test]
 fn the_run_command_reports_the_dtype_after_each_method_and_where_the_expression_is() {
-    let answer = run_text(steps_text());
+    let answer = run_json(steps_text());
     // `resolved_day` is the fifth step: the timestamp column, then its date.
     let step = &answer["steps"][4];
     assert_eq!(
@@ -502,7 +502,7 @@ fn the_run_command_reports_the_dtype_after_each_method_and_where_the_expression_
 
 #[test]
 fn the_run_command_reports_what_the_tables_say_of_each_call() {
-    let answer = run_text(steps_text());
+    let answer = run_json(steps_text());
     let walked = &answer["steps"][4]["walk"]["expressions"][0];
     // A computed column is a select item. The date of a timestamp follows a
     // value of every row, and is allowed there and gives a date.
@@ -522,7 +522,7 @@ fn the_run_command_reports_what_the_tables_say_of_each_call() {
 
 #[test]
 fn a_step_the_tables_record_polars_refusing_is_reported_at_its_method_and_the_next_is_not_run() {
-    let answer = run_text(refused_text());
+    let answer = run_json(refused_text());
     let steps = &answer["steps"];
     assert_eq!(steps[0]["outcome"]["status"], "valid");
     let refused = &steps[1]["outcome"];
@@ -564,7 +564,7 @@ fn a_step_the_tables_record_polars_refusing_is_reported_at_its_method_and_the_ne
 
 #[test]
 fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_not_run() {
-    let answer = run_text(incomplete_text());
+    let answer = run_json(incomplete_text());
     let steps = &answer["steps"];
     assert_eq!(steps[0]["outcome"]["status"], "valid");
     // The shift's argument `n`, an expression still to be picked, in the first method of the pair's
@@ -613,7 +613,7 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
 
 #[test]
 fn the_walk_reports_the_fields_of_the_struct_each_position_follows() {
-    let text = json!({ "version": 1, "steps": [
+    let json = json!({ "version": 1, "steps": [
         { "id": "counts", "call": { "entry": "LazyFrame.select", "arguments": {
             "exprs": { "list": [{ "expression": { "root": {
                 "entry": "polars.col",
@@ -622,7 +622,7 @@ fn the_walk_reports_the_fields_of_the_struct_each_position_follows() {
         } } }
     ] })
     .to_string();
-    let answer = run_text(text);
+    let answer = run_json(json);
     let item = answer["steps"][0]["walk"]["expressions"]
         .as_array()
         .expect("expressions")
@@ -692,8 +692,8 @@ fn the_rows_command_gives_cells_as_strings_and_a_null_as_null() {
 
 /// The cause a step is refused with, when it is the only step of the document.
 fn cause_of(step: Value) -> Value {
-    let text = json!({ "version": 1, "steps": [step] }).to_string();
-    let answer = run_text(&text);
+    let json = json!({ "version": 1, "steps": [step] }).to_string();
+    let answer = run_json(&json);
     assert_eq!(
         answer["steps"][0]["outcome"]["status"], "refused",
         "{answer}"
@@ -746,9 +746,9 @@ fn a_step_is_refused_for_what_is_not_connected_or_not_allowed_at_its_location() 
 }
 
 /// What `rows_after_step` rejects with, as the JSON the view receives, on a node whose steps are
-/// written as `text`.
-fn rejection_on(text: &str, arguments: Value) -> Value {
-    invoke_on(documents_of(text), "rows_after_step", arguments).expect_err("a rejection")
+/// written as `json`.
+fn rejection_on(json: &str, arguments: Value) -> Value {
+    invoke_on(documents_of(json), "rows_after_step", arguments).expect_err("a rejection")
 }
 
 /// What `rows_after_step` rejects with on the sample's steps.
@@ -758,13 +758,13 @@ fn rejection(arguments: Value) -> Value {
 
 /// The kind and the message of a rejection.
 fn kind_and_message(rejection: &Value) -> (String, String) {
-    let text = |field: &str| {
+    let string_of = |field: &str| {
         rejection[field]
             .as_str()
             .unwrap_or_else(|| panic!("no {field} in {rejection}"))
             .to_owned()
     };
-    (text("kind"), text("message"))
+    (string_of("kind"), string_of("message"))
 }
 
 #[test]

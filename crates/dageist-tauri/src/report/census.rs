@@ -555,8 +555,8 @@ const fn texts(target: LiteralTargetRequest) -> &'static [&'static str] {
 fn literal_readings(questions: QuestionContext<'_>) -> Vec<Value> {
     let mut found: Vec<Value> = Vec::new();
     for target in literal_targets() {
-        for text in texts(target) {
-            let readings = read_view(text, target, None, None, questions).expect("read");
+        for entered in texts(target) {
+            let readings = read_view(entered, target, None, None, questions).expect("read");
             let readings = serde_json::to_value(readings).expect("readings serialize");
             for reading in readings["readings"].as_array().expect("a list") {
                 let one = if reading["kind"] == "read" {

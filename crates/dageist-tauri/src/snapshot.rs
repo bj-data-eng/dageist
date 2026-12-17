@@ -27,17 +27,17 @@ fn path(file: &str) -> PathBuf {
 pub fn check(file: &str, returned: &Value, refresh: &str, how: &str) {
     let path = path(file);
     if std::env::var_os(refresh).is_some() {
-        let mut text = serde_json::to_string_pretty(returned).expect("it serializes");
-        text.push('\n');
+        let mut contents = serde_json::to_string_pretty(returned).expect("it serializes");
+        contents.push('\n');
         std::fs::create_dir_all(FIXTURES).expect("the fixtures folder exists");
-        std::fs::write(&path, text).expect("the snapshot is written");
+        std::fs::write(&path, contents).expect("the snapshot is written");
         return;
     }
     // The values are compared, not the text: the view's formatter lays short lists out
     // on one line, so the committed file is formatted after it is written.
     let committed: Option<Value> = std::fs::read_to_string(&path)
         .ok()
-        .and_then(|text| serde_json::from_str(&text).ok());
+        .and_then(|contents| serde_json::from_str(&contents).ok());
     assert!(
         committed.as_ref() == Some(returned),
         "ui/packages/host/fixtures/{file} is not what its command returns. Refresh it with: \
@@ -48,9 +48,9 @@ pub fn check(file: &str, returned: &Value, refresh: &str, how: &str) {
 /// The committed fixture `file`, as JSON, for a test that holds what a command returns against
 /// what another command's snapshot recorded.
 pub fn committed(file: &str) -> Value {
-    let text = std::fs::read_to_string(path(file))
+    let contents = std::fs::read_to_string(path(file))
         .unwrap_or_else(|error| panic!("ui/packages/host/fixtures/{file} is not read: {error}"));
-    serde_json::from_str(&text).expect("a fixture is JSON")
+    serde_json::from_str(&contents).expect("a fixture is JSON")
 }
 
 /// Writes the fixture `file` from `returned` when the variable `refresh` is set, and otherwise
@@ -69,17 +69,17 @@ pub fn check_lines(file: &str, returned: &Value, refresh: &str, how: &str) {
             .map(|document| serde_json::to_string(document).expect("it serializes"))
             .collect();
         let inputs = serde_json::to_string(&returned["inputs"]).expect("it serializes");
-        let text = format!(
+        let contents = format!(
             "{{\"inputs\":{inputs},\"documents\":[\n{}\n]}}\n",
             lines.join(",\n")
         );
         std::fs::create_dir_all(FIXTURES).expect("the fixtures folder exists");
-        std::fs::write(path(file), text).expect("the snapshot is written");
+        std::fs::write(path(file), contents).expect("the snapshot is written");
         return;
     }
     let committed: Option<Value> = std::fs::read_to_string(path(file))
         .ok()
-        .and_then(|text| serde_json::from_str(&text).ok());
+        .and_then(|contents| serde_json::from_str(&contents).ok());
     assert!(
         committed.as_ref() == Some(returned),
         "ui/packages/host/fixtures/{file} is not what the corpus holds. Refresh it with: \

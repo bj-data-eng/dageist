@@ -53,15 +53,15 @@ function reasonOf(error: unknown): string {
 
 /** Reads the header out of `bytes`, which are the bytes of the frame after the length. */
 function parseHeader(bytes: Uint8Array): Header {
-  let text: string;
+  let decoded: string;
   try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch (error) {
     throw new DecodeError(HEADER, `is not valid UTF-8 (${reasonOf(error)})`);
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(decoded);
   } catch (error) {
     throw new DecodeError(HEADER, `is not JSON (${reasonOf(error)})`);
   }

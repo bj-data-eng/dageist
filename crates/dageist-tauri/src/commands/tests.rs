@@ -210,7 +210,7 @@ fn invoke(
         invoke_key: INVOKE_KEY.to_owned(),
     };
     match tauri::test::get_ipc_response(window, request)? {
-        InvokeResponseBody::Json(text) => Ok(serde_json::from_str(&text).expect("JSON")),
+        InvokeResponseBody::Json(body) => Ok(serde_json::from_str(&body).expect("JSON")),
         InvokeResponseBody::Raw(bytes) => Ok(json!({ "bytes": bytes.len() })),
     }
 }

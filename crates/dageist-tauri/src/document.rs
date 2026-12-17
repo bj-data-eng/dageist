@@ -181,16 +181,16 @@ fn argument_view(value: &Value) -> ArgumentView {
         Value::Dtype(dtype) => ArgumentView::Dtype {
             name: dtype.to_string(),
         },
-        Value::Duration(text) => ArgumentView::Duration {
-            value: text.clone(),
+        Value::Duration(duration) => ArgumentView::Duration {
+            value: duration.clone(),
         },
-        Value::Pattern(text) => ArgumentView::Pattern {
-            value: text.clone(),
+        Value::Pattern(pattern) => ArgumentView::Pattern {
+            value: pattern.clone(),
         },
         Value::TimeZone(zone) => ArgumentView::TimeZone { zone: zone.clone() },
         Value::Table(name) => ArgumentView::Table { name: name.clone() },
-        Value::Path(text) => ArgumentView::Path {
-            value: text.clone(),
+        Value::Path(path) => ArgumentView::Path {
+            value: path.clone(),
         },
         Value::Pairs(pairs) => ArgumentView::Pairs {
             pairs: pairs
@@ -368,11 +368,11 @@ impl ValueRequest {
                     )
                 })?)
             }
-            Self::Duration { value: text } => Value::Duration(text.clone()),
-            Self::Pattern { value: text } => Value::Pattern(text.clone()),
+            Self::Duration { value: duration } => Value::Duration(duration.clone()),
+            Self::Pattern { value: pattern } => Value::Pattern(pattern.clone()),
             Self::TimeZone { zone } => Value::TimeZone(zone.clone()),
             Self::Table { name } => Value::Table(name.clone()),
-            Self::Path { value: text } => Value::Path(text.clone()),
+            Self::Path { value: path } => Value::Path(path.clone()),
             Self::Pairs { pairs } => Value::Pairs(
                 pairs
                     .iter()

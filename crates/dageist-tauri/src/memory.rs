@@ -62,8 +62,8 @@ impl MemoryView {
         let machine = &reading.machine.value;
         Self {
             machine: MachineView {
-                used: text(machine.used),
-                total: text(machine.total),
+                used: as_size(machine.used),
+                total: as_size(machine.total),
                 percent: percent(machine.used, machine.total),
             },
             engine: reading.worker.as_ref().map(EngineView::of),
@@ -74,18 +74,20 @@ impl MemoryView {
 impl EngineView {
     fn of(worker: &WorkerMemory) -> Self {
         Self {
-            size: worker.resident.map(|resident| text(resident.value)),
-            counted: worker.engine.map(|engine| text(engine.value.allocated())),
+            size: worker.resident.map(|resident| as_size(resident.value)),
+            counted: worker
+                .engine
+                .map(|engine| as_size(engine.value.allocated())),
             limit: worker
                 .engine
                 .and_then(|engine| engine.value.stop_at())
-                .map(text),
+                .map(as_size),
         }
     }
 }
 
 /// `bytes` as a size.
-fn text(bytes: Bytes) -> String {
+fn as_size(bytes: Bytes) -> String {
     figures::size(usize::try_from(bytes.get()).unwrap_or(usize::MAX))
 }
 

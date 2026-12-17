@@ -198,8 +198,8 @@ function silent(states: readonly State[] = STATES): string[] {
 }
 
 /** What the editor says of a step in one line, with nothing beneath it. */
-function said(text: string): { readonly text: string; readonly parts: readonly [] } {
-  return { text, parts: [] };
+function said(message: string): { readonly text: string; readonly parts: readonly [] } {
+  return { text: message, parts: [] };
 }
 
 describe('the states a step can be reported in', () => {
