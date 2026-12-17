@@ -2839,8 +2839,8 @@ pub(super) const ENTRIES: &[Entry] = &[
                 .not_broadcasting(),
             optional("return_dtype", Kind::Dtype, Shape::One, "None")
                 .keyword_only()
-                .converting(&["new", "default"])
-                .converting_leniently_beside("default"),
+                .casting(&["new", "default"])
+                .casting_non_strict_beside("default"),
         ],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,

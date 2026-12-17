@@ -668,7 +668,7 @@ pub fn options(entry: &Entry, chosen: &[(&str, &str)]) -> Result<(), Refusal> {
 /// # Errors
 ///
 /// When the measured cast for the selected dtype refuses.
-pub fn check_conversions(
+pub fn check_casts(
     entry: &Entry,
     arguments: &[(&str, Representative)],
     unclassed: &[&str],
@@ -678,14 +678,14 @@ pub fn check_conversions(
     for parameter in entry.parameters() {
         let Some((_, word)) = options
             .iter()
-            .find(|(name, _)| !parameter.converts().is_empty() && *name == parameter.name())
+            .find(|(name, _)| !parameter.casts().is_empty() && *name == parameter.name())
         else {
             continue;
         };
         // Values of two dtypes meet in a supertype before they are cast, which the tables
         // do not give, so what is cast is judged only where they have one dtype.
         let classes: Vec<Representative> = parameter
-            .converts()
+            .casts()
             .iter()
             .filter_map(|converted| {
                 arguments
@@ -699,7 +699,7 @@ pub fn check_conversions(
         }
         // Beside the parameter that makes the cast non-strict, a value that does not cast
         // is a null, as a cast that is not strict gives one.
-        let lenient = parameter.lenient_beside().is_some_and(|other| {
+        let lenient = parameter.non_strict_beside().is_some_and(|other| {
             arguments.iter().any(|(name, _)| *name == other) || unclassed.contains(&other)
         });
         for class in &classes {

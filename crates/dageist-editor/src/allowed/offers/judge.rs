@@ -12,7 +12,7 @@ use dageist_catalog::allowed::table::{
     Outcome, Produces, ResultLength, Tables, coerces, is_method, restored, subject_of,
 };
 use dageist_catalog::allowed::{
-    Inner, Outer, ReceiverFit, Representative, ResultDtype, boolean_needed, check_conversions,
+    Inner, Outer, ReceiverFit, Representative, ResultDtype, boolean_needed, check_casts,
     check_options, count_refusal, default_word, forbids_end, measured_as_of, on_receiver, options,
     recorded_refusal, rule_refusal, rule_refusal_because, width_of_an_array_slice,
 };
@@ -304,7 +304,7 @@ pub(super) fn judge(
             )?;
         }
         check_options(entry, receiver, chosen.options)?;
-        check_conversions(entry, chosen.arguments, chosen.unclassed, chosen.options)?;
+        check_casts(entry, chosen.arguments, chosen.unclassed, chosen.options)?;
     }
     // What the tables say of a function that begins an expression and takes expressions: it has no
     // receiver, so each argument is judged by its own line, and its options by the lines of the
@@ -439,7 +439,7 @@ pub(super) fn judge(
             if let Some((_, word)) = chosen
                 .options
                 .iter()
-                .find(|(name, _)| !parameter.converts().is_empty() && *name == parameter.name())
+                .find(|(name, _)| !parameter.casts().is_empty() && *name == parameter.name())
             {
                 result = Representative::from_name(word).map(ResultDtype::of_class);
             }

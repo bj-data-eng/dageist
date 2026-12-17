@@ -311,7 +311,7 @@ fn option_values(entry: &catalog::Entry) -> Vec<OptionCount> {
         .parameters()
         .iter()
         // The dtype a method casts values to is measured by the cast.
-        .filter(|parameter| parameter.converts().is_empty())
+        .filter(|parameter| parameter.casts().is_empty())
         .filter(|parameter| !table::NOT_MEASURED.contains(&(entry.id().as_str(), parameter.name())))
         .filter_map(|parameter| {
             let (count, needed) = match parameter.kind() {

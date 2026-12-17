@@ -2041,7 +2041,7 @@ pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
         })
         // The dtype a method converts values to is measured by the cast, for what it accepts is
         // what a cast accepts.
-        .filter(|parameter| parameter.converts().is_empty())
+        .filter(|parameter| parameter.casts().is_empty())
         .filter_map(|parameter| {
             let values = match parameter.kind() {
                 Kind::Boolean => {

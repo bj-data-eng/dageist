@@ -535,8 +535,8 @@ pub struct Parameter {
     in_place_of: Option<&'static str>,
     shares_a_dtype_with: Option<&'static str>,
     as_many_as: Option<AsManyAs>,
-    converts: &'static [&'static str],
-    lenient_beside: Option<&'static str>,
+    casts: &'static [&'static str],
+    non_strict_beside: Option<&'static str>,
     adapts_to_numeric_only: bool,
     broadcasts: bool,
     literal_parameter: Option<&'static str>,
@@ -566,8 +566,8 @@ impl Parameter {
             in_place_of: None,
             shares_a_dtype_with: None,
             as_many_as: None,
-            converts: &[],
-            lenient_beside: None,
+            casts: &[],
+            non_strict_beside: None,
             adapts_to_numeric_only: false,
             broadcasts: true,
             literal_parameter: None,
@@ -604,8 +604,8 @@ impl Parameter {
     /// what its `new` and its `default` are cast to. What Polars accepts of the cast
     /// is what it accepts of a `cast`, which the tables measure for `cast` and not again for each
     /// method that casts.
-    const fn converting(mut self, named: &'static [&'static str]) -> Self {
-        self.converts = named;
+    const fn casting(mut self, named: &'static [&'static str]) -> Self {
+        self.casts = named;
         self
     }
 
@@ -613,8 +613,8 @@ impl Parameter {
     /// is not given: given it, Polars casts the values as a non-strict `cast` that gives a null
     /// where a value does not cast, as `replace_strict` casts its `new` and its `default` to
     /// `return_dtype`.
-    const fn converting_leniently_beside(mut self, other: &'static str) -> Self {
-        self.lenient_beside = Some(other);
+    const fn casting_non_strict_beside(mut self, other: &'static str) -> Self {
+        self.non_strict_beside = Some(other);
         self
     }
 
@@ -878,8 +878,8 @@ impl Parameter {
     /// The expression parameters whose values are cast to the dtype this parameter holds,
     /// empty for a parameter that casts none.
     #[must_use]
-    pub const fn converts(&self) -> &'static [&'static str] {
-        self.converts
+    pub const fn casts(&self) -> &'static [&'static str] {
+        self.casts
     }
 
     /// What the parameter is given as many values as, or one, if Polars holds it to a number.
@@ -890,8 +890,8 @@ impl Parameter {
 
     /// The expression parameter that makes the cast of this one non-strict when it is given.
     #[must_use]
-    pub const fn lenient_beside(&self) -> Option<&'static str> {
-        self.lenient_beside
+    pub const fn non_strict_beside(&self) -> Option<&'static str> {
+        self.non_strict_beside
     }
 
     /// Whether a receiver of one value is met with each of the many values the parameter is given,
