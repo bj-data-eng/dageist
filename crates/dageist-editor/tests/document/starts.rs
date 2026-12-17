@@ -79,7 +79,7 @@ fn item(walk: &Walk, at: usize) -> &WalkedExpression {
     let path = [Segment::Parameter("exprs".to_owned()), Segment::Item(at)];
     walk.expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .unwrap_or_else(|| panic!("no item {at}"))
 }
 
@@ -100,7 +100,7 @@ fn after_of(walk: &Walk) -> After {
         .last()
         .copied()
         .flatten()
-        .expect("a place after the last call")
+        .expect("an insertion point after the last call")
         .after()
 }
 
@@ -139,9 +139,9 @@ fn made(entry: &str, count: Value, word: Option<&str>) -> Value {
     call(entry, arguments)
 }
 
-fn nth(places: &[i64], strict: Option<bool>) -> Value {
+fn nth(indices: &[i64], strict: Option<bool>) -> Value {
     let mut arguments = json!({
-        "indices": many(places.iter().map(|place| json!({ "integer": place })).collect())
+        "indices": many(indices.iter().map(|index| json!({ "integer": index })).collect())
     });
     if let Some(strict) = strict {
         arguments["strict"] = json!({ "boolean": strict });
@@ -357,7 +357,7 @@ fn first_and_last_are_the_first_and_the_last_column_of_the_table() {
 
 #[test]
 fn nth_gives_the_dtype_of_the_column_at_each_index_counted_from_either_end() {
-    for (place, name, dtype) in [
+    for (index, name, dtype) in [
         (0, "a", Dtype::Int64),
         (1, "b", Dtype::String),
         (
@@ -374,10 +374,10 @@ fn nth_gives_the_dtype_of_the_column_at_each_index_counted_from_either_end() {
             Dtype::Datetime(TimeUnit::Milliseconds, Some("UTC".to_owned())),
         ),
     ] {
-        let walk = selecting(nth(&[place], None));
-        assert_eq!(rule_of(&walk), None, "{place}");
-        assert_eq!(dtype_given(&walk), Some(dtype), "{place}");
-        assert_eq!(names_of(&walk), [named(&[name])], "{place}");
+        let walk = selecting(nth(&[index], None));
+        assert_eq!(rule_of(&walk), None, "{index}");
+        assert_eq!(dtype_given(&walk), Some(dtype), "{index}");
+        assert_eq!(names_of(&walk), [named(&[name])], "{index}");
     }
 }
 
@@ -401,27 +401,27 @@ fn several_columns_are_named_in_the_order_the_indices_are_written_and_have_no_dt
 #[test]
 fn an_index_the_table_lacks_is_refused_where_strict_and_a_table_of_no_column_has_no_first() {
     // Python Polars 2.2.0: "cannot get the 5-th column when schema has 5 columns".
-    for places in [
+    for indices in [
         vec![5],
         vec![-6],
         vec![0, 5],
         vec![i64::MAX],
         vec![i64::MIN],
     ] {
-        let walk = selecting(nth(&places, None));
+        let walk = selecting(nth(&indices, None));
         assert_eq!(
             rule_of(&walk),
             Some("column-place-is-in-the-table"),
-            "{places:?}"
+            "{indices:?}"
         );
-        let walk = selecting(nth(&places, Some(true)));
+        let walk = selecting(nth(&indices, Some(true)));
         assert_eq!(
             rule_of(&walk),
             Some("column-place-is-in-the-table"),
-            "{places:?}"
+            "{indices:?}"
         );
-        let walk = selecting(nth(&places, Some(false)));
-        assert_eq!(rule_of(&walk), None, "{places:?}");
+        let walk = selecting(nth(&indices, Some(false)));
+        assert_eq!(rule_of(&walk), None, "{indices:?}");
     }
     let empty = Schema::default();
     for entry in ["polars.first", "polars.last"] {
@@ -483,7 +483,7 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
     // where every predicate picks none.
     let gives = |walk: &Walk| {
         walk.expressions().iter().any(|walked| {
-            walked.place().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
+            walked.location().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
                 && walked
                     .written_names()
                     .is_some_and(|names| !names.is_empty())

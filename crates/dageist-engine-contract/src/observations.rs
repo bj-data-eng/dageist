@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::{BuildError, Dtype, EngineError, FirstValues, Place, Refusal, StepId};
+use crate::{BuildError, Dtype, EngineError, FirstValues, Location, Refusal, StepId};
 
 /// What an expression has, up to one of its methods.
 #[derive(Debug, Clone)]
@@ -25,7 +25,7 @@ pub enum Resolution {
 /// The dtype of what an expression begins with, and of the expression after each of its methods.
 #[derive(Debug, Clone)]
 pub struct ExpressionDtypes {
-    place: Place,
+    location: Location,
     start: Resolution,
     links: Vec<Resolution>,
 }
@@ -34,9 +34,9 @@ impl ExpressionDtypes {
     /// Records what the expression begins with, resolved, and the resolutions of its methods at one
     /// location.
     #[must_use]
-    pub const fn new(place: Place, start: Resolution, links: Vec<Resolution>) -> Self {
+    pub const fn new(location: Location, start: Resolution, links: Vec<Resolution>) -> Self {
         Self {
-            place,
+            location,
             start,
             links,
         }
@@ -45,8 +45,8 @@ impl ExpressionDtypes {
     /// Where the expression is: the step, then the way to the argument that
     /// holds it.
     #[must_use]
-    pub const fn place(&self) -> &Place {
-        &self.place
+    pub const fn location(&self) -> &Location {
+        &self.location
     }
 
     /// What the call the expression begins with has, alone.
@@ -110,16 +110,16 @@ impl std::error::Error for RunCause {
 /// A step that was refused, where in it, and why.
 #[derive(Debug)]
 pub struct StepRefusal {
-    place: Place,
+    location: Location,
     cause: Box<RunCause>,
 }
 
 impl StepRefusal {
     /// Records a refusal at the location where it was observed.
     #[must_use]
-    pub fn new(place: Place, cause: RunCause) -> Self {
+    pub fn new(location: Location, cause: RunCause) -> Self {
         Self {
-            place,
+            location,
             cause: Box::new(cause),
         }
     }
@@ -127,8 +127,8 @@ impl StepRefusal {
     /// Where the refusal is: the step, then the way to the argument or the
     /// method of an expression.
     #[must_use]
-    pub const fn place(&self) -> &Place {
-        &self.place
+    pub const fn location(&self) -> &Location {
+        &self.location
     }
 
     /// Why. When Polars refused, its own error is the reason.
@@ -140,7 +140,7 @@ impl StepRefusal {
 
 impl fmt::Display for StepRefusal {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: {}", self.place, self.cause)
+        write!(formatter, "{}: {}", self.location, self.cause)
     }
 }
 

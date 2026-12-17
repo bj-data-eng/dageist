@@ -273,7 +273,7 @@ fn a_set_of_two_lists_of_datetimes_gives_a_list_of_datetimes_whose_unit_the_walk
     let result = walk
         .expressions()
         .iter()
-        .min_by_key(|expression| expression.place().path().len())
+        .min_by_key(|expression| expression.location().path().len())
         .expect("an expression")
         .calls()
         .last()
@@ -294,7 +294,7 @@ fn a_list_beside_a_list_of_integers_keeps_the_dtype_the_tables_measured() {
     let result = walk
         .expressions()
         .iter()
-        .min_by_key(|expression| expression.place().path().len())
+        .min_by_key(|expression| expression.location().path().len())
         .expect("an expression")
         .calls()
         .last()

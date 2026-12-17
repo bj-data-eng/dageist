@@ -380,7 +380,7 @@ fn a_call_on_a_group_by_that_stands_on_the_table_is_refused_with_the_catalogues_
     refused(r#"lf.agg(pl.col("x").sum())"#, (1, 4, 7), |cause| {
         matches!(
             cause,
-            Cause::WrongPlace {
+            Cause::WrongPosition {
                 entry: "LazyGroupBy.agg",
                 ..
             }

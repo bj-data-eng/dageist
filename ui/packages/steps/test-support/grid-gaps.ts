@@ -227,12 +227,12 @@ export const STARTS: readonly Start[] = [
 /** What a run of the model over the grid found. */
 export interface Found {
   /** The gaps found, by cover key, each with how many positions showed it. */
-  readonly gaps: ReadonlyMap<string, { readonly cover: Cover; readonly places: number }>;
+  readonly gaps: ReadonlyMap<string, { readonly cover: Cover; readonly cells: number }>;
   /** How many positions the grid holds. */
   readonly cells: number;
 }
 
-/** The engine's answer to `place` as far as the grid says: every entry of `allowed` is allowed. */
+/** The engine's answer to `insertionPoint` as far as the grid says: every entry of `allowed` is allowed. */
 function offersAt(insertionPoint: InsertionPointView, allowed: readonly string[]): OffersView {
   return {
     insertionPoint,
@@ -273,10 +273,10 @@ export function findGaps(
   starts: readonly Start[],
   contexts: readonly ContextView[],
 ): Found {
-  const gaps = new Map<string, { cover: Cover; places: number }>();
+  const gaps = new Map<string, { cover: Cover; cells: number }>();
   const note = (cover: Cover): void => {
     const key = coverKey(cover);
-    gaps.set(key, { cover, places: (gaps.get(key)?.places ?? 0) + 1 });
+    gaps.set(key, { cover, cells: (gaps.get(key)?.cells ?? 0) + 1 });
   };
   let cells = 0;
 
@@ -285,7 +285,7 @@ export function findGaps(
   const undrawn = new Set<ContextView>();
   for (const context of contexts) {
     if (wordsAt(using, context, 'start').length === 0) {
-      note({ kind: 'place', outer: context.outer, nested: context.nested });
+      note({ kind: 'context', outer: context.outer, nested: context.nested });
       undrawn.add(context);
     }
   }

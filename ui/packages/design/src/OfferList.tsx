@@ -100,12 +100,12 @@ function keyOf(group: OfferGroup, offer: Offer): string {
 }
 
 /** Returns the index of every row within its group. */
-function placesOf(groups: readonly OfferGroup[]): ReadonlyMap<string, number> {
-  const places = new Map<string, number>();
+function indicesOf(groups: readonly OfferGroup[]): ReadonlyMap<string, number> {
+  const indices = new Map<string, number>();
   for (const group of groups) {
-    for (const [at, offer] of group.offers.entries()) places.set(keyOf(group, offer), at);
+    for (const [at, offer] of group.offers.entries()) indices.set(keyOf(group, offer), at);
   }
-  return places;
+  return indices;
 }
 
 /** Shows what is on offer and picks from it by pointer or keyboard. */
@@ -128,7 +128,7 @@ export function OfferList({
   // keeps those indices while rows are ticked, so the row under the pointer does not move away
   // from it. A list that closes at a pick has no ticks, and shows its rows in the order it is
   // given them, so a row that arrives later, as an answer does, takes its place among the rest.
-  const [places, setPlaces] = useState(() => placesOf(groups('')));
+  const [indices, setIndices] = useState(() => indicesOf(groups('')));
   const search = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -140,10 +140,10 @@ export function OfferList({
     .filter((group) => group.offers.length > 0)
     .map((group) => {
       const offers = [...group.offers];
-      const placeOf = (offer: Offer): number =>
-        places.get(keyOf(group, offer)) ?? Number.MAX_SAFE_INTEGER;
+      const indexOf = (offer: Offer): number =>
+        indices.get(keyOf(group, offer)) ?? Number.MAX_SAFE_INTEGER;
       if (keepOpen && group.rowWrap === undefined) {
-        offers.sort((left, right) => placeOf(left) - placeOf(right));
+        offers.sort((left, right) => indexOf(left) - indexOf(right));
       }
       return { ...group, offers };
     });
@@ -191,7 +191,7 @@ export function OfferList({
               setTyped(event.currentTarget.value);
               onType?.(event.currentTarget.value);
               setMarked(null);
-              setPlaces(placesOf(groups(event.currentTarget.value)));
+              setIndices(indicesOf(groups(event.currentTarget.value)));
             }}
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

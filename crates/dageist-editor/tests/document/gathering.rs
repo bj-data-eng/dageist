@@ -110,7 +110,7 @@ fn item(walk: &Walk, at: usize) -> &WalkedExpression {
     let path = [Segment::Parameter("exprs".to_owned()), Segment::Item(at)];
     walk.expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .unwrap_or_else(|| panic!("no item {at}"))
 }
 
@@ -121,7 +121,7 @@ fn after_of(walk: &Walk) -> After {
         .last()
         .copied()
         .flatten()
-        .expect("a place after the last call")
+        .expect("an insertion point after the last call")
         .after()
 }
 

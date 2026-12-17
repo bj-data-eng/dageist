@@ -112,7 +112,7 @@ impl Walker<'_> {
                 .links()
                 .iter()
                 .all(|link| admitted_entry(link).applies() == Applies::Condition);
-        let place = self.here();
+        let location = self.here();
         let context = Context::from_positions(&self.slots);
         let unsaid = Operand {
             dtype: None,
@@ -171,7 +171,7 @@ impl Walker<'_> {
         let Some(context) = context else {
             self.blind("the context of the expression is not known");
             self.walked.push(WalkedExpression {
-                place,
+                location,
                 context: None,
                 calls,
                 next: None,
@@ -1067,7 +1067,7 @@ impl Walker<'_> {
                 }
             );
         if of_a_list {
-            self.of_lists.push(place.clone());
+            self.of_lists.push(location.clone());
         }
         // An unnest anywhere in a join's key, inside a condition too, leaves the key not told.
         if self.keyed_unnests > keyed_before && !matches!(last_end, Some(Ending::Refused(_))) {
@@ -1190,9 +1190,9 @@ impl Walker<'_> {
         }
         let held_here = held.is_some() && context == Context::step(Outer::Select);
         // The keys of a group by are as many as one another as the items of a select are.
-        let held_place = (held_here
+        let held_location = (held_here
             || (held.is_some() && context == Context::step(Outer::GroupKey)))
-        .then(|| place.clone());
+        .then(|| location.clone());
         let mut item_names = None;
         if held_here {
             let names = self.names_written(expression, &calls, name.as_ref());
@@ -1201,7 +1201,7 @@ impl Walker<'_> {
                 .links()
                 .iter()
                 .any(|link| matches!(link.entry_id(), "Expr.struct.field" | "Expr.struct.unnest"));
-            self.written.push((place.clone(), names, by_a_field));
+            self.written.push((location.clone(), names, by_a_field));
         }
         // The dtype in full of a column, a typed value or a call that gathers expressions, where
         // the expression is no more than it.
@@ -1222,7 +1222,7 @@ impl Walker<'_> {
             _ => None,
         };
         self.walked.push(WalkedExpression {
-            place,
+            location,
             context: Some(context),
             calls,
             next,
@@ -1349,11 +1349,11 @@ impl Walker<'_> {
             Cur::Dead => unsaid,
         };
         // What an item of a select gives is met by what the others give.
-        if let Some(place) = held_place
+        if let Some(location) = held_location
             && operand.known
             && operand.reliable
         {
-            self.selected.push((place, operand.shape, operand.count));
+            self.selected.push((location, operand.shape, operand.count));
         }
         Ok(operand)
     }

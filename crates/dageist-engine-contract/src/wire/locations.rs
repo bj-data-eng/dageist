@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Place, Segment, StepId};
+use crate::{Location, Segment, StepId};
 
 use super::model::ModelError;
 
@@ -31,7 +31,7 @@ impl WireStepId {
 /// A relative document location or a location anchored at an indexed step.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct WirePlace {
+pub struct WireLocation {
     #[serde(deserialize_with = "super::model::required_option")]
     step_index: Option<u64>,
     #[serde(deserialize_with = "super::model::required_option")]
@@ -39,19 +39,19 @@ pub struct WirePlace {
     path: Vec<WireSegment>,
 }
 
-impl WirePlace {
+impl WireLocation {
     /// Encodes the location and its path in outermost-first order.
     ///
     /// # Errors
     ///
     /// Returns an error if an index cannot be represented on the wire.
-    pub fn from_model(place: &Place) -> Result<Self, ModelError> {
-        let step_index = place
+    pub fn from_model(location: &Location) -> Result<Self, ModelError> {
+        let step_index = location
             .step_index()
             .map(|index| encode_index("step_index", index))
             .transpose()?;
-        let step_id = place.step_id().map(WireStepId::from_model);
-        let path = place
+        let step_id = location.step_id().map(WireStepId::from_model);
+        let path = location
             .path()
             .iter()
             .map(WireSegment::from_model)
@@ -69,10 +69,10 @@ impl WirePlace {
     ///
     /// Returns an error if an index does not fit the receiving model, the
     /// identifier is empty, or an identifier is supplied without an index.
-    pub fn into_model(self) -> Result<Place, ModelError> {
+    pub fn into_model(self) -> Result<Location, ModelError> {
         let base = match (self.step_index, self.step_id) {
-            (None, None) => Place::default(),
-            (Some(index), id) => Place::of_step(
+            (None, None) => Location::default(),
+            (Some(index), id) => Location::of_step(
                 decode_index("step_index", index)?,
                 id.map(WireStepId::into_model).transpose()?,
             ),

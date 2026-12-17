@@ -2,7 +2,7 @@
 
 use crate::support::{RequestContext, document, engine_context, field, fixture_engine, many, step};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Inputs, Place, Segment, TimeZonePolicy};
+use dageist_engine_contract::{Inputs, Location, Segment, TimeZonePolicy};
 use polars::prelude::*;
 use serde_json::{Value as Json, json};
 
@@ -10,8 +10,8 @@ fn read(steps: Vec<Json>) -> Document {
     Document::read(&document(steps), TimeZonePolicy::Validate).expect("a document")
 }
 
-fn words(place: &Place) -> String {
-    place
+fn words(location: &Location) -> String {
+    location
         .path()
         .iter()
         .map(|segment| match segment {

@@ -772,7 +772,7 @@ fn the_dtype_the_walk_claims_for_the_end_of_an_expression_is_held_to_what_polars
 #[test]
 fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resolves_after_it() {
     use dageist_catalog::allowed::dtype_name;
-    use dageist_engine_contract::Place;
+    use dageist_engine_contract::Location;
     use dageist_polars_fuzz::ask::{Said, Traced};
     use dageist_polars_fuzz::judge::{
         end_dtype_difference, exact_end_dtype_difference, planned_end,
@@ -798,7 +798,7 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     let microseconds = dtype(DataType::Datetime(TimeUnit::Microseconds, None));
     let nanoseconds = dtype(DataType::Datetime(TimeUnit::Nanoseconds, None));
     let mut trace = Traced {
-        place: Place::of_step(0, None),
+        location: Location::of_step(0, None),
         start: nanoseconds.clone(),
         links: Vec::new(),
         start_names: None,

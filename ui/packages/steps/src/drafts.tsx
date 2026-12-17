@@ -13,14 +13,14 @@ import { callInStep, givenOf, stepNamed } from './model/doc';
 import type { WaitingEntry } from './model/waiting';
 
 /** The parameter a draft would give a value to: in the step called `step`, at the way `path`. */
-export interface DraftPlace {
+export interface DraftLocation {
   readonly step: string;
   /** The way to the parameter, whose last segment is the parameter and whose rest is its call. */
   readonly path: Path;
 }
 
 /** What has been begun, and where it would go. */
-export type Draft = { readonly place: DraftPlace } &
+export type Draft = { readonly location: DraftLocation } &
   /** An option of a call, which waits for its value. */
   (
     | { readonly kind: 'option' }
@@ -95,7 +95,7 @@ export function useDrafts(): Drafts {
   return drafts;
 }
 
-/** Returns the key a draft of `purpose` at `place` is held under. */
+/** Returns the key a draft of `purpose` at `location` is held under. */
 export function draftKey(purpose: Draft['kind'], stepId: string, way: string): string {
   return `${purpose}:${stepId}:${way}`;
 }
@@ -105,9 +105,9 @@ export function draftKey(purpose: Draft['kind'], stepId: string, way: string): s
  * the call that holds its parameter. An option that the document now gives is not a draft any more.
  */
 export function stillWanted(document: DocumentView, draft: Draft): boolean {
-  const found = stepNamed(document.steps, draft.place.step);
+  const found = stepNamed(document.steps, draft.location.step);
   if (found === null) return false;
-  const { path } = draft.place;
+  const { path } = draft.location;
   const last = path.at(-1);
   if (last?.kind !== 'parameter') return false;
   const call = callInStep(found.step, path.slice(0, -1));

@@ -47,14 +47,18 @@ export function decodeGrid(value: unknown): Grid {
  */
 export function allowedAt(grid: Grid, context: number, after: number): readonly string[] {
   const words = grid.allowed[context]?.[after];
-  if (words === undefined) throw new Error(`the grid has no place ${context}, ${after}`);
+  if (words === undefined) throw new Error(`the grid has no insertion point ${context}, ${after}`);
   const needed = Math.ceil(grid.entries.length / 32);
   if (words.length !== needed) {
-    throw new Error(`the place ${context}, ${after} has ${words.length} words, not ${needed}`);
+    throw new Error(
+      `the insertion point ${context}, ${after} has ${words.length} words, not ${needed}`,
+    );
   }
   for (const word of words) {
     if (!Number.isInteger(word) || word < 0 || word >= 2 ** 32) {
-      throw new Error(`the place ${context}, ${after} has a word of ${word}, not of 32 bits`);
+      throw new Error(
+        `the insertion point ${context}, ${after} has a word of ${word}, not of 32 bits`,
+      );
     }
   }
   return grid.entries.filter((_entry, bit) => {

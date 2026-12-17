@@ -570,7 +570,7 @@ export type SegmentView =
  * A location in a document: a step, then the way down through its arguments.
  * The step is absent for a location in the document outside its steps.
  */
-export interface PlaceView {
+export interface LocationView {
   /** Where the step is in the document, counted from zero. */
   readonly stepIndex: number | null;
   readonly stepId: string | null;
@@ -580,9 +580,9 @@ export interface PlaceView {
 /**
  * A location an edit is asked at: the step by its index and its identifier, which the host checks
  * against each other, then the way down through its arguments. An edit works inside a step, so
- * neither is absent. Mirrors `EditPlace` in crates/dageist-tauri/src/report.rs.
+ * neither is absent. Mirrors `EditLocation` in crates/dageist-tauri/src/report.rs.
  */
-export interface EditPlace {
+export interface EditLocation {
   /** Where the step is in the document, counted from zero. */
   readonly stepIndex: number;
   readonly stepId: string;
@@ -604,7 +604,7 @@ export type ResolutionView =
 
 /** The dtype of an expression after what it begins with and after each of its methods. */
 export interface ExpressionDtypesView {
-  readonly place: PlaceView;
+  readonly location: LocationView;
   readonly start: ResolutionView;
   readonly links: readonly ResolutionView[];
 }
@@ -841,7 +841,7 @@ export interface WalkedCallView {
 
 /** An expression of a step, as the tables of allowed combinations see it. */
 export interface WalkedExpressionView {
-  readonly place: PlaceView;
+  readonly location: LocationView;
   /** `null` where no named position holds the expression. */
   readonly context: ContextView | null;
   /** What the expression begins with, then each method. */
@@ -871,7 +871,7 @@ export interface StructView {
 
 /** A refusal the tables found, and where. */
 export interface WalkRefusalView {
-  readonly place: PlaceView;
+  readonly location: LocationView;
   readonly refusal: RefusalView;
   /** Whether the expression there may not end where it does, and not that a call may not stand. */
   readonly atEnd: boolean;
@@ -951,7 +951,7 @@ export type OutcomeView =
    */
   | {
       readonly status: 'refused';
-      readonly place: PlaceView;
+      readonly location: LocationView;
       readonly cause: CauseView;
       readonly case: CaseView | null;
     }
@@ -960,7 +960,7 @@ export type OutcomeView =
    * what the expression that is a hole begins with. It was walked up to it and
    * not built.
    */
-  | { readonly status: 'incomplete'; readonly place: PlaceView }
+  | { readonly status: 'incomplete'; readonly location: LocationView }
   /** A step before it was refused or incomplete, so it was not run. */
   | { readonly status: 'notRun'; readonly blockedBy: string };
 
@@ -982,7 +982,7 @@ export interface StepReportView {
    * given: its own, and those of the calls inside its expressions. The engine decides which, and
    * says so whether or not the step ran.
    */
-  readonly atDefault: readonly PlaceView[];
+  readonly atDefault: readonly LocationView[];
 }
 
 /**
@@ -1156,7 +1156,7 @@ export const PROBLEM_KINDS = [
   'stepChanged',
   'nothing',
   'doesNotFit',
-  'wrongPlace',
+  'wrongLocation',
   'notPerItem',
   'noDefault',
   'outOfRange',
@@ -1181,7 +1181,7 @@ export type ProblemView =
   /** What is there has no such part. */
   | { readonly kind: 'doesNotFit'; readonly found: ThingView }
   /** The location names another kind of thing than the edit needs. */
-  | { readonly kind: 'wrongPlace'; readonly needs: WantedView; readonly found: ThingView }
+  | { readonly kind: 'wrongLocation'; readonly needs: WantedView; readonly found: ThingView }
   /** The parameter holds no value for each item of another. */
   | { readonly kind: 'notPerItem' }
   /** The parameter has no default for the items it has no value for. */
@@ -1221,7 +1221,7 @@ export type EditAnswerView =
       readonly revision: number;
       /** Which edit of the list was refused, counting from zero. */
       readonly index: number;
-      readonly place: PlaceView;
+      readonly location: LocationView;
       readonly problem: ProblemView;
       /** The engine's words for the refusal. */
       readonly message: string;
@@ -1296,93 +1296,93 @@ export type EditRequest =
     }
   | {
       readonly kind: 'swapStep';
-      readonly step: EditPlace;
+      readonly step: EditLocation;
       readonly entry: string;
       readonly frame: FrameRequest;
     }
-  | { readonly kind: 'removeStep'; readonly step: EditPlace }
-  | { readonly kind: 'moveStep'; readonly step: EditPlace; readonly to: number }
-  | { readonly kind: 'setArgument'; readonly place: EditPlace; readonly value: ValueRequest }
-  | { readonly kind: 'clearArgument'; readonly place: EditPlace }
-  | { readonly kind: 'addOption'; readonly call: EditPlace; readonly parameter: string }
+  | { readonly kind: 'removeStep'; readonly step: EditLocation }
+  | { readonly kind: 'moveStep'; readonly step: EditLocation; readonly to: number }
+  | { readonly kind: 'setArgument'; readonly location: EditLocation; readonly value: ValueRequest }
+  | { readonly kind: 'clearArgument'; readonly location: EditLocation }
+  | { readonly kind: 'addOption'; readonly call: EditLocation; readonly parameter: string }
   | {
       readonly kind: 'setForItem';
-      readonly call: EditPlace;
+      readonly call: EditLocation;
       readonly parameter: string;
       readonly item: number;
       readonly value: ValueRequest;
     }
   | {
       readonly kind: 'insertItem';
-      readonly list: EditPlace;
+      readonly list: EditLocation;
       readonly at: number;
       readonly item: ValueRequest;
     }
-  | { readonly kind: 'removeItem'; readonly item: EditPlace }
+  | { readonly kind: 'removeItem'; readonly item: EditLocation }
   /** The item at `item` moved to the position `to` among the items of its list. */
-  | { readonly kind: 'moveItem'; readonly item: EditPlace; readonly to: number }
-  | { readonly kind: 'insertTest'; readonly list: EditPlace; readonly at: number }
+  | { readonly kind: 'moveItem'; readonly item: EditLocation; readonly to: number }
+  | { readonly kind: 'insertTest'; readonly list: EditLocation; readonly at: number }
   /** A new group of the function `entry`, holding one test, put into the list of conditions at `list`. */
   | {
       readonly kind: 'insertGroup';
-      readonly list: EditPlace;
+      readonly list: EditLocation;
       readonly at: number;
       readonly entry: string;
     }
   /** Every test of the list of conditions at `list` made the tests of one group of the function `entry`. */
-  | { readonly kind: 'groupItems'; readonly list: EditPlace; readonly entry: string }
+  | { readonly kind: 'groupItems'; readonly list: EditLocation; readonly entry: string }
   /** The group at `item` taken apart into the list of conditions it stands in. */
-  | { readonly kind: 'ungroupItem'; readonly item: EditPlace }
+  | { readonly kind: 'ungroupItem'; readonly item: EditLocation }
   /** The group at `group` made a group of the function `entry`, with the tests it held. */
-  | { readonly kind: 'swapGroup'; readonly group: EditPlace; readonly entry: string }
+  | { readonly kind: 'swapGroup'; readonly group: EditLocation; readonly entry: string }
   /** A further case put into the condition at `condition`, as the `at`th after the first, before its `otherwise`. */
-  | { readonly kind: 'insertCase'; readonly condition: EditPlace; readonly at: number }
+  | { readonly kind: 'insertCase'; readonly condition: EditLocation; readonly at: number }
   /** The `at`th further case of the condition at `condition` taken away. */
-  | { readonly kind: 'removeCase'; readonly condition: EditPlace; readonly at: number }
+  | { readonly kind: 'removeCase'; readonly condition: EditLocation; readonly at: number }
   | {
       readonly kind: 'insertEntry';
-      readonly pairs: EditPlace;
+      readonly pairs: EditLocation;
       readonly at: number;
       readonly key: ValueRequest;
       readonly value: ValueRequest;
     }
-  | { readonly kind: 'removeEntry'; readonly entry: EditPlace }
+  | { readonly kind: 'removeEntry'; readonly entry: EditLocation }
   /** The entry of pairs whose key or value is at `entry` moved to the position `to`. */
-  | { readonly kind: 'moveEntry'; readonly entry: EditPlace; readonly to: number }
-  | { readonly kind: 'setStart'; readonly expression: EditPlace; readonly start: StartRequest }
-  | { readonly kind: 'startWith'; readonly expression: EditPlace; readonly entry: string }
+  | { readonly kind: 'moveEntry'; readonly entry: EditLocation; readonly to: number }
+  | { readonly kind: 'setStart'; readonly expression: EditLocation; readonly start: StartRequest }
+  | { readonly kind: 'startWith'; readonly expression: EditLocation; readonly entry: string }
   /**
-   * The expression up to and including the method at `place`, or what it begins with where `place`
+   * The expression up to and including the method at `location`, or what it begins with where `location`
    * is that, made the first value of the function `entry`, which the expression begins with
-   * instead; the methods after `place` follow it.
+   * instead; the methods after `location` follow it.
    */
-  | { readonly kind: 'wrapChain'; readonly place: EditPlace; readonly entry: string }
+  | { readonly kind: 'wrapChain'; readonly location: EditLocation; readonly entry: string }
   | {
       readonly kind: 'insertLink';
-      readonly expression: EditPlace;
+      readonly expression: EditLocation;
       readonly at: number;
       readonly entry: string;
       readonly insertionPoint: InsertionPointRequest | null;
     }
   | {
       readonly kind: 'swapLink';
-      readonly link: EditPlace;
+      readonly link: EditLocation;
       readonly entry: string;
       readonly insertionPoint: InsertionPointRequest | null;
     }
-  | { readonly kind: 'removeLink'; readonly link: EditPlace }
-  | { readonly kind: 'moveLink'; readonly link: EditPlace; readonly to: number }
+  | { readonly kind: 'removeLink'; readonly link: EditLocation }
+  | { readonly kind: 'moveLink'; readonly link: EditLocation; readonly to: number }
   /** A call of a group by, such as `having`, put into a step that groups, as the `at`th after `group_by`. */
   | {
       readonly kind: 'insertGroupCall';
-      readonly step: EditPlace;
+      readonly step: EditLocation;
       readonly at: number;
       readonly entry: string;
     }
   /** A call after `group_by` made a call of another entry. */
-  | { readonly kind: 'swapGroupCall'; readonly call: EditPlace; readonly entry: string }
+  | { readonly kind: 'swapGroupCall'; readonly call: EditLocation; readonly entry: string }
   /** A call after `group_by` taken away. */
-  | { readonly kind: 'removeGroupCall'; readonly call: EditPlace };
+  | { readonly kind: 'removeGroupCall'; readonly call: EditLocation };
 
 /**
  * Where a call would stand, as a request names it: the named positions that hold
@@ -1748,13 +1748,13 @@ export interface Host {
     limit: number,
   ) => Promise<RowsView>;
   /**
-   * Asks which calls may stand at `place`: every entry that stands in an
+   * Asks which calls may be added at `insertionPoint`: every entry that stands in an
    * expression, offered or refused, with whether the expression may end there.
    * It rejects with `unknownName` for a position the engine does not know.
    */
   readonly offersAt: (insertionPoint: InsertionPointRequest) => Promise<OffersView>;
   /**
-   * Asks which functions may hold, as their first value, the expression that has come to `place`:
+   * Asks which functions may hold, as their first value, the expression that has come to `insertionPoint`:
    * every function an expression begins with, offered or refused, with the engine's reason. It
    * rejects with `unknownName` for a position the engine does not know.
    */

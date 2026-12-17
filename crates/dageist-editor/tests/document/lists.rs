@@ -77,9 +77,9 @@ fn walked_class(schema: &Schema, expression: Value) -> Option<Representative> {
         .expect("a walk");
     walk.expressions()
         .iter()
-        .find(|walked| walked.place().path() == path)
+        .find(|walked| walked.location().path() == path)
         .and_then(|walked| walked.insertion_points().last().copied().flatten())
-        .and_then(|place| match place.after() {
+        .and_then(|insertion_point| match insertion_point.after() {
             After::Value { dtype, .. } => Some(dtype),
             _ => None,
         })

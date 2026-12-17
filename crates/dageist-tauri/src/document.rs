@@ -39,7 +39,7 @@ use crate::failure::{ErrorKind, ErrorView};
 use crate::graph::known_id;
 use crate::graph::workspace::{WorkedSnapshot, Workspace};
 use crate::offers::InsertionPointRequest;
-use crate::report::{EditPlace, PlaceView, RunView, place_view};
+use crate::report::{EditLocation, LocationView, RunView, location_view};
 
 /// One call of the document: the entry of the catalogue it uses and the arguments it was
 /// given, each by Python's name for its parameter, in the order they were given.
@@ -404,85 +404,91 @@ pub(crate) enum EditRequest {
     },
     /// Another entry for a step, started afresh.
     SwapStep {
-        step: EditPlace,
+        step: EditLocation,
         entry: String,
         frame: FrameRequest,
     },
     /// A step taken away.
-    RemoveStep { step: EditPlace },
+    RemoveStep { step: EditLocation },
     /// A step moved to the position `to`.
-    MoveStep { step: EditPlace, to: usize },
+    MoveStep { step: EditLocation, to: usize },
     /// An argument set.
     SetArgument {
-        place: EditPlace,
+        location: EditLocation,
         value: ValueRequest,
     },
     /// An argument taken away.
-    ClearArgument { place: EditPlace },
+    ClearArgument { location: EditLocation },
     /// An option added with what the catalogue starts it with.
-    AddOption { call: EditPlace, parameter: String },
+    AddOption {
+        call: EditLocation,
+        parameter: String,
+    },
     /// One value of a parameter that holds one for each item of another.
     SetForItem {
-        call: EditPlace,
+        call: EditLocation,
         parameter: String,
         item: usize,
         value: ValueRequest,
     },
     /// An item put into a list.
     InsertItem {
-        list: EditPlace,
+        list: EditLocation,
         at: usize,
         item: ValueRequest,
     },
     /// An item taken out of a list.
-    RemoveItem { item: EditPlace },
+    RemoveItem { item: EditLocation },
     /// An item of a list moved to the position `to`.
-    MoveItem { item: EditPlace, to: usize },
+    MoveItem { item: EditLocation, to: usize },
     /// A new test put into a list of conditions.
-    InsertTest { list: EditPlace, at: usize },
+    InsertTest { list: EditLocation, at: usize },
     /// A new group of a function that groups tests put into a list of conditions.
     InsertGroup {
-        list: EditPlace,
+        list: EditLocation,
         at: usize,
         entry: String,
     },
     /// Every test of a list of conditions made the tests of one group.
-    GroupItems { list: EditPlace, entry: String },
+    GroupItems { list: EditLocation, entry: String },
     /// A group taken apart into the list of conditions it stands in.
-    UngroupItem { item: EditPlace },
+    UngroupItem { item: EditLocation },
     /// A group made a group of another function, with the tests it held.
-    SwapGroup { group: EditPlace, entry: String },
+    SwapGroup { group: EditLocation, entry: String },
     /// A further case put into a condition that begins with `when`.
-    InsertCase { condition: EditPlace, at: usize },
+    InsertCase { condition: EditLocation, at: usize },
     /// A further case taken away from a condition that begins with `when`.
-    RemoveCase { condition: EditPlace, at: usize },
+    RemoveCase { condition: EditLocation, at: usize },
     /// An entry put into pairs.
     InsertEntry {
-        pairs: EditPlace,
+        pairs: EditLocation,
         at: usize,
         key: ValueRequest,
         value: ValueRequest,
     },
     /// An entry taken out of pairs.
-    RemoveEntry { entry: EditPlace },
+    RemoveEntry { entry: EditLocation },
     /// An entry of pairs moved to the position `to`.
-    MoveEntry { entry: EditPlace, to: usize },
+    MoveEntry { entry: EditLocation, to: usize },
     /// What an expression begins with, changed.
     SetStart {
-        expression: EditPlace,
+        expression: EditLocation,
         start: StartRequest,
     },
     /// An expression made to begin with a function.
     StartWith {
-        expression: EditPlace,
+        expression: EditLocation,
         entry: String,
     },
     /// The expression up to a method, or its first call, made the first argument of a function that
     /// begins the expression instead.
-    WrapChain { place: EditPlace, entry: String },
+    WrapChain {
+        location: EditLocation,
+        entry: String,
+    },
     /// A method put into an expression.
     InsertLink {
-        expression: EditPlace,
+        expression: EditLocation,
         at: usize,
         entry: String,
         #[serde(rename = "insertionPoint")]
@@ -490,28 +496,28 @@ pub(crate) enum EditRequest {
     },
     /// A method swapped for another method.
     SwapLink {
-        link: EditPlace,
+        link: EditLocation,
         entry: String,
         #[serde(rename = "insertionPoint")]
         insertion_point: Option<InsertionPointRequest>,
     },
     /// A method taken away.
-    RemoveLink { link: EditPlace },
+    RemoveLink { link: EditLocation },
     /// A method moved to the position `to`.
-    MoveLink { link: EditPlace, to: usize },
+    MoveLink { link: EditLocation, to: usize },
     /// A call of a group by, such as `having`, put into a step that groups.
     InsertGroupCall {
-        step: EditPlace,
+        step: EditLocation,
         at: usize,
         entry: String,
     },
     /// A call of a group by made a call of another entry.
-    SwapGroupCall { call: EditPlace, entry: String },
+    SwapGroupCall { call: EditLocation, entry: String },
     /// A call of a group by taken away.
-    RemoveGroupCall { call: EditPlace },
+    RemoveGroupCall { call: EditLocation },
 }
 
-fn bad_place(error: impl std::fmt::Display) -> ErrorView {
+fn bad_location(error: impl std::fmt::Display) -> ErrorView {
     ErrorView::of(ErrorKind::UnknownName, format!("a place: {error}"))
 }
 
@@ -528,7 +534,7 @@ impl EditRequest {
     /// no edit of the engine's to refuse.
     fn make(&self, document: &Document, questions: QuestionContext<'_>) -> Result<Made, ErrorView> {
         let policy = questions.time_zone_policy();
-        let place = |view: &EditPlace| view.place().map_err(bad_place);
+        let location = |view: &EditLocation| view.location().map_err(bad_location);
         let insertion_point_of =
             |request: &Option<InsertionPointRequest>| -> Result<Option<InsertionPoint>, ErrorView> {
                 request
@@ -546,67 +552,71 @@ impl EditRequest {
                 },
             ),
             Self::SwapStep { step, entry, frame } => document.swap_step(
-                &place(step)?,
+                &location(step)?,
                 entry,
                 &StepFrame {
                     columns: &frame.columns,
                     tables: &frame.tables,
                 },
             ),
-            Self::RemoveStep { step } => document.remove_step(&place(step)?),
-            Self::MoveStep { step, to } => document.move_step(&place(step)?, *to),
-            Self::SetArgument { place: at, value } => {
-                document.set_argument(&place(at)?, value.value(policy)?)
-            }
-            Self::ClearArgument { place: at } => document.clear_argument(&place(at)?),
-            Self::AddOption { call, parameter } => document.add_option(&place(call)?, parameter),
+            Self::RemoveStep { step } => document.remove_step(&location(step)?),
+            Self::MoveStep { step, to } => document.move_step(&location(step)?, *to),
+            Self::SetArgument {
+                location: at,
+                value,
+            } => document.set_argument(&location(at)?, value.value(policy)?),
+            Self::ClearArgument { location: at } => document.clear_argument(&location(at)?),
+            Self::AddOption { call, parameter } => document.add_option(&location(call)?, parameter),
             Self::SetForItem {
                 call,
                 parameter,
                 item,
                 value,
-            } => document.set_for_item(&place(call)?, parameter, *item, value.value(policy)?),
+            } => document.set_for_item(&location(call)?, parameter, *item, value.value(policy)?),
             Self::InsertItem { list, at, item } => {
-                document.insert_item(&place(list)?, *at, item.value(policy)?)
+                document.insert_item(&location(list)?, *at, item.value(policy)?)
             }
-            Self::RemoveItem { item } => document.remove_item(&place(item)?),
-            Self::MoveItem { item, to } => document.move_item(&place(item)?, *to),
-            Self::InsertTest { list, at } => document.insert_test(&place(list)?, *at),
+            Self::RemoveItem { item } => document.remove_item(&location(item)?),
+            Self::MoveItem { item, to } => document.move_item(&location(item)?, *to),
+            Self::InsertTest { list, at } => document.insert_test(&location(list)?, *at),
             Self::InsertGroup { list, at, entry } => {
-                document.insert_group(&place(list)?, *at, entry)
+                document.insert_group(&location(list)?, *at, entry)
             }
-            Self::GroupItems { list, entry } => document.group_items(&place(list)?, entry),
-            Self::UngroupItem { item } => document.ungroup_item(&place(item)?),
-            Self::SwapGroup { group, entry } => document.swap_group(&place(group)?, entry),
-            Self::InsertCase { condition, at } => document.insert_case(&place(condition)?, *at),
-            Self::RemoveCase { condition, at } => document.remove_case(&place(condition)?, *at),
+            Self::GroupItems { list, entry } => document.group_items(&location(list)?, entry),
+            Self::UngroupItem { item } => document.ungroup_item(&location(item)?),
+            Self::SwapGroup { group, entry } => document.swap_group(&location(group)?, entry),
+            Self::InsertCase { condition, at } => document.insert_case(&location(condition)?, *at),
+            Self::RemoveCase { condition, at } => document.remove_case(&location(condition)?, *at),
             Self::InsertEntry {
                 pairs,
                 at,
                 key,
                 value,
             } => document.insert_entry(
-                &place(pairs)?,
+                &location(pairs)?,
                 *at,
                 key.value(policy)?,
                 value.value(policy)?,
             ),
-            Self::RemoveEntry { entry } => document.remove_entry(&place(entry)?),
-            Self::MoveEntry { entry, to } => document.move_entry(&place(entry)?, *to),
+            Self::RemoveEntry { entry } => document.remove_entry(&location(entry)?),
+            Self::MoveEntry { entry, to } => document.move_entry(&location(entry)?, *to),
             Self::SetStart { expression, start } => {
-                document.set_start(&place(expression)?, start.start()?)
+                document.set_start(&location(expression)?, start.start()?)
             }
             Self::StartWith { expression, entry } => {
-                document.start_with(&place(expression)?, entry)
+                document.start_with(&location(expression)?, entry)
             }
-            Self::WrapChain { place: at, entry } => document.wrap_chain(&place(at)?, entry),
+            Self::WrapChain {
+                location: at,
+                entry,
+            } => document.wrap_chain(&location(at)?, entry),
             Self::InsertLink {
                 expression,
                 at,
                 entry,
                 insertion_point: requested,
             } => document.insert_link(
-                &place(expression)?,
+                &location(expression)?,
                 *at,
                 entry,
                 insertion_point_of(requested)?.as_ref(),
@@ -617,18 +627,20 @@ impl EditRequest {
                 entry,
                 insertion_point: requested,
             } => document.swap_link(
-                &place(link)?,
+                &location(link)?,
                 entry,
                 insertion_point_of(requested)?.as_ref(),
                 questions,
             ),
-            Self::RemoveLink { link } => document.remove_link(&place(link)?),
-            Self::MoveLink { link, to } => document.move_link(&place(link)?, *to),
+            Self::RemoveLink { link } => document.remove_link(&location(link)?),
+            Self::MoveLink { link, to } => document.move_link(&location(link)?, *to),
             Self::InsertGroupCall { step, at, entry } => {
-                document.insert_group_call(&place(step)?, *at, entry)
+                document.insert_group_call(&location(step)?, *at, entry)
             }
-            Self::SwapGroupCall { call, entry } => document.swap_group_call(&place(call)?, entry),
-            Self::RemoveGroupCall { call } => document.remove_group_call(&place(call)?),
+            Self::SwapGroupCall { call, entry } => {
+                document.swap_group_call(&location(call)?, entry)
+            }
+            Self::RemoveGroupCall { call } => document.remove_group_call(&location(call)?),
         })
     }
 }
@@ -819,7 +831,7 @@ pub(crate) enum ProblemView {
     /// What is there has no such part.
     DoesNotFit { found: ThingView },
     /// The location names another kind of thing than the edit works on.
-    WrongPlace { needs: WantedView, found: ThingView },
+    WrongLocation { needs: WantedView, found: ThingView },
     /// The parameter holds no value for each item of another.
     NotPerItem,
     /// The parameter has no default for the items it has no value for.
@@ -854,7 +866,7 @@ impl ProblemView {
         "stepChanged",
         "nothing",
         "doesNotFit",
-        "wrongPlace",
+        "wrongLocation",
         "notPerItem",
         "noDefault",
         "outOfRange",
@@ -880,7 +892,7 @@ fn problem_view(problem: &EditProblem) -> Result<ProblemView, ErrorView> {
         EditProblem::DoesNotFit { found } => ProblemView::DoesNotFit {
             found: thing_view(*found),
         },
-        EditProblem::WrongPlace { needs, found } => ProblemView::WrongPlace {
+        EditProblem::WrongLocation { needs, found } => ProblemView::WrongLocation {
             needs: wanted_view(*needs),
             found: thing_view(*found),
         },
@@ -920,7 +932,7 @@ pub enum EditAnswerView {
         revision: u64,
         /// Which edit of the list was refused, counting from zero.
         index: usize,
-        place: PlaceView,
+        location: LocationView,
         problem: ProblemView,
         message: String,
     },
@@ -1157,7 +1169,7 @@ pub fn edit_view(
                 return Ok(EditAnswerView::Refused {
                     revision,
                     index,
-                    place: place_view(error.place()),
+                    location: location_view(error.location()),
                     problem: problem_view(error.problem())?,
                     message: error.to_string(),
                 });

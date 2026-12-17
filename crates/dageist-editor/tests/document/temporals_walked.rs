@@ -51,7 +51,8 @@ fn selected(walk: &Walk) -> &WalkedExpression {
     walk.expressions()
         .iter()
         .find(|expression| {
-            expression.place().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
+            expression.location().path()
+                == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
         })
         .expect("the select item")
 }

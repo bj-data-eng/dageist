@@ -1799,7 +1799,7 @@ fn a_group_by_whose_calls_do_not_end_in_one_finishing_call_is_refused_before_pol
 fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_aggregate_is_not() {
     use dageist_editor::document::{Document, Outcome as Reported};
     use dageist_engine_contract::Dtype;
-    use dageist_engine_contract::{Inputs, Place, Resolution, Segment, StepId, TimeZonePolicy};
+    use dageist_engine_contract::{Inputs, Location, Resolution, Segment, StepId, TimeZonePolicy};
     let world = World::get();
     let mut checked = 0;
     for (label, held) in world.columns("column").iter() {
@@ -1833,15 +1833,15 @@ fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_
         assert_eq!(schema.get("one"), Some(&dtype), "{label}");
         // The report says the same of the column alone and of its first, where they stand.
         let trace = |at: usize, links: usize| {
-            let place = Place::of_step(0, Some(StepId::new("g").expect("an id")))
+            let location = Location::of_step(0, Some(StepId::new("g").expect("an id")))
                 .then(Segment::Link(0))
                 .then(Segment::Parameter("named_aggs".to_owned()))
                 .then(Segment::Value(at));
             let expression = step
                 .expressions()
                 .iter()
-                .find(|expression| expression.place() == &place)
-                .unwrap_or_else(|| panic!("{label}: no expression at {place}"));
+                .find(|expression| expression.location() == &location)
+                .unwrap_or_else(|| panic!("{label}: no expression at {location}"));
             match if links == 0 {
                 expression.start()
             } else {

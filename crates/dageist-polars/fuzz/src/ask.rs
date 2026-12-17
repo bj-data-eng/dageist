@@ -24,7 +24,7 @@ use dageist_editor::allowed;
 use dageist_editor::document::{Step, WalkedExpression};
 use dageist_engine_contract::polars::{DurationUse, PatternError, TemporalDtype};
 use dageist_engine_contract::{BuildError, EngineError};
-use dageist_engine_contract::{Call, Expression, Place, Segment, Start, Value};
+use dageist_engine_contract::{Call, Expression, Location, Segment, Start, Value};
 use dageist_polars::catalog::{
     Argument, Arguments, Build, Conditional, any_datetime, builder, check_duration, counted_key,
 };
@@ -118,7 +118,7 @@ impl Said {
 /// (its first call or a connected input) and after each method whose dtype Polars could resolve.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Traced {
-    pub place: Place,
+    pub location: Location,
     pub start: Said,
     pub links: Vec<Said>,
     /// The names of the columns the expression gives after what begins it (its first call or a
@@ -133,7 +133,7 @@ pub struct Traced {
 /// Where Polars refused the step, and its words, the first line of them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refused {
-    pub place: Place,
+    pub location: Location,
     pub reason: String,
     /// Whether the catalogue refused to build the step, and Polars was not asked: a value that
     /// does not cast to the dtype it is given, a pattern that is no pattern.
@@ -185,7 +185,7 @@ pub fn first_line(text: &str) -> String {
 /// The expression `step` holds at `place`, the way down from the step to the expression: the
 /// arguments of its call, or of a call that follows it, and the items of the lists and the
 /// expressions that they hold.
-pub fn expression_at<'a>(step: &'a Step, place: &Place) -> Option<&'a Expression> {
+pub fn expression_at<'a>(step: &'a Step, location: &Location) -> Option<&'a Expression> {
     enum Node<'a> {
         Call(&'a Call),
         Value(&'a Value),
@@ -198,7 +198,7 @@ pub fn expression_at<'a>(step: &'a Step, place: &Place) -> Option<&'a Expression
         }
     }
     let mut node = Node::Call(step.call());
-    for (at, segment) in place.path().iter().enumerate() {
+    for (at, segment) in location.path().iter().enumerate() {
         node = match (node, segment) {
             (Node::Call(call), Segment::Parameter(name)) => enter(call.argument(name)?),
             (Node::Call(_), Segment::Link(link)) if at == 0 => Node::Call(step.links().get(*link)?),
@@ -246,7 +246,7 @@ pub fn class_at_start(
     expression: &WalkedExpression,
     followed: Option<Representative>,
 ) -> Option<Representative> {
-    let opens = expression_at(step, expression.place()).is_some_and(starts_from_an_open_number);
+    let opens = expression_at(step, expression.location()).is_some_and(starts_from_an_open_number);
     let given = expression
         .calls()
         .first()
@@ -316,7 +316,7 @@ pub fn claimed_classes(
 /// campaigns count, which Polars is not asked of.
 fn held_back_sample(step: &Step, index: usize) -> Refused {
     Refused {
-        place: Place::of_step(index, Some(step.id().clone())),
+        location: Location::of_step(index, Some(step.id().clone())),
         reason: crate::doc::SAMPLE_NOT_ASKED.to_owned(),
         at_build: true,
     }
@@ -452,7 +452,7 @@ struct Asking<'a> {
     /// An empty table of the schema the step starts from, when the dtypes of expressions are
     /// wanted.
     probe: Option<LazyFrame>,
-    base: Place,
+    base: Location,
     path: Vec<Segment>,
     /// The named positions, of a step and of the expressions inside it, that hold the expression
     /// being built, outermost first.
@@ -476,7 +476,7 @@ impl<'a> Asking<'a> {
         Self {
             tables,
             probe: traced.then(|| DataFrame::empty_with_schema(source.schema()).lazy()),
-            base: Place::of_step(index, Some(step.id().clone())),
+            base: Location::of_step(index, Some(step.id().clone())),
             path: Vec::new(),
             positions: Vec::new(),
             traces: Vec::new(),
@@ -485,16 +485,16 @@ impl<'a> Asking<'a> {
         }
     }
 
-    fn here(&self) -> Place {
+    fn here(&self) -> Location {
         self.path
             .iter()
             .cloned()
-            .fold(self.base.clone(), Place::then)
+            .fold(self.base.clone(), Location::then)
     }
 
     fn refused<T>(&self, reason: impl ToString) -> Result<T, Stop> {
         Err(Stop::Refused(Refused {
-            place: self.here(),
+            location: self.here(),
             reason: first_line(&reason.to_string()),
             at_build: false,
         }))
@@ -521,7 +521,7 @@ impl<'a> Asking<'a> {
             };
             path.extend(parameter.map(Segment::Parameter));
             Stop::Refused(Refused {
-                place: path.into_iter().fold(self.base.clone(), Place::then),
+                location: path.into_iter().fold(self.base.clone(), Location::then),
                 reason: first_line(&error.to_string()),
                 at_build: true,
             })
@@ -546,14 +546,14 @@ impl<'a> Asking<'a> {
                 });
             if let Some((segment, reason)) = refused {
                 return Refused {
-                    place: trace.place.clone().then(segment),
+                    location: trace.location.clone().then(segment),
                     reason,
                     at_build: false,
                 };
             }
         }
         Refused {
-            place: self.base.clone(),
+            location: self.base.clone(),
             reason: first_line(&error.to_string()),
             at_build: false,
         }
@@ -729,7 +729,7 @@ impl<'a> Asking<'a> {
     /// Builds `expression` method by method and, when the dtypes are wanted, resolves the dtype of
     /// each prefix of it.
     fn expression(&mut self, expression: &Expression) -> Result<Expr, Stop> {
-        let place = self.here();
+        let location = self.here();
         let from_element = matches!(
             expression.start(),
             Start::Call(call) if call.entry_id() == "polars.element"
@@ -854,7 +854,7 @@ impl<'a> Asking<'a> {
         }
         if let (Some(start), true) = (start, self.probe.is_some()) {
             self.traces.push(Traced {
-                place,
+                location,
                 start,
                 links: links.into_iter().flatten().collect(),
                 start_names,

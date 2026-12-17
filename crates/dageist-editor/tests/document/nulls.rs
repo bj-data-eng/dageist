@@ -92,7 +92,7 @@ fn a_replacement_given_many_new_values_beside_one_old_value_is_reported_at_the_r
         RefusalSource::Rule(Rule::ReplacementValuesMatchInNumber)
     );
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [item(0), vec![Segment::Link(0)]].concat()
     );
 }

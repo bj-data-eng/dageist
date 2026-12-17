@@ -6,17 +6,17 @@
 //! its own list is its `exprs`. A case of a condition is a `when` and a `then` after the
 //! first; the first case is the `when` that begins the expression.
 //!
-//! The `Place` of a list is the way to the argument of its parameter, and the `Place` of an item
-//! that of the list and one more segment. The `Place` of a group, or of a condition, is that of
+//! The `Location` of a list is the way to the argument of its parameter, and the `Location` of an item
+//! that of the list and one more segment. The `Location` of a group, or of a condition, is that of
 //! the expression that holds it.
 
 use dageist_engine_contract::{Call, Expression, Start, Value};
 
-use super::super::error::{Place, Segment};
+use super::super::error::{Location, Segment};
 use super::super::model::{
     Document, admitted_entry, check_position, checked_call, checked_expression, function,
 };
-use super::arguments::{split, wrong_place};
+use super::arguments::{split, wrong_location};
 use super::error::{EditError, EditProblem, Wanted};
 use super::path::{Fault, Leaf, with_given};
 use super::starting::started_test;
@@ -52,7 +52,7 @@ impl Document {
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
     /// ([`EditProblem::NotAGroup`]) or cannot begin an expression, or the group cannot be made
     /// ([`EditProblem::Refused`]), or as [`insert_item`](Self::insert_item).
-    pub fn insert_group(&self, list: &Place, at: usize, entry: &str) -> Result<Self, EditError> {
+    pub fn insert_group(&self, list: &Location, at: usize, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
         let test = started_test().map_err(|fault| fault.at(list))?;
         let group = grouped(entry, vec![test]).map_err(|fault| fault.at(list))?;
@@ -66,15 +66,15 @@ impl Document {
     ///
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group
     /// ([`EditProblem::NotAGroup`]) or cannot begin an expression, or the group cannot be made
-    /// ([`EditProblem::Refused`]); when the `Place` names no argument ([`EditProblem::Nothing`]) or
-    /// no list ([`EditProblem::WrongPlace`]), or the list holds no item to group
+    /// ([`EditProblem::Refused`]); when the `Location` names no argument ([`EditProblem::Nothing`]) or
+    /// no list ([`EditProblem::WrongLocation`]), or the list holds no item to group
     /// ([`EditProblem::Nothing`]). Whether the items are conditions is the walk's to judge, as for
     /// any other edit.
-    pub fn group_items(&self, list: &Place, entry: &str) -> Result<Self, EditError> {
+    pub fn group_items(&self, list: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, list)?;
         self.changing_list(list, list, &|held| {
             let Value::Many(items) = held else {
-                return Err(Fault::here(EditProblem::WrongPlace {
+                return Err(Fault::here(EditProblem::WrongLocation {
                     needs: Wanted::List,
                     found: super::error::Thing::of_value(held),
                 }));
@@ -91,12 +91,12 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no item of a list, or the item is no group
+    /// When the `Location` names no item of a list, or the item is no group
     /// ([`EditProblem::NotAGroup`]), or one that has methods after it.
-    pub fn ungroup_item(&self, item: &Place) -> Result<Self, EditError> {
+    pub fn ungroup_item(&self, item: &Location) -> Result<Self, EditError> {
         let (list, last) = split(item)?;
         let Segment::Item(at) = last else {
-            return Err(wrong_place(
+            return Err(wrong_location(
                 item,
                 Wanted::Item,
                 super::error::Thing::of_segment(&last),
@@ -104,7 +104,7 @@ impl Document {
         };
         self.changing_list(item, &list, &|held| {
             let Value::Many(items) = held else {
-                return Err(Fault::here(EditProblem::WrongPlace {
+                return Err(Fault::here(EditProblem::WrongLocation {
                     needs: Wanted::List,
                     found: super::error::Thing::of_value(held),
                 }));
@@ -131,7 +131,7 @@ impl Document {
     /// When `entry` is not in the catalogue ([`EditProblem::UnknownEntry`]), makes no group or
     /// cannot begin an expression ([`EditProblem::NotAGroup`], [`EditProblem::Refused`]), or the
     /// expression is no group or one that has methods after it ([`EditProblem::NotAGroup`]).
-    pub fn swap_group(&self, group: &Place, entry: &str) -> Result<Self, EditError> {
+    pub fn swap_group(&self, group: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = group_entry(entry, group)?;
         self.with_expression(group, group.path().len(), &|held| {
             let inside = conditions_of(held)?.to_vec();
@@ -149,9 +149,9 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no expression, the expression is no condition
+    /// When the `Location` names no expression, the expression is no condition
     /// ([`EditProblem::NotACondition`]), `at` is out of bounds, or the model refuses the result.
-    pub fn insert_case(&self, condition: &Place, at: usize) -> Result<Self, EditError> {
+    pub fn insert_case(&self, condition: &Location, at: usize) -> Result<Self, EditError> {
         let test = started_test().map_err(|fault| fault.at(condition))?;
         self.with_expression(condition, condition.path().len(), &|held| {
             let thens = thens_of(held)?;
@@ -175,7 +175,7 @@ impl Document {
             .map_err(Fault::refused)?;
             let mut links = held.links().to_vec();
             links.splice(after..after, [when, then]);
-            checked_expression(held.start().clone(), named_for_place(&links)?)
+            checked_expression(held.start().clone(), named_for_stage(&links)?)
                 .map_err(Fault::refused)
         })
     }
@@ -186,10 +186,10 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no expression, the expression is no condition
+    /// When the `Location` names no expression, the expression is no condition
     /// ([`EditProblem::NotACondition`]), or it has no such further case
     /// ([`EditProblem::OutOfRange`]).
-    pub fn remove_case(&self, condition: &Place, at: usize) -> Result<Self, EditError> {
+    pub fn remove_case(&self, condition: &Location, at: usize) -> Result<Self, EditError> {
         self.with_expression(condition, condition.path().len(), &|held| {
             let thens = thens_of(held)?;
             let further = thens.len().saturating_sub(1);
@@ -202,7 +202,7 @@ impl Document {
             let mut links = held.links().to_vec();
             // The `when` of the case is the method just before its `then`.
             links.drain(then - 1..=then);
-            checked_expression(held.start().clone(), named_for_place(&links)?)
+            checked_expression(held.start().clone(), named_for_stage(&links)?)
                 .map_err(Fault::refused)
         })
     }
@@ -211,20 +211,20 @@ impl Document {
     /// `change`, as an edit at `place`, which is the list or a part of it.
     fn changing_list(
         &self,
-        place: &Place,
-        list: &Place,
+        location: &Location,
+        list: &Location,
         change: &dyn Fn(&Value) -> Result<Value, Fault>,
     ) -> Result<Self, EditError> {
         let (parent, last) = split(list)?;
         let Segment::Parameter(name) = last else {
-            return Err(wrong_place(
+            return Err(wrong_location(
                 list,
                 Wanted::Parameter,
                 super::error::Thing::of_segment(&last),
             ));
         };
         self.edited_at(
-            place,
+            location,
             parent.path().len(),
             &Leaf::Call(&|call| {
                 let held = call
@@ -238,18 +238,18 @@ impl Document {
 }
 
 /// The entry `id`, when it makes a group of conditions.
-fn group_entry(id: &str, place: &Place) -> Result<&'static Entry, EditError> {
-    let entry = entry_named(id, place)?;
+fn group_entry(id: &str, location: &Location) -> Result<&'static Entry, EditError> {
+    let entry = entry_named(id, location)?;
     if !GROUPS.contains(&entry.id().as_str()) {
         return Err(EditError::new(
-            place.clone(),
+            location.clone(),
             EditProblem::NotAGroup {
                 entry: Some(entry.id().as_str()),
             },
         ));
     }
     check_position(CallPosition::Start, entry)
-        .map_err(|cause| EditError::new(place.clone(), EditProblem::Refused(cause)))?;
+        .map_err(|cause| EditError::new(location.clone(), EditProblem::Refused(cause)))?;
     Ok(entry)
 }
 
@@ -319,7 +319,7 @@ enum Stage {
 /// `When.then`, a `when` after the first case as `Then.when` and after a further one as
 /// `ChainedThen.when`, a `then` of a further case as `ChainedWhen.then`, and the `otherwise` as
 /// that of the case before it. What a method holds is kept.
-fn named_for_place(links: &[Call]) -> Result<Vec<Call>, Fault> {
+fn named_for_stage(links: &[Call]) -> Result<Vec<Call>, Fault> {
     let mut stage = Stage::When;
     let mut made = Vec::with_capacity(links.len());
     for link in links {

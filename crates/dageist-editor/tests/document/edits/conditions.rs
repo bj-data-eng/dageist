@@ -20,18 +20,18 @@ fn filter(tests: Vec<Json>) -> Json {
     )
 }
 
-/// The `Place` of the filter's list of tests.
-fn predicates() -> dageist_engine_contract::Place {
+/// The `Location` of the filter's list of tests.
+fn predicates() -> dageist_engine_contract::Location {
     inside(0, "kept", vec![parameter("predicates")])
 }
 
-/// The `Place` of the `at`th test of the filter.
-fn test_at(at: usize) -> dageist_engine_contract::Place {
+/// The `Location` of the `at`th test of the filter.
+fn test_at(at: usize) -> dageist_engine_contract::Location {
     inside(0, "kept", vec![parameter("predicates"), Segment::Item(at)])
 }
 
-/// The `Place` of the conditions of the group that is the `at`th test of the filter.
-fn conditions_at(at: usize) -> dageist_engine_contract::Place {
+/// The `Location` of the conditions of the group that is the `at`th test of the filter.
+fn conditions_at(at: usize) -> dageist_engine_contract::Location {
     test_at(at).then(Segment::Start).then(parameter("exprs"))
 }
 
@@ -236,7 +236,7 @@ fn what_is_no_group_cannot_be_taken_apart_or_made_another_group() {
             entry: Some("polars.col")
         }
     ));
-    assert_eq!(comparison.place(), &test_at(0));
+    assert_eq!(comparison.location(), &test_at(0));
     let hole = refused(document.ungroup_item(&test_at(1)));
     assert!(matches!(
         hole.problem(),
@@ -258,9 +258,9 @@ fn only_a_list_with_a_test_is_grouped_and_only_an_item_is_taken_apart() {
     assert!(matches!(nothing.problem(), EditProblem::Nothing));
     let document = read(vec![filter(vec![greater("a", 1)])]);
     let item = refused(document.group_items(&test_at(0), ANY));
-    assert!(matches!(item.problem(), EditProblem::WrongPlace { .. }));
+    assert!(matches!(item.problem(), EditProblem::WrongLocation { .. }));
     let list = refused(document.ungroup_item(&predicates()));
-    assert!(matches!(list.problem(), EditProblem::WrongPlace { .. }));
+    assert!(matches!(list.problem(), EditProblem::WrongLocation { .. }));
 }
 
 /// A condition of the tests `tests`: its first case and the method of each further one, then the
@@ -294,7 +294,7 @@ fn select(item: Json) -> Json {
     )
 }
 
-fn expression() -> dageist_engine_contract::Place {
+fn expression() -> dageist_engine_contract::Location {
     inside(0, "calc", vec![parameter("exprs"), Segment::Item(0)])
 }
 

@@ -1290,10 +1290,10 @@ fn counted_report_keeps_zero_counts_and_the_original_row_failure() {
     assert!(!validates(&observed, true));
 }
 
-fn report_refusal_with_place(
-    place: dageist_engine_contract::Place,
+fn report_refusal_with_location(
+    location: dageist_engine_contract::Location,
     counted: bool,
-) -> Result<dageist_engine_contract::Place, WorkerFailure> {
+) -> Result<dageist_engine_contract::Location, WorkerFailure> {
     use dageist_engine_contract::wire::WireSchema;
     use dageist_engine_contract::{NativeOutcome, RunCause, Schema, StepId, StepRefusal};
 
@@ -1301,7 +1301,7 @@ fn report_refusal_with_place(
         ["first", "second"].map(|name| WireStepId::from_model(&StepId::new(name).unwrap()));
     let schema = WireSchema::from_model(&Schema::try_from_fields(vec![]).unwrap()).unwrap();
     let refusal = WireStepRefusal::from_model(&StepRefusal::new(
-        place,
+        location,
         RunCause::UnknownTable("absent".to_owned()),
     ))
     .unwrap();
@@ -1345,21 +1345,21 @@ fn report_refusal_with_place(
     else {
         panic!("the decoded report retains its refusal");
     };
-    Ok(refusal.place().clone())
+    Ok(refusal.location().clone())
 }
 
-fn report_refusal_place(index: usize, id: &str) -> dageist_engine_contract::Place {
-    use dageist_engine_contract::{Place, Segment, StepId};
-    Place::of_step(index, Some(StepId::new(id).unwrap()))
+fn report_refusal_location(index: usize, id: &str) -> dageist_engine_contract::Location {
+    use dageist_engine_contract::{Location, Segment, StepId};
+    Location::of_step(index, Some(StepId::new(id).unwrap()))
         .then(Segment::Parameter("exprs".to_owned()))
         .then(Segment::Start)
 }
 
 #[test]
 fn counted_refusal_cannot_name_the_wrong_step_index() {
-    assert!(report_refusal_with_place(report_refusal_place(1, "second"), true).is_ok());
+    assert!(report_refusal_with_location(report_refusal_location(1, "second"), true).is_ok());
     assert!(matches!(
-        report_refusal_with_place(report_refusal_place(0, "second"), true),
+        report_refusal_with_location(report_refusal_location(0, "second"), true),
         Err(WorkerFailure::Model(ModelError::Shape {
             model: "document report",
             ..
@@ -1369,9 +1369,9 @@ fn counted_refusal_cannot_name_the_wrong_step_index() {
 
 #[test]
 fn counted_refusal_cannot_name_the_wrong_stable_step_id() {
-    assert!(report_refusal_with_place(report_refusal_place(1, "second"), true).is_ok());
+    assert!(report_refusal_with_location(report_refusal_location(1, "second"), true).is_ok());
     assert!(matches!(
-        report_refusal_with_place(report_refusal_place(1, "first"), true),
+        report_refusal_with_location(report_refusal_location(1, "first"), true),
         Err(WorkerFailure::Model(ModelError::Shape {
             model: "document report",
             ..
@@ -1382,7 +1382,7 @@ fn counted_refusal_cannot_name_the_wrong_stable_step_id() {
 #[test]
 fn plan_refusal_cannot_name_the_wrong_step_index() {
     assert!(matches!(
-        report_refusal_with_place(report_refusal_place(0, "second"), false),
+        report_refusal_with_location(report_refusal_location(0, "second"), false),
         Err(WorkerFailure::Model(ModelError::Shape {
             model: "document report",
             ..
@@ -1393,7 +1393,7 @@ fn plan_refusal_cannot_name_the_wrong_step_index() {
 #[test]
 fn plan_refusal_cannot_name_the_wrong_stable_step_id() {
     assert!(matches!(
-        report_refusal_with_place(report_refusal_place(1, "first"), false),
+        report_refusal_with_location(report_refusal_location(1, "first"), false),
         Err(WorkerFailure::Model(ModelError::Shape {
             model: "document report",
             ..
@@ -1403,9 +1403,9 @@ fn plan_refusal_cannot_name_the_wrong_stable_step_id() {
 
 #[test]
 fn plan_refusal_preserves_a_valid_nested_path() {
-    let expected = report_refusal_place(1, "second");
+    let expected = report_refusal_location(1, "second");
     assert_eq!(
-        report_refusal_with_place(expected.clone(), false).unwrap(),
+        report_refusal_with_location(expected.clone(), false).unwrap(),
         expected
     );
 }
@@ -1413,13 +1413,13 @@ fn plan_refusal_preserves_a_valid_nested_path() {
 #[test]
 fn preview_terminal_is_authorized_only_by_its_selected_prefix() {
     use dageist_engine_contract::wire::{WireDocumentRequest, WireInputs, WireSchema};
-    use dageist_engine_contract::{Place, RunCause, Schema, StepId, StepRefusal};
+    use dageist_engine_contract::{Location, RunCause, Schema, StepId, StepRefusal};
 
     let steps = ["first", "second"].map(|id| StepId::new(id).unwrap());
     let planned = steps.each_ref().map(WireStepId::from_model);
     let refusal = |index: usize, step: &StepId| {
         WireStepRefusal::from_model(&StepRefusal::new(
-            Place::of_step(index, Some(step.clone())),
+            Location::of_step(index, Some(step.clone())),
             RunCause::UnknownTable("absent".to_owned()),
         ))
         .unwrap()

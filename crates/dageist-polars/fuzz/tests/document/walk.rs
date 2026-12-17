@@ -97,7 +97,7 @@ fn walk_of(entry: &str, arguments: Value) -> Walk {
 fn expression_at<'a>(walk: &'a Walk, path: &[Segment]) -> &'a WalkedExpression {
     walk.expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .unwrap_or_else(|| panic!("no expression at {path:?}"))
 }
 
@@ -230,7 +230,7 @@ fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
     let found = step
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == item("exprs", 0).as_slice())
+        .find(|expression| expression.location().path() == item("exprs", 0).as_slice())
         .expect("the item");
     // The walk owns the context and the locations, and is the one the step gives.
     let walk = step.walk();

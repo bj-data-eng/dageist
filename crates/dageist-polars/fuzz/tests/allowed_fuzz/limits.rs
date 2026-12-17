@@ -36,7 +36,7 @@ use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
 use dageist_engine_contract::Stage as TableStage;
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, Place, Segment, Start, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Expression, Location, Segment, Start, StepId, TimeZonePolicy, Value,
 };
 use dageist_polars::polars_types::try_to_polars_dtype;
 use dageist_polars_fuzz::entry_of;
@@ -47,8 +47,8 @@ use super::case::Case;
 use super::frames::Frames;
 use super::frames::stand_in_column;
 use super::literal::{
-    LiteralCause, call_with_columns, class_of, expression_with_columns, operand_causes,
-    placed_operands, starts_from_a_literal,
+    LiteralCause, call_with_columns, class_of, expression_with_columns, located_operands,
+    operand_causes, starts_from_a_literal,
 };
 use super::observe::{
     Observed, Refusal, SCHEMA_SAYS, Stage, Tables, is_the_targets_own, observe, observe_checked,
@@ -1161,7 +1161,7 @@ fn compares_with_a_null(call: &Call) -> bool {
 fn gives_a_null_of_integers(
     prediction: &Prediction,
     chain: &Expression,
-    place: &Place,
+    location: &Location,
     at: usize,
 ) -> bool {
     chain.links()[..at].iter().enumerate().any(|(link, call)| {
@@ -1169,7 +1169,7 @@ fn gives_a_null_of_integers(
             && operands(call)
                 .into_iter()
                 .any(|(_, operand)| is_the_bare_null_literal(operand))
-            && class_after(prediction, place, link)
+            && class_after(prediction, location, link)
                 .is_some_and(|class| polars_example_dtype(class).is_integer())
     })
 }
@@ -1188,11 +1188,15 @@ fn is_a_bitwise_call(call: &Call) -> bool {
 
 /// What the tables say the expression at `place` is after its first `done` methods: its first call
 /// for a `done` of 0.
-fn class_after(prediction: &Prediction, place: &Place, done: usize) -> Option<Representative> {
+fn class_after(
+    prediction: &Prediction,
+    location: &Location,
+    done: usize,
+) -> Option<Representative> {
     let traced = prediction
         .expressions
         .iter()
-        .find(|traced| traced.place == *place)?;
+        .find(|traced| traced.location == *location)?;
     match done.checked_sub(1) {
         None => traced.start,
         Some(last) => traced.links.get(last).copied().flatten(),
@@ -1200,8 +1204,8 @@ fn class_after(prediction: &Prediction, place: &Place, done: usize) -> Option<Re
 }
 
 /// Whether the tables give the whole of `expression`, at `place`, the dtype Null.
-fn is_a_null(prediction: &Prediction, expression: &Expression, place: &Place) -> bool {
-    class_after(prediction, place, expression.links().len()) == Some(Representative::Null)
+fn is_a_null(prediction: &Prediction, expression: &Expression, location: &Location) -> bool {
+    class_after(prediction, location, expression.links().len()) == Some(Representative::Null)
 }
 
 /// Where a null goes along an expression, as the tables give the dtypes and Polars treats a null
@@ -1219,15 +1223,19 @@ struct NullsAlong {
     is_null_after: Vec<bool>,
 }
 
-fn nulls_along(prediction: &Prediction, expression: &Expression, place: &Place) -> NullsAlong {
+fn nulls_along(
+    prediction: &Prediction,
+    expression: &Expression,
+    location: &Location,
+) -> NullsAlong {
     let null = Some(Representative::Null);
-    let mut is_null = class_after(prediction, place, 0) == null;
+    let mut is_null = class_after(prediction, location, 0) == null;
     let mut along = NullsAlong {
         meets: Vec::new(),
         is_null_after: Vec::new(),
     };
     for (at, link) in expression.links().iter().enumerate() {
-        let operands: Vec<bool> = placed_operands(link, &place.clone().then(Segment::Link(at)))
+        let operands: Vec<bool> = located_operands(link, &location.clone().then(Segment::Link(at)))
             .into_iter()
             .map(|(_, held_at, operand)| is_a_null(prediction, operand, &held_at))
             .collect();
@@ -1236,7 +1244,7 @@ fn nulls_along(prediction: &Prediction, expression: &Expression, place: &Place) 
             "Expr.and_" => meets,
             "Expr.or_" => is_null && operands.iter().all(|null| *null),
             "Expr.xor" => false,
-            _ => class_after(prediction, place, at + 1) == null,
+            _ => class_after(prediction, location, at + 1) == null,
         };
         along.meets.push(meets);
         along.is_null_after.push(is_null);
@@ -1247,21 +1255,21 @@ fn nulls_along(prediction: &Prediction, expression: &Expression, place: &Place) 
 /// Every expression inside `expression`, which is at `place`, itself first, and where each is.
 fn expressions_inside<'a>(
     expression: &'a Expression,
-    place: &Place,
-    found: &mut Vec<(Place, &'a Expression)>,
+    location: &Location,
+    found: &mut Vec<(Location, &'a Expression)>,
 ) {
-    found.push((place.clone(), expression));
+    found.push((location.clone(), expression));
     let start = match expression.start() {
-        Start::Call(call) => Some((call, place.clone().then(Segment::Start))),
+        Start::Call(call) => Some((call, location.clone().then(Segment::Start))),
         Start::Input(_) | Start::Hole => None,
     };
     let links = expression
         .links()
         .iter()
         .enumerate()
-        .map(|(at, link)| (link, place.clone().then(Segment::Link(at))));
+        .map(|(at, link)| (link, location.clone().then(Segment::Link(at))));
     for (call, call_at) in start.into_iter().chain(links) {
-        for (_, held_at, inside) in placed_operands(call, &call_at) {
+        for (_, held_at, inside) in located_operands(call, &call_at) {
             expressions_inside(inside, &held_at, found);
         }
     }
@@ -1273,10 +1281,10 @@ fn expressions_inside<'a>(
 fn negates_a_bitwise_call_on_a_null(
     prediction: &Prediction,
     expression: &Expression,
-    place: &Place,
+    location: &Location,
 ) -> bool {
     let mut inside = Vec::new();
-    expressions_inside(expression, place, &mut inside);
+    expressions_inside(expression, location, &mut inside);
     let combines = |link: &Call| is(link, "Expr.and_") || is(link, "Expr.or_");
     inside.into_iter().any(|(at, inside)| {
         let along = nulls_along(prediction, inside, &at);
@@ -1296,9 +1304,9 @@ fn negates_a_bitwise_call_on_a_null(
 fn gives_a_predicate_the_dtype_null(
     prediction: &Prediction,
     predicate: &Expression,
-    place: &Place,
+    location: &Location,
 ) -> bool {
-    let along = nulls_along(prediction, predicate, place);
+    let along = nulls_along(prediction, predicate, location);
     predicate.links().last().is_some_and(is_a_bitwise_call)
         && along.is_null_after.last().copied().unwrap_or(false)
 }
@@ -1637,7 +1645,7 @@ struct Locus<'a> {
     /// How the location reaches each of them, in the same order.
     reach: Vec<Reach>,
     /// Where each of them is, in the same order.
-    places: Vec<Place>,
+    locations: Vec<Location>,
 }
 
 enum Node<'a> {
@@ -1651,8 +1659,8 @@ enum Node<'a> {
 /// replacement of the parts of a date, which they judge by what it follows and by what it is
 /// given. Polars refuses the call for any of them, so what it says of the part is not the reason
 /// the tables gave for the first they refused.
-pub fn judges_its_values_apart(case: &Case, place: &Place) -> bool {
-    locate(case, place).call.is_some_and(|call| {
+pub fn judges_its_values_apart(case: &Case, location: &Location) -> bool {
+    locate(case, location).call.is_some_and(|call| {
         matches!(
             call.entry_id(),
             "Expr.replace"
@@ -1665,7 +1673,7 @@ pub fn judges_its_values_apart(case: &Case, place: &Place) -> bool {
 }
 
 /// Follows `place` through the document.
-fn locate<'a>(case: &'a Case, place: &Place) -> Locus<'a> {
+fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
     let mut locus = Locus {
         top: None,
         chain: None,
@@ -1673,18 +1681,18 @@ fn locate<'a>(case: &'a Case, place: &Place) -> Locus<'a> {
         call: None,
         inside: Vec::new(),
         reach: Vec::new(),
-        places: Vec::new(),
+        locations: Vec::new(),
     };
     let mut node = Node::Call(case.document.steps()[0].call());
-    let mut here = Place::of_step(0, Some(case.document.steps()[0].id().clone()));
-    for segment in place.path() {
+    let mut here = Location::of_step(0, Some(case.document.steps()[0].id().clone()));
+    for segment in location.path() {
         here = here.then(segment.clone());
         let value = match (&node, segment) {
             (Node::Call(call), Segment::Parameter(name)) => call.argument(name),
             (Node::Value(Value::Many(items)), Segment::Item(at)) => items.get(*at),
             // A call that follows the step's own, as the calls after `group_by` do.
             (Node::Call(_), Segment::Link(at))
-                if locus.places.is_empty() && locus.top.is_none() =>
+                if locus.locations.is_empty() && locus.top.is_none() =>
             {
                 node = match case.document.steps()[0].links().get(*at) {
                     Some(call) => Node::Call(call),
@@ -1729,7 +1737,7 @@ fn locate<'a>(case: &'a Case, place: &Place) -> Locus<'a> {
                 locus.top.get_or_insert(expression);
                 locus.inside.push(expression);
                 locus.reach.push(Reach::Whole);
-                locus.places.push(here.clone());
+                locus.locations.push(here.clone());
                 // Which call of this expression the location is at is not known until the way says;
                 // it is not the method of the expression that holds this one.
                 locus.index = None;
@@ -1775,34 +1783,34 @@ fn is_panic(reason: &str) -> bool {
 
 /// The keys of the step, each with its location: a join's, if `joins`, and the keys of every window
 /// in it.
-fn keys(case: &Case, joins: bool) -> Vec<(Place, &Expression)> {
+fn keys(case: &Case, joins: bool) -> Vec<(Location, &Expression)> {
     let step = &case.document.steps()[0];
-    let origin = Place::of_step(0, Some(step.id().clone()));
-    let mut found: Vec<(Place, &Expression)> = Vec::new();
+    let origin = Location::of_step(0, Some(step.id().clone()));
+    let mut found: Vec<(Location, &Expression)> = Vec::new();
     if joins && is(step.call(), "LazyFrame.join") {
         found.extend(
-            placed_operands(step.call(), &origin)
+            located_operands(step.call(), &origin)
                 .into_iter()
                 .filter(|(parameter, _, _)| ["on", "left_on", "right_on"].contains(parameter))
-                .map(|(_, place, key)| (place, key)),
+                .map(|(_, location, key)| (location, key)),
         );
     }
     fn windows<'a>(
         expression: &'a Expression,
-        place: &Place,
-        found: &mut Vec<(Place, &'a Expression)>,
+        location: &Location,
+        found: &mut Vec<(Location, &'a Expression)>,
     ) {
         let starts = match expression.start() {
-            Start::Call(call) => Some((call, place.clone().then(Segment::Start))),
+            Start::Call(call) => Some((call, location.clone().then(Segment::Start))),
             Start::Input(_) | Start::Hole => None,
         };
         let links = expression
             .links()
             .iter()
             .enumerate()
-            .map(|(at, link)| (link, place.clone().then(Segment::Link(at))));
+            .map(|(at, link)| (link, location.clone().then(Segment::Link(at))));
         for (call, at) in starts.into_iter().chain(links) {
-            let held = placed_operands(call, &at);
+            let held = located_operands(call, &at);
             if is(call, "Expr.over") {
                 found.extend(
                     held.iter()
@@ -1817,7 +1825,7 @@ fn keys(case: &Case, joins: bool) -> Vec<(Place, &Expression)> {
             }
         }
     }
-    for (_, held_at, held) in placed_operands(step.call(), &origin) {
+    for (_, held_at, held) in located_operands(step.call(), &origin) {
         windows(held, &held_at, &mut found);
     }
     found
@@ -2069,11 +2077,11 @@ fn window_over_a_window(expression: &Expression) -> bool {
 
 /// Whether a refusal by Polars has no location inside the step: it refused the rows or panicked, or
 /// refused the step as a whole.
-fn unplaced(refusal: &Refusal) -> bool {
+fn has_no_location(refusal: &Refusal) -> bool {
     refusal
-        .place
+        .location
         .as_ref()
-        .is_none_or(|place| place.path().is_empty())
+        .is_none_or(|location| location.path().is_empty())
 }
 
 /// The rows of the sample tables the tables were measured on and the target
@@ -2936,7 +2944,7 @@ fn refused_for_a_failed_conversion_without_strict_casts(
     changed(case_without_strict_casts(case, differences), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                unplaced(&refusal) && is_a_failed_conversion(&refusal.reason)
+                has_no_location(&refusal) && is_a_failed_conversion(&refusal.reason)
             })
         })
     })
@@ -3726,7 +3734,7 @@ fn refused_for_lengths_without_drops(case: &Case) -> Option<bool> {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
-                .is_some_and(|refusal| unplaced(&refusal) && is_lengths(&refusal.reason))
+                .is_some_and(|refusal| has_no_location(&refusal) && is_lengths(&refusal.reason))
         })
     })
 }
@@ -3751,7 +3759,7 @@ fn refused_for_lengths_without_drops_as(case: &Case, reason: &str) -> Option<boo
     changed(case_without_drops(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                unplaced(&refusal)
+                has_no_location(&refusal)
                     && if reason.contains(NEW_AS_LONG_AS_OLD) {
                         refusal.reason.contains(NEW_AS_LONG_AS_OLD)
                     } else if reason.contains(DEFAULT_AS_LONG_AS_INPUT) {
@@ -3895,7 +3903,7 @@ fn the_bare_bounds_alone_are_refused(case: &Case) -> bool {
         Verdict::Refuses(refused) => {
             refused.stage == Some(TableStage::Rows)
                 && is_a_failed_cast(&refused.reason)
-                && locate(&control, &refused.place)
+                && locate(&control, &refused.location)
                     .call
                     .is_some_and(|call| is(call, "Expr.clip") || is_a_count_of_characters(call))
         }
@@ -3988,7 +3996,7 @@ fn refused_for_a_failed_conversion_without_bounds(case: &Case) -> Option<bool> {
     changed(case_without_bounds(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                unplaced(&refusal) && is_a_failed_conversion(&refusal.reason)
+                has_no_location(&refusal) && is_a_failed_conversion(&refusal.reason)
             })
         })
     })
@@ -4047,7 +4055,8 @@ fn refused_for_a_pattern_per_row_without_columns(case: &Case) -> Option<bool> {
     changed(case_without_columns_in_replacements(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
-                unplaced(&refusal) && says_a_replacement_of_a_group_is_refused(&refusal.reason)
+                has_no_location(&refusal)
+                    && says_a_replacement_of_a_group_is_refused(&refusal.reason)
             })
         })
     })
@@ -4060,7 +4069,7 @@ fn refused_for_lengths_without_explodes(case: &Case) -> Option<bool> {
         (0..RUNS).any(|_| {
             observe(&control)
                 .refusal
-                .is_some_and(|refusal| unplaced(&refusal) && is_lengths(&refusal.reason))
+                .is_some_and(|refusal| has_no_location(&refusal) && is_lengths(&refusal.reason))
         })
     })
 }
@@ -4166,16 +4175,16 @@ fn case_without_folds(case: &Case) -> Option<Case> {
 /// reason the tables gave: where it has a location, it lies inside the expression that holds the
 /// refused part. `None` where nothing is folded, which the case itself is.
 fn refused_without_folds(case: &Case, refused: &Refused) -> Option<bool> {
-    let locus = locate(case, &refused.place);
-    let within = locus.places.first()?;
+    let locus = locate(case, &refused.location);
+    let within = locus.locations.first()?;
     changed(case_without_folds(case), case).map(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|refusal| {
                 same_reason(&refused.source, &refused.reason, &refusal.reason)
                     && refusal
-                        .place
+                        .location
                         .as_ref()
-                        .is_none_or(|place| place.path().starts_with(within.path()))
+                        .is_none_or(|location| location.path().starts_with(within.path()))
             })
         })
     })
@@ -4191,31 +4200,33 @@ fn literal_causes<'a>(case: &'a Case, refused: &Refused, pivot: bool) -> Vec<Lit
     if pivot {
         return Vec::new();
     }
-    let locus = locate(case, &refused.place);
+    let locus = locate(case, &refused.location);
     let mut found: Vec<LiteralCause<'a>> = Vec::new();
     let mut add = |cause: LiteralCause<'a>| {
-        if !found.iter().any(|known| known.place == cause.place) {
+        if !found.iter().any(|known| known.location == cause.location) {
             found.push(cause);
         }
     };
-    if let (Some(chain), Some(place)) = (locus.chain, locus.places.last())
+    if let (Some(chain), Some(location)) = (locus.chain, locus.locations.last())
         && starts_from_a_literal(chain)
     {
         add(LiteralCause {
-            place: place.clone(),
+            location: location.clone(),
             expression: chain,
         });
     }
     if let Some(call) = locus.call {
-        operand_causes(call, &refused.place, pivot)
+        operand_causes(call, &refused.location, pivot)
             .into_iter()
             .for_each(&mut add);
     }
     if refused.stage == Some(TableStage::Rows) {
-        for ((holder, reach), place) in locus.inside.iter().zip(&locus.reach).zip(&locus.places) {
+        for ((holder, reach), location) in
+            locus.inside.iter().zip(&locus.reach).zip(&locus.locations)
+        {
             if matches!(reach, Reach::Operand(_)) && starts_from_a_literal(holder) {
                 add(LiteralCause {
-                    place: place.clone(),
+                    location: location.clone(),
                     expression: holder,
                 });
             }
@@ -4302,16 +4313,17 @@ fn refused_with_these_columns(
                 Matching::ReasonOrCall => {
                     same_reason(&refused.source, &refused.reason, &refusal.reason)
                         || is_the_same_comparison(&refused.reason, &refusal.reason)
-                        || refusal.place.as_ref().is_none_or(|place| {
-                            *place == refused.place
-                                || place.path().starts_with(refused.place.path())
+                        || refusal.location.as_ref().is_none_or(|location| {
+                            *location == refused.location
+                                || location.path().starts_with(refused.location.path())
                         })
                 }
                 // A refusal of the rows has no location, and a refusal that has one is at the call,
                 // or in what the call is given, which a literal that the call follows makes Polars
                 // skip with the call.
-                Matching::Call => refusal.place.as_ref().is_none_or(|place| {
-                    *place == refused.place || place.path().starts_with(refused.place.path())
+                Matching::Call => refusal.location.as_ref().is_none_or(|location| {
+                    *location == refused.location
+                        || location.path().starts_with(refused.location.path())
                 }),
             })
     })
@@ -4331,12 +4343,12 @@ fn control_with_columns(
     let step = &case.document.steps()[0];
     let key_of_a_join = match (
         is(step.call(), "LazyFrame.join") && !refused.reason.contains("elementwise"),
-        refused.place.path().first(),
+        refused.location.path().first(),
     ) {
         (true, Some(Segment::Parameter(name)))
             if ["on", "left_on", "right_on"].contains(&name.as_str()) =>
         {
-            locate(case, &refused.place)
+            locate(case, &refused.location)
                 .top
                 .map(|key| (key, name == "right_on"))
         }
@@ -4456,7 +4468,7 @@ fn refused_on_columns_as_a_select(case: &Case, refused: &Refused) -> bool {
     let Some((receiver, argument)) = dtypes_of_a_bitwise_objection(&refused.reason) else {
         return false;
     };
-    let Some(link) = locate(case, &refused.place).call else {
+    let Some(link) = locate(case, &refused.location).call else {
         return false;
     };
     let (Some(on_columns), Some(entry), Some(tables)) = (
@@ -4494,7 +4506,7 @@ fn refused_on_columns_as_a_select(case: &Case, refused: &Refused) -> bool {
         structs: case.structs.clone(),
         document,
     };
-    let at = Place::of_step(0, Some(step.id().clone()))
+    let at = Location::of_step(0, Some(step.id().clone()))
         .then(Segment::Parameter("exprs".to_owned()))
         .then(Segment::Item(0))
         .then(Segment::Link(0));
@@ -4503,7 +4515,10 @@ fn refused_on_columns_as_a_select(case: &Case, refused: &Refused) -> bool {
             .refusal
             .is_some_and(|refusal| {
                 same_reason(&refused.source, &refused.reason, &refusal.reason)
-                    && refusal.place.as_ref().is_none_or(|place| *place == at)
+                    && refusal
+                        .location
+                        .as_ref()
+                        .is_none_or(|location| *location == at)
             })
     })
 }
@@ -4531,7 +4546,7 @@ fn applies(
         (Limit::AnExplodeChangesTheLengths, Disagreement::PolarsRefuses(refusal)) => {
             // The explode is the cause where Polars stops refusing for lengths when
             // no window explodes.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && is_lengths(&refusal.reason)
                 && held.iter().any(|(_, held)| explodes_in(held))
                 && refused_for_lengths_without_explodes(case) == Some(false)
@@ -4540,7 +4555,7 @@ fn applies(
             // An `explode` changes the rows that what follows it meets, which
             // Polars refuses with a reason about lengths.
             is_lengths(&refused.reason) && {
-                let locus = locate(case, &refused.place);
+                let locus = locate(case, &refused.location);
                 locus
                     .inside
                     .iter()
@@ -4551,7 +4566,7 @@ fn applies(
         (Limit::TheLengthsOfTheRows, Disagreement::PolarsRefuses(refusal)) => {
             // The rows' lengths are the cause where no window explodes, or Polars
             // refuses for lengths still when none does, and no drop is the cause either.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && is_lengths(&refusal.reason)
                 // A sample refused for what it follows is a shape error of Polars too, whose cause
                 // is the sample's own limit.
@@ -4564,7 +4579,7 @@ fn applies(
         (Limit::AReplacementOfAnAggregateInAWindowKey, Disagreement::PolarsRefuses(refusal)) => {
             // The window and the many values are the cause where Polars stops refusing the lengths
             // once each value is a string, and once no call is a window.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
                 && refusal.reason.contains(A_VALUE_OF_ANOTHER_LENGTH)
                 && held.iter().any(|(_, held)| {
@@ -4577,7 +4592,7 @@ fn applies(
         (Limit::ADatetimeBeyondTheRangeOfATimeUnit, Disagreement::PolarsRefuses(refusal)) => {
             // The unit is the cause where Polars stops refusing the conversion once each cast is to
             // milliseconds.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
                 && is_a_failed_conversion_to_nanoseconds(&refusal.reason)
                 && held
@@ -4588,7 +4603,7 @@ fn applies(
         (Limit::APartOfADateThatDependsOnTheRows, Disagreement::PolarsRefuses(refusal)) => {
             // The part is the cause where Polars stops refusing the components once each part is
             // the number 1, which every part takes.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
                 && is_a_refusal_of_a_part_of_a_date(&refusal.reason)
                 && held
@@ -4610,7 +4625,7 @@ fn applies(
             // shows that it evaluates the part and does not skip it: day 0 for the invalid
             // components, and a string that is no number for a failed conversion of a string.
             refused.stage == Some(TableStage::Rows)
-                && locate(case, &refused.place)
+                && locate(case, &refused.location)
                     .call
                     .is_some_and(is_given_a_part_of_a_date)
                 && if is_a_refusal_of_the_components_of_a_date(&refused.reason) {
@@ -4623,7 +4638,7 @@ fn applies(
                         is_a_refusal_of_the_components_of_a_date,
                     ) == Some(true)
                 } else if is_a_failed_cast_of_a_string(&refused.reason)
-                    && locate(case, &refused.place)
+                    && locate(case, &refused.location)
                         .call
                         .is_some_and(is_given_only_literals_one_a_string)
                 {
@@ -4638,7 +4653,7 @@ fn applies(
             // The inferred format is the cause where Polars stops refusing the key once each
             // conversion is given one.
             is(step, "LazyFrame.join")
-                && unplaced(refusal)
+                && has_no_location(refusal)
                 && refusal.stage == Stage::Schema
                 && is_a_key_that_is_not_elementwise(&refusal.reason)
                 && keys(case, true)
@@ -4649,7 +4664,7 @@ fn applies(
         (Limit::AFormatTheDtypeCannotWrite, Disagreement::PolarsRefuses(refusal)) => {
             // The format is the cause where Polars stops refusing the dtype once each format is
             // `iso`, which every dtype takes.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
                 && is_a_format_refusal(&refusal.reason)
                 && held
@@ -4663,7 +4678,7 @@ fn applies(
         ) => {
             // The literal is the cause where Polars stops refusing the empty table once the
             // string of each replacement is a column.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
                 && refusal.reason.contains(A_VALUE_OF_ANOTHER_LENGTH)
                 && held
@@ -4675,7 +4690,7 @@ fn applies(
             // The null is the cause where the predicate, run in the group by of the case, finds
             // no value that is not null.
             matches!(&refused.source, Source::Rule(rule) if *rule == "having-casts-to-boolean")
-                && is_null_in_every_group(case, &refused.place)
+                && is_null_in_every_group(case, &refused.location)
         }
         (Limit::AShareOutsideZeroToOne, Disagreement::PolarsRefuses(refusal)) => {
             // The share is the cause where Polars names it: nothing else says a quantile should be
@@ -4691,7 +4706,7 @@ fn applies(
         (Limit::AReplacementOfMoreThanTheFirstMatch, Disagreement::PolarsRefuses(refusal)) => {
             // The count is the cause where Polars stops refusing it once each replacement is
             // given none, which is the first match.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
                 && refusal.reason.contains(A_COUNT_OF_A_REPLACEMENT)
                 && held.iter().any(|(_, held)| {
@@ -4705,7 +4720,7 @@ fn applies(
         (Limit::AReplacementOfEveryMatchGivenANullValue, Disagreement::PolarsRefuses(refusal)) => {
             // The value is the cause where Polars stops refusing it as null once the value of
             // each replacement of every match is a string.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
                 && refusal.reason.contains(A_NULL_VALUE_OF_A_REPLACEMENT)
                 && held
@@ -4714,7 +4729,7 @@ fn applies(
                 && refused_for_a_null_value_with_string_values(case) == Some(false)
         }
         (Limit::AStrictReplacementGivenNoDefault, Disagreement::PolarsRefuses(refusal)) => {
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
                 // Of an empty table, what it lists to replace is nothing, and Polars then gives
                 // back what it follows, whatever dtype it was asked for, so what follows is
@@ -4731,7 +4746,7 @@ fn applies(
         (Limit::AReplacementOfColumnsInAWindow, Disagreement::PolarsRefuses(refusal)) => {
             // The columns are the cause where Polars stops refusing for a pattern per row once
             // what each replacement lists is a null literal.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
                 && says_a_replacement_of_a_group_is_refused(&refusal.reason)
                 && held.iter().any(|(_, held)| {
@@ -4745,7 +4760,7 @@ fn applies(
             // What a replacement is given to replace by must be as many as what it replaces, which
             // a drop makes fewer where the rows hold a null: that is a refusal about lengths here
             // and is not one for the rows' own, which the drop's control shows.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && (is_lengths(&refusal.reason) || is_a_replacement_count(&refusal.reason))
                 && held.iter().any(|(_, held)| any_call(held, &is_a_drop))
                 && refused_for_lengths_without_drops_as(case, &refusal.reason) == Some(false)
@@ -4761,7 +4776,7 @@ fn applies(
             // tables measured with the default.
             // What follows the null literal is folded with it, and what the call after it is
             // given, so a column in its place meets the call or what it is given.
-            let locus = locate(case, &refused.place);
+            let locus = locate(case, &refused.location);
             let by_values = locus.call.is_some_and(|call| {
                 matches!(
                     call.entry_id(),
@@ -4799,7 +4814,7 @@ fn applies(
                     || refusal.reason.contains("` to `null` failed"));
             // A select reads the string a share is written as, and the kernel that takes the values
             // of a group refuses it as no number.
-            let a_string_share = unplaced(refusal)
+            let a_string_share = has_no_location(refusal)
                 && refusal.stage == Stage::Rows
                 && refusal
                     .reason
@@ -4816,7 +4831,7 @@ fn applies(
             let by_the_kernels = refusal.stage != Stage::Schema
                 && (refusal.reason.contains("not yet implemented")
                     && refusal.reason.contains("replacement pattern per row")
-                    || (unplaced(refusal) && is_a_failed_conversion(&refusal.reason))
+                    || (has_no_location(refusal) && is_a_failed_conversion(&refusal.reason))
                     || refusal.reason.contains("multivalue replacement")
                     || refusal.reason.contains("replacement value length")
                     || refusal.reason.contains("output length of `map`")
@@ -4835,7 +4850,7 @@ fn applies(
             // control is Polars refusing the expression for that objection as the item of a
             // `select` of the same frames, where it does not as the aggregate of a group.
             let in_a_group = grouped
-                && is_in_a_call_after_the_group_by(&refused.place)
+                && is_in_a_call_after_the_group_by(&refused.location)
                 && refused_alone_in_a_select(case, refused);
             // A pivot's aggregate reads no column to stand in a select, so what it is refused for
             // is the gate of the reasons Polars gives the tables.
@@ -4862,7 +4877,7 @@ fn applies(
                 ]
                 .iter()
                 .any(|words| refused.reason.contains(words))
-                && locate(case, &refused.place).call.is_some();
+                && locate(case, &refused.location).call.is_some();
             in_a_group
                 || in_a_pivot
                 // A replacement casts the values it lists, which are a pivot's literals, and a cast
@@ -4871,7 +4886,7 @@ fn applies(
                 || (pivot
                     && is_a_failed_conversion(&refused.reason)
                     && {
-                        let locus = locate(case, &refused.place);
+                        let locus = locate(case, &refused.location);
                         locus.call.is_some_and(|call| {
                             matches!(
                                 call.entry_id(),
@@ -4884,7 +4899,7 @@ fn applies(
                                 && locus.chain.zip(locus.index).is_some_and(|(chain, at)| {
                                     starts_from_a_literal(chain)
                                         || chain.links()[..at].iter().any(compares_with_a_null)
-                                        || locus.places.last().is_some_and(|held| {
+                                        || locus.locations.last().is_some_and(|held| {
                                             gives_a_null_of_integers(
                                                 prediction, chain, held, at,
                                             )
@@ -4908,7 +4923,7 @@ fn applies(
         }
         (Limit::ANullComparisonInAKey, Disagreement::PolarsRefuses(refusal)) => {
             is(step, "LazyFrame.join")
-                && unplaced(refusal)
+                && has_no_location(refusal)
                 && refusal.reason.contains("elementwise")
                 && {
                     // Another key may be why Polars refuses the join: one that
@@ -4940,13 +4955,13 @@ fn applies(
                 }
         }
         (Limit::AShiftThatLeavesNulls, Disagreement::PolarsAllows(refused)) => {
-            let locus = locate(case, &refused.place);
+            let locus = locate(case, &refused.location);
             let frames = Frames::with_key(case.receiver, case.argument, &case.structs, None);
             // What the call follows, or is given, is only nulls: as the rows of the sample, followed
             // through the calls that are known, say, or as Polars gives them where what the call
             // follows or is given is run alone on the left table.
             let on_the_left = !matches!(
-                refused.place.path().first(),
+                refused.location.path().first(),
                 Some(Segment::Parameter(name)) if name == "right_on" || name == "aggregate_function"
             );
             refused.stage == Some(TableStage::Rows)
@@ -4964,7 +4979,7 @@ fn applies(
         (Limit::ASingleValueInAKey, Disagreement::PolarsAllows(refused)) => {
             // The key the tables refused is wholly one value.
             refused.reason.contains("elementwise")
-                && locate(case, &refused.place).top.is_some_and(|top| {
+                && locate(case, &refused.location).top.is_some_and(|top| {
                     keys(case, true)
                         .iter()
                         .any(|(_, key)| std::ptr::eq(*key, top))
@@ -4973,11 +4988,11 @@ fn applies(
                 })
         }
         (Limit::AnOverflow, Disagreement::PolarsRefuses(refusal)) => {
-            unplaced(refusal) && refusal.reason.contains("with overflow")
+            has_no_location(refusal) && refusal.reason.contains("with overflow")
         }
         (Limit::ANegativeExponent, Disagreement::PolarsRefuses(refusal)) => {
             // The rows hold the number; a table with no rows holds none to convert.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && refusal.stage == Stage::Rows
                 && refusal.reason.starts_with("conversion from `")
                 && refusal.reason.contains("` to `u32` failed")
@@ -4991,7 +5006,7 @@ fn applies(
             // bits, and not of the string that is parsed, which a strict parse of a string that is
             // no number refuses whatever the base is: where the base is 10 Polars no longer refuses
             // it so.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && refusal.stage == Stage::Rows
                 && (refusal
                     .reason
@@ -5005,7 +5020,7 @@ fn applies(
                 && refused_with_a_base_of_ten(case, refusal) == Some(false)
         }
         (Limit::ACountNoIndexHolds, Disagreement::PolarsRefuses(refusal)) => {
-            unplaced(refusal)
+            has_no_location(refusal)
                 && refusal.stage == Stage::Rows
                 && count_named(&refusal.reason).is_some_and(|named| {
                     held.iter().any(|(_, held)| {
@@ -5026,8 +5041,8 @@ fn applies(
         }
         (Limit::ABitwiseCallOnANull, Disagreement::PolarsRefuses(refusal)) => {
             let reason = refusal.reason.as_str();
-            let origin = Place::of_step(0, Some(case.document.steps()[0].id().clone()));
-            let placed = placed_operands(step, &origin);
+            let origin = Location::of_step(0, Some(case.document.steps()[0].id().clone()));
+            let placed = located_operands(step, &origin);
             let negated = reason.contains("dtype Null not supported in 'not' operation")
                 && placed
                     .iter()
@@ -5039,22 +5054,22 @@ fn applies(
                     *parameter == "predicates"
                         && gives_a_predicate_the_dtype_null(prediction, held, at)
                 });
-            unplaced(refusal) && refusal.stage == Stage::Rows && (negated || filtered)
+            has_no_location(refusal) && refusal.stage == Stage::Rows && (negated || filtered)
         }
         (Limit::ABitwiseCallInAJoinKey, Disagreement::PolarsAllows(refused)) => {
             // A bitwise call in one of the join's own keys, refused for the dtypes it names, which
             // select refuses the call on columns of too.
             is(step, "LazyFrame.join")
-                && matches!(refused.place.path().first(), Some(Segment::Parameter(name))
+                && matches!(refused.location.path().first(), Some(Segment::Parameter(name))
                     if ["on", "left_on", "right_on"].contains(&name.as_str()))
-                && locate(case, &refused.place)
+                && locate(case, &refused.location)
                     .call
                     .is_some_and(is_a_bitwise_call)
                 && refused_on_columns_as_a_select(case, refused)
         }
         (Limit::ADivisionByZero, Disagreement::PolarsRefuses(refusal)) => {
             // The rows hold the divisor, and so does the empty table, whose sum is zero.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
                 && refusal.reason.contains("division by zero Decimal")
                 && [case.receiver, case.argument].contains(&Representative::Decimal)
@@ -5069,7 +5084,7 @@ fn applies(
         }
         (Limit::AValueBeyondADecimal, Disagreement::PolarsRefuses(refusal)) => {
             // The rows hold the values; a table with no rows holds none to fail.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && refusal.stage == Stage::Rows
                 && refusal
                     .reason
@@ -5079,7 +5094,7 @@ fn applies(
                     .any(|(_, held)| any_call(held, &|call| is(call, "Expr.sub")))
         }
         (Limit::APanic, Disagreement::PolarsRefuses(refusal)) => {
-            unplaced(refusal)
+            has_no_location(refusal)
                 && is_panic(&refusal.reason)
                 && !refusal.reason.contains("with overflow")
         }
@@ -5108,7 +5123,7 @@ fn applies(
                     refused.source,
                     Source::Polars | Source::Rule("struct-arithmetic-needs-numbers")
                 )
-                && matches!(refused.place.path().first(),
+                && matches!(refused.location.path().first(),
                     Some(Segment::Parameter(name)) if ["on", "left_on", "right_on"].contains(&name.as_str()))
                 && refused_when_the_join_keeps_the_left_rows(case, refused) == Some(true)
         }
@@ -5123,12 +5138,12 @@ fn applies(
         }
         (Limit::AJoinKeyDtype, Disagreement::PolarsRefuses(refusal)) => {
             is(step, "LazyFrame.join")
-                && unplaced(refusal)
+                && has_no_location(refusal)
                 && refusal.reason.contains("datatypes of join keys")
                 && refusal.reason.contains("decimal")
         }
         (Limit::AHiddenSchema, Disagreement::PolarsAllows(refused)) => {
-            let locus = locate(case, &refused.place);
+            let locus = locate(case, &refused.location);
             let last = locus.inside.last().map(|chain| chain.links().len());
             refused.reason.starts_with(SCHEMA_SAYS)
                 && (locus.inside.len() > 1
@@ -5146,7 +5161,7 @@ fn applies(
             // rows, as the entropy, is a value of its own for the bound to be cast from. The bound
             // is the cause where Polars stops refusing for a failed conversion when no `clip` has
             // one.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && (refusal.stage == Stage::Rows
                     || (refusal.stage == Stage::Empty
                         && held
@@ -5162,7 +5177,7 @@ fn applies(
             // its own where it is no bare column and the tables do not refuse the call without it.
             refused.stage == Some(TableStage::Rows)
                 && is_a_failed_cast(&refused.reason)
-                && locate(case, &refused.place)
+                && locate(case, &refused.location)
                     .call
                     .is_some_and(has_a_bound_of_its_own)
                 // The computed bound is why where the tables allow the clip without it: a bare
@@ -5173,7 +5188,7 @@ fn applies(
             // The rows are none where a drop of nulls meets a value that is all nulls, so the
             // target's own comparison of a schema with rows is not shown for a call that follows
             // one in its expression.
-            let locus = locate(case, &refused.place);
+            let locus = locate(case, &refused.location);
             refused.stage == Some(TableStage::Rows)
                 && refused.reason.starts_with(SCHEMA_SAYS)
                 && locus.chain.zip(locus.index).is_some_and(|(chain, at)| {
@@ -5194,12 +5209,12 @@ fn applies(
             // cause where Polars stops refusing for a failed conversion once no cast is strict. The
             // schema names the call that casts the literal where it resolves the literal, so a
             // refusal of that kind at a strict cast is the cast's as one with no location is.
-            (unplaced(refusal)
+            (has_no_location(refusal)
                 && (matches!(refusal.stage, Stage::Rows | Stage::Empty)
                     || is_a_literal_that_failed_to_convert(refusal))
                 || (is_a_literal_that_failed_to_convert(refusal)
-                    && refusal.place.as_ref().is_some_and(|place| {
-                        locate(case, place).call.is_some_and(is_a_strict_cast)
+                    && refusal.location.as_ref().is_some_and(|location| {
+                        locate(case, location).call.is_some_and(is_a_strict_cast)
                     })))
                 && is_a_failed_conversion(&refusal.reason)
                 && {
@@ -5215,14 +5230,14 @@ fn applies(
                 }
         }
         (Limit::AWindowOverAWindow, Disagreement::PolarsRefuses(refusal)) => {
-            unplaced(refusal)
+            has_no_location(refusal)
                 && refusal.reason.contains("aggregation context")
                 && held.iter().any(|(_, held)| window_over_a_window(held))
         }
         (Limit::ADatetimeOfOneValueFilledInAnotherTimeZone, Disagreement::RuleRefuses(refused)) => {
             // The rule that `Datetime` values share a time zone refuses the fill of a shift, and
             // what the shift follows is one value, which Polars shifts as it does not a column.
-            let locus = locate(case, &refused.place);
+            let locus = locate(case, &refused.location);
             matches!(refused.source, Source::Rule(rule) if rule == "moments-share-a-zone")
                 && locus.call.is_some_and(|call| is(call, "Expr.shift"))
                 && locus
@@ -5237,7 +5252,7 @@ fn applies(
             // of its dtype instead ([`super::probe::settle_on_a_value`]), and a panic is the panic
             // limit's.
             !is_panic(&refused.reason)
-                && locate(case, &refused.place).call.is_some_and(|call| {
+                && locate(case, &refused.location).call.is_some_and(|call| {
                     operands(call)
                         .into_iter()
                         .any(|(_, given)| holds_a_fold_before_a_link(given))
@@ -5248,7 +5263,7 @@ fn applies(
             // The rows hold the indices a gather is given, and a table with no rows has none that
             // is within them. The gather is the cause where Polars stops refusing for an index out
             // of bounds once each gather is told to give a null for one, as the tables measured it.
-            (unplaced(refusal) && matches!(refusal.stage, Stage::Rows | Stage::Empty))
+            (has_no_location(refusal) && matches!(refusal.stage, Stage::Rows | Stage::Empty))
                 && says_a_place_is_out_of_bounds(&refusal.reason)
                 && held
                     .iter()
@@ -5257,7 +5272,7 @@ fn applies(
                     == Some(false)
         }
         (Limit::AnArrayWidthTheListsDoNotHave, Disagreement::PolarsRefuses(refusal)) => {
-            unplaced(refusal)
+            has_no_location(refusal)
                 && refusal.stage == Stage::Rows
                 && width_named(&refusal.reason).is_some_and(|named| {
                     held.iter()
@@ -5269,7 +5284,7 @@ fn applies(
             matches!(refused.source, Source::Polars)
                 && (refused.reason.contains("to `null` failed")
                     || refused.reason.contains("could not evaluate comparison"))
-                && locate(case, &refused.place)
+                && locate(case, &refused.location)
                     .call
                     .is_some_and(is_a_count_of_a_null)
                 && the_tables_stop_refusing_a_conversion_to_null_for_typed_elements(case)
@@ -5279,7 +5294,7 @@ fn applies(
         (Limit::ASampleBeyondWhatItFollows, Disagreement::PolarsRefuses(refusal)) => {
             // What a sample follows is why where Polars stops refusing for a sample past it once
             // each is told to draw with replacement, as the tables measured it.
-            unplaced(refusal)
+            has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Schema | Stage::Rows | Stage::Empty)
                 && says_a_sample_is_beyond_what_it_follows(&refusal.reason)
                 && held
@@ -5816,12 +5831,12 @@ fn excuses_as_in_a_select(case: &Case, disagreement: &Disagreement) -> Vec<Limit
     if case.document.steps()[0].links().is_empty() {
         return Vec::new();
     }
-    let place = match disagreement {
-        Disagreement::PolarsRefuses(refusal) => refusal.place.as_ref(),
-        Disagreement::PolarsAllows(refused) => Some(&refused.place),
+    let location = match disagreement {
+        Disagreement::PolarsRefuses(refusal) => refusal.location.as_ref(),
+        Disagreement::PolarsAllows(refused) => Some(&refused.location),
         Disagreement::RuleRefuses(_) => return Vec::new(),
     };
-    let Some(selected) = as_a_select(case, place) else {
+    let Some(selected) = as_a_select(case, location) else {
         return Vec::new();
     };
     let predicted = predict(&selected);
@@ -5870,9 +5885,9 @@ pub fn a_key_drops_values(case: &Case) -> bool {
 
 /// Whether the predicate of a `having` at `place` is null in every group of the sample: the step's
 /// group by is run with that predicate, tested for being no null, as its only aggregate.
-fn is_null_in_every_group(case: &Case, place: &Place) -> bool {
+fn is_null_in_every_group(case: &Case, location: &Location) -> bool {
     let step = &case.document.steps()[0];
-    let Some(predicate) = expression_at(step, place) else {
+    let Some(predicate) = expression_at(step, location) else {
         return false;
     };
     let Some(not_null) = dageist_catalog::entry("Expr.is_not_null")
@@ -5962,10 +5977,10 @@ pub fn keys_as_a_select(case: &Case) -> Option<Case> {
 /// The expression of a step that groups that `place` is in, alone in a `select` of the same frames,
 /// or every expression the step holds where the location does not name one, as a refusal of the
 /// rows does not.
-pub fn as_a_select(case: &Case, place: Option<&Place>) -> Option<Case> {
+pub fn as_a_select(case: &Case, location: Option<&Location>) -> Option<Case> {
     let step = &case.document.steps()[0];
-    let expressions = place
-        .and_then(|place| expression_at(step, place))
+    let expressions = location
+        .and_then(|location| expression_at(step, location))
         .map_or_else(|| expressions_of(step), |expression| vec![expression]);
     if expressions.is_empty() {
         return None;
@@ -5990,8 +6005,8 @@ pub fn as_a_select(case: &Case, place: Option<&Place>) -> Option<Case> {
 /// Whether `place` is in a call after the group by of a step that groups, which evaluates its
 /// expressions on the values of each group: the aggregates of `agg` and the predicates of `having`.
 /// The keys of the group by are in the call itself, and are evaluated as the items of a select are.
-fn is_in_a_call_after_the_group_by(place: &Place) -> bool {
-    matches!(place.path().first(), Some(Segment::Link(_)))
+fn is_in_a_call_after_the_group_by(location: &Location) -> bool {
+    matches!(location.path().first(), Some(Segment::Link(_)))
 }
 
 /// The aggregates and the predicates of a step that groups, as the items of a `select` of the same
@@ -6040,7 +6055,7 @@ fn aggregates_as_a_select(case: &Case) -> Option<Case> {
 /// refusal does not stand. Where the tables say the schema gives one dtype and the rows another,
 /// that is the target's own comparison, which a select shows as it does a refusal of Polars's.
 fn refused_alone_in_a_select(case: &Case, refused: &Refused) -> bool {
-    as_a_select(case, Some(&refused.place)).is_some_and(|control| {
+    as_a_select(case, Some(&refused.location)).is_some_and(|control| {
         (0..RUNS).any(|_| {
             observe(&control).refusal.is_some_and(|alone| {
                 if is_the_targets_own(&refused.reason) {
@@ -6072,9 +6087,9 @@ fn refused_by_the_group_alone(case: &Case, refusal: &Refusal) -> bool {
 }
 
 /// The expression of the step's own call or of a call after it that `place` is in.
-fn expression_at(step: &Step, place: &Place) -> Option<Expression> {
-    let mut path = place.path().iter();
-    let call = match place.path().first()? {
+fn expression_at(step: &Step, location: &Location) -> Option<Expression> {
+    let mut path = location.path().iter();
+    let call = match location.path().first()? {
         Segment::Link(at) => {
             path.next();
             step.links().get(*at)?
@@ -6125,7 +6140,7 @@ pub fn excuses_a_refused_prefix(
     let refusal = Refusal {
         stage: Stage::Schema,
         at: String::new(),
-        place: None,
+        location: None,
         reason: reason.to_owned(),
     };
     Limit::ALL
@@ -6247,12 +6262,12 @@ mod tests {
         ))
     }
 
-    fn step_place() -> Place {
-        Place::of_step(0, Some(StepId::new("s").expect("an identifier")))
+    fn step_location() -> Location {
+        Location::of_step(0, Some(StepId::new("s").expect("an identifier")))
     }
 
-    fn at(path: &[Segment]) -> Place {
-        path.iter().cloned().fold(step_place(), Place::then)
+    fn at(path: &[Segment]) -> Location {
+        path.iter().cloned().fold(step_location(), Location::then)
     }
 
     fn parameter(name: &str) -> Segment {
@@ -6260,7 +6275,7 @@ mod tests {
     }
 
     /// The location of the method at index `link` of item `item` of the parameter `name`.
-    fn link_of(name: &str, item: usize, link: usize) -> Place {
+    fn link_of(name: &str, item: usize, link: usize) -> Location {
         at(&[parameter(name), Segment::Item(item), Segment::Link(link)])
     }
 
@@ -6274,14 +6289,14 @@ mod tests {
     /// The tables refuse the case at `place`, at `stage`, and Polars allows it.
     fn tables_refuse(
         case: &Case,
-        place: Place,
+        location: Location,
         stage: Option<TableStage>,
         reason: &str,
     ) -> Vec<Limit> {
         let verdict = Verdict::Refuses(Refused {
             source: Source::Polars,
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage,
             reason: reason.to_owned(),
             argument_unknown: false,
@@ -6290,11 +6305,16 @@ mod tests {
     }
 
     /// A named rule refuses the case at `place`, and Polars allows it.
-    fn rule_refuses(case: &Case, place: Place, rule: &'static str, reason: &str) -> Vec<Limit> {
+    fn rule_refuses(
+        case: &Case,
+        location: Location,
+        rule: &'static str,
+        reason: &str,
+    ) -> Vec<Limit> {
         let verdict = Verdict::Refuses(Refused {
             source: Source::Rule(rule),
-            at: place.to_string(),
-            place,
+            at: location.to_string(),
+            location,
             stage: None,
             reason: reason.to_owned(),
             argument_unknown: false,
@@ -6305,7 +6325,7 @@ mod tests {
     /// The tables allow the case and Polars refuses it, at `place` if it said.
     fn polars_refuses(
         case: &Case,
-        place: Option<Place>,
+        location: Option<Location>,
         stage: Stage,
         reason: &str,
         traced: Vec<Traced>,
@@ -6314,7 +6334,7 @@ mod tests {
             refusal: Some(Refusal {
                 stage,
                 at: String::new(),
-                place,
+                location,
                 reason: reason.to_owned(),
             }),
             expressions: Vec::new(),
@@ -6327,7 +6347,7 @@ mod tests {
     /// Polars refuses it at `place`, if it said.
     fn polars_refuses_what_the_tables_allow(
         case: &Case,
-        place: Option<Place>,
+        location: Option<Location>,
         stage: Stage,
         reason: &str,
     ) -> Vec<Limit> {
@@ -6337,7 +6357,7 @@ mod tests {
             refusal: Some(Refusal {
                 stage,
                 at: String::new(),
-                place,
+                location,
                 reason: reason.to_owned(),
             }),
             expressions: Vec::new(),
@@ -6720,11 +6740,11 @@ mod tests {
 
     /// What the limits make of the tables refusing `case` at `place`, at the rows, for `reason`,
     /// asked on a stack that Polars' query plans fit on: the limit runs Polars again.
-    fn refused_by_the_tables_at(case: &Case, place: Place, reason: &str) -> Vec<Limit> {
+    fn refused_by_the_tables_at(case: &Case, location: Location, reason: &str) -> Vec<Limit> {
         std::thread::scope(|scope| {
             std::thread::Builder::new()
                 .stack_size(256 << 20)
-                .spawn_scoped(scope, || tables_refuse(case, place, ROWS, reason))
+                .spawn_scoped(scope, || tables_refuse(case, location, ROWS, reason))
                 .expect("a thread")
                 .join()
                 .expect("the limits are asked")
@@ -6974,22 +6994,22 @@ mod tests {
                 ],
             ),
         ] {
-            let (case, place) = skewed(links);
+            let (case, location) = skewed(links);
             assert_eq!(
-                refused_by_the_tables_at(&case, place, text),
+                refused_by_the_tables_at(&case, location, text),
                 vec![],
                 "{what}"
             );
         }
         // A count, a fill with a string and then another call that keeps the string, is still the
         // count's.
-        let (kept_on, place) = skewed(vec![
+        let (kept_on, location) = skewed(vec![
             call("Expr.count", Vec::new()),
             fill_with(string_literal_call("1d")),
             call("Expr.reverse", Vec::new()),
         ]);
         assert_eq!(
-            refused_by_the_tables_at(&kept_on, place, text),
+            refused_by_the_tables_at(&kept_on, location, text),
             vec![Limit::AGroupAggregate]
         );
         // A count after the cast makes nothing that is cast.
@@ -8055,8 +8075,8 @@ mod tests {
         let rule = "key-is-elementwise";
         for start in [literal(), column("f")] {
             let case = join(key(start), chain(column("rf"), &[]));
-            let place = at(&[parameter("left_on"), Segment::Item(0)]);
-            assert_eq!(rule_refuses(&case, place, rule, "a rule"), vec![]);
+            let location = at(&[parameter("left_on"), Segment::Item(0)]);
+            assert_eq!(rule_refuses(&case, location, rule, "a rule"), vec![]);
         }
     }
     /// A join key that is a null literal of `Null` with a running count: Polars allows the key because it is
@@ -8113,7 +8133,7 @@ mod tests {
 
     /// The location of the method at index `inner` of the argument `name` of the method at index
     /// `link` of item 0 of `exprs`.
-    fn in_operand(link: usize, name: &str, inner: usize) -> Place {
+    fn in_operand(link: usize, name: &str, inner: usize) -> Location {
         at(&[
             parameter("exprs"),
             Segment::Item(0),
@@ -8426,7 +8446,7 @@ mod tests {
         let case = with_cast(counted);
         let refusal = observe(&case).refusal.expect("the cast refuses -1");
         assert_eq!(refusal.stage, Stage::Rows);
-        assert!(refusal.place.is_none());
+        assert!(refusal.location.is_none());
         assert_eq!(count_named(&refusal.reason), Some(-1));
         assert_eq!(
             observe(&with_cast(top_k(integer_literal(1)))).refusal,
@@ -8470,7 +8490,7 @@ mod tests {
         let row_refusal = |case: &Case| {
             let refusal = observe(case).refusal.expect("the cast refuses 2^32");
             assert_eq!(refusal.stage, Stage::Rows);
-            assert!(refusal.place.is_none());
+            assert!(refusal.location.is_none());
             assert!(
                 refusal
                     .reason
@@ -8775,7 +8795,7 @@ mod tests {
             refusal: Some(Refusal {
                 stage: Stage::Rows,
                 at: String::new(),
-                place: None,
+                location: None,
                 reason: strict_words,
             }),
             expressions: Vec::new(),
@@ -8928,7 +8948,7 @@ mod tests {
     /// query plans fit on: the limit runs Polars again.
     fn refused_for_a_bound(
         case: &Case,
-        place: Option<Place>,
+        location: Option<Location>,
         stage: Stage,
         reason: &str,
     ) -> Vec<Limit> {
@@ -8936,7 +8956,7 @@ mod tests {
             std::thread::Builder::new()
                 .stack_size(256 << 20)
                 .spawn_scoped(scope, || {
-                    polars_refuses(case, place, stage, reason, Vec::new())
+                    polars_refuses(case, location, stage, reason, Vec::new())
                 })
                 .expect("a thread")
                 .join()
@@ -9771,7 +9791,7 @@ mod tests {
 
     const A_BITWISE_OBJECTION: &str = "^ on Int64 and Boolean is not supported Hint: cast the Boolean to Int64 using pl.Expr.cast().";
 
-    fn right_key_link() -> Place {
+    fn right_key_link() -> Location {
         at(&[parameter("right_on"), Segment::Item(0), Segment::Link(0)])
     }
 
@@ -9782,12 +9802,12 @@ mod tests {
         excused_by_the_tables_refusing(&case, right_key_link(), reason)
     }
 
-    fn excused_by_the_tables_refusing(case: &Case, place: Place, reason: &str) -> Vec<Limit> {
+    fn excused_by_the_tables_refusing(case: &Case, location: Location, reason: &str) -> Vec<Limit> {
         std::thread::scope(|scope| {
             std::thread::Builder::new()
                 .stack_size(256 << 20)
                 .spawn_scoped(scope, || {
-                    tables_refuse(case, place, Some(TableStage::Schema), reason)
+                    tables_refuse(case, location, Some(TableStage::Schema), reason)
                 })
                 .expect("a thread")
                 .join()
@@ -9874,7 +9894,7 @@ mod tests {
                 vec![("partition_by", many(vec![xor("a", "f")]))],
             )],
         )]);
-        let place = at(&[
+        let location = at(&[
             parameter("exprs"),
             Segment::Item(0),
             Segment::Link(0),
@@ -9883,7 +9903,7 @@ mod tests {
             Segment::Link(0),
         ]);
         assert_eq!(
-            excused_by_the_tables_refusing(&windowed, place, A_BITWISE_OBJECTION),
+            excused_by_the_tables_refusing(&windowed, location, A_BITWISE_OBJECTION),
             vec![]
         );
     }
@@ -10123,14 +10143,20 @@ mod tests {
         let reason = "datatypes of join keys don't match - `a`: decimal[38,2] on left does not match `key`: decimal[10,2] on right";
         let case = join(chain(column("a"), &[]), chain(column("key"), &[]));
         assert_eq!(
-            polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+            polars_refuses(
+                &case,
+                Some(step_location()),
+                Stage::Schema,
+                reason,
+                Vec::new()
+            ),
             vec![Limit::AJoinKeyDtype]
         );
         let not_decimal = "datatypes of join keys don't match - `a`: i64 on left";
         assert_eq!(
             polars_refuses(
                 &case,
-                Some(step_place()),
+                Some(step_location()),
                 Stage::Schema,
                 not_decimal,
                 Vec::new()
@@ -10169,7 +10195,13 @@ mod tests {
         for key in [nested, after_one] {
             let case = join(key, chain(column("key"), &[]));
             assert_eq!(
-                polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+                polars_refuses(
+                    &case,
+                    Some(step_location()),
+                    Stage::Schema,
+                    reason,
+                    Vec::new()
+                ),
                 vec![Limit::ANullComparisonInAKey]
             );
         }
@@ -10187,7 +10219,7 @@ mod tests {
         assert_eq!(
             polars_refuses(
                 &after_a_cast,
-                Some(step_place()),
+                Some(step_location()),
                 Stage::Schema,
                 reason,
                 Vec::new()
@@ -10215,7 +10247,7 @@ mod tests {
         assert_eq!(
             polars_refuses(
                 &negative,
-                Some(step_place()),
+                Some(step_location()),
                 Stage::Schema,
                 reason,
                 Vec::new()
@@ -10244,7 +10276,7 @@ mod tests {
         assert_eq!(
             polars_refuses(
                 &compared_by("Expr.ne_missing", -1),
-                Some(step_place()),
+                Some(step_location()),
                 Stage::Schema,
                 reason,
                 Vec::new()
@@ -10255,7 +10287,7 @@ mod tests {
             assert_eq!(
                 polars_refuses(
                     &compared_by(entry, number),
-                    Some(step_place()),
+                    Some(step_location()),
                     Stage::Schema,
                     reason,
                     Vec::new()
@@ -10272,7 +10304,7 @@ mod tests {
         assert_eq!(
             polars_refuses(
                 &plain,
-                Some(step_place()),
+                Some(step_location()),
                 Stage::Schema,
                 reason,
                 Vec::new()
@@ -10287,7 +10319,13 @@ mod tests {
             chain(column("key"), &[]),
         );
         assert_eq!(
-            polars_refuses(&case, Some(step_place()), Stage::Schema, "no", Vec::new()),
+            polars_refuses(
+                &case,
+                Some(step_location()),
+                Stage::Schema,
+                "no",
+                Vec::new()
+            ),
             vec![]
         );
     }
@@ -10299,7 +10337,7 @@ mod tests {
         let refused_for = |key: Expression| {
             polars_refuses(
                 &join(key, chain(column("key"), &[])),
-                Some(step_place()),
+                Some(step_location()),
                 Stage::Schema,
                 reason,
                 Vec::new(),
@@ -10367,7 +10405,7 @@ mod tests {
         let refused_for = |key: Expression| {
             polars_refuses(
                 &join(key, chain(column("key"), &[])),
-                Some(step_place()),
+                Some(step_location()),
                 Stage::Schema,
                 reason,
                 Vec::new(),
@@ -10427,7 +10465,7 @@ mod tests {
                     ),
                     chain(column("key"), &[]),
                 ),
-                Some(step_place()),
+                Some(step_location()),
                 Stage::Schema,
                 reason,
                 Vec::new(),
@@ -11176,7 +11214,13 @@ mod tests {
         let inferred = chain_of(column("g"), vec![call("Expr.str.to_date", Vec::new())]);
         let case = join(inferred.clone(), chain(column("key"), &[]));
         assert_eq!(
-            polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+            polars_refuses(
+                &case,
+                Some(step_location()),
+                Stage::Schema,
+                reason,
+                Vec::new()
+            ),
             vec![Limit::AFormatPolarsInfersInAJoinKey]
         );
         // The control: Polars refuses the case that is given a format no more, so the format was
@@ -11190,7 +11234,13 @@ mod tests {
         );
         let case = join(given, chain(column("key"), &[]));
         assert_eq!(
-            polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+            polars_refuses(
+                &case,
+                Some(step_location()),
+                Stage::Schema,
+                reason,
+                Vec::new()
+            ),
             vec![]
         );
         // Another key that is no elementwise call is why Polars refuses it still with a format
@@ -11210,7 +11260,13 @@ mod tests {
             ],
         ));
         assert_eq!(
-            polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+            polars_refuses(
+                &case,
+                Some(step_location()),
+                Stage::Schema,
+                reason,
+                Vec::new()
+            ),
             vec![]
         );
     }
@@ -11251,7 +11307,13 @@ mod tests {
                 ],
             ));
             assert_eq!(
-                polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+                polars_refuses(
+                    &case,
+                    Some(step_location()),
+                    Stage::Schema,
+                    reason,
+                    Vec::new()
+                ),
                 vec![]
             );
         }
@@ -11259,7 +11321,13 @@ mod tests {
         // wholly one value, which Polars allows beside an elementwise key.
         let case = join(compared.clone(), chain(column("key"), &[]));
         assert_eq!(
-            polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+            polars_refuses(
+                &case,
+                Some(step_location()),
+                Stage::Schema,
+                reason,
+                Vec::new()
+            ),
             vec![Limit::ANullComparisonInAKey]
         );
         let case = case_of(call(
@@ -11274,7 +11342,13 @@ mod tests {
             ],
         ));
         assert_eq!(
-            polars_refuses(&case, Some(step_place()), Stage::Schema, reason, Vec::new()),
+            polars_refuses(
+                &case,
+                Some(step_location()),
+                Stage::Schema,
+                reason,
+                Vec::new()
+            ),
             vec![Limit::ANullComparisonInAKey]
         );
     }
@@ -12156,7 +12230,7 @@ mod tests {
         assert_eq!(
             refused_for_a_bound(
                 &replacing_every_match_by(null()),
-                Some(Place::of_step(0, None).then(Segment::Parameter("exprs".to_owned()))),
+                Some(Location::of_step(0, None).then(Segment::Parameter("exprs".to_owned()))),
                 Stage::Rows,
                 NULL_VALUE
             ),
@@ -13518,11 +13592,11 @@ mod tests {
                 link_of("exprs", 0, 1),
             ),
         ];
-        for (case, place) in nothing {
+        for (case, location) in nothing {
             assert_eq!(
                 tables_refuse(
                     &case,
-                    place,
+                    location,
                     ROWS,
                     "cannot cast List type (inner: 'String', to: 'String')"
                 ),
@@ -14088,7 +14162,7 @@ mod tests {
 
     #[test]
     fn a_count_no_rows_change_is_a_limit_and_a_count_that_the_rows_decide_is_not() {
-        let place = at(&[
+        let location = at(&[
             Segment::Parameter("predicates".to_owned()),
             Segment::Item(0),
         ]);
@@ -14102,7 +14176,7 @@ mod tests {
             &["Expr.is_null", "Expr.value_counts", "Expr.is_null"],
         ));
         assert_eq!(
-            tables_refuse(&constant, place.clone(), Some(TableStage::Rows), reason),
+            tables_refuse(&constant, location.clone(), Some(TableStage::Rows), reason),
             vec![Limit::ACountNoRowsChange]
         );
         // The values that differ of a column that holds some are two on rows with a null in them,
@@ -14112,14 +14186,14 @@ mod tests {
             &["Expr.is_not_null", "Expr.value_counts", "Expr.is_not_null"],
         ));
         assert_eq!(
-            tables_refuse(&decided, place, Some(TableStage::Rows), reason),
+            tables_refuse(&decided, location, Some(TableStage::Rows), reason),
             vec![]
         );
     }
 
     #[test]
     fn two_counts_that_no_rows_change_are_one_limit_where_every_control_leaves_the_case_allowed() {
-        let place = at(&[
+        let location = at(&[
             Segment::Parameter("predicates".to_owned()),
             Segment::Item(0),
         ]);
@@ -14138,7 +14212,7 @@ mod tests {
             ],
         ));
         assert_eq!(
-            tables_refuse(&two, place, Some(TableStage::Rows), reason),
+            tables_refuse(&two, location, Some(TableStage::Rows), reason),
             vec![Limit::ACountNoRowsChange]
         );
     }
@@ -14181,14 +14255,14 @@ mod tests {
             call("polars.element", Vec::new()),
             &["Expr.count", "Expr.struct.json_encode", "Expr.kurtosis"],
         );
-        let place = at(&[
+        let location = at(&[
             Segment::Parameter("aggregate_function".to_owned()),
             Segment::Link(2),
         ]);
         assert_eq!(
             tables_refuse(
                 &pivot(json),
-                place.clone(),
+                location.clone(),
                 Some(TableStage::Schema),
                 reason
             ),
@@ -14222,7 +14296,7 @@ mod tests {
             &["Expr.count", "Expr.kurtosis"],
         );
         assert_eq!(
-            tables_refuse(&pivot(without), place, Some(TableStage::Schema), reason),
+            tables_refuse(&pivot(without), location, Some(TableStage::Schema), reason),
             vec![]
         );
     }

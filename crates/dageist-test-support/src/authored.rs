@@ -4,7 +4,7 @@ use dageist_editor::allowed::Literal;
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{Document, field_expression, field_start, literal_expression};
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Place, Segment, Value};
+use dageist_engine_contract::{Location, Segment, Value};
 
 const COLUMNS: [&str; 3] = ["ordered_at", "customer_id", "amount"];
 
@@ -35,7 +35,7 @@ pub fn previous_order(questions: QuestionContext<'_>) -> Document {
         0,
         "LazyFrame.with_columns",
     );
-    let step = Place::of_step(0, Some(document.steps()[0].id().clone()))
+    let step = Location::of_step(0, Some(document.steps()[0].id().clone()))
         .then(Segment::Parameter("named_exprs".to_owned()));
     let expression = step.clone().then(Segment::Value(0));
     let document = document

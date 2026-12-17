@@ -5,7 +5,7 @@ use dageist_catalog::allowed::Outer;
 use dageist_catalog::{Applies, EntryKind, Kind};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Place, Segment};
+use dageist_engine_contract::{Location, Segment};
 
 use super::Case;
 use super::arguments::{give, sample, sample_for, with_required};
@@ -37,8 +37,8 @@ pub(super) fn added(id: &str) -> Document {
 }
 
 /// The location of the only step of `document`.
-pub(super) fn step_place(document: &Document) -> Place {
-    Place::of_step(0, Some(document.steps()[0].id().clone()))
+pub(super) fn step_location(document: &Document) -> Location {
+    Location::of_step(0, Some(document.steps()[0].id().clone()))
 }
 
 /// The documents of every step of the catalogue: each as it is added, with what it needs, and with
@@ -51,12 +51,12 @@ pub(super) fn step_cases() -> Vec<Case> {
         }
         let id = entry.id().as_str();
         let base = added(id);
-        let place = step_place(&base);
+        let location = step_location(&base);
         cases.push(Case {
             name: format!("{id} as it is added"),
             document: base.clone(),
         });
-        let mut needed = with_required(&base, &place, Outer::Select);
+        let mut needed = with_required(&base, &location, Outer::Select);
         // A pivot is of the values of a column, grouped by another: it needs one of the two.
         if id == "LazyFrame.pivot" {
             let index = sample_for(
@@ -67,7 +67,7 @@ pub(super) fn step_cases() -> Vec<Case> {
                     .expect("pivot has index"),
                 Outer::Select,
             );
-            needed = give(&needed, &place, "index", index);
+            needed = give(&needed, &location, "index", index);
         }
         let needed = filled(&needed);
         cases.push(Case {
@@ -80,7 +80,7 @@ pub(super) fn step_cases() -> Vec<Case> {
                 continue;
             }
             let value = sample_for(parameter, Outer::Select);
-            let document = filled(&give(&needed, &place, parameter.name(), value));
+            let document = filled(&give(&needed, &location, parameter.name(), value));
             cases.push(Case {
                 name: format!("{id} given {}", parameter.name()),
                 document,
@@ -93,7 +93,7 @@ pub(super) fn step_cases() -> Vec<Case> {
             .filter(|held| held.kind() == Kind::ColumnDtypes)
         {
             let value = sample(Kind::Dtype, Outer::Select);
-            let document = filled(&give(&needed, &place, parameter.name(), value));
+            let document = filled(&give(&needed, &location, parameter.name(), value));
             cases.push(Case {
                 name: format!(
                     "{id} given one dtype for every column of {}",
@@ -117,7 +117,7 @@ fn group_call_cases() -> Vec<Case> {
         }
         let id = entry.id().as_str();
         let base = added("LazyFrame.group_by");
-        let step = step_place(&base);
+        let step = step_location(&base);
         // A `having` goes before the call that finishes the grouping, and any other call takes its
         // place.
         let (document, at) = if matches!(entry.kind(), EntryKind::GroupedStep) {
@@ -131,18 +131,18 @@ fn group_call_cases() -> Vec<Case> {
                 .unwrap_or_else(|error| panic!("{id} is not swapped in: {error}"));
             (made, 0)
         };
-        let place = step.clone().then(Segment::Link(at));
+        let location = step.clone().then(Segment::Link(at));
         cases.push(Case {
             name: format!("{id} as it is put into a group by"),
             document: filled(&document),
         });
-        let needed = filled(&with_required(&document, &place, Outer::Aggregate));
+        let needed = filled(&with_required(&document, &location, Outer::Aggregate));
         cases.push(Case {
             name: format!("{id} with what it needs"),
             document: needed.clone(),
         });
         for parameter in entry.parameters().iter().filter(|held| held.offered()) {
-            if call_at(&needed, &place)
+            if call_at(&needed, &location)
                 .argument(parameter.name())
                 .is_some()
             {
@@ -156,7 +156,7 @@ fn group_call_cases() -> Vec<Case> {
             let value = sample_for(parameter, outer);
             cases.push(Case {
                 name: format!("{id} given {}", parameter.name()),
-                document: filled(&give(&needed, &place, parameter.name(), value)),
+                document: filled(&give(&needed, &location, parameter.name(), value)),
             });
         }
     }

@@ -9,7 +9,7 @@ use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, field_expression, field_start};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Call, Expression, Place, Segment, Start, StepId, Value};
+use dageist_engine_contract::{Call, Expression, Location, Segment, Start, StepId, Value};
 
 use super::arguments::{settle, with_required};
 use super::source::{ON_COLUMNS, OTHER, column_of, right_column_of};
@@ -19,7 +19,7 @@ use super::source::{ON_COLUMNS, OTHER, column_of, right_column_of};
 pub(super) struct Hosted {
     pub document: Document,
     /// Where the expression is.
-    pub at: Place,
+    pub at: Location,
 }
 
 /// The entry `id` of the catalogue.
@@ -57,8 +57,8 @@ pub(super) fn one_step(id: &str, given: Vec<(&str, Value)>) -> Document {
 }
 
 /// The location of the only step of a document made by [`one_step`], of `id`.
-pub(super) fn the_step(id: &str) -> Place {
-    Place::of_step(0, Some(step_id(id)))
+pub(super) fn the_step(id: &str) -> Location {
+    Location::of_step(0, Some(step_id(id)))
 }
 
 /// What the corpus reads a column of `class` by in `outer`: a join's right keys read the other
@@ -185,7 +185,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
                 .insert_link(&at, 0, id, None, questions)
                 .unwrap_or_else(|error| panic!("{context}: over is not added: {error}"));
             let link = at.clone().then(Segment::Link(0));
-            let parameter_place = link.then(Segment::Parameter(parameter.to_owned()));
+            let parameter_location = link.then(Segment::Parameter(parameter.to_owned()));
             let shape = entry(id)
                 .parameters()
                 .iter()
@@ -195,16 +195,16 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
             let (document, inside) = if shape == ParameterShape::Many {
                 (
                     document
-                        .set_argument(&parameter_place, Value::Many(vec![hole()]))
+                        .set_argument(&parameter_location, Value::Many(vec![hole()]))
                         .unwrap_or_else(|error| panic!("{context}: {error}")),
-                    parameter_place.then(Segment::Item(0)),
+                    parameter_location.then(Segment::Item(0)),
                 )
             } else {
                 (
                     document
-                        .set_argument(&parameter_place, hole())
+                        .set_argument(&parameter_location, hole())
                         .unwrap_or_else(|error| panic!("{context}: {error}")),
-                    parameter_place,
+                    parameter_location,
                 )
             };
             Hosted {
@@ -269,7 +269,7 @@ pub(super) fn source_of(outer: Outer, class: Representative) -> StartPlan {
 
 /// The document with the expression at `at` made to begin with `start`, a function given what it
 /// must be given.
-pub(super) fn with_start(document: &Document, at: &Place, start: &StartPlan) -> Document {
+pub(super) fn with_start(document: &Document, at: &Location, start: &StartPlan) -> Document {
     match start {
         StartPlan::Field(outer, class) => document
             .set_start(
@@ -329,18 +329,18 @@ fn descend<'a>(held: Held<'a>, segment: &Segment) -> Option<Held<'a>> {
     })
 }
 
-/// What `place` of `document` holds, or `None` where it holds nothing.
-pub(super) fn held_at<'a>(document: &'a Document, place: &Place) -> Option<Held<'a>> {
-    let step = document.steps().get(place.step_index()?)?;
-    let (call, way) = entry_of(step, place.path())?;
+/// What `location` of `document` holds, or `None` where it holds nothing.
+pub(super) fn held_at<'a>(document: &'a Document, location: &Location) -> Option<Held<'a>> {
+    let step = document.steps().get(location.step_index()?)?;
+    let (call, way) = entry_of(step, location.path())?;
     way.iter().try_fold(Held::Call(call), descend)
 }
 
-/// The call at `place` of `document`.
-pub(super) fn call_at<'a>(document: &'a Document, place: &Place) -> &'a Call {
-    match held_at(document, place) {
+/// The call at `location` of `document`.
+pub(super) fn call_at<'a>(document: &'a Document, location: &Location) -> &'a Call {
+    match held_at(document, location) {
         Some(Held::Call(call)) => call,
-        _ => panic!("{place:?} is no call"),
+        _ => panic!("{location:?} is no call"),
     }
 }
 
@@ -349,7 +349,7 @@ pub(super) fn call_at<'a>(document: &'a Document, place: &Place) -> &'a Call {
 /// still to be picked given what the walk allows it with.
 pub(super) fn with_link(
     document: &Document,
-    expression: &Place,
+    expression: &Location,
     at: usize,
     id: &str,
     insertion_point: &InsertionPoint,
@@ -401,8 +401,8 @@ pub(super) fn filled(document: &Document) -> Document {
         // The location of the expression is the way without its last segment, `Start`.
         let way = &path[..path.len() - 1];
         let expression = way.iter().fold(
-            Place::of_step(index, Some(step.id().clone())),
-            |place, segment| place.then(segment.clone()),
+            Location::of_step(index, Some(step.id().clone())),
+            |location, segment| location.then(segment.clone()),
         );
         let context = context_of(&document, index, way);
         let start = match context {

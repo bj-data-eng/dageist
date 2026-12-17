@@ -44,7 +44,7 @@ fn a_hole_that_is_not_null_is_refused_with_its_place() {
     else {
         panic!("a syntax error");
     };
-    assert_eq!(refusal.place().step_index(), Some(0));
+    assert_eq!(refusal.location().step_index(), Some(0));
     assert!(refusal.cause().to_string().contains("hole"), "{refusal}");
 }
 
@@ -70,7 +70,8 @@ fn a_hole_keeps_the_expression_walked_before_its_argument() {
         .expressions()
         .iter()
         .find(|expression| {
-            expression.place().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
+            expression.location().path()
+                == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
         })
         .expect("the item before the hole");
     assert_eq!(

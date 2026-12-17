@@ -463,7 +463,7 @@ fn direct_answer(
             let dtype = planned
                 .traces
                 .iter()
-                .find(|trace| trace.place.path() == path)
+                .find(|trace| trace.location.path() == path)
                 .and_then(|trace| match trace.links.last()? {
                     direct::Said::Dtype(dtype, _, _) => Some(from_polars_dtype(dtype)),
                     _ => None,
@@ -807,7 +807,7 @@ fn ask(case: &Case) -> Result<Found, String> {
     let expression = report.steps()[0]
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == path);
+        .find(|expression| expression.location().path() == path);
     let polars_dtype = expression.and_then(|expression| match expression.links().last()? {
         Resolution::Dtype(dtype) => Some(dtype.clone()),
         _ => None,
@@ -816,20 +816,20 @@ fn ask(case: &Case) -> Result<Found, String> {
         .walk()
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .and_then(|expression| expression.insertion_points().last().copied().flatten())
         .map(|place| place.after());
     let walked_count = report.steps()[0]
         .walk()
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .and_then(|expression| expression.count());
     let walked_name = report.steps()[0]
         .walk()
         .expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .and_then(|expression| expression.calls().last()?.verdict()?.allowance())
         .and_then(|allowance| allowance.result().map(ToString::to_string));
     let polars_values = (case.place == Place::Select)
@@ -1464,7 +1464,7 @@ fn polars_and_walk_say(
     let given = report.steps()[0]
         .expressions()
         .iter()
-        .find(|traced| traced.place().path() == path)
+        .find(|traced| traced.location().path() == path)
         .and_then(|traced| match traced.links().last()? {
             Resolution::Dtype(dtype) => Some(dtype.clone()),
             _ => None,

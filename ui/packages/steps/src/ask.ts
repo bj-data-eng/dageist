@@ -122,13 +122,13 @@ export function useAsk<Request, Answer>(
     : { state: 'failed', reason: wordsOf(held.outcome.error) };
 }
 
-/** Asks which calls may stand at `place`, while it is not `null`. */
+/** Asks which calls may be added at `insertionPoint`, while it is not `null`. */
 export function useOffers(insertionPoint: InsertionPointRequest | null): Asked<OffersView> {
   return useAsk(insertionPoint, async (host, asked) => host.offersAt(asked));
 }
 
 /**
- * Asks which functions may hold, as their first value, the expression that has come to `place`,
+ * Asks which functions may hold, as their first value, the expression that has come to `insertionPoint`,
  * while it is not `null`.
  */
 export function useWraps(insertionPoint: InsertionPointRequest | null): Asked<WrapsView> {

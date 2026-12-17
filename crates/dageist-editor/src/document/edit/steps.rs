@@ -4,7 +4,7 @@
 use crate::catalog::StepFrame;
 use dageist_catalog::Entry;
 
-use super::super::error::{Cause, Place};
+use super::super::error::{Cause, Location};
 use super::super::model::{Document, Step};
 use super::error::{EditError, EditProblem};
 use super::starting::{step_call, step_links};
@@ -33,17 +33,17 @@ impl Document {
         entry: &str,
         frame: &StepFrame<'_>,
     ) -> Result<Self, EditError> {
-        let place = Place::of_step(at, None);
-        let entry = entry_named(entry, &Place::default())?;
+        let location = Location::of_step(at, None);
+        let entry = entry_named(entry, &Location::default())?;
         let len = self.steps().len();
         if at > len {
             return Err(EditError::new(
-                Place::default(),
+                Location::default(),
                 EditProblem::OutOfRange { index: at, len },
             ));
         }
-        let call = step_call(entry, frame).map_err(|fault| fault.at(&place))?;
-        let links = step_links(entry, frame).map_err(|fault| fault.at(&place))?;
+        let call = step_call(entry, frame).map_err(|fault| fault.at(&location))?;
+        let links = step_links(entry, frame).map_err(|fault| fault.at(&location))?;
         let id = self.fresh_id(entry)?;
         let step = Step::chain(id.clone(), call, links)
             .map_err(|refusal| EditError::of_refusal(refusal.in_step(at, Some(id))))?;
@@ -59,12 +59,12 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no step, or one by an identifier it no longer has,
+    /// When the `Location` names no step, or one by an identifier it no longer has,
     /// `entry` is not in the catalogue or cannot be added as a step, or the model
     /// refuses the new step.
     pub fn swap_step(
         &self,
-        step: &Place,
+        step: &Location,
         entry: &str,
         frame: &StepFrame<'_>,
     ) -> Result<Self, EditError> {
@@ -82,8 +82,8 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no step, or one by an identifier it no longer has.
-    pub fn remove_step(&self, step: &Place) -> Result<Self, EditError> {
+    /// When the `Location` names no step, or one by an identifier it no longer has.
+    pub fn remove_step(&self, step: &Location) -> Result<Self, EditError> {
         let (index, _) = self.step_named(step)?;
         let mut steps = self.steps().to_vec();
         steps.remove(index);
@@ -96,9 +96,9 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no step, or one by an identifier it no longer has,
+    /// When the `Location` names no step, or one by an identifier it no longer has,
     /// or `to` is not the position of a step.
-    pub fn move_step(&self, step: &Place, to: usize) -> Result<Self, EditError> {
+    pub fn move_step(&self, step: &Location, to: usize) -> Result<Self, EditError> {
         let (index, _) = self.step_named(step)?;
         let len = self.steps().len();
         if to >= len {
@@ -122,14 +122,18 @@ impl Document {
             .chain((2..).map(|number| format!("{stem}_{number}")))
             .find(|text| !taken(text))
             .unwrap_or_else(|| stem.to_owned());
-        StepId::new(text)
-            .map_err(|_| EditError::new(Place::default(), EditProblem::Refused(Cause::EmptyStepId)))
+        StepId::new(text).map_err(|_| {
+            EditError::new(
+                Location::default(),
+                EditProblem::Refused(Cause::EmptyStepId),
+            )
+        })
     }
 }
 
 /// The entry with the identifier `id`, which the error names `place` for when
 /// the catalogue has no such entry.
-pub(super) fn entry_named(id: &str, place: &Place) -> Result<&'static Entry, EditError> {
+pub(super) fn entry_named(id: &str, location: &Location) -> Result<&'static Entry, EditError> {
     dageist_catalog::entry(id)
-        .ok_or_else(|| EditError::new(place.clone(), EditProblem::UnknownEntry(id.to_owned())))
+        .ok_or_else(|| EditError::new(location.clone(), EditProblem::UnknownEntry(id.to_owned())))
 }

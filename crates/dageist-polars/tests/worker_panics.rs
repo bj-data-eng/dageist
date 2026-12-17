@@ -890,7 +890,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
     use serde_json::json;
 
     let running = Running::over(
-        "group-window-places",
+        "group-window-locations",
         df!("s" => ["a", "bb", "ccc"], "n" => [1_i64, 2, 3]).unwrap(),
     );
     let range = |end: i64| {
@@ -926,7 +926,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_where_the_window_
             panic!("{name}: refused by no rule: {refused:?}");
         };
         assert_eq!(rule.name(), "group-window-reads-the-table", "{name}");
-        refusal.place().path().to_vec()
+        refusal.location().path().to_vec()
     };
     let parameter = |name: &str| Segment::Parameter(name.to_owned());
 

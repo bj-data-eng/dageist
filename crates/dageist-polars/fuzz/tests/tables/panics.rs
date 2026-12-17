@@ -274,10 +274,10 @@ fn combinations() -> Vec<Combination> {
         panics: [panics; 3],
     };
     // A null Polars panics on in each engine, in a context or after a call that decides it.
-    let null_in = |name, place, panics| Combination {
+    let null_in = |name, context, panics| Combination {
         name,
         elements: None,
-        null_in: Some(place),
+        null_in: Some(context),
         panics: [panics; 3],
     };
     let reordered = Dtype::Struct(vec![
@@ -619,7 +619,7 @@ fn probe_a_set_of_two_lists_that_polars_panics_on() {
                 .collect_with_engine(engine)
                 .map(|_| ());
         }
-        match combination.null_in.expect("a place") {
+        match combination.null_in.expect("a context") {
             "group" => lazy
                 .group_by([col("g")])
                 .agg([set(numbers(), null()).alias("out")])

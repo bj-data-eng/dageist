@@ -12,7 +12,7 @@ mod steps;
 mod values;
 
 use dageist_editor::document::{Document, EditError};
-use dageist_engine_contract::{Place, Segment, TimeZonePolicy};
+use dageist_engine_contract::{Location, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
 
 pub use crate::support::hole;
@@ -39,9 +39,9 @@ pub fn assert_steps(edited: &Document, steps: Vec<Value>) {
     );
 }
 
-/// The `Place` of the step `id`, which is the `index`th.
-pub fn step_at(index: usize, id: &str) -> Place {
-    Place::of_step(
+/// The `Location` of the step `id`, which is the `index`th.
+pub fn step_at(index: usize, id: &str) -> Location {
+    Location::of_step(
         index,
         Some(dageist_engine_contract::StepId::new(id).expect("an id")),
     )
@@ -51,10 +51,12 @@ pub fn parameter(name: &str) -> Segment {
     Segment::Parameter(name.to_owned())
 }
 
-/// The `Place` of a way inside the step `id`, which is the `index`th.
-pub fn inside(index: usize, id: &str, way: Vec<Segment>) -> Place {
+/// The `Location` of a way inside the step `id`, which is the `index`th.
+pub fn inside(index: usize, id: &str, way: Vec<Segment>) -> Location {
     way.into_iter()
-        .fold(step_at(index, id), |place, segment| place.then(segment))
+        .fold(step_at(index, id), |location, segment| {
+            location.then(segment)
+        })
 }
 
 /// A step that selects the fields `names`.

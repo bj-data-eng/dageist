@@ -57,7 +57,7 @@ fn refused_by_the_tables_as_polars_did<'a>(
         .find(|step| step.id().as_str() == id)
         .unwrap_or_else(|| panic!("no step {id}"));
     let walked = step.walk().refusal().expect("the walk refuses the step");
-    assert_eq!(refusal.place(), walked.place());
+    assert_eq!(refusal.location(), walked.location());
     assert!(
         matches!(walked.refusal().source(), RefusalSource::Polars(_)),
         "the tables record Polars refusing it: {:?}",
@@ -102,10 +102,13 @@ fn a_sum_of_strings_is_refused_at_its_method_with_polars_reason() {
         step("after", "LazyFrame.select", json!({})),
     ]);
     let refusal = refusal_of(&report, "bad");
-    assert_eq!(refusal.place().step_id().map(StepId::as_str), Some("bad"));
-    assert_eq!(refusal.place().step_index(), Some(0));
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().step_id().map(StepId::as_str),
+        Some("bad")
+    );
+    assert_eq!(refusal.location().step_index(), Some(0));
+    assert_eq!(
+        refusal.location().path(),
         [
             parameter("named_exprs"),
             Segment::Value(0),
@@ -135,7 +138,7 @@ fn taking_a_string_from_a_timestamp_is_refused_at_its_method_with_polars_reason(
     )]);
     let refusal = refusal_of(&report, "bad");
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [
             parameter("named_exprs"),
             Segment::Value(0),
@@ -169,7 +172,7 @@ fn a_step_the_walk_refuses_has_no_schema_so_it_reports_no_dtype_but_says_where_i
     assert!(report.steps()[0].schema().is_none());
     let refusal = refusal_of(&report, "bad");
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [
             parameter("named_exprs"),
             Segment::Value(0),
@@ -182,7 +185,7 @@ fn a_step_the_walk_refuses_has_no_schema_so_it_reports_no_dtype_but_says_where_i
         .expressions()
         .iter()
         .find(|expression| {
-            expression.place().path() == [parameter("named_exprs"), Segment::Value(0)]
+            expression.location().path() == [parameter("named_exprs"), Segment::Value(0)]
         })
         .expect("the expression");
     assert!(!walked.insertion_points().is_empty());
@@ -235,7 +238,7 @@ fn a_missing_column_is_refused_at_its_first_call_with_polars_reason() {
     )]);
     let refusal = refusal_of(&report, "bad");
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [parameter("by"), Segment::Item(1), Segment::Start]
     );
     let RunCause::Planning(reason) = refusal.cause() else {
@@ -285,7 +288,7 @@ fn a_missing_column_inside_a_nested_expression_is_found_through_its_methods() {
     )]);
     let refusal = refusal_of(&report, "bad");
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [
             parameter("named_exprs"),
             Segment::Value(0),
@@ -312,7 +315,7 @@ fn a_join_on_keys_of_different_dtypes_is_refused_at_the_step() {
         }),
     )]);
     let refusal = refusal_of(&report, "join");
-    assert!(refusal.place().path().is_empty(), "{refusal}");
+    assert!(refusal.location().path().is_empty(), "{refusal}");
     assert!(
         matches!(refusal.cause(), RunCause::Planning(_)),
         "{refusal}"
@@ -330,7 +333,7 @@ fn a_table_that_is_not_connected_is_refused_at_its_argument() {
         }),
     )]);
     let refusal = refusal_of(&report, "join");
-    assert_eq!(refusal.place().path(), [parameter("other")]);
+    assert_eq!(refusal.location().path(), [parameter("other")]);
     assert!(matches!(refusal.cause(), RunCause::UnknownTable(name) if name == "nowhere"));
 }
 
@@ -348,7 +351,7 @@ fn an_input_that_is_not_connected_is_refused_at_the_first_call_of_its_expression
         )]);
         let refusal = refusal_of(&report, "bad");
         assert_eq!(
-            refusal.place().path(),
+            refusal.location().path(),
             [parameter("named_exprs"), Segment::Value(0), Segment::Start],
             "{how}"
         );
@@ -363,7 +366,7 @@ fn a_missing_argument_is_refused_at_its_parameter() {
         step("after", "LazyFrame.select", json!({})),
     ]);
     let refusal = refusal_of(&report, "no_keys");
-    assert_eq!(refusal.place().path(), [parameter("by")]);
+    assert_eq!(refusal.location().path(), [parameter("by")]);
     assert!(matches!(
         refusal.cause(),
         RunCause::Build(BuildError::Missing { parameter }) if parameter.as_ref() == "by"
@@ -390,7 +393,7 @@ fn a_number_out_of_the_range_a_parameter_takes_is_refused_at_the_method_and_its_
         )]);
         let refusal = refusal_of(&report, "bad");
         assert_eq!(
-            refusal.place().path(),
+            refusal.location().path(),
             [
                 parameter("named_exprs"),
                 Segment::Value(0),
@@ -422,7 +425,7 @@ fn a_missing_argument_of_a_method_is_refused_at_the_method_and_its_parameter() {
     )]);
     let refusal = refusal_of(&report, "bad");
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [
             parameter("named_exprs"),
             Segment::Value(0),
@@ -487,7 +490,10 @@ fn rows_of_a_refused_step_or_an_unknown_step_are_errors() {
     let RowsError::Refused(refusal) = error else {
         panic!("not refused: {error:?}");
     };
-    assert_eq!(refusal.place().step_id().map(StepId::as_str), Some("bad"));
+    assert_eq!(
+        refusal.location().step_id().map(StepId::as_str),
+        Some("bad")
+    );
 
     let error = document
         .rows(
@@ -574,7 +580,7 @@ fn element_outside_a_pivots_aggregate_is_refused_at_its_first_call_by_the_rule()
     ]);
     let refusal = refusal_of(&report, "bad");
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [parameter("named_exprs"), Segment::Value(0), Segment::Start]
     );
     let RunCause::NotAllowed(not_allowed) = refusal.cause() else {
@@ -618,7 +624,7 @@ fn a_joins_right_keys_are_read_against_the_other_table_not_the_one_the_step_star
     let report = join("step_to", "step_to");
     let refusal = refusal_of(&report, "join");
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [parameter("right_on"), Segment::Item(0), Segment::Start]
     );
     assert!(
@@ -629,7 +635,7 @@ fn a_joins_right_keys_are_read_against_the_other_table_not_the_one_the_step_star
     // And `left_on` is read against the documents: the other table's column is not found there.
     let report = join("step", "step");
     assert_eq!(
-        refusal_of(&report, "join").place().path(),
+        refusal_of(&report, "join").location().path(),
         [parameter("left_on"), Segment::Item(0), Segment::Start]
     );
 }
@@ -794,14 +800,14 @@ fn a_column_in_a_pivot_aggregate_is_refused_with_polars_reason_for_the_step_as_t
         }),
     )]);
     let refusal = refusal_of(&report, "pivot");
-    assert_eq!(refusal.place().step_index(), Some(0));
+    assert_eq!(refusal.location().step_index(), Some(0));
     // The step is not built: it is refused where the walk found the refusal, in the words the
     // tables recorded of Polars.
     let walked = report.steps()[0]
         .walk()
         .refusal()
         .expect("the walk refuses it");
-    assert_eq!(refusal.place(), walked.place());
+    assert_eq!(refusal.location(), walked.location());
     assert!(
         matches!(refusal.cause(), RunCause::NotAllowed(said) if said == walked.refusal()),
         "{refusal}"

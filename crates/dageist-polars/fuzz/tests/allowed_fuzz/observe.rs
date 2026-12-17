@@ -10,7 +10,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{Document, Outcome, RowsError, RunError};
 use dageist_engine_contract::{Dtype, Schema as EditorSchema, TimeZonePolicy};
-use dageist_engine_contract::{Expression, Place, Resolution, RunCause, Segment, Start, Value};
+use dageist_engine_contract::{Expression, Location, Resolution, RunCause, Segment, Start, Value};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema, try_to_polars_dtype};
 use dageist_polars_fuzz::{fixture_engine, with_engine};
 use polars::prelude::{DataType, Engine, IntoLazy};
@@ -61,7 +61,7 @@ pub struct Refusal {
     pub stage: Stage,
     pub at: String,
     /// Where in the document, when Polars said.
-    pub place: Option<Place>,
+    pub location: Option<Location>,
     pub reason: String,
 }
 
@@ -149,7 +149,7 @@ impl Seen {
 
 #[derive(Debug, Clone)]
 pub struct SeenExpression {
-    pub place: Place,
+    pub location: Location,
     pub start: Seen,
     pub links: Vec<Seen>,
 }
@@ -158,7 +158,7 @@ impl SeenExpression {
     /// Whether the two stand in the same location and say the same of it, after its first call and
     /// after each method.
     fn agrees_with(&self, other: &Self) -> bool {
-        self.place == other.place
+        self.location == other.location
             && self.start.agrees_with(&other.start)
             && self.links.len() == other.links.len()
             && self
@@ -394,7 +394,7 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
             observed.refusal = Some(Refusal {
                 stage: Stage::Schema,
                 at: "the step".to_owned(),
-                place: None,
+                location: None,
                 reason: panic_text(payload.as_ref()),
             });
             return (observed, false);
@@ -404,7 +404,7 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
             observed.refusal = Some(Refusal {
                 stage: Stage::Schema,
                 at: "the table".to_owned(),
-                place: None,
+                location: None,
                 reason: format!("{NO_SCHEMA}: {error}"),
             });
             return (observed, false);
@@ -416,7 +416,7 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
         .expressions()
         .iter()
         .map(|expression| SeenExpression {
-            place: expression.place().clone(),
+            location: expression.location().clone(),
             start: seen(expression.start()),
             links: expression.links().iter().map(seen).collect(),
         })
@@ -424,8 +424,8 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
     if let Outcome::Refused(refusal) = step.outcome() {
         observed.refusal = Some(Refusal {
             stage: Stage::Schema,
-            at: refusal.place().to_string(),
-            place: Some(refusal.place().clone()),
+            at: refusal.location().to_string(),
+            location: Some(refusal.location().clone()),
             reason: first_line(&refusal.cause().to_string()),
         });
         return (observed, matches!(refusal.cause(), RunCause::NotAllowed(_)));
@@ -469,7 +469,7 @@ fn run_on_engine(document: &Document, frames: &Frames) -> (Observed, bool) {
         observed.refusal = Some(Refusal {
             stage,
             at: "the rows".to_owned(),
-            place: None,
+            location: None,
             reason,
         });
         return (observed, false);
@@ -619,7 +619,7 @@ fn key_dtypes(
             let dtype = first
                 .expressions
                 .iter()
-                .find(|expression| expression.place.path() == wanted)
+                .find(|expression| expression.location.path() == wanted)
                 .and_then(|expression| {
                     match expression.links.last().unwrap_or(&expression.start) {
                         Seen::Dtype(dtype, ..) => dtype.for_native_control(|| native_key(&wanted)),
@@ -813,7 +813,7 @@ fn observe_on(case: &Case, tables: Tables, check: bool) -> Observed {
             .as_ref()?
             .traces
             .iter()
-            .find(|trace| trace.place.path() == path)?;
+            .find(|trace| trace.location.path() == path)?;
         match trace.links.last().unwrap_or(&trace.start) {
             ask_polars::Said::Dtype(dtype, ..) => Some(dtype.clone()),
             _ => None,
@@ -895,7 +895,7 @@ mod tests {
         Some(Refusal {
             stage,
             at: "the rows".to_owned(),
-            place: None,
+            location: None,
             reason: reason.to_owned(),
         })
     }
@@ -974,7 +974,7 @@ mod tests {
         let said = Observed {
             refusal: refusal(Stage::Rows, "conversion of 1 failed"),
             expressions: vec![SeenExpression {
-                place: Place::of_step(0, None),
+                location: Location::of_step(0, None),
                 start: Seen::Unsaid,
                 links: vec![Seen::Dtype(
                     SeenDtype::of_native(DataType::Int64),
@@ -1028,7 +1028,7 @@ mod tests {
         assert!(drift_between(&said, &allowed).is_some());
         let other_dtype = Observed {
             expressions: vec![SeenExpression {
-                place: Place::of_step(0, None),
+                location: Location::of_step(0, None),
                 start: Seen::Unsaid,
                 links: vec![Seen::Dtype(
                     SeenDtype::of_native(DataType::Int32),
@@ -1144,7 +1144,7 @@ mod tests {
 
     /// What the tables refuse of the case by a rule, which names it, and the location at which the
     /// asker, which the target asks of Polars apart from the engine, refuses it.
-    fn refused_by(case: &Case) -> (&'static str, Option<Place>) {
+    fn refused_by(case: &Case) -> (&'static str, Option<Location>) {
         let Verdict::Refuses(refused) = predict(case).verdict else {
             panic!("the tables refuse the case");
         };
@@ -1154,13 +1154,13 @@ mod tests {
         let observed = observe(case);
         let asked = observed.refusal.expect("the asker refuses the case");
         assert_eq!(asked.stage, Stage::Schema, "{}", asked.reason);
-        (rule, asked.place)
+        (rule, asked.location)
     }
 
-    fn parameter(place: &Option<Place>, name: &str) -> bool {
-        place
+    fn parameter(location: &Option<Location>, name: &str) -> bool {
+        location
             .as_ref()
-            .and_then(|place| place.path().last())
+            .and_then(|location| location.path().last())
             .is_some_and(|last| *last == Segment::Parameter(name.to_owned()))
     }
 
@@ -1168,38 +1168,38 @@ mod tests {
     fn the_asker_refuses_a_pattern_a_duration_and_a_time_zone_that_are_none_at_their_parameter() {
         // Polars refuses a pattern only at execution, and panics on some durations, so the asker
         // asks them of Polars before it builds the step, as the engine does.
-        let (rule, place) = refused_by(&selecting(
+        let (rule, location) = refused_by(&selecting(
             "String",
             r#"{"entry":"Expr.str.contains","arguments":{"pattern":{"pattern":"(Comp"}}}"#,
         ));
         assert_eq!(rule, "pattern-is-valid");
-        assert!(parameter(&place, "pattern"), "{place:?}");
-        let (rule, place) = refused_by(&selecting(
+        assert!(parameter(&location, "pattern"), "{location:?}");
+        let (rule, location) = refused_by(&selecting(
             "String",
             r#"{"entry":"Expr.str.split","arguments":{"by":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"("}}},"then":[]}},"literal":{"boolean":false}}}"#,
         ));
         assert_eq!(rule, "pattern-is-valid");
-        assert!(parameter(&place, "by"), "{place:?}");
+        assert!(parameter(&location, "by"), "{location:?}");
         for (entry, name) in [
             ("Expr.dt.truncate", "every"),
             ("Expr.dt.round", "every"),
             ("Expr.dt.offset_by", "by"),
         ] {
-            let (rule, place) = refused_by(&selecting(
+            let (rule, location) = refused_by(&selecting(
                 "Datetime(us)",
                 &format!(
                     r#"{{"entry":"{entry}","arguments":{{"{name}":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"string":"1x"}}}}}},"then":[]}}}}}}}}"#
                 ),
             ));
             assert_eq!(rule, "duration-is-valid", "{entry}");
-            assert!(parameter(&place, name), "{entry}: {place:?}");
+            assert!(parameter(&location, name), "{entry}: {location:?}");
         }
-        let (rule, place) = refused_by(&selecting(
+        let (rule, location) = refused_by(&selecting(
             "Datetime(us)",
             r#"{"entry":"Expr.dt.replace_time_zone","arguments":{"time_zone":{"time_zone":"Not/AZone"}}}"#,
         ));
         assert_eq!(rule, "time-zone-is-valid");
-        assert!(parameter(&place, "time_zone"), "{place:?}");
+        assert!(parameter(&location, "time_zone"), "{location:?}");
     }
 
     fn kept(name: &str) -> Case {
@@ -1247,9 +1247,9 @@ mod tests {
         assert_eq!((&observed.refusal, &observed.drift), (&None, &None));
         // Where `literal` is false it is a pattern, which `(` is not, and both refuse it at `by`.
         let pattern = splitting_by_a_bracket(r#","literal":{"boolean":false}"#);
-        let (rule, place) = refused_by(&pattern);
+        let (rule, location) = refused_by(&pattern);
         assert_eq!(rule, "pattern-is-valid");
-        assert!(parameter(&place, "by"), "{place:?}");
+        assert!(parameter(&location, "by"), "{location:?}");
     }
 
     /// The case of `dt.truncate` by the string `every` of a column `a` of `receiver`.
@@ -1268,15 +1268,15 @@ mod tests {
         // duration of days and hours together, where a `Datetime` with no time zone takes both:
         // what the asker refuses of a duration depends on the dtype of the value before the call,
         // as the engine's does.
-        let (rule, place) = refused_by(&truncating("Date", "2d12h"));
+        let (rule, location) = refused_by(&truncating("Date", "2d12h"));
         assert_eq!(rule, "duration-is-valid");
-        assert!(parameter(&place, "every"), "{place:?}");
+        assert!(parameter(&location, "every"), "{location:?}");
         // A date in a time zone is a `Datetime` made of parts, as `polars.datetime` makes one.
-        let (rule, place) = refused_by(&kept(
+        let (rule, location) = refused_by(&kept(
             "fixed-a-length-of-days-and-hours-for-a-moment-in-a-zone.case",
         ));
         assert_eq!(rule, "duration-is-valid");
-        assert!(parameter(&place, "every"), "{place:?}");
+        assert!(parameter(&location, "every"), "{location:?}");
         // A `Datetime` with no time zone takes it, so the step is one the walk allows, and the
         // engine and the asker agree. A `Datetime` chosen for the asker by the dtype where the
         // duration is parsed could not be told from the engine's by a step the walk allows, but by

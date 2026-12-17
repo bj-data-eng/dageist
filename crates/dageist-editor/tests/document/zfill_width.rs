@@ -117,8 +117,8 @@ fn a_width_past_what_polars_writes_is_refused_wherever_the_call_stands() {
             json!({ "by": { "many": [padded.clone()] } }),
         ),
     ];
-    for (place, entry, arguments) in expressions {
+    for (context, entry, arguments) in expressions {
         let walk = walked_document(&document(vec![step("s", entry, arguments)]));
-        assert_eq!(the_rule_of(&walk), RULE, "{place}");
+        assert_eq!(the_rule_of(&walk), RULE, "{context}");
     }
 }

@@ -205,7 +205,7 @@ export function routeOf(entry: EntryView): Route {
 }
 
 /**
- * Returns whether a person can pick or make `entry` at `place`: a word stands there whose list
+ * Returns whether a person can pick or make `entry` at `insertionPoint`: a word stands there whose list
  * holds the group the entry is picked from, or, for a method made with a function, the function can
  * be picked where an expression begins in the same context and the position is inside a condition.
  */

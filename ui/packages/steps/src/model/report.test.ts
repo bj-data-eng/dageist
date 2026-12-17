@@ -424,7 +424,7 @@ describe('a step that is incomplete at a location that names no parameter', () =
       step.outcome.status === 'incomplete'
         ? {
             ...step,
-            outcome: { ...step.outcome, place: { ...step.outcome.place, path: [] } },
+            outcome: { ...step.outcome, location: { ...step.outcome.location, path: [] } },
           }
         : step,
     ),

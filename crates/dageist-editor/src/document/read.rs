@@ -4,7 +4,7 @@
 //! document does not define, a version other than [`VERSION`], an entry the
 //! catalogue lacks, a call standing where it cannot, arguments the catalogue
 //! refuses and a `pl.when` expression whose methods are out of order. Each
-//! refusal names its `Place` down to the method of an expression.
+//! refusal names its `Location` down to the method of an expression.
 
 use dageist_catalog::{KindName, entry};
 
@@ -34,7 +34,7 @@ impl Document {
     /// When the source text is not JSON by RFC 8259, repeats a field, nests arrays
     /// and objects deeper than [`MAX_NESTING`](super::MAX_NESTING), or is not
     /// a document in every respect above. A syntax error names its line and
-    /// column; a refusal names its `Place`.
+    /// column; a refusal names its `Location`.
     pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Self, ReadError> {
         let json = Json::parse(text).map_err(ReadError::Syntax)?;
         read_document(&json, policy).map_err(ReadError::Refused)

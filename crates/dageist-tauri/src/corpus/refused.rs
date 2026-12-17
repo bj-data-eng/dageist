@@ -7,7 +7,8 @@ use dageist_editor::allowed::{After, InsertionPoint, Literal};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_expression, field_start, literal_expression};
 use dageist_engine_contract::{
-    Call, DocumentDtype, Given, Place, RefusalSource, Segment, Start, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Given, Location, RefusalSource, Segment, Start, StepId, TimeZonePolicy,
+    Value,
 };
 
 use super::Case;
@@ -610,7 +611,7 @@ fn method_chain(
     shape: Shape,
     id: &str,
     arguments: Vec<(&str, Value)>,
-) -> (Document, Place, usize) {
+) -> (Document, Location, usize) {
     let grid = planner.grid;
     let context = grid.context_at(Context::step(Outer::Select));
     let plan = planner.reach(context)[&(class, shape)].clone();

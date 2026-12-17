@@ -69,7 +69,7 @@ fn an_expression_of_str_methods_runs_and_previews_what_is_left_of_each_owner() {
         .expressions()
         .iter()
         .find(|expression| {
-            expression.place().path()
+            expression.location().path()
                 == [
                     Segment::Parameter("named_exprs".to_owned()),
                     Segment::Value(0),
@@ -79,7 +79,7 @@ fn an_expression_of_str_methods_runs_and_previews_what_is_left_of_each_owner() {
     let after: Vec<Option<Representative>> = expression
         .insertion_points()
         .iter()
-        .map(|place| match place.as_ref()?.after() {
+        .map(|location| match location.as_ref()?.after() {
             After::Value { dtype, .. } => Some(dtype),
             _ => None,
         })
@@ -306,7 +306,7 @@ fn a_negative_length_given_as_an_integer_is_refused_by_polars_and_gives_the_walk
         .expressions()
         .iter()
         .find(|expression| {
-            expression.place().path()
+            expression.location().path()
                 == [
                     Segment::Parameter("named_exprs".to_owned()),
                     Segment::Value(0),

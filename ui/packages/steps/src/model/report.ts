@@ -16,7 +16,7 @@ import type {
   DocumentStepView,
   ErrorKind,
   InsertionPointView,
-  PlaceView,
+  LocationView,
   ResolutionView,
   RowsView,
   RunView,
@@ -127,8 +127,8 @@ function dtypeOf(resolution: ResolutionView | undefined): string | null {
 }
 
 /** Returns the way a location names, from its step. */
-function wayOf(place: PlaceView): Path {
-  return place.path;
+function pathOf(location: LocationView): Path {
+  return location.path;
 }
 
 /**
@@ -139,7 +139,7 @@ function wayOf(place: PlaceView): Path {
 function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
   const found = new Map<string, ChainDtypes>();
   for (const expression of report.expressions) {
-    found.set(pathKey(wayOf(expression.place)), {
+    found.set(pathKey(pathOf(expression.location)), {
       source: dtypeOf(expression.start),
       links: expression.links.map(dtypeOf),
       insertionPoints: [],
@@ -150,7 +150,7 @@ function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
   // expressions at its location, the left then the right; the first is read.
   const walked = new Set<string>();
   for (const expression of report.walk.expressions) {
-    const key = pathKey(wayOf(expression.place));
+    const key = pathKey(pathOf(expression.location));
     if (walked.has(key)) continue;
     walked.add(key);
     const held = found.get(key);
@@ -326,7 +326,7 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
       summary: report.summary,
       lazy: report.lazy,
       chains: chainsOf(report),
-      atDefault: new Set(report.atDefault.map((place) => pathKey(wayOf(place)))),
+      atDefault: new Set(report.atDefault.map((location) => pathKey(pathOf(location)))),
       ...countOf(report.count, steps.slice(0, index)),
     };
     const { outcome } = report;
@@ -351,11 +351,11 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
           changes: [],
           problem: causeWords(outcome.cause),
           problemParts: partsOf(outcome.cause, outcome.case),
-          problemAt: wayOf(outcome.place),
+          problemAt: pathOf(outcome.location),
         };
         break;
       case 'incomplete': {
-        const unset = parameterAt(wayOf(outcome.place));
+        const unset = parameterAt(pathOf(outcome.location));
         incomplete.set(report.id, unset);
         result = {
           ...base,
@@ -364,7 +364,7 @@ export function prepareRun(steps: readonly DocumentStepView[], run: RunView): Pr
           changes: [],
           problem: notSetWords(unset),
           problemParts: [],
-          problemAt: wayOf(outcome.place),
+          problemAt: pathOf(outcome.location),
         };
         break;
       }

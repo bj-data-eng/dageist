@@ -234,10 +234,10 @@ describe('the grid, run through the functions the components call', () => {
     );
     // The keys, the aggregates and the having of a step that groups are drawn, so no position is
     // left.
-    const places = [...found.gaps.values()].flatMap((gap) =>
-      gap.cover.kind === 'place' ? [gap.cover.outer] : [],
+    const outers = [...found.gaps.values()].flatMap((gap) =>
+      gap.cover.kind === 'context' ? [gap.cover.outer] : [],
     );
-    expect(sorted(places)).toEqual([]);
+    expect(sorted(outers)).toEqual([]);
   });
 });
 
@@ -317,9 +317,9 @@ describe('a gap that is found and not declared, or declared and not found', () =
     const run = findGaps(grid, sparse, STARTS, grid.contexts);
 
     // The five of the filter position, which are not drawn.
-    expect([...run.gaps.values()].filter((gap) => gap.cover.kind === 'place')).toHaveLength(5);
-    expect(run.gaps.has('place filter alone')).toBe(true);
-    expect(run.gaps.has('place filter over.order_by')).toBe(true);
+    expect([...run.gaps.values()].filter((gap) => gap.cover.kind === 'context')).toHaveLength(5);
+    expect(run.gaps.has('context filter alone')).toBe(true);
+    expect(run.gaps.has('context filter over.order_by')).toBe(true);
   });
 
   it('is found at an entry that no word lists, such as a method the catalogue gives no family', () => {
@@ -332,7 +332,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
     const run = findGaps(grid, orphaned, STARTS, grid.contexts);
 
     expect(run.gaps.has('entry Expr.abs')).toBe(true);
-    expect(run.gaps.get('entry Expr.abs')?.places).toBeGreaterThan(100);
+    expect(run.gaps.get('entry Expr.abs')?.cells).toBeGreaterThan(100);
   });
 
   it('is found at a parameter of a kind with no drawing, such as pairs inside pairs', () => {

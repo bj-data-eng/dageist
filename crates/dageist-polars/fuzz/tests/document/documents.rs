@@ -162,7 +162,7 @@ fn expression_at<'a>(report: &'a Report, id: &str, path: &[Segment]) -> &'a Expr
     report_of(report, id)
         .expressions()
         .iter()
-        .find(|trace| trace.place().path() == path)
+        .find(|trace| trace.location().path() == path)
         .unwrap_or_else(|| panic!("no expression of {id} at {path:?}"))
 }
 

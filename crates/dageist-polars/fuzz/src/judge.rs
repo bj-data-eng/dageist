@@ -896,7 +896,7 @@ pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
     let expression = walk
         .expressions()
         .iter()
-        .min_by_key(|expression| expression.place().path().len())?;
+        .min_by_key(|expression| expression.location().path().len())?;
     let claimed = expression
         .calls()
         .first()?
@@ -916,7 +916,7 @@ pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
     let trace = planned
         .traces
         .iter()
-        .find(|trace| trace.place == *expression.place())?;
+        .find(|trace| trace.location == *expression.location())?;
     match &trace.start {
         ask::Said::Dtype(_, said, _) if *said != claimed => {
             Some(format!("the walk gives {claimed}, Polars plans {said}"))
@@ -951,7 +951,7 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
     let expression = walk
         .expressions()
         .iter()
-        .min_by_key(|expression| expression.place().path().len())?;
+        .min_by_key(|expression| expression.location().path().len())?;
     let claimed = expression
         .calls()
         .last()?
@@ -967,7 +967,7 @@ pub fn exact_end_dtype_difference(case: &Case) -> Option<String> {
     let trace = planned
         .traces
         .iter()
-        .find(|trace| trace.place == *expression.place())?;
+        .find(|trace| trace.location == *expression.location())?;
     end_dtype_difference(&claimed, trace)
 }
 
@@ -1012,7 +1012,7 @@ pub fn exact_link_dtype_difference(case: &Case, link: usize) -> Option<String> {
     let expression = walk
         .expressions()
         .iter()
-        .min_by_key(|expression| expression.place().path().len())?;
+        .min_by_key(|expression| expression.location().path().len())?;
     // The first of the calls begins the expression, and its methods follow it.
     let claimed = expression
         .calls()
@@ -1029,7 +1029,7 @@ pub fn exact_link_dtype_difference(case: &Case, link: usize) -> Option<String> {
     let trace = planned
         .traces
         .iter()
-        .find(|trace| trace.place == *expression.place())?;
+        .find(|trace| trace.location == *expression.location())?;
     match trace.links.get(link)? {
         ask::Said::Dtype(_, said, _) => exact_dtype_difference(&claimed, said),
         _ => None,
@@ -1082,7 +1082,7 @@ pub fn plans_no_column(walk: &dageist_editor::document::Walk, planned: &ask::Pla
         .expressions()
         .iter()
         .filter(|expression| expression.gives_no_expression())
-        .min_by_key(|expression| expression.place().path().len())
+        .min_by_key(|expression| expression.location().path().len())
     else {
         return false;
     };
@@ -1097,7 +1097,7 @@ fn item_plans_no_column(
     planned
         .traces
         .iter()
-        .find(|trace| trace.place == *item.place())
+        .find(|trace| trace.location == *item.location())
         .is_some_and(|trace| {
             trace
                 .link_names
@@ -1134,7 +1134,7 @@ fn names_difference(
         let Some(trace) = planned
             .traces
             .iter()
-            .find(|trace| trace.place == *expression.place())
+            .find(|trace| trace.location == *expression.location())
         else {
             continue;
         };
@@ -1144,13 +1144,13 @@ fn names_difference(
                 continue;
             };
             if walked != said && difference.is_none() {
-                let place = if at == 0 {
-                    format!("{} at the start", expression.place())
+                let location = if at == 0 {
+                    format!("{} at the start", expression.location())
                 } else {
-                    format!("{} after link {at}", expression.place())
+                    format!("{} after link {at}", expression.location())
                 };
                 difference = Some(format!(
-                    "{place}: the walk names {walked:?}, Polars names {said:?}"
+                    "{location}: the walk names {walked:?}, Polars names {said:?}"
                 ));
             }
         }
@@ -1161,7 +1161,7 @@ fn names_difference(
     let item = walk
         .expressions()
         .iter()
-        .min_by_key(|expression| expression.place().path().len());
+        .min_by_key(|expression| expression.location().path().len());
     match item {
         Some(expression)
             if none_held
@@ -1175,7 +1175,7 @@ fn names_difference(
                 && planned
                     .traces
                     .iter()
-                    .find(|trace| trace.place == *expression.place())
+                    .find(|trace| trace.location == *expression.location())
                     .is_some_and(|trace| {
                         trace
                             .link_names
@@ -1186,7 +1186,7 @@ fn names_difference(
         {
             Names::NotKnown(format!(
                 "{}: the names the expression gives are not known",
-                expression.place()
+                expression.location()
             ))
         }
         _ => Names::Agree,
@@ -1206,7 +1206,7 @@ fn dtype_difference(
         let Some(trace) = planned
             .traces
             .iter()
-            .find(|trace| trace.place == *expression.place())
+            .find(|trace| trace.location == *expression.location())
         else {
             continue;
         };
@@ -1217,7 +1217,7 @@ fn dtype_difference(
                 (Some(claimed), ask::Said::Dtype(_, name, Some(class))) if claimed != *class => {
                     Some(format!(
                         "{} {what}: the walk gives {}, Polars gives {name}",
-                        expression.place(),
+                        expression.location(),
                         claimed.name()
                     ))
                 }

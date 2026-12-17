@@ -103,7 +103,7 @@ fn item(walk: &Walk, at: usize) -> &WalkedExpression {
     let path = [Segment::Parameter("exprs".to_owned()), Segment::Item(at)];
     walk.expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .unwrap_or_else(|| panic!("no item {at}"))
 }
 
@@ -114,7 +114,7 @@ fn last_after(expression: &WalkedExpression) -> After {
         .last()
         .copied()
         .flatten()
-        .expect("a place after the last call")
+        .expect("an insertion point after the last call")
         .after()
 }
 
@@ -650,7 +650,12 @@ fn a_select_is_refused_items_that_are_not_as_many_as_one_another() {
         RefusalSource::Rule(Rule::ValuesMeetInCount)
     );
     assert!(refusal.at_end());
-    assert_eq!(refusal.place().path().len(), 2, "{:?}", refusal.place());
+    assert_eq!(
+        refusal.location().path().len(),
+        2,
+        "{:?}",
+        refusal.location()
+    );
 }
 
 #[test]
@@ -689,21 +694,21 @@ fn a_count_may_not_end_where_polars_takes_one_value_or_the_rows() {
             ),
         ),
     ];
-    for (place, walk) in cases {
+    for (context, walk) in cases {
         let refusal = walk
             .refusal()
-            .unwrap_or_else(|| panic!("{place} takes a count"));
+            .unwrap_or_else(|| panic!("{context} takes a count"));
         assert_eq!(
             refusal.refusal().source(),
             RefusalSource::Polars(Stage::Rows),
-            "{place}"
+            "{context}"
         );
-        assert!(refusal.at_end(), "{place}");
+        assert!(refusal.at_end(), "{context}");
         let said = refusal.refusal().reason();
         assert!(
             said.contains("An expression whose length the data or the arguments decide")
                 && said.contains("zip node received non-equal length inputs"),
-            "{place}: {said}"
+            "{context}: {said}"
         );
     }
 }

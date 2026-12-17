@@ -1,8 +1,8 @@
 //! Exact raw call data, flat node grammar, and document location round trips.
 
-use dageist_engine_contract::wire::{ModelError, WireCall, WirePlace, WireStepId};
+use dageist_engine_contract::wire::{ModelError, WireCall, WireLocation, WireStepId};
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, Given, Place, Segment, Start, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Expression, Given, Location, Segment, Start, StepId, TimeZonePolicy, Value,
 };
 use serde_json::{Value as Json, json};
 
@@ -230,7 +230,7 @@ fn call_model_depth_is_128_and_does_not_depend_on_json_nesting() {
 #[test]
 fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
     let id = StepId::new(" x😀 ").expect("nonempty id");
-    let relative = Place::default()
+    let relative = Location::default()
         .then(Segment::Parameter("named_exprs".into()))
         .then(Segment::Item(3))
         .then(Segment::Key(1))
@@ -247,7 +247,7 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
         id,
     );
     assert_eq!(
-        serde_json::to_value(WirePlace::from_model(&relative).expect("a relative place"))
+        serde_json::to_value(WireLocation::from_model(&relative).expect("a relative place"))
             .expect("place JSON"),
         json!({"step_index":null,"step_id":null,"path":[
             {"parameter":{"name":"named_exprs"}},
@@ -258,20 +258,20 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
             {"link":{"index":4}}
         ]})
     );
-    for place in [
-        Place::default(),
+    for location in [
+        Location::default(),
         relative.clone(),
         relative.clone().in_step(0, None),
         relative.in_step(usize::MAX, Some(id)),
     ] {
-        let wire = WirePlace::from_model(&place).expect("a valid place");
+        let wire = WireLocation::from_model(&location).expect("a valid place");
         let json = serde_json::to_value(wire).expect("place JSON");
-        let found = serde_json::from_value::<WirePlace>(json)
+        let found = serde_json::from_value::<WireLocation>(json)
             .expect("place shape")
             .into_model()
             .expect("place model");
-        assert_eq!(found, place);
-        assert_eq!(found.to_string(), place.to_string());
+        assert_eq!(found, location);
+        assert_eq!(found.to_string(), location.to_string());
     }
 }
 
@@ -291,7 +291,7 @@ fn locations_reject_missing_fields_empty_ids_and_ids_without_indexes() {
         r#"{"step_index":0,"step_id":null,"path":[{"link":{"index":0,"index":1}}]}"#,
     ] {
         assert!(
-            serde_json::from_str::<WirePlace>(source).is_err(),
+            serde_json::from_str::<WireLocation>(source).is_err(),
             "{source}"
         );
     }
@@ -299,7 +299,7 @@ fn locations_reject_missing_fields_empty_ids_and_ids_without_indexes() {
         json!({"step_index":null,"step_id":"id","path":[]}),
         json!({"step_index":0,"step_id":"","path":[]}),
     ] {
-        let wire = serde_json::from_value::<WirePlace>(json).expect("the wire shape is allowed");
+        let wire = serde_json::from_value::<WireLocation>(json).expect("the wire shape is allowed");
         assert!(matches!(wire.into_model(), Err(ModelError::Invalid { .. })));
     }
 }

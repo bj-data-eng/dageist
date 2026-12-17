@@ -189,7 +189,7 @@ fn claimed_after(walk: &Walk, before: usize) -> (Option<Dtype>, Option<Represent
     let expression = walk
         .expressions()
         .iter()
-        .min_by_key(|expression| expression.place().path().len())
+        .min_by_key(|expression| expression.location().path().len())
         .expect("an expression");
     let result = expression
         .calls()

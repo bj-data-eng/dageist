@@ -2780,7 +2780,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
             .expressions
             .iter()
             .find(|expression| {
-                expression.place().path()
+                expression.location().path()
                     == [
                         Segment::Parameter("named_exprs".to_owned()),
                         Segment::Value(0),

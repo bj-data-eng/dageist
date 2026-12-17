@@ -10,7 +10,7 @@
 //! most one `having`, then exactly one call that finishes the grouping, which
 //! [`Step::chain`] checks and refuses with the reason where it is not so.
 //!
-//! [`Document::read`] is strict and names the `Place` of every refusal, down
+//! [`Document::read`] is strict and names the `Location` of every refusal, down
 //! to the method of an expression; [`Document::write`] gives JSON that reads
 //! back as the same document. [`Document::run_frame`] asks the engine for the
 //! schema resolution of the steps, without execution. It reports the schema of
@@ -41,7 +41,7 @@
 //! refused, with an argument left out that Polars needs; the report of the
 //! document says so.
 //!
-//! An edit names where it is made by a [`Place`](dageist_engine_contract::Place), as reports and offers name
+//! An edit names where it is made by a [`Location`](dageist_engine_contract::Location), as reports and offers name
 //! them: a step by its number and, if it has one, its identifier; then the
 //! way down through the step's arguments. The segments mean:
 //!
@@ -55,18 +55,18 @@
 //!   groups, [`Segment::Link`](dageist_engine_contract::Segment::Link) is one of the calls after `group_by`, counted from
 //!   the first, and the way after it goes into that call's arguments.
 //!
-//! ## What a `Place` does not guard against
+//! ## What a `Location` does not guard against
 //!
-//! An edit checks the identifier a `Place` carries against the step at the
-//! `Place`'s number, and refuses a `Place` made for another document with
+//! An edit checks the identifier a `Location` carries against the step at the
+//! `Location`'s number, and refuses a `Location` made for another document with
 //! [`EditProblem::StepChanged`] when they differ. That catches a step that was
 //! moved, or taken away so that another took its number. It does not catch:
 //!
 //! - **A reused identifier.** An identifier is made from the entry's name, and
 //!   a name is free again once a step is taken away: a document where a `sort`
 //!   was removed and another added gives the new step the identifier `sort`. A
-//!   `Place` made for the old step then names the new one, and the check passes.
-//! - **A `Place` with no identifier.** [`Place::of_step`](dageist_engine_contract::Place::of_step) given `None` is checked
+//!   `Location` made for the old step then names the new one, and the check passes.
+//! - **A `Location` with no identifier.** [`Location::of_step`](dageist_engine_contract::Location::of_step) given `None` is checked
 //!   against the step's number alone.
 //! - **A way that leads somewhere else.** The way down through the arguments is
 //!   followed as it stands. It is refused where it leads nowhere
@@ -74,7 +74,7 @@
 //!   what it leads to is another item, argument or method than the one it was
 //!   made for.
 //!
-//! A host guards against a stale `Place` by keeping a revision of the document
+//! A host guards against a stale `Location` by keeping a revision of the document
 //! with each edit it makes, and refusing an edit that was made against an older
 //! revision, before it asks the engine for the edit. The identifier check is a
 //! second guard, not a replacement for it.

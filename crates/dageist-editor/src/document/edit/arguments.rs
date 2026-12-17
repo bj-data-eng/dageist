@@ -1,7 +1,7 @@
 //! Edits of the arguments of a call: setting one, taking one away, adding an
 //! option, and the items, entries and tests of the lists and pairs they hold.
 //!
-//! The `Place` of an argument is the way from its step: the parameter, then an
+//! The `Location` of an argument is the way from its step: the parameter, then an
 //! item of a list, or the key or value of an entry of pairs, then the first
 //! call or a method of an expression, and the parameter of that call, as far as
 //! it goes.
@@ -10,7 +10,7 @@ use dageist_catalog::Shape;
 use dageist_engine_contract::BuildError;
 
 use super::super::defaults::{key_count, key_offset};
-use super::super::error::{Cause, Place, Segment};
+use super::super::error::{Cause, Location, Segment};
 use super::super::model::{Document, admitted_entry};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::path::{Fault, Leaf, with_given, with_given_alone};
@@ -28,7 +28,7 @@ impl Document {
     /// The document with the argument at `place` set to `value`, in place of
     /// what was there.
     ///
-    /// The `Place` ends at a parameter, which is given `value` if it was not
+    /// The `Location` ends at a parameter, which is given `value` if it was not
     /// given, or at an item of a list, or at the key or the value of an entry
     /// of pairs, which are replaced. Setting an option, a list of columns, a
     /// literal or a condition is setting the argument of its parameter, or of
@@ -45,20 +45,20 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no step or no part of it, or the model refuses the
+    /// When the `Location` names no step or no part of it, or the model refuses the
     /// call made with `value`: it has the wrong type for the parameter, the
     /// parameter is not one of the call's entry, a number is not finite.
-    pub fn set_argument(&self, place: &Place, value: Value) -> Result<Self, EditError> {
-        let (parent, last) = split(place)?;
+    pub fn set_argument(&self, location: &Location, value: Value) -> Result<Self, EditError> {
+        let (parent, last) = split(location)?;
         let walk = parent.path().len();
         match &last {
             Segment::Parameter(name) => self.edited_at(
-                place,
+                location,
                 walk,
                 &Leaf::Call(&|call| with_given(call, name, Some(value.clone()))),
             ),
             Segment::Item(at) => self.edited_at(
-                place,
+                location,
                 walk,
                 &Leaf::Value(&|list| match list {
                     Value::Many(items) => {
@@ -75,7 +75,7 @@ impl Document {
             Segment::Key(at) | Segment::Value(at) => {
                 let key = matches!(last, Segment::Key(_));
                 self.edited_at(
-                    place,
+                    location,
                     walk,
                     &Leaf::Value(&|pairs| match pairs {
                         Value::Pairs(entries) => {
@@ -90,8 +90,8 @@ impl Document {
                     }),
                 )
             }
-            Segment::Start | Segment::Link(_) => Err(wrong_place(
-                place,
+            Segment::Start | Segment::Link(_) => Err(wrong_location(
+                location,
                 Wanted::Argument,
                 Thing::of_segment(&last),
             )),
@@ -99,23 +99,23 @@ impl Document {
     }
 
     /// The document with the argument at `place` taken away, so that the
-    /// parameter holds its default again. The `Place` ends at the parameter.
+    /// parameter holds its default again. The `Location` ends at the parameter.
     ///
     /// # Errors
     ///
-    /// When the `Place` names no step, no part of it, or a parameter that is not
+    /// When the `Location` names no step, no part of it, or a parameter that is not
     /// given.
-    pub fn clear_argument(&self, place: &Place) -> Result<Self, EditError> {
-        let (parent, last) = split(place)?;
+    pub fn clear_argument(&self, location: &Location) -> Result<Self, EditError> {
+        let (parent, last) = split(location)?;
         let Segment::Parameter(name) = last else {
-            return Err(wrong_place(
-                place,
+            return Err(wrong_location(
+                location,
                 Wanted::Parameter,
                 Thing::of_segment(&last),
             ));
         };
         self.edited_at(
-            place,
+            location,
             parent.path().len(),
             &Leaf::Call(&|call| {
                 if call.argument(&name).is_none() {
@@ -136,12 +136,12 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no call, `parameter` is not one of its entry's,
+    /// When the `Location` names no call, `parameter` is not one of its entry's,
     /// Polars refuses every word the option could be set to, or its initial
     /// value is no value a document holds, as a string still to be entered is
     /// ([`EditProblem::NeedsValue`]): give such an option its value with
     /// [`set_argument`](Self::set_argument).
-    pub fn add_option(&self, call: &Place, parameter: &str) -> Result<Self, EditError> {
+    pub fn add_option(&self, call: &Location, parameter: &str) -> Result<Self, EditError> {
         self.edited_at(
             call,
             call.path().len(),
@@ -174,13 +174,13 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no call, `parameter` is not one of its entry's or
+    /// When the `Location` names no call, `parameter` is not one of its entry's or
     /// does not hold a value for each item, `item` is not one of the items,
     /// the parameter has no default to fill the others with, or the model
     /// refuses `value`.
     pub fn set_for_item(
         &self,
-        call: &Place,
+        call: &Location,
         parameter: &str,
         item: usize,
         value: Value,
@@ -202,24 +202,24 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no list, `at` is out of bounds, or the model
+    /// When the `Location` names no list, `at` is out of bounds, or the model
     /// refuses the item: it has the wrong type.
-    pub fn insert_item(&self, list: &Place, at: usize, item: Value) -> Result<Self, EditError> {
+    pub fn insert_item(&self, list: &Location, at: usize, item: Value) -> Result<Self, EditError> {
         self.change_list(list, list, &Change::Insert { at, item })
     }
 
-    /// The document without the item at `item`, whose `Place` ends at the item.
+    /// The document without the item at `item`, whose `Location` ends at the item.
     /// A parameter that holds one value for each item of the list, as a sort's
     /// `descending` does for each key, loses the value for it, where it holds a
     /// list.
     ///
     /// # Errors
     ///
-    /// When the `Place` names no item.
-    pub fn remove_item(&self, item: &Place) -> Result<Self, EditError> {
+    /// When the `Location` names no item.
+    pub fn remove_item(&self, item: &Location) -> Result<Self, EditError> {
         let (list, last) = split(item)?;
         let Segment::Item(at) = last else {
-            return Err(wrong_place(item, Wanted::Item, Thing::of_segment(&last)));
+            return Err(wrong_location(item, Wanted::Item, Thing::of_segment(&last)));
         };
         self.change_list(item, &list, &Change::Remove { at })
     }
@@ -232,11 +232,11 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no item, or `to` is not the position of an item.
-    pub fn move_item(&self, item: &Place, to: usize) -> Result<Self, EditError> {
+    /// When the `Location` names no item, or `to` is not the position of an item.
+    pub fn move_item(&self, item: &Location, to: usize) -> Result<Self, EditError> {
         let (list, last) = split(item)?;
         let Segment::Item(at) = last else {
-            return Err(wrong_place(item, Wanted::Item, Thing::of_segment(&last)));
+            return Err(wrong_location(item, Wanted::Item, Thing::of_segment(&last)));
         };
         self.change_list(item, &list, &Change::Move { at, to })
     }
@@ -249,7 +249,7 @@ impl Document {
     /// # Errors
     ///
     /// As [`insert_item`](Self::insert_item).
-    pub fn insert_test(&self, list: &Place, at: usize) -> Result<Self, EditError> {
+    pub fn insert_test(&self, list: &Location, at: usize) -> Result<Self, EditError> {
         let test = started_test().map_err(|fault| fault.at(list))?;
         self.insert_item(list, at, test)
     }
@@ -259,11 +259,11 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no pairs, `at` is out of bounds, or the model
+    /// When the `Location` names no pairs, `at` is out of bounds, or the model
     /// refuses the entry: a side has the wrong type.
     pub fn insert_entry(
         &self,
-        pairs: &Place,
+        pairs: &Location,
         at: usize,
         key: Value,
         value: Value,
@@ -289,15 +289,15 @@ impl Document {
     }
 
     /// The document without the entry of pairs whose key or value is at
-    /// `entry`: the `Place` ends at either.
+    /// `entry`: the `Location` ends at either.
     ///
     /// # Errors
     ///
-    /// When the `Place` names no entry.
-    pub fn remove_entry(&self, entry: &Place) -> Result<Self, EditError> {
+    /// When the `Location` names no entry.
+    pub fn remove_entry(&self, entry: &Location) -> Result<Self, EditError> {
         let (pairs, last) = split(entry)?;
         let (Segment::Key(at) | Segment::Value(at)) = last else {
-            return Err(wrong_place(
+            return Err(wrong_location(
                 entry,
                 Wanted::EntryPart,
                 Thing::of_segment(&last),
@@ -326,11 +326,11 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// When the `Place` names no entry, or `to` is not the position of an entry.
-    pub fn move_entry(&self, entry: &Place, to: usize) -> Result<Self, EditError> {
+    /// When the `Location` names no entry, or `to` is not the position of an entry.
+    pub fn move_entry(&self, entry: &Location, to: usize) -> Result<Self, EditError> {
         let (pairs, last) = split(entry)?;
         let (Segment::Key(at) | Segment::Value(at)) = last else {
-            return Err(wrong_place(
+            return Err(wrong_location(
                 entry,
                 Wanted::EntryPart,
                 Thing::of_segment(&last),
@@ -363,11 +363,16 @@ impl Document {
     /// Makes `change` to the list at `list`, as an edit at `place`. A list
     /// that is the argument of a parameter is changed with the call that holds
     /// it, so that what it keeps in step goes with it.
-    fn change_list(&self, place: &Place, list: &Place, change: &Change) -> Result<Self, EditError> {
+    fn change_list(
+        &self,
+        location: &Location,
+        list: &Location,
+        change: &Change,
+    ) -> Result<Self, EditError> {
         let (parent, last) = split(list)?;
         let Segment::Parameter(name) = last else {
             return self.edited_at(
-                place,
+                location,
                 list.path().len(),
                 &Leaf::Value(&|held| changed(held, change)),
             );
@@ -375,7 +380,7 @@ impl Document {
         // The way to the call that holds the parameter is one segment shorter than the list's,
         // so what goes wrong in the list is one segment further than the call.
         self.edited_at(
-            place,
+            location,
             parent.path().len(),
             &Leaf::Call(&|call| {
                 let held = call
@@ -506,14 +511,14 @@ fn set_for_item(call: &Call, parameter: &str, item: usize, value: &Value) -> Res
     with_given(call, parameter, Some(Value::Many(values)))
 }
 
-/// The `Place` without its last segment, and the last segment.
-pub(super) fn split(place: &Place) -> Result<(Place, Segment), EditError> {
-    let Some((last, before)) = place.path().split_last() else {
-        return Err(wrong_place(place, Wanted::PartOfStep, Thing::Step));
+/// The `Location` without its last segment, and the last segment.
+pub(super) fn split(location: &Location) -> Result<(Location, Segment), EditError> {
+    let Some((last, before)) = location.path().split_last() else {
+        return Err(wrong_location(location, Wanted::PartOfStep, Thing::Step));
     };
-    let mut parent = Place::of_step(
-        place.step_index().unwrap_or_default(),
-        place.step_id().cloned(),
+    let mut parent = Location::of_step(
+        location.step_index().unwrap_or_default(),
+        location.step_id().cloned(),
     );
     for segment in before {
         parent = parent.then(segment.clone());
@@ -521,12 +526,15 @@ pub(super) fn split(place: &Place) -> Result<(Place, Segment), EditError> {
     Ok((parent, last.clone()))
 }
 
-pub(super) fn wrong_place(place: &Place, needs: Wanted, found: Thing) -> EditError {
-    EditError::new(place.clone(), EditProblem::WrongPlace { needs, found })
+pub(super) fn wrong_location(location: &Location, needs: Wanted, found: Thing) -> EditError {
+    EditError::new(
+        location.clone(),
+        EditProblem::WrongLocation { needs, found },
+    )
 }
 
 fn wrong_found(needs: Wanted, found: &Value) -> Fault {
-    Fault::here(EditProblem::WrongPlace {
+    Fault::here(EditProblem::WrongLocation {
         needs,
         found: Thing::of_value(found),
     })

@@ -431,9 +431,9 @@ fn refusal_matches_step(
     index: usize,
 ) -> Result<bool, WorkerFailure> {
     let refusal = refusal.clone().into_model().map_err(WorkerFailure::Model)?;
-    let place = refusal.place();
-    Ok(place.step_index() == Some(index)
-        && place
+    let location = refusal.location();
+    Ok(location.step_index() == Some(index)
+        && location
             .step_id()
             .is_some_and(|id| planned.get(index) == Some(&WireStepId::from_model(id))))
 }

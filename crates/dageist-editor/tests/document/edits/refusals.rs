@@ -32,12 +32,12 @@ fn document() -> Document {
 /// Asserts that `result` is refused for `problem` at `place`.
 fn assert_refused(
     result: Result<Document, dageist_editor::document::EditError>,
-    place: &dageist_engine_contract::Place,
+    location: &dageist_engine_contract::Location,
     problem: impl Fn(&EditProblem) -> bool,
 ) {
     let error = refused(result);
     assert!(problem(error.problem()), "{error}: {:?}", error.problem());
-    assert_eq!(error.place(), place, "{error}");
+    assert_eq!(error.location(), location, "{error}");
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn a_step_that_the_document_does_not_have_is_refused() {
 #[test]
 fn a_place_made_for_another_document_is_refused_and_names_the_step_that_is_there() {
     let document = document();
-    // The step at that number is `second`, so the `Place` is out of date.
+    // The step at that number is `second`, so the `Location` is out of date.
     assert_refused(
         document.remove_step(&step_at(1, "first")),
         &step_at(1, "first"),
@@ -141,18 +141,18 @@ fn a_place_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
     assert_refused(
         document.set_argument(&start, Value::Integer(1)),
         &start,
-        |problem| matches!(problem, EditProblem::WrongPlace { .. }),
+        |problem| matches!(problem, EditProblem::WrongLocation { .. }),
     );
     // A step is no argument, and no method.
     assert_refused(
         document.clear_argument(&step_at(0, "first")),
         &step_at(0, "first"),
-        |problem| matches!(problem, EditProblem::WrongPlace { .. }),
+        |problem| matches!(problem, EditProblem::WrongLocation { .. }),
     );
     assert_refused(
         document.remove_link(&step_at(0, "first")),
         &step_at(0, "first"),
-        |problem| matches!(problem, EditProblem::WrongPlace { .. }),
+        |problem| matches!(problem, EditProblem::WrongLocation { .. }),
     );
     // A choice holds no expression to put a method in.
     let how = inside(2, "third", vec![parameter("how")]);
@@ -162,7 +162,7 @@ fn a_place_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
         |problem| {
             matches!(
                 problem,
-                EditProblem::WrongPlace {
+                EditProblem::WrongLocation {
                     found: Thing::Value(ValueKind::Choice),
                     ..
                 }
@@ -176,7 +176,7 @@ fn a_place_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
         |problem| {
             matches!(
                 problem,
-                EditProblem::WrongPlace {
+                EditProblem::WrongLocation {
                     needs: Wanted::List,
                     ..
                 }
@@ -213,7 +213,7 @@ fn a_position_out_of_bounds_is_refused_for_the_list_it_was_asked_in() {
     };
     assert_refused(
         document.add_step(4, "LazyFrame.head", &frame),
-        &dageist_engine_contract::Place::default(),
+        &dageist_engine_contract::Location::default(),
         |problem| matches!(problem, EditProblem::OutOfRange { index: 4, len: 3 }),
     );
 }
@@ -440,15 +440,15 @@ fn a_refusal_of_a_place_with_the_largest_index_can_be_shown() {
         ),
         (
             Segment::Link(usize::MAX),
-            EditProblem::WrongPlace {
+            EditProblem::WrongLocation {
                 needs: Wanted::Argument,
                 found: Thing::Link,
             },
         ),
     ];
     for (way, expected) in ways {
-        let place = inside(1, "second", vec![parameter("columns"), way]);
-        let error = refused(document.set_argument(&place, Value::Integer(1)));
+        let location = inside(1, "second", vec![parameter("columns"), way]);
+        let error = refused(document.set_argument(&location, Value::Integer(1)));
         assert_eq!(
             std::mem::discriminant(error.problem()),
             std::mem::discriminant(&expected),
@@ -465,18 +465,22 @@ fn a_refusal_of_a_place_with_the_largest_index_can_be_shown() {
     assert!(matches!(error.problem(), EditProblem::Nothing));
     assert!(error.to_string().contains("item"), "{error}");
     // A step number that no document has, with no identifier to show it by.
-    let error =
-        refused(document.remove_step(&dageist_engine_contract::Place::of_step(usize::MAX, None)));
+    let error = refused(
+        document.remove_step(&dageist_engine_contract::Location::of_step(
+            usize::MAX,
+            None,
+        )),
+    );
     assert!(matches!(error.problem(), EditProblem::NoStep { steps: 3 }));
     assert!(error.to_string().contains("step number"), "{error}");
 }
 
 #[test]
 fn a_place_with_no_identifier_is_checked_against_the_step_number_alone() {
-    // The documentation says so: such a `Place` names whichever step is at its number.
+    // The documentation says so: such a `Location` names whichever step is at its number.
     let document = document();
     let edited = document
-        .remove_step(&dageist_engine_contract::Place::of_step(1, None))
+        .remove_step(&dageist_engine_contract::Location::of_step(1, None))
         .expect("removed");
     let ids: Vec<&str> = edited
         .steps()
@@ -489,7 +493,7 @@ fn a_place_with_no_identifier_is_checked_against_the_step_number_alone() {
 #[test]
 fn a_place_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_identifier() {
     // The documentation says so: a name is free again once its step is gone, so the identifier
-    // check passes for a `Place` made for the step before, and a host keeps a revision of the
+    // check passes for a `Location` made for the step before, and a host keeps a revision of the
     // document to tell the two documents apart.
     let columns = vec!["a".to_owned()];
     let frame = StepFrame {
@@ -501,7 +505,7 @@ fn a_place_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_ide
         "LazyFrame.sort",
         json!({ "by": many(vec![crate::support::field("a")]), "descending": { "boolean": true } }),
     )]);
-    let old_place = inside(0, "sort", vec![parameter("descending")]);
+    let old_location = inside(0, "sort", vec![parameter("descending")]);
     let again = sorted
         .remove_step(&step_at(0, "sort"))
         .and_then(|empty| empty.add_step(0, "LazyFrame.sort", &frame))
@@ -509,13 +513,13 @@ fn a_place_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_ide
     // The new step has the identifier the old one had.
     assert_eq!(again.steps()[0].id().as_str(), "sort");
     assert_ne!(again.steps()[0], sorted.steps()[0]);
-    // The `Place` for the old step is not refused: it clears an argument the new step does not
+    // The `Location` for the old step is not refused: it clears an argument the new step does not
     // have.
-    let error = refused(again.clear_argument(&old_place));
+    let error = refused(again.clear_argument(&old_location));
     assert!(matches!(error.problem(), EditProblem::Nothing));
     // ... and it edits the new step where the way leads somewhere in it.
     let edited = again
-        .set_argument(&old_place, Value::Boolean(Some(false)))
+        .set_argument(&old_location, Value::Boolean(Some(false)))
         .expect("set");
     assert_eq!(edited.steps()[0].id().as_str(), "sort");
     assert_eq!(

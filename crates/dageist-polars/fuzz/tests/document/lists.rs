@@ -520,7 +520,7 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
         .walk()
         .expressions()
         .iter()
-        .find(|walked| walked.place().path() == path)
+        .find(|walked| walked.location().path() == path)
         .and_then(|walked| walked.insertion_points().last().copied().flatten())
         .and_then(|place| match place.after() {
             After::Value { dtype, .. } => Some(dtype),
@@ -529,7 +529,7 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
     let given = report.steps()[0]
         .expressions()
         .iter()
-        .find(|traced| traced.place().path() == path)
+        .find(|traced| traced.location().path() == path)
         .and_then(|traced| match traced.links().last()? {
             Resolution::Dtype(dtype) => Some(native_dtype(dtype)),
             _ => report.steps()[0].schema().and_then(|schema| {
@@ -1375,8 +1375,8 @@ fn a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_w
     };
     let mut at = path;
     at.push(Segment::Link(0));
-    assert_eq!(refusal.place().path(), at);
-    assert_eq!(walked.place().path(), at);
+    assert_eq!(refusal.location().path(), at);
+    assert_eq!(walked.location().path(), at);
     assert_eq!(said.reason(), walked.refusal().reason());
     assert!(
         said.reason().contains("expected List data type"),

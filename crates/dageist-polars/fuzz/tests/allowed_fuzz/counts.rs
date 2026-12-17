@@ -240,7 +240,7 @@ pub fn expressions_of(value: &Value) -> Vec<&Expression> {
 /// of its first call and its methods, counts, since what follows a count is made of it and the
 /// expression gives one count, and each expression a call of it is given, for that is a count of
 /// its own, meeting the expression's.
-fn counting_places_in(expression: &Expression) -> usize {
+fn count_locations_in(expression: &Expression) -> usize {
     let calls: Vec<&Call> = match expression.start() {
         Start::Call(start) => std::iter::once(start).chain(expression.links()).collect(),
         Start::Input(_) | Start::Hole => expression.links().iter().collect(),
@@ -250,18 +250,18 @@ fn counting_places_in(expression: &Expression) -> usize {
             .iter()
             .flat_map(|call| call.arguments())
             .flat_map(|given| expressions_of(given.value()))
-            .map(counting_places_in)
+            .map(count_locations_in)
             .sum::<usize>()
 }
 
 /// How many locations the step of the case holds a count in, in all the expressions it is given.
-fn counting_places(case: &Case) -> usize {
+fn count_locations(case: &Case) -> usize {
     case.document.steps()[0]
         .call()
         .arguments()
         .iter()
         .flat_map(|given| expressions_of(given.value()))
-        .map(counting_places_in)
+        .map(count_locations_in)
         .sum()
 }
 
@@ -271,7 +271,7 @@ fn counting_places(case: &Case) -> usize {
 pub fn only_the_item(case: &Case, refused: &Refused) -> Option<Case> {
     let step = &case.document.steps()[0];
     let call = step.call();
-    let [Segment::Parameter(name), Segment::Item(at), ..] = refused.place.path() else {
+    let [Segment::Parameter(name), Segment::Item(at), ..] = refused.location.path() else {
         return Some(case.clone());
     };
     let Some(Value::Many(items)) = call.argument(name) else {
@@ -305,7 +305,7 @@ pub fn only_the_item(case: &Case, refused: &Refused) -> Option<Case> {
 /// Whether the case holds a count in one location, Polars allows it on the sample's rows, and the
 /// tables refuse it for a count: the case a control may ask of the count that was refused.
 fn is_asked_of_one_count(case: &Case) -> bool {
-    counting_places(case) == 1
+    count_locations(case) == 1
         && observe(case).refusal.is_none()
         && matches!(&predict(case).verdict, Verdict::Refuses(refused) if is_a_count_refusal(refused))
 }
@@ -338,7 +338,7 @@ pub fn is_a_count_no_rows_change(
     // count another: Polars allowing the case with all of them changed shows that no count is the
     // rows by chance, whatever their number.
     let Some(item) = only_the_item(case, refused).filter(|item| {
-        counting_places(item) >= 1
+        count_locations(item) >= 1
             && observe(item).refusal.is_none()
             && matches!(&predict(item).verdict, Verdict::Refuses(refused) if is_a_count_refusal(refused))
     }) else {
@@ -384,7 +384,7 @@ pub fn settle(case: &Case, refused: &Refused) -> Option<Settled> {
         .or_else(|| {
             counts_alone(case, refused)
                 .iter()
-                .filter(|alone| counting_places(alone) == 1 && observe(alone).refusal.is_none())
+                .filter(|alone| count_locations(alone) == 1 && observe(alone).refusal.is_none())
                 .find_map(refused_for_lengths_once_the_count_is_another)
                 .map(|settled| Settled {
                     control: settled.control,
@@ -403,7 +403,7 @@ pub fn is_a_count_among_counts(case: &Case, refused: &Refused) -> bool {
         return false;
     }
     only_the_item(case, refused).is_some_and(|item| {
-        counting_places(&item) >= 2
+        count_locations(&item) >= 2
             && observe(&item).refusal.is_none()
             && matches!(&predict(&item).verdict, Verdict::Refuses(said) if is_a_count_refusal(said))
             && refused_for_lengths_once_the_count_is_another(&item).is_some()
@@ -412,7 +412,7 @@ pub fn is_a_count_among_counts(case: &Case, refused: &Refused) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use dageist_engine_contract::{Place, Segment, StepId};
+    use dageist_engine_contract::{Location, Segment, StepId};
 
     use super::super::predict::{Verdict, predict};
     use super::*;
@@ -673,7 +673,7 @@ mod tests {
             let refused = Refused {
                 source,
                 at: String::new(),
-                place: Place::of_step(0, StepId::new("s").ok())
+                location: Location::of_step(0, StepId::new("s").ok())
                     .then(Segment::Parameter("exprs".to_owned()))
                     .then(Segment::Item(0)),
                 stage: None,

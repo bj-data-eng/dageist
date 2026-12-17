@@ -158,7 +158,7 @@ describe('what the host answers for a list of edits the engine refused at one of
       status: 'refused',
       revision: 1,
       index: 1,
-      place: { stepIndex: 7, stepId: 'nowhere', path: [] },
+      location: { stepIndex: 7, stepId: 'nowhere', path: [] },
       problem: { kind: 'noStep', steps: 3 },
       message: 'step "nowhere": no step at the index given: the step document has 3 steps',
     });
@@ -167,13 +167,13 @@ describe('what the host answers for a list of edits the engine refused at one of
   it('reads a reason that names what was there as a kind of thing', () => {
     const answer = decodeEditAnswer(
       replaced(refused, ['problem'], {
-        kind: 'wrongPlace',
+        kind: 'wrongLocation',
         needs: 'list',
         found: { kind: 'value', of: 'boolean' },
       }),
     );
     expect(answer).toMatchObject({
-      problem: { kind: 'wrongPlace', needs: 'list', found: { kind: 'value', of: 'boolean' } },
+      problem: { kind: 'wrongLocation', needs: 'list', found: { kind: 'value', of: 'boolean' } },
     });
   });
 });
@@ -250,7 +250,7 @@ describe('a document or an answer that is not what the host sends', () => {
     expect(bad({ kind: 'doesNotFit', found: { kind: 'value', of: 'bread' } }).path).toBe(
       '$.problem.found.of',
     );
-    expect(bad({ kind: 'wrongPlace', needs: 'bread', found: { kind: 'step' } }).path).toBe(
+    expect(bad({ kind: 'wrongLocation', needs: 'bread', found: { kind: 'step' } }).path).toBe(
       '$.problem.needs',
     );
     expect(bad({ kind: 'noStep' }).message).toBe('$.problem: is missing the key "steps"');

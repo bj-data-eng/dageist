@@ -50,7 +50,7 @@ pub use inputs::{
     DuplicateInput, InputBinding, InputDescription, InputError, InputFacts, InputKind,
     InputLiteral, Inputs, ListOrigin, Origin, PARAMETER_DTYPES,
 };
-pub use location::{EmptyStepId, Place, Segment, StepId};
+pub use location::{EmptyStepId, Location, Segment, StepId};
 pub use memory::{Bytes, EngineMemory};
 pub use number::format_float;
 pub use observations::{

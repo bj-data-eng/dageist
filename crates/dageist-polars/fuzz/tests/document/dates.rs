@@ -124,7 +124,7 @@ fn a_duration_literal_that_is_no_duration_is_refused_at_its_method_with_polars_w
         // The step is not built: it is refused where the walk found the refusal, at the method of
         // the duration, which is the step's expression and its method, with the walk's words.
         assert_eq!(
-            refusal.place().path(),
+            refusal.location().path(),
             [
                 Segment::Parameter("named_exprs".to_owned()),
                 Segment::Value(0),
@@ -133,7 +133,7 @@ fn a_duration_literal_that_is_no_duration_is_refused_at_its_method_with_polars_w
             "{id}"
         );
         let walked = step.walk().refusal().expect("the walk refuses it");
-        assert_eq!(refusal.place(), walked.place(), "{id}");
+        assert_eq!(refusal.location(), walked.location(), "{id}");
         assert!(
             matches!(refusal.cause(), RunCause::NotAllowed(said) if said == walked.refusal()),
             "{refusal}"
@@ -335,9 +335,9 @@ fn an_unknown_time_zone_is_refused_at_its_method_with_polars_words() {
         };
         // The step is not built: it is refused where the walk found the refusal, at the method.
         let walked = step.walk().refusal().expect("the walk refuses it");
-        assert_eq!(refusal.place(), walked.place(), "{id}");
+        assert_eq!(refusal.location(), walked.location(), "{id}");
         assert_eq!(
-            refusal.place().path().last(),
+            refusal.location().path().last(),
             Some(&Segment::Link(0)),
             "{id}"
         );

@@ -95,7 +95,7 @@ impl Walker<'_> {
         );
         let mut met = (Shape::One, Count::NotKnown);
         for at in 0..self.selected.len() {
-            let (place, shape, count) = self.selected[at].clone();
+            let (location, shape, count) = self.selected[at].clone();
             if shape == Shape::One {
                 continue;
             }
@@ -119,7 +119,7 @@ impl Walker<'_> {
                         refusal
                     };
                     self.refusal.get_or_insert(WalkRefusal {
-                        place,
+                        location,
                         refusal,
                         at_end: true,
                         argument_unknown: false,

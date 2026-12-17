@@ -48,7 +48,7 @@ use dageist_engine_contract::Refusal;
 
 use super::model::Step;
 use dageist_engine_contract::{Call, Value};
-use dageist_engine_contract::{InputFacts, Place, Segment};
+use dageist_engine_contract::{InputFacts, Location, Segment};
 use dageist_engine_contract::{Schema, TimeUnit};
 
 /// A call of an expression as the walk found it: what it follows, and whether it may be added there.
@@ -87,7 +87,7 @@ impl WalkedCall {
 /// An expression of a step, as the walk found it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WalkedExpression {
-    place: Place,
+    location: Location,
     context: Option<Context>,
     calls: Vec<WalkedCall>,
     next: Option<After>,
@@ -114,8 +114,8 @@ impl WalkedExpression {
     /// Where the expression is: the step, then the way to the argument that
     /// holds it.
     #[must_use]
-    pub const fn place(&self) -> &Place {
-        &self.place
+    pub const fn location(&self) -> &Location {
+        &self.location
     }
 
     /// The context the expression stands in. `None` when no named position
@@ -192,7 +192,7 @@ impl WalkedExpression {
 /// A refusal the walk found, and where.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WalkRefusal {
-    place: Place,
+    location: Location,
     refusal: Refusal,
     at_end: bool,
     argument_unknown: bool,
@@ -202,8 +202,8 @@ pub struct WalkRefusal {
 impl WalkRefusal {
     /// Where, in the document.
     #[must_use]
-    pub const fn place(&self) -> &Place {
-        &self.place
+    pub const fn location(&self) -> &Location {
+        &self.location
     }
 
     /// Who refused it, and why.
@@ -254,7 +254,7 @@ impl Walk {
 
     /// The first thing refused: a call that may not stand, an expression that
     /// may not end, or an option Polars refuses. A step that holds one is not
-    /// run: it is refused at its `Place` and with its words.
+    /// run: it is refused at its `Location` and with its words.
     #[must_use]
     pub const fn refusal(&self) -> Option<&WalkRefusal> {
         self.refusal.as_ref()
@@ -309,7 +309,7 @@ impl Step {
             inputs,
             other,
             questions,
-            base: Place::of_step(index, Some(self.id().clone())),
+            base: Location::of_step(index, Some(self.id().clone())),
             path: Vec::new(),
             slots: Vec::new(),
             walked: Vec::new(),
@@ -594,7 +594,7 @@ struct Walker<'a> {
     inputs: &'a dyn InputFacts,
     other: Option<Schema>,
     questions: QuestionContext<'a>,
-    base: Place,
+    base: Location,
     path: Vec<Segment>,
     slots: Vec<Slot>,
     walked: Vec<WalkedExpression>,
@@ -631,23 +631,23 @@ struct Walker<'a> {
     fulls: Vec<Dtype>,
     /// What each item of a select or of the columns a step adds writes: where the item is, the
     /// names it writes where they are known, and whether it is named by a field of a struct.
-    written: Vec<(Place, Option<Vec<String>>, bool)>,
+    written: Vec<(Location, Option<Vec<String>>, bool)>,
     /// The name a pair gives the expression it holds, while that is walked.
     pair_key: Option<String>,
     /// The items of a select, where each is, and what it gives: the values of the items are met
     /// by one another in the table the select gives.
-    selected: Vec<(Place, Shape, Count)>,
+    selected: Vec<(Location, Shape, Count)>,
     /// Where an expression begins with a connected list that still gives a count of its
     /// values.
-    of_lists: Vec<Place>,
+    of_lists: Vec<Location>,
 }
 
 impl Walker<'_> {
-    fn here(&self) -> Place {
+    fn here(&self) -> Location {
         self.path
             .iter()
             .cloned()
-            .fold(self.base.clone(), Place::then)
+            .fold(self.base.clone(), Location::then)
     }
 
     fn refuse(&mut self, refusal: &Refusal, at_end: bool) {
@@ -661,7 +661,7 @@ impl Walker<'_> {
 
     fn refuse_given(&mut self, refusal: &Refusal, at_end: bool, argument_unknown: bool) {
         let found = WalkRefusal {
-            place: self.here(),
+            location: self.here(),
             refusal: refusal.clone(),
             at_end,
             argument_unknown,

@@ -5,7 +5,7 @@
 
 use dageist_editor::document::Document;
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Place, RequestContext, Segment, TimeZonePolicy};
+use dageist_engine_contract::{Location, RequestContext, Segment, TimeZonePolicy};
 use serde_json::{Value, json};
 
 use super::{
@@ -71,11 +71,11 @@ fn edit(documents: Workspace, revision: u64, edit: Value) -> Result<Value, Value
     )
 }
 
-fn step_place(index: usize, id: &str) -> Value {
+fn step_location(index: usize, id: &str) -> Value {
     json!({ "stepIndex": index, "stepId": id, "path": [] })
 }
 
-fn place(index: usize, id: &str, path: Value) -> Value {
+fn location(index: usize, id: &str, path: Value) -> Value {
     json!({ "stepIndex": index, "stepId": id, "path": path })
 }
 
@@ -97,7 +97,7 @@ fn replacing_the_workspace_invalidates_a_document_edit_at_the_same_revision() {
         .session
         .document(&node)
         .expect("the original document");
-    let first = Place::of_step(0, Some(document.steps()[0].id().clone()));
+    let first = Location::of_step(0, Some(document.steps()[0].id().clone()));
     let edited = document
         .remove_step(&first)
         .expect("an edit of the original");
@@ -220,7 +220,7 @@ fn a_step_added_is_started_by_the_engine_and_the_revision_moves_on() {
 #[test]
 fn an_argument_is_set_from_what_the_view_sends_and_the_next_edit_follows_the_new_revision() {
     let documents = documents_of(&small_text());
-    let shift_n = place(
+    let shift_n = location(
         1,
         "earlier",
         json!([
@@ -235,7 +235,7 @@ fn an_argument_is_set_from_what_the_view_sends_and_the_next_edit_follows_the_new
         "edit_document",
         json!({ "revision": 1, "edits": [{
             "kind": "setArgument",
-            "place": shift_n,
+            "location": shift_n,
             "value": { "kind": "expression", "expression": {
                 "kind": "literal", "literal": { "kind": "integer", "value": 3 }
             } }
@@ -260,7 +260,7 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
             "edit_document",
             json!({ "revision": 1, "edits": [{
                 "kind": "setArgument",
-                "place": place(1, "earlier", shifted_by()),
+                "location": location(1, "earlier", shifted_by()),
                 "value": { "kind": "expression", "expression": {
                     "kind": "literal", "literal": literal
                 } }
@@ -301,7 +301,7 @@ fn a_method_inserted_where_the_report_says_it_stands_gets_the_default_the_tables
         "edit_document",
         json!({ "revision": 1, "edits": [{
             "kind": "insertLink",
-            "expression": place(1, "earlier", json!([
+            "expression": location(1, "earlier", json!([
                 { "kind": "parameter", "name": "named_exprs" },
                 { "kind": "value", "index": 0 }
             ])),
@@ -340,7 +340,7 @@ fn a_method_inserted_after_a_literal_leaves_the_literal_where_it_begins_the_expr
         1,
         json!({
             "kind": "insertLink",
-            "expression": place(1, "earlier", shifted_by()),
+            "expression": location(1, "earlier", shifted_by()),
             "at": 0,
             "entry": "Expr.abs",
             "insertionPoint": null
@@ -377,7 +377,7 @@ fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_
         1,
         json!({
             "kind": "insertLink",
-            "expression": place(1, "earlier", shifted_by()),
+            "expression": location(1, "earlier", shifted_by()),
             "at": 0,
             "entry": "Expr.abs",
             "insertionPoint": null
@@ -389,7 +389,7 @@ fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_
         2,
         json!({
             "kind": "setStart",
-            "expression": place(1, "earlier", shifted_by()),
+            "expression": location(1, "earlier", shifted_by()),
             "start": { "kind": "literal", "literal": { "kind": "integer", "value": 7 } }
         }),
     );
@@ -422,7 +422,7 @@ fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_aft
         1,
         json!({
             "kind": "insertLink",
-            "expression": place(1, "earlier", json!([
+            "expression": location(1, "earlier", json!([
                 { "kind": "parameter", "name": "named_exprs" },
                 { "kind": "value", "index": 0 }
             ])),
@@ -437,7 +437,7 @@ fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_aft
         2,
         json!({
             "kind": "wrapChain",
-            "place": place(1, "earlier", json!([
+            "location": location(1, "earlier", json!([
                 { "kind": "parameter", "name": "named_exprs" },
                 { "kind": "value", "index": 0 },
                 { "kind": "link", "index": 0 }
@@ -503,7 +503,7 @@ fn the_tests_of_a_filter_are_grouped_and_a_group_is_taken_apart_through_the_host
     };
     make(
         1,
-        json!({ "kind": "ungroupItem", "item": place(0, "kept", json!([
+        json!({ "kind": "ungroupItem", "item": location(0, "kept", json!([
             { "kind": "parameter", "name": "predicates" },
             { "kind": "item", "index": 1 }
         ])) }),
@@ -513,7 +513,7 @@ fn the_tests_of_a_filter_are_grouped_and_a_group_is_taken_apart_through_the_host
     assert_eq!(items.as_array().map(Vec::len), Some(3));
     make(
         2,
-        json!({ "kind": "groupItems", "list": place(0, "kept", predicates_of_kept()),
+        json!({ "kind": "groupItems", "list": location(0, "kept", predicates_of_kept()),
             "entry": "polars.all_horizontal" }),
     );
     let grouped = state(&documents);
@@ -526,14 +526,14 @@ fn the_tests_of_a_filter_are_grouped_and_a_group_is_taken_apart_through_the_host
     assert_eq!(held["value"]["items"].as_array().map(Vec::len), Some(3));
     make(
         3,
-        json!({ "kind": "swapGroup", "group": place(0, "kept", json!([
+        json!({ "kind": "swapGroup", "group": location(0, "kept", json!([
             { "kind": "parameter", "name": "predicates" },
             { "kind": "item", "index": 0 }
         ])), "entry": "polars.any_horizontal" }),
     );
     make(
         4,
-        json!({ "kind": "insertGroup", "list": place(0, "kept", predicates_of_kept()),
+        json!({ "kind": "insertGroup", "list": location(0, "kept", predicates_of_kept()),
             "at": 1, "entry": "polars.all_horizontal" }),
     );
     let made = state(&documents);
@@ -545,7 +545,7 @@ fn the_tests_of_a_filter_are_grouped_and_a_group_is_taken_apart_through_the_host
 #[test]
 fn what_is_no_group_is_refused_as_no_group_and_what_is_no_condition_as_no_condition() {
     let documents = documents_of(&filtered_text());
-    let at = place(
+    let at = location(
         0,
         "kept",
         json!([
@@ -560,7 +560,7 @@ fn what_is_no_group_is_refused_as_no_group_and_what_is_no_condition_as_no_condit
     )
     .expect("an answer");
     assert_eq!(answer["status"], "refused");
-    assert_eq!(answer["place"], at);
+    assert_eq!(answer["location"], at);
     assert_eq!(
         answer["problem"],
         json!({ "kind": "notAGroup", "entry": "polars.col" })
@@ -580,7 +580,7 @@ fn what_is_no_group_is_refused_as_no_group_and_what_is_no_condition_as_no_condit
 #[test]
 fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_expression() {
     let documents = documents_of(&small_text());
-    let at = place(
+    let at = location(
         1,
         "earlier",
         json!([
@@ -592,11 +592,11 @@ fn a_function_that_takes_no_expression_is_refused_as_a_function_that_holds_no_ex
     let answer = edit(
         documents_clone(&documents),
         1,
-        json!({ "kind": "wrapChain", "place": at, "entry": "polars.col" }),
+        json!({ "kind": "wrapChain", "location": at, "entry": "polars.col" }),
     )
     .expect("an answer");
     assert_eq!(answer["status"], "refused");
-    assert_eq!(answer["place"], at);
+    assert_eq!(answer["location"], at);
     assert_eq!(
         answer["problem"],
         json!({ "kind": "takesNoChain", "entry": "polars.col" })
@@ -620,7 +620,7 @@ fn an_edit_made_against_an_older_revision_is_refused_and_changes_nothing() {
         NODE,
         1,
         &[serde_json::from_value::<EditRequest>(
-            json!({ "kind": "removeStep", "step": step_place(1, "earlier") }),
+            json!({ "kind": "removeStep", "step": step_location(1, "earlier") }),
         )
         .expect("a request")],
     )
@@ -633,7 +633,7 @@ fn an_edit_made_against_an_older_revision_is_refused_and_changes_nothing() {
             NODE,
             1,
             &[serde_json::from_value::<EditRequest>(
-                json!({ "kind": "removeStep", "step": step_place(0, "sort") }),
+                json!({ "kind": "removeStep", "step": step_location(0, "sort") }),
             )
             .expect("a request")],
         )
@@ -671,8 +671,8 @@ fn a_list_of_edits_is_made_whole_and_moves_the_revision_once() {
         &documents,
         1,
         json!([
-            { "kind": "removeStep", "step": step_place(1, "earlier") },
-            { "kind": "removeStep", "step": step_place(0, "sort") }
+            { "kind": "removeStep", "step": step_location(1, "earlier") },
+            { "kind": "removeStep", "step": step_location(0, "sort") }
         ]),
     )
     .expect("an answer");
@@ -699,21 +699,21 @@ fn a_list_refused_at_its_second_edit_keeps_nothing_and_says_which_edit_it_was() 
         &documents,
         1,
         json!([
-            { "kind": "removeStep", "step": step_place(1, "earlier") },
-            { "kind": "removeStep", "step": step_place(1, "earlier") }
+            { "kind": "removeStep", "step": step_location(1, "earlier") },
+            { "kind": "removeStep", "step": step_location(1, "earlier") }
         ]),
     )
     .expect("an answer");
     assert_eq!(answer["status"], "refused");
     assert_eq!(answer["index"], 1);
     assert_eq!(answer["revision"], 1);
-    assert_eq!(answer["place"], step_place(1, "earlier"));
+    assert_eq!(answer["location"], step_location(1, "earlier"));
     assert_eq!(state(&documents), before);
     // The list that was refused did not use up the revision.
     let again = edits_together(
         &documents,
         1,
-        json!([{ "kind": "removeStep", "step": step_place(1, "earlier") }]),
+        json!([{ "kind": "removeStep", "step": step_location(1, "earlier") }]),
     )
     .expect("an answer");
     assert_eq!(again["status"], "edited");
@@ -726,7 +726,7 @@ fn a_list_made_against_an_older_revision_is_stale_and_changes_nothing() {
     edits_together(
         &documents,
         1,
-        json!([{ "kind": "removeStep", "step": step_place(1, "earlier") }]),
+        json!([{ "kind": "removeStep", "step": step_location(1, "earlier") }]),
     )
     .expect("an answer");
     let after = state(&documents);
@@ -734,8 +734,8 @@ fn a_list_made_against_an_older_revision_is_stale_and_changes_nothing() {
         &documents,
         1,
         json!([
-            { "kind": "removeStep", "step": step_place(0, "sort") },
-            { "kind": "removeStep", "step": step_place(0, "sort") }
+            { "kind": "removeStep", "step": step_location(0, "sort") },
+            { "kind": "removeStep", "step": step_location(0, "sort") }
         ]),
     )
     .expect_err("a rejection");
@@ -757,12 +757,12 @@ fn an_edit_the_engine_refuses_is_answered_with_its_location_and_its_kind_and_cha
     let answer = edit(
         documents_clone(&documents),
         1,
-        json!({ "kind": "removeStep", "step": step_place(7, "nowhere") }),
+        json!({ "kind": "removeStep", "step": step_location(7, "nowhere") }),
     )
     .expect("an answer");
     assert_eq!(answer["status"], "refused");
     assert_eq!(answer["revision"], 1);
-    assert_eq!(answer["place"], step_place(7, "nowhere"));
+    assert_eq!(answer["location"], step_location(7, "nowhere"));
     assert_eq!(answer["problem"], json!({ "kind": "noStep", "steps": 2 }));
     assert_eq!(
         answer["message"],
@@ -772,7 +772,7 @@ fn an_edit_the_engine_refuses_is_answered_with_its_location_and_its_kind_and_cha
     let answer = edit(
         documents_clone(&documents),
         1,
-        json!({ "kind": "removeStep", "step": step_place(1, "sort") }),
+        json!({ "kind": "removeStep", "step": step_location(1, "sort") }),
     )
     .expect("an answer");
     assert_eq!(
@@ -784,21 +784,21 @@ fn an_edit_the_engine_refuses_is_answered_with_its_location_and_its_kind_and_cha
         documents_clone(&documents),
         1,
         json!({ "kind": "insertItem",
-            "list": place(0, "sort", json!([{ "kind": "parameter", "name": "descending" }, { "kind": "item", "index": 0 }])),
+            "list": location(0, "sort", json!([{ "kind": "parameter", "name": "descending" }, { "kind": "item", "index": 0 }])),
             "at": 0,
             "item": { "kind": "boolean", "value": true } }),
     )
     .expect("an answer");
     assert_eq!(
         answer["problem"],
-        json!({ "kind": "wrongPlace", "needs": "list", "found": { "kind": "value", "of": "boolean" } })
+        json!({ "kind": "wrongLocation", "needs": "list", "found": { "kind": "value", "of": "boolean" } })
     );
     // The model's own refusal says why in words.
     let answer = edit(
         documents_clone(&documents),
         1,
         json!({ "kind": "setArgument",
-            "place": place(0, "sort", json!([{ "kind": "parameter", "name": "descending" }])),
+            "location": location(0, "sort", json!([{ "kind": "parameter", "name": "descending" }])),
             "value": { "kind": "integer", "value": 1 } }),
     )
     .expect("an answer");
@@ -824,7 +824,7 @@ fn an_option_that_needs_its_value_is_refused_with_the_parameter_it_needs_it_for(
     let answer = edit(
         documents,
         1,
-        json!({ "kind": "addOption", "call": step_place(0, "indexed"), "parameter": "name" }),
+        json!({ "kind": "addOption", "call": step_location(0, "indexed"), "parameter": "name" }),
     )
     .expect("an answer");
     assert_eq!(
@@ -832,8 +832,8 @@ fn an_option_that_needs_its_value_is_refused_with_the_parameter_it_needs_it_for(
         json!({ "kind": "needsValue", "parameter": "name" })
     );
     assert_eq!(
-        answer["place"],
-        place(
+        answer["location"],
+        location(
             0,
             "indexed",
             json!([{ "kind": "parameter", "name": "name" }])
@@ -867,7 +867,7 @@ fn a_request_that_names_a_dtype_the_engine_has_no_word_for_is_a_failed_command()
         documents,
         1,
         json!({ "kind": "setArgument",
-            "place": place(0, "sort", json!([{ "kind": "parameter", "name": "descending" }])),
+            "location": location(0, "sort", json!([{ "kind": "parameter", "name": "descending" }])),
             "value": { "kind": "dtype", "name": "Quark" } }),
     )
     .expect_err("a rejection");
@@ -879,7 +879,7 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_policy_the_engine_wa
     let zone = "Datetime(time_unit='us', time_zone='Not/AZone')";
     let request: EditRequest = serde_json::from_value(json!({
         "kind": "setArgument",
-        "place": place(0, "sort", json!([{ "kind": "parameter", "name": "descending" }])),
+        "location": location(0, "sort", json!([{ "kind": "parameter", "name": "descending" }])),
         "value": { "kind": "dtype", "name": zone },
     }))
     .expect("an edit");
@@ -935,7 +935,7 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
         documents_clone(&documents),
         1,
         json!({ "kind": "moveItem",
-            "item": place(0, "sort", json!([
+            "item": location(0, "sort", json!([
                 { "kind": "parameter", "name": "by" }, { "kind": "item", "index": 0 }
             ])),
             "to": 1 }),
@@ -972,7 +972,7 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
         documents_clone(&documents),
         1,
         json!({ "kind": "moveEntry",
-            "entry": place(1, "renamed", json!([
+            "entry": location(1, "renamed", json!([
                 { "kind": "parameter", "name": "mapping" }, { "kind": "value", "index": 1 }
             ])),
             "to": 0 }),
@@ -992,7 +992,7 @@ fn an_item_and_an_entry_moved_are_edited_by_their_locations_and_the_order_follow
         documents_clone(&documents),
         1,
         json!({ "kind": "moveEntry",
-            "entry": place(1, "renamed", json!([
+            "entry": location(1, "renamed", json!([
                 { "kind": "parameter", "name": "mapping" }, { "kind": "key", "index": 0 }
             ])),
             "to": 2 }),
@@ -1007,37 +1007,37 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
     // Each request, written out as the view sends it, reads; applying them is the engine's own.
     let requests = [
         json!({ "kind": "addStep", "at": 0, "entry": "LazyFrame.head", "frame": { "columns": [], "tables": [] } }),
-        json!({ "kind": "swapStep", "step": step_place(0, "sort"), "entry": "LazyFrame.head", "frame": { "columns": [], "tables": [] } }),
-        json!({ "kind": "removeStep", "step": step_place(0, "sort") }),
-        json!({ "kind": "moveStep", "step": step_place(0, "sort"), "to": 1 }),
-        json!({ "kind": "setArgument", "place": step_place(0, "sort"), "value": { "kind": "many", "items": [] } }),
-        json!({ "kind": "clearArgument", "place": step_place(0, "sort") }),
-        json!({ "kind": "addOption", "call": step_place(0, "sort"), "parameter": "descending" }),
-        json!({ "kind": "setForItem", "call": step_place(0, "sort"), "parameter": "descending", "item": 0, "value": { "kind": "boolean", "value": true } }),
-        json!({ "kind": "insertItem", "list": step_place(0, "sort"), "at": 0, "item": { "kind": "columns", "names": ["a"] } }),
-        json!({ "kind": "removeItem", "item": step_place(0, "sort") }),
-        json!({ "kind": "moveItem", "item": step_place(0, "sort"), "to": 0 }),
-        json!({ "kind": "insertTest", "list": step_place(0, "sort"), "at": 0 }),
-        json!({ "kind": "insertGroup", "list": step_place(0, "sort"), "at": 0, "entry": "polars.any_horizontal" }),
-        json!({ "kind": "groupItems", "list": step_place(0, "sort"), "entry": "polars.all_horizontal" }),
-        json!({ "kind": "ungroupItem", "item": step_place(0, "sort") }),
-        json!({ "kind": "swapGroup", "group": step_place(0, "sort"), "entry": "polars.all_horizontal" }),
-        json!({ "kind": "insertCase", "condition": step_place(0, "sort"), "at": 0 }),
-        json!({ "kind": "removeCase", "condition": step_place(0, "sort"), "at": 0 }),
-        json!({ "kind": "insertEntry", "pairs": step_place(0, "sort"), "at": 0,
+        json!({ "kind": "swapStep", "step": step_location(0, "sort"), "entry": "LazyFrame.head", "frame": { "columns": [], "tables": [] } }),
+        json!({ "kind": "removeStep", "step": step_location(0, "sort") }),
+        json!({ "kind": "moveStep", "step": step_location(0, "sort"), "to": 1 }),
+        json!({ "kind": "setArgument", "location": step_location(0, "sort"), "value": { "kind": "many", "items": [] } }),
+        json!({ "kind": "clearArgument", "location": step_location(0, "sort") }),
+        json!({ "kind": "addOption", "call": step_location(0, "sort"), "parameter": "descending" }),
+        json!({ "kind": "setForItem", "call": step_location(0, "sort"), "parameter": "descending", "item": 0, "value": { "kind": "boolean", "value": true } }),
+        json!({ "kind": "insertItem", "list": step_location(0, "sort"), "at": 0, "item": { "kind": "columns", "names": ["a"] } }),
+        json!({ "kind": "removeItem", "item": step_location(0, "sort") }),
+        json!({ "kind": "moveItem", "item": step_location(0, "sort"), "to": 0 }),
+        json!({ "kind": "insertTest", "list": step_location(0, "sort"), "at": 0 }),
+        json!({ "kind": "insertGroup", "list": step_location(0, "sort"), "at": 0, "entry": "polars.any_horizontal" }),
+        json!({ "kind": "groupItems", "list": step_location(0, "sort"), "entry": "polars.all_horizontal" }),
+        json!({ "kind": "ungroupItem", "item": step_location(0, "sort") }),
+        json!({ "kind": "swapGroup", "group": step_location(0, "sort"), "entry": "polars.all_horizontal" }),
+        json!({ "kind": "insertCase", "condition": step_location(0, "sort"), "at": 0 }),
+        json!({ "kind": "removeCase", "condition": step_location(0, "sort"), "at": 0 }),
+        json!({ "kind": "insertEntry", "pairs": step_location(0, "sort"), "at": 0,
             "key": { "kind": "columns", "names": ["a"] }, "value": { "kind": "string", "value": "b" } }),
-        json!({ "kind": "removeEntry", "entry": step_place(0, "sort") }),
-        json!({ "kind": "moveEntry", "entry": step_place(0, "sort"), "to": 0 }),
-        json!({ "kind": "setStart", "expression": step_place(0, "sort"), "start": { "kind": "field", "name": "a" } }),
-        json!({ "kind": "startWith", "expression": step_place(0, "sort"), "entry": "polars.when" }),
-        json!({ "kind": "wrapChain", "place": step_place(0, "sort"), "entry": "polars.coalesce" }),
-        json!({ "kind": "insertLink", "expression": step_place(0, "sort"), "at": 0, "entry": "Expr.abs", "insertionPoint": null }),
-        json!({ "kind": "swapLink", "link": step_place(0, "sort"), "entry": "Expr.abs", "insertionPoint": null }),
-        json!({ "kind": "removeLink", "link": step_place(0, "sort") }),
-        json!({ "kind": "moveLink", "link": step_place(0, "sort"), "to": 0 }),
-        json!({ "kind": "insertGroupCall", "step": step_place(0, "sort"), "at": 0, "entry": "LazyGroupBy.having" }),
-        json!({ "kind": "swapGroupCall", "call": step_place(0, "sort"), "entry": "LazyGroupBy.sum" }),
-        json!({ "kind": "removeGroupCall", "call": step_place(0, "sort") }),
+        json!({ "kind": "removeEntry", "entry": step_location(0, "sort") }),
+        json!({ "kind": "moveEntry", "entry": step_location(0, "sort"), "to": 0 }),
+        json!({ "kind": "setStart", "expression": step_location(0, "sort"), "start": { "kind": "field", "name": "a" } }),
+        json!({ "kind": "startWith", "expression": step_location(0, "sort"), "entry": "polars.when" }),
+        json!({ "kind": "wrapChain", "location": step_location(0, "sort"), "entry": "polars.coalesce" }),
+        json!({ "kind": "insertLink", "expression": step_location(0, "sort"), "at": 0, "entry": "Expr.abs", "insertionPoint": null }),
+        json!({ "kind": "swapLink", "link": step_location(0, "sort"), "entry": "Expr.abs", "insertionPoint": null }),
+        json!({ "kind": "removeLink", "link": step_location(0, "sort") }),
+        json!({ "kind": "moveLink", "link": step_location(0, "sort"), "to": 0 }),
+        json!({ "kind": "insertGroupCall", "step": step_location(0, "sort"), "at": 0, "entry": "LazyGroupBy.having" }),
+        json!({ "kind": "swapGroupCall", "call": step_location(0, "sort"), "entry": "LazyGroupBy.sum" }),
+        json!({ "kind": "removeGroupCall", "call": step_location(0, "sort") }),
     ];
     for request in requests {
         serde_json::from_value::<EditRequest>(request.clone())
@@ -1083,7 +1083,7 @@ fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
     let answer = edit(
         documents_clone(&documents),
         1,
-        json!({ "kind": "insertGroupCall", "step": step_place(0, "group_by"),
+        json!({ "kind": "insertGroupCall", "step": step_location(0, "group_by"),
             "at": 0, "entry": "LazyGroupBy.having" }),
     )
     .expect("an answer");
@@ -1105,7 +1105,7 @@ fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
         documents_clone(&documents),
         1,
         json!({ "kind": "swapGroupCall",
-            "call": place(0, "group_by", json!([{ "kind": "link", "index": 0 }])),
+            "call": location(0, "group_by", json!([{ "kind": "link", "index": 0 }])),
             "entry": "LazyGroupBy.sum" }),
     )
     .expect("an answer");
@@ -1119,7 +1119,7 @@ fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
         documents_clone(&documents),
         1,
         json!({ "kind": "setArgument",
-            "place": place(0, "group_by", json!([
+            "location": location(0, "group_by", json!([
                 { "kind": "link", "index": 0 }, { "kind": "parameter", "name": "name" }
             ])),
             "value": { "kind": "string", "value": "count" } }),
@@ -1134,7 +1134,7 @@ fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
         documents_clone(&documents),
         1,
         json!({ "kind": "removeGroupCall",
-            "call": place(0, "group_by", json!([{ "kind": "link", "index": 0 }])) }),
+            "call": location(0, "group_by", json!([{ "kind": "link", "index": 0 }])) }),
     )
     .expect("an answer");
     assert_eq!(refused["status"], "refused");
@@ -1151,7 +1151,7 @@ fn the_calls_after_group_by_are_edited_by_their_locations_in_the_step() {
 #[test]
 fn a_request_with_a_field_the_edit_lacks_or_a_kind_it_has_not_does_not_parse() {
     for request in [
-        json!({ "kind": "removeStep", "step": step_place(0, "sort"), "extra": 1 }),
+        json!({ "kind": "removeStep", "step": step_location(0, "sort"), "extra": 1 }),
         json!({ "kind": "levitate" }),
         json!({ "kind": "addStep", "at": -1, "entry": "LazyFrame.head", "frame": { "columns": [], "tables": [] } }),
     ] {
@@ -1180,7 +1180,7 @@ fn made_and_refused() -> (Value, Value) {
         json!([
             { "kind": "addStep", "at": 1, "entry": "LazyFrame.head",
                 "frame": { "columns": ["document_id", "timestamp"], "tables": [] } },
-            { "kind": "removeStep", "step": step_place(7, "nowhere") }
+            { "kind": "removeStep", "step": step_location(7, "nowhere") }
         ]),
     )
     .expect("an answer");
@@ -1211,17 +1211,17 @@ fn the_snapshots_are_what_the_commands_return() {
 fn the_locations_an_edit_is_asked_at_are_the_locations_a_report_gives() {
     // A report's location and a request's location are one shape, so a location is sent back as it
     // came.
-    let sent = place(
+    let sent = location(
         1,
         "earlier",
         json!([{ "kind": "parameter", "name": "named_exprs" }]),
     );
-    let view: crate::report::EditPlace = serde_json::from_value(sent.clone()).expect("a place");
-    let made: Place = view.place().expect("a place");
+    let view: crate::report::EditLocation = serde_json::from_value(sent.clone()).expect("a place");
+    let made: Location = view.location().expect("a place");
     assert_eq!(made.step_index(), Some(1));
     assert_eq!(made.step_id().map(|id| id.as_str()), Some("earlier"));
     assert_eq!(made.path(), [Segment::Parameter("named_exprs".to_owned())]);
-    assert_eq!(json(&crate::report::place_view(&made)), sent);
+    assert_eq!(json(&crate::report::location_view(&made)), sent);
 }
 
 #[test]
@@ -1229,7 +1229,7 @@ fn a_location_that_names_no_step_or_names_one_without_its_identifier_is_not_a_re
     // An edit works inside a step. A location with no step, or one without the identifier that
     // checks it is the step the person saw, is refused when it is read, not answered as a step
     // that is not there.
-    for place in [
+    for location in [
         json!({ "path": [] }),
         json!({ "stepIndex": 0, "path": [] }),
         json!({ "stepId": "sort", "path": [] }),
@@ -1237,16 +1237,18 @@ fn a_location_that_names_no_step_or_names_one_without_its_identifier_is_not_a_re
         json!({ "stepIndex": null, "stepId": "sort", "path": [] }),
     ] {
         assert!(
-            serde_json::from_value::<EditRequest>(json!({ "kind": "removeStep", "step": place }))
-                .is_err(),
-            "{place}"
+            serde_json::from_value::<EditRequest>(
+                json!({ "kind": "removeStep", "step": location })
+            )
+            .is_err(),
+            "{location}"
         );
     }
     // A step named by an empty identifier is a failed command.
     let refused = edit(
         documents_of(&small_text()),
         1,
-        json!({ "kind": "removeStep", "step": step_place(0, "") }),
+        json!({ "kind": "removeStep", "step": step_location(0, "") }),
     )
     .expect_err("a failed command");
     assert_eq!(refused["kind"], "unknownName");
@@ -1264,9 +1266,10 @@ fn an_edit_whose_answer_cannot_be_given_is_not_made() {
     // leaves the document and its revision as they were.
     let documents = documents_of(&small_text());
     let before = state(&documents);
-    let request: EditRequest =
-        serde_json::from_value(json!({ "kind": "removeStep", "step": step_place(1, "earlier") }))
-            .expect("a request");
+    let request: EditRequest = serde_json::from_value(
+        json!({ "kind": "removeStep", "step": step_location(1, "earlier") }),
+    )
+    .expect("a request");
 
     // The edit is made, and then its answer fails.
     let failed =
@@ -1300,7 +1303,7 @@ fn two_writers_on_one_revision_make_one_edit_and_the_other_is_stale() {
                 scope.spawn(|| {
                     let request: EditRequest = serde_json::from_value(json!({
                         "kind": "removeStep",
-                        "step": step_place(1, "earlier")
+                        "step": step_location(1, "earlier")
                     }))
                     .expect("a request");
                     super::edit_view(&documents, NODE, 1, std::slice::from_ref(&request))

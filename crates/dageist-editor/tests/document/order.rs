@@ -66,7 +66,8 @@ pub(crate) fn gives(walk: &Walk) -> Option<InsertionPoint> {
     walk.expressions()
         .iter()
         .find(|expression| {
-            expression.place().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
+            expression.location().path()
+                == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
         })
         .and_then(|expression| expression.insertion_points().last().copied().flatten())
 }

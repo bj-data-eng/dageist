@@ -196,7 +196,7 @@ fn calls_of(document: &Document) -> Vec<&Call> {
 /// column's own name and the count, so the one name the corpus gives a field is no field of it.
 /// Renaming the fields is the third: a method added to an expression is given no names, and a
 /// struct is refused names that are not as many as its fields.
-const NOT_PLACED: [(&str, &str); 7] = [
+const NOT_REACHED: [(&str, &str); 7] = [
     ("Expr.arr.dot", "counted"),
     ("Expr.is_in", "counted"),
     ("Expr.list.gather", "counted"),
@@ -216,7 +216,7 @@ fn allowed_methods() -> BTreeSet<(&'static str, &'static str)> {
             continue;
         }
         for shape in Shape::ALL {
-            let at_some_place = (0..grid.contexts.len()).any(|context| {
+            let in_some_context = (0..grid.contexts.len()).any(|context| {
                 Representative::ALL.iter().any(|class| {
                     let after = grid.after_at(After::Value {
                         dtype: *class,
@@ -225,7 +225,7 @@ fn allowed_methods() -> BTreeSet<(&'static str, &'static str)> {
                     matches!(grid.cell(context, after, number), Cell::Allowed { .. })
                 })
             });
-            if at_some_place {
+            if in_some_context {
                 found.insert((entry.id().as_str(), shape.name()));
             }
         }
@@ -235,7 +235,7 @@ fn allowed_methods() -> BTreeSet<(&'static str, &'static str)> {
 
 #[test]
 fn every_method_is_held_after_every_shape_of_value_the_engine_allows_it_after() {
-    let placed: BTreeSet<(&str, &str)> = held()
+    let reached: BTreeSet<(&str, &str)> = held()
         .iter()
         .filter(|fact| fact.verdict == Verdict::Allowed)
         .filter_map(|fact| match &fact.follows {
@@ -243,8 +243,8 @@ fn every_method_is_held_after_every_shape_of_value_the_engine_allows_it_after() 
             _ => None,
         })
         .collect();
-    let missing: BTreeSet<(&str, &str)> = allowed_methods().difference(&placed).copied().collect();
-    let declared: BTreeSet<(&str, &str)> = NOT_PLACED.into_iter().collect();
+    let missing: BTreeSet<(&str, &str)> = allowed_methods().difference(&reached).copied().collect();
+    let declared: BTreeSet<(&str, &str)> = NOT_REACHED.into_iter().collect();
 
     assert_eq!(
         missing, declared,
@@ -830,7 +830,7 @@ fn what_the_walk_allows_where_the_corpus_puts_a_call_is_what_the_tables_allow_th
         ) else {
             continue;
         };
-        if NOT_PLACED
+        if NOT_REACHED
             .iter()
             .any(|(id, word)| *id == fact.entry && *word == shape.name())
         {

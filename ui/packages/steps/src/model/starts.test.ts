@@ -13,7 +13,7 @@ import {
   START_TONE,
   openingAfterWrap,
   openingOf,
-  placeOfPart,
+  parameterLayoutOf,
   startLayoutOf,
   valueLabels,
   valuesOf,
@@ -232,13 +232,13 @@ function parameterOf(id: string, name: string) {
 
 describe('where a part that is given is drawn', () => {
   it('is on a line for an expression and for pairs, and after the name for any other value', () => {
-    expect(placeOfPart(parameterOf('polars.datetime', 'hour'))).toBe('line');
-    expect(placeOfPart(parameterOf('polars.struct', 'named_exprs'))).toBe('line');
-    expect(placeOfPart(parameterOf('polars.datetime', 'time_zone'))).toBe('inline');
-    expect(placeOfPart(parameterOf('polars.datetime', 'time_unit'))).toBe('inline');
-    expect(placeOfPart(parameterOf('polars.concat_str', 'separator'))).toBe('inline');
-    expect(placeOfPart(parameterOf('polars.concat_str', 'ignore_nulls'))).toBe('inline');
-    expect(placeOfPart(parameterOf('polars.int_range', 'dtype'))).toBe('inline');
+    expect(parameterLayoutOf(parameterOf('polars.datetime', 'hour'))).toBe('line');
+    expect(parameterLayoutOf(parameterOf('polars.struct', 'named_exprs'))).toBe('line');
+    expect(parameterLayoutOf(parameterOf('polars.datetime', 'time_zone'))).toBe('inline');
+    expect(parameterLayoutOf(parameterOf('polars.datetime', 'time_unit'))).toBe('inline');
+    expect(parameterLayoutOf(parameterOf('polars.concat_str', 'separator'))).toBe('inline');
+    expect(parameterLayoutOf(parameterOf('polars.concat_str', 'ignore_nulls'))).toBe('inline');
+    expect(parameterLayoutOf(parameterOf('polars.int_range', 'dtype'))).toBe('inline');
   });
 });
 

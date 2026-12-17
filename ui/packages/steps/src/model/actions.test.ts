@@ -12,7 +12,7 @@ import { joinTableAction, lineIntoNewListAction } from './actions';
 const make: InsertsLine = {
   setArgument: (path: Path, value: ValueRequest): EditRequest => ({
     kind: 'setArgument',
-    place: { stepIndex: 0, stepId: 'step', path },
+    location: { stepIndex: 0, stepId: 'step', path },
     value,
   }),
   insertTest: (path: Path, at: number): EditRequest => ({
@@ -54,7 +54,7 @@ describe('adding a line to a list of conditions the document does not hold yet',
   it('makes the list empty and then puts a test into it', () => {
     const action = lineIntoNewListAction(make, list, 0, null);
     expect(action).toHaveLength(2);
-    expect(action[0]).toMatchObject({ kind: 'setArgument', place: { path: list } });
+    expect(action[0]).toMatchObject({ kind: 'setArgument', location: { path: list } });
     expect(action[1]).toEqual(make.insertTest(list, 0));
   });
 

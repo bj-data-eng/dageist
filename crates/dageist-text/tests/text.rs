@@ -8,7 +8,7 @@ use dageist_catalog::Reason;
 use dageist_editor::document::{Cause, Document};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Place, RequestContext, Segment, Start, StepId, TimeZonePolicy, Value,
+    Location, RequestContext, Segment, Start, StepId, TimeZonePolicy, Value,
 };
 use dageist_text::{Problem, read, write};
 
@@ -117,7 +117,7 @@ fn an_input_named_by_no_free_python_identifier_is_not_written() {
         ])
         .expect("a document")
         .set_start(
-            &Place::of_step(0, Some(StepId::new("filter").expect("a name")))
+            &Location::of_step(0, Some(StepId::new("filter").expect("a name")))
                 .then(Segment::Parameter("predicates".to_owned()))
                 .then(Segment::Item(0)),
             Start::Input(name.to_owned()),
@@ -261,13 +261,13 @@ fn a_call_that_cannot_stand_where_it_is_is_refused_with_the_catalogues_reason() 
     refused(
         "lf.col(\"a\")",
         (1, 4, 7),
-        |problem| matches!(problem, Problem::Refused(refusal) if matches!(refusal.cause(), Cause::WrongPlace { entry: "polars.col", .. })),
+        |problem| matches!(problem, Problem::Refused(refusal) if matches!(refusal.cause(), Cause::WrongPosition { entry: "polars.col", .. })),
         "polars.col",
     );
     refused(
         "lf.filter(pl.col(\"a\").col(\"b\"))",
         (1, 23, 26),
-        |problem| matches!(problem, Problem::Refused(refusal) if matches!(refusal.cause(), Cause::WrongPlace { entry: "polars.col", .. })),
+        |problem| matches!(problem, Problem::Refused(refusal) if matches!(refusal.cause(), Cause::WrongPosition { entry: "polars.col", .. })),
         "polars.col",
     );
     refused(
@@ -963,7 +963,7 @@ fn a_list_of_anything_but_integers_given_to_gather_is_refused_at_the_item() {
             (1, 12, end),
             |problem| {
                 matches!(problem, Problem::Refused(refusal)
-                    if refusal.place().path() == [Segment::Parameter("indices".to_owned()), Segment::Item(0)])
+                    if refusal.location().path() == [Segment::Parameter("indices".to_owned()), Segment::Item(0)])
             },
             words,
         );

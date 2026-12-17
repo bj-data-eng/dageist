@@ -98,7 +98,7 @@ fn a_pattern_that_is_no_regular_expression_is_refused_at_its_method_in_polars_wo
     // The step is not built: it is refused where the walk found the refusal, at the method of the
     // pattern, which is the step's expression and its method, with the walk's words.
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [
             Segment::Parameter("named_exprs".to_owned()),
             Segment::Value(0),
@@ -106,7 +106,7 @@ fn a_pattern_that_is_no_regular_expression_is_refused_at_its_method_in_polars_wo
         ]
     );
     let walked = step.walk().refusal().expect("the walk refuses it");
-    assert_eq!(refusal.place(), walked.place());
+    assert_eq!(refusal.location(), walked.location());
     assert!(
         matches!(refusal.cause(), RunCause::NotAllowed(said) if said == walked.refusal()),
         "{refusal}"
@@ -146,7 +146,7 @@ fn a_method_added_without_its_pattern_is_refused_at_it_and_not_run() {
         panic!("{:?}", report.steps()[0].outcome());
     };
     assert_eq!(
-        refusal.place().path().last(),
+        refusal.location().path().last(),
         Some(&Segment::Parameter("pattern".to_owned()))
     );
 }
@@ -294,7 +294,7 @@ fn a_separator_given_as_a_pattern_is_refused_at_its_method_where_literal_is_fals
         panic!("{:?}", step.outcome());
     };
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [
             Segment::Parameter("named_exprs".to_owned()),
             Segment::Value(0),
@@ -306,7 +306,7 @@ fn a_separator_given_as_a_pattern_is_refused_at_its_method_where_literal_is_fals
         "{refusal}"
     );
     let walked = step.walk().refusal().expect("the walk refuses it");
-    assert_eq!(refusal.place(), walked.place());
+    assert_eq!(refusal.location(), walked.location());
     assert_eq!(
         walked.refusal().source(),
         RefusalSource::Rule(Rule::PatternIsValid)

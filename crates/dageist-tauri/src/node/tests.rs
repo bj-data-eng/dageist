@@ -486,7 +486,7 @@ fn the_run_command_reports_the_dtype_after_each_method_and_where_the_expression_
     assert_eq!(
         step["expressions"],
         json!([{
-            "place": {
+            "location": {
                 "stepIndex": 4,
                 "stepId": "resolved_day",
                 "path": [
@@ -529,7 +529,7 @@ fn a_step_the_tables_record_polars_refusing_is_reported_at_its_method_and_the_ne
     assert_eq!(refused["status"], "refused");
     // The sum is the first method, after the first call, of the pair's value.
     assert_eq!(
-        refused["place"],
+        refused["location"],
         json!({
             "stepIndex": 1,
             "stepId": "total",
@@ -557,7 +557,7 @@ fn a_step_the_tables_record_polars_refusing_is_reported_at_its_method_and_the_ne
     );
     // The refusal is the walk's, at the same location.
     let walk = &steps[1]["walk"];
-    assert_eq!(walk["refusal"]["place"], refused["place"]);
+    assert_eq!(walk["refusal"]["location"], refused["location"]);
     assert_eq!(walk["refusal"]["atEnd"], false);
     assert_eq!(walk["refusal"]["refusal"]["source"]["by"], "polars");
 }
@@ -573,7 +573,7 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
         steps[1]["outcome"],
         json!({
             "status": "incomplete",
-            "place": {
+            "location": {
                 "stepIndex": 1,
                 "stepId": "later",
                 "path": [
@@ -593,7 +593,7 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
         .expect("expressions")
         .iter()
         .find(|expression| {
-            expression["place"]["path"]
+            expression["location"]["path"]
                 .as_array()
                 .is_some_and(|path| path.len() == 2)
         })
@@ -628,7 +628,7 @@ fn the_walk_reports_the_fields_of_the_struct_each_position_follows() {
         .expect("expressions")
         .iter()
         .find(|expression| {
-            expression["place"]["path"]
+            expression["location"]["path"]
                 .as_array()
                 .is_some_and(|path| path.len() == 2)
         })

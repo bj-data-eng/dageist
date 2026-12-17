@@ -90,7 +90,7 @@ fn walk_of(entry: &str, arguments: Value) -> Walk {
 fn expression_at<'a>(walk: &'a Walk, path: &[Segment]) -> &'a WalkedExpression {
     walk.expressions()
         .iter()
-        .find(|expression| expression.place().path() == path)
+        .find(|expression| expression.location().path() == path)
         .unwrap_or_else(|| panic!("no expression at {path:?}"))
 }
 
@@ -190,7 +190,7 @@ fn a_window_key_stands_in_its_own_context_inside_the_item_that_holds_it() {
     );
     // Walked before the item that holds it.
     assert_eq!(walk.expressions().len(), 2);
-    assert_eq!(walk.expressions()[0].place(), key.place());
+    assert_eq!(walk.expressions()[0].location(), key.location());
 }
 
 #[test]
@@ -379,7 +379,7 @@ fn a_column_that_is_not_boolean_is_refused_as_a_filters_predicate_by_a_rule() {
         json!({ "predicates": many(vec![field("a")]) }),
     );
     let refusal = walk.refusal().expect("a whole number is no predicate");
-    assert_eq!(refusal.place().path(), item("predicates", 0).as_slice());
+    assert_eq!(refusal.location().path(), item("predicates", 0).as_slice());
     assert!(refusal.at_end());
     assert_eq!(
         refusal.refusal().source(),
@@ -1594,7 +1594,7 @@ fn a_join_key_that_holds_a_single_value_beside_a_column_is_refused_by_a_rule() {
         refusal.refusal().source(),
         RefusalSource::Rule(Rule::KeyIsElementwise)
     );
-    assert_eq!(refusal.place().path(), item("left_on", 0).as_slice());
+    assert_eq!(refusal.location().path(), item("left_on", 0).as_slice());
 
     // A key that is wholly one value is the whole key.
     let whole = field_then("k", vec![call("Expr.sum", json!({}))]);
@@ -1625,7 +1625,7 @@ fn a_call_that_may_not_stand_where_it_does_is_the_first_refusal_and_stops_its_ex
     let refusal = walk.refusal().expect("refused");
     assert!(!refusal.at_end());
     assert_eq!(
-        refusal.place().path(),
+        refusal.location().path(),
         [parameter("exprs"), Segment::Item(0), Segment::Link(0)]
     );
     let item = expression_at(&walk, &item("exprs", 0));
@@ -1851,7 +1851,7 @@ fn uses_that_take_a_count_of_values_stay_allowed_for_a_connected_list() {
                 .last()
                 .copied()
                 .flatten()
-                .map(|place| place.after()),
+                .map(|insertion_point| insertion_point.after()),
             Some(after(
                 if method == "Expr.len" {
                     Representative::UInt32

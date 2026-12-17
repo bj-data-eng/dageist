@@ -73,13 +73,13 @@ pub enum Segment {
 /// first pair, the third method of that expression, the argument `other` of that
 /// method, and so on into the expressions arguments hold.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct Place {
+pub struct Location {
     index: Option<usize>,
     step: Option<StepId>,
     path: Vec<Segment>,
 }
 
-impl Place {
+impl Location {
     /// The location of a step, given where it is in the document and, if it has
     /// been read, its identifier.
     #[must_use]
@@ -141,7 +141,7 @@ impl Place {
     }
 }
 
-impl fmt::Display for Place {
+impl fmt::Display for Location {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (&self.step, self.index) {
             (Some(id), _) => write!(formatter, "step {:?}", id.as_str())?,

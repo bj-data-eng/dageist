@@ -494,9 +494,9 @@ pub fn of_run(values: Choices<Written>, every: usize) -> Choices<Written> {
             };
             let mut seen = seen.borrow_mut();
             let at = seen.entry(kind).or_default();
-            let place = *at;
+            let index = *at;
             *at += 1;
-            (kind, place / every.max(1))
+            (kind, index / every.max(1))
         },
     )
 }

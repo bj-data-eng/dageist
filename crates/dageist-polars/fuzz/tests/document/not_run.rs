@@ -154,8 +154,8 @@ fn assert_refused_and_not_collected(step: Value, working: &DataFrame) -> WalkRef
             reported.outcome()
         );
     };
-    assert_eq!(refusal.place(), walked.place(), "{refusal}");
-    assert_eq!(refused.place(), walked.place(), "{refused}");
+    assert_eq!(refusal.location(), walked.location(), "{refusal}");
+    assert_eq!(refused.location(), walked.location(), "{refused}");
     let RunCause::NotAllowed(said) = refusal.cause() else {
         panic!("the step is refused with the words of the walk: {refusal}");
     };

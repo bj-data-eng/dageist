@@ -9,7 +9,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{checked_call, checked_expression};
-use dageist_engine_contract::{Call, Expression, Place, Segment, Start, Value};
+use dageist_engine_contract::{Call, Expression, Location, Segment, Start, Value};
 
 use super::frames::stand_in_column;
 use super::observe::{Observed, Seen};
@@ -53,29 +53,37 @@ pub fn measured_literal(owner: &Call, parameter: &str, pivot: bool) -> bool {
 }
 
 /// The expressions a call is given, by parameter, and the location of each: the call is at `call`.
-pub fn placed_operands<'a>(call: &'a Call, at: &Place) -> Vec<(&'a str, Place, &'a Expression)> {
+pub fn located_operands<'a>(
+    call: &'a Call,
+    at: &Location,
+) -> Vec<(&'a str, Location, &'a Expression)> {
     fn collect<'a>(
         parameter: &'a str,
         value: &'a Value,
-        place: Place,
-        found: &mut Vec<(&'a str, Place, &'a Expression)>,
+        location: Location,
+        found: &mut Vec<(&'a str, Location, &'a Expression)>,
     ) {
         match value {
-            Value::Expression(expression) => found.push((parameter, place, expression)),
+            Value::Expression(expression) => found.push((parameter, location, expression)),
             Value::Many(items) => items.iter().enumerate().for_each(|(item, inside)| {
                 collect(
                     parameter,
                     inside,
-                    place.clone().then(Segment::Item(item)),
+                    location.clone().then(Segment::Item(item)),
                     found,
                 );
             }),
             Value::Pairs(pairs) => pairs.iter().enumerate().for_each(|(at, (key, entry))| {
-                collect(parameter, key, place.clone().then(Segment::Key(at)), found);
+                collect(
+                    parameter,
+                    key,
+                    location.clone().then(Segment::Key(at)),
+                    found,
+                );
                 collect(
                     parameter,
                     entry,
-                    place.clone().then(Segment::Value(at)),
+                    location.clone().then(Segment::Value(at)),
                     found,
                 );
             }),
@@ -84,17 +92,17 @@ pub fn placed_operands<'a>(call: &'a Call, at: &Place) -> Vec<(&'a str, Place, &
     }
     let mut found = Vec::new();
     for given in call.arguments() {
-        let place = at
+        let location = at
             .clone()
             .then(Segment::Parameter(given.parameter().to_owned()));
-        collect(given.parameter(), given.value(), place, &mut found);
+        collect(given.parameter(), given.value(), location, &mut found);
     }
     found
 }
 
 /// An expression that begins with a literal the tables did not measure, and where it is.
 pub struct LiteralCause<'a> {
-    pub place: Place,
+    pub location: Location,
     pub expression: &'a Expression,
 }
 
@@ -102,11 +110,11 @@ pub struct LiteralCause<'a> {
 /// literals the tables measured, and those inside what it is given, at any depth: Polars folds `b /
 /// null` into a null as it does a null that is given to a comparison, and a literal that the call
 /// it is given to is an operand of is as much a value of one as one that begins the operand.
-pub fn operand_causes<'a>(call: &'a Call, at: &Place, pivot: bool) -> Vec<LiteralCause<'a>> {
+pub fn operand_causes<'a>(call: &'a Call, at: &Location, pivot: bool) -> Vec<LiteralCause<'a>> {
     let mut found = Vec::new();
-    for (parameter, place, operand) in placed_operands(call, at) {
+    for (parameter, location, operand) in located_operands(call, at) {
         if !measured_literal(call, parameter, pivot) {
-            causes_inside(operand, place, pivot, &mut found);
+            causes_inside(operand, location, pivot, &mut found);
         }
     }
     found
@@ -117,13 +125,13 @@ pub fn operand_causes<'a>(call: &'a Call, at: &Place, pivot: bool) -> Vec<Litera
 /// methods after those are looked into.
 fn causes_inside<'a>(
     expression: &'a Expression,
-    place: Place,
+    location: Location,
     pivot: bool,
     found: &mut Vec<LiteralCause<'a>>,
 ) {
     let belonging = if starts_from_a_literal(expression) {
         found.push(LiteralCause {
-            place: place.clone(),
+            location: location.clone(),
             expression,
         });
         links_of_the_literal(expression)
@@ -131,7 +139,7 @@ fn causes_inside<'a>(
         if let Start::Call(start) = expression.start() {
             found.extend(operand_causes(
                 start,
-                &place.clone().then(Segment::Start),
+                &location.clone().then(Segment::Start),
                 pivot,
             ));
         }
@@ -140,7 +148,7 @@ fn causes_inside<'a>(
     for (at, link) in expression.links().iter().enumerate().skip(belonging) {
         found.extend(operand_causes(
             link,
-            &place.clone().then(Segment::Link(at)),
+            &location.clone().then(Segment::Link(at)),
             pivot,
         ));
     }
@@ -167,7 +175,7 @@ pub fn class_of(cause: &LiteralCause<'_>, observed: &Observed) -> Option<Represe
     let seen = observed
         .expressions
         .iter()
-        .find(|seen| seen.place == cause.place)?;
+        .find(|seen| seen.location == cause.location)?;
     let found = match links_of_the_literal(cause.expression).checked_sub(1) {
         None => &seen.start,
         Some(last) => seen.links.get(last)?,
@@ -259,7 +267,7 @@ pub fn expression_with_columns(
 
 #[cfg(test)]
 mod tests {
-    use dageist_engine_contract::Place;
+    use dageist_engine_contract::Location;
 
     use super::*;
 
@@ -329,7 +337,7 @@ mod tests {
             vec![given("Expr.truediv", chain(null(), Vec::new()))],
         );
         let refused = given("Expr.le", operand);
-        let at = Place::default();
+        let at = Location::default();
         let causes = operand_causes(&refused, &at, false);
         assert_eq!(causes.len(), 1);
         assert!(starts_from_a_literal(causes[0].expression));

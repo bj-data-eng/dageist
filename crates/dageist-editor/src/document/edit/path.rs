@@ -1,21 +1,21 @@
-//! Following a `Place` down through a step, and rebuilding what lies on the way.
+//! Following a `Location` down through a step, and rebuilding what lies on the way.
 //!
 //! No function here changes a document: each call, expression and step on the way
-//! to the `Place` is made again with its constructor, so that what an edit
-//! builds is checked as it is built. A `Place` is followed one segment at a
+//! to the `Location` is made again with its constructor, so that what an edit
+//! builds is checked as it is built. A `Location` is followed one segment at a
 //! time. A parameter segment goes from a call to the argument it was given; an
 //! item, key or value segment goes into a list or pairs; the `Segment::Start`
 //! and `Segment::Link` segments go from an expression to a call of it.
 
 use super::super::defaults::{items_of, key_offset};
-use super::super::error::{DocumentRefusal, Place, Segment};
+use super::super::error::{DocumentRefusal, Location, Segment};
 use super::super::model::{admitted_entry, checked_call, checked_expression};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::starting::default_value;
 use dageist_catalog::Shape;
 use dageist_engine_contract::{Call, Start, Value};
 
-/// An edit that could not be made, before it is given the `Place` it was made
+/// An edit that could not be made, before it is given the `Location` it was made
 /// at.
 #[derive(Debug)]
 pub(super) struct Fault {
@@ -54,10 +54,10 @@ impl Fault {
 
     /// A refusal of the model, of the node the edit has come to.
     pub(super) fn refused(refusal: DocumentRefusal) -> Self {
-        let (place, cause) = refusal.into_parts();
+        let (location, cause) = refusal.into_parts();
         Self {
             depth: 0,
-            relative: place.path().to_vec(),
+            relative: location.path().to_vec(),
             problem: EditProblem::Refused(cause),
         }
     }
@@ -69,14 +69,14 @@ impl Fault {
         self
     }
 
-    /// The error for an edit at `place`: the `Place` as far as the edit followed
+    /// The error for an edit at `place`: the `Location` as far as the edit followed
     /// it, then the way inside that the model's refusal gives.
-    pub(super) fn at(self, place: &Place) -> EditError {
-        let mut here = Place::of_step(
-            place.step_index().unwrap_or_default(),
-            place.step_id().cloned(),
+    pub(super) fn at(self, location: &Location) -> EditError {
+        let mut here = Location::of_step(
+            location.step_index().unwrap_or_default(),
+            location.step_id().cloned(),
         );
-        for segment in place.path().iter().take(self.depth) {
+        for segment in location.path().iter().take(self.depth) {
             here = here.then(segment.clone());
         }
         for segment in self.relative {
@@ -88,10 +88,10 @@ impl Fault {
 
 /// What an edit does where the way ends: to the call there, or to the value.
 pub(super) enum Leaf<'a> {
-    /// The `Place` ends at a call: the step's own, the first call of an expression or
+    /// The `Location` ends at a call: the step's own, the first call of an expression or
     /// one of its methods. The edit makes the call again.
     Call(&'a dyn Fn(&Call) -> Result<Call, Fault>),
-    /// The `Place` ends at an argument, or a part of one. The edit makes it
+    /// The `Location` ends at an argument, or a part of one. The edit makes it
     /// again.
     Value(&'a dyn Fn(&Value) -> Result<Value, Fault>),
 }
@@ -195,7 +195,7 @@ pub(super) fn with_given_alone(
 }
 
 /// `call` made again with `leaf` applied where `path` ends. `at` is how many
-/// segments of the `Place` were followed to come to `call`.
+/// segments of the `Location` were followed to come to `call`.
 pub(super) fn rebuild_call(
     call: &Call,
     path: &[Segment],
@@ -205,7 +205,7 @@ pub(super) fn rebuild_call(
     let Some((segment, rest)) = path.split_first() else {
         return match leaf {
             Leaf::Call(edit) => edit(call).map_err(|fault| fault.shifted(at)),
-            Leaf::Value(_) => Err(Fault::here(EditProblem::WrongPlace {
+            Leaf::Value(_) => Err(Fault::here(EditProblem::WrongLocation {
                 needs: Wanted::Argument,
                 found: Thing::Call,
             })
@@ -223,7 +223,7 @@ pub(super) fn rebuild_call(
 }
 
 /// `value` made again with `leaf` applied where `path` ends. `at` is how many
-/// segments of the `Place` were followed to come to `value`.
+/// segments of the `Location` were followed to come to `value`.
 pub(super) fn rebuild_value(
     value: &Value,
     path: &[Segment],
@@ -233,7 +233,7 @@ pub(super) fn rebuild_value(
     let Some((segment, rest)) = path.split_first() else {
         return match leaf {
             Leaf::Value(edit) => edit(value).map_err(|fault| fault.shifted(at)),
-            Leaf::Call(_) => Err(Fault::here(EditProblem::WrongPlace {
+            Leaf::Call(_) => Err(Fault::here(EditProblem::WrongLocation {
                 needs: Wanted::Call,
                 found: Thing::of_value(value),
             })

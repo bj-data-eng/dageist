@@ -26,7 +26,7 @@ export function wrapPathOf(path: Path, at: number): Path {
 
 /**
  * Returns whether the expression so far has a value to put in a function where the engine reported
- * `place`. A position the engine did not report, one that has no value yet and the middle of a
+ * `insertionPoint`. A position the engine did not report, one that has no value yet and the middle of a
  * condition have none.
  */
 export function holdsValue(insertionPoint: InsertionPointView | null): boolean {
@@ -34,7 +34,7 @@ export function holdsValue(insertionPoint: InsertionPointView | null): boolean {
 }
 
 /**
- * Returns what to ask the engine which functions may hold the expression at `place`, or `null`
+ * Returns what to ask the engine which functions may hold the expression at `insertionPoint`, or `null`
  * where there is none to ask.
  */
 export function wrapRequest(

@@ -91,12 +91,12 @@ fn names_of(links: Vec<Value>) -> Vec<Option<String>> {
         .collect()
 }
 
-/// The walked expression that is the first item of a select, whose `Place` is the shortest: the
+/// The walked expression that is the first item of a select, whose `Location` is the shortest: the
 /// expressions it holds as arguments are walked beside it.
 fn first_item(walk: &Walk) -> &WalkedExpression {
     walk.expressions()
         .iter()
-        .min_by_key(|expression| expression.place().path().len())
+        .min_by_key(|expression| expression.location().path().len())
         .expect("an expression")
 }
 
@@ -786,11 +786,11 @@ fn alias_is_refused_wherever_it_stands_in_a_join_key_and_the_name_methods_are_no
 }
 
 #[test]
-fn a_segment_names_the_place_of_the_refusal() {
+fn a_segment_names_the_location_of_the_refusal() {
     let walk = joined_on(field_then("Ab", vec![alias("w")]));
     let refusal = walk.refusal().expect("a refusal");
     assert!(matches!(
-        refusal.place().path().first(),
+        refusal.location().path().first(),
         Some(Segment::Parameter(parameter)) if parameter == "left_on"
     ));
 }

@@ -2,7 +2,7 @@
 
 use dageist_catalog::{Entry, Parameter, Shape, Variadic};
 use dageist_editor::document::{Document, Step};
-use dageist_engine_contract::{Call, Expression, Place, Segment, Start, Value};
+use dageist_engine_contract::{Call, Expression, Location, Segment, Start, Value};
 use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Link, print};
 
 use crate::error::WriteError;
@@ -33,7 +33,7 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
     let named = named_steps(steps);
     let mut links = Vec::with_capacity(steps.len() * 2);
     for (at, (step, named)) in steps.iter().zip(named).enumerate() {
-        let place = Place::of_step(at, Some(step.id().clone()));
+        let location = Location::of_step(at, Some(step.id().clone()));
         let (_, attributes) = names::written(names::entry_of(step.call()));
         let comments = if named {
             vec![Comment::new(format!(
@@ -55,7 +55,7 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
                 },
             });
         }
-        links.push(Link::call(arguments(step.call(), &place)?));
+        links.push(Link::call(arguments(step.call(), &location)?));
         // The calls on a group by that a step that groups holds follow it, each a call of its own.
         for (at, call) in step.links().iter().enumerate() {
             let (_, attributes) = names::written(names::entry_of(call));
@@ -69,7 +69,7 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
             }
             links.push(Link::call(arguments(
                 call,
-                &place.clone().then(Segment::Link(at)),
+                &location.clone().then(Segment::Link(at)),
             )?));
         }
     }
@@ -79,15 +79,18 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
 /// One expression as text on one line, as [`write`] writes it inside a document: an integer or
 /// float literal, `True` or `False` that is `pl.lit` of it alone is written bare, and otherwise
 /// what it begins with and its methods.
-/// `place` is where the document holds it, which an error names. [`write`] breaks an expression too
+/// `location` is where the document holds it, which an error names. [`write`] breaks an expression too
 /// long for its line across lines; this writes it on one, whatever its length.
 ///
 /// # Errors
 ///
 /// When the expression begins with an input named by what is no Python identifier, or by `lf`,
 /// `pl`, `dg` or a Python keyword, which the text form cannot hold as a bare name.
-pub fn write_expression(expression: &Expression, place: &Place) -> Result<String, WriteError> {
-    let written = self::expression(expression, place)?;
+pub fn write_expression(
+    expression: &Expression,
+    location: &Location,
+) -> Result<String, WriteError> {
+    let written = self::expression(expression, location)?;
     Ok(dageist_syntax::print_line(&written)
         .expect("an expression is written with no comment, which only a step's name has"))
 }
@@ -138,8 +141,8 @@ fn python(value: &Value) -> Expr {
         .expression
 }
 
-fn under(place: &Place, segment: Segment) -> Place {
-    place.clone().then(segment)
+fn under(location: &Location, segment: Segment) -> Location {
+    location.clone().then(segment)
 }
 
 /// The arguments of `call`, in the order the document holds them.
@@ -149,7 +152,7 @@ fn under(place: &Place, segment: Segment) -> Place {
 /// parameter's items are written by position where every parameter before it is, after `*` where
 /// an argument by name comes first, and by name where a parameter before it is not given, which
 /// Python could not bind. Any other argument is written by name.
-fn arguments(call: &Call, place: &Place) -> Result<Vec<Argument>, WriteError> {
+fn arguments(call: &Call, location: &Location) -> Result<Vec<Argument>, WriteError> {
     let entry = names::entry_of(call);
     let parameters = entry.parameters();
     let mut slots = Vec::new();
@@ -172,7 +175,7 @@ fn arguments(call: &Call, place: &Place) -> Result<Vec<Argument>, WriteError> {
         else {
             continue;
         };
-        let at = under(place, Segment::Parameter(parameter.name().to_owned()));
+        let at = under(location, Segment::Parameter(parameter.name().to_owned()));
         let is_next = slots.get(next) == Some(&parameter.name());
         match (parameter.variadic(), given.value()) {
             (Some(Variadic::Kwargs), Value::Pairs(pairs)) => {
@@ -241,7 +244,7 @@ fn keyword(parameter: &Parameter, value: Expr) -> Argument {
 fn keyword_pairs(
     entry: &Entry,
     pairs: &[(Value, Value)],
-    place: &Place,
+    location: &Location,
 ) -> Result<Vec<Argument>, WriteError> {
     let names: Option<Vec<&str>> = pairs
         .iter()
@@ -277,13 +280,13 @@ fn keyword_pairs(
                     Ok(Argument::new(ArgumentKind::Keyword {
                         name: name.to_owned(),
                         name_span: dageist_syntax::Span::default(),
-                        value: value(entry_value, &under(place, Segment::Value(index)))?,
+                        value: value(entry_value, &under(location, Segment::Value(index)))?,
                     }))
                 })
                 .collect()
         }
         _ => Ok(vec![Argument::new(ArgumentKind::SpreadPairs(dict(
-            pairs, place,
+            pairs, location,
         )?))]),
     }
 }
@@ -300,16 +303,16 @@ fn is_name(name: &str) -> bool {
 
 /// The argument for `parameter`: a list of one for a parameter of many is its item, where the
 /// item is not written as a list itself.
-fn value_of(parameter: &Parameter, given: &Value, place: &Place) -> Result<Expr, WriteError> {
+fn value_of(parameter: &Parameter, given: &Value, location: &Location) -> Result<Expr, WriteError> {
     if parameter.shape() == Shape::Many
         && parameter.variadic().is_none()
         && let Value::Many(items) = given
         && let [item] = items.as_slice()
         && !is_list(item)
     {
-        return value(item, &under(place, Segment::Item(0)));
+        return value(item, &under(location, Segment::Item(0)));
     }
-    value(given, place)
+    value(given, location)
 }
 
 /// Whether `value` is written as a list.
@@ -321,58 +324,61 @@ fn is_list(value: &Value) -> bool {
     }
 }
 
-fn value(value: &Value, place: &Place) -> Result<Expr, WriteError> {
+fn value(value: &Value, location: &Location) -> Result<Expr, WriteError> {
     Ok(match value {
-        Value::Expression(inner) => expression(inner, place)?,
+        Value::Expression(inner) => expression(inner, location)?,
         Value::Many(items) => Expr::new(ExprKind::List(
             items
                 .iter()
                 .enumerate()
-                .map(|(index, item)| self::value(item, &under(place, Segment::Item(index))))
+                .map(|(index, item)| self::value(item, &under(location, Segment::Item(index))))
                 .collect::<Result<_, _>>()?,
         )),
-        Value::Pairs(pairs) => dict(pairs, place)?,
-        Value::Table(name) => free(name, place)?,
+        Value::Pairs(pairs) => dict(pairs, location)?,
+        Value::Table(name) => free(name, location)?,
         scalar => python(scalar),
     })
 }
 
-fn dict(pairs: &[(Value, Value)], place: &Place) -> Result<Expr, WriteError> {
+fn dict(pairs: &[(Value, Value)], location: &Location) -> Result<Expr, WriteError> {
     Ok(Expr::new(ExprKind::Dict(
         pairs
             .iter()
             .enumerate()
             .map(|(index, (key, entry_value))| {
                 Ok((
-                    value(key, &under(place, Segment::Key(index)))?,
-                    value(entry_value, &under(place, Segment::Value(index)))?,
+                    value(key, &under(location, Segment::Key(index)))?,
+                    value(entry_value, &under(location, Segment::Value(index)))?,
                 ))
             })
             .collect::<Result<_, WriteError>>()?,
     )))
 }
 
-fn free(name: &str, place: &Place) -> Result<Expr, WriteError> {
+fn free(name: &str, location: &Location) -> Result<Expr, WriteError> {
     if names::is_free(name) {
         Ok(Expr::name(name))
     } else {
-        Err(WriteError::new(place.clone(), name.to_owned()))
+        Err(WriteError::new(location.clone(), name.to_owned()))
     }
 }
 
 /// An expression: a numeric literal, `True` or `False` alone where it is `pl.lit` of one with no
 /// method after it, and otherwise what it begins with and its methods.
-fn expression(expression: &Expression, place: &Place) -> Result<Expr, WriteError> {
+fn expression(expression: &Expression, location: &Location) -> Result<Expr, WriteError> {
     if let Some(bare) = bare_literal(expression) {
         return Ok(python(bare));
     }
     let head = match expression.start() {
         Start::Hole => Expr::new(ExprKind::Ellipsis),
-        Start::Input(name) => free(name, &under(place, Segment::Start))?,
+        Start::Input(name) => free(name, &under(location, Segment::Start))?,
         Start::Call(call) => {
             let (before, attributes) = names::written(names::entry_of(call));
             let mut links: Vec<Link> = attributes.into_iter().map(Link::attribute).collect();
-            links.push(Link::call(arguments(call, &under(place, Segment::Start))?));
+            links.push(Link::call(arguments(
+                call,
+                &under(location, Segment::Start),
+            )?));
             Expr::chain(Expr::name(before.unwrap_or(names::POLARS)), links)
         }
     };
@@ -382,7 +388,7 @@ fn expression(expression: &Expression, place: &Place) -> Result<Expr, WriteError
         links.extend(attributes.into_iter().map(Link::attribute));
         links.push(Link::call(arguments(
             link,
-            &under(place, Segment::Link(index)),
+            &under(location, Segment::Link(index)),
         )?));
     }
     Ok(Expr::chain(head, links))

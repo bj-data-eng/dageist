@@ -8,7 +8,7 @@ use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{self, After, InsertionPoint};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Expression, Place, Segment, Start, Value};
+use dageist_engine_contract::{Expression, Location, Segment, Start, Value};
 
 use super::Case;
 use super::documents::{StartPlan, call, field, filled, host_in, source_of, with_link, with_start};
@@ -49,7 +49,7 @@ impl<'a> Planner<'a> {
     }
 
     /// The document that holds the expression of `plan` in `context`, and its location.
-    pub(super) fn chain(&self, context: Context, plan: &Plan) -> (Document, Place) {
+    pub(super) fn chain(&self, context: Context, plan: &Plan) -> (Document, Location) {
         let hosted = host_in(context, plan.root);
         let start = source_of(context.outer(), plan.root);
         let mut document = with_start(&hosted.document, &hosted.at, &start);
@@ -239,7 +239,7 @@ fn long_chain(
 }
 
 /// The document of `made`.
-fn made_document(planner: &Planner<'_>, made: &Made) -> (Document, Place) {
+fn made_document(planner: &Planner<'_>, made: &Made) -> (Document, Location) {
     let context = planner.grid.contexts[made.context];
     planner.chain(
         context,
@@ -357,7 +357,7 @@ pub(super) fn entry_cases(
 /// that leaves the walk allowing the methods it allowed before, and the parameters given noted.
 fn fold_parameters(
     mut document: Document,
-    at: &Place,
+    at: &Location,
     made: &Made,
     allowed_before: &[bool],
     outer: Outer,

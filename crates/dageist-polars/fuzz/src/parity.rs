@@ -1103,8 +1103,8 @@ fn compare_reports(expected: &Report, found: &Report, leniency: &mut Leniency) -
                     &WireStepRefusal::from_model(found).map_err(|error| format!("{error:?}"))?,
                 ),
             )?,
-            (Outcome::Incomplete { place }, Outcome::Incomplete { place: actual }) => {
-                same("where a step is incomplete", place, actual)?;
+            (Outcome::Incomplete { location }, Outcome::Incomplete { location: actual }) => {
+                same("where a step is incomplete", location, actual)?;
             }
             (Outcome::NotRun { blocked_by }, Outcome::NotRun { blocked_by: actual }) => {
                 same("what blocks a step", blocked_by, actual)?;
@@ -1121,7 +1121,11 @@ fn compare_reports(expected: &Report, found: &Report, leniency: &mut Leniency) -
             &found.expressions().len(),
         )?;
         for (expected, found) in expected.expressions().iter().zip(found.expressions()) {
-            same("an expression's place", expected.place(), found.place())?;
+            same(
+                "an expression's place",
+                expected.location(),
+                found.location(),
+            )?;
             same(
                 "the links of an expression",
                 &expected.links().len(),

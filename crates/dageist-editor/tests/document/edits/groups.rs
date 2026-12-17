@@ -48,9 +48,9 @@ fn an_option_of_a_call_after_group_by_is_set_at_the_position_of_that_call() {
         json!({ "by": many(vec![field("k")]) }),
         vec![call("LazyGroupBy.first", json!({}))],
     )]);
-    let place = inside(0, "g", vec![Segment::Link(0), parameter("ignore_nulls")]);
+    let location = inside(0, "g", vec![Segment::Link(0), parameter("ignore_nulls")]);
     let edited = document
-        .set_argument(&place, Argument::Boolean(Some(true)))
+        .set_argument(&location, Argument::Boolean(Some(true)))
         .expect("an option of the call");
     assert_steps(
         &edited,
@@ -119,10 +119,10 @@ fn the_call_that_finishes_the_grouping_is_swapped_for_another_and_keeps_what_fit
             json!({ "ignore_nulls": { "boolean": true } }),
         )],
     )]);
-    let call_place = inside(0, "g", vec![Segment::Link(0)]);
+    let call_location = inside(0, "g", vec![Segment::Link(0)]);
     // `last` has the Boolean too, so it keeps the choice.
     let edited = document
-        .swap_group_call(&call_place, "LazyGroupBy.last")
+        .swap_group_call(&call_location, "LazyGroupBy.last")
         .expect("a swap");
     assert_steps(
         &edited,
@@ -137,7 +137,7 @@ fn the_call_that_finishes_the_grouping_is_swapped_for_another_and_keeps_what_fit
     );
     // `sum` has none to keep.
     let edited = document
-        .swap_group_call(&call_place, "LazyGroupBy.sum")
+        .swap_group_call(&call_location, "LazyGroupBy.sum")
         .expect("a swap");
     assert_steps(
         &edited,
@@ -149,7 +149,7 @@ fn the_call_that_finishes_the_grouping_is_swapped_for_another_and_keeps_what_fit
     );
     // A quantile must be given its share, which it is added with.
     let edited = document
-        .swap_group_call(&call_place, "LazyGroupBy.quantile")
+        .swap_group_call(&call_location, "LazyGroupBy.quantile")
         .expect("a swap");
     assert_steps(
         &edited,
@@ -207,10 +207,10 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
         matches!(error.problem(), EditProblem::NoStart { .. }),
         "{error}"
     );
-    // What is not a call of a step is no `Place` of one.
+    // What is not a call of a step is no `Location` of one.
     let error = refused(document.remove_group_call(&inside(0, "g", vec![parameter("by")])));
     assert!(
-        matches!(error.problem(), EditProblem::WrongPlace { .. }),
+        matches!(error.problem(), EditProblem::WrongLocation { .. }),
         "{error}"
     );
     let error = refused(document.remove_group_call(&inside(0, "g", vec![Segment::Link(2)])));

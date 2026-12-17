@@ -31,7 +31,7 @@ import {
   readTagged,
   readWord,
 } from './decode';
-import { readPlace, readRun } from './decode-run';
+import { readLocation, readRun } from './decode-run';
 
 /** The reader of arguments by their kind, built the first time one is read. */
 let argumentReader: Decode<ArgumentView> | null = null;
@@ -245,10 +245,10 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
       found: readField(fields, path, 'found', readThing),
     }),
   },
-  wrongPlace: {
+  wrongLocation: {
     fields: ['needs', 'found'],
     read: (fields, path) => ({
-      kind: 'wrongPlace',
+      kind: 'wrongLocation',
       needs: readField(fields, path, 'needs', readWord(WANTED)),
       found: readField(fields, path, 'found', readThing),
     }),
@@ -343,12 +343,12 @@ const readEditAnswer: Decode<EditAnswerView> = readTagged<EditAnswerView>('statu
     }),
   },
   refused: {
-    fields: ['revision', 'index', 'place', 'problem', 'message'],
+    fields: ['revision', 'index', 'location', 'problem', 'message'],
     read: (fields, path) => ({
       status: 'refused',
       revision: readField(fields, path, 'revision', readCount),
       index: readField(fields, path, 'index', readCount),
-      place: readField(fields, path, 'place', readPlace),
+      location: readField(fields, path, 'location', readLocation),
       problem: readField(fields, path, 'problem', readProblem),
       message: readField(fields, path, 'message', readString),
     }),

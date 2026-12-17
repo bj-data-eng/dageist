@@ -92,7 +92,8 @@ fn walked(item: Value) -> (Option<InsertionPoint>, Option<&'static str>) {
         .expressions()
         .iter()
         .find(|expression| {
-            expression.place().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
+            expression.location().path()
+                == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
         })
         .and_then(|expression| expression.insertion_points().last().copied().flatten());
     (gave, refused_by(&walk))

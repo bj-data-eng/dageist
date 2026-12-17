@@ -17,7 +17,7 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::fill;
 use dageist_engine_contract::{
-    Call, Dtype, EngineError, Expression, Field, Given, Place, Rule, Schema, Segment, Start,
+    Call, Dtype, EngineError, Expression, Field, Given, Location, Rule, Schema, Segment, Start,
     StepId, Value,
 };
 
@@ -59,12 +59,12 @@ impl Walker<'_> {
                 Some(Value::String(name)) => name.clone(),
                 _ => "len".to_owned(),
             };
-            let place = self
+            let location = self
                 .base
                 .clone()
                 .then(Segment::Link(finish_at))
                 .then(Segment::Parameter("name".to_owned()));
-            given.push((place, Some(name)));
+            given.push((location, Some(name)));
         }
         // Where the order of the groups is kept a key is one value or as many as the rows, and a key
         // that takes some of the values is not either, but by chance of the data.
@@ -79,11 +79,11 @@ impl Walker<'_> {
                     *shape == Shape::Counted
                         && !matches!(count, Count::Exactly(1) | Count::AtMost(1))
                 })
-                .map(|(place, _, _)| place.clone());
-            if let Some(place) = some {
+                .map(|(location, _, _)| location.clone());
+            if let Some(location) = some {
                 let refusal = rule_refusal(Rule::KeptOrderNeedsKeysOfTheRows);
                 self.refusal.get_or_insert(WalkRefusal {
-                    place,
+                    location,
                     refusal,
                     at_end: true,
                     argument_unknown: false,
@@ -92,12 +92,12 @@ impl Walker<'_> {
             }
         }
         let mut seen: Vec<&String> = Vec::new();
-        for (place, name) in &given {
+        for (location, name) in &given {
             let Some(name) = name else { continue };
             if seen.contains(&name) {
                 if let Err(refusal) = rule_forbids_a_grouped_name_given_twice(name) {
                     self.refusal.get_or_insert(WalkRefusal {
-                        place: place.clone(),
+                        location: location.clone(),
                         refusal,
                         at_end: true,
                         argument_unknown: false,
@@ -119,7 +119,7 @@ impl Walker<'_> {
         &mut self,
         finish: &Call,
         finish_at: usize,
-        keys: &[(Place, Option<String>)],
+        keys: &[(Location, Option<String>)],
     ) -> Result<(), EngineError> {
         let method = match finish.entry_id() {
             "LazyGroupBy.sum" => "Expr.sum",
@@ -352,17 +352,17 @@ impl Walker<'_> {
         let walk = step.walk(index, self.source, self.inputs, self.questions)?;
         if let Some(found) = walk.refusal() {
             // The way to the argument of the method, which is the argument of the step.
-            let way = found.place().path();
+            let way = found.location().path();
             let at = way
                 .iter()
                 .position(|segment| matches!(segment, Segment::Link(_)))
                 .map_or(way.len(), |at| at + 1);
-            let place = way[at..]
+            let location = way[at..]
                 .iter()
                 .cloned()
-                .fold(self.base.clone(), Place::then);
+                .fold(self.base.clone(), Location::then);
             self.refusal.get_or_insert(WalkRefusal {
-                place,
+                location,
                 refusal: found.refusal().clone(),
                 at_end: found.at_end(),
                 argument_unknown: found.argument_unknown(),
@@ -378,8 +378,8 @@ impl Walker<'_> {
     }
 
     /// Refuses at `place`, with the words of a rule, the walk of a step as `refuse` does.
-    fn refuse_rule(&mut self, place: Vec<Segment>, refused: (Rule, String)) {
-        self.path = place;
+    fn refuse_rule(&mut self, location: Vec<Segment>, refused: (Rule, String)) {
+        self.path = location;
         self.refuse(&rule_refusal_because(refused.0, &refused.1), false);
         self.path.clear();
     }
@@ -421,13 +421,13 @@ impl Walker<'_> {
     fn take_what_a_select_refuses(
         &mut self,
         walk: &Walk,
-        place: Vec<Segment>,
+        location: Vec<Segment>,
         column: Option<&str>,
     ) -> bool {
         if let Some(found) = walk.refusal() {
-            let place = place.into_iter().fold(self.base.clone(), Place::then);
+            let location = location.into_iter().fold(self.base.clone(), Location::then);
             self.refusal.get_or_insert(WalkRefusal {
-                place,
+                location,
                 refusal: found.refusal().clone(),
                 at_end: found.at_end(),
                 argument_unknown: found.argument_unknown(),
@@ -448,11 +448,11 @@ impl Walker<'_> {
     fn refuse_what_a_select_refuses(
         &mut self,
         items: Vec<Value>,
-        place: Vec<Segment>,
+        location: Vec<Segment>,
         column: &str,
     ) -> Result<bool, EngineError> {
         let walk = self.walk_select(self.source, items)?;
-        Ok(self.take_what_a_select_refuses(&walk, place, Some(column)))
+        Ok(self.take_what_a_select_refuses(&walk, location, Some(column)))
     }
 
     /// The names the parameters `parameters` name together, as Python reads them: each parameter is a
@@ -508,7 +508,7 @@ impl Walker<'_> {
             return;
         }
         let refused = self.walked.iter().find_map(|walked| {
-            let [Segment::Parameter(name)] = walked.place().path() else {
+            let [Segment::Parameter(name)] = walked.location().path() else {
                 return None;
             };
             if name != "indices" {
@@ -579,7 +579,7 @@ impl Walker<'_> {
                 ));
             }
         }
-        for (place, name, dtype) in casts {
+        for (location, name, dtype) in casts {
             if self.source.get(&name).is_none() {
                 continue;
             }
@@ -594,7 +594,7 @@ impl Walker<'_> {
                 )),
                 vec![Call::from_parts("Expr.cast", given)],
             ));
-            if self.refuse_what_a_select_refuses(vec![cast], place, &name)? {
+            if self.refuse_what_a_select_refuses(vec![cast], location, &name)? {
                 return Ok(());
             }
         }
@@ -650,12 +650,12 @@ impl Walker<'_> {
                     None => field.name().to_owned(),
                 };
                 if made.contains(&written) {
-                    let place = if given {
+                    let location = if given {
                         vec![Segment::Parameter("columns".to_owned())]
                     } else {
                         Vec::new()
                     };
-                    self.refuse_rule(place, forbids_unnest_name(&written));
+                    self.refuse_rule(location, forbids_unnest_name(&written));
                     return;
                 }
                 made.push(written);
@@ -683,7 +683,7 @@ impl Walker<'_> {
             variable.clone().unwrap_or_else(|| "variable".to_owned()),
             value.clone().unwrap_or_else(|| "value".to_owned()),
         );
-        let place_of = |given: &Option<String>, parameter: &str| {
+        let location_of = |given: &Option<String>, parameter: &str| {
             if given.is_some() {
                 vec![Segment::Parameter(parameter.to_owned())]
             } else {
@@ -692,14 +692,14 @@ impl Walker<'_> {
         };
         if self.source.get(&variable_name).is_some() {
             self.refuse_rule(
-                place_of(&variable, "variable_name"),
+                location_of(&variable, "variable_name"),
                 forbids_unpivot_name(&variable_name),
             );
             return Ok(());
         }
         if self.source.get(&value_name).is_some() || variable_name == value_name {
             self.refuse_rule(
-                place_of(&value, "value_name"),
+                location_of(&value, "value_name"),
                 forbids_unpivot_name(&value_name),
             );
             return Ok(());
@@ -731,7 +731,7 @@ impl Walker<'_> {
                 .filter(|name| !index.names.iter().any(|(_, held)| held == name))
                 .collect()
         };
-        let place = if on_given {
+        let location = if on_given {
             vec![Segment::Parameter("on".to_owned())]
         } else {
             Vec::new()
@@ -747,12 +747,12 @@ impl Walker<'_> {
             match unpivot_opaque_meeting(&held, next) {
                 Some(Ok(met)) => held = met,
                 Some(Err(refused)) => {
-                    self.refuse_rule(place, refused);
+                    self.refuse_rule(location, refused);
                     return Ok(());
                 }
                 None if held == *next => {}
                 None => {
-                    let Some(met) = self.meet_as_coalesce(&held, next, &place)? else {
+                    let Some(met) = self.meet_as_coalesce(&held, next, &location)? else {
                         return Ok(());
                     };
                     held = met;
@@ -770,7 +770,7 @@ impl Walker<'_> {
         &mut self,
         held: &Dtype,
         next: &Dtype,
-        place: &[Segment],
+        location: &[Segment],
     ) -> Result<Option<Dtype>, EngineError> {
         let two = Schema::try_from_fields(vec![
             Field::new("held", held.clone()),
@@ -789,7 +789,7 @@ impl Walker<'_> {
             Vec::new(),
         ));
         let walk = self.walk_select(&two, vec![coalesce])?;
-        if self.take_what_a_select_refuses(&walk, place.to_vec(), None) {
+        if self.take_what_a_select_refuses(&walk, location.to_vec(), None) {
             return Ok(None);
         }
         // The expressions of the select are those inside another's arguments first, and the select's

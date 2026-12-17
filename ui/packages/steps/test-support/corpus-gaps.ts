@@ -68,7 +68,7 @@ export interface CorpusFound {
   /**
    * How many expressions the walk did not place, so that no list at their position could be asked.
    */
-  readonly unplaced: readonly string[];
+  readonly withoutContext: readonly string[];
 }
 
 /** Returns whether `value` is one value of the kind `control` draws, or why it is not. */
@@ -225,7 +225,7 @@ const ALLOWED: VerdictView = {
 class Rebuild {
   readonly gaps = new Map<string, { cover: Cover; pieces: string[] }>();
   readonly failures: string[] = [];
-  readonly unplaced: string[] = [];
+  readonly withoutContext: string[] = [];
   pieces = 0;
   /** The entry of the step being rebuilt. */
   private stepEntry = '';
@@ -383,7 +383,7 @@ class Rebuild {
   /** The walk of the expression at `path`, which is the first where a join key is walked twice. */
   private walked(report: StepReportView, path: Path): WalkedExpressionView | null {
     const key = pathKey(path);
-    return report.walk.expressions.find((held) => pathKey(held.place.path) === key) ?? null;
+    return report.walk.expressions.find((held) => pathKey(held.location.path) === key) ?? null;
   }
 
   /**
@@ -401,7 +401,7 @@ class Rebuild {
     const context = walked?.context ?? null;
     if (walked === null) {
       // The step was not run, so nothing of it was walked.
-      this.unplaced.push(piece);
+      this.withoutContext.push(piece);
     } else if (context === null) {
       // The walk reached the expression and named no position that holds it.
       const first = path[0];
@@ -635,7 +635,7 @@ export function rebuildCorpus(
     gaps: rebuild.gaps,
     failures: rebuild.failures,
     pieces: rebuild.pieces,
-    unplaced: rebuild.unplaced,
+    withoutContext: rebuild.withoutContext,
   };
 }
 

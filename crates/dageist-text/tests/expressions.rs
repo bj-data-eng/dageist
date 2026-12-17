@@ -4,17 +4,21 @@
 //! corpus's expressions are held to what [`write`] gives of the whole document.
 
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Call, Expression, Place, Segment, Start, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, Expression, Location, Segment, Start, TimeZonePolicy, Value};
 use dageist_text::{write, write_expression};
 
 use dageist_test_support::corpus::timing_steps;
 
-/// Every expression `value` holds, itself and those inside its calls, each with its `Place`.
-fn expressions_in<'a>(value: &'a Value, place: &Place, found: &mut Vec<(&'a Expression, Place)>) {
-    let under = |segment| place.clone().then(segment);
+/// Every expression `value` holds, itself and those inside its calls, each with its `Location`.
+fn expressions_in<'a>(
+    value: &'a Value,
+    location: &Location,
+    found: &mut Vec<(&'a Expression, Location)>,
+) {
+    let under = |segment| location.clone().then(segment);
     match value {
         Value::Expression(expression) => {
-            found.push((expression, place.clone()));
+            found.push((expression, location.clone()));
             if let Start::Call(call) = expression.start() {
                 expressions_of_call(call, &under(Segment::Start), found);
             }
@@ -39,11 +43,11 @@ fn expressions_in<'a>(value: &'a Value, place: &Place, found: &mut Vec<(&'a Expr
 
 fn expressions_of_call<'a>(
     call: &'a Call,
-    place: &Place,
-    found: &mut Vec<(&'a Expression, Place)>,
+    location: &Location,
+    found: &mut Vec<(&'a Expression, Location)>,
 ) {
     for given in call.arguments() {
-        let at = place
+        let at = location
             .clone()
             .then(Segment::Parameter(given.parameter().to_owned()));
         expressions_in(given.value(), &at, found);
@@ -67,18 +71,18 @@ fn each_expression_of_the_timing_corpus_is_written_as_its_document_writes_it() {
     let whole = unlaid(&write(&document).expect("the corpus is written"));
     let mut found = Vec::new();
     for (index, step) in document.steps().iter().enumerate() {
-        let place = Place::of_step(index, Some(step.id().clone()));
-        expressions_of_call(step.call(), &place, &mut found);
+        let location = Location::of_step(index, Some(step.id().clone()));
+        expressions_of_call(step.call(), &location, &mut found);
         for (at, link) in step.links().iter().enumerate() {
-            expressions_of_call(link, &place.clone().then(Segment::Link(at)), &mut found);
+            expressions_of_call(link, &location.clone().then(Segment::Link(at)), &mut found);
         }
     }
     assert!(found.len() > 20, "{} expressions", found.len());
     let mut longer = 0;
-    for (expression, place) in found {
-        let line = write_expression(expression, &place).expect("written");
+    for (expression, location) in found {
+        let line = write_expression(expression, &location).expect("written");
         assert!(!line.contains('\n'), "{line}");
-        assert!(whole.contains(&unlaid(&line)), "{place}: {line}");
+        assert!(whole.contains(&unlaid(&line)), "{location}: {line}");
         // The document breaks such an expression across lines, and it is still one line here.
         if line.chars().count() > dageist_syntax::WIDTH {
             longer += 1;
@@ -100,9 +104,9 @@ fn a_column_is_written_as_pl_col_of_its_name() {
     let Value::Expression(first) = &by[0] else {
         panic!("the corpus sorts by expressions");
     };
-    let place = Place::of_step(0, Some(sort.id().clone()));
+    let location = Location::of_step(0, Some(sort.id().clone()));
     assert_eq!(
-        write_expression(first, &place).expect("written"),
+        write_expression(first, &location).expect("written"),
         "pl.col(\"document_id\")"
     );
 }

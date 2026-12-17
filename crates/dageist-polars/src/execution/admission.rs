@@ -7,12 +7,12 @@ use dageist_catalog::call::{
 };
 use dageist_catalog::{ArgumentPart, Entry};
 use dageist_engine_contract::{
-    AllowedStep, BuildError, Call, Expression, Place, Segment, Start, Value,
+    AllowedStep, BuildError, Call, Expression, Location, Segment, Start, Value,
 };
 
 #[derive(Debug)]
 pub(super) struct AdmissionError {
-    place: Place,
+    location: Location,
     fault: Fault,
 }
 
@@ -43,20 +43,20 @@ enum Fault {
 impl AdmissionError {
     fn new(fault: Fault) -> Self {
         Self {
-            place: Place::default(),
+            location: Location::default(),
             fault,
         }
     }
 
     fn under(mut self, segment: Segment) -> Self {
-        self.place = self.place.under(segment);
+        self.location = self.location.under(segment);
         self
     }
 }
 
 impl fmt::Display for AdmissionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: ", self.place)?;
+        write!(formatter, "{}: ", self.location)?;
         match &self.fault {
             Fault::UnknownEntry(entry) => write!(formatter, "there is no entry {entry:?}"),
             Fault::WrongPosition { entry, expected } => {
@@ -100,7 +100,7 @@ impl std::error::Error for AdmissionError {
 
 pub(super) fn validate(step: &AllowedStep<'_>) -> Result<(), AdmissionError> {
     group(step.call, step.links).map_err(|mut error| {
-        error.place = error.place.in_step(step.index, Some(step.id.clone()));
+        error.location = error.location.in_step(step.index, Some(step.id.clone()));
         error
     })
 }
@@ -140,12 +140,12 @@ fn checked(call: &Call, position: CallPosition) -> Result<&'static Entry, Admiss
             ArgumentPart::Value(index) => Segment::Value(index),
         }));
         let mut admitted = AdmissionError::new(Fault::Arguments(Box::new(error.into())));
-        admitted.place = admitted.place.under_all(path);
+        admitted.location = admitted.location.under_all(path);
         admitted
     })?;
     if let Some(path) = first_non_finite(call.arguments()) {
         let mut error = AdmissionError::new(Fault::NonFinite);
-        error.place = error.place.under_all(path);
+        error.location = error.location.under_all(path);
         return Err(error);
     }
     for given in call.arguments() {

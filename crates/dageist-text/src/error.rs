@@ -5,7 +5,7 @@ use std::fmt;
 
 use dageist_catalog::Reason;
 use dageist_editor::document::DocumentRefusal;
-use dageist_engine_contract::{DtypeError, Place};
+use dageist_engine_contract::{DtypeError, Location};
 use dageist_syntax::{Span, SyntaxProblem};
 
 /// Source text that was not read as a document: where, and why.
@@ -185,19 +185,19 @@ const fn reason_words(reason: Reason) -> &'static str {
 /// as a bare name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WriteError {
-    place: Place,
+    location: Location,
     name: String,
 }
 
 impl WriteError {
-    pub(crate) const fn new(place: Place, name: String) -> Self {
-        Self { place, name }
+    pub(crate) const fn new(location: Location, name: String) -> Self {
+        Self { location, name }
     }
 
     /// Where the name stands in the document.
     #[must_use]
-    pub const fn place(&self) -> &Place {
-        &self.place
+    pub const fn location(&self) -> &Location {
+        &self.location
     }
 
     /// The name.
@@ -213,7 +213,7 @@ impl fmt::Display for WriteError {
             formatter,
             "{}: the input `{}` cannot be written bare: it is no Python name, or it is `lf`, `pl`, \
              `dg` or a word of Python's own",
-            self.place, self.name
+            self.location, self.name
         )
     }
 }

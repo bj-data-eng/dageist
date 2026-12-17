@@ -57,7 +57,7 @@ fn the_walk_refuses_a_column_drop_nans_looks_at_where_a_test_for_a_nan_is_refuse
     // does of the step: `is_nan operation not supported for dtype str`.
     let walk = looking_at(&["a", "s"]);
     let refusal = walk.refusal().expect("a text column is refused");
-    assert_eq!(refusal.place().to_string(), "step \"s\", subset");
+    assert_eq!(refusal.location().to_string(), "step \"s\", subset");
     assert_eq!(
         refusal.refusal().source(),
         RefusalSource::Polars(Stage::Rows)
@@ -101,7 +101,7 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
     // A string is no share, for the integer and the float that Polars computes a quantile of.
     let walk = walked(&quantile(share(json!({ "string": "x" }))));
     let refusal = walk.refusal().expect("a text share is refused");
-    assert_eq!(refusal.place().to_string(), "step \"s\", quantile");
+    assert_eq!(refusal.location().to_string(), "step \"s\", quantile");
     assert_eq!(
         refusal.refusal().source(),
         RefusalSource::Polars(Stage::Schema)
@@ -154,7 +154,7 @@ fn the_walk_judges_the_count_and_the_fill_of_a_shift_for_each_column() {
     // The fill is one value, which a column is not.
     let walk = shifted(json!({ "fill_value": field("a") }));
     let refusal = walk.refusal().expect("a column fill is refused");
-    assert_eq!(refusal.place().to_string(), "step \"s\"");
+    assert_eq!(refusal.location().to_string(), "step \"s\"");
     assert!(matches!(refusal.refusal().source(), RefusalSource::Rule(_)));
     // The count is one value too.
     assert!(shifted(json!({ "n": field("a") })).refusal().is_some());
@@ -180,7 +180,7 @@ fn fills(value: Value, supertype: Option<bool>, dtype: Dtype) -> bool {
     }
     let refusal = walked_over(&one("LazyFrame.fill_null", given), &schema([("c", dtype)]))
         .refusal()
-        .map(|found| found.place().to_string());
+        .map(|found| found.location().to_string());
     match refusal.as_deref() {
         None => false,
         Some("step \"s\"") => true,
@@ -246,21 +246,21 @@ fn the_walk_asks_a_fill_of_the_columns_python_fills() {
     assert!(by("forward", &numbers).refusal().is_none());
     let refusal = by("mean", &schema([("s", Dtype::String)]))
         .refusal()
-        .map(|found| found.place().to_string());
+        .map(|found| found.location().to_string());
     assert_eq!(refusal.as_deref(), Some("step \"s\""));
     // Dates have a mean, as a column of dates is filled by it.
     let dates = schema([("a", Dtype::Date), ("b", Dtype::Date)]);
     assert!(by("mean", &dates).refusal().is_none());
 }
 
-/// The rule a refusal of the step comes from, and the `Place` it is at.
+/// The rule a refusal of the step comes from, and the `Location` it is at.
 fn rule_of(walk: &dageist_editor::document::Walk) -> Option<(String, String)> {
     walk.refusal().map(|found| {
         let name = match found.refusal().source() {
             RefusalSource::Rule(rule) => rule.name().to_owned(),
             other => format!("{other:?}"),
         };
-        (name, found.place().to_string())
+        (name, found.location().to_string())
     })
 }
 
@@ -429,7 +429,7 @@ fn a_unique_is_refused_a_list_of_no_key_and_nothing_else() {
     };
     let walk = keyed(json!([]));
     let refusal = walk.refusal().expect("a list of no key is refused");
-    assert_eq!(refusal.place().to_string(), "step \"s\", subset");
+    assert_eq!(refusal.location().to_string(), "step \"s\", subset");
     assert!(matches!(
         refusal.refusal().source(),
         RefusalSource::Rule(rule) if rule.name() == "unique-keys-are-not-empty"
@@ -461,7 +461,7 @@ fn a_unique_is_refused_a_key_that_is_a_number_or_a_boolean_written_alone() {
     ] {
         let walk = keyed(literal(value.clone(), None));
         let refusal = walk.refusal().expect("a bare key is refused");
-        assert_eq!(refusal.place().to_string(), "step \"s\", subset");
+        assert_eq!(refusal.location().to_string(), "step \"s\", subset");
         assert!(matches!(
             refusal.refusal().source(),
             RefusalSource::Rule(rule) if rule.name() == "unique-key-is-not-a-bare-value"
@@ -501,7 +501,7 @@ fn a_clear_holds_a_count_and_no_expression() {
     );
 }
 
-/// The rule a refusal comes from and the `Place` it is at, as `rule_of` reads them, for a step of
+/// The rule a refusal comes from and the `Location` it is at, as `rule_of` reads them, for a step of
 /// the table of `source`.
 fn rule_over(text: &str, source: &dageist_engine_contract::Schema) -> Option<(String, String)> {
     rule_of(&walked_over(text, source))
@@ -537,7 +537,7 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
     let walk = cast(pairs_of(&[("a", "Float64"), ("d", "Boolean")]));
     let refusal = walk.refusal().expect("a date is not cast to a flag");
     assert_eq!(
-        refusal.place().to_string(),
+        refusal.location().to_string(),
         "step \"s\", dtypes entry 2 value"
     );
     assert_eq!(refusal.column(), Some("d"));
@@ -600,7 +600,7 @@ fn a_cast_of_one_dtype_is_judged_for_every_column() {
     assert!(cast("String", None).refusal().is_none());
     let walk = cast("Boolean", None);
     let refusal = walk.refusal().expect("a date is not cast to a flag");
-    assert_eq!(refusal.place().to_string(), "step \"s\", dtypes");
+    assert_eq!(refusal.location().to_string(), "step \"s\", dtypes");
     // How strict the cast is does not change what the tables say of a conversion that is
     // never supported.
     assert!(cast("Boolean", Some(false)).refusal().is_some());
@@ -614,7 +614,7 @@ fn a_string_column_cast_to_float64_is_refused_without_the_frame_the_tables_were_
     let table = schema([("product_id", Dtype::Int64), ("product", Dtype::String)]);
     let cast =
         |dtypes: Value| walked_over(&one("LazyFrame.cast", json!({ "dtypes": dtypes })), &table);
-    for (dtypes, place) in [
+    for (dtypes, location) in [
         (
             pairs_of(&[("product_id", "Float64"), ("product", "Float64")]),
             "step \"s\", dtypes entry 2 value",
@@ -623,7 +623,7 @@ fn a_string_column_cast_to_float64_is_refused_without_the_frame_the_tables_were_
     ] {
         let walk = cast(dtypes);
         let refusal = walk.refusal().expect("a string is not cast to a float");
-        assert_eq!(refusal.place().to_string(), place);
+        assert_eq!(refusal.location().to_string(), location);
         assert_eq!(
             refusal.refusal().source(),
             RefusalSource::Polars(Stage::Rows)
@@ -654,7 +654,7 @@ fn a_cast_that_names_two_columns_is_refused_for_the_second_and_a_list_in_polars_
     let walk = cast(both);
     let refusal = walk.refusal().expect("a string is not cast to a float");
     assert_eq!(
-        refusal.place().to_string(),
+        refusal.location().to_string(),
         "step \"s\", dtypes entry 1 value"
     );
     assert_eq!(refusal.column(), Some("product"));
@@ -832,7 +832,7 @@ fn an_unpivot_is_judged_by_what_its_columns_are_together() {
     let refusal = walk
         .refusal()
         .expect("a date and a length of time are no one dtype");
-    assert_eq!(refusal.place().to_string(), "step \"s\", on");
+    assert_eq!(refusal.location().to_string(), "step \"s\", on");
 }
 
 /// Where the tables give the supertype of two unequal columns, an unpivot of them is known, with or

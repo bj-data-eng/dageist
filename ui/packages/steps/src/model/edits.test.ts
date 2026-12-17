@@ -17,7 +17,7 @@ describe('what the editor does with a refused edit', () => {
       { kind: 'stepChanged', found: 'a' },
       { kind: 'nothing' },
       { kind: 'doesNotFit', found: { kind: 'step' } },
-      { kind: 'wrongPlace', needs: 'call', found: { kind: 'step' } },
+      { kind: 'wrongLocation', needs: 'call', found: { kind: 'step' } },
       { kind: 'notPerItem' },
       { kind: 'noDefault' },
       { kind: 'outOfRange', index: 3, len: 2 },

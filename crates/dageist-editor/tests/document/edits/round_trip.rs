@@ -1,7 +1,7 @@
 //! Every edit gives a document that the reader reads back as the same
 //! document. The first tests add each function of the catalogue; the last makes
 //! many edits one after another, chosen by a generator with a fixed seed, over
-//! every `Place` the documents it makes have, and checks each document that an
+//! every `Location` the documents it makes have, and checks each document that an
 //! edit gives: that it reads back, and that the edit did what it is for.
 
 use crate::support::fixture_engine;
@@ -10,7 +10,8 @@ use dageist_editor::catalog::{self, StepFrame};
 use dageist_editor::document::{Document, EditError, field_start};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, Place, RequestContext, Segment, Start, TimeZonePolicy, Value,
+    Call, DocumentDtype, Expression, Location, RequestContext, Segment, Start, TimeZonePolicy,
+    Value,
 };
 
 use super::{json_of, parameter, step_at};
@@ -70,7 +71,7 @@ fn a_call_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself
         r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}]}}}}]}"#, TimeZonePolicy::Validate,
 )
     .expect("a document");
-    let expression = Place::of_step(0, None)
+    let expression = Location::of_step(0, None)
         .then(parameter("exprs"))
         .then(Segment::Item(0));
     let methods: Vec<&Entry> = dageist_catalog::entries()
@@ -93,84 +94,84 @@ fn a_call_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself
     }
 }
 
-/// What a document holds, by `Place`.
+/// What a document holds, by `Location`.
 #[derive(Default)]
-struct Places {
+struct Locations {
     /// Each call, with its entry.
-    calls: Vec<(Place, &'static Entry)>,
+    calls: Vec<(Location, &'static Entry)>,
     /// Each expression, with how many methods it has.
-    expressions: Vec<(Place, usize)>,
-    lists: Vec<Place>,
+    expressions: Vec<(Location, usize)>,
+    lists: Vec<Location>,
     /// Each pairs, with how many entries it has.
-    pairs: Vec<(Place, usize)>,
+    pairs: Vec<(Location, usize)>,
     /// Each argument, and each item, key and value inside one.
-    values: Vec<Place>,
-    /// Each method, as the expression's `Place`, where it is and how many methods there are.
-    links: Vec<(Place, usize, usize)>,
+    values: Vec<Location>,
+    /// Each method, as the expression's `Location`, where it is and how many methods there are.
+    links: Vec<(Location, usize, usize)>,
 }
 
-fn places_of(document: &Document) -> Places {
-    let mut places = Places::default();
+fn locations_of(document: &Document) -> Locations {
+    let mut locations = Locations::default();
     for (index, step) in document.steps().iter().enumerate() {
-        call_places(
+        call_locations(
             step.call(),
-            &Place::of_step(index, Some(step.id().clone())),
-            &mut places,
+            &Location::of_step(index, Some(step.id().clone())),
+            &mut locations,
         );
     }
-    places
+    locations
 }
 
 fn call_entry(call: &Call) -> &'static Entry {
     dageist_catalog::entry(call.entry_id()).expect("an authored catalogue entry")
 }
 
-fn call_places(call: &Call, place: &Place, places: &mut Places) {
-    places.calls.push((place.clone(), call_entry(call)));
+fn call_locations(call: &Call, location: &Location, locations: &mut Locations) {
+    locations.calls.push((location.clone(), call_entry(call)));
     for given in call.arguments() {
-        value_places(
+        value_locations(
             given.value(),
-            &place.clone().then(parameter(given.parameter())),
-            places,
+            &location.clone().then(parameter(given.parameter())),
+            locations,
         );
     }
 }
 
-fn value_places(value: &Value, place: &Place, places: &mut Places) {
-    places.values.push(place.clone());
+fn value_locations(value: &Value, location: &Location, locations: &mut Locations) {
+    locations.values.push(location.clone());
     match value {
         Value::Expression(expression) => {
-            places
+            locations
                 .expressions
-                .push((place.clone(), expression.links().len()));
+                .push((location.clone(), expression.links().len()));
             if let Start::Call(start) = expression.start() {
-                call_places(start, &place.clone().then(Segment::Start), places);
+                call_locations(start, &location.clone().then(Segment::Start), locations);
             }
             for (at, link) in expression.links().iter().enumerate() {
-                places
+                locations
                     .links
-                    .push((place.clone(), at, expression.links().len()));
-                call_places(link, &place.clone().then(Segment::Link(at)), places);
+                    .push((location.clone(), at, expression.links().len()));
+                call_locations(link, &location.clone().then(Segment::Link(at)), locations);
             }
         }
         Value::Many(items) => {
-            places.lists.push(place.clone());
+            locations.lists.push(location.clone());
             for (at, item) in items.iter().enumerate() {
-                value_places(item, &place.clone().then(Segment::Item(at)), places);
+                value_locations(item, &location.clone().then(Segment::Item(at)), locations);
             }
         }
         Value::Pairs(pairs) => {
-            places.pairs.push((place.clone(), pairs.len()));
+            locations.pairs.push((location.clone(), pairs.len()));
             for (at, (key, entry)) in pairs.iter().enumerate() {
-                value_places(key, &place.clone().then(Segment::Key(at)), places);
-                value_places(entry, &place.clone().then(Segment::Value(at)), places);
+                value_locations(key, &location.clone().then(Segment::Key(at)), locations);
+                value_locations(entry, &location.clone().then(Segment::Value(at)), locations);
             }
         }
         _ => {}
     }
 }
 
-/// What is at a `Place` of a document.
+/// What is at a `Location` of a document.
 enum Node<'a> {
     Call(&'a Call),
     Value(&'a Value),
@@ -178,9 +179,9 @@ enum Node<'a> {
 
 /// Follows `place` through `document` by the meaning of its segments, as no function of the
 /// engine's edits does.
-fn node_at<'a>(document: &'a Document, place: &Place) -> Option<Node<'a>> {
-    let mut node = Node::Call(document.steps().get(place.step_index()?)?.call());
-    for segment in place.path() {
+fn node_at<'a>(document: &'a Document, location: &Location) -> Option<Node<'a>> {
+    let mut node = Node::Call(document.steps().get(location.step_index()?)?.call());
+    for segment in location.path() {
         node = match (node, segment) {
             (Node::Call(call), Segment::Parameter(name)) => Node::Value(call.argument(name)?),
             (Node::Value(Value::Many(items)), Segment::Item(at)) => Node::Value(items.get(*at)?),
@@ -203,23 +204,23 @@ fn node_at<'a>(document: &'a Document, place: &Place) -> Option<Node<'a>> {
     Some(node)
 }
 
-fn value_at<'a>(document: &'a Document, place: &Place) -> Option<&'a Value> {
-    match node_at(document, place)? {
+fn value_at<'a>(document: &'a Document, location: &Location) -> Option<&'a Value> {
+    match node_at(document, location)? {
         Node::Value(value) => Some(value),
         Node::Call(_) => None,
     }
 }
 
-fn expression_at<'a>(document: &'a Document, place: &Place) -> Option<&'a Expression> {
-    match value_at(document, place)? {
+fn expression_at<'a>(document: &'a Document, location: &Location) -> Option<&'a Expression> {
+    match value_at(document, location)? {
         Value::Expression(expression) => Some(expression),
         _ => None,
     }
 }
 
 /// The entries of the methods of the expression at `place`, in order.
-fn links_of<'a>(document: &'a Document, place: &Place) -> Vec<&'a str> {
-    expression_at(document, place)
+fn links_of<'a>(document: &'a Document, location: &Location) -> Vec<&'a str> {
+    expression_at(document, location)
         .map(|expression| {
             expression
                 .links()
@@ -231,8 +232,8 @@ fn links_of<'a>(document: &'a Document, place: &Place) -> Vec<&'a str> {
 }
 
 /// The items of the list at `place`.
-fn items_of(document: &Document, place: &Place) -> Vec<Value> {
-    match value_at(document, place) {
+fn items_of(document: &Document, location: &Location) -> Vec<Value> {
+    match value_at(document, location) {
         Some(Value::Many(items)) => items.clone(),
         _ => Vec::new(),
     }
@@ -242,13 +243,13 @@ type Json = serde_json::Value;
 
 /// Follows `place` through the JSON of a document by what the document format says each segment
 /// is, as no function of the engine's edits does.
-fn json_node<'a>(json: &'a mut Json, place: &Place) -> Option<&'a mut Json> {
+fn json_node<'a>(json: &'a mut Json, location: &Location) -> Option<&'a mut Json> {
     let mut node = json
         .get_mut("steps")?
-        .get_mut(place.step_index()?)?
+        .get_mut(location.step_index()?)?
         .get_mut("call")?;
     let mut in_call = true;
-    for segment in place.path() {
+    for segment in location.path() {
         node = match (in_call, segment) {
             (true, Segment::Parameter(name)) => {
                 in_call = false;
@@ -279,12 +280,12 @@ fn array_in<'a>(node: &'a mut Json, keys: &[&str]) -> Option<&'a mut Vec<Json>> 
     node.as_array_mut()
 }
 
-/// The `Place` of the call or value that holds the one at `place`.
-fn parent_of(place: &Place) -> Place {
-    let path = place.path();
+/// The `Location` of the call or value that holds the one at `place`.
+fn parent_of(location: &Location) -> Location {
+    let path = location.path();
     let kept = path.len().saturating_sub(1);
     path[..kept].iter().fold(
-        Place::of_step(place.step_index().unwrap_or_default(), None),
+        Location::of_step(location.step_index().unwrap_or_default(), None),
         |parent, segment| parent.then(segment.clone()),
     )
 }
@@ -312,14 +313,14 @@ fn key_count(call: &Call, of: &str) -> usize {
 fn mask_per_key_values(
     before: &Document,
     after: &Document,
-    place: &Place,
+    location: &Location,
     expected: &mut Json,
     actual: &mut Json,
 ) {
-    let path = place.path();
+    let path = location.path();
     let nearest = (0..=path.len()).rev().find_map(|kept| {
         let prefix = path[..kept].iter().fold(
-            Place::of_step(place.step_index()?, None),
+            Location::of_step(location.step_index()?, None),
             |parent, segment| parent.then(segment.clone()),
         );
         match node_at(before, &prefix)? {
@@ -327,10 +328,10 @@ fn mask_per_key_values(
             Node::Value(_) => None,
         }
     });
-    let Some((call_place, was)) = nearest else {
+    let Some((call_location, was)) = nearest else {
         return;
     };
-    let Some(Node::Call(now)) = node_at(after, &call_place) else {
+    let Some(Node::Call(now)) = node_at(after, &call_location) else {
         return;
     };
     for follower in call_entry(was).parameters() {
@@ -341,7 +342,7 @@ fn mask_per_key_values(
             continue;
         }
         for json in [&mut *expected, &mut *actual] {
-            if let Some(arguments) = json_node(json, &call_place)
+            if let Some(arguments) = json_node(json, &call_location)
                 .and_then(|call| call.get_mut("arguments"))
                 .and_then(Json::as_object_mut)
             {
@@ -352,41 +353,41 @@ fn mask_per_key_values(
 }
 
 /// Asserts that `after` is `before` but for what is at `place`: everything else is as it was.
-fn assert_only_replaced(before: &Document, after: &Document, place: &Place) {
+fn assert_only_replaced(before: &Document, after: &Document, location: &Location) {
     let mut expected = json_of(before);
     let mut actual = json_of(after);
-    let new = json_node(&mut actual, place)
+    let new = json_node(&mut actual, location)
         .expect("the part that was set")
         .clone();
-    if let Some(old) = json_node(&mut expected, place) {
+    if let Some(old) = json_node(&mut expected, location) {
         *old = new;
-    } else if let Some(Segment::Parameter(name)) = place.path().last() {
+    } else if let Some(Segment::Parameter(name)) = location.path().last() {
         // A parameter that was not given before: what it was given is all there is to take out.
-        json_node(&mut actual, &parent_of(place))
+        json_node(&mut actual, &parent_of(location))
             .and_then(|call| call.get_mut("arguments"))
             .and_then(Json::as_object_mut)
             .expect("the arguments")
             .remove(name);
     }
-    mask_per_key_values(before, after, place, &mut expected, &mut actual);
-    assert_eq!(expected, actual, "more than {place} changed");
+    mask_per_key_values(before, after, location, &mut expected, &mut actual);
+    assert_eq!(expected, actual, "more than {location} changed");
 }
 
 /// Asserts that `after` is `before` but for a parameter that is no longer given.
-fn assert_only_cleared(before: &Document, after: &Document, place: &Place) {
+fn assert_only_cleared(before: &Document, after: &Document, location: &Location) {
     let mut expected = json_of(before);
     let mut actual = json_of(after);
     if let (Some(Segment::Parameter(name)), Some(call)) = (
-        place.path().last(),
-        json_node(&mut expected, &parent_of(place)),
+        location.path().last(),
+        json_node(&mut expected, &parent_of(location)),
     ) {
         call.get_mut("arguments")
             .and_then(Json::as_object_mut)
             .expect("the arguments")
             .remove(name);
     }
-    mask_per_key_values(before, after, place, &mut expected, &mut actual);
-    assert_eq!(expected, actual, "more than {place} changed");
+    mask_per_key_values(before, after, location, &mut expected, &mut actual);
+    assert_eq!(expected, actual, "more than {location} changed");
 }
 
 /// Asserts that `after` is `before` but for the array at `keys` inside what is at `container`,
@@ -394,7 +395,7 @@ fn assert_only_cleared(before: &Document, after: &Document, place: &Place) {
 fn assert_only_array_changed(
     before: &Document,
     after: &Document,
-    container: &Place,
+    container: &Location,
     keys: &[&str],
     change: &dyn Fn(&mut Vec<Json>, &[Json]),
 ) {
@@ -490,7 +491,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
         columns: &columns,
         tables: &tables,
     };
-    let places = places_of(document);
+    let locations = locations_of(document);
     let frames: Vec<&'static str> = dageist_catalog::entries()
         .iter()
         .filter(|entry| catalog::start_step(entry, &frame).is_some())
@@ -503,12 +504,12 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
         .collect();
     let steps = document.steps().len();
     let before = document.clone();
-    let step_place = |dice: &mut Dice| {
+    let step_location = |dice: &mut Dice| {
         let index = dice.below(steps);
         document
             .steps()
             .get(index)
-            .map(|step| (index, Place::of_step(index, Some(step.id().clone()))))
+            .map(|step| (index, Location::of_step(index, Some(step.id().clone()))))
     };
     match kind {
         0 | 1 => {
@@ -522,17 +523,17 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             }))
         }
         2 => {
-            let (index, place) = step_place(dice)?;
-            Some(attempt(document.remove_step(&place), move |after| {
+            let (index, location) = step_location(dice)?;
+            Some(attempt(document.remove_step(&location), move |after| {
                 let mut expected = before.steps().to_vec();
                 expected.remove(index);
                 assert_eq!(after.steps(), expected);
             }))
         }
         3 => {
-            let (index, place) = step_place(dice)?;
+            let (index, location) = step_location(dice)?;
             let to = dice.below(steps);
-            Some(attempt(document.move_step(&place, to), move |after| {
+            Some(attempt(document.move_step(&location, to), move |after| {
                 let mut expected = before.steps().to_vec();
                 let moved = expected.remove(index);
                 expected.insert(to, moved);
@@ -540,10 +541,10 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             }))
         }
         4 => {
-            let (index, place) = step_place(dice)?;
+            let (index, location) = step_location(dice)?;
             let id = *dice.pick(&frames)?;
             Some(attempt(
-                document.swap_step(&place, id, &frame),
+                document.swap_step(&location, id, &frame),
                 move |after| {
                     assert_eq!(after.steps().len(), before.steps().len());
                     assert_eq!(after.steps()[index].id(), before.steps()[index].id());
@@ -552,7 +553,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         5 | 6 => {
-            let (expression, len) = dice.pick(&places.expressions)?.clone();
+            let (expression, len) = dice.pick(&locations.expressions)?.clone();
             let at = dice.below(len + 1);
             let id = *dice.pick(&methods)?;
             Some(attempt(
@@ -572,7 +573,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         7 => {
-            let (expression, at, _) = dice.pick(&places.links)?.clone();
+            let (expression, at, _) = dice.pick(&locations.links)?.clone();
             let id = *dice.pick(&methods)?;
             Some(attempt(
                 document.swap_link(
@@ -594,7 +595,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         8 => {
-            let (expression, at, _) = dice.pick(&places.links)?.clone();
+            let (expression, at, _) = dice.pick(&locations.links)?.clone();
             Some(attempt(
                 document.remove_link(&expression.clone().then(Segment::Link(at))),
                 move |after| {
@@ -614,7 +615,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         9 => {
-            let (expression, at, len) = dice.pick(&places.links)?.clone();
+            let (expression, at, len) = dice.pick(&locations.links)?.clone();
             let to = dice.below(len);
             Some(attempt(
                 document.move_link(&expression.clone().then(Segment::Link(at)), to),
@@ -637,7 +638,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         10 => {
-            let (expression, _) = dice.pick(&places.expressions)?.clone();
+            let (expression, _) = dice.pick(&locations.expressions)?.clone();
             let start = match dice.below(3) {
                 0 => Start::Hole,
                 1 => Start::Input("holidays".to_owned()),
@@ -656,7 +657,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         11 => {
-            let (expression, _) = dice.pick(&places.expressions)?.clone();
+            let (expression, _) = dice.pick(&locations.expressions)?.clone();
             let id = ["polars.when", "polars.element"][dice.below(2)];
             Some(attempt(
                 document.start_with(&expression, id),
@@ -670,7 +671,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         12 => {
-            let list = dice.pick(&places.lists)?.clone();
+            let list = dice.pick(&locations.lists)?.clone();
             let at = dice.below(items_of(document, &list).len() + 1);
             let test = dice.below(2) == 0;
             let item = Value::Expression(Expression::hole());
@@ -695,7 +696,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             }))
         }
         13 => {
-            let list = dice.pick(&places.lists)?.clone();
+            let list = dice.pick(&locations.lists)?.clone();
             let at = dice.below(items_of(document, &list).len().max(1));
             Some(attempt(
                 document.remove_item(&list.clone().then(Segment::Item(at))),
@@ -711,7 +712,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         14 => {
-            let (call, entry) = dice.pick(&places.calls)?.clone();
+            let (call, entry) = dice.pick(&locations.calls)?.clone();
             let parameter = dice.pick(entry.parameters())?.name();
             Some(attempt(
                 document.add_option(&call, parameter),
@@ -729,16 +730,16 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         15 => {
-            let (call, entry) = dice.pick(&places.calls)?.clone();
+            let (call, entry) = dice.pick(&locations.calls)?.clone();
             let parameter = dice.pick(entry.parameters())?.name();
-            let place = call.then(parameter_segment(parameter));
-            Some(attempt(document.clear_argument(&place), move |after| {
-                assert!(value_at(after, &place).is_none());
-                assert_only_cleared(&before, after, &place);
+            let location = call.then(parameter_segment(parameter));
+            Some(attempt(document.clear_argument(&location), move |after| {
+                assert!(value_at(after, &location).is_none());
+                assert_only_cleared(&before, after, &location);
             }))
         }
         16 | 17 => {
-            let place = dice.pick(&places.values)?.clone();
+            let location = dice.pick(&locations.values)?.clone();
             let value = [
                 Value::Expression(Expression::hole()),
                 Value::Expression(Expression::input("holidays")),
@@ -749,29 +750,29 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             .clone();
             let given = value.clone();
             Some(attempt(
-                document.set_argument(&place, value),
+                document.set_argument(&location, value),
                 move |after| {
-                    assert_eq!(value_at(after, &place), Some(&given));
-                    assert_only_replaced(&before, after, &place);
+                    assert_eq!(value_at(after, &location), Some(&given));
+                    assert_only_replaced(&before, after, &location);
                 },
             ))
         }
         18 | 19 => {
-            let (call, entry) = dice.pick(&places.calls)?.clone();
+            let (call, entry) = dice.pick(&locations.calls)?.clone();
             let parameter = dice.pick(entry.parameters())?;
             let value = value_for(parameter)?;
-            let place = call.then(parameter_segment(parameter.name()));
+            let location = call.then(parameter_segment(parameter.name()));
             let given = value.clone();
             Some(attempt(
-                document.set_argument(&place, value),
+                document.set_argument(&location, value),
                 move |after| {
-                    assert_eq!(value_at(after, &place), Some(&given));
-                    assert_only_replaced(&before, after, &place);
+                    assert_eq!(value_at(after, &location), Some(&given));
+                    assert_only_replaced(&before, after, &location);
                 },
             ))
         }
         20 => {
-            let (pairs, len) = dice.pick(&places.pairs)?.clone();
+            let (pairs, len) = dice.pick(&locations.pairs)?.clone();
             let at = dice.below(len + 1);
             let key = Value::Columns(vec!["b".to_owned()]);
             let value = Value::Expression(Expression::hole());
@@ -797,7 +798,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         21 => {
-            let (pairs, len) = dice.pick(&places.pairs)?.clone();
+            let (pairs, len) = dice.pick(&locations.pairs)?.clone();
             let at = dice.below(len.max(1));
             let part = if dice.below(2) == 0 {
                 Segment::Key(at)
@@ -822,7 +823,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         _ => {
-            let keyed: Vec<&(Place, &'static Entry)> = places
+            let keyed: Vec<&(Location, &'static Entry)> = locations
                 .calls
                 .iter()
                 .filter(|(_, entry)| {

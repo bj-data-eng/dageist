@@ -137,7 +137,7 @@ describe('the corpus, rebuilt through the functions the components call', () => 
     // The engine walks the value of a keyword constraint of a filter or a remove and names no position for
     // it, so no list can be asked what may stand there: a declared gap. An expression of a step
     // that was not run has no walk at all, and the corpus holds none.
-    expect(found.unplaced).toEqual([]);
+    expect(found.withoutContext).toEqual([]);
     expect([...found.gaps.keys()].filter((key) => key.startsWith('noContext'))).toEqual([
       'noContext LazyFrame.filter constraints',
       'noContext LazyFrame.remove constraints',

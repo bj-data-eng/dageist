@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use dageist_engine_contract::{
     AllowedStep, Call, Change, ColumnChange, ColumnValues, Counted, Dtype, EngineError,
-    ExpressionDtypes, Field, FirstValues, NativeOutcome, NativeStep, Place, Resolution, RunCause,
-    Schema, StepDecision, StepId, StepRefusal, StepRows, TimeZonePolicy,
+    ExpressionDtypes, Field, FirstValues, Location, NativeOutcome, NativeStep, Resolution,
+    RunCause, Schema, StepDecision, StepId, StepRefusal, StepRows, TimeZonePolicy,
     wire::{
         WireDecision, WireDocumentExecution, WireDocumentRequest, WireNativeStep, WireWalkTurn,
     },
@@ -161,7 +161,7 @@ fn document_handles_require_their_operation_kind() {
 
 #[test]
 fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
-    let place = Place::of_step(3, None);
+    let location = Location::of_step(3, None);
     let first = StepId::new("first").expect("step identifier");
     let next = StepId::new("next").expect("step identifier");
     let schema = Schema::try_from_fields(vec![
@@ -175,7 +175,7 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
             index: 3,
             id: first,
             expressions: vec![ExpressionDtypes::new(
-                place.clone(),
+                location.clone(),
                 Resolution::Several(vec![Dtype::UInt32, Dtype::String]),
                 vec![Resolution::Unfinished, Resolution::NoContext],
             )],
@@ -202,14 +202,14 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
             index: 4,
             id: next.clone(),
             expressions: vec![ExpressionDtypes::new(
-                place.clone(),
+                location.clone(),
                 Resolution::Dtype(Dtype::String),
                 vec![Resolution::Refused(Arc::new(EngineError::backend(
                     std::io::Error::other("link failed"),
                 )))],
             )],
             outcome: NativeOutcome::Refused(StepRefusal::new(
-                place.clone(),
+                location.clone(),
                 RunCause::UnknownTable("table across the wire".to_owned()),
             )),
             rows: StepRows::Failed(Arc::new(EngineError::backend(std::io::Error::other(
@@ -221,7 +221,7 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
             id: StepId::new("last").expect("step identifier"),
             expressions: vec![],
             outcome: NativeOutcome::Refused(StepRefusal::new(
-                place,
+                location,
                 RunCause::UnknownInput("input across the wire".to_owned()),
             )),
             rows: StepRows::NotReached { failed: next },
@@ -256,7 +256,10 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
                     changes.iter().map(ColumnChange::change).collect::<Vec<_>>(),
                     [Change::Replaced, Change::Added]
                 );
-                assert_eq!(recovered.expressions[0].place(), &Place::of_step(3, None));
+                assert_eq!(
+                    recovered.expressions[0].location(),
+                    &Location::of_step(3, None)
+                );
                 assert!(matches!(
                     recovered.expressions[0].start(),
                     Resolution::Several(dtypes) if dtypes == &[Dtype::UInt32, Dtype::String],
