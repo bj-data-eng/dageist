@@ -177,7 +177,7 @@ pub(super) fn picks_by_a_pattern(root: &Root) -> bool {
         if call.entry_id() == "polars.col" && named_by_col(call).is_none())
 }
 
-/// The first column the first call of an expression reads and the first `methods` calls after it, the
+/// The first column the root of an expression reads and the first `methods` calls after it, the
 /// expression as `name.keep` finds it where it stands after them: what a later call is given is no
 /// part of it, for `lit(1).name.keep().add(col("a"))` keeps the name of no column.
 pub(super) fn root_through(
@@ -490,7 +490,7 @@ fn gives_no_expression(expression: &Expression, reading: Reading<'_>) -> bool {
         )
 }
 
-/// The name that the first call of an expression gives it, which `methods` tell where a condition's
+/// The name that the root of an expression gives it, which `methods` tell where a condition's
 /// first value is one of them.
 pub(super) fn root_output_name(
     root: &Root,

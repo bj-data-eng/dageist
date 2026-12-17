@@ -80,7 +80,7 @@ impl fmt::Display for Count {
         match self {
             Self::Exactly(count) => write!(formatter, "{count}"),
             Self::AtMost(count) => write!(formatter, "at most {count}"),
-            Self::NotKnown => formatter.write_str("a number the data decide"),
+            Self::NotKnown => formatter.write_str("a count the data decide"),
         }
     }
 }

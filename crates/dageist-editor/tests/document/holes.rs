@@ -1,4 +1,4 @@
-//! A hole is where the editor has not picked what an expression begins with.
+//! A hole is where the editor has not picked the root of an expression.
 
 use crate::support::{
     RequestContext, call, document, engine_context, expression_from, many, schema, step,

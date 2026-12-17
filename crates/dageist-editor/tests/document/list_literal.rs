@@ -19,23 +19,23 @@ fn schema() -> Schema {
     Schema::try_from_columns(vec![Field::new("n", Dtype::Int64)]).expect("distinct column names")
 }
 
-fn items(kinds: &[&str]) -> Value {
+fn items(literals: &[&str]) -> Value {
     json!({
-        "list": kinds
+        "list": literals
             .iter()
-            .map(|kind| match *kind {
-                "whole" => json!({ "integer": 1 }),
+            .map(|literal| match *literal {
+                "integer" => json!({ "integer": 1 }),
                 "float" => json!({ "float": 1.5 }),
-                "text" => json!({ "string": "a" }),
-                "flag" => json!({ "boolean": true }),
+                "string" => json!({ "string": "a" }),
+                "boolean" => json!({ "boolean": true }),
                 _ => json!({ "boolean": null }),
             })
             .collect::<Vec<_>>()
     })
 }
 
-fn lit(kinds: &[&str], dtype: Option<&str>) -> Value {
-    let mut arguments = json!({ "value": items(kinds) });
+fn lit(literals: &[&str], dtype: Option<&str>) -> Value {
+    let mut arguments = json!({ "value": items(literals) });
     if let Some(dtype) = dtype {
         arguments["dtype"] = json!({ "dtype": dtype });
     }
@@ -81,31 +81,31 @@ fn walked(expression: Value) -> Result<Option<Representative>, String> {
 #[test]
 fn a_list_literal_without_an_explicit_dtype_is_a_list_of_the_dtype_its_elements_give() {
     assert_eq!(
-        walked(lit(&["whole", "whole"], None)),
+        walked(lit(&["integer", "integer"], None)),
         Ok(Some(Representative::List(Inner::Int64)))
     );
     assert_eq!(
-        walked(lit(&["float", "whole", "flag"], None)),
+        walked(lit(&["float", "integer", "boolean"], None)),
         Ok(Some(Representative::List(Inner::Float64)))
     );
     assert_eq!(
-        walked(lit(&["null", "text"], None)),
+        walked(lit(&["null", "string"], None)),
         Ok(Some(Representative::List(Inner::String)))
     );
 }
 
 #[test]
 fn a_list_literal_of_elements_python_does_not_read_as_one_dtype_is_refused_by_its_rule() {
-    for kinds in [
-        vec!["whole", "text"],
-        vec!["text", "whole"],
-        vec!["flag", "whole"],
-        vec!["whole", "null", "text"],
+    for literals in [
+        vec!["integer", "string"],
+        vec!["string", "integer"],
+        vec!["boolean", "integer"],
+        vec!["integer", "null", "string"],
     ] {
         assert_eq!(
-            walked(lit(&kinds, None)),
+            walked(lit(&literals, None)),
             Err("typed-list-meets-one-dtype".to_owned()),
-            "{kinds:?}"
+            "{literals:?}"
         );
     }
 }
@@ -113,27 +113,27 @@ fn a_list_literal_of_elements_python_does_not_read_as_one_dtype_is_refused_by_it
 #[test]
 fn a_list_literal_given_the_dtype_of_a_scalar_is_refused_by_its_rule() {
     assert_eq!(
-        walked(lit(&["whole"], Some("Int64"))),
+        walked(lit(&["integer"], Some("Int64"))),
         Err("typed-list-is-given-a-list-dtype".to_owned())
     );
 }
 
 #[test]
 fn elements_a_dtype_given_does_not_read_are_refused_by_their_rule_and_the_others_are_allowed() {
-    for (kinds, dtype) in [
+    for (literals, dtype) in [
         (vec!["float"], "List(Int8)"),
-        (vec!["text"], "List(Int64)"),
-        (vec!["whole"], "List(String)"),
-        (vec!["whole", "text"], "List(Date)"),
+        (vec!["string"], "List(Int64)"),
+        (vec!["integer"], "List(String)"),
+        (vec!["integer", "string"], "List(Date)"),
     ] {
         assert_eq!(
-            walked(lit(&kinds, Some(dtype))),
+            walked(lit(&literals, Some(dtype))),
             Err("typed-list-elements-fit-their-dtype".to_owned()),
-            "{kinds:?} as {dtype}"
+            "{literals:?} as {dtype}"
         );
     }
     assert_eq!(
-        walked(lit(&["whole", "flag"], Some("List(Int8)"))),
+        walked(lit(&["integer", "boolean"], Some("List(Int8)"))),
         Ok(Some(Representative::List(Inner::Int8)))
     );
 }
@@ -144,7 +144,7 @@ fn a_list_literal_is_what_is_in_looks_up_and_the_walk_gives_one_boolean_for_each
         col_call("n"),
         vec![call(
             "Expr.is_in",
-            json!({ "other": lit(&["whole", "whole"], None) }),
+            json!({ "other": lit(&["integer", "integer"], None) }),
         )],
     );
     assert_eq!(walked(is_in), Ok(Some(Representative::Boolean)));

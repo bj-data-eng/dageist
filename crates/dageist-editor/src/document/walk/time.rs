@@ -333,7 +333,7 @@ pub(super) fn made_dtype(root: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
         // otherwise.
         "polars.datetime_range" => {
             let interval = match root.argument("interval") {
-                Some(Value::Duration(text)) => text.as_str(),
+                Some(Value::Duration(duration)) => duration.as_str(),
                 _ => "1d",
             };
             let unit = match time_unit_word(root, "time_unit") {
@@ -380,7 +380,7 @@ pub(super) const DURATION_PARTS: [&str; 8] = [
     "nanoseconds",
 ];
 
-/// Checks the typed-in parts in order, stopping where any is a value Polars cannot fold.
+/// Checks the parts given as literals in order, stopping where any is a value Polars cannot fold.
 pub(super) fn all_parts_fold(
     root: &Call,
     parts: &[&str],

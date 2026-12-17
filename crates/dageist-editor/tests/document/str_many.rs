@@ -341,7 +341,7 @@ fn the_other_methods_take_a_null_among_their_patterns() {
 fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
     // Three strings truncated to two of them are as many as the two that replace them, which the
     // rule would refuse if it read the three.
-    let cut = expression_from(
+    let sliced = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "list": [{ "string": "a" }, { "string": "b" }, { "string": "c" }] } }),
@@ -349,7 +349,7 @@ fn a_sliced_list_literal_is_no_list_literal_whose_length_is_read() {
         vec![call("Expr.list.head", json!({ "n": integer_literal(2) }))],
     );
     assert_ne!(
-        refused_by(replacing(cut, words(&["1", "2"]))).as_deref(),
+        refused_by(replacing(sliced, words(&["1", "2"]))).as_deref(),
         Some("replacement-list-meets-the-patterns")
     );
 }

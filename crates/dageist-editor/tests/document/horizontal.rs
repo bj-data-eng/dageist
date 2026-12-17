@@ -507,7 +507,7 @@ fn the_refusal_of_a_pair_names_the_dtypes_in_the_order_they_are_written() {
     );
     let said = walk
         .refusal()
-        .expect("a whole number beside an array is refused");
+        .expect("an integer beside an array is refused");
     assert!(
         said.refusal()
             .reason()

@@ -306,7 +306,7 @@ pub(super) fn judge(
         check_options(entry, receiver, chosen.options)?;
         check_casts(entry, chosen.arguments, chosen.unclassed, chosen.options)?;
     }
-    // What the tables say of a function that begins an expression and takes expressions: it has no
+    // What the tables say of a root function that takes expressions: it has no
     // receiver, so each argument is judged by its own line, and its options by the lines of the
     // dtype of its first expression. An option decides what the first accepts where one is set, as
     // a count of days is read of a `Date` that a count of seconds refuses, so the line of the dtype
@@ -745,7 +745,7 @@ pub(super) fn judge(
             Ending::Allowed
         }
     } else if entry.applies() == Applies::Function {
-        // The table measured a function that begins an expression with one
+        // The table measured a root function with one
         // argument, and what its arguments decide is the dtype of the value: a
         // column's own, a literal's. Told it, the rules above have judged it; not
         // told, the table speaks only where the dtype does not matter, and a
@@ -812,7 +812,7 @@ pub(super) fn judge(
     // key, as `dyn float` in its dtype, so the key does not match the other table's key that the
     // number resolves to, though both are one dtype: a key made of such a struct, or of a field
     // read from one, is not told. What follows such a struct and is no struct, as the string it is
-    // encoded as, is settled. The walk tells the same of a number that an expression keeps open
+    // encoded as, is settled. The walk tells the same of a dynamic literal
     // outside a struct.
     let in_a_key = matches!(
         insertion_point.context.outer(),

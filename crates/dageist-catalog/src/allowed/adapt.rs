@@ -155,7 +155,7 @@ pub fn adapts_to_numeric_only(entry: &Entry, name: &str) -> bool {
         .is_some_and(Parameter::adapts_to_numeric_only)
 }
 
-/// Whether Polars meets a receiver of one value with each of the many values of the parameter
+/// Whether Polars broadcasts a receiver of one value to the many values of the parameter
 /// `name` of `entry`, so that the call gives as many: a fact about the method, whatever the role
 /// of the parameter says of how a numeric literal without an explicit dtype adapts.
 pub fn broadcasts(entry: &Entry, name: &str) -> bool {

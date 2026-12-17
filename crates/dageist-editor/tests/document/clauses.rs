@@ -833,7 +833,7 @@ fn a_power_of_a_struct_of_no_known_field_names_the_class_alone() {
     assert_eq!(reason_parts(&refusal).detail(), Some("`exponent` `Struct`"));
 }
 
-/// The connected inputs `arrs`, a list of arrays of width 3, and `flags`, a list of Booleans.
+/// The connected inputs `arrs`, a list of arrays of width 3, and `booleans`, a list of Booleans.
 fn inputs_of_arrays() -> Inputs {
     let mut inputs = Inputs::new();
     inputs
@@ -845,7 +845,7 @@ fn inputs_of_arrays() -> Inputs {
         .expect("a list");
     inputs
         .add_list(
-            "flags",
+            "booleans",
             ListOrigin::Parameter,
             fixture_engine().column(Dtype::Boolean),
         )
@@ -885,7 +885,7 @@ fn the_values_of_a_condition_where_a_width_is_not_known_say_which() {
         expression_from(
             call(
                 "polars.when",
-                json!({ "predicates": many(vec![input("flags")]) }),
+                json!({ "predicates": many(vec![input("booleans")]) }),
             ),
             vec![
                 call("When.then", json!({ "statement": then })),

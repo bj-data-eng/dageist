@@ -666,7 +666,7 @@ fn an_argument_wrong_inside_an_expression_is_found_through_the_methods() {
         ],
     );
 
-    // And through the first call of an expression inside a pair's value.
+    // And through the root of an expression inside a pair's value.
     let root = call("polars.col", json!({ "name": { "string": "a" } }));
     let refusal = refused_steps(vec![add_x(expression_from(root, vec![]))]);
     assert_location(

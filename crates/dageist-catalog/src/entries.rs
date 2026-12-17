@@ -290,7 +290,7 @@ const WEEK_MASK: Parameter = optional(
 
 /// `holidays` of the business-day calls: the dates that are no business day, a list of dates that
 /// Python takes of an iterable of dates, as a literal, and of an expression as it is. Polars takes
-/// one list of them, and meets no receiver of one value with each of many.
+/// one list of them, and broadcasts no receiver of one value to many.
 const HOLIDAYS: Parameter =
     optional("holidays", Kind::Expression(LIST), Shape::One, "()").not_broadcasting();
 
@@ -389,7 +389,7 @@ const FILL_BY_STRATEGY: Parameter =
 
 /// The key `min_by` and `max_by` pick the value by: another column of the same rows. The one value
 /// they give is the same for a literal beside a column as for two columns, so no value of the receiver
-/// is met with each of the many values of the key.
+/// is broadcast to the many values of the key.
 const BY_KEY: Parameter = required("by", EXPRESSION, Shape::One).not_broadcasting();
 
 /// The parameter every comparison and every method of arithmetic or logic on two values takes.
@@ -449,11 +449,11 @@ const fn a_length(name: &'static str) -> Parameter {
 /// expression, or a list literal, whose elements Polars meets with the receiver's.
 const PEER: Parameter = required("other", EXPRESSION, Shape::One).with_role(Role::Peer);
 
-/// `item`: what `contains` looks for in each list or array, which Polars takes as the value it is
+/// `item`: what `contains` looks for in each sub-list or sub-array, which Polars takes as the value it is
 /// and does not adapt to the inner dtype.
 const ITEM: Parameter = required("item", EXPRESSION, Shape::One).with_role(Role::Member);
 
-/// `element`: what `count_matches` counts in each list or array, which is compared with the
+/// `element`: what `count_matches` counts in each sub-list or sub-array, which is compared with the
 /// elements and so adapts to the inner dtype, and of which Polars takes one value.
 const ELEMENT: Parameter = required("element", EXPRESSION, Shape::One)
     .with_role(Role::Element)
@@ -536,7 +536,7 @@ const STRICT_NOT_OFFERED: Parameter = STRICT.not_offered();
 
 /// What a replacement puts in place of what the pattern matches. Where the pattern is a regular
 /// expression, `$1` and `${name}` stand for the string of a group of the match, and `$$` for a
-/// dollar sign. Polars meets a string of one value with each of the many values of it.
+/// dollar sign. Polars broadcasts a string of one value to the many values of it.
 const REPLACEMENT: Parameter = required("value", EXPRESSION, Shape::One);
 
 /// A tolerance `is_close` takes: a float `>= 0`, which Python passes on as a float.

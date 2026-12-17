@@ -486,9 +486,14 @@ fn the_functions_name_their_column_as_python_does() {
     let sum = || vec![call("Expr.sum", json!({}))];
     let cases: Vec<(&str, Value, &str, Vec<Value>)> = vec![
         ("len", root("polars.len", json!({})), "len", vec![]),
-        ("the first of a text", format_of("{}", &["a"]), "a", vec![]),
         (
-            "a text of no expression",
+            "the first of a format string",
+            format_of("{}", &["a"]),
+            "a",
+            vec![],
+        ),
+        (
+            "a format string without a placeholder",
             format_of("one", &[]),
             "literal",
             vec![],

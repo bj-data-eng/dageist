@@ -10,7 +10,7 @@ use dageist_engine_contract::{
 #[test]
 fn a_name_belongs_to_one_input_whatever_its_kind() {
     let table = || fixture_engine().frame(schema([("a", Dtype::Int64)]));
-    let value = || Scalar::new(Dtype::Int64, ScalarValue::Integer(1)).expect("a whole number");
+    let value = || Scalar::new(Dtype::Int64, ScalarValue::Integer(1)).expect("an integer");
     let list = || fixture_engine().column(Dtype::Int64);
 
     let mut inputs = Inputs::new();
@@ -68,7 +68,7 @@ fn inputs_describe_themselves_by_name_kind_and_short_dtype_from_neutral_facts() 
     inputs
         .add_parameter(
             "cutoff",
-            Scalar::new(Dtype::Int64, ScalarValue::Integer(1)).expect("a whole number"),
+            Scalar::new(Dtype::Int64, ScalarValue::Integer(1)).expect("an integer"),
         )
         .expect("a value");
     inputs
@@ -137,7 +137,7 @@ fn an_input_says_what_supplies_it_to_the_node() {
     inputs
         .add_parameter(
             "cutoff",
-            Scalar::new(Dtype::Int64, ScalarValue::Integer(1)).expect("a whole number"),
+            Scalar::new(Dtype::Int64, ScalarValue::Integer(1)).expect("an integer"),
         )
         .expect("a value");
     inputs

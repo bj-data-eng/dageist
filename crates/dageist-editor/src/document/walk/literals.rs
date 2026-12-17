@@ -68,8 +68,8 @@ pub(super) fn cast_literal(
     }
 }
 
-/// Whether the expression has a value that a part widened after `entry`: the method met a receiver
-/// of one value with each of the many values a part gives, where the part is not met so in a
+/// Whether the expression has a value that a part widened after `entry`: the method broadcast a receiver
+/// of one value to the many values a part gives, where the part is not broadcast so in a
 /// window, or the value was widened before and is still many.
 pub(super) fn widens(
     entry: &Entry,
@@ -159,15 +159,15 @@ pub(super) fn literal_without_dtype(call: &Call) -> Option<LiteralWithoutDtype> 
     }
 }
 
-/// Whether the value after `entry` is a number that Polars keeps open, given whether the value it
+/// Whether the value after `entry` is a dynamic literal, given whether the value it
 /// follows was, the class that value has, what the method was given and what the tables said of it.
 ///
-/// A call keeps the number open where the tables give back the dtype it follows: Polars keeps the
-/// open number through a call as it keeps its dtype, and a call that turns an integer into a
+/// A call keeps the literal dynamic where the tables give back the dtype it follows: Polars keeps the
+/// dynamic literal through a call as it keeps its dtype, and a call that turns an integer into a
 /// float settles it, as one that turns it into a string does. An operand the
 /// number adapts to settles it where that is typed, and leaves it open where it is open too. The
 /// last value of a condition is open where every value of the condition is. A field read from a
-/// struct that holds an open number is open, which the call's own words say where it stands in a
+/// struct that holds a dynamic literal is dynamic, which the call's own words say where it stands in a
 /// key; what else follows such a struct, as the string it is encoded as does, is not.
 pub(super) fn dynamic_after(
     entry: &'static Entry,
@@ -201,9 +201,9 @@ pub(super) fn dynamic_after(
         .and_then(allowed::Allowance::result)
         .and_then(ResultDtype::class);
     // Where the walk cannot ask the call, because the dtype of what it follows or of what it gives
-    // is not known, as it does not know that of a condition of open numbers or of a field read from
+    // is not known, as it does not know that of a condition of dynamic literals or of a field read from
     // a struct that holds one, what the tables say of the call for every number says whether it
-    // keeps the number open.
+    // keeps the literal dynamic.
     let keeps_the_dtype =
         keeps_the_class(result, receiver) && gives_back_every_number(entry, questions)?;
     // A logarithm gives a float for an integer, which settles it, and gives back the float a
@@ -226,13 +226,13 @@ pub(super) enum ForLookup {
     /// A typed value, or one that Polars settles: a set made of it is typed.
     Concrete,
     /// A number that Polars keeps open, through the calls that keep it open and through a call that
-    /// finds the supertype of numbers that are open too, which [`dynamic_after`] does not follow, for
+    /// finds the supertype of dynamic literals too, which [`dynamic_after`] does not follow, for
     /// it gives such a call no dtype. A cumulative sum settles it, for it is made on the dtype the
     /// number falls back to, so that this is not [`dynamic_after`]'s answer; so does `fill_null`,
     /// which gives the supertype of the number and what it fills with.
     Dynamic,
     /// The values of such numbers gathered into a list, kept through the calls that give a list
-    /// back: `is_in` looks a value up in it as a set of the open dtype, which Polars cannot make.
+    /// back: `is_in` looks a value up in it as a set of the dynamic dtype, which Polars cannot make.
     Gathered,
 }
 
@@ -251,7 +251,7 @@ pub(super) fn keeps_the_class(
 
 /// Whether the tables say that `entry`, given no argument, gives back the dtype of each number a
 /// numeric literal without an explicit dtype may fall back to that it allows, and allows one: a
-/// call that does keeps the open number open, as the absolute value and the largest do, and one
+/// call that does keeps the dynamic literal dynamic, as the absolute value and the largest do, and one
 /// that gives a float for an integer, or for any, as a square root and the mean do, settles it to
 /// the dtype it gives.
 fn gives_back_every_number(

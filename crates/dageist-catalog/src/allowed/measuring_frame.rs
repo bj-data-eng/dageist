@@ -6,7 +6,7 @@
 //! or a series of that frame, no count of the frame's values and none of its sample values.
 //!
 //! [`without_the_measuring_frame`] is the one place that says so. Each shape of error that names
-//! the frame has a rewrite of its own, which cuts a tail where the frame's words are one and removes
+//! the frame has a rewrite of its own, which trims a suffix where the frame's words are one and removes
 //! only the words where they stand inside, and changes nothing else of Polars' words. An error that
 //! names nothing of the frame is read as it was recorded. The dtypes of the frame inside Polars'
 //! words, such as the fields of a struct, are Polars' own spelling of a dtype and stay.

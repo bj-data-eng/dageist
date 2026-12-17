@@ -125,7 +125,7 @@ impl WalkedExpression {
         self.context
     }
 
-    /// The first call of the expression, then each of its methods.
+    /// The root of the expression, then each of its methods.
     #[must_use]
     pub fn calls(&self) -> &[WalkedCall] {
         &self.calls
@@ -227,7 +227,7 @@ impl WalkRefusal {
         self.argument_unknown
     }
 
-    /// The column the refused call is applied to, where the place does not name it: the column a
+    /// The column the refused call is applied to, where the location does not name it: the column a
     /// Cast columns step casts, which a cast of one dtype for every column and a pair of several
     /// columns do not tell by where they are.
     #[must_use]
@@ -398,19 +398,19 @@ struct Operand {
     /// Whether it is a numeric literal without an explicit dtype and alone, which adapts to
     /// the operand it is used with.
     literal_without_dtype: Option<LiteralWithoutDtype>,
-    /// Whether it is a number that Polars keeps open, as `dyn int` or `dyn float`: a numeric
+    /// Whether it is a dynamic literal, `dyn int` or `dyn float`: a numeric
     /// literal without an explicit dtype, alone or through the calls that give back the dtype they
     /// follow, `repeat` of one, and a condition whose values are all open. Polars settles it where
     /// it ends a select, a filter or a sort, and does not match it with the typed dtype of the
     /// other table's key where it ends a join's key.
     dynamic: bool,
-    /// Whether it is a number that Polars keeps open as a function that finds the supertype of it
+    /// Whether it is a dynamic literal as a function that finds the supertype of it
     /// and other expressions does, which a cumulative sum and a fill of nulls settle and an
     /// aggregate gives a dtype to, as [`ForLookup::Dynamic`] says.
     dynamic_in_supertype: bool,
     /// Whether it is the values of such a number gathered into one list, or such a list through
     /// the calls that keep a list, which `is_in` looks a value up in: Polars makes the set to look
-    /// in as a series of the open dtype and panics where the value is a literal.
+    /// in as a series of the dynamic dtype and panics where the value is a literal.
     gathered_dynamic: bool,
     result_length: ResultLength,
     /// Whether it is made of literals alone: a value that no column and no aggregate of the table
@@ -451,8 +451,8 @@ struct Operand {
     /// The name it is written under, where the expression knows it.
     name: Option<NameAt>,
     /// Whether it is what gives no expression: what picks no column, an unnest of a struct of no field, a
-    /// call given what gives none that is not left out, a function that begins an expression,
-    /// flattens its inputs and is given only what gives none, and what follows any of them. What
+    /// call given what gives none that is not left out, a root function
+    /// that flattens its inputs and is given only what gives none, and what follows any of them. What
     /// stands at a position no context names is not told, and is false.
     gives_none: bool,
 }
@@ -490,14 +490,14 @@ type Valued = (Option<Representative>, Option<LiteralWithoutDtype>);
 struct Around<'a> {
     /// Whether the values of the condition the method is part of are one expression.
     branches_are_one: bool,
-    /// What the expression begins with, when that is a numeric literal without an explicit dtype
+    /// The root of the expression, when that is a numeric literal without an explicit dtype
     /// and the method follows it.
     receiver_literal_without_dtype: Option<LiteralWithoutDtype>,
-    /// Whether the value the method follows is a number that Polars keeps open, as the numeric
+    /// Whether the value the method follows is a dynamic literal, as the numeric
     /// literal without an explicit dtype that begins the expression, or what the calls before the
     /// method keep of it.
     follows_dynamic: bool,
-    /// Whether the value the method follows is a number that Polars keeps open as a function that
+    /// Whether the value the method follows is a dynamic literal as a function that
     /// finds the supertype of it does, which a cumulative sum settles and a function that finds the
     /// supertype of numeric literals without an explicit dtype keeps open, as [`ForLookup::Dynamic`]
     /// says.
@@ -517,7 +517,7 @@ struct Around<'a> {
     /// directly, and none after a call, which no call that follows keeps.
     decimal: Option<(usize, usize)>,
     /// Whether the value the method follows is one that a part widened: a value of one row that a
-    /// method met with each of the many values of a part, which a window refuses.
+    /// method broadcast to the many values of a part, which a window refuses.
     widened: bool,
     /// The zone of the `Datetime` the method follows, where it is known.
     zone: Option<Zone>,
@@ -558,7 +558,7 @@ enum Cur {
     Condition {
         state: ConditionState,
         values: Vec<Valued>,
-        /// What the predicates and values met so far give together: one value meets each of them,
+        /// What the predicates and values seen so far give together: one value is broadcast to each of them,
         /// and the others are as many as one another.
         broadcast_length: (ResultLength, Count),
         /// Where a predicate or a value so far is one that a method took of one value: which a

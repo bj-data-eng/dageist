@@ -133,7 +133,7 @@ impl NonNullElement {
     }
 }
 
-/// The dtype of the elements, where Python's constructor infers it without one given: the first
+/// The inner dtype of the list, where Python's constructor infers it without one given: the first
 /// element that is not null types the list, and a later integer or Boolean is accepted as a float,
 /// a Boolean as an integer; a null beside elements of other dtypes makes the dtype the widest of
 /// them and refuses what is not it.

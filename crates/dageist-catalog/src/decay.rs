@@ -109,7 +109,7 @@ pub fn python_repr(number: f64) -> String {
     let (mantissa, exponent) = scientific
         .split_once('e')
         .expect("a number in scientific notation has an exponent");
-    let exponent: i32 = exponent.parse().expect("an exponent is a whole number");
+    let exponent: i32 = exponent.parse().expect("an exponent is an integer");
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
     let sign = if number.is_sign_negative() { "-" } else { "" };
     let mut written = String::from(sign);

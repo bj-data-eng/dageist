@@ -266,7 +266,7 @@ fn fields(line: &str, count: usize) -> Result<Vec<&str>, String> {
 
 /// One line of the dtype table: an expression entry with an expression
 /// parameter given an argument of one dtype (or none), on a receiver of one
-/// dtype. A function an expression begins with has no receiver, and the line
+/// dtype. A root function has no receiver, and the line
 /// writes none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DtypeLine {
@@ -757,7 +757,7 @@ pub fn is_method(entry: &catalog::Entry) -> bool {
 }
 
 /// Whether the entry is measured on a dtype that its call is given: a method, on the value it
-/// follows, and a function an expression begins with that takes expressions, on the first of
+/// follows, and a root function that takes expressions, on the first of
 /// them, which is its subject. The options of such an entry are measured on each dtype.
 pub fn has_a_subject(entry: &catalog::Entry) -> bool {
     is_method(entry) || subject_of(entry).is_some()
@@ -766,8 +766,8 @@ pub fn has_a_subject(entry: &catalog::Entry) -> bool {
 /// The methods whose answer depends on the inner dtype of a list or an array, where Polars coerces it
 /// with another operand or fills, orders or compares by it: arithmetic finds the supertype of the
 /// inner dtype and the other operand, a comparison of lists compares elements that may have no
-/// common supertype, and a fill, a replacement, a search and a shift meet the elements with the
-/// value they are given. `to_physical` gives the elements of a list or an array the dtype Polars
+/// common supertype, and a fill, a replacement, a search and a shift broadcast the value they are given
+/// to the elements. `to_physical` gives the elements of a list or an array the dtype Polars
 /// stores them as, which is another for a `Date` or a `Datetime` than for an integer. The
 /// business-day calls are here too: their holidays are a list of dates, and Polars refuses a list
 /// of any other inner dtype. A test that runs Polars on every class holds this list to the methods
@@ -824,7 +824,7 @@ pub const SENSITIVE: [&str; 48] = [
     "polars.sum_horizontal",
 ];
 
-/// The functions that begin an expression from several expressions that Polars coerces in one dtype
+/// The root functions from several expressions that Polars coerces in one dtype
 /// before it combines them: the values of a row of a table are compared, summed, joined, filled
 /// from one another, gathered into a list or an array, or summed up to each, and what comes of a
 /// pair of dtypes is not what each gives alone, as an integer beside a float is a float and a
@@ -1091,7 +1091,7 @@ impl Tables {
     }
 }
 
-/// The first expression parameter of a function an expression begins with, which what the
+/// The first expression parameter of a root function, which what the
 /// options of the function are measured on, if it has one.
 pub fn subject_of(entry: &catalog::Entry) -> Option<&'static str> {
     (entry.applies() == Applies::Function)
@@ -1902,7 +1902,7 @@ mod tests {
     fn the_words_of_a_refusal_name_the_class_asked_by_both_its_spellings() {
         let refused = Outcome::Refused(Reason {
             stage: Stage::SchemaResolution,
-            text: "cannot add i64 and String: Int64 is no number here".to_owned(),
+            text: "cannot add i64 and String: Int64 is not accepted here".to_owned(),
         });
         let Outcome::Refused(reason) = restored(
             &refused,
@@ -1913,7 +1913,7 @@ mod tests {
         };
         assert_eq!(
             reason.text,
-            "cannot add u8 and String: UInt8 is no number here"
+            "cannot add u8 and String: UInt8 is not accepted here"
         );
     }
 }

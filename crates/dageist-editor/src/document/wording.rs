@@ -31,11 +31,11 @@ pub fn value_python(value: &Value) -> Option<String> {
         Value::Field(name) => string(name),
         Value::Integer(number) => number.to_string(),
         Value::Float(number) => dageist_engine_contract::format_float(*number),
-        Value::String(text)
-        | Value::Choice(text)
-        | Value::Duration(text)
-        | Value::Pattern(text)
-        | Value::Path(text) => string(text),
+        Value::String(held)
+        | Value::Choice(held)
+        | Value::Duration(held)
+        | Value::Pattern(held)
+        | Value::Path(held) => string(held),
         Value::Boolean(Some(true)) => "True".to_owned(),
         Value::Boolean(Some(false)) => "False".to_owned(),
         Value::Boolean(None) => "None".to_owned(),
@@ -67,7 +67,7 @@ pub(super) fn column_alone(expression: &Expression) -> Option<&str> {
     }
 }
 
-/// `text` as a Python string literal in double quotes.
+/// `value` as a Python string literal in double quotes.
 fn string(value: &str) -> String {
     let mut written = String::with_capacity(value.len() + 2);
     written.push('"');

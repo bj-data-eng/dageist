@@ -192,7 +192,7 @@ impl fmt::Display for EditProblem {
                 )
             }
             Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry `{entry}`"),
-            Self::NotAStep { entry } => write!(formatter, "`{entry}` cannot start a step"),
+            Self::NotAStep { entry } => write!(formatter, "`{entry}` is not a step entry"),
             Self::TakesNoExpression { entry } => {
                 write!(
                     formatter,
@@ -216,12 +216,12 @@ impl fmt::Display for EditProblem {
             Self::NotACondition { entry: Some(entry) } => {
                 write!(
                     formatter,
-                    "an expression that starts with `{entry}` is not a `polars.when` condition"
+                    "an expression whose root is `{entry}` is not a `polars.when` condition"
                 )
             }
-            Self::NotACondition { entry: None } => formatter.write_str(
-                "an expression that starts with no function is not a `polars.when` condition",
-            ),
+            Self::NotACondition { entry: None } => {
+                formatter.write_str("an expression with no root is not a `polars.when` condition")
+            }
             Self::CannotAdd(refusal) => write!(formatter, "{}", refusal.reason()),
             Self::NeedsValue { parameter } => {
                 write!(
@@ -345,7 +345,7 @@ pub enum Thing {
     Key,
     /// The value of an entry of pairs.
     PairValue,
-    /// The first call of an expression.
+    /// The root of an expression.
     Root,
     /// A method of an expression, or a call after `group_by` in a step that groups.
     Method,
@@ -384,9 +384,9 @@ impl fmt::Display for Thing {
             Self::Item => "an item of a list",
             Self::Key => "a key of a dict",
             Self::PairValue => "a value of a dict",
-            Self::Root => "the function an expression starts with",
+            Self::Root => "the root of an expression",
             Self::Method => "a method of an expression",
-            Self::ExpressionWithoutCall => "an expression that starts with no function",
+            Self::ExpressionWithoutCall => "an expression with no root function",
             Self::Value(kind) => kind.words(),
         })
     }

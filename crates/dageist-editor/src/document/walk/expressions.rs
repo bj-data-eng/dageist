@@ -804,7 +804,7 @@ impl Walker<'_> {
                 && statements.iter().all(|statement| {
                     root_is_a_null(statement) && statement.methods().iter().all(keeps_a_null)
                 }));
-        // Whether the value the expression has so far is a number that Polars keeps open: a numeric
+        // Whether the value the expression has so far is a dynamic literal: a numeric
         // literal without an explicit dtype, or `repeat` of one, and what the calls that keep it so
         // leave of it.
         let mut dynamic = match expression.root() {
@@ -821,7 +821,7 @@ impl Walker<'_> {
         // Whether each value of the condition the expression holds is a number that Polars keeps
         // open.
         let mut values_dynamic: Vec<bool> = Vec::new();
-        // What the expression is to a lookup: a number that Polars keeps open, or the list that
+        // What the expression is to a lookup: a dynamic literal, or the list that
         // gathers such numbers.
         let mut for_lookup = if dynamic {
             ForLookup::Dynamic
@@ -965,7 +965,7 @@ impl Walker<'_> {
             )?;
             // An aggregate that directly follows the literal that begins the expression is a value
             // Polars settles as it folds the literal, as it settles the number that stands alone
-            // as a key. An aggregate after a call that kept the number open keeps it open, as what
+            // as a key. An aggregate after a call that kept the literal dynamic keeps it open, as what
             // gathers the values of a repeat or of a condition does.
             let settled_by_an_aggregate = at == 0
                 && is_an_aggregation(method)
@@ -1141,7 +1141,7 @@ impl Walker<'_> {
             {
                 ending = Some(Ending::NotKnown(Unknown::ALiteralWithoutDtypeInAKey));
                 // What the key holds is the reason it is not told, rather than the dtype a call
-                // after a condition of open numbers lacks, which it is the first of to say.
+                // after a condition of dynamic literals lacks, which it is the first of to say.
                 if !not_known_before {
                     self.not_known = None;
                 }
@@ -1917,7 +1917,7 @@ impl Walker<'_> {
                 Some((result, result_length)) => (result.class(), result_length),
                 None => (None, ResultLength::FrameLength),
             };
-            // One value is met by each of the values of an operand of many, whatever dtype the
+            // One value is broadcast to the values of an operand of many, whatever dtype the
             // operand that is not known has.
             let result_length = broadcast(
                 method,
@@ -2542,7 +2542,7 @@ impl Walker<'_> {
     }
 }
 
-/// Whether a function that begins an expression from expressions gives one value whatever it is
+/// Whether a root function from expressions gives one value whatever it is
 /// given: a correlation or a covariance of two columns is one number.
 fn is_an_aggregating_function(function: &str) -> bool {
     matches!(function, "polars.corr" | "polars.cov")
@@ -2570,7 +2570,7 @@ fn combines_lists(entry: &str) -> bool {
     )
 }
 
-/// Whether a function that begins an expression from two expressions coerces them in a count: they
+/// Whether a root function from two expressions coerces them in a count: they
 /// are as many values as one another, or one of them is one value.
 fn broadcasts_its_inputs(function: &str) -> bool {
     matches!(
@@ -2692,7 +2692,7 @@ fn refused_by_a_rule(verdict: &Verdict) -> bool {
 /// an expression, and for the predicates and the constraints of a condition or a filter where they
 /// are more than one, which Python joins with `all_horizontal`. One predicate alone, with no
 /// constraint, is the condition itself, and one that gives no expression makes the call give none.
-/// A function that begins an expression, flattens its inputs and is given only inputs that give
+/// A root function that flattens its inputs and is given only inputs that give
 /// none gives none for the walk too, where Polars answers function by function. Polars flattens the
 /// keys of a window's order where they are more than one, and the receiver of `list.concat`, as
 /// well, and there the walk still gives none (#419).

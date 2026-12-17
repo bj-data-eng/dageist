@@ -28,7 +28,7 @@ pub enum Counting {
     /// of a window. `rle` is counted so.
     TheRuns,
     /// The values where a condition holds, as many as the condition's values that are true: the
-    /// predicate meets even one value with each of its own. `arg_where` gives the indices of them,
+    /// predicate broadcasts even one value to each of its own. `arg_where` gives the indices of them,
     /// as `arg_true` does.
     TheCondition,
     /// As many as the values of an argument: the indices `gather` takes, the elements that

@@ -368,7 +368,7 @@ pub(super) fn method_call(
     checked_call(entry, given).map_err(Fault::refused)
 }
 
-/// The call of the function `entry` as the first call of an expression, and the
+/// The call of the function `entry` as the root of an expression, and the
 /// methods that complete what it begins: no method, except for `polars.when`,
 /// which is a condition and is added with a test, and is completed by a `then` and an
 /// `otherwise` that are still to be picked.
@@ -400,7 +400,7 @@ pub(super) fn root_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fau
     Ok((root, methods))
 }
 
-/// The call of the function `entry` as the first call of an expression that holds `expression` as its
+/// The call of the function `entry` as the root of an expression that holds `expression` as its
 /// first value, and the methods that complete what it begins, as [`root_calls`] gives them.
 /// `expression` is the one item of the list the first parameter that takes an expression holds, or its
 /// one value; the other parameters the function must be given are added as holes. `None` where

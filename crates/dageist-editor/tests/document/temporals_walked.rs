@@ -76,7 +76,7 @@ fn select_after(dtype: Representative, result_length: ResultLength) -> Option<In
 fn what_a_function_is_given_as_a_string_is_refused_where_and_at_the_stage_polars_refuses_it() {
     // `duration` takes numbers: Polars refuses the string at schema resolution.
     let walk = walk_of("polars.duration", json!({ "days": column_argument("b") }));
-    let refusal = walk.refusal().expect("text is no number of days");
+    let refusal = walk.refusal().expect("a string is no number of days");
     assert_eq!(
         refusal.refusal().source(),
         RefusalSource::Polars(Stage::SchemaResolution)
@@ -426,8 +426,8 @@ fn truncated_in(zone: &str, every: &str) -> Walk {
 
 #[test]
 fn a_duration_of_days_and_hours_is_refused_for_a_datetime_in_a_zone_that_is_not_utc() {
-    // Polars cuts a `Datetime` in UTC by two days and a half, and refuses a `Datetime` in any other
-    // zone, for a day there is not always 24 hours, so a length of days cannot be mixed with hours.
+    // Polars truncates a `Datetime` in UTC by two days and a half, and refuses a `Datetime` in any other
+    // zone, for a day there is not always 24 hours, so a `Duration` of days cannot be mixed with hours.
     for zone in ["Europe/Berlin", "Australia/Lord_Howe", "Asia/Kolkata"] {
         let walk = truncated_in(zone, "2d12h");
         let refusal = walk.refusal().unwrap_or_else(|| panic!("{zone}"));

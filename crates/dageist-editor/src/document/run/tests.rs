@@ -79,10 +79,10 @@ fn duration_document() -> Document {
         r#"{
             "version": 1,
             "steps": [{
-                "id": "truncate_moment",
+                "id": "truncate_datetime",
                 "call": {"entry": "LazyFrame.select", "arguments": {
                     "exprs": {"list": [{"expression": {
-                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["moment"]}}},
+                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["datetime"]}}},
                         "methods": [{"entry": "Expr.dt.truncate", "arguments": {
                             "every": {"expression": {
                                 "root": {"entry": "polars.lit", "arguments": {"value": {"string": "2d12h"}}},
@@ -99,7 +99,7 @@ fn duration_document() -> Document {
 
 fn duration_schema() -> Schema {
     Schema::try_from_columns(vec![Field::new(
-        "moment",
+        "datetime",
         Dtype::Datetime(TimeUnit::Microseconds, Some("UTC".to_owned())),
     )])
     .unwrap()

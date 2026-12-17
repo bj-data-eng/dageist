@@ -132,7 +132,7 @@ fn a_location_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
-    // An argument cannot be set at the first call of an expression, which is no argument.
+    // An argument cannot be set at the root of an expression, which is no argument.
     let root = inside(
         0,
         "first",

@@ -48,7 +48,7 @@ impl Document {
     /// # Errors
     ///
     /// When the `Location` names no expression, `entry` is not in the catalogue or
-    /// is not a function that begins an expression, or the model refuses the
+    /// is not a root function, or the model refuses the
     /// result.
     pub fn set_root_function(&self, expression: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = entry_named(entry, expression)?;
@@ -88,7 +88,7 @@ impl Document {
     /// # Errors
     ///
     /// When the `Location` names no method or first call of an expression, `entry` is not in the
-    /// catalogue or is not a function that begins an expression, the function takes no expression
+    /// catalogue or is not a root function, the function takes no expression
     /// to wrap the expression in ([`EditProblem::TakesNoExpression`]), or the model refuses the result:
     /// the expression up to `location` is not a whole expression, as a condition truncated before its
     /// `otherwise` is not.

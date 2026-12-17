@@ -58,7 +58,7 @@ fn the_walk_refuses_a_column_drop_nans_looks_at_where_a_test_for_a_nan_is_refuse
     // `is_nan` of a string is refused at execution, which the tables say of it as Python Polars
     // does of the step: `is_nan operation not supported for dtype str`.
     let walk = looking_at(&["a", "s"]);
-    let refusal = walk.refusal().expect("a text column is refused");
+    let refusal = walk.refusal().expect("a string column is refused");
     assert_eq!(refusal.location().to_string(), "step \"s\", subset");
     assert_eq!(
         refusal.refusal().source(),
@@ -102,7 +102,7 @@ fn the_walk_reads_the_share_of_a_frames_quantile_for_the_columns_polars_computes
     assert!(walked(&quantile(number.clone())).refusal().is_none());
     // A string is no share, for the integer and the float that Polars computes a quantile of.
     let walk = walked(&quantile(share(json!({ "string": "x" }))));
-    let refusal = walk.refusal().expect("a text share is refused");
+    let refusal = walk.refusal().expect("a string share is refused");
     assert_eq!(refusal.location().to_string(), "step \"s\", quantile");
     assert_eq!(
         refusal.refusal().source(),
@@ -545,7 +545,7 @@ fn a_cast_is_judged_for_each_pair_by_the_cast_of_its_column() {
     );
     // A date cast to a Boolean is refused, at the pair that holds it, whatever the pair before it.
     let walk = cast(pairs_of(&[("a", "Float64"), ("d", "Boolean")]));
-    let refusal = walk.refusal().expect("a date is not cast to a flag");
+    let refusal = walk.refusal().expect("a date is not cast to a Boolean");
     assert_eq!(
         refusal.location().to_string(),
         "step \"s\", dtypes entry 2 value"
@@ -609,7 +609,7 @@ fn a_cast_of_one_dtype_is_judged_for_every_column() {
     };
     assert!(cast("String", None).refusal().is_none());
     let walk = cast("Boolean", None);
-    let refusal = walk.refusal().expect("a date is not cast to a flag");
+    let refusal = walk.refusal().expect("a date is not cast to a Boolean");
     assert_eq!(refusal.location().to_string(), "step \"s\", dtypes");
     // How strict the cast is does not change what the tables say of a conversion that is
     // never supported.
@@ -642,7 +642,7 @@ fn a_string_column_cast_to_float64_is_refused_without_the_frame_the_tables_were_
             refusal.refusal().reason(),
             "conversion from `str` to `f64` failed"
         );
-        // The place holds no name of the column in the form of one dtype, and several in a pair.
+        // The location holds no name of the column in the form of one dtype, and several in a pair.
         assert_eq!(refusal.column(), Some("product"));
     }
 }
@@ -841,7 +841,7 @@ fn an_unpivot_is_judged_by_what_its_columns_are_together() {
     let walk = unpivot(&["d", "r"]);
     let refusal = walk
         .refusal()
-        .expect("a date and a length of time are no one dtype");
+        .expect("a date and a duration are no one dtype");
     assert_eq!(refusal.location().to_string(), "step \"s\", on");
 }
 

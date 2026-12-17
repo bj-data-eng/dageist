@@ -283,7 +283,7 @@ fn a_language_file_with_a_fault_is_refused_with_where_it_is() {
         Words::parse(wrong_type).unwrap_err(),
         WordsError::WrongType {
             path: "families.rows.title".to_owned(),
-            expected: "text"
+            expected: "string"
         }
     );
 

@@ -56,14 +56,14 @@ pub(super) fn by_structure(
         (Applies::Function, After::Root) => {}
         (Applies::Function, _) => {
             return Some(Refusal::structure(format!(
-                "`{id}` starts an expression and cannot follow one"
+                "`{id}` can only be the root of an expression and cannot follow one"
             )));
         }
         (Applies::Condition, after) => match (ConditionState::needed_by(id), after) {
             (None, After::Root) => {}
             (None, _) => {
                 return Some(Refusal::structure(format!(
-                    "`{id}` starts an expression and cannot follow one"
+                    "`{id}` can only be the root of an expression and cannot follow one"
                 )));
             }
             (Some(needed), After::Condition(state)) if needed == state => {}

@@ -78,7 +78,7 @@ impl Walker<'_> {
         {
             return Ok(Some(refusal));
         }
-        // The number of values `extend_constant` adds is read as an unsigned integer, which
+        // The number of values `extend_constant` adds is cast to an unsigned integer, which
         // Polars refuses a numeric literal that is no such integer for, and panics on where it
         // streams.
         if let Some(said) = extension_count_unreadable(method, self.questions)?
@@ -143,7 +143,7 @@ impl Walker<'_> {
         }
         // A value that `is_in` looks up in a list gathered from numeric literals without an
         // explicit dtype, which is made of literals alone or reads an integer other than an
-        // `Int32`: Polars makes the set to look in as a series of the open dtype, and panics where
+        // `Int32`: Polars makes the set to look in as a series of the dynamic dtype, and panics where
         // the value is made of literals, and where it is the other, which is the dtype the open
         // numbers fall back to, as a group by or a window evaluates it, in the engine that runs it
         // in memory.
@@ -156,7 +156,7 @@ impl Walker<'_> {
         {
             return Ok(Some(rule_refusal(Rule::LookupListIsTyped)));
         }
-        // The least or the greatest value of a number that Polars keeps open: the open dtype has no
+        // The least or the greatest value of a dynamic literal: the dynamic dtype has no
         // bound to say, and Polars refuses it at schema resolution.
         if follows_a_dynamic_value
             && matches!(method.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
@@ -165,14 +165,14 @@ impl Walker<'_> {
         }
         // A number that Polars keeps open, reinterpreted: Polars refuses it for a `dtype` at schema
         // resolution, and for `signed` at execution, as the dtype it resolves is the
-        // one the number falls back to and the rows are made of the open one. The tables read such
+        // one the literal falls back to and the rows are made of the dynamic one. The tables read such
         // a number as the dtype it falls back to and would say it is allowed.
         if follows_a_dynamic_value && method.entry_id() == "Expr.reinterpret" {
             return Ok(Some(rule_refusal(Rule::OpenNumberIsNotReinterpreted)));
         }
         // A number that Polars keeps open, divided by a null that has no dtype of a number, floor
         // divided or with the quotient rounded toward zero: Polars divides it through a kernel that
-        // borrows the null as a series of the dtype the open number falls back to, and panics where
+        // borrows the null as a series of the dtype the dynamic literal falls back to, and panics where
         // it is none.
         if matches!(*cur, Cur::Value { .. })
             && follows_dynamic_in_supertype
@@ -293,7 +293,7 @@ impl Walker<'_> {
 }
 
 /// An integer or float literal as the text form writes it, where `value` is one, given alone or
-/// as `pl.lit` of one with no links.
+/// as `pl.lit` of one with no methods.
 fn number_written(value: &Value) -> Option<String> {
     let value = match value {
         Value::Expression(expression) => match expression.root() {

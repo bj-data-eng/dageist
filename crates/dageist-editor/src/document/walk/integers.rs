@@ -138,8 +138,8 @@ pub(super) fn integer_value(value: &ScalarValue) -> Option<i128> {
 /// - A literal that is no dtype of its own is the number it is: an integer of a dtype that
 ///   adapts to the column, or a float that is a 64 bit float.
 ///
-/// A comparison with `UInt128` of an integer typed as a float is decided where the number is
-/// negative, as it is not where the number is typed as an integer.
+/// A comparison with `UInt128` of an integer given as a float literal is decided where it is
+/// negative, as it is not where it is given as an integer literal.
 pub(super) fn decides(column: Representative, literal: ComparedLiteral) -> bool {
     if !is_an_integer(column) {
         return false;

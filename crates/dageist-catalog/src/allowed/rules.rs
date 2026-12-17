@@ -1025,14 +1025,14 @@ pub fn forbids_unpivot_name(name: &str) -> (Rule, String) {
     )
 }
 
-/// The dtype that the dtype `held` of the columns an unpivot has turned into rows so far and the
-/// dtype `next` of the column after them meet in, where one of them is `Null`, `Binary`,
+/// The supertype of the dtype `held` of the columns an unpivot has turned into rows so far and the
+/// dtype `next` of the column after them, where one of them is `Null`, `Binary`,
 /// `Categorical` or `Enum`, which the tables have no class of; `None` where neither is, which the
 /// tables judge as `polars.coalesce` of the two. Polars finds the dtype of the one column of values
 /// by taking the dtype of each column, in the order the step names them, with the dtype it found
 /// for the columns before it, beginning with `Null`, so that a step of any number of columns is
-/// judged one column at a time. `Null` meets any dtype in that dtype. `Binary`, `Categorical` and
-/// `Enum` meet only `String`, `Null` and their own dtype: `String` beside `Binary` gives `Binary`
+/// judged one column at a time. The supertype of `Null` and any dtype is that dtype. `Binary`, `Categorical` and
+/// `Enum` have a supertype only with `String`, `Null` and their own dtype: `String` beside `Binary` gives `Binary`
 /// and `String` beside `Categorical` or `Enum` gives `String`, whichever comes first, and a
 /// numeric, `Boolean`, `Date`, `Datetime`, `Decimal`, `List`, `Array` or `Struct` dtype, or another
 /// of the three, has no supertype with them. Two enums, and two categoricals, are left to Polars,
@@ -1059,7 +1059,7 @@ pub fn unpivot_opaque_supertype(
             format!("failed to determine supertype of {held} and {next}"),
         ))
     };
-    // What a binary, a categorical or an enum meets in with a dtype that is none of the three.
+    // The supertype of a binary, a categorical or an enum and a dtype that is none of the three.
     let with_other = |kind: Opaque, opaque: &Dtype, other: &Dtype| match other {
         Dtype::String => Some(Ok(match kind {
             Opaque::Binary => opaque.clone(),
@@ -1279,7 +1279,7 @@ pub fn forbids_shift_fill(shifted: Shifted, fill: ShiftFill<'_>) -> Option<(Rule
 }
 
 /// The rule that forbids a call the Booleans it is given for each key, if one does, with Python's
-/// words: `flags` are those written as a list literal, each true, false or unset, for `keys` keys,
+/// words: `booleans` are those written as a list literal, each true, false or unset, for `keys` keys,
 /// and `parameter` and `of` the names of the parameter of Booleans and of the parameter that holds
 /// the keys. A list of another length is refused by `extend_bool`, and one that holds a Boolean
 /// that is unset by the binding, before Polars is asked.
@@ -1537,8 +1537,8 @@ pub fn is_a_set_of_lists(entry: &str) -> bool {
     )
 }
 
-/// Whether a set of two lists, which gives the list of the elements both are made of, meets its
-/// inner dtypes in a dtype that its kernel has no implementation for, so that it panics at
+/// Whether a set of two lists, which gives the list of the elements both are made of, finds a supertype of
+/// its inner dtypes that its kernel has no implementation for, so that it panics at
 /// execution: `first` and `second` are the inner dtypes of the two lists, and a null column is a
 /// list of nulls as it stands. Polars casts the inner dtypes of two lists to their supertype. The
 /// kernel has none for a struct, and one is met where a numeric value meets a struct of one field,
@@ -1652,7 +1652,7 @@ fn forbids_argument_naming(
         ));
     }
     // The kernel of the sets of two lists has no implementation for the inner dtypes `Null` and
-    // `Struct`: it panics at execution when the inner dtypes of the two lists meet in one.
+    // `Struct`: it panics at execution when the supertype of the inner dtypes of the two lists is one.
     if is_a_set_of_lists(entry)
         && parameter == "other"
         && matches!(receiver, Dtype::List(_))
@@ -1854,7 +1854,7 @@ pub fn forbids_repeated_key_names(context: Context) -> Option<Rule> {
 /// `among_others` is how many other predicates stand beside the one the expression is, where it
 /// is an item of a list of them.
 ///
-/// `result` is `None` where the dtype is not known: the function an expression begins with
+/// `result` is `None` where the dtype is not known: the root function of an expression
 /// takes the dtype of a column, and a method that takes an argument gives a dtype
 /// the argument decides. An end rule that is about a dtype does not refuse
 /// what it does not know; the dtype is known to break it, or the rule is

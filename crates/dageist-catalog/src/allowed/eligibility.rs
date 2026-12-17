@@ -928,7 +928,7 @@ pub fn on_receiver(
     {
         return Err(rule_refusal(Rule::ElementDtypeIsMeasured));
     }
-    // What two expressions meet in is what the pair says: the lines of one alone say nothing of a
+    // The supertype of two expressions is what the pair says: the lines of one alone say nothing of a
     // pair, which Polars may refuse where each runs alone.
     if receiver.is_none() && coerces(id) && (arguments.len() > 1 || !unclassed.is_empty()) {
         return coerce_pairs(entry, arguments, unclassed, options);
@@ -1118,8 +1118,8 @@ fn is_coerced_after_the_first(
 
 /// What a function that [coerces](super::table::COERCING) the expressions it is given says of them, the
 /// dtypes of two or more by the names of the parameters that hold them, in the order they are
-/// written: what the first and the second meet in, as the pairs of the dtype table say. Of more than
-/// two, only those of one class are judged, as a pair of it; of more classes, what they meet in is
+/// written: the supertype of the first and the second, as the pairs of the dtype table say. Of more than
+/// two, only those of one class are judged, as a pair of it; of more classes, their supertype is
 /// not said. Where an expression's dtype is not known, no pair is judged and what the call gives is
 /// not known.
 ///

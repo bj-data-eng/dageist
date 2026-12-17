@@ -21,14 +21,14 @@ use dageist_engine_contract::{
 
 impl Walker<'_> {
     /// Asks whether the table is sliced by numbers Polars cannot slice it by: every 0th row, and a
-    /// slice that is given a length whose offset and length together run past the last row number
+    /// slice that is given a length whose offset and length together exceed the last row index
     /// that Polars counts, which is an integer of 63 bits. A slice given no length runs to the end.
     pub(super) fn sliced_by_a_number(&mut self) {
         let (parameter, said) = match self.step.entry_id() {
             "LazyFrame.gather_every" => match self.step.argument("n") {
                 Some(Value::Integer(0)) => (
                     "n",
-                    "gather_every needs n above nothing: Polars refuses to take every 0th row",
+                    "`gather_every` takes `n >= 1`: Polars refuses to take every 0th row",
                 ),
                 _ => return,
             },
@@ -45,7 +45,7 @@ impl Walker<'_> {
                 }
                 (
                     "offset",
-                    "a slice cannot start where it runs past the last row Polars counts, which is row 9223372036854775807",
+                    "a slice is out of bounds where `offset` plus `length` exceeds 9223372036854775807, the last row Polars counts",
                 )
             }
             _ => return,
@@ -357,7 +357,7 @@ pub(super) fn taken_after(
 /// Whether a value that a method took of one value, given to the parameter `name` of `entry`, makes
 /// what the call gives one that a window refuses. It does wherever the call reads the value, as a part
 /// of a `Datetime`, a bound, a fill, a statistic's share or a strict replacement's default, and
-/// whether or not Polars meets it with each of the values the call follows. It does not where the
+/// whether or not Polars broadcasts it to the values the call follows. It does not where the
 /// call only looks up in it or by it: the keys of a sort order the values and are no part of them,
 /// and what a replacement lists is a table of values it looks up. The lists `is_in` looks up in are
 /// broadcast row by row with the values it follows, so they are carried where they are known to be lists.
@@ -443,7 +443,7 @@ fn is_broadcast_by_its_dtype(entry: &Entry, name: &str, operand: &Operand) -> bo
 /// is a numeric literal that Polars cannot slice by: negative for how many values the first, the
 /// last and `limit` keep and for the length of a slice, and for every offset and count a float with
 /// a non-zero fractional part, which Polars refuses as no integer, whatever its value is. The
-/// number is read as the step engine makes it, so a float or a string given the dtype of integers
+/// number is cast as the step engine casts it, so a float or a string given the dtype of integers
 /// is the integer it casts to.
 pub(super) fn negative_or_float_slice_length(
     method: &Call,
@@ -455,7 +455,7 @@ pub(super) fn negative_or_float_slice_length(
         "Expr.gather_every" => {
             return Ok(
                 matches!(method.argument("n"), Some(Value::Integer(0))).then(|| {
-                    "gather_every needs n above nothing: Polars refuses to take every 0th value"
+                    "`gather_every` takes `n >= 1`: Polars refuses to take every 0th value"
                         .to_owned()
                 }),
             );
@@ -469,12 +469,12 @@ pub(super) fn negative_or_float_slice_length(
         match number {
             SliceNumber::Integer(number) if number < 0 && *parameter != "offset" => {
                 return Ok(Some(format!(
-                    "values cannot be cut by {parameter} {number}: Polars cannot extract a length below nothing from them"
+                    "values cannot be sliced by `{parameter}` {number}: Polars cannot extract a negative length from them"
                 )));
             }
             SliceNumber::Float => {
                 return Ok(Some(format!(
-                    "values cannot be cut by {parameter} given as a number with a fraction: Polars needs it to be integral"
+                    "values cannot be sliced by `{parameter}` given as a float with a non-zero fractional part: Polars needs an integer"
                 )));
             }
             SliceNumber::Integer(_) => {}
@@ -487,7 +487,7 @@ pub(super) fn negative_or_float_slice_length(
 /// is a literal: Polars reads it as a non-negative integer, as it casts it to an unsigned integer
 /// of 64 bits, and refuses one that is null, negative, no number, or a string that is no such
 /// integer, whatever the values and the dtype of the column are. A float is truncated toward zero,
-/// so that a negative float above -1 is read as `0`, and one from 2^64 up is cast to null. Its
+/// so that a negative float above -1 is cast to `0`, and one from 2^64 up is cast to null. Its
 /// streaming engine panics where its in-memory engine refuses.
 pub(super) fn extension_count_unreadable(
     method: &Call,
@@ -531,7 +531,7 @@ const NULL_COUNT: &str =
 
 fn negative_count(number: i128) -> String {
     format!(
-        "n {number} is below nothing: Polars reads the number of values extend_constant adds as an unsigned whole number"
+        "n {number} is negative: Polars casts the number of values `extend_constant` adds to a `UInt64`"
     )
 }
 
@@ -539,7 +539,7 @@ fn float_unreadable(number: f64) -> Option<String> {
     // The non-negative integers of 64 bits end below 2^64, which a float is cast to null at.
     (!(number > -1.0 && number < 18_446_744_073_709_551_616.0)).then(|| {
         format!(
-            "n {number} is no number of values: Polars reads the number extend_constant adds as an unsigned whole number of 64 bits, and cuts a fraction toward nothing"
+            "n {number} is out of bounds for a `UInt64`: Polars casts the number of values `extend_constant` adds to a `UInt64`, truncating a float toward zero"
         )
     })
 }
@@ -547,7 +547,7 @@ fn float_unreadable(number: f64) -> Option<String> {
 fn string_unreadable(string: &str) -> Option<String> {
     string.parse::<u64>().err().map(|_| {
         format!(
-            "n \"{string}\" is no number of values: Polars reads the text extend_constant adds by as an unsigned whole number"
+            "n \"{string}\" is not an integer: Polars parses the string `extend_constant` adds by as a `UInt64`"
         )
     })
 }
@@ -806,7 +806,7 @@ pub(super) fn broadcast(
             ResultLength::FrameLength
         };
     }
-    // Polars meets a receiver of one value with each value of an operand of many, whatever the
+    // Polars broadcasts a receiver of one value to each value of an operand of many, whatever the
     // parameter is: a fact about the method, which the catalogue holds apart from how a numeric
     // literal without an explicit dtype adapts. What a replacement lists is a table of values,
     // which gives no more values than what it follows, and a shift takes one value only: neither
@@ -1017,7 +1017,7 @@ pub(in crate::document) const AGGREGATIONS: [&str; 44] = [
     "Expr.get",
     "Expr.lower_bound",
     "Expr.upper_bound",
-    // The functions that begin an expression and give one value: of two expressions, and of the
+    // The root functions that give one value: of two expressions, and of the
     // rows of the table.
     "polars.corr",
     "polars.cov",
@@ -1250,7 +1250,7 @@ pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool
     }
 }
 
-/// Whether `start` is a function that begins an expression and takes expressions, as the ones
+/// Whether `start` is a root function that takes expressions, as the ones
 /// that make a date, a `Datetime` or a `Duration` do: it gives as many values as its widest
 /// argument.
 pub(super) fn takes_expressions(entry: &Entry) -> bool {

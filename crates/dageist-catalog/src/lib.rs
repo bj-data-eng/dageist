@@ -160,7 +160,7 @@ pub enum Family {
     /// What an expression is called: `alias`, and the methods of `name` that keep, add to, strip,
     /// change the case of and replace part of the name of what it gives.
     Names,
-    /// What an expression begins with: `col`, `lit`.
+    /// The root of an expression: `col`, `lit`.
     Functions,
     /// Conditions: `when`, `then`, `otherwise`.
     Condition,
@@ -447,12 +447,12 @@ pub enum Role {
     /// truncates a float to an integer beside integers. The value the method follows does not adapt
     /// to it, and keeps the dtype it has.
     Bound,
-    /// What a method counts among the elements of each list or array it follows, as
+    /// What a method counts among the elements of each sub-list or sub-array it follows, as
     /// `list.count_matches`'s `element` is. It is compared with the elements, so a numeric literal
     /// without an explicit dtype adapts to the inner dtype and not to that of the list, which is
     /// not numeric; the value the method follows does not adapt to it.
     Element,
-    /// What a method looks for among the elements of each list or array it follows, as
+    /// What a method looks for among the elements of each sub-list or sub-array it follows, as
     /// `list.contains`'s `item` is. Polars takes it as the value it is, and does not adapt a
     /// numeric literal without an explicit dtype to the inner dtype: an integer is an `Int32`
     /// there, which is refused beside an inner dtype of floats, dates or strings, and a float is a
@@ -486,10 +486,10 @@ pub enum ScalarForm {
 /// What a parameter that gives a number of values is given as many of as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AsManyAs {
-    /// The values of the value the method follows, or one value, which Polars meets with each.
+    /// The values of the value the method follows, or one value, which Polars broadcasts to each.
     TheReceiver,
     /// Exactly the values of the value the method follows, and as many as they: one value is not
-    /// met with each of many, nor many with one, as a rolling window's key is not.
+    /// broadcast to many, nor many to one, as a rolling window's key is not.
     ExactlyTheReceiver,
     /// The values of the named parameter of the same entry.
     Parameter(&'static str),
@@ -593,7 +593,7 @@ impl Parameter {
         assert!(
             matches!(self.default, ParameterDefault::Python(_))
                 && matches!(self.kind, Kind::Expression(_) | Kind::Boolean),
-            "only an optional parameter that holds expressions or a flag is one of which a step gives at least one"
+            "only an optional parameter that holds expressions or a Boolean is one of which a step gives at least one"
         );
         self.at_least_one = true;
         self
@@ -663,7 +663,7 @@ impl Parameter {
         self
     }
 
-    /// The same parameter, of which Polars does not meet a receiver of one value with each of many
+    /// The same parameter, of which Polars does not broadcast a receiver of one value to many
     /// values: it takes one value only, as `shift`'s `n` and `fill_value`, which Polars refuses
     /// many values of, or the values it takes are listed and met by a rule of their own, as the
     /// values of a replacement are. Every other expression parameter of a method is met by a
@@ -681,7 +681,7 @@ impl Parameter {
     const fn with_literal_parameter(mut self, literal_parameter: &'static str) -> Self {
         assert!(
             matches!(self.kind, Kind::Pattern | Kind::Expression(_)),
-            "only a pattern, or an expression that may be typed as one, is plain text by a flag"
+            "only a pattern, or an expression that may hold one, is a literal string by a Boolean"
         );
         self.literal_parameter = Some(literal_parameter);
         self
@@ -702,13 +702,13 @@ impl Parameter {
     const fn holding_a_duration_string(mut self, using: DurationUse) -> Self {
         assert!(
             matches!(self.kind, Kind::Expression(_) | Kind::Duration),
-            "only an expression or a duration may hold a duration string typed in"
+            "only an expression or a duration may hold a duration string literal"
         );
         self.duration_string = Some(using);
         self
     }
 
-    /// The same parameter, of which Polars meets a receiver of one value with each of many values
+    /// The same parameter, of which Polars broadcasts a receiver of one value to many values
     /// where the expression is selected, as it does every other, but not where a window follows: a
     /// window maps what it is given to as many values as it has, and the one value a component
     /// widens is refused with the length of its output. `dt.replace`'s components are so.
@@ -725,7 +725,7 @@ impl Parameter {
     const fn holding_a_json_path(mut self) -> Self {
         assert!(
             matches!(self.kind, Kind::Value(ValueType::String)),
-            "only a text typed in may hold a JSON path"
+            "only a string may hold a JSON path"
         );
         self.json_path = true;
         self
@@ -750,7 +750,7 @@ impl Parameter {
     const fn or_list_of_integers(mut self) -> Self {
         assert!(
             matches!(self.kind, Kind::Expression(_)) && matches!(self.shape, Shape::One),
-            "only an expression given once may be a list of whole numbers"
+            "only an expression given once may be a list of integers"
         );
         self.takes_a_list_of_integers = true;
         self
@@ -780,7 +780,7 @@ impl Parameter {
     const fn decaying(mut self, way: Decay) -> Self {
         assert!(
             matches!(self.kind, Kind::Value(ValueType::Float)),
-            "only a number with a fraction gives a decay"
+            "only a float gives a decay"
         );
         self.decay = Some(way);
         self
@@ -894,7 +894,7 @@ impl Parameter {
         self.non_strict_beside
     }
 
-    /// Whether a receiver of one value is met with each of the many values the parameter is given,
+    /// Whether a receiver of one value is broadcast to the many values the parameter is given,
     /// so that the method gives as many: Polars broadcasts the receiver against the operand. It is
     /// a fact about the method in Polars, apart from how a numeric literal without an explicit
     /// dtype adapts, which the role says. True for every expression parameter but those that take
@@ -930,7 +930,7 @@ impl Parameter {
         self.names_the_fields_of_the_result
     }
 
-    /// Whether a receiver of one value is met with each of the many values the parameter is given
+    /// Whether a receiver of one value is broadcast to the many values the parameter is given
     /// where a window follows too, as it is where the expression is selected: false for the
     /// components of `dt.replace`, whose widened value a window refuses.
     #[must_use]

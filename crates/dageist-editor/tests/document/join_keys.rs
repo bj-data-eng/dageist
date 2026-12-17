@@ -166,11 +166,11 @@ fn a_key_is_named_by_the_column_its_expression_begins_with_whatever_follows_it()
             ),
         );
         let (location, source) =
-            refused(&walked).unwrap_or_else(|| panic!("chain {at} is refused"));
-        assert_eq!(location, item("left_on", 1), "chain {at}");
+            refused(&walked).unwrap_or_else(|| panic!("expression {at} is refused"));
+        assert_eq!(location, item("left_on", 1), "expression {at}");
         assert!(
             source == RefusalSource::Rule(Rule::JoinKeyNamesAreNotRepeated),
-            "chain {at}"
+            "expression {at}"
         );
     }
 }

@@ -20,9 +20,9 @@ use crate::{
 pub enum CallPosition {
     /// The first call of a step.
     Step,
-    /// The function an expression begins with.
+    /// The root function of an expression.
     Root,
-    /// A method after the function an expression begins with.
+    /// A method after the root function of an expression.
     Method,
     /// A call after a step begins with a `group_by`.
     Grouped,
@@ -52,7 +52,7 @@ impl CallPosition {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Step => "a step",
-            Self::Root => "the function an expression starts with",
+            Self::Root => "the root of an expression",
             Self::Method => "a method of an expression",
             Self::Grouped => "a method after `group_by`",
         }
@@ -299,8 +299,8 @@ pub fn patterns<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str
         .parameters()
         .iter()
         .filter_map(|parameter| {
-            let text = match (call.argument(parameter.name())?, parameter.kind()) {
-                (Value::Pattern(text), Kind::Pattern) => text,
+            let pattern = match (call.argument(parameter.name())?, parameter.kind()) {
+                (Value::Pattern(pattern), Kind::Pattern) => pattern,
                 (Value::Expression(expression), Kind::Expression(_)) => string_literal(expression)?,
                 _ => return None,
             };
@@ -319,7 +319,7 @@ pub fn patterns<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a str
             // An expression is a pattern only where a Boolean option says it may be one.
             let may_be_one =
                 parameter.kind() == Kind::Pattern || parameter.literal_parameter().is_some();
-            (may_be_one && !plain).then_some((parameter.name(), text.as_str()))
+            (may_be_one && !plain).then_some((parameter.name(), pattern.as_str()))
         })
         .collect()
 }
@@ -339,7 +339,7 @@ pub fn durations<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a st
                     string_literal(expression)?.as_str(),
                     using,
                 )),
-                Value::Duration(text) => Some((parameter.name(), text.as_str(), using)),
+                Value::Duration(duration) => Some((parameter.name(), duration.as_str(), using)),
                 _ => None,
             }
         })
@@ -751,7 +751,7 @@ fn read_constant(root: &Root, methods: &[Call]) -> Constant {
             (Some(Value::Float(number)), Some(())) if I64_RANGE.contains(number) => {
                 Constant::Integer(number.trunc() as i64)
             }
-            (Some(Value::String(text)), Some(())) => text
+            (Some(Value::String(string)), Some(())) => string
                 .parse::<i64>()
                 .map_or(Constant::NotConstant, Constant::Integer),
             (Some(Value::Boolean(Some(boolean))), Some(())) => {

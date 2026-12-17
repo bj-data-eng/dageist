@@ -124,30 +124,24 @@ fn holidays_that_are_not_a_list_of_dates_are_refused_by_their_rule_beside_any_re
             "a literal without an explicit dtype",
             lit(json!({ "integer": 1 }), None),
         ),
-        (
-            "a number with a fraction",
-            lit(json!({ "float": 1.5 }), None),
-        ),
+        ("a float", lit(json!({ "float": 1.5 }), None)),
         ("a null", lit(json!({ "boolean": null }), None)),
         ("a date", column_argument("d")),
-        ("a whole number", column_argument("i")),
-        ("a text", column_argument("s")),
-        ("a list of whole numbers", column_argument("li")),
+        ("an integer", column_argument("i")),
+        ("a string", column_argument("s")),
+        ("a list of integers", column_argument("li")),
         ("a list of lists of dates", column_argument("ll")),
         ("an array of dates", column_argument("la")),
         (
-            "a list typed in of whole numbers",
+            "a list literal of integers",
             lit(json!({ "list": [{ "integer": 1 }] }), None),
         ),
+        ("an empty list literal", lit(json!({ "list": [] }), None)),
         (
-            "a list typed in of nothing",
-            lit(json!({ "list": [] }), None),
-        ),
-        (
-            "a null of a list of whole numbers",
+            "a null of a list of integers",
             lit(json!({ "boolean": null }), Some("List(Int64)")),
         ),
-        ("a list of moments", column_argument("lt")),
+        ("a list of datetimes", column_argument("lt")),
         (
             "a null of a list of floats",
             lit(json!({ "boolean": null }), Some("List(Float64)")),
@@ -163,7 +157,7 @@ fn holidays_that_are_not_a_list_of_dates_are_refused_by_their_rule_beside_any_re
         assert_eq!(
             refused_by(&is_business_day_of_a_number(holidays.clone())).as_deref(),
             Some(RULE),
-            "a number typed without a dtype follows: {what}"
+            "a literal without an explicit dtype follows: {what}"
         );
     }
 }
@@ -177,7 +171,7 @@ fn holidays_that_are_a_list_of_dates_are_taken() {
             lit(json!({ "boolean": null }), Some("List(Date)")),
         ),
         (
-            "a list typed in, given the dtype of a list of dates",
+            "a list literal, given the dtype of a list of dates",
             lit(
                 json!({ "list": [{ "string": "2020-01-06" }] }),
                 Some("List(Date)"),
@@ -233,7 +227,7 @@ fn the_refusal_names_the_dtype_the_holidays_are() {
             .to_owned()
     };
     let list = "dtype of holidays list must be List(Date), got";
-    // A number typed without a dtype has no dtype to name, a column has the one it holds, and
+    // A literal without an explicit dtype has no dtype to name, a column has the one it holds, and
     // a call the walk gives only a class reads that class.
     for (walk, got) in [
         (

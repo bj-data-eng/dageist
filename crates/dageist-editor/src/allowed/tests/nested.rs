@@ -13,7 +13,7 @@ fn a_method_that_reads_the_inner_dtype_is_refused_by_a_rule_after_a_class_not_me
     let mut allowed = Vec::new();
     for id in SENSITIVE {
         let entry = dageist_catalog::entry(id).expect("an entry");
-        // A function begins an expression and follows no value: what it combines is judged by
+        // A root function follows no value: what it combines is judged by
         // the class of each expression it is given, which the walk reads.
         if entry.applies() != dageist_catalog::Applies::Expression {
             continue;

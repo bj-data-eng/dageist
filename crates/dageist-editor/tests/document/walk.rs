@@ -43,7 +43,7 @@ fn inputs() -> Inputs {
     inputs
         .add_parameter(
             "cutoff",
-            Scalar::new(Dtype::Int64, ScalarValue::Integer(2)).expect("a whole number"),
+            Scalar::new(Dtype::Int64, ScalarValue::Integer(2)).expect("an integer"),
         )
         .expect("a value");
     inputs
@@ -51,7 +51,7 @@ fn inputs() -> Inputs {
             "on",
             Scalar::new(Dtype::Boolean, ScalarValue::Boolean(true)).expect("a Boolean"),
         )
-        .expect("a flag");
+        .expect("a Boolean");
     inputs
         .add_list(
             "holidays",
@@ -404,7 +404,7 @@ fn a_column_that_is_not_boolean_is_refused_as_a_filters_predicate_by_a_rule() {
         "LazyFrame.filter",
         json!({ "predicates": many(vec![column_argument("a")]) }),
     );
-    let refusal = walk.refusal().expect("a whole number is no predicate");
+    let refusal = walk.refusal().expect("an integer is no predicate");
     assert_eq!(refusal.location().path(), item("predicates", 0).as_slice());
     assert!(refusal.at_end());
     assert_eq!(
@@ -550,7 +550,7 @@ fn an_integer_literal_without_an_explicit_dtype_is_the_dtype_polars_gives_it_and
             vec![],
         )]) }),
     );
-    let refusal = walk.refusal().expect("a whole number is no predicate");
+    let refusal = walk.refusal().expect("an integer is no predicate");
     assert!(refusal.at_end());
     assert_eq!(
         refusal.refusal().source(),
@@ -1271,7 +1271,7 @@ fn an_aggregate_that_the_first_fold_drops_stays_dropped_for_the_comparisons_afte
 
 /// `when(null != <compared>).then(null).otherwise(a)`.
 fn condition_of_a_null_compared_with(compared_with: Value) -> Value {
-    let nothing = null();
+    let a_null = null();
     expression_from(
         call(
             "polars.when",
@@ -1281,7 +1281,7 @@ fn condition_of_a_null_compared_with(compared_with: Value) -> Value {
             )]) }),
         ),
         vec![
-            call("When.then", json!({ "statement": nothing })),
+            call("When.then", json!({ "statement": a_null })),
             call(
                 "Then.otherwise",
                 json!({ "statement": column_argument("a") }),
@@ -1326,7 +1326,7 @@ fn a_comparison_of_a_null_drops_nothing_that_is_more_than_a_scalar() {
     // column was, which Polars refuses as not elementwise; so is a condition whose predicate
     // compares a column with a null.
     let rule = Some(RefusalSource::Rule(Rule::KeyIsElementwise));
-    let nothing = null();
+    let a_null = null();
     let keys = [
         condition_of_a_null_compared_with(col_then("f", vec![compared("Expr.ne", null())])),
         condition_of_a_null_compared_with(column_argument("f")),
@@ -1339,7 +1339,7 @@ fn a_comparison_of_a_null_drops_nothing_that_is_more_than_a_scalar() {
                 )]) }),
             ),
             vec![
-                call("When.then", json!({ "statement": nothing })),
+                call("When.then", json!({ "statement": a_null })),
                 call(
                     "Then.otherwise",
                     json!({ "statement": column_argument("a") }),
@@ -1495,10 +1495,10 @@ fn a_call_refused_without_the_dtype_of_an_argument_says_so() {
         vec![],
     );
     let blind = select(number);
-    let refusal = blind.refusal().expect("text minus a number is refused");
+    let refusal = blind.refusal().expect("a string minus a number is refused");
     assert!(refusal.argument_unknown());
     let known = select(column_argument("a"));
-    let refusal = known.refusal().expect("text minus a column is refused");
+    let refusal = known.refusal().expect("a string minus a column is refused");
     assert!(!refusal.argument_unknown());
 }
 
@@ -1640,7 +1640,7 @@ fn the_values_of_a_condition_need_be_boolean_in_a_filter_only_where_it_ends_the_
         "LazyFrame.filter",
         json!({ "predicates": many(vec![condition(vec![])]) }),
     );
-    let refusal = ends.refusal().expect("text is no predicate");
+    let refusal = ends.refusal().expect("a string is no predicate");
     assert_eq!(
         refusal.refusal().source(),
         RefusalSource::Rule(Rule::FilterPredicateIsBoolean)
@@ -1963,7 +1963,7 @@ fn a_connected_input_is_held_to_what_a_context_needs_of_the_dtype_it_gives() {
         Some(&Ending::Allowed)
     );
     let number = predicate("cutoff");
-    let refusal = number.refusal().expect("a whole number is no predicate");
+    let refusal = number.refusal().expect("an integer is no predicate");
     assert!(refusal.at_end());
     assert_eq!(
         refusal.refusal().source(),
@@ -2017,7 +2017,7 @@ fn and_and_or_given_no_operand_are_refused_after_a_float_as_they_are_with_one() 
                 .is_some()
         };
         assert!(refused("x"), "{id} after a float");
-        assert!(!refused("a"), "{id} after a whole number");
+        assert!(!refused("a"), "{id} after an integer");
         assert!(!refused("f"), "{id} after a Boolean");
     }
 }

@@ -199,7 +199,7 @@ fn only_a_joins_own_keys_are_contexts_that_hold_a_key() {
 #[test]
 fn the_dtype_table_has_a_line_for_every_method_receiver_and_argument() {
     let mut expected = 0;
-    // A function an expression begins with has no receiver, so its lines are one set where a
+    // A root function has no receiver, so its lines are one set where a
     // method has one for each dtype.
     for entry in catalog::entries().iter().filter(|entry| {
         entry.applies() == Applies::Expression
@@ -551,7 +551,7 @@ fn an_end_rule_about_a_dtype_does_not_refuse_what_it_does_not_know() {
             forbids_end(context, Some(&boolean), ResultLength::FrameLength, 0),
             None
         );
-        // Not known: the function an expression begins with takes the dtype of a column, and an
+        // Not known: the root function of an expression takes the dtype of a column, and an
         // argument decides what some methods give.
         assert_eq!(
             forbids_end(context, None, ResultLength::FrameLength, 0),
@@ -1120,7 +1120,7 @@ fn the_elements_of_a_set_of_lists_are_refused_what_the_rule_names_and_nothing_el
     assert!(forbids_argument("Expr.list.concat", "other", &numbers, &list_of(one)).is_none());
 }
 
-/// What `Binary`, `Categorical`, `Enum` and `Null` meet with another dtype in an unpivot's values,
+/// The supertype of `Binary`, `Categorical`, `Enum` or `Null` and another dtype in an unpivot's values,
 /// which Polars 2.2.0 finds by `get_supertype` of the dtype found so far and the next one: `Binary`
 /// with `String` is `Binary`, `Categorical` or `Enum` with `String` is `String`, a dtype with
 /// `Null` is itself, and one with another dtype has no supertype.

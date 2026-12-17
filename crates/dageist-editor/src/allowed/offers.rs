@@ -35,7 +35,7 @@ use outcome::{Offer, Verdict};
 /// applied to what it gives, and what the table says of an entry that ends
 /// there. An expression that may not end does not refuse the entry, which may
 /// be continued; that is what [`Allowance::can_end`] reports. Where what
-/// decides it is not known, it says so: a function that begins an expression
+/// decides it is not known, it says so: a root function
 /// whose arguments decide, and was not told the dtype it gives (see
 /// [`Chosen::giving`]), or a method whose result an argument decides in a
 /// context that needs a `Boolean`.
@@ -205,7 +205,7 @@ pub fn wrap(
     })
 }
 
-/// Every function that begins an expression, offered or refused as the one that holds the
+/// Every root function, offered or refused as the one that holds the
 /// expression so far, `expression`, as its first argument. A step and a method are not offered: they
 /// stand elsewhere.
 ///

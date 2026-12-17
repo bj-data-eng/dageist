@@ -167,7 +167,7 @@ fn a_parameter_of_shape_many_takes_a_list_and_each_item_must_fit() {
             "LazyFrame.sort",
             vec![(parameter, Argument::Many(vec![Argument::Boolean]))],
         )
-        .expect_err("a flag is not an expression");
+        .expect_err("a Boolean is not an expression");
         assert!(
             matches!(
                 &error,
@@ -227,7 +227,7 @@ fn a_parameter_per_item_takes_one_argument_or_a_list_of_them() {
         .is_ok()
     );
     let error = given("LazyFrame.sort", vec![("descending", Argument::Integer)])
-        .expect_err("an integer is not a flag");
+        .expect_err("an integer is not a Boolean");
     assert!(
         matches!(
             error,
@@ -246,7 +246,7 @@ fn a_parameter_per_item_takes_one_argument_or_a_list_of_them() {
             Argument::Many(vec![Argument::Boolean, Argument::String]),
         )],
     )
-    .expect_err("an item that is not a flag");
+    .expect_err("an item that is not a Boolean");
     assert!(
         matches!(
             error,
@@ -322,7 +322,7 @@ fn a_cast_takes_pairs_of_a_column_and_a_dtype_or_one_dtype() {
     );
     // The dtype side of a pair is a dtype, and the other is a column, each refused at its own part.
     let pairs = Argument::Pairs(vec![(Argument::Columns, Argument::String)]);
-    let error = given("LazyFrame.cast", vec![("dtypes", pairs)]).expect_err("a text is no dtype");
+    let error = given("LazyFrame.cast", vec![("dtypes", pairs)]).expect_err("a string is no dtype");
     assert!(
         matches!(
             error,
@@ -456,7 +456,7 @@ fn the_indices_of_a_gather_are_an_expression_or_a_list_of_integers() {
             "LazyFrame.gather",
             vec![("indices", Argument::Many(vec![Argument::Integer, item]))],
         )
-        .expect_err("not a whole number");
+        .expect_err("not an integer");
         assert!(
             matches!(
                 error,

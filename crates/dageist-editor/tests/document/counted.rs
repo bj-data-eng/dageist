@@ -639,7 +639,11 @@ fn a_count_may_be_in_a_select_beside_no_expression_that_is_the_rows() {
         on("a", vec![head(2)]),
         on("a", vec![call("Expr.sum", json!({}))]),
     ]);
-    assert_eq!(with_one.refusal(), None, "one value is met by each of them");
+    assert_eq!(
+        with_one.refusal(),
+        None,
+        "one value is broadcast to each of them"
+    );
     let as_many = select_of(vec![on("a", vec![head(2)]), on("k", vec![head(3)])]);
     assert_eq!(
         as_many.refusal(),
@@ -1038,7 +1042,7 @@ fn is_in_gives_a_value_for_each_value_it_follows_given_a_list_of_each_or_one_imp
     };
     let sum = || vec![call("Expr.sum", json!({}))];
     // A collection imploded is one list that holds every value to look in, which each value is
-    // met by: one value is asked of it, and each of the rows is.
+    // broadcast to: one value is asked of it, and each of the rows is.
     let imploded = on("k", vec![call("Expr.implode", json!({}))]);
     for (name, receiver, result_length) in [
         ("one value", sum(), ResultLength::Scalar),
@@ -1301,8 +1305,8 @@ fn refused_by_the_bound_rule(walk: &Walk) -> bool {
 /// schema resolution of a call that asks for the dtype, and cannot name the least or the greatest
 /// value of it: "cannot determine lower bound for dtype `dyn int`", at the schema, in the in-memory
 /// and the streaming engine and on a table of no rows. It does the same through the calls that keep
-/// the number open and through a condition whose values are such numbers, which the walk's tracker
-/// of an untyped number follows: `abs` keeps it open.
+/// the literal dynamic and through a condition whose values are such literals, which the walk's tracker
+/// of a literal without an explicit dtype follows: `abs` keeps it open.
 #[test]
 fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_own_rule() {
     let numbers = [json!({ "integer": 1 }), json!({ "float": 1.5 })];
@@ -1356,7 +1360,7 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
 }
 
 /// What gives the number a dtype settles it, so that the bound has one to say: a cumulative sum,
-/// which Polars makes on the dtype the number falls back to, a cast, a number typed with a dtype,
+/// which Polars makes on the dtype the number falls back to, a cast, a literal with an explicit dtype,
 /// a fill with a value, which is the supertype of the two, and a condition that has a column among its
 /// values, which Polars gives the dtype of the column. Python Polars 2.2.0 gives
 /// `pl.lit(1).cum_sum().lower_bound()` the dtype `Int32`, `pl.lit(1).cast(pl.Int64).lower_bound()`
@@ -1468,11 +1472,11 @@ fn the_elements_of_lists_and_arrays_are_a_count_not_known_whatever_they_follow_a
     ] {
         for (what, methods) in [
             ("the column", vec![explode(id, json!({}))]),
-            ("with the flags", vec![explode(id, booleans.clone())]),
+            ("with the Booleans", vec![explode(id, booleans.clone())]),
             ("one value of it", vec![first(), explode(id, json!({}))]),
             ("its first rows", vec![head(2), explode(id, json!({}))]),
             (
-                "its first row, with the flags",
+                "its first row, with the Booleans",
                 vec![head(1), explode(id, booleans.clone())],
             ),
         ] {
@@ -1691,7 +1695,7 @@ fn list_explode_is_taken_after_what_polars_takes_it_after_and_arr_explode_after_
             )]),
         ),
         (
-            "a number typed in",
+            "a literal",
             Representative::Int32,
             select_of(vec![expression_from(literal, vec![explode(&json!({}))])]),
         ),
@@ -1747,7 +1751,7 @@ fn list_explode_of_a_count_that_is_no_list_is_that_count_beside_the_values_it_is
     // The columns `a` and `k` of the table the file's tests use, and the pairs of `Null` and of
     // `Struct` columns of a table of their own, where `first` stands for one value.
     let tables: [(&str, Schema, Representative, [&str; 2]); 3] = [
-        ("whole numbers", source(), Representative::Int64, ["k", "a"]),
+        ("integers", source(), Representative::Int64, ["k", "a"]),
         ("nulls", pairs(), Representative::Null, ["n1", "n2"]),
         ("structs", pairs(), Representative::Struct, ["s1", "s2"]),
     ];

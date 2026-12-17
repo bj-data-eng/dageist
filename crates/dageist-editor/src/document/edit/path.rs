@@ -88,7 +88,7 @@ impl Fault {
 
 /// What an edit does where the way ends: to the call there, or to the value.
 pub(super) enum Leaf<'a> {
-    /// The `Location` ends at a call: the step's own, the first call of an expression or
+    /// The `Location` ends at a call: the step's own, the root of an expression or
     /// one of its methods. The edit makes the call again.
     Call(&'a dyn Fn(&Call) -> Result<Call, Fault>),
     /// The `Location` ends at an argument, or a part of one. The edit makes it

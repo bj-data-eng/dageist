@@ -31,8 +31,8 @@ fn words(location: &Location) -> String {
             Segment::Item(at) => format!("item {at}"),
             Segment::Key(at) => format!("key {at}"),
             Segment::Value(at) => format!("value {at}"),
-            Segment::Root => "start".to_owned(),
-            Segment::Method(at) => format!("link {at}"),
+            Segment::Root => "root".to_owned(),
+            Segment::Method(at) => format!("method {at}"),
         })
         .collect::<Vec<_>>()
         .join("/")
@@ -195,8 +195,8 @@ fn the_calls_inside_an_expression_name_theirs_at_the_position_of_their_method() 
     assert_eq!(
         defaulted(vec![shifted]),
         [
-            "named_exprs/value 0/link 0/n",
-            "named_exprs/value 0/link 1/descending"
+            "named_exprs/value 0/method 0/n",
+            "named_exprs/value 0/method 1/descending"
         ]
     );
 }
@@ -259,7 +259,7 @@ fn a_number_is_the_default_of_an_expression_only_as_the_count_it_is_the_default_
     );
     assert_eq!(
         shifted(integer_literal(1)),
-        ["named_exprs/value 0/link 0/n"]
+        ["named_exprs/value 0/method 0/n"]
     );
     assert!(shifted(float).is_empty());
     assert!(shifted(integer_literal(2)).is_empty());

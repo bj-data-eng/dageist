@@ -248,7 +248,7 @@ fn the_smallest_and_largest_integers_an_i64_holds_are_read_without_overflowing()
     ] {
         match nearest {
             None => {
-                let value: i64 = entered.parse().expect("a whole number");
+                let value: i64 = entered.parse().expect("an integer");
                 assert_eq!(
                     readings(entered, LiteralTarget::Expression)[0],
                     integer(value, "Int64")

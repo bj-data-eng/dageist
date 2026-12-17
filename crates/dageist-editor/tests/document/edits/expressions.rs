@@ -1,4 +1,4 @@
-//! Changing what an expression begins with, and putting methods into it, taking
+//! Changing the root of an expression, and putting methods into it, taking
 //! them away, moving them and swapping them.
 
 use crate::support::{

@@ -28,13 +28,13 @@ fn schema() -> Schema {
         Field::new("three", array(Dtype::Int64, 3)),
         Field::new("nulls_three", array(Dtype::Null, 3)),
         Field::new("nulls_two", array(Dtype::Null, 2)),
-        Field::new("whole", list(Dtype::Int64)),
-        Field::new("nothing", list(Dtype::Null)),
+        Field::new("integers", list(Dtype::Int64)),
+        Field::new("nulls", list(Dtype::Null)),
         Field::new(
-            "moments",
+            "datetimes",
             list(Dtype::Datetime(TimeUnit::Milliseconds, None)),
         ),
-        Field::new("number", Dtype::Int64),
+        Field::new("integer", Dtype::Int64),
         Field::new("words", list(Dtype::String)),
     ])
     .expect("distinct column names")
@@ -174,7 +174,7 @@ fn a_set_beside_a_null_is_allowed_in_every_context() {
     ];
     for method in SETS {
         for (form, nulled) in &nulls {
-            let without_methods = on("whole", method, "other", nulled.clone());
+            let without_methods = on("integers", method, "other", nulled.clone());
             assert_eq!(
                 refused_by(without_methods.clone()),
                 None,
@@ -183,7 +183,7 @@ fn a_set_beside_a_null_is_allowed_in_every_context() {
             let followed = |tail: Vec<Value>| {
                 let mut methods = vec![call(method, json!({ "other": nulled.clone() }))];
                 methods.extend(tail);
-                expression_from(col_call("whole"), methods)
+                expression_from(col_call("integers"), methods)
             };
             for tail in [
                 vec![call("Expr.first", json!({}))],
@@ -205,12 +205,12 @@ fn a_set_beside_a_null_is_allowed_in_every_context() {
                 );
             }
             let windowed = expression_from(
-                col_call("whole"),
+                col_call("integers"),
                 vec![
                     call(method, json!({ "other": nulled.clone() })),
                     call(
                         "Expr.over",
-                        json!({ "partition_by": many(vec![column_argument("number")]) }),
+                        json!({ "partition_by": many(vec![column_argument("integer")]) }),
                     ),
                 ],
             );
@@ -228,7 +228,10 @@ fn a_null_that_is_the_receiver_of_a_set_is_allowed_as_the_other_list_is() {
     for method in SETS {
         let expression = expression_from(
             a_null_with_dtype(),
-            vec![call(method, json!({ "other": column_argument("whole") }))],
+            vec![call(
+                method,
+                json!({ "other": column_argument("integers") }),
+            )],
         );
         assert_eq!(refused_by(expression), None, "{method} of a typed null");
     }
@@ -241,7 +244,7 @@ fn a_cast_null_that_a_set_follows_is_allowed_as_a_receiver() {
             a_null(),
             vec![
                 call("Expr.cast", json!({ "dtype": { "dtype": "List(Int64)" } })),
-                call(method, json!({ "other": column_argument("whole") })),
+                call(method, json!({ "other": column_argument("integers") })),
             ],
         );
         assert_eq!(refused_by(expression), None, "{method} of a cast null");
@@ -252,20 +255,20 @@ fn a_cast_null_that_a_set_follows_is_allowed_as_a_receiver() {
 fn a_set_of_a_list_of_nulls_is_not_met_by_nulls() {
     assert_eq!(
         refused_by(on(
-            "nothing",
+            "nulls",
             "Expr.list.set_union",
             "other",
-            column_argument("nothing")
+            column_argument("nulls")
         ))
         .as_deref(),
         Some("element-dtype-is-implemented")
     );
     assert_ne!(
         refused_by(on(
-            "whole",
+            "integers",
             "Expr.list.set_union",
             "other",
-            column_argument("whole")
+            column_argument("integers")
         ))
         .as_deref(),
         Some("element-dtype-is-implemented")
@@ -275,10 +278,10 @@ fn a_set_of_a_list_of_nulls_is_not_met_by_nulls() {
 #[test]
 fn a_set_of_two_lists_of_datetimes_gives_a_list_of_datetimes_whose_unit_the_walk_does_not_claim() {
     let walk = walked(on(
-        "moments",
+        "datetimes",
         "Expr.list.set_union",
         "other",
-        column_argument("moments"),
+        column_argument("datetimes"),
     ));
     assert_eq!(walk.refusal(), None);
     let result = walk
@@ -302,10 +305,10 @@ fn a_set_of_two_lists_of_datetimes_gives_a_list_of_datetimes_whose_unit_the_walk
 #[test]
 fn a_list_beside_a_list_of_integers_keeps_the_dtype_the_tables_measured() {
     let walk = walked(on(
-        "whole",
+        "integers",
         "Expr.list.set_union",
         "other",
-        column_argument("whole"),
+        column_argument("integers"),
     ));
     let result = walk
         .expressions()
@@ -327,20 +330,20 @@ fn a_column_that_is_no_list_is_not_given_for_the_indices_of_gather() {
     // the schema, and the tables hold that: no rule of the engine's is needed.
     assert_eq!(
         refused_by(on(
-            "whole",
+            "integers",
             "Expr.list.gather",
             "indices",
-            column_argument("number")
+            column_argument("integer")
         ))
         .as_deref(),
         Some("Polars(SchemaResolution)")
     );
     assert_eq!(
         refused_by(on(
-            "whole",
+            "integers",
             "Expr.list.gather",
             "indices",
-            column_argument("whole")
+            column_argument("integers")
         )),
         None
     );
@@ -359,7 +362,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
     let rule = Some("flat-number-is-no-list");
     assert_eq!(
         refused_by(on(
-            "whole",
+            "integers",
             "Expr.list.gather",
             "indices",
             literal_without_dtype()
@@ -381,11 +384,17 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
         .as_deref(),
         rule
     );
-    // The number stays open through the calls that keep it so, and when it is the value that is
+    // The literal stays dynamic through the calls that keep it so, and when it is the value that is
     // joined to an array.
     let kept_dynamic = || expression_from(number_root(), vec![call("Expr.abs", json!({}))]);
     assert_eq!(
-        refused_by(on("whole", "Expr.list.gather", "indices", kept_dynamic())).as_deref(),
+        refused_by(on(
+            "integers",
+            "Expr.list.gather",
+            "indices",
+            kept_dynamic()
+        ))
+        .as_deref(),
         rule
     );
     assert_eq!(
@@ -406,7 +415,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
     // Beside a list a number is a value to join, which the tables and the rows decide.
     assert_ne!(
         refused_by(on(
-            "whole",
+            "integers",
             "Expr.list.concat",
             "other",
             many(vec![literal_without_dtype()])
@@ -428,7 +437,7 @@ fn a_list_of_structs_that_implode_makes_is_not_walked_as_a_list_of_numbers() {
     for (name, value) in [
         (
             "a struct of a column",
-            imploded(a_struct(column_argument("number"))),
+            imploded(a_struct(column_argument("integer"))),
         ),
         (
             "a struct of a null",
@@ -437,7 +446,7 @@ fn a_list_of_structs_that_implode_makes_is_not_walked_as_a_list_of_numbers() {
     ] {
         for method in SETS {
             assert_eq!(
-                refused_by(on("whole", method, "other", value.clone())),
+                refused_by(on("integers", method, "other", value.clone())),
                 None,
                 "{name} as the other list of {method}"
             );

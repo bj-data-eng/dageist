@@ -730,7 +730,7 @@ fn as_string(value: &Value, path: &str) -> Result<String, WordsError> {
         .map(str::to_owned)
         .ok_or_else(|| WordsError::WrongType {
             path: path.to_owned(),
-            expected: "text",
+            expected: "string",
         })
 }
 
@@ -739,7 +739,7 @@ fn array_of_strings(value: &Value, path: &str) -> Result<Vec<String>, WordsError
         .as_array()
         .ok_or_else(|| WordsError::WrongType {
             path: path.to_owned(),
-            expected: "a list of text",
+            expected: "a list of strings",
         })?
         .iter()
         .map(|item| as_string(item, path))

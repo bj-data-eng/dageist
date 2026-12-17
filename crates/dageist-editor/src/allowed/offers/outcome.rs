@@ -11,7 +11,7 @@ use std::fmt;
 /// Why whether an expression may end is not known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unknown {
-    /// A function that begins an expression takes the dtype of a column or of
+    /// A root function takes the dtype of a column or of
     /// a literal, which its arguments decide, and the table measured it with one
     /// argument. The dtype of what it gives was not told to [`offer`].
     TheFunctionsDtype,
@@ -80,7 +80,7 @@ impl Unknown {
 impl fmt::Display for Unknown {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::TheFunctionsDtype => "the dtype of the function the expression starts with is not known",
+            Self::TheFunctionsDtype => "the dtype of the root of the expression is not known",
             Self::TheResultsDtype => "the dtype the arguments decide is not known",
             Self::TheFieldsOfAStruct => "the fields of the `Struct` are not known, so whether the method reads, drops or renames fields of it is not known",
             Self::AnUnnestAsAKey => "`struct.unnest` in a join key gives a key for each field, and the number of keys of the other table is not known",
@@ -170,7 +170,7 @@ impl Allowance {
     }
 
     /// The dtype the expression has after the entry. `None` where it is not
-    /// known from the entry: a function that begins an expression takes the
+    /// known from the entry: a root function takes the
     /// dtype of a column or of a group, and a method that takes an argument
     /// gives a dtype the argument decides.
     #[must_use]

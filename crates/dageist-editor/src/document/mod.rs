@@ -50,7 +50,7 @@
 //! - [`Segment::Item`](dageist_engine_contract::Segment::Item): an item of a list;
 //! - [`Segment::Key`](dageist_engine_contract::Segment::Key) and [`Segment::Value`](dageist_engine_contract::Segment::Value): the key or the value of an entry
 //!   of pairs;
-//! - [`Segment::Root`](dageist_engine_contract::Segment::Root) and [`Segment::Method`](dageist_engine_contract::Segment::Method): the call an expression begins
+//! - [`Segment::Root`](dageist_engine_contract::Segment::Root) and [`Segment::Method`](dageist_engine_contract::Segment::Method): the root an expression has
 //!   with, and one of the methods after it; and, first in the way into a step that
 //!   groups, [`Segment::Method`](dageist_engine_contract::Segment::Method) is one of the calls after `group_by`, counted from
 //!   the first, and the way after it goes into that call's arguments.
