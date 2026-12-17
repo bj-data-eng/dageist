@@ -502,7 +502,7 @@ mod tests {
             "by-design-a-count-typed-as-one-as-a-sort-key.case",
             "by-design-a-count-typed-as-one-beside-the-rows.case",
             "by-design-a-count-by-chance-in-a-sort-key-that-is-one-value.case",
-            "by-design-an-every-nth-value-from-a-place-by-chance.case",
+            "by-design-an-every-nth-value-from-an-offset-by-chance.case",
             "by-design-a-value-repeated-once.case",
         ] {
             let case = kept(name);
@@ -579,7 +579,7 @@ mod tests {
                 "on twelve rows",
             ),
             (
-                "by-design-an-every-nth-value-from-a-place-by-chance.case",
+                "by-design-an-every-nth-value-from-an-offset-by-chance.case",
                 "with the number of each count made 2",
             ),
             (
