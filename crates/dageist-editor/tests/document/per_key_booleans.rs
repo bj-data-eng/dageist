@@ -224,8 +224,8 @@ fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_co
     ]);
     for id in ["Expr.top_k_by", "Expr.bottom_k_by"] {
         let ranked = |column: &str, between: Vec<Value>| {
-            let mut links = between;
-            links.push(call(
+            let mut methods = between;
+            methods.push(call(
                 id,
                 json!({ "by": many(vec![field("b")]), "k": integer_literal(1) }),
             ));
@@ -234,7 +234,7 @@ fn a_ranking_claims_the_datetime_of_its_column_with_the_unit_and_the_zone_the_co
                 &document(vec![step(
                     "s",
                     "LazyFrame.select",
-                    json!({ "exprs": many(vec![field_then(column, links)]) }),
+                    json!({ "exprs": many(vec![field_then(column, methods)]) }),
                 )]),
             );
             assert_eq!(walk.refusal(), None, "{id} {column}");

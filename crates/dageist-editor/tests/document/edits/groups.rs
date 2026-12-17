@@ -48,7 +48,7 @@ fn an_option_of_a_call_after_group_by_is_set_at_the_position_of_that_call() {
         json!({ "by": many(vec![field("k")]) }),
         vec![call("LazyGroupBy.first", json!({}))],
     )]);
-    let location = inside(0, "g", vec![Segment::Link(0), parameter("ignore_nulls")]);
+    let location = inside(0, "g", vec![Segment::Method(0), parameter("ignore_nulls")]);
     let edited = document
         .set_argument(&location, Argument::Boolean(Some(true)))
         .expect("an option of the call");
@@ -64,7 +64,10 @@ fn an_option_of_a_call_after_group_by_is_set_at_the_position_of_that_call() {
         )],
     );
     let after: Value = json_of(&edited);
-    assert_eq!(after["steps"][0]["then"][0]["entry"], "LazyGroupBy.first");
+    assert_eq!(
+        after["steps"][0]["methods"][0]["entry"],
+        "LazyGroupBy.first"
+    );
 }
 
 fn having(name: &str) -> Value {
@@ -119,7 +122,7 @@ fn the_call_that_finishes_the_grouping_is_swapped_for_another_and_keeps_what_fit
             json!({ "ignore_nulls": { "boolean": true } }),
         )],
     )]);
-    let call_location = inside(0, "g", vec![Segment::Link(0)]);
+    let call_location = inside(0, "g", vec![Segment::Method(0)]);
     // `last` has the Boolean too, so it keeps the choice.
     let edited = document
         .swap_group_call(&call_location, "LazyGroupBy.last")
@@ -171,7 +174,7 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
         by_k(),
         vec![having("b"), call("LazyGroupBy.len", json!({}))],
     )]);
-    let finishing = inside(0, "g", vec![Segment::Link(1)]);
+    let finishing = inside(0, "g", vec![Segment::Method(1)]);
     let error = refused(document.remove_group_call(&finishing));
     assert!(
         error.to_string().contains("finish `group_by` with `agg`"),
@@ -213,7 +216,7 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
         matches!(error.problem(), EditProblem::WrongLocation { .. }),
         "{error}"
     );
-    let error = refused(document.remove_group_call(&inside(0, "g", vec![Segment::Link(2)])));
+    let error = refused(document.remove_group_call(&inside(0, "g", vec![Segment::Method(2)])));
     assert!(matches!(error.problem(), EditProblem::Nothing), "{error}");
 }
 
@@ -236,7 +239,7 @@ fn every_call_of_a_group_by_is_put_in_and_reads_back_as_the_document_it_made() {
         by_k(),
         vec![call("LazyGroupBy.len", json!({}))],
     )]);
-    let finishing = inside(0, "g", vec![Segment::Link(0)]);
+    let finishing = inside(0, "g", vec![Segment::Method(0)]);
     let mut made = 0;
     for entry in dageist_catalog::entries()
         .iter()

@@ -1,2 +1,2 @@
-{"a":"Date","b":"Date","revision":2}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Datetime(time_unit='us', time_zone=None)"}}},"then":[{"entry":"Expr.dt.replace","arguments":{"day":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[{"entry":"Expr.arccos","arguments":{}}]}}}}]}}]}}}}]}
+{"a":"Date","b":"Date","revision":3}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Datetime(time_unit='us', time_zone=None)"}}},"methods":[{"entry":"Expr.dt.replace","arguments":{"day":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.arccos","arguments":{}}]}}}}]}}]}}}}]}

@@ -1,2 +1,2 @@
-{"a":"Date","b":"Date","revision":2}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null}}},"then":[{"entry":"Expr.truediv","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"UInt16"}}},"then":[]}}}}]}}]}}}}]}
+{"a":"Date","b":"Date","revision":3}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null}}},"methods":[{"entry":"Expr.truediv","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"UInt16"}}},"methods":[]}}}}]}}]}}}}]}

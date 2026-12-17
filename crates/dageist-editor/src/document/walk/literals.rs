@@ -68,7 +68,7 @@ pub(super) fn cast_literal(
     }
 }
 
-/// Whether the expression has a value that a part widened after `link`: the method met a receiver
+/// Whether the expression has a value that a part widened after `entry`: the method met a receiver
 /// of one value with each of the many values a part gives, where the part is not met so in a
 /// window, or the value was widened before and is still many.
 pub(super) fn widens(
@@ -159,7 +159,7 @@ pub(super) fn loose_number(call: &Call) -> Option<Loose> {
     }
 }
 
-/// Whether the value after `link` is a number that Polars keeps open, given whether the value it
+/// Whether the value after `entry` is a number that Polars keeps open, given whether the value it
 /// follows was, the class that value has, what the method was given and what the tables said of it.
 ///
 /// A call keeps the number open where the tables give back the dtype it follows: Polars keeps the

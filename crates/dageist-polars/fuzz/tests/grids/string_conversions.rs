@@ -476,14 +476,15 @@ fn receiver_of(spec: &Spec) -> Result<(Value, Vec<Value>), String> {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = receiver_of(spec)?;
+    let (start, mut methods) = receiver_of(spec)?;
     let mut arguments = spec.arguments.clone();
     if let Some((base, form)) = &spec.base {
-        let (base_start, base_links) = given(base, *form, spec.expression_context, "as the base")?;
-        arguments.insert("base".to_owned(), expression_from(base_start, base_links));
+        let (base_start, base_methods) =
+            given(base, *form, spec.expression_context, "as the base")?;
+        arguments.insert("base".to_owned(), expression_from(base_start, base_methods));
     }
-    links.push(call(spec.method.id, Value::Object(arguments)));
-    Ok(expression_from(start, links))
+    methods.push(call(spec.method.id, Value::Object(arguments)));
+    Ok(expression_from(start, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.
@@ -648,7 +649,7 @@ fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
     let dageist_engine_contract::Value::Expression(expression) = items.first()? else {
         return None;
     };
-    let made = expression.links().last()?;
+    let made = expression.methods().last()?;
     let claimed = dageist_catalog::call::read_as(made, dageist_polars_fuzz::entry_of(made))?;
     let no_tables = |_: &str| None;
     let planned = dageist_polars_fuzz::panics::watch(|| {
@@ -660,7 +661,8 @@ fn unit_and_zone_polars_gives(case: &Case) -> Option<String> {
         )
     })
     .ok()??;
-    let dageist_polars_fuzz::ask::Said::Dtype(_, said, _) = planned.traces.last()?.links.last()?
+    let dageist_polars_fuzz::ask::Said::Dtype(_, said, _) =
+        planned.traces.last()?.methods.last()?
     else {
         return None;
     };

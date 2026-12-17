@@ -28,7 +28,7 @@ enum Node {
         parameter: String,
     },
     Expression {
-        links: u64,
+        methods: u64,
     },
     StartCall {},
     StartInput {
@@ -148,11 +148,11 @@ fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<Node>) -> Result<()
     let node = match value {
         Value::Expression(expression) => {
             encode_start(expression.start(), depth + 1, nodes)?;
-            for link in expression.links() {
-                encode_call(link, depth + 1, nodes)?;
+            for method in expression.methods() {
+                encode_call(method, depth + 1, nodes)?;
             }
             Node::Expression {
-                links: encode_count("expression links", expression.links().len())?,
+                methods: encode_count("expression links", expression.methods().len())?,
             }
         }
         Value::Columns(names) => Node::Columns {
@@ -279,7 +279,7 @@ impl Node {
                     Ok(Branch::Given(Given::new(parameter, value)))
                 });
             }
-            Self::Expression { links } => return decode_expression(stack, links),
+            Self::Expression { methods } => return decode_expression(stack, methods),
             Self::StartCall {} => {
                 let expected = "one call for an expression start";
                 check_children(stack, 1, expected, |child| matches!(child, Branch::Call(_)))?;
@@ -360,9 +360,9 @@ fn decode_call(
     })
 }
 
-fn decode_expression(stack: &mut Postorder<Branch>, links: u64) -> Result<(), ModelError> {
+fn decode_expression(stack: &mut Postorder<Branch>, methods: u64) -> Result<(), ModelError> {
     let expected = "an expression start followed by its calls";
-    let count = decode_count("expression links", links)?
+    let count = decode_count("expression links", methods)?
         .checked_add(1)
         .ok_or_else(|| ModelError::shape(MODEL, expected))?;
     let has_shape = {
@@ -379,11 +379,11 @@ fn decode_expression(stack: &mut Postorder<Branch>, links: u64) -> Result<(), Mo
             .next()
             .ok_or_else(|| ModelError::shape(MODEL, expected))?
             .into_start()?;
-        let links = children
+        let methods = children
             .map(Branch::into_call)
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Branch::Value(Value::Expression(Expression::from_parts(
-            start, links,
+            start, methods,
         ))))
     })
 }

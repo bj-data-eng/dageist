@@ -446,9 +446,9 @@ fn what_follows_a_number_beside_a_column_is_asked_of_the_tables() {
         let item = on_a_column("u8", first);
         let item = {
             let mut item = item;
-            item["expression"]["then"]
+            item["expression"]["methods"]
                 .as_array_mut()
-                .expect("links")
+                .expect("methods")
                 .push(call("Expr.dt.total_days", json!({})));
             item
         };

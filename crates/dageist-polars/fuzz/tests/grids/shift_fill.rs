@@ -79,9 +79,9 @@ pub(super) fn fills() -> Choices<Value> {
         ("an open whole number", integer_literal(1)),
         ("an open number with a fraction", float_literal(0.5)),
     ] {
-        for (calls, links) in open::calls()
+        for (calls, methods) in open::calls()
             .into_iter()
-            .filter(|(label, links)| links.len() <= 1 && !label.contains(", "))
+            .filter(|(label, methods)| methods.len() <= 1 && !label.contains(", "))
         {
             let label = format!("{label}, {calls}");
             if label.starts_with("an open number with a fraction")
@@ -105,7 +105,7 @@ pub(super) fn fills() -> Choices<Value> {
                 );
                 continue;
             }
-            axis = axis.with(label, then(number.clone(), links));
+            axis = axis.with(label, then(number.clone(), methods));
         }
     }
     for (label, value) in [

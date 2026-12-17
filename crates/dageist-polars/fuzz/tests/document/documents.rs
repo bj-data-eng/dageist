@@ -176,7 +176,7 @@ fn dtype(resolution: &Resolution) -> DataType {
 /// The dtype after the first call of `expression`, then after each of its methods.
 fn dtypes(expression: &ExpressionDtypes) -> Vec<DataType> {
     std::iter::once(expression.start())
-        .chain(expression.links())
+        .chain(expression.methods())
         .map(dtype)
         .collect()
 }
@@ -467,7 +467,7 @@ fn a_condition_has_no_dtype_until_its_then_and_the_dtype_of_its_values_after() {
     assert!(matches!(a_days.start(), Resolution::Unfinished));
     // then(row_days), otherwise(0), cum_sum, over: every one is Int64.
     assert_eq!(
-        a_days.links().iter().map(dtype).collect::<Vec<_>>(),
+        a_days.methods().iter().map(dtype).collect::<Vec<_>>(),
         vec![DataType::Int64; 4]
     );
 }
@@ -490,7 +490,7 @@ fn the_expressions_inside_a_condition_are_resolved_in_their_context() {
     // The connected date is a literal of its own dtype.
     let as_of = [
         holiday_test.clone(),
-        vec![Segment::Link(1), parameter("other")],
+        vec![Segment::Method(1), parameter("other")],
     ]
     .concat();
     assert_eq!(
@@ -498,11 +498,11 @@ fn the_expressions_inside_a_condition_are_resolved_in_their_context() {
         [DataType::Date]
     );
     // The `otherwise` holds another condition, which is a string throughout.
-    let otherwise = [boolean, vec![Segment::Link(1), parameter("statement")]].concat();
+    let otherwise = [boolean, vec![Segment::Method(1), parameter("statement")]].concat();
     let inner = expression_at(&report, "flag", &otherwise);
     assert!(matches!(inner.start(), Resolution::Unfinished));
     assert_eq!(
-        inner.links().iter().map(dtype).collect::<Vec<_>>(),
+        inner.methods().iter().map(dtype).collect::<Vec<_>>(),
         vec![DataType::String; 2]
     );
 }
@@ -524,7 +524,7 @@ fn a_pivots_aggregate_from_element_has_no_dtype_without_its_context() {
     let report = run();
     let aggregate = expression_at(&report, "pivot", &[parameter("aggregate_function")]);
     assert!(matches!(aggregate.start(), Resolution::NoContext));
-    assert!(matches!(aggregate.links(), [Resolution::NoContext]));
+    assert!(matches!(aggregate.methods(), [Resolution::NoContext]));
 }
 
 #[test]

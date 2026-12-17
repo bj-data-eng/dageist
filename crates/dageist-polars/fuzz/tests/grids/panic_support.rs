@@ -60,7 +60,7 @@ impl Made {
             is_string,
         } = self;
         let json = if is_string {
-            with_link(json, call("Expr.str.len_chars", json!({})))
+            with_method(json, call("Expr.str.len_chars", json!({})))
         } else {
             json
         };
@@ -79,20 +79,20 @@ impl Made {
     }
 }
 
-/// The expression `expression` followed by the call `link`.
-fn with_link(expression: Value, link: Value) -> Value {
-    let mut links = expression["expression"]["then"]
+/// The expression `expression` followed by the call `method`.
+fn with_method(expression: Value, method: Value) -> Value {
+    let mut methods = expression["expression"]["methods"]
         .as_array()
         .cloned()
         .unwrap_or_default();
-    links.push(link);
-    expression_from(expression["expression"]["start"].clone(), links)
+    methods.push(method);
+    expression_from(expression["expression"]["start"].clone(), methods)
 }
 
 /// The expression `expression` made a predicate, by comparing it with 0: Boolean, as a filter, a
 /// having and a condition's predicate read one.
 fn predicate_of(expression: Value) -> Value {
-    with_link(
+    with_method(
         expression,
         call("Expr.gt", json!({ "other": integer_literal(0) })),
     )

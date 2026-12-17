@@ -168,7 +168,7 @@ pub(crate) enum SegmentView {
     /// The first call of an expression.
     Start,
     /// A method of an expression, counted from the first after its first call.
-    Link { index: usize },
+    Method { index: usize },
 }
 
 fn segment_view(segment: &Segment) -> SegmentView {
@@ -178,7 +178,7 @@ fn segment_view(segment: &Segment) -> SegmentView {
         Segment::Key(index) => SegmentView::Key { index: *index },
         Segment::Value(index) => SegmentView::Value { index: *index },
         Segment::Start => SegmentView::Start,
-        Segment::Link(index) => SegmentView::Link { index: *index },
+        Segment::Method(index) => SegmentView::Method { index: *index },
     }
 }
 
@@ -219,7 +219,7 @@ impl EditLocation {
                 SegmentView::Key { index } => Segment::Key(*index),
                 SegmentView::Value { index } => Segment::Value(*index),
                 SegmentView::Start => Segment::Start,
-                SegmentView::Link { index } => Segment::Link(*index),
+                SegmentView::Method { index } => Segment::Method(*index),
             })
         }))
     }
@@ -271,14 +271,14 @@ fn resolution_view(resolution: &Resolution) -> ResolutionView {
 struct ExpressionDtypesView {
     location: LocationView,
     start: ResolutionView,
-    links: Vec<ResolutionView>,
+    methods: Vec<ResolutionView>,
 }
 
 fn expression_dtypes_view(expression: &ExpressionDtypes) -> ExpressionDtypesView {
     ExpressionDtypesView {
         location: location_view(expression.location()),
         start: resolution_view(expression.start()),
-        links: expression.links().iter().map(resolution_view).collect(),
+        methods: expression.methods().iter().map(resolution_view).collect(),
     }
 }
 

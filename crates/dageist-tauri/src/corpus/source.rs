@@ -110,9 +110,9 @@ fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Rep
                     in_call(start, names);
                 }
                 expression
-                    .links()
+                    .methods()
                     .iter()
-                    .for_each(|link| in_call(link, names));
+                    .for_each(|method| in_call(method, names));
             }
             _ => {}
         }

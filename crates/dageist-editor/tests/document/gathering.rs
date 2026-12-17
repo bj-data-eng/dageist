@@ -435,14 +435,14 @@ fn a_template_is_read_where_the_call_is_built() {
 
 /// The field `name` of the struct column `s`, which writes that name, then the calls `then`.
 fn field_of(name: &str, then: Vec<Value>) -> Value {
-    let mut links = vec![call(
+    let mut methods = vec![call(
         "Expr.struct.field",
         json!({ "name": { "field": name } }),
     )];
-    links.extend(then);
+    methods.extend(then);
     expression_from(
         call("polars.col", json!({ "name": { "columns": ["s"] } })),
-        links,
+        methods,
     )
 }
 
@@ -544,11 +544,11 @@ fn a_window_refuses_the_ranking_of_its_rows_by_one_value_a_method_took_of_one_va
         if let Some(word) = strategy {
             over["mapping_strategy"] = json!({ "choice": word });
         }
-        let mut links = then;
-        links.push(call("Expr.over", over));
+        let mut methods = then;
+        methods.push(call("Expr.over", over));
         select_of(vec![expression_from(
             call("polars.arg_sort_by", first_and_more(vec![key])),
-            links,
+            methods,
         )])
     };
     for strategy in [None, Some("join"), Some("explode")] {

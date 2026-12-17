@@ -53,7 +53,7 @@ pub(super) fn field_alone(expression: &Expression) -> Option<&str> {
     let Start::Call(start) = expression.start() else {
         return None;
     };
-    if start.entry_id() != "polars.col" || !expression.links().is_empty() {
+    if start.entry_id() != "polars.col" || !expression.methods().is_empty() {
         return None;
     }
     let Some(Value::Columns(names)) = start.argument("name") else {

@@ -570,7 +570,7 @@ impl<'doc> DocumentGate<'doc> for EditorGate<'doc> {
                 id: step.id(),
                 ordinal: turn.ordinal,
                 call: step.call(),
-                links: step.links(),
+                methods: step.methods(),
                 unjudged,
             }))
         }

@@ -73,7 +73,7 @@ describe('the groups of a condition', () => {
   });
 
   it('are not a group with a method after it, a call of another function, or a column', () => {
-    expect(groupOf({ ...group(ANY, [test('a')]), links: [bare('Expr.not_')] })).toBeNull();
+    expect(groupOf({ ...group(ANY, [test('a')]), methods: [bare('Expr.not_')] })).toBeNull();
     expect(groupOf(group('polars.max_horizontal', [test('a')]))).toBeNull();
     expect(groupOf(test('a'))).toBeNull();
     expect(groupOf(expressionFrom({ kind: 'hole' }))).toBeNull();

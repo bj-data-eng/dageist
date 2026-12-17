@@ -7,9 +7,9 @@ pub fn call(entry: &str, arguments: Value) -> Value {
     json!({ "entry": entry, "arguments": arguments })
 }
 
-/// An expression argument whose first call is `start` and whose methods are `then`.
+/// An expression argument whose first call is `start` and whose methods are `methods`.
 pub fn expression_from(start: Value, then: Vec<Value>) -> Value {
-    json!({ "expression": { "start": start, "then": then } })
+    json!({ "expression": { "start": start, "methods": then } })
 }
 
 /// The call `polars.col(name)`, as an expression's `start`.
@@ -22,7 +22,7 @@ pub fn field(name: &str) -> Value {
     expression_from(col_call(name), vec![])
 }
 
-/// The expression argument `polars.col(name)` followed by `then`.
+/// The expression argument `polars.col(name)` followed by `methods`.
 pub fn field_then(name: &str, then: Vec<Value>) -> Value {
     expression_from(col_call(name), then)
 }
@@ -66,7 +66,7 @@ pub fn step(id: &str, entry: &str, arguments: Value) -> Value {
 /// A step that groups: the call `entry` of `group_by`, which gives a group by, and the calls
 /// `then` on it, the last of which finishes the grouping.
 pub fn grouping(id: &str, arguments: Value, then: Vec<Value>) -> Value {
-    json!({ "id": id, "call": call("LazyFrame.group_by", arguments), "then": then })
+    json!({ "id": id, "call": call("LazyFrame.group_by", arguments), "methods": then })
 }
 
 /// The JSON string of a document of `steps`.

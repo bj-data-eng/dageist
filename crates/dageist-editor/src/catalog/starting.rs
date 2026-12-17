@@ -129,12 +129,12 @@ pub struct StepFrame<'a> {
 /// What a new call of a group by is given, as a method after `group_by` or as the call that
 /// finishes it: the entry and the arguments it is added with.
 #[derive(Debug, Clone, PartialEq)]
-pub struct LinkStart {
+pub struct MethodStart {
     entry: &'static str,
     arguments: Vec<(&'static str, Setting)>,
 }
 
-impl LinkStart {
+impl MethodStart {
     /// The entry the call is of, such as `LazyGroupBy.agg`.
     #[must_use]
     pub const fn entry(&self) -> &'static str {
@@ -154,7 +154,7 @@ impl LinkStart {
 #[derive(Debug, Clone, PartialEq)]
 pub struct StepStart {
     arguments: Vec<(&'static str, Setting)>,
-    links: Vec<LinkStart>,
+    methods: Vec<MethodStart>,
 }
 
 impl StepStart {
@@ -169,8 +169,8 @@ impl StepStart {
     /// The calls after the call of the step that it is added with: for `group_by`, the call that
     /// finishes the grouping. Empty for any other step.
     #[must_use]
-    pub fn links(&self) -> &[LinkStart] {
-        &self.links
+    pub fn methods(&self) -> &[MethodStart] {
+        &self.methods
     }
 
     /// What the parameter `name` is set to, if the step is added with it.
@@ -275,7 +275,7 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
         "LazyFrame.group_by" => {
             return Some(StepStart {
                 arguments: vec![start_of("by")?],
-                links: vec![start_link(catalog_entry(GROUP_FINISH)?)?],
+                methods: vec![start_method(catalog_entry(GROUP_FINISH)?)?],
             });
         }
         "LazyFrame.drop" | "LazyFrame.explode" => vec![start_of("columns")?],
@@ -316,7 +316,7 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
     };
     Some(StepStart {
         arguments,
-        links: Vec::new(),
+        methods: Vec::new(),
     })
 }
 
@@ -337,7 +337,7 @@ fn catalog_entry(id: &str) -> Option<&'static Entry> {
 /// The shortcuts need nothing but what Polars does without it: `head` and `tail` five rows,
 /// `first` and `last` the first and last value even where it is null.
 #[must_use]
-pub fn start_link(entry: &Entry) -> Option<LinkStart> {
+pub fn start_method(entry: &Entry) -> Option<MethodStart> {
     if entry.applies() != Applies::Grouped {
         return None;
     }
@@ -353,7 +353,7 @@ pub fn start_link(entry: &Entry) -> Option<LinkStart> {
         "LazyGroupBy.quantile" => vec![("quantile", Setting::Float(0.5))],
         _ => Vec::new(),
     };
-    Some(LinkStart {
+    Some(MethodStart {
         entry: entry.id().as_str(),
         arguments,
     })

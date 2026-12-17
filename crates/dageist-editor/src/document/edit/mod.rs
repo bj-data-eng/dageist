@@ -55,7 +55,7 @@ impl Document {
     /// applied where the first `walk` segments of its way end. An error is for
     /// `location`.
     ///
-    /// A way that begins with a `Segment::Link` goes into that call of a step that groups, and any
+    /// A way that begins with a `Segment::Method` goes into that call of a step that groups, and any
     /// other way into the step's own call.
     fn edited_at(
         &self,
@@ -66,22 +66,23 @@ impl Document {
         let (index, step) = self.step_named(location)?;
         let way = location.path().get(..walk).unwrap_or_default();
         let made = match way.split_first() {
-            Some((Segment::Link(at), rest)) => {
-                let link = step
-                    .links()
+            Some((Segment::Method(at), rest)) => {
+                let method = step
+                    .methods()
                     .get(*at)
                     .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing).at(location))?;
-                let link = rebuild_call(link, rest, 1, leaf).map_err(|fault| fault.at(location))?;
-                let mut links = step.links().to_vec();
-                if let Some(slot) = links.get_mut(*at) {
-                    *slot = link;
+                let method =
+                    rebuild_call(method, rest, 1, leaf).map_err(|fault| fault.at(location))?;
+                let mut methods = step.methods().to_vec();
+                if let Some(slot) = methods.get_mut(*at) {
+                    *slot = method;
                 }
-                Step::with_methods(step.id().clone(), step.call().clone(), links)
+                Step::with_methods(step.id().clone(), step.call().clone(), methods)
             }
             _ => {
                 let call =
                     rebuild_call(step.call(), way, 0, leaf).map_err(|fault| fault.at(location))?;
-                Step::with_methods(step.id().clone(), call, step.links().to_vec())
+                Step::with_methods(step.id().clone(), call, step.methods().to_vec())
             }
         }
         .map_err(|refusal| {

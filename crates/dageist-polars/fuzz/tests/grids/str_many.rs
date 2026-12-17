@@ -332,26 +332,26 @@ fn expression_of(
 ) -> Result<Value, String> {
     match held {
         Held::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, what)?;
-            Ok(expression_from(start, links))
+            let (start, methods) = given(column, *form, expression_context, what)?;
+            Ok(expression_from(start, methods))
         }
         Held::Literal(written, word) => Ok(written.expression(word.as_deref())),
         Held::Typed(list, word) => Ok(list.expression(word.as_deref())),
         Held::Imploded(column, form, times) => {
-            let (start, mut links) = given(column, *form, expression_context, what)?;
+            let (start, mut methods) = given(column, *form, expression_context, what)?;
             for _ in 0..*times {
-                links.push(call("Expr.implode", json!({})));
+                methods.push(call("Expr.implode", json!({})));
             }
-            Ok(expression_from(start, links))
+            Ok(expression_from(start, methods))
         }
         Held::Gathered(column, wrap) => {
-            let (start, links) = given(column, Form::Column, expression_context, what)?;
-            Ok(gathered(expression_from(start, links), *wrap))
+            let (start, methods) = given(column, Form::Column, expression_context, what)?;
+            Ok(gathered(expression_from(start, methods), *wrap))
         }
         Held::GatheredHead(column, kept) => {
-            let (start, links) = given(column, Form::Column, expression_context, what)?;
+            let (start, methods) = given(column, Form::Column, expression_context, what)?;
             Ok(then(
-                gathered(expression_from(start, links), Wrap::List),
+                gathered(expression_from(start, methods), Wrap::List),
                 [call(
                     "Expr.head",
                     json!({ "n": doc::integer_literal(*kept) }),
@@ -359,13 +359,13 @@ fn expression_of(
             ))
         }
         Held::Emptied(column) => {
-            let (start, mut links) = given(column, Form::Column, expression_context, what)?;
-            links.push(call(
+            let (start, mut methods) = given(column, Form::Column, expression_context, what)?;
+            methods.push(call(
                 "Expr.filter",
                 json!({ "predicates": many(vec![Written::Boolean(false).expression(None)]) }),
             ));
-            links.push(call("Expr.implode", json!({})));
-            Ok(expression_from(start, links))
+            methods.push(call("Expr.implode", json!({})));
+            Ok(expression_from(start, methods))
         }
         Held::Given(inner) => Ok(then(
             expression_of(inner, expression_context, what)?,

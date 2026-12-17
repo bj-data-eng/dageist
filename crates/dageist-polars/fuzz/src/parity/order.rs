@@ -143,7 +143,7 @@ impl Freedom {
 
     fn of_step(step: &Value) -> Self {
         let call = &step["call"];
-        let thens = step["then"].as_array().map_or(&[][..], Vec::as_slice);
+        let thens = step["methods"].as_array().map_or(&[][..], Vec::as_slice);
         let rows = rows_of(call);
         let mut values = Columns::none();
         // The calls of the step that name the columns they make: the step's own, or the ones that
@@ -187,7 +187,7 @@ fn sort_keys(arguments: &Value) -> Option<Vec<String>> {
         let items = held["many"].as_array()?;
         for item in items {
             let expression = &item["expression"];
-            let plain = expression["then"].as_array().is_some_and(Vec::is_empty)
+            let plain = expression["methods"].as_array().is_some_and(Vec::is_empty)
                 && expression["start"]["entry"] == "polars.col";
             let names = expression["start"]["arguments"]["name"]["columns"].as_array()?;
             if !plain {
@@ -286,14 +286,16 @@ fn names_of(columns: &Value, made: Columns) -> Columns {
 fn column_of(expression: &Value) -> Columns {
     let expression = &expression["expression"];
     let start = &expression["start"];
-    let links = expression["then"].as_array().map_or(&[][..], Vec::as_slice);
-    let (last, before) = links
+    let methods = expression["methods"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    let (last, before) = methods
         .split_last()
         .map_or((None, &[][..]), |(last, before)| (Some(last), before));
-    let last_is_free = last.is_some_and(|link| is_free(link, &UNORDERED_VALUES));
+    let last_is_free = last.is_some_and(|method| is_free(method, &UNORDERED_VALUES));
     let elsewhere = holds_free_call(start) || before.iter().any(holds_free_call);
-    let last_is_drawn = last.is_some_and(|link| {
-        link["entry"]
+    let last_is_drawn = last.is_some_and(|method| {
+        method["entry"]
             .as_str()
             .is_some_and(|entry| DRAWN_VALUES.contains(&entry))
     });

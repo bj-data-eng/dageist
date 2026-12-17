@@ -653,8 +653,8 @@ fn every_resolution_default_and_answer_the_host_reported_is_in_the_census() {
                         .expect("a kind")
                         .to_owned(),
                 );
-                for link in expression["links"].as_array().expect("links") {
-                    resolutions.insert(link["kind"].as_str().expect("a kind").to_owned());
+                for method in expression["methods"].as_array().expect("methods") {
+                    resolutions.insert(method["kind"].as_str().expect("a kind").to_owned());
                 }
             }
         }

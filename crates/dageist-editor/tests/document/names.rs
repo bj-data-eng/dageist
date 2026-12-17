@@ -81,8 +81,8 @@ fn replace(pattern: &str, value: &str, literal: Option<bool>) -> Value {
 }
 
 /// The names the first item of a select is written under at its first call and after each call.
-fn names_of(links: Vec<Value>) -> Vec<Option<String>> {
-    let walk = selecting(vec![field_then("Ab", links)]);
+fn names_of(methods: Vec<Value>) -> Vec<Option<String>> {
+    let walk = selecting(vec![field_then("Ab", methods)]);
     assert_eq!(rule_of(&walk), None);
     first_item(&walk)
         .names()
@@ -346,8 +346,8 @@ fn the_names_a_select_writes_are_the_names_the_last_call_gives_them() {
 
 /// The names of the first item of a select at its first call and after each call, as the walk gives
 /// them.
-fn all_names(start: Value, links: Vec<Value>) -> Vec<Option<Vec<String>>> {
-    let walk = selecting(vec![expression_from(start, links)]);
+fn all_names(start: Value, methods: Vec<Value>) -> Vec<Option<Vec<String>>> {
+    let walk = selecting(vec![expression_from(start, methods)]);
     assert_eq!(rule_of(&walk), None);
     first_item(&walk).names().to_vec()
 }
@@ -597,9 +597,12 @@ fn a_number() -> Value {
 }
 
 /// The name `keep` gives the expression it ends, or the refusal of the walk.
-fn kept(start: Value, mut links: Vec<Value>) -> Result<Option<Vec<String>>, Option<&'static str>> {
-    links.push(nothing("Expr.name.keep"));
-    let walk = selecting(vec![expression_from(start, links)]);
+fn kept(
+    start: Value,
+    mut methods: Vec<Value>,
+) -> Result<Option<Vec<String>>, Option<&'static str>> {
+    methods.push(nothing("Expr.name.keep"));
+    let walk = selecting(vec![expression_from(start, methods)]);
     match rule_of(&walk) {
         Some(rule) => Err(Some(rule)),
         None => Ok(first_item(&walk).names().last().cloned().flatten()),

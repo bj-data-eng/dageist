@@ -32,7 +32,7 @@ fn arguments(id: &str, given: Vec<(&str, Argument)>) -> Arguments {
 /// The table `grouping` makes of `table()`, grouped by `k` in the order the keys first appear,
 /// continued by the calls of `methods` and finished by `finish`.
 fn grouped(
-    links: &[(&str, Arguments)],
+    methods: &[(&str, Arguments)],
     finish: &str,
     finishing: &Arguments,
 ) -> Result<LazyFrame, BuildError> {
@@ -48,7 +48,7 @@ fn grouped(
         ],
     );
     let mut group = start(table(), &keys)?;
-    for (id, given) in links {
+    for (id, given) in methods {
         let Build::GroupedStep(step) = builder_for(entry(id).expect("an entry")) else {
             panic!("{id} continues a chain");
         };

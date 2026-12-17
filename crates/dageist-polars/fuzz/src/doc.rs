@@ -11,7 +11,7 @@ pub fn call(entry: &str, arguments: Value) -> Value {
 /// An expression argument that begins with `start` and continues with the methods `then`.
 #[must_use]
 pub fn expression_from(start: Value, then: Vec<Value>) -> Value {
-    json!({ "expression": { "start": start, "then": then } })
+    json!({ "expression": { "start": start, "methods": then } })
 }
 
 /// The expression argument `start` continued with `more` methods after its own.
@@ -21,10 +21,10 @@ pub fn expression_from(start: Value, then: Vec<Value>) -> Value {
 /// When `expression` is not an expression argument.
 #[must_use]
 pub fn then(mut expression: Value, more: impl IntoIterator<Item = Value>) -> Value {
-    let links = expression["expression"]["then"]
+    let methods = expression["expression"]["methods"]
         .as_array_mut()
         .expect("an expression argument");
-    links.extend(more);
+    methods.extend(more);
     expression
 }
 
@@ -146,7 +146,7 @@ pub fn step(id: &str, entry: &str, arguments: Value) -> Value {
 /// finishes the grouping.
 #[must_use]
 pub fn grouping(id: &str, arguments: Value, then: Vec<Value>) -> Value {
-    json!({ "id": id, "call": call("LazyFrame.group_by", arguments), "then": then })
+    json!({ "id": id, "call": call("LazyFrame.group_by", arguments), "methods": then })
 }
 
 /// The JSON of a document of `steps`.

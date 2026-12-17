@@ -71,8 +71,8 @@ fn selecting(start: Value) -> Walk {
     select_of(vec![expression_from(start, vec![])], &source())
 }
 
-fn selecting_then(start: Value, links: Vec<Value>) -> Walk {
-    select_of(vec![expression_from(start, links)], &source())
+fn selecting_then(start: Value, methods: Vec<Value>) -> Walk {
+    select_of(vec![expression_from(start, methods)], &source())
 }
 
 fn item(walk: &Walk, at: usize) -> &WalkedExpression {
@@ -619,10 +619,10 @@ fn what_flattens_its_inputs_is_named_by_the_first_input_that_gives_an_expression
     // `concat_str(nth(), n, m)`, where it is `n`, whether the input left out is a function of no
     // column or a call given one, nested or not.
     let nothing = || expression_from(nth(&[], None), vec![]);
-    let given_none = |link: Value| {
+    let given_none = |method: Value| {
         expression_from(
             call("polars.col", json!({ "name": { "columns": ["n"] } })),
-            vec![link],
+            vec![method],
         )
     };
     let plus_none = || given_none(call("Expr.add", json!({ "other": nothing() })));

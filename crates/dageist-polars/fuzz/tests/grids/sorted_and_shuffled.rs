@@ -501,16 +501,18 @@ fn engines() -> Choices<Engine> {
 #[derive(Debug, Clone)]
 struct After {
     /// The methods the call is made of.
-    links: Vec<Value>,
+    methods: Vec<Value>,
 }
 
 impl After {
     fn nothing() -> Self {
-        Self { links: Vec::new() }
+        Self {
+            methods: Vec::new(),
+        }
     }
 
-    fn named(links: Vec<Value>) -> Self {
-        Self { links }
+    fn named(methods: Vec<Value>) -> Self {
+        Self { methods }
     }
 }
 
@@ -555,7 +557,7 @@ fn afters() -> Choices<After> {
     );
     let typed = |number: i64| Written::Integer(number).expression(Some("Int64"));
     let mut named_calls = Choices::new("call after");
-    for (label, links) in [
+    for (label, methods) in [
         (
             "Expr.head(2)",
             vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
@@ -621,7 +623,7 @@ fn afters() -> Choices<After> {
             vec![call("Expr.shuffle", json!({ "seed": doc::integer(1) }))],
         ),
     ] {
-        named_calls = named_calls.with(label, After::named(links));
+        named_calls = named_calls.with(label, After::named(methods));
     }
     for id in [
         "Expr.is_sorted",
@@ -662,18 +664,18 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(
+    let (start, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
         "as the receiver",
     )?;
-    links.push(call(
+    methods.push(call(
         spec.called.which.id(),
         Value::Object(spec.called.setting.arguments()),
     ));
-    links.extend(spec.after.iter().cloned());
-    Ok(expression_from(start, links))
+    methods.extend(spec.after.iter().cloned());
+    Ok(expression_from(start, methods))
 }
 
 /// The case of the cell: the expression in its context, on the table of the receiver.
@@ -761,7 +763,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
             .and_then(|spec| case_of(&spec).map(|case| (spec, case)))
             .ok()
             .and_then(|(spec, case)| {
-                dageist_polars_fuzz::judge::exact_link_dtype_difference(&case, spec.after.len())
+                dageist_polars_fuzz::judge::exact_method_dtype_difference(&case, spec.after.len())
                     .or_else(|| dageist_polars_fuzz::judge::exact_end_dtype_difference(&case))
                     .or_else(|| rows_dtype_differ_from_the_plan(&case, question.engine))
             })
@@ -879,7 +881,7 @@ fn after_grid() -> Verdicts<Outcome> {
             point.expression_context = Some(*expression_context);
         })
         .axis(own_calls("call"), |point, called| point.called = Some(*called))
-        .axis(afters(), |point, after| point.after.clone_from(&after.links))
+        .axis(afters(), |point, after| point.after.clone_from(&after.methods))
         .axis(receivers_after(), |point, receiver| {
             point.receiver = Some(receiver.clone());
         })
@@ -926,7 +928,7 @@ fn after_data_grid() -> Verdicts<Outcome> {
             point.called = Some(*called)
         })
         .axis(afters(), |point, after| {
-            point.after.clone_from(&after.links)
+            point.after.clone_from(&after.methods)
         })
         .axis(receivers_after(), |point, receiver| {
             point.receiver = Some(receiver.clone());

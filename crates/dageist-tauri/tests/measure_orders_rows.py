@@ -18,7 +18,7 @@ def column(expression):
 
 def operand(argument):
     expression = argument["expression"]
-    assert not expression["then"]
+    assert not expression["methods"]
     return column(expression)
 
 
@@ -75,17 +75,17 @@ def orders(fixture, spec):
     pair, = multiply["call"]["arguments"]["named_exprs"]["pairs"]
     name, = pair[0]["columns"]
     expression = pair[1]["expression"]
-    operation, = expression["then"]
+    operation, = expression["methods"]
     assert operation["entry"] == "Expr.mul"
     multiplied = joined.with_columns((column(expression) * operand(operation["arguments"]["other"])).alias(name))
 
     assert filter_["call"]["entry"] == "LazyFrame.filter"
     predicate, = filter_["call"]["arguments"]["predicates"]["many"]
     expression = predicate["expression"]
-    operation, = expression["then"]
+    operation, = expression["methods"]
     assert operation["entry"] == "Expr.ge"
     parameter = operation["arguments"]["other"]["expression"]
-    assert not parameter["then"]
+    assert not parameter["methods"]
     connected = transform["inputs"][parameter["start"]["input"]]
     assert connected["takes"] == "value" and connected["from"]["kind"] == "parameter"
     value = records[connected["from"]["node"]]["values"][connected["from"]["name"]]

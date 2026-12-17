@@ -86,7 +86,7 @@ impl Form {
         )
     }
 
-    fn links(self) -> Vec<Value> {
+    fn methods(self) -> Vec<Value> {
         match self {
             Self::Column | Self::Literal => Vec::new(),
             Self::OneValue => vec![call("Expr.first", json!({}))],
@@ -360,9 +360,9 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         }
         _ => source(spec, &spec.receiver.name),
     };
-    let mut links = spec.form.links();
+    let mut methods = spec.form.methods();
     if let Some(first) = &spec.first {
-        links.push(replacement(&Spec {
+        methods.push(replacement(&Spec {
             strict: first.strict,
             old: first.old.clone(),
             new: Arg::Given(Given::Column),
@@ -376,11 +376,11 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             ..spec.clone()
         })?);
     }
-    links.push(replacement(spec)?);
+    methods.push(replacement(spec)?);
     if spec.aggregate {
-        links.push(call("Expr.max", json!({})));
+        methods.push(call("Expr.max", json!({})));
     }
-    Ok(expression_from(start, links))
+    Ok(expression_from(start, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the receiver and any other

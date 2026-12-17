@@ -19,7 +19,7 @@ impl Walker<'_> {
     /// is said before they are asked, or `None` where the call is none of those.
     pub(super) fn refused_before_the_tables(
         &self,
-        link: &Call,
+        method: &Call,
         arguments: &[(String, Operand)],
         context: Context,
         cur: &Cur,
@@ -36,7 +36,7 @@ impl Walker<'_> {
             reads_no_column,
             ..
         } = around;
-        let entry = admitted_entry(link);
+        let entry = admitted_entry(method);
         // `name.keep` keeps the name of the first column the expression reads, and Polars refuses an
         // expression that reads none, whatever the rows.
         if reads_no_column
@@ -49,7 +49,7 @@ impl Walker<'_> {
         // works out the schema: the tables say it of the dtypes the receiver and the holidays are,
         // and not of a receiver that is a numeric literal without an explicit dtype. A week
         // mask Python refuses is refused first, before it asks Polars.
-        if week_mask_refused(link, entry).is_none()
+        if week_mask_refused(method, entry).is_none()
             && let Some(said) = self.holidays_refused(entry, arguments)
         {
             return Ok(Some(rule_refusal_because(
@@ -72,7 +72,7 @@ impl Walker<'_> {
         }
         // Polars cannot extract the length that slices a value from a negative number, whatever
         // the value and its dtype are, so it is said first.
-        if let Some(said) = cut_below_nothing(link, self.questions)?
+        if let Some(said) = cut_below_nothing(method, self.questions)?
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
             return Ok(Some(refusal));
@@ -80,7 +80,7 @@ impl Walker<'_> {
         // The number of values `extend_constant` adds is read as an unsigned integer, which
         // Polars refuses a numeric literal that is no such integer for, and panics on where it
         // streams.
-        if let Some(said) = extension_count_unreadable(link, self.questions)?
+        if let Some(said) = extension_count_unreadable(method, self.questions)?
             && let Err(refusal) = rule_forbids_a_range_that_cannot_be_made(&said)
         {
             return Ok(Some(refusal));
@@ -107,11 +107,11 @@ impl Walker<'_> {
                     ..
                 }
             ) && !matches!(
-                link.argument("mapping_strategy"),
+                method.argument("mapping_strategy"),
                 Some(Value::Choice(word)) if word == "join" || word == "explode"
             ) || ranked)
         {
-            return Ok(Some(match link.argument("mapping_strategy") {
+            return Ok(Some(match method.argument("mapping_strategy") {
                 Some(Value::Choice(word)) if !ranked => rule_refusal_because(
                     Rule::WindowInputIsNotCounted,
                     &format!("`mapping_strategy=\"{word}\"`"),
@@ -148,7 +148,7 @@ impl Walker<'_> {
         // in memory.
         if ((matches!(*cur, Cur::Value { .. }) && receiver_is_literal)
             || reads_another_integer(cur))
-            && link.entry_id() == "Expr.is_in"
+            && method.entry_id() == "Expr.is_in"
             && arguments
                 .iter()
                 .any(|(name, operand)| name == "other" && operand.gathered_open)
@@ -158,7 +158,7 @@ impl Walker<'_> {
         // The least or the greatest value of a number that Polars keeps open: the open dtype has no
         // bound to say, and Polars refuses it at schema resolution.
         if follows_an_untyped_number
-            && matches!(link.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
+            && matches!(method.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
         {
             return Ok(Some(rule_refusal(Rule::BoundNeedsADtype)));
         }
@@ -166,7 +166,7 @@ impl Walker<'_> {
         // resolution, and for `signed` at execution, as the dtype it resolves is the
         // one the number falls back to and the rows are made of the open one. The tables read such
         // a number as the dtype it falls back to and would say it is allowed.
-        if follows_an_untyped_number && link.entry_id() == "Expr.reinterpret" {
+        if follows_an_untyped_number && method.entry_id() == "Expr.reinterpret" {
             return Ok(Some(rule_refusal(Rule::OpenNumberIsNotReinterpreted)));
         }
         // A number that Polars keeps open, divided by a null that has no dtype of a number, floor
@@ -175,7 +175,7 @@ impl Walker<'_> {
         // it is none.
         if matches!(*cur, Cur::Value { .. })
             && follows_open_as_met
-            && matches!(link.entry_id(), "Expr.floordiv" | "Expr.truncdiv")
+            && matches!(method.entry_id(), "Expr.floordiv" | "Expr.truncdiv")
             && arguments.iter().any(|(name, operand)| {
                 name == "other" && operand.known && operand.dtype == Some(Representative::Null)
             })
@@ -200,7 +200,7 @@ impl Walker<'_> {
                 ),
                 ..
             }
-        ) && link.entry_id() == "Expr.shift"
+        ) && method.entry_id() == "Expr.shift"
             && arguments
                 .iter()
                 .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
@@ -208,7 +208,7 @@ impl Walker<'_> {
             // The clause is the literal as written, where it is one; the shifted dtype is the
             // case's.
             return Ok(Some(
-                match link.argument("fill_value").and_then(number_written) {
+                match method.argument("fill_value").and_then(number_written) {
                     Some(written) => rule_refusal_because(
                         Rule::MomentIsNotShiftedInAnOpenNumber,
                         &format!("`fill_value={written}`"),
@@ -225,7 +225,7 @@ impl Walker<'_> {
         // shift, all but a struct filled with a numeric literal without an explicit dtype, an
         // upcast it marks to raise an error in 3.0; Polars 2.2.0 does not refuse them at schema
         // resolution, and refuses some, panics on some and gives a column for others at execution.
-        if link.entry_id() == "Expr.shift"
+        if method.entry_id() == "Expr.shift"
             && let Some((_, fill)) = arguments.iter().find(|(name, _)| name == "fill_value")
             && let Some(shifted) = receiver_opaque.map(Shifted::Opaque).or(match cur {
                 Cur::Value {
@@ -256,7 +256,7 @@ impl Walker<'_> {
         // the clip of a string, a Boolean or a null as no dtype it takes.
         if matches!(*cur, Cur::Value { .. })
             && receiver_is_literal
-            && link.entry_id() == "Expr.clip"
+            && method.entry_id() == "Expr.clip"
             && let Some((name, _)) = arguments.iter().find(|(name, operand)| {
                 matches!(name.as_str(), "lower_bound" | "upper_bound")
                     && operand.known
@@ -280,7 +280,7 @@ impl Walker<'_> {
             }
         ) && context.outer() == Outer::GroupKey
             && context.nested().is_none()
-            && link.entry_id() == "Expr.fill_null"
+            && method.entry_id() == "Expr.fill_null"
             && arguments
                 .iter()
                 .any(|(name, operand)| name == "value" && operand.open_as_met)
@@ -297,7 +297,7 @@ fn number_written(value: &Value) -> Option<String> {
     let value = match value {
         Value::Expression(expression) => match expression.start() {
             dageist_engine_contract::Start::Call(start)
-                if start.entry_id() == "polars.lit" && expression.links().is_empty() =>
+                if start.entry_id() == "polars.lit" && expression.methods().is_empty() =>
             {
                 start.argument("value")?
             }

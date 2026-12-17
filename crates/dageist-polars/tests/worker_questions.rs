@@ -2699,7 +2699,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                 id: &self.ids[index],
                 ordinal: index,
                 call: &self.calls[index],
-                links: &[],
+                methods: &[],
                 unjudged: false,
             }))
         }
@@ -2715,13 +2715,13 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
         .unwrap()
     }
 
-    fn col(name: &str, links: Vec<Call>) -> Value {
+    fn col(name: &str, methods: Vec<Call>) -> Value {
         Value::Expression(Expression::from_parts(
             Start::Call(Call::from_parts(
                 "polars.col",
                 vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
             )),
-            links,
+            methods,
         ))
     }
 
@@ -2788,7 +2788,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
             })
             .expect("the filled expression's exact location");
         assert!(matches!(trace.start(), Resolution::Dtype(Dtype::Int64)));
-        assert!(matches!(trace.links(), [Resolution::Dtype(Dtype::Int64)]));
+        assert!(matches!(trace.methods(), [Resolution::Dtype(Dtype::Int64)]));
         let observations = steps
             .iter()
             .map(|step| WireNativeStep::from_model(step).unwrap())
@@ -3061,7 +3061,7 @@ fn native_worker_reaps_a_cancelled_admitted_document_and_replaces_its_leases() {
                 ordinal: 0,
                 id: self.step,
                 call: self.call,
-                links: &[],
+                methods: &[],
                 unjudged: false,
             }))
         }

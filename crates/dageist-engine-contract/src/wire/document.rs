@@ -132,7 +132,7 @@ pub enum WireDecision {
         /// The admitted call the step begins with.
         call: WireCall,
         /// Admitted methods in execution order.
-        links: Vec<WireCall>,
+        methods: Vec<WireCall>,
         /// Whether the step is admitted through unjudged syntax.
         unjudged: bool,
     },
@@ -160,8 +160,8 @@ impl WireDecision {
                 id: WireStepId::from_model(step.id),
                 ordinal: encode_size("turn ordinal", step.ordinal)?,
                 call: WireCall::from_model(step.call)?,
-                links: step
-                    .links
+                methods: step
+                    .methods
                     .iter()
                     .map(WireCall::from_model)
                     .collect::<Result<_, _>>()?,
@@ -185,7 +185,7 @@ impl WireDecision {
             id,
             ordinal,
             call,
-            links,
+            methods,
             ..
         } = self
         {
@@ -193,8 +193,8 @@ impl WireDecision {
             id.clone().into_model()?;
             decode_size("turn ordinal", *ordinal)?;
             call.clone().into_model(policy)?;
-            for link in links {
-                link.clone().into_model(policy)?;
+            for method in methods {
+                method.clone().into_model(policy)?;
             }
         }
         Ok(())
@@ -322,7 +322,7 @@ impl WireNativeStep {
 pub struct WireExpressionDtypes {
     location: WireLocation,
     start: WireResolution,
-    links: Vec<WireResolution>,
+    methods: Vec<WireResolution>,
 }
 
 impl WireExpressionDtypes {
@@ -330,8 +330,8 @@ impl WireExpressionDtypes {
         Ok(Self {
             location: WireLocation::from_model(expression.location())?,
             start: WireResolution::from_model(expression.start())?,
-            links: expression
-                .links()
+            methods: expression
+                .methods()
                 .iter()
                 .map(WireResolution::from_model)
                 .collect::<Result<_, _>>()?,
@@ -342,7 +342,7 @@ impl WireExpressionDtypes {
         Ok(ExpressionDtypes::new(
             self.location.into_model()?,
             self.start.into_model()?,
-            self.links
+            self.methods
                 .into_iter()
                 .map(WireResolution::into_model)
                 .collect::<Result<_, _>>()?,

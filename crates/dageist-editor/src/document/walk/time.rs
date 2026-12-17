@@ -389,7 +389,7 @@ pub(super) fn all_parts_fold(
     for part in parts {
         match start.argument(part) {
             None => {}
-            Some(Value::Expression(part)) if part.links().is_empty() => {
+            Some(Value::Expression(part)) if part.methods().is_empty() => {
                 let Start::Call(call) = part.start() else {
                     return Ok(false);
                 };
@@ -589,7 +589,7 @@ const fn unit_of(dtype: &Dtype) -> Option<TimeUnit> {
     }
 }
 
-/// The unit the expression is counted in after `link`, which follows a value counted in `before`:
+/// The unit the expression is counted in after `entry`, which follows a value counted in `before`:
 /// what a method that is given a unit says it gives, and the unit it follows for the others, where
 /// they give a `Datetime` or a `Duration`.
 pub(super) fn unit_after(
@@ -758,7 +758,7 @@ impl Walker<'_> {
         Zone::Named(at)
     }
 
-    /// The zone of the expression after `link`, which follows a `Datetime` in `before`: the zone a
+    /// The zone of the expression after `entry`, which follows a `Datetime` in `before`: the zone a
     /// method that is given one gives, as the call says it, and the zone it follows for the others,
     /// where they give a `Datetime`.
     pub(super) fn zone_after(

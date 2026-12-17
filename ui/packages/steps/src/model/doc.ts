@@ -47,8 +47,8 @@ export function valueSegment(index: number): SegmentView {
 export const START_SEGMENT: SegmentView = { kind: 'start' };
 
 /** The segment that is the method at `index` of an expression. */
-export function linkSegment(index: number): SegmentView {
-  return { kind: 'link', index };
+export function methodSegment(index: number): SegmentView {
+  return { kind: 'method', index };
 }
 
 /** Returns `path` followed by `segments`. */
@@ -64,7 +64,7 @@ function word(segment: SegmentView): string {
     case 'item':
     case 'key':
     case 'value':
-    case 'link':
+    case 'method':
       return `${segment.kind}:${String(segment.index)}`;
     case 'start':
       return 'start';
@@ -140,9 +140,9 @@ function reach(from: Reached, segment: SegmentView): Reached | null {
       const call = argument.kind === 'expression' ? startCall(argument.start) : null;
       return call === null ? null : { kind: 'call', call };
     }
-    case 'link': {
-      const link = argument.kind === 'expression' ? argument.links[segment.index] : undefined;
-      return link === undefined ? null : { kind: 'call', call: link };
+    case 'method': {
+      const method = argument.kind === 'expression' ? argument.methods[segment.index] : undefined;
+      return method === undefined ? null : { kind: 'call', call: method };
     }
     case 'parameter':
       return null;
@@ -165,7 +165,7 @@ export function callAt(from: CallView, path: Path): CallView | null {
 }
 
 /** The calls of a step: the call it makes, and the calls on a group by that follow it. */
-export type StepCalls = Pick<DocumentStepView, 'call' | 'links'>;
+export type StepCalls = Pick<DocumentStepView, 'call' | 'methods'>;
 
 /**
  * Returns the call that the way `path` from the step `step` reaches: where the way begins with a
@@ -174,9 +174,9 @@ export type StepCalls = Pick<DocumentStepView, 'call' | 'links'>;
  */
 export function callInStep(step: StepCalls, path: Path): CallView | null {
   const [first, ...rest] = path;
-  if (first?.kind !== 'link') return callAt(step.call, path);
-  const link = step.links[first.index];
-  return link === undefined ? null : callAt(link, rest);
+  if (first?.kind !== 'method') return callAt(step.call, path);
+  const method = step.methods[first.index];
+  return method === undefined ? null : callAt(method, rest);
 }
 
 /** An expression, as the document holds it. */
@@ -256,7 +256,7 @@ export function listedOf(argument: ArgumentView | undefined): Typed | null {
 
 /** Returns what an expression is, in the editor's terms. */
 export function shapeOf(expression: ExpressionView): Shape {
-  if (expression.links.length > 0) return { kind: 'expression' };
+  if (expression.methods.length > 0) return { kind: 'expression' };
   const { start } = expression;
   switch (start.kind) {
     case 'hole':
@@ -323,16 +323,16 @@ export interface WhenLayout {
 export function whenOf(expression: ExpressionView): WhenLayout | null {
   const call = startCall(expression.start);
   if (call?.entry !== 'polars.when') return null;
-  const { links } = expression;
-  if (links[0]?.entry !== THEN) return null;
+  const { methods } = expression;
+  if (methods[0]?.entry !== THEN) return null;
   const cases: WhenCase[] = [{ test: null, value: 0 }];
   let at = 1;
-  while (FURTHER_WHENS.has(links[at]?.entry ?? '')) {
-    if (links[at + 1]?.entry !== FURTHER_THEN) return null;
+  while (FURTHER_WHENS.has(methods[at]?.entry ?? '')) {
+    if (methods[at + 1]?.entry !== FURTHER_THEN) return null;
     cases.push({ test: at, value: at + 1 });
     at += 2;
   }
-  if (!OTHERWISES.has(links[at]?.entry ?? '')) return null;
+  if (!OTHERWISES.has(methods[at]?.entry ?? '')) return null;
   return {
     call,
     predicates: givenOf(call, CONDITION_TESTS),
@@ -365,7 +365,7 @@ export function testOf(
   expression: ExpressionView,
   comparisons: ReadonlySet<string>,
 ): TestView | null {
-  const [comparison, ...rest] = expression.links;
+  const [comparison, ...rest] = expression.methods;
   if (comparison === undefined || rest.length > 0 || !comparisons.has(comparison.entry)) {
     return null;
   }

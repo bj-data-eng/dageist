@@ -65,7 +65,7 @@ impl<'doc> DocumentGate<'doc> for BorrowedPlanGate<'doc> {
             ordinal: index,
             id: &self.steps[index],
             call: &self.calls[index],
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }
@@ -284,7 +284,7 @@ impl<'doc> DocumentGate<'doc> for ScopedChildGate<'doc> {
             id: self.step,
             ordinal: 0,
             call: self.call,
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }
@@ -418,7 +418,7 @@ impl<'doc> DocumentGate<'doc> for HeldCancellationGate<'doc> {
             id: self.step,
             ordinal: 0,
             call: self.call,
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }
@@ -562,7 +562,7 @@ impl<'doc> DocumentGate<'doc> for CooperativePlanGate<'doc> {
             ordinal: 0,
             id: self.step,
             call: self.call,
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }

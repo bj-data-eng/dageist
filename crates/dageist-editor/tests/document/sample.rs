@@ -328,16 +328,16 @@ impl WindowKeyRefusal {
     }
 }
 
-/// Where the walk refuses a window whose key is `receiver` followed by `links` and by a sample
+/// Where the walk refuses a window whose key is `receiver` followed by `methods` and by a sample
 /// that gives both `n` and a `fraction`, in the context of a grid: who refused it, where in the
 /// document and with what reason.
 fn refusal_of_a_window_key(
     location: &str,
     entry: &str,
     receiver: &str,
-    links: Vec<Value>,
+    methods: Vec<Value>,
 ) -> WindowKeyRefusal {
-    let mut then = links;
+    let mut then = methods;
     then.push(call(
         entry,
         json!({ "n": integer_literal(1), "fraction": share(0.5) }),
@@ -348,7 +348,7 @@ fn refusal_of_a_window_key(
         "aggregate > over.partition_by" => walked_step(json!({
             "id": "g",
             "call": call("LazyFrame.group_by", json!({ "by": by_k() })),
-            "then": [call("LazyGroupBy.agg", json!({
+            "methods": [call("LazyGroupBy.agg", json!({
                 "named_aggs": named(vec![("out", windowed("n", "partition_by", key))]),
             }))],
         })),
@@ -400,8 +400,8 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
             "aggregate > over.partition_by",
             "having > over.partition_by",
         ] {
-            for (form, links) in [("one value", first()), ("the first row", head())] {
-                let refused = refusal_of_a_window_key(location, entry, receiver, links);
+            for (form, methods) in [("one value", first()), ("the first row", head())] {
+                let refused = refusal_of_a_window_key(location, entry, receiver, methods);
                 assert_eq!(
                     refused.source,
                     RefusalSource::Polars(Stage::Rows),
@@ -411,7 +411,7 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
                     refused.stands_at(&[
                         parameter("partition_by"),
                         Segment::Item(0),
-                        Segment::Link(0)
+                        Segment::Method(0)
                     ]),
                     "{entry} {location} {form}: {:?}",
                     refused.path
@@ -433,7 +433,7 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
                 refused.stands_at(&[
                     parameter("partition_by"),
                     Segment::Item(0),
-                    Segment::Link(0),
+                    Segment::Method(0),
                     parameter("fraction"),
                 ]),
                 "{entry} {location} a column: {:?}",
@@ -444,12 +444,12 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
         // call of the key, with Polars' words for a join key that is not elementwise.
         for location in ["join_left > over.partition_by", "join_left > over.order_by"] {
             let argument = location.trim_start_matches("join_left > over.");
-            for (form, links) in [
+            for (form, methods) in [
                 ("a column", Vec::new()),
                 ("one value", first()),
                 ("the first row", head()),
             ] {
-                let refused = refusal_of_a_window_key(location, entry, receiver, links);
+                let refused = refusal_of_a_window_key(location, entry, receiver, methods);
                 assert_eq!(
                     refused.source,
                     RefusalSource::Polars(Stage::Schema),

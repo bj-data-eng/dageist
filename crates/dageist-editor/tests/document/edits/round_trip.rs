@@ -68,7 +68,7 @@ fn a_call_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let base = Document::read(
-        r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}]}}}}]}"#, TimeZonePolicy::Validate,
+        r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}]}}}}]}"#, TimeZonePolicy::Validate,
 )
     .expect("a document");
     let expression = Location::of_step(0, None)
@@ -82,13 +82,13 @@ fn a_call_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself
     for entry in methods {
         let id = entry.id().as_str();
         let added = base
-            .insert_link(&expression, 0, id, None, questions)
+            .insert_method(&expression, 0, id, None, questions)
             .unwrap_or_else(|error| panic!("{id}: {error}"));
         assert_reads_back(&added, id);
         // And swapped for the next, which takes over what it can.
-        let link = expression.clone().then(Segment::Link(0));
+        let method = expression.clone().then(Segment::Method(0));
         let swapped = added
-            .swap_link(&link, "Expr.abs", None, questions)
+            .swap_method(&method, "Expr.abs", None, questions)
             .unwrap_or_else(|error| panic!("{id}: {error}"));
         assert_reads_back(&swapped, id);
     }
@@ -107,7 +107,7 @@ struct Locations {
     /// Each argument, and each item, key and value inside one.
     values: Vec<Location>,
     /// Each method, as the expression's `Location`, where it is and how many methods there are.
-    links: Vec<(Location, usize, usize)>,
+    methods: Vec<(Location, usize, usize)>,
 }
 
 fn locations_of(document: &Document) -> Locations {
@@ -143,15 +143,19 @@ fn value_locations(value: &Value, location: &Location, locations: &mut Locations
         Value::Expression(expression) => {
             locations
                 .expressions
-                .push((location.clone(), expression.links().len()));
+                .push((location.clone(), expression.methods().len()));
             if let Start::Call(start) = expression.start() {
                 call_locations(start, &location.clone().then(Segment::Start), locations);
             }
-            for (at, link) in expression.links().iter().enumerate() {
+            for (at, method) in expression.methods().iter().enumerate() {
                 locations
-                    .links
-                    .push((location.clone(), at, expression.links().len()));
-                call_locations(link, &location.clone().then(Segment::Link(at)), locations);
+                    .methods
+                    .push((location.clone(), at, expression.methods().len()));
+                call_locations(
+                    method,
+                    &location.clone().then(Segment::Method(at)),
+                    locations,
+                );
             }
         }
         Value::Many(items) => {
@@ -195,8 +199,8 @@ fn node_at<'a>(document: &'a Document, location: &Location) -> Option<Node<'a>> 
                 };
                 Node::Call(start)
             }
-            (Node::Value(Value::Expression(expression)), Segment::Link(at)) => {
-                Node::Call(expression.links().get(*at)?)
+            (Node::Value(Value::Expression(expression)), Segment::Method(at)) => {
+                Node::Call(expression.methods().get(*at)?)
             }
             _ => return None,
         };
@@ -219,13 +223,13 @@ fn expression_at<'a>(document: &'a Document, location: &Location) -> Option<&'a 
 }
 
 /// The entries of the methods of the expression at `location`, in order.
-fn links_of<'a>(document: &'a Document, location: &Location) -> Vec<&'a str> {
+fn methods_of<'a>(document: &'a Document, location: &Location) -> Vec<&'a str> {
     expression_at(document, location)
         .map(|expression| {
             expression
-                .links()
+                .methods()
                 .iter()
-                .map(|link| link.entry_id())
+                .map(|method| method.entry_id())
                 .collect()
         })
         .unwrap_or_default()
@@ -262,9 +266,11 @@ fn json_node<'a>(json: &'a mut Json, location: &Location) -> Option<&'a mut Json
                 in_call = true;
                 node.get_mut("expression")?.get_mut("start")?
             }
-            (false, Segment::Link(at)) => {
+            (false, Segment::Method(at)) => {
                 in_call = true;
-                node.get_mut("expression")?.get_mut("then")?.get_mut(*at)?
+                node.get_mut("expression")?
+                    .get_mut("methods")?
+                    .get_mut(*at)?
             }
             _ => return None,
         };
@@ -557,56 +563,56 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             let at = dice.below(len + 1);
             let id = *dice.pick(&methods)?;
             Some(attempt(
-                document.insert_link(&expression, at, id, None, questions),
+                document.insert_method(&expression, at, id, None, questions),
                 move |after| {
-                    let mut expected = links_of(&before, &expression);
+                    let mut expected = methods_of(&before, &expression);
                     expected.insert(at, id);
-                    assert_eq!(links_of(after, &expression), expected);
+                    assert_eq!(methods_of(after, &expression), expected);
                     assert_only_array_changed(
                         &before,
                         after,
                         &expression,
-                        &["expression", "then"],
+                        &["expression", "methods"],
                         &|array, theirs| array.insert(at, theirs[at].clone()),
                     );
                 },
             ))
         }
         7 => {
-            let (expression, at, _) = dice.pick(&locations.links)?.clone();
+            let (expression, at, _) = dice.pick(&locations.methods)?.clone();
             let id = *dice.pick(&methods)?;
             Some(attempt(
-                document.swap_link(
-                    &expression.clone().then(Segment::Link(at)),
+                document.swap_method(
+                    &expression.clone().then(Segment::Method(at)),
                     id,
                     None,
                     questions,
                 ),
                 move |after| {
-                    let mut expected = links_of(&before, &expression);
+                    let mut expected = methods_of(&before, &expression);
                     expected[at] = id;
-                    assert_eq!(links_of(after, &expression), expected);
+                    assert_eq!(methods_of(after, &expression), expected);
                     assert_only_replaced(
                         &before,
                         after,
-                        &expression.clone().then(Segment::Link(at)),
+                        &expression.clone().then(Segment::Method(at)),
                     );
                 },
             ))
         }
         8 => {
-            let (expression, at, _) = dice.pick(&locations.links)?.clone();
+            let (expression, at, _) = dice.pick(&locations.methods)?.clone();
             Some(attempt(
-                document.remove_link(&expression.clone().then(Segment::Link(at))),
+                document.remove_method(&expression.clone().then(Segment::Method(at))),
                 move |after| {
-                    let mut expected = links_of(&before, &expression);
+                    let mut expected = methods_of(&before, &expression);
                     expected.remove(at);
-                    assert_eq!(links_of(after, &expression), expected);
+                    assert_eq!(methods_of(after, &expression), expected);
                     assert_only_array_changed(
                         &before,
                         after,
                         &expression,
-                        &["expression", "then"],
+                        &["expression", "methods"],
                         &|array, _| {
                             array.remove(at);
                         },
@@ -615,20 +621,20 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             ))
         }
         9 => {
-            let (expression, at, len) = dice.pick(&locations.links)?.clone();
+            let (expression, at, len) = dice.pick(&locations.methods)?.clone();
             let to = dice.below(len);
             Some(attempt(
-                document.move_link(&expression.clone().then(Segment::Link(at)), to),
+                document.move_method(&expression.clone().then(Segment::Method(at)), to),
                 move |after| {
-                    let mut expected = links_of(&before, &expression);
+                    let mut expected = methods_of(&before, &expression);
                     let moved = expected.remove(at);
                     expected.insert(to, moved);
-                    assert_eq!(links_of(after, &expression), expected);
+                    assert_eq!(methods_of(after, &expression), expected);
                     assert_only_array_changed(
                         &before,
                         after,
                         &expression,
-                        &["expression", "then"],
+                        &["expression", "methods"],
                         &|array, _| {
                             let moved = array.remove(at);
                             array.insert(to, moved);
@@ -651,7 +657,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
                     let held = expression_at(after, &expression).expect("an expression");
                     assert_eq!(held.start(), &given);
                     let kept = expression_at(&before, &expression).expect("an expression");
-                    assert_eq!(held.links(), kept.links());
+                    assert_eq!(held.methods(), kept.methods());
                     assert_only_replaced(&before, after, &expression.clone().then(Segment::Start));
                 },
             ))

@@ -404,7 +404,7 @@ fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_cal
         start.arguments(),
         [("by", Setting::List(vec![Setting::ToGive]))]
     );
-    let [finishing] = start.links() else {
+    let [finishing] = start.methods() else {
         panic!("one call that finishes the grouping")
     };
     assert_eq!(finishing.entry(), "LazyGroupBy.agg");
@@ -423,13 +423,13 @@ fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_cal
         if other.id().as_str() != "LazyFrame.group_by"
             && let Some(start) = start_step(other, &frame)
         {
-            assert!(start.links().is_empty(), "{}", other.id().as_str());
+            assert!(start.methods().is_empty(), "{}", other.id().as_str());
         }
     }
     // Every call of a group by is added with parameters it has, and no other entry has a
-    // `LinkStart`.
+    // `MethodStart`.
     for entry in dageist_catalog::entries() {
-        let started = catalog::start_link(entry);
+        let started = catalog::start_method(entry);
         assert_eq!(
             started.is_some(),
             entry.applies() == dageist_catalog::Applies::Grouped,
@@ -449,7 +449,7 @@ fn a_new_group_by_is_added_with_the_call_that_finishes_it_and_every_group_by_cal
     }
     // A quantile is added with the median, as it cannot be built without a `quantile` to take.
     let quantile =
-        catalog::start_link(dageist_catalog::entry("LazyGroupBy.quantile").expect("an entry"))
+        catalog::start_method(dageist_catalog::entry("LazyGroupBy.quantile").expect("an entry"))
             .expect("a call that starts");
     assert_eq!(quantile.arguments(), [("quantile", Setting::Float(0.5))]);
 }

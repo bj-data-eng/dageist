@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { InsertionPointView } from '@dageist/host';
 
-import { linkSegment, parameterSegment, START_SEGMENT } from './doc';
+import { methodSegment, parameterSegment, START_SEGMENT } from './doc';
 import { holdsValue, wrapPathOf, wrapRequest } from './wraps';
 
 /** Where a method would be added after a column of integers in a select. */
@@ -30,8 +30,8 @@ describe('where an expression is wrapped', () => {
 
   it('is the method before the index the list of methods was opened at', () => {
     // `quantity › mul unit_price`, with the list opened after `mul`, which is the first method.
-    expect(wrapPathOf(expression, 1)).toEqual([...expression, linkSegment(0)]);
-    expect(wrapPathOf(expression, 3)).toEqual([...expression, linkSegment(2)]);
+    expect(wrapPathOf(expression, 1)).toEqual([...expression, methodSegment(0)]);
+    expect(wrapPathOf(expression, 3)).toEqual([...expression, methodSegment(2)]);
   });
 });
 

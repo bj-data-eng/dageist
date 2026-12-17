@@ -2022,7 +2022,7 @@ impl Given {
             Self::ColumnAlone => vec![column()],
             Self::CallGivenNoneThenColumn => {
                 let mut receiver = column();
-                receiver = with_link(
+                receiver = with_method(
                     &receiver,
                     call("Expr.fill_null", json!({ "value": none() })),
                 );
@@ -2049,14 +2049,14 @@ enum Nesting {
     WithACallAfter,
 }
 
-/// The expression `expression` with the method `link` after it.
-fn with_link(expression: &Value, link: Value) -> Value {
-    let mut links = expression["expression"]["then"]
+/// The expression `expression` with the method `method` after it.
+fn with_method(expression: &Value, method: Value) -> Value {
+    let mut methods = expression["expression"]["methods"]
         .as_array()
         .cloned()
         .unwrap_or_default();
-    links.push(link);
-    expression_from(expression["expression"]["start"].clone(), links)
+    methods.push(method);
+    expression_from(expression["expression"]["start"].clone(), methods)
 }
 
 /// The inputs as the arguments a function that flattens them takes: `exprs`, one or a list, and
@@ -2170,7 +2170,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
                 inputs
             };
             (
-                Some(with_link(
+                Some(with_method(
                     &receiver,
                     call("Expr.list.concat", json!({ "other": many(other) })),
                 )),
@@ -2243,7 +2243,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
         ),
         Holder::StructNamed | Holder::StructNamedField => {
             let named = dageist_polars_fuzz::doc::named(vec![("a", other())]);
-            let links = if holder == Holder::StructNamedField {
+            let methods = if holder == Holder::StructNamedField {
                 vec![call(
                     "Expr.struct.field",
                     json!({ "name": { "field": "a" } }),
@@ -2257,7 +2257,7 @@ fn held(holder: Holder, given: Given) -> Result<(Option<Value>, Option<StepOfNon
                         "polars.struct",
                         json!({ "exprs": many(inputs), "named_exprs": named }),
                     ),
-                    links,
+                    methods,
                 )),
                 None,
             )
@@ -2310,7 +2310,7 @@ fn nested(expression: Value, nesting: Nesting) -> Value {
             vec![
                 call(
                     "When.then",
-                    json!({ "statement": with_link(&expression, call("Expr.is_null", json!({}))) }),
+                    json!({ "statement": with_method(&expression, call("Expr.is_null", json!({}))) }),
                 ),
                 call(
                     "Then.otherwise",
@@ -2331,7 +2331,7 @@ fn nested(expression: Value, nesting: Nesting) -> Value {
                 ),
                 vec![call(
                     "When.then",
-                    json!({ "statement": with_link(&expression, call("Expr.is_null", json!({}))) }),
+                    json!({ "statement": with_method(&expression, call("Expr.is_null", json!({}))) }),
                 )],
             );
             expression_from(
@@ -2351,7 +2351,7 @@ fn nested(expression: Value, nesting: Nesting) -> Value {
                 ],
             )
         }
-        Nesting::WithACallAfter => with_link(
+        Nesting::WithACallAfter => with_method(
             &expression,
             call("Expr.alias", json!({ "name": string("z") })),
         ),
@@ -2436,7 +2436,7 @@ fn what_gives_none_verdicts() -> Verdicts<Outcome> {
                 Ok((Some(expression), _)) => {
                     let expression = nested(expression, nesting);
                     point.start = Some(expression["expression"]["start"].clone());
-                    point.after = expression["expression"]["then"]
+                    point.after = expression["expression"]["methods"]
                         .as_array()
                         .cloned()
                         .unwrap_or_default();

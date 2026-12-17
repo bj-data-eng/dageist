@@ -93,7 +93,7 @@ fn a_replacement_given_many_new_values_beside_one_old_value_is_reported_at_the_r
     );
     assert_eq!(
         refusal.location().path(),
-        [item(0), vec![Segment::Link(0)]].concat()
+        [item(0), vec![Segment::Method(0)]].concat()
     );
 }
 
@@ -106,11 +106,11 @@ fn a_method_that_follows_a_condition_of_identical_values_beside_many_predicates_
     // allows the strict replacement with a default of three that it would refuse beside one value.
     let one = || {
         json!({ "expression": { "start": call("polars.lit", json!({
-            "value": { "integer": 1 }, "dtype": dtype("Int32") })), "then": [] } })
+            "value": { "integer": 1 }, "dtype": dtype("Int32") })), "methods": [] } })
     };
     let condition = json!({ "expression": {
         "start": call("polars.when", json!({ "predicates": many(vec![field("f")]) })),
-        "then": [
+        "methods": [
             call("When.then", json!({ "statement": one() })),
             call("Then.otherwise", json!({ "statement": one() })),
             call("Expr.mod", json!({ "other": integer_literal(1) })),

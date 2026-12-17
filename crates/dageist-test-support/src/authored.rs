@@ -46,22 +46,22 @@ pub fn previous_order(questions: QuestionContext<'_>) -> Document {
         .expect("the column is named")
         .set_start(&expression, field_start("ordered_at").expect("a column"))
         .expect("the expression starts from a column")
-        .insert_link(&expression, 0, "Expr.shift", None, questions)
+        .insert_method(&expression, 0, "Expr.shift", None, questions)
         .expect("shift is inserted")
-        .insert_link(&expression, 1, "Expr.over", None, questions)
+        .insert_method(&expression, 1, "Expr.over", None, questions)
         .expect("over is inserted");
     document
         .set_argument(
             &expression
                 .clone()
-                .then(Segment::Link(0))
+                .then(Segment::Method(0))
                 .then(Segment::Parameter("n".to_owned())),
             Value::Expression(literal_expression(&Literal::Integer(1)).expect("a literal")),
         )
         .expect("shift is given its count")
         .set_argument(
             &expression
-                .then(Segment::Link(1))
+                .then(Segment::Method(1))
                 .then(Segment::Parameter("partition_by".to_owned())),
             Value::Many(vec![Value::Expression(
                 field_expression("customer_id").expect("a column"),

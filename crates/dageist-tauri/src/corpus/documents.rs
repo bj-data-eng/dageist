@@ -107,7 +107,7 @@ pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
         Outer::Aggregate => {
             let document = added_group();
             let at = the_step("LazyFrame.group_by")
-                .then(Segment::Link(0))
+                .then(Segment::Method(0))
                 .then(Segment::Parameter("named_aggs".to_owned()))
                 .then(Segment::Value(0));
             Hosted { document, at }
@@ -119,7 +119,7 @@ pub(super) fn host(outer: Outer, values: Representative) -> Hosted {
                 .insert_group_call(&step, 0, "LazyGroupBy.having")
                 .unwrap_or_else(|error| panic!("having is not added: {error}"));
             let predicates = step
-                .then(Segment::Link(0))
+                .then(Segment::Method(0))
                 .then(Segment::Parameter("predicates".to_owned()));
             let document = document
                 .set_argument(&predicates, Value::Many(vec![hole()]))
@@ -182,10 +182,10 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
             let (id, parameter) = nested.host();
             let document = with_start(&document, &at, &base);
             let document = document
-                .insert_link(&at, 0, id, None, questions)
+                .insert_method(&at, 0, id, None, questions)
                 .unwrap_or_else(|error| panic!("{context}: over is not added: {error}"));
-            let link = at.clone().then(Segment::Link(0));
-            let parameter_location = link.then(Segment::Parameter(parameter.to_owned()));
+            let method = at.clone().then(Segment::Method(0));
+            let parameter_location = method.then(Segment::Parameter(parameter.to_owned()));
             let shape = entry(id)
                 .parameters()
                 .iter()
@@ -233,7 +233,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
                 .start_with(&at, "polars.when")
                 .unwrap_or_else(|error| panic!("{context}: when does not start: {error}"));
             let inside = at
-                .then(Segment::Link(0))
+                .then(Segment::Method(0))
                 .then(Segment::Parameter("statement".to_owned()));
             Hosted {
                 document,
@@ -292,13 +292,13 @@ pub(super) fn with_start(document: &Document, at: &Location, start: &StartPlan) 
 }
 
 /// The call a way through `step` starts from, and the way inside it: the call of a step that groups
-/// that the way's first segment names as a `Link`, or the step's own.
+/// that the way's first segment names as a `Method`, or the step's own.
 fn entry_of<'a, 'b>(
     step: &'a dageist_editor::document::Step,
     way: &'b [Segment],
 ) -> Option<(&'a Call, &'b [Segment])> {
     match way.split_first() {
-        Some((Segment::Link(at), rest)) => Some((step.links().get(*at)?, rest)),
+        Some((Segment::Method(at), rest)) => Some((step.methods().get(*at)?, rest)),
         _ => Some((step.call(), way)),
     }
 }
@@ -322,8 +322,8 @@ fn descend<'a>(held: Held<'a>, segment: &Segment) -> Option<Held<'a>> {
             Start::Call(call) => Held::Call(call),
             Start::Input(_) | Start::Hole => return None,
         },
-        (Held::Value(Value::Expression(expression)), Segment::Link(at)) => {
-            Held::Call(expression.links().get(*at)?)
+        (Held::Value(Value::Expression(expression)), Segment::Method(at)) => {
+            Held::Call(expression.methods().get(*at)?)
         }
         _ => return None,
     })
@@ -347,7 +347,7 @@ pub(super) fn call_at<'a>(document: &'a Document, location: &Location) -> &'a Ca
 /// The document with the method `id` added as the `at`th method of the expression at `expression`,
 /// where it stands at `insertion_point`, given what it must be given, and each argument of it that is
 /// still to be picked given what the walk allows it with.
-pub(super) fn with_link(
+pub(super) fn with_method(
     document: &Document,
     expression: &Location,
     at: usize,
@@ -358,12 +358,12 @@ pub(super) fn with_link(
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let added = document
-        .insert_link(expression, at, id, Some(insertion_point), questions)
+        .insert_method(expression, at, id, Some(insertion_point), questions)
         .unwrap_or_else(|error| panic!("{id} is not added at {insertion_point:?}: {error}"));
-    let link = expression.clone().then(Segment::Link(at));
+    let method = expression.clone().then(Segment::Method(at));
     let outer = insertion_point.context().outer();
-    let given = with_required(&added, &link, outer);
-    settle(&given, expression, at + 1, &link, Some(receiver), outer)
+    let given = with_required(&added, &method, outer);
+    settle(&given, expression, at + 1, &method, Some(receiver), outer)
 }
 
 /// The context of the expression that holds `hole`, which is a way through the step at `step`:

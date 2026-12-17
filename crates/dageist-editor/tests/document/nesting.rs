@@ -12,16 +12,16 @@ use dageist_engine_contract::{Call, Expression, Start, StepId, TimeZonePolicy, V
 #[derive(Clone, Copy, Debug)]
 enum Level {
     /// A method `Expr.dt.offset_by(by=<expression>)`.
-    Link,
+    Method,
     /// A condition `polars.when(<expression>).then("y").otherwise("n")`.
     Condition,
 }
 
-const LEAF: &str = r#"{"expression":{"start":{"input":"x"},"then":[]}}"#;
+const LEAF: &str = r#"{"expression":{"start":{"input":"x"},"methods":[]}}"#;
 
 fn literal(string: &str) -> String {
     format!(
-        r#"{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"string":"{string}"}}}}}},"then":[]}}}}"#
+        r#"{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"string":"{string}"}}}}}},"methods":[]}}}}"#
     )
 }
 
@@ -32,11 +32,11 @@ fn expression_text(levels: &[Level]) -> String {
     };
     let inner = expression_text(inner);
     match level {
-        Level::Link => format!(
-            r#"{{"expression":{{"start":{{"input":"x"}},"then":[{{"entry":"Expr.dt.offset_by","arguments":{{"by":{inner}}}}}]}}}}"#
+        Level::Method => format!(
+            r#"{{"expression":{{"start":{{"input":"x"}},"methods":[{{"entry":"Expr.dt.offset_by","arguments":{{"by":{inner}}}}}]}}}}"#
         ),
         Level::Condition => format!(
-            r#"{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{inner}]}}}}}},"then":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}"#,
+            r#"{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{inner}]}}}}}},"methods":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}"#,
             literal("y"),
             literal("n")
         ),
@@ -70,7 +70,7 @@ fn expression(levels: &[Level]) -> Expression {
     };
     let inner = Value::Expression(expression(inner));
     match level {
-        Level::Link => checked_expression(
+        Level::Method => checked_expression(
             Start::Input("x".to_owned()),
             vec![call("Expr.dt.offset_by", vec![("by", inner)])],
         ),
@@ -197,9 +197,9 @@ fn hostile_nesting_is_refused_without_exhausting_the_stack() {
 #[test]
 fn a_document_reads_and_is_made_exactly_when_it_nests_within_the_limit() {
     let (mut accepted, mut refused) = (Vec::new(), Vec::new());
-    for links in 0..=28 {
+    for methods in 0..=28 {
         for conditions in 0..=24 {
-            let mut levels = vec![Level::Link; links];
+            let mut levels = vec![Level::Method; methods];
             levels.extend(vec![Level::Condition; conditions]);
             let text = document_text(&levels);
             let (deepest, over) = measure(&text, MAX_NESTING);
@@ -211,7 +211,7 @@ fn a_document_reads_and_is_made_exactly_when_it_nests_within_the_limit() {
             if deepest <= MAX_NESTING {
                 let made = made.expect("a document within the limit");
                 let read = read.expect("text within the limit");
-                assert_eq!(made, read, "{links} links, {conditions} conditions");
+                assert_eq!(made, read, "{methods} links, {conditions} conditions");
                 // What can be written reads back: written is the JSON, and it is within the limit.
                 assert_eq!(made.write(), text);
                 accepted.push(deepest);
@@ -238,7 +238,7 @@ fn a_step_built_far_deeper_than_the_limit_is_refused_without_exhausting_the_stac
     // Six hundred methods is several times the limit, deep enough that building
     // the step's whole JSON before measuring it overflows a test thread's
     // stack, while building and dropping the step itself does not.
-    let levels = vec![Level::Link; 600];
+    let levels = vec![Level::Method; 600];
     let refusal = document(&levels).expect_err("far too deep to be a document");
     assert!(matches!(refusal.cause(), Cause::TooDeep), "{refusal}");
 }
@@ -247,7 +247,7 @@ fn a_step_built_far_deeper_than_the_limit_is_refused_without_exhausting_the_stac
 /// aggregate of its `agg`, which the step holds as a method after its own call.
 fn grouped_text(levels: &[Level]) -> String {
     format!(
-        r#"{{"version":1,"steps":[{{"id":"a","call":{{"entry":"LazyFrame.group_by","arguments":{{}}}},"then":[{{"entry":"LazyGroupBy.agg","arguments":{{"aggs":{{"many":[{}]}}}}}}]}}]}}"#,
+        r#"{{"version":1,"steps":[{{"id":"a","call":{{"entry":"LazyFrame.group_by","arguments":{{}}}},"methods":[{{"entry":"LazyGroupBy.agg","arguments":{{"aggs":{{"many":[{}]}}}}}}]}}]}}"#,
         expression_text(levels)
     )
 }
@@ -269,9 +269,9 @@ fn grouped(levels: &[Level]) -> Result<Document, dageist_editor::document::Docum
 #[test]
 fn a_step_that_groups_reads_and_is_made_exactly_when_it_nests_within_the_limit() {
     let (mut accepted, mut refused) = (Vec::new(), Vec::new());
-    for links in 0..=30 {
+    for methods in 0..=30 {
         for conditions in 0..=24 {
-            let mut levels = vec![Level::Link; links];
+            let mut levels = vec![Level::Method; methods];
             levels.extend(vec![Level::Condition; conditions]);
             let text = grouped_text(&levels);
             let (deepest, over) = measure(&text, MAX_NESTING);

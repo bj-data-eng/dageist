@@ -94,7 +94,7 @@ fn the_walk_claims_an_array_only_when_the_arrays_have_the_same_width() {
         Field::new(three, Dtype::Array(Box::new(Dtype::Int64), 3)),
     ])
     .expect("distinct column names");
-    let on = |column: &str, links: Vec<Value>| expression_from(col_call(column), links);
+    let on = |column: &str, methods: Vec<Value>| expression_from(col_call(column), methods);
     let true_literal = || {
         expression_from(
             call("polars.lit", json!({ "value": { "boolean": true } })),

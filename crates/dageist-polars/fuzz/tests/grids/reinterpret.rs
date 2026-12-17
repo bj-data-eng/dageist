@@ -328,15 +328,15 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = match &spec.start {
+    let (start, mut methods) = match &spec.start {
         Start::Column(held, form) => {
             given(held, *form, spec.expression_context, "as the receiver")?
         }
         Start::Number(number, word) => (number.call(*word), Vec::new()),
     };
-    links.extend(spec.between.iter().cloned());
-    links.push(call(ID, Value::Object(spec.call.arguments())));
-    Ok(expression_from(start, links))
+    methods.extend(spec.between.iter().cloned());
+    methods.push(call(ID, Value::Object(spec.call.arguments())));
+    Ok(expression_from(start, methods))
 }
 
 /// The case of the cell: the expression in its context, on the table of the column it reads.
@@ -664,7 +664,7 @@ enum Between {
 impl Between {
     /// The methods of the choice, where `word` is the dtype the literal of the cell falls back to,
     /// which an operand with an explicit dtype of a call is given.
-    fn links(self, word: &str) -> Vec<Value> {
+    fn methods(self, word: &str) -> Vec<Value> {
         let abs = || call("Expr.abs", json!({}));
         match self {
             Self::Nothing => Vec::new(),
@@ -845,7 +845,7 @@ fn numbers_grid() -> Verdicts<Outcome> {
                 .expect(
                     "a number of the axis falls back to a class: it is whole or has a fraction",
                 );
-            point.between = between.links(word);
+            point.between = between.methods(word);
             point.keeps_open = between.keeps_open();
         })
         .axis(number_forms(), |point, call| {

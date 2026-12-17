@@ -214,7 +214,7 @@ impl<'doc> DocumentGate<'doc> for MultipartTerminalGate<'doc> {
             ordinal: index,
             id: &self.steps[index],
             call: &self.calls[index],
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }
@@ -309,7 +309,7 @@ fn a_multipart_document_terminal_preserves_the_ordered_report_and_output() {
             .then(Segment::Item(0)),
     );
     assert!(matches!(column.start(), Resolution::Dtype(Dtype::Int64)));
-    assert!(column.links().is_empty() && second.expressions.is_empty());
+    assert!(column.methods().is_empty() && second.expressions.is_empty());
     assert_eq!(
         client.schema(&context(CALL_BUDGET), &output).unwrap(),
         narrow
@@ -345,7 +345,7 @@ impl<'doc> DocumentGate<'doc> for MultipartDecideGate<'doc> {
             ordinal: 0,
             id: self.step,
             call: self.call,
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }
@@ -483,7 +483,7 @@ impl<'doc> DocumentGate<'doc> for MultipartLookupGate<'doc> {
             ordinal: 0,
             id: self.step,
             call: self.call,
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }
@@ -629,7 +629,7 @@ impl<'doc> DocumentGate<'doc> for MultipartTypedLiteralGate<'doc> {
             ordinal: 0,
             id: self.step,
             call: self.call,
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }

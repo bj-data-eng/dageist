@@ -32,7 +32,7 @@ pub(crate) enum Parts {
 #[derive(Debug, Clone)]
 pub(crate) struct ExpressionSpans {
     pub start: Start,
-    pub links: Vec<CallSpans>,
+    pub methods: Vec<CallSpans>,
 }
 
 /// The span of what an expression begins with.
@@ -97,10 +97,10 @@ impl ExpressionSpans {
                 Start::Call(call) => call.locate(rest),
                 Start::Word(span) => *span,
             },
-            Some((Segment::Link(at), rest)) => self
-                .links
+            Some((Segment::Method(at), rest)) => self
+                .methods
                 .get(*at)
-                .map_or_else(|| self.first(), |link| link.locate(rest)),
+                .map_or_else(|| self.first(), |method| method.locate(rest)),
             _ => self.first(),
         }
     }

@@ -77,8 +77,8 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
                 };
                 next.no_step_name()?;
                 let (arguments, _) = next.called()?;
-                let (link, _) = bind(called, arguments, next.name_span(), policy)?;
-                linked.push(link);
+                let (method, _) = bind(called, arguments, next.name_span(), policy)?;
+                linked.push(method);
                 at += 1;
                 if matches!(called.kind(), EntryKind::GroupedEnd) {
                     break;
@@ -87,8 +87,8 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
         }
         let step = Step::with_methods(placeholder, call, linked).map_err(|refusal| {
             let span = match refusal.location().path().first() {
-                Some(Segment::Link(link)) => groups
-                    .get(first + 1 + link)
+                Some(Segment::Method(method)) => groups
+                    .get(first + 1 + method)
                     .map_or_else(|| group.name_span(), Group::name_span),
                 _ => group.name_span(),
             };
@@ -110,7 +110,7 @@ pub fn read(text: &str, policy: TimeZonePolicy) -> Result<Document, ReadError> {
     for ((step, _, _), name) in made.iter().zip(chosen) {
         let id = StepId::new(name)
             .map_err(|_| ReadError::new(Span::default(), Problem::EmptyStepName))?;
-        let step = Step::with_methods(id, step.call().clone(), step.links().to_vec())
+        let step = Step::with_methods(id, step.call().clone(), step.methods().to_vec())
             .map_err(|refusal| refused(Span::default(), refusal))?;
         steps.push(step);
     }
@@ -183,8 +183,8 @@ impl<'a> Group<'a> {
 fn groups(links: &[Link]) -> Result<Vec<Group<'_>>, ReadError> {
     let mut groups = Vec::new();
     let mut current: Option<Group<'_>> = None;
-    for link in links {
-        match link {
+    for method in links {
+        match method {
             Link::Attribute {
                 name,
                 name_span,
@@ -808,7 +808,7 @@ fn read_expression(
             expression,
             ExpressionSpans {
                 start: spans::Start::Word(written.span),
-                links: Vec::new(),
+                methods: Vec::new(),
             },
         ))
     };
@@ -847,7 +847,7 @@ fn literal_expression(
                 name: written.span,
                 parameters: vec![("value", ValueSpans::leaf(written.span))],
             }),
-            links: Vec::new(),
+            methods: Vec::new(),
         },
     ))
 }
@@ -892,7 +892,7 @@ fn primary_expression(
         }
         _ => return Err(form(Kind::Expression(&[]), head)),
     };
-    let mut links = Vec::with_capacity(rest.len());
+    let mut methods = Vec::with_capacity(rest.len());
     let mut link_spans = Vec::with_capacity(rest.len());
     for group in rest {
         group.no_step_name()?;
@@ -900,14 +900,14 @@ fn primary_expression(
         let entry = resolve(Owner::Method(class), group)?;
         let (call, spans) = bind(entry, arguments, group.name_span(), policy)?;
         class = names::class_given(entry);
-        links.push(call);
+        methods.push(call);
         link_spans.push(spans);
     }
     let spans = ExpressionSpans {
         start: start_spans,
-        links: link_spans,
+        methods: link_spans,
     };
-    match checked_expression(start, links) {
+    match checked_expression(start, methods) {
         Ok(expression) => Ok((expression, spans)),
         Err(refusal) => Err(refused(spans.locate(refusal.location().path()), refusal)),
     }

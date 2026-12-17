@@ -173,9 +173,9 @@ impl Document {
                 [("statement", Value::Expression(Expression::hole()))],
             )
             .map_err(Fault::refused)?;
-            let mut links = held.links().to_vec();
-            links.splice(after..after, [when, then]);
-            checked_expression(held.start().clone(), named_for_stage(&links)?)
+            let mut methods = held.methods().to_vec();
+            methods.splice(after..after, [when, then]);
+            checked_expression(held.start().clone(), named_for_stage(&methods)?)
                 .map_err(Fault::refused)
         })
     }
@@ -199,10 +199,10 @@ impl Document {
                     len: further,
                 }));
             };
-            let mut links = held.links().to_vec();
+            let mut methods = held.methods().to_vec();
             // The `when` of the case is the method just before its `then`.
-            links.drain(then - 1..=then);
-            checked_expression(held.start().clone(), named_for_stage(&links)?)
+            methods.drain(then - 1..=then);
+            checked_expression(held.start().clone(), named_for_stage(&methods)?)
                 .map_err(Fault::refused)
         })
     }
@@ -273,7 +273,7 @@ fn conditions_of(expression: &Expression) -> Result<&[Value], Fault> {
     };
     let entry = admitted_entry(call).id().as_str();
     let not_a_group = || Fault::here(EditProblem::NotAGroup { entry: Some(entry) });
-    if !GROUPS.contains(&entry) || !expression.links().is_empty() {
+    if !GROUPS.contains(&entry) || !expression.methods().is_empty() {
         return Err(not_a_group());
     }
     match call.argument(CONDITIONS) {
@@ -292,10 +292,10 @@ fn thens_of(expression: &Expression) -> Result<Vec<usize>, Fault> {
         return Err(Fault::here(EditProblem::NotACondition { entry }));
     }
     Ok(expression
-        .links()
+        .methods()
         .iter()
         .enumerate()
-        .filter(|(_, link)| THENS.contains(&link.entry_id()))
+        .filter(|(_, method)| THENS.contains(&method.entry_id()))
         .map(|(at, _)| at)
         .collect())
 }
@@ -315,15 +315,15 @@ enum Stage {
     Ended,
 }
 
-/// `links` with each method of the condition named for where it stands: the first `then` as
+/// `methods` with each method of the condition named for where it stands: the first `then` as
 /// `When.then`, a `when` after the first case as `Then.when` and after a further one as
 /// `ChainedThen.when`, a `then` of a further case as `ChainedWhen.then`, and the `otherwise` as
 /// that of the case before it. What a method holds is kept.
-fn named_for_stage(links: &[Call]) -> Result<Vec<Call>, Fault> {
+fn named_for_stage(methods: &[Call]) -> Result<Vec<Call>, Fault> {
     let mut stage = Stage::When;
-    let mut made = Vec::with_capacity(links.len());
-    for link in links {
-        let id = link.entry_id();
+    let mut made = Vec::with_capacity(methods.len());
+    for method in methods {
+        let id = method.entry_id();
         let (wanted, next) = if THENS.contains(&id) {
             match stage {
                 Stage::When => (THENS[0], Stage::Then),
@@ -340,13 +340,13 @@ fn named_for_stage(links: &[Call]) -> Result<Vec<Call>, Fault> {
                 _ => (OTHERWISES[1], Stage::Ended),
             }
         } else {
-            made.push(link.clone());
+            made.push(method.clone());
             continue;
         };
         if wanted == id {
-            made.push(link.clone());
+            made.push(method.clone());
         } else {
-            let arguments = link
+            let arguments = method
                 .arguments()
                 .iter()
                 .map(|given| (given.parameter(), given.value().clone()));

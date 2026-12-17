@@ -21,13 +21,13 @@ impl Document {
     ///
     /// The JSON is an object of the fields `version`, which is 1, and `steps`.
     /// A step is `{ "id": …, "call": … }`, and, for a step that groups, whose call is
-    /// `group_by`, `{ "id": …, "call": …, "then": [<call>, …] }` with the calls on the group by that
+    /// `group_by`, `{ "id": …, "call": …, "methods": [<call>, …] }` with the calls on the group by that
     /// follow it, the last of which finishes the grouping. A call is
     /// `{ "entry": "<catalogue identifier>", "arguments": { "<parameter>": <argument> } }`.
     /// An argument is an object of one key, which says what it is: `expression`,
     /// `columns`, `integer`, `float`, `string`, `boolean`, `choice`, `dtype`,
     /// `duration`, `table`, `path`, `pairs` or `many`. An expression is
-    /// `{ "start": <call or { "input": "<name>" }>, "then": [<call>, …] }`.
+    /// `{ "start": <call or { "input": "<name>" }>, "methods": [<call>, …] }`.
     ///
     /// # Errors
     ///
@@ -129,7 +129,7 @@ fn read_step(index: usize, json: &Json, policy: TimeZonePolicy) -> Result<Step, 
     let id = string("id", field(entries, "id").map_err(early)?).map_err(early)?;
     let id = StepId::new(id).map_err(|_| early(DocumentRefusal::new(Cause::EmptyStepId)))?;
     let at = |refusal: DocumentRefusal| refusal.in_step(index, Some(id.clone()));
-    object("a step", json, &["id", "call", "then"]).map_err(at)?;
+    object("a step", json, &["id", "call", "methods"]).map_err(at)?;
     let call = read_call(
         field(entries, "call").map_err(at)?,
         CallPosition::Step,
@@ -137,20 +137,20 @@ fn read_step(index: usize, json: &Json, policy: TimeZonePolicy) -> Result<Step, 
     )
     .map_err(at)?;
     // The calls on a group by that follow `group_by`, which no other step has.
-    let links = match find(entries, "then") {
+    let methods = match find(entries, "methods") {
         None => Vec::new(),
-        Some(links) => array("then", links)
+        Some(methods) => array("methods", methods)
             .map_err(at)?
             .iter()
             .enumerate()
-            .map(|(link, json)| {
+            .map(|(method, json)| {
                 read_call(json, CallPosition::Grouped, policy)
-                    .map_err(|refusal| refusal.under(Segment::Link(link)))
+                    .map_err(|refusal| refusal.under(Segment::Method(method)))
             })
             .collect::<Result<Vec<_>, _>>()
             .map_err(at)?,
     };
-    Step::with_methods(id.clone(), call, links).map_err(at)
+    Step::with_methods(id.clone(), call, methods).map_err(at)
 }
 
 fn read_call(
@@ -266,18 +266,18 @@ fn read_pair(
 }
 
 fn read_expression(json: &Json, policy: TimeZonePolicy) -> Result<Expression, DocumentRefusal> {
-    let fields = object("an expression", json, &["start", "then"])?;
+    let fields = object("an expression", json, &["start", "methods"])?;
     let start = read_start(field(fields, "start")?, policy)
         .map_err(|refusal| refusal.under(Segment::Start))?;
-    let links = array("then", field(fields, "then")?)?
+    let methods = array("methods", field(fields, "methods")?)?
         .iter()
         .enumerate()
-        .map(|(at, link)| {
-            read_call(link, CallPosition::Link, policy)
-                .map_err(|refusal| refusal.under(Segment::Link(at)))
+        .map(|(at, method)| {
+            read_call(method, CallPosition::Method, policy)
+                .map_err(|refusal| refusal.under(Segment::Method(at)))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    checked_expression(start, links)
+    checked_expression(start, methods)
 }
 
 /// A `Start` is a call, `{ "input": "<name>" }`, or `{ "hole": null }`.

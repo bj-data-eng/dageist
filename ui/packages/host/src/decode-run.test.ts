@@ -145,7 +145,7 @@ describe('the report of running the document-timing steps', () => {
         ],
       },
       start: { kind: 'dtype', dtype: 'Datetime(us)' },
-      links: [
+      methods: [
         { kind: 'dtype', dtype: 'Duration(us)' },
         { kind: 'dtype', dtype: 'Int64' },
       ],
@@ -160,7 +160,7 @@ describe('the report of running the document-timing steps', () => {
       { kind: 'parameter', name: 'aggregate_function' },
     ]);
     expect(aggregate.start).toEqual({ kind: 'noContext' });
-    expect(aggregate.links).toEqual([{ kind: 'noContext' }]);
+    expect(aggregate.methods).toEqual([{ kind: 'noContext' }]);
   });
 
   it('gives what the tables say of each call of an expression', () => {
@@ -245,7 +245,7 @@ describe('the arguments of a step that are at their default', () => {
         path: [
           { kind: 'parameter', name: 'named_exprs' },
           { kind: 'value', index: 0 },
-          { kind: 'link', index: 0 },
+          { kind: 'method', index: 0 },
           { kind: 'parameter', name: 'n' },
         ],
       },
@@ -276,7 +276,7 @@ describe('the report of a document with a step the tables refuse', () => {
       path: [
         { kind: 'parameter', name: 'named_exprs' },
         { kind: 'value', index: 0 },
-        { kind: 'link', index: 0 },
+        { kind: 'method', index: 0 },
       ],
     });
     if (outcome.cause.kind !== 'notAllowed') {
@@ -313,7 +313,7 @@ describe('the report of a document with a step the tables refuse', () => {
         path: [
           { kind: 'parameter', name: 'named_exprs' },
           { kind: 'value', index: 0 },
-          { kind: 'link', index: 0 },
+          { kind: 'method', index: 0 },
         ],
       },
       refusal: {
@@ -345,7 +345,7 @@ describe('the report of a document with a step that holds something still to be 
         path: [
           { kind: 'parameter', name: 'named_exprs' },
           { kind: 'value', index: 0 },
-          { kind: 'link', index: 0 },
+          { kind: 'method', index: 0 },
           { kind: 'parameter', name: 'n' },
           { kind: 'start' },
         ],
@@ -390,7 +390,7 @@ describe('the report built by hand for the variants no document gives together',
         ],
       },
       start: { kind: 'several', dtypes: ['Int64', 'String'] },
-      links: [{ kind: 'refused', reason: 'no' }],
+      methods: [{ kind: 'refused', reason: 'no' }],
     });
   });
 

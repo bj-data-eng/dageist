@@ -52,9 +52,9 @@ fn location_of(id: &str, way: Vec<Segment>) -> Location {
 fn a_step_that_groups_is_written_back_exactly() {
     let text = concat!(
         r#"{"version":1,"steps":[{"id":"g","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":["#,
-        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}]},"maintain_order":{"boolean":true}}},"#,
-        r#""then":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":["#,
-        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[]}}]}}},"#,
+        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}]},"maintain_order":{"boolean":true}}},"#,
+        r#""methods":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":["#,
+        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]}}},"#,
         r#"{"entry":"LazyGroupBy.len","arguments":{"name":{"string":"rows"}}}]},"#,
         r#"{"id":"s","call":{"entry":"LazyFrame.head","arguments":{}}}]}"#,
     );
@@ -63,7 +63,7 @@ fn a_step_that_groups_is_written_back_exactly() {
     assert_eq!(document.write(), text);
     // A step that does not group holds no `then`.
     let written: Value = serde_json::from_str(&document.write()).expect("JSON");
-    assert!(written["steps"][1].get("then").is_none());
+    assert!(written["steps"][1].get("methods").is_none());
 }
 
 #[test]
@@ -81,7 +81,7 @@ fn an_expression_that_stops_before_a_finishing_call_is_refused_with_the_reason()
     let refusal = refused(vec![grouping("g", json!({ "by": by_k() }), vec![having()])]);
     assert_eq!(
         refusal.location(),
-        &location_of("g", vec![Segment::Link(0)])
+        &location_of("g", vec![Segment::Method(0)])
     );
 }
 
@@ -105,7 +105,7 @@ fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_location() {
         let refusal = refused(vec![grouping("g", json!({ "by": by_k() }), then)]);
         assert_eq!(
             refusal.location(),
-            &location_of("g", vec![Segment::Link(at)])
+            &location_of("g", vec![Segment::Method(at)])
         );
         let words = refusal.to_string();
         assert!(words.contains(found), "{words}");
@@ -119,12 +119,12 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
     let sorted = json!({
         "id": "s",
         "call": call("LazyFrame.sort", json!({ "by": json!({ "many": [field("k")] }) })),
-        "then": [len()],
+        "methods": [len()],
     });
     let refusal = refused(vec![sorted]);
     assert_eq!(
         refusal.location(),
-        &location_of("s", vec![Segment::Link(0)])
+        &location_of("s", vec![Segment::Method(0)])
     );
     assert!(
         refusal.to_string().contains("a step without `group_by`"),
@@ -138,7 +138,7 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
     )]);
     assert_eq!(
         refusal.location(),
-        &location_of("g", vec![Segment::Link(0)])
+        &location_of("g", vec![Segment::Method(0)])
     );
     assert!(
         matches!(refusal.cause(), Cause::WrongPosition { .. }),
@@ -146,7 +146,7 @@ fn only_a_step_that_groups_holds_calls_after_its_own() {
     );
     // A `then` that is not an array of calls is a document that is not read.
     let text = document(vec![
-        json!({ "id": "g", "call": call("LazyFrame.group_by", json!({ "by": by_k() })), "then": {} }),
+        json!({ "id": "g", "call": call("LazyFrame.group_by", json!({ "by": by_k() })), "methods": {} }),
     ]);
     assert!(Document::read(&text, TimeZonePolicy::Validate).is_err());
 }
@@ -193,7 +193,11 @@ fn a_numeric_literal_stands_alone_in_a_having_and_must_be_a_boolean_beside_anoth
         refusal.location(),
         &location_of(
             "g",
-            vec![Segment::Link(0), parameter("predicates"), Segment::Item(0)]
+            vec![
+                Segment::Method(0),
+                parameter("predicates"),
+                Segment::Item(0)
+            ]
         )
     );
     assert!(refusal.at_end());

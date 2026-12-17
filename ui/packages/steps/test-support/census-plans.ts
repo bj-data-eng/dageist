@@ -553,7 +553,7 @@ function saidOf(run: RunView): ReturnType<typeof sayingOf> {
   const steps = run.steps.map((step) => ({
     id: step.id,
     call: { entry: 'LazyFrame.select', arguments: [] },
-    links: [],
+    methods: [],
   }));
   const last = prepareRun(steps, run).steps.at(-1);
   if (last === undefined) throw new Error('the run has no step');
@@ -821,7 +821,7 @@ function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): 
       found.lacks(words);
       continue;
     }
-    const expressions = [{ location, start: resolution, links: [resolution] }];
+    const expressions = [{ location, start: resolution, methods: [resolution] }];
     const run = readOr(found, words, () =>
       decodeRun({ source, steps: [plainStep({ expressions })] }),
     );

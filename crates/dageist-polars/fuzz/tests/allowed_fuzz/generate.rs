@@ -839,7 +839,10 @@ impl Focus {
         match value {
             Value::Expression(expression) => {
                 matches!(expression.start(), Start::Call(start) if self.is_in_call(start))
-                    || expression.links().iter().any(|link| self.is_in_call(link))
+                    || expression
+                        .methods()
+                        .iter()
+                        .any(|method| self.is_in_call(method))
             }
             Value::Many(items) => items.iter().any(|item| self.is_in_value(item)),
             Value::Pairs(pairs) => pairs
@@ -1083,7 +1086,7 @@ impl Gen<'_> {
         let key = |name: &str| {
             checked_expression(Start::Call(column(name)), Vec::new()).expect("a column")
         };
-        let (keys, links) = match host {
+        let (keys, methods) = match host {
             Host::GroupKey => (many(held), vec![call("LazyGroupBy.agg", Vec::new())]),
             Host::Aggregate => (
                 many(vec![key("k")]),
@@ -1102,7 +1105,7 @@ impl Gen<'_> {
         let step = Step::with_methods(
             StepId::new(STEP).expect("an identifier"),
             call(Host::GroupKey.step(), given),
-            links,
+            methods,
         )
         .expect("a step that groups");
         Document::new(vec![step]).expect("one step")
@@ -1469,14 +1472,14 @@ impl Gen<'_> {
         let same_class = first.class.is_some();
         match (self.draw.below(10), named) {
             (0..=2, _) => (first.expression.clone(), same_class),
-            (3..=5, Some(start)) if first.expression.links().is_empty() => {
-                let link = if self.draw.chance(50) {
+            (3..=5, Some(start)) if first.expression.methods().is_empty() => {
+                let method = if self.draw.chance(50) {
                     "Expr.first"
                 } else {
                     "Expr.last"
                 };
                 let expression =
-                    checked_expression(Start::Call(start), vec![call(link, Vec::new())])
+                    checked_expression(Start::Call(start), vec![call(method, Vec::new())])
                         .expect("a column taken as one value");
                 (expression, same_class)
             }
@@ -1485,7 +1488,7 @@ impl Gen<'_> {
                     Start::Call(start),
                     first
                         .expression
-                        .links()
+                        .methods()
                         .iter()
                         .cloned()
                         .chain([call("Expr.is_null", Vec::new())])
@@ -1842,14 +1845,14 @@ impl Gen<'_> {
         let mut built = self.operand(slots, depth);
         let mut nesting = level(built.class);
         while nesting <= following {
-            let mut links = built.expression.links().to_vec();
-            links.push(call("Expr.implode", Vec::new()));
+            let mut methods = built.expression.methods().to_vec();
+            methods.push(call("Expr.implode", Vec::new()));
             let class = match (nesting, built.class) {
                 (0, Some(class)) => Inner::of_class(class).map(Representative::List),
                 _ => None,
             };
             built = Built {
-                expression: checked_expression(built.expression.start().clone(), links)
+                expression: checked_expression(built.expression.start().clone(), methods)
                     .expect("a chain"),
                 class,
             };
@@ -2094,7 +2097,7 @@ impl Gen<'_> {
         // another is an expression, which may or may not be one value.
         let one = call.arguments().iter().all(|given| match given.value() {
             Value::Expression(expression) => {
-                expression.links().is_empty()
+                expression.methods().is_empty()
                     && matches!(expression.start(), Start::Call(start)
                         if start.entry_id() == "polars.lit")
             }
@@ -2409,7 +2412,7 @@ impl Gen<'_> {
             self.started = None;
             self.start(slots, group, depth)
         };
-        let mut links: Vec<Call> = Vec::new();
+        let mut methods: Vec<Call> = Vec::new();
         let mut cur_class = class;
         // What the expression holds of a struct, as far as the generator knows: its fields, and the
         // name the values are written under.
@@ -2434,7 +2437,7 @@ impl Gen<'_> {
             // `otherwise(value)`; a condition left at its `then` is one too.
             let mut condition = self.condition(slots, depth, &mut values);
             start = condition.remove(0);
-            links = condition;
+            methods = condition;
             cur_class = unify(&values);
         } else if let Some(started) = self.started.take() {
             // A function that makes a temporal value was judged for what it was given.
@@ -2458,9 +2461,9 @@ impl Gen<'_> {
             }
         }
         let ended_condition = is_condition
-            && links
+            && methods
                 .last()
-                .is_some_and(|link| link.entry_id().ends_with("otherwise"));
+                .is_some_and(|method| method.entry_id().ends_with("otherwise"));
         if is_condition && !ended_condition {
             alive = false;
         }
@@ -2474,7 +2477,7 @@ impl Gen<'_> {
             if !alive || cur_class.is_none() || self.budget == 0 {
                 break;
             }
-            let Some((link, next)) = self.method(
+            let Some((method, next)) = self.method(
                 slots,
                 depth,
                 context,
@@ -2485,12 +2488,12 @@ impl Gen<'_> {
                 break;
             };
             cur_fields = self.next_fields.take();
-            if link.entry_id() == "Expr.struct.field"
-                && let Some(Value::Field(read)) = link.argument("name")
+            if method.entry_id() == "Expr.struct.field"
+                && let Some(Value::Field(read)) = method.argument("name")
             {
                 cur_name = Some(read.clone());
             }
-            links.push(link);
+            methods.push(method);
             match next {
                 Some((next_class, next_shape)) => {
                     cur_class = next_class;
@@ -2501,12 +2504,12 @@ impl Gen<'_> {
             // The groups of a pattern are a struct that is often tested for unique values, which a
             // struct with no fields, as the groups of a pattern with none are, cannot be.
             if alive
-                && links
+                && methods
                     .last()
-                    .is_some_and(|link| link.entry_id() == "Expr.str.extract_groups")
+                    .is_some_and(|method| method.entry_id() == "Expr.str.extract_groups")
                 && self.draw.chance(35)
             {
-                links.push(call(
+                methods.push(call(
                     self.draw.pick(&["Expr.is_unique", "Expr.is_duplicated"]),
                     Vec::new(),
                 ));
@@ -2519,14 +2522,14 @@ impl Gen<'_> {
             && cur_class.is_some_and(|class| class != Representative::Boolean)
             && self.budget > 0
             && self.draw.chance(80)
-            && let Some((link, next)) =
+            && let Some((method, next)) =
                 self.compare(slots, depth, context, cur_class.expect("a class"), shape)
         {
-            links.push(link);
+            methods.push(method);
             cur_class = next.and_then(|(class, _)| class);
         }
         Built {
-            expression: checked_expression(Start::Call(start), links).unwrap_or_else(|refusal| {
+            expression: checked_expression(Start::Call(start), methods).unwrap_or_else(|refusal| {
                 panic!("the generator built a chain the document refuses: {refusal}")
             }),
             class: cur_class,
@@ -2873,7 +2876,7 @@ impl Gen<'_> {
                 }
                 ("Expr.replace" | "Expr.replace_strict", "old") => {
                     let built = self.replaced();
-                    replaces_a_literal = built.expression.links().is_empty()
+                    replaces_a_literal = built.expression.methods().is_empty()
                         && matches!(built.expression.start(), Start::Call(start)
                             if start.entry_id() == "polars.lit");
                     vec![built]
@@ -3425,11 +3428,11 @@ impl Gen<'_> {
             }
             _ => return None,
         };
-        for link in expression.links() {
-            if link.entry_id() != "Expr.struct.field" {
+        for method in expression.methods() {
+            if method.entry_id() != "Expr.struct.field" {
                 return None;
             }
-            let Some(Value::Field(name)) = link.argument("name") else {
+            let Some(Value::Field(name)) = method.argument("name") else {
                 return None;
             };
             let FieldKind::Struct(inner) = set.iter().find(|field| field.name() == name)?.kind()
@@ -3714,13 +3717,13 @@ fn output_name_of(expression: &Expression) -> Option<String> {
         return None;
     };
     let mut name = output_name_of_start(start);
-    for link in expression.links() {
-        let string_argument = |parameter: &str| match link.argument(parameter) {
+    for method in expression.methods() {
+        let string_argument = |parameter: &str| match method.argument(parameter) {
             Some(Value::String(string)) => Some(string.clone()),
             _ => None,
         };
-        name = match link.entry_id() {
-            "Expr.struct.field" => match link.argument("name") {
+        name = match method.entry_id() {
+            "Expr.struct.field" => match method.argument("name") {
                 Some(Value::Field(read)) => Some(read.clone()),
                 _ => name,
             },
@@ -4406,7 +4409,7 @@ mod tests {
                 let expression = &size["expression"];
                 let literal = &expression["start"];
                 assert!(
-                    expression["then"].as_array().is_some_and(Vec::is_empty)
+                    expression["methods"].as_array().is_some_and(Vec::is_empty)
                         && literal["entry"] == "polars.lit",
                     "{parameter} is no number literal at offset {offset}: {size}"
                 );
@@ -4613,7 +4616,7 @@ mod tests {
                 {
                     *found += 1;
                     let expression = &length["expression"];
-                    fine = expression["then"].as_array().is_some_and(Vec::is_empty)
+                    fine = expression["methods"].as_array().is_some_and(Vec::is_empty)
                         && expression["start"]["entry"] == "polars.lit";
                 }
                 fine && map
@@ -4676,7 +4679,7 @@ mod tests {
                     *found += 1;
                     let expression = &share["expression"];
                     let literal = &expression["start"];
-                    fine = expression["then"].as_array().is_some_and(Vec::is_empty)
+                    fine = expression["methods"].as_array().is_some_and(Vec::is_empty)
                         && literal["entry"] == "polars.lit"
                         && literal["arguments"]["dtype"]["dtype"]
                             .as_str()
@@ -5034,13 +5037,13 @@ mod tests {
                     .is_some_and(Representative::is_nested)
             };
             for arguments in arguments_of(&case, "Expr.is_in") {
-                let then = arguments["other"]["expression"]["then"]
+                let then = arguments["other"]["expression"]["methods"]
                     .as_array()
-                    .expect("links");
+                    .expect("methods");
                 let start = &arguments["other"]["expression"]["start"];
                 let imploded = then
                     .last()
-                    .is_some_and(|link| link["entry"] == "Expr.implode");
+                    .is_some_and(|method| method["entry"] == "Expr.implode");
                 // A list or an array column, or one that an expression of the methods that keep a
                 // collection's shape reads from it, as `arccos` over an array: the generator tracks
                 // the class through the expression and implodes what it does not know to nest. The
@@ -5065,7 +5068,7 @@ mod tests {
                 // and gives something else, as `len` and `list.contains` do.
                 let calls = then
                     .iter()
-                    .filter_map(|link| link["entry"].as_str())
+                    .filter_map(|method| method["entry"].as_str())
                     .collect::<Vec<_>>();
                 let makes_a_list = makes_a_collection(&calls);
                 assert!(

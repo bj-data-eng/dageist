@@ -23,7 +23,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
@@ -42,7 +42,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
@@ -81,7 +81,7 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.mul",
                         "arguments": {
@@ -97,7 +97,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -130,7 +130,7 @@
                       }
                     }
                   },
-                  "then": [
+                  "methods": [
                     {
                       "entry": "Expr.ge",
                       "arguments": {
@@ -139,7 +139,7 @@
                             "start": {
                               "input": "min_quantity"
                             },
-                            "then": []
+                            "methods": []
                           }
                         }
                       }

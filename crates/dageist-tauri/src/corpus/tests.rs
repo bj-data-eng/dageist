@@ -54,7 +54,7 @@ fn numbers_written(value: &Value) -> Vec<f64> {
             };
             start
                 .into_iter()
-                .chain(expression.links())
+                .chain(expression.methods())
                 .flat_map(|call| call.arguments())
                 .flat_map(|given| numbers_written(given.value()))
                 .collect()
@@ -156,8 +156,8 @@ fn calls_of(document: &Document) -> Vec<&Call> {
                 if let Start::Call(start) = expression.start() {
                     in_call(start, found);
                 }
-                for link in expression.links() {
-                    in_call(link, found);
+                for method in expression.methods() {
+                    in_call(method, found);
                 }
             }
             Value::Many(items) => items.iter().for_each(|item| in_value(item, found)),
@@ -426,8 +426,8 @@ fn starts_of(document: &Document, found: &mut HashSet<String>) {
                         in_value(given.value(), found);
                     }
                 }
-                for link in expression.links() {
-                    for given in link.arguments() {
+                for method in expression.methods() {
+                    for given in method.arguments() {
                         in_value(given.value(), found);
                     }
                 }

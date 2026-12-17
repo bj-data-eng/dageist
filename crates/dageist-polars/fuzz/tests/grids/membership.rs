@@ -496,11 +496,11 @@ fn implode_is_refused_where_polars_refuses_it_and_gives_the_dtype_polars_gives()
     grid.judge(|point| {
         question.judge((|| {
             let receiver = point.receiver.as_ref().ok_or("no receiver")?;
-            let link = match point.order {
+            let method = match point.order {
                 None => implode(),
                 Some(keep) => call("Expr.implode", json!({ "maintain_order": boolean(keep) })),
             };
-            let expression = then(column(&receiver.name), vec![link; point.times]);
+            let expression = then(column(&receiver.name), vec![method; point.times]);
             Case::of_step(
                 "LazyFrame.select",
                 json!({ "exprs": many(vec![expression]) }),

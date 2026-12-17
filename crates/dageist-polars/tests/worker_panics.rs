@@ -73,13 +73,13 @@ fn integer_literal(number: i64) -> Value {
     ))
 }
 
-fn column(name: &str, links: Vec<Call>) -> Value {
+fn column(name: &str, methods: Vec<Call>) -> Value {
     Value::Expression(Expression::from_parts(
         Start::Call(Call::from_parts(
             "polars.col",
             vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
         )),
-        links,
+        methods,
     ))
 }
 
@@ -96,7 +96,7 @@ fn select(expression: Value) -> Call {
 struct Allows<'doc> {
     id: &'doc StepId,
     call: &'doc Call,
-    links: &'doc [Call],
+    methods: &'doc [Call],
 }
 
 impl<'doc> DocumentGate<'doc> for Allows<'doc> {
@@ -106,7 +106,7 @@ impl<'doc> DocumentGate<'doc> for Allows<'doc> {
             id: self.id,
             ordinal: turn.ordinal,
             call: self.call,
-            links: self.links,
+            methods: self.methods,
             unjudged: false,
         }))
     }
@@ -156,19 +156,19 @@ impl Running {
         self.run_with_methods(name, call, &[])
     }
 
-    /// What the worker answers of the one step `call` followed by the methods `links`, as a walk
+    /// What the worker answers of the one step `call` followed by the methods `methods`, as a walk
     /// that allows it asks.
     fn run_with_methods(
         &self,
         name: &str,
         call: &Call,
-        links: &[Call],
+        methods: &[Call],
     ) -> (NativeOutcome, StepRows) {
         let id = StepId::new("made").unwrap();
         let mut gate = Allows {
             id: &id,
             call,
-            links,
+            methods,
         };
         let execution = self
             .worker
@@ -195,7 +195,7 @@ impl Running {
         let mut gate = Allows {
             id: &id,
             call,
-            links: &[],
+            methods: &[],
         };
         self.worker.execute_document(
             &self.request,
@@ -464,8 +464,8 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
             vec![Given::new("value", Value::Integer(number))],
         )
     };
-    let expression = |start: Call, links: Vec<Call>| {
-        Value::Expression(Expression::from_parts(Start::Call(start), links))
+    let expression = |start: Call, methods: Vec<Call>| {
+        Value::Expression(Expression::from_parts(Start::Call(start), methods))
     };
     let range = || {
         Call::from_parts(
@@ -544,7 +544,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
     }
 
     // Keys that are one value, and a group by that reads a column, are made.
-    for (name, key, links) in [
+    for (name, key, methods) in [
         (
             "a sum of literals",
             expression(
@@ -581,7 +581,7 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
             )][..],
         ),
     ] {
-        let (_, rows) = running.run_with_methods(name, &group_by(key), links);
+        let (_, rows) = running.run_with_methods(name, &group_by(key), methods);
         assert!(
             matches!(&rows, StepRows::Counted(counted) if counted.kept() > 0),
             "{name}: {rows:?}"
@@ -790,13 +790,13 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
         )
     };
     let window = |input: serde_json::Value| {
-        let mut links = input["expression"]["then"].as_array().cloned().unwrap();
-        links.push(call("Expr.sum", json!({})));
-        links.push(call(
+        let mut methods = input["expression"]["methods"].as_array().cloned().unwrap();
+        methods.push(call("Expr.sum", json!({})));
+        methods.push(call(
             "Expr.over",
             json!({ "partition_by": many(vec![integer_literal(2)]) }),
         ));
-        expression_from(input["expression"]["start"].clone(), links)
+        expression_from(input["expression"]["start"].clone(), methods)
     };
     let rule_of = |name: &str, text: &str| {
         let report = run_document(&running, text);
@@ -908,13 +908,13 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_at_the_location_o
         )
     };
     let window = |input: serde_json::Value| {
-        let mut links = input["expression"]["then"].as_array().cloned().unwrap();
-        links.push(call("Expr.sum", json!({})));
-        links.push(call(
+        let mut methods = input["expression"]["methods"].as_array().cloned().unwrap();
+        methods.push(call("Expr.sum", json!({})));
+        methods.push(call(
             "Expr.over",
             json!({ "partition_by": many(vec![integer_literal(2)]) }),
         ));
-        expression_from(input["expression"]["start"].clone(), links)
+        expression_from(input["expression"]["start"].clone(), methods)
     };
     let refusal_location = |name: &str, text: &str| {
         let report = run_document(&running, text);
@@ -968,14 +968,18 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_at_the_location_o
             "a window in an aggregate given by position",
             &aggregates(json!({ "aggs": many(vec![window(integer_literal(1))]) })),
         ),
-        vec![Segment::Link(0), parameter("aggs"), Segment::Item(0)]
+        vec![Segment::Method(0), parameter("aggs"), Segment::Item(0)]
     );
     assert_eq!(
         refusal_location(
             "a window in an aggregate given by name",
             &aggregates(json!({ "named_aggs": named(vec![("x", window(integer_literal(1)))]) })),
         ),
-        vec![Segment::Link(0), parameter("named_aggs"), Segment::Value(0)]
+        vec![
+            Segment::Method(0),
+            parameter("named_aggs"),
+            Segment::Value(0)
+        ]
     );
 
     // A window in the second aggregate, given by name after one given by position.
@@ -987,7 +991,11 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_at_the_location_o
                 "named_aggs": named(vec![("x", window(integer_literal(1)))]),
             })),
         ),
-        vec![Segment::Link(0), parameter("named_aggs"), Segment::Value(0)]
+        vec![
+            Segment::Method(0),
+            parameter("named_aggs"),
+            Segment::Value(0)
+        ]
     );
 
     // A window in the condition of `having`.
@@ -1000,12 +1008,12 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_at_the_location_o
                 json!({ "predicates": many(vec![expression_from(
                     window(integer_literal(1))["expression"]["start"].clone(),
                     {
-                        let mut links = window(integer_literal(1))["expression"]["then"]
+                        let mut methods = window(integer_literal(1))["expression"]["methods"]
                             .as_array()
                             .cloned()
                             .unwrap();
-                        links.push(call("Expr.gt", json!({ "other": integer_literal(0) })));
-                        links
+                        methods.push(call("Expr.gt", json!({ "other": integer_literal(0) })));
+                        methods
                     },
                 )]) }),
             ),
@@ -1017,7 +1025,11 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_at_the_location_o
     )]);
     assert_eq!(
         refusal_location("a window in the condition of having", &having),
-        vec![Segment::Link(0), parameter("predicates"), Segment::Item(0)]
+        vec![
+            Segment::Method(0),
+            parameter("predicates"),
+            Segment::Item(0)
+        ]
     );
 
     // A group by that a call finishes that aggregates every column reads the table, whatever the

@@ -199,7 +199,7 @@ fn sorted_by_a() -> Document {
     let by = json!({ "many": [{ "expression": { "start": {
         "entry": "polars.col",
         "arguments": { "name": { "columns": ["a"] } },
-    }, "then": [] } }] });
+    }, "methods": [] } }] });
     document(
         json!([{ "id": "sort", "call": { "entry": "LazyFrame.sort", "arguments": { "by": by } } }]),
     )
@@ -265,7 +265,7 @@ fn walking_a_step_that_names_another_table_starts_polars() {
                 json!({ "many": [{ "expression": { "start": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": [name] } },
-                }, "then": [] } }] })
+                }, "methods": [] } }] })
             };
             let join = document(json!([{ "id": "join", "call": {
                 "entry": "LazyFrame.join",

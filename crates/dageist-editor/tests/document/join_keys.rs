@@ -256,7 +256,7 @@ fn on_is_judged_against_the_other_table_too() {
         vec![
             Segment::Parameter("on".to_owned()),
             Segment::Item(0),
-            Segment::Link(0)
+            Segment::Method(0)
         ]
     );
     assert!(matches!(source, RefusalSource::Polars(_)), "{source:?}");
@@ -705,7 +705,7 @@ fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
                                     "strict": { "boolean": false },
                                 },
                             },
-                            "then": [],
+                            "methods": [],
                         },
                     },
                     "more_exprs": many(vec![field("n")]),

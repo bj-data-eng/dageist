@@ -67,7 +67,7 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
         [
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Link(0),
+            Segment::Method(0),
             parameter("n"),
             Segment::Start
         ]

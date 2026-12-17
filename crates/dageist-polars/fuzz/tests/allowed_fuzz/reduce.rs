@@ -77,25 +77,25 @@ pub fn candidates(case: &Case) -> Vec<Case> {
         steps.push(Step::with_methods(
             step.id().clone(),
             call,
-            step.links().to_vec(),
+            step.methods().to_vec(),
         ));
     }
-    for at in 0..step.links().len() {
-        for changed in call_alternatives(&step.links()[at]) {
-            let mut links = step.links().to_vec();
-            links[at] = changed;
+    for at in 0..step.methods().len() {
+        for changed in call_alternatives(&step.methods()[at]) {
+            let mut methods = step.methods().to_vec();
+            methods[at] = changed;
             steps.push(Step::with_methods(
                 step.id().clone(),
                 step.call().clone(),
-                links,
+                methods,
             ));
         }
-        let mut links = step.links().to_vec();
-        links.remove(at);
+        let mut methods = step.methods().to_vec();
+        methods.remove(at);
         steps.push(Step::with_methods(
             step.id().clone(),
             step.call().clone(),
-            links,
+            methods,
         ));
     }
     for step in steps.into_iter().flatten() {
@@ -190,12 +190,12 @@ fn value_alternatives(value: &Value) -> Vec<Value> {
 fn expression_alternatives(expression: &Expression) -> Vec<Expression> {
     let mut found = Vec::new();
     let start = expression.start();
-    let links = expression.links();
-    if !links.is_empty() {
+    let methods = expression.methods();
+    if !methods.is_empty() {
         found.extend(checked_expression(start.clone(), Vec::new()).ok());
     }
-    for at in 0..links.len() {
-        let mut without = links.to_vec();
+    for at in 0..methods.len() {
+        let mut without = methods.to_vec();
         without.remove(at);
         found.extend(checked_expression(start.clone(), without).ok());
     }
@@ -204,15 +204,15 @@ fn expression_alternatives(expression: &Expression) -> Vec<Expression> {
             found.extend(
                 checked_expression(
                     dageist_engine_contract::Start::Call(changed),
-                    links.to_vec(),
+                    methods.to_vec(),
                 )
                 .ok(),
             );
         }
     }
-    for at in 0..links.len() {
-        for changed in call_alternatives(&links[at]) {
-            let mut with = links.to_vec();
+    for at in 0..methods.len() {
+        for changed in call_alternatives(&methods[at]) {
+            let mut with = methods.to_vec();
             with[at] = changed;
             found.extend(checked_expression(start.clone(), with).ok());
         }

@@ -169,7 +169,7 @@ function replacedIn(
                   call: replacedIn(argument.start.call, entry, parameter, value),
                 }
               : argument.start,
-          links: argument.links.map((link) => replacedIn(link, entry, parameter, value)),
+          methods: argument.methods.map((method) => replacedIn(method, entry, parameter, value)),
         };
       case 'many':
         return { ...argument, items: argument.items.map(change) };
@@ -291,7 +291,7 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
     expect(compareCorpus(run, GAPS).undeclared).toEqual(['entry Expr.abs']);
     const pieces = run.gaps.get('entry Expr.abs')?.pieces ?? [];
     expect(pieces.length).toBeGreaterThan(1);
-    expect(pieces.every((piece) => piece.includes('link'))).toBe(true);
+    expect(pieces.every((piece) => piece.includes('method'))).toBe(true);
   });
 
   it('fails the check where a gap is declared that the corpus no longer shows, such as a step the editor adds', () => {

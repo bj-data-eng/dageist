@@ -109,9 +109,9 @@ impl Walker<'_> {
         let values_end = held == Some(true)
             && matches!(expression.start(), Start::Call(start) if admitted_entry(start).applies() == Applies::Condition)
             && expression
-                .links()
+                .methods()
                 .iter()
-                .all(|link| admitted_entry(link).applies() == Applies::Condition);
+                .all(|method| admitted_entry(method).applies() == Applies::Condition);
         let location = self.here();
         let context = Context::from_positions(&self.slots);
         let unsaid = Operand {
@@ -682,9 +682,9 @@ impl Walker<'_> {
         // Values that are one expression make the condition that expression, and
         // its predicates are dropped.
         let statements: Vec<&Expression> = expression
-            .links()
+            .methods()
             .iter()
-            .filter_map(|link| match link.argument("statement") {
+            .filter_map(|method| match method.argument("statement") {
                 Some(Value::Expression(statement)) => Some(statement),
                 _ => None,
             })
@@ -700,7 +700,7 @@ impl Walker<'_> {
             && statements.windows(2).all(|pair| pair[0] == pair[1])
             && statements
                 .iter()
-                .all(|statement| wholly_single(statement, statement.links().len(), true));
+                .all(|statement| wholly_single(statement, statement.methods().len(), true));
         let mut widened = false;
         let mut unit = match expression.start() {
             Start::Call(start) => self
@@ -740,7 +740,7 @@ impl Walker<'_> {
         // unnest says. A struct is named as the first value it is made of, as the walk found it.
         let mut name: Option<String> = match expression.start() {
             Start::Call(start) if start.entry_id() == "polars.struct" => start_given,
-            start => start_name(start, expression.links(), self.reading())?,
+            start => start_name(start, expression.methods(), self.reading())?,
         };
         // The names the expression gives at its first call and after each method, in the order of
         // its calls. A `col` that names several columns gives the name of each, where a pattern
@@ -782,7 +782,7 @@ impl Walker<'_> {
                 if start.entry_id() == "polars.when")
                 && !statements.is_empty()
                 && statements.iter().all(|statement| {
-                    starts_from_a_null(statement) && statement.links().iter().all(keeps_a_null)
+                    starts_from_a_null(statement) && statement.methods().iter().all(keeps_a_null)
                 }));
         // Whether the value the expression has so far is a number that Polars keeps open: a numeric
         // literal without an explicit dtype, or `repeat` of one, and what the calls that keep it so
@@ -814,8 +814,8 @@ impl Walker<'_> {
         // the calls that keep it open, until a call settles it or a cumulative sum gives it the
         // dtype it falls back to.
         let mut untyped_number = open;
-        for (at, link) in expression.links().iter().enumerate() {
-            self.path.push(Segment::Link(at));
+        for (at, method) in expression.methods().iter().enumerate() {
+            self.path.push(Segment::Method(at));
             // What follows a first call, or a call given an expression, that gives no expression is
             // none either.
             if start_gives_none || arguments_gave_none {
@@ -826,10 +826,10 @@ impl Walker<'_> {
                 self.path.pop();
                 continue;
             }
-            let arguments = self.arguments(link, values_end)?;
+            let arguments = self.arguments(method, values_end)?;
             // A call given what gives no expression is made as if it were not there, so what it gives
             // is not told, nor is what follows it, unless it leaves that input out.
-            if gives_none_given(link, &arguments, true) {
+            if gives_none_given(method, &arguments, true) {
                 gives_no_expression = true;
                 arguments_gave_none = true;
                 calls.push(WalkedCall::not_asked());
@@ -839,7 +839,7 @@ impl Walker<'_> {
                 self.path.pop();
                 continue;
             }
-            let arguments = without_what_is_left_out(link, arguments);
+            let arguments = without_what_is_left_out(method, arguments);
             if let Some((_, operand)) = arguments.iter().find(|(name, _)| name == "statement") {
                 values_open.push(
                     operand.loose.is_some()
@@ -890,7 +890,7 @@ impl Walker<'_> {
                 Fold::Kept => {}
             }
             let fields_followed: Option<Fields> = fields.map(|at| self.fieldsets[at.0].clone());
-            if link.entry_id() == "Expr.struct.unnest"
+            if method.entry_id() == "Expr.struct.unnest"
                 && fields_followed.as_ref().is_some_and(Fields::is_empty)
             {
                 gives_no_expression = true;
@@ -899,14 +899,14 @@ impl Walker<'_> {
             let name_before = name.clone();
             // The column whose name `name.keep` keeps: the first the expression reads up to this call.
             let root = root_through(expression, at + 1, self.reading());
-            let entry = admitted_entry(link);
+            let entry = admitted_entry(method);
             // The difference of one value is a null, as no value comes before it.
             let null_kept = (null_so_far
-                && (keeps_a_null(link) || entry.applies() == Applies::Condition))
-                || (link.entry_id() == "Expr.diff" && receiver_shape == Some(Shape::One));
+                && (keeps_a_null(method) || entry.applies() == Applies::Condition))
+                || (method.entry_id() == "Expr.diff" && receiver_shape == Some(Shape::One));
             null_so_far = null_kept;
-            let (next, walked_call) = self.link(
-                link,
+            let (next, walked_call) = self.method(
+                method,
                 &arguments,
                 context,
                 cur,
@@ -935,7 +935,7 @@ impl Walker<'_> {
                     null_kept,
                     literal: is_made_of_literals(expression, at),
                     alone: held.is_some(),
-                    meets_an_aggregate: expression.links().get(at + 1).is_some_and(is_one_value),
+                    meets_an_aggregate: expression.methods().get(at + 1).is_some_and(is_one_value),
                     reads_no_column: root == Root::Absent,
                 },
             )?;
@@ -944,7 +944,7 @@ impl Walker<'_> {
             // as a key. An aggregate after a call that kept the number open keeps it open, as what
             // gathers the values of a repeat or of a condition does.
             let settled_by_an_aggregate = at == 0
-                && is_one_value(link)
+                && is_one_value(method)
                 && matches!(expression.start(), Start::Call(start)
                     if start.entry_id() == "polars.lit");
             let followed_for_lookup = if settled_by_an_aggregate {
@@ -978,10 +978,10 @@ impl Walker<'_> {
             // A cumulative sum is made on the dtype the number falls back to, so that what it gives
             // is typed. A list keeps what it gathers through the calls that give a list back.
             for_lookup = match followed_for_lookup {
-                ForLookup::Open if link.entry_id() == "Expr.implode" => ForLookup::Gathered,
+                ForLookup::Open if method.entry_id() == "Expr.implode" => ForLookup::Gathered,
                 ForLookup::Open
                     if (open || meets_open_numbers)
-                        && !matches!(link.entry_id(), "Expr.cum_sum" | "Expr.fill_null") =>
+                        && !matches!(method.entry_id(), "Expr.cum_sum" | "Expr.fill_null") =>
                 {
                     ForLookup::Open
                 }
@@ -990,7 +990,7 @@ impl Walker<'_> {
                 }
                 _ => ForLookup::Typed,
             };
-            untyped_number = match link.entry_id() {
+            untyped_number = match method.entry_id() {
                 "Then.otherwise" | "ChainedThen.otherwise" => open,
                 "Expr.cum_sum" => false,
                 _ => untyped_number && open,
@@ -1005,7 +1005,7 @@ impl Walker<'_> {
             zone = self.zone_after(entry, zone, &walked_call);
             // A condition is named for its first value as that value is walked, where the walk gives the
             // value a name; where it gives none the name taken at the first call stands.
-            if link.entry_id() == "When.then"
+            if method.entry_id() == "When.then"
                 && matches!(expression.start(), Start::Call(start) if start.entry_id() == "polars.when")
                 && !gives_no_expression
                 && held_names.len() == 1
@@ -1019,13 +1019,14 @@ impl Walker<'_> {
                 listed = Some(vec![said]);
                 held_names[0].clone_from(&listed);
             }
-            name = name_after(link, name, fields_followed.as_ref(), &root);
+            name = name_after(method, name, fields_followed.as_ref(), &root);
             // An unnest of a struct whose fields are not known gives as many columns as it has.
-            listed_is_open |= link.entry_id() == "Expr.struct.unnest" && fields_followed.is_none();
+            listed_is_open |=
+                method.entry_id() == "Expr.struct.unnest" && fields_followed.is_none();
             listed = if listed_is_open {
                 None
             } else {
-                names_after(link, listed.as_deref(), fields_followed.as_ref(), &root)
+                names_after(method, listed.as_deref(), fields_followed.as_ref(), &root)
             };
             fields = self.fields_after(&walked_call);
             held_fields.push(fields);
@@ -1033,7 +1034,10 @@ impl Walker<'_> {
             widened = widens(entry, &arguments, receiver_shape, &next, widened);
             if branches_are_one
                 && all_single
-                && matches!(link.entry_id(), "Then.otherwise" | "ChainedThen.otherwise")
+                && matches!(
+                    method.entry_id(),
+                    "Then.otherwise" | "ChainedThen.otherwise"
+                )
             {
                 branches_are_one = false;
             }
@@ -1042,7 +1046,7 @@ impl Walker<'_> {
             // nature, as an aggregate is, where the one value after a method that follows the
             // condition and gives a value for each of what it follows is only the one that the
             // condition may be, which is not counted.
-            if branches_are_one && is_one_value(link) {
+            if branches_are_one && is_one_value(method) {
                 branches_are_one = false;
             }
             cur = next;
@@ -1101,7 +1105,7 @@ impl Walker<'_> {
             // keep it so, as `dyn float` in the dtype of a join's key, which it does not match with
             // the dtype the other table's key resolves to: such a key is not told.
             if open
-                && !expression.links().is_empty()
+                && !expression.methods().is_empty()
                 && matches!(context.outer(), Outer::JoinLeft | Outer::JoinRight)
                 && context.nested().is_none()
                 && matches!(
@@ -1141,7 +1145,7 @@ impl Walker<'_> {
             // A key that is wholly one value is taken whole, whatever the aggregate that makes it is
             // given, as it is for the aggregate beside a column.
             let repeats = self.repeated_comparisons > repeated_before
-                && !wholly_single(expression, expression.links().len(), true);
+                && !wholly_single(expression, expression.methods().len(), true);
             let comparisons = if self.undecided_folds > undecided_before {
                 Comparisons::SomeUndecided
             } else {
@@ -1197,16 +1201,18 @@ impl Walker<'_> {
         if held_here {
             let names = self.names_written(expression, &calls, name.as_ref());
             item_names.clone_from(&names);
-            let by_a_field = expression
-                .links()
-                .iter()
-                .any(|link| matches!(link.entry_id(), "Expr.struct.field" | "Expr.struct.unnest"));
+            let by_a_field = expression.methods().iter().any(|method| {
+                matches!(
+                    method.entry_id(),
+                    "Expr.struct.field" | "Expr.struct.unnest"
+                )
+            });
             self.written.push((location.clone(), names, by_a_field));
         }
         // The dtype in full of a column, a typed value or a call that gathers expressions, where
         // the expression is no more than it.
         let full_dtype = match expression.start() {
-            Start::Call(start) if expression.links().is_empty() => match start.entry_id() {
+            Start::Call(start) if expression.methods().is_empty() => match start.entry_id() {
                 "polars.concat_list" | "polars.concat_arr" => {
                     calls.first().and_then(|walked_call| {
                         walked_call
@@ -1257,7 +1263,7 @@ impl Walker<'_> {
             });
         }
         let decimal = match expression.start() {
-            Start::Call(start) if expression.links().is_empty() => self.start_decimal(start),
+            Start::Call(start) if expression.methods().is_empty() => self.start_decimal(start),
             _ => None,
         };
         let full = full_dtype.map(|dtype| self.hold_full(dtype));
@@ -1270,14 +1276,14 @@ impl Walker<'_> {
             } => Operand {
                 dtype,
                 loose: match expression.start() {
-                    Start::Call(start) if expression.links().is_empty() => loose_number(start),
+                    Start::Call(start) if expression.methods().is_empty() => loose_number(start),
                     _ => None,
                 },
                 open,
                 open_as_met: for_lookup == ForLookup::Open,
                 gathered_open: for_lookup == ForLookup::Gathered,
                 shape,
-                literal: is_made_of_literals(expression, expression.links().len()),
+                literal: is_made_of_literals(expression, expression.methods().len()),
                 count,
                 taken,
                 // What was not asked has no shape that can be counted on.
@@ -1409,11 +1415,11 @@ impl Walker<'_> {
         })
     }
 
-    /// Asks whether `link` may stand after what `cur` has, and gives what the
+    /// Asks whether `method` may stand after what `cur` has, and gives what the
     /// expression has after it.
-    pub(super) fn link(
+    pub(super) fn method(
         &mut self,
-        link: &Call,
+        method: &Call,
         arguments: &[(String, Operand)],
         context: Context,
         cur: Cur,
@@ -1436,12 +1442,12 @@ impl Walker<'_> {
         } = around;
         // What the call says of a struct: the fields it follows, the names and numbers it is given.
         let fields_followed: Option<Fields> = fields.map(|at| self.fieldsets[at.0].clone());
-        let entry = admitted_entry(link);
-        let names = names(link, entry);
-        let numbers = numbers(link, entry);
-        let floats = floats(link, entry);
-        let read_as = read_as(link, entry);
-        let constants = constants(link, entry);
+        let entry = admitted_entry(method);
+        let names = names(method, entry);
+        let numbers = numbers(method, entry);
+        let floats = floats(method, entry);
+        let read_as = read_as(method, entry);
+        let constants = constants(method, entry);
         // What the method follows is the values of another table where the expression began with
         // a connected list and still gives a count of its values.
         let receiver_listed = from_a_list
@@ -1452,9 +1458,9 @@ impl Walker<'_> {
                     ..
                 }
             );
-        let involves_a_list = receiver_listed || self.is_given_a_list(link, arguments);
+        let involves_a_list = receiver_listed || self.is_given_a_list(method, arguments);
         if let Some(refusal) =
-            self.refused_before_the_tables(link, arguments, context, &cur, around)?
+            self.refused_before_the_tables(method, arguments, context, &cur, around)?
         {
             self.refuse(&refusal, false);
             return Ok((
@@ -1546,7 +1552,7 @@ impl Walker<'_> {
                 },
                 Some(_),
             ) if entry.id().as_str() == "Expr.cast" => Cur::Value {
-                dtype: match link.argument("dtype") {
+                dtype: match method.argument("dtype") {
                     Some(Value::Dtype(dtype)) => Representative::of(dtype.as_dtype()),
                     _ => None,
                 },
@@ -1681,20 +1687,20 @@ impl Walker<'_> {
             }
             _ => false,
         };
-        let (words, unrepresented) = option_words(link, entry);
+        let (words, unrepresented) = option_words(method, entry);
         let words: Vec<(&str, &str)> = words
             .iter()
             .map(|(name, word)| (name.as_str(), word.as_str()))
             .collect();
-        let patterns = patterns(link, entry);
-        let json_paths = json_paths(link, entry);
-        let durations = durations(link, entry);
-        let unread_rounds = unread_rounds(link, entry);
-        let datetime = datetime_parts(link, entry);
-        let zfill_too_wide = zfill_too_wide(link, entry);
-        let week_mask = week_mask_refused(link, entry);
-        let replacement_lists = replacement_lists_refused(link, entry);
-        let time_zones = time_zones(link, entry);
+        let patterns = patterns(method, entry);
+        let json_paths = json_paths(method, entry);
+        let durations = durations(method, entry);
+        let unread_rounds = unread_rounds(method, entry);
+        let datetime = datetime_parts(method, entry);
+        let zfill_too_wide = zfill_too_wide(method, entry);
+        let week_mask = week_mask_refused(method, entry);
+        let replacement_lists = replacement_lists_refused(method, entry);
+        let time_zones = time_zones(method, entry);
         let insertion_point = InsertionPoint::new(context, after);
         // Two arguments that are cast to the supertype of their dtypes are judged each apart, so
         // where their dtypes differ, whether Polars finds a supertype is not known, and what
@@ -1724,7 +1730,7 @@ impl Walker<'_> {
         // execution, which then gives the dtype of what it fills, where schema resolution gives the
         // supertype of the two, so what the call gives is not known.
         let fills_with_a_null_of_another_dtype = entry.id().as_str() == "Expr.fill_null"
-            && matches!(link.argument("value"), Some(Value::Expression(filler)) if is_a_null(filler))
+            && matches!(method.argument("value"), Some(Value::Expression(filler)) if is_a_null(filler))
             && matches!(
                 (class_of_given("value"), receiver),
                 (Some(filler), Some(follows)) if filler != follows
@@ -1882,7 +1888,7 @@ impl Walker<'_> {
             // One value is met by each of the values of an operand of many, whatever dtype the
             // operand that is not known has.
             let shape = broadcast(
-                link,
+                method,
                 arguments,
                 shape,
                 matches!(
@@ -1905,7 +1911,7 @@ impl Walker<'_> {
                         _ => (Shape::Many, Count::NotKnown),
                     };
                     self.counted_after(
-                        link,
+                        method,
                         receiver,
                         receiver_dtype,
                         arguments,
@@ -1923,7 +1929,7 @@ impl Walker<'_> {
                 Cur::Value { taken, .. } => *taken,
                 _ => Taken::default(),
             };
-            let taken = taken_after(link, receiver_taken, arguments, shape);
+            let taken = taken_after(method, receiver_taken, arguments, shape);
             return Ok((
                 Cur::Value {
                     dtype,
@@ -2126,7 +2132,7 @@ impl Walker<'_> {
         // and the precision the walk follows say apart, and a numeric literal without an explicit
         // dtype is none of them. Arrays of two widths are refused above, by the rule of widths.
         if entry.id().as_str() == "Expr.append"
-            && matches!(link.argument("upcast"), Some(Value::Boolean(Some(false))))
+            && matches!(method.argument("upcast"), Some(Value::Boolean(Some(false))))
             && let Cur::Value { dtype, .. } = &cur
             && let Some(words) = arguments.iter().find_map(|(name, other)| {
                 if name != "other" {
@@ -2239,7 +2245,7 @@ impl Walker<'_> {
                         dtype: receiver_dtype,
                         ..
                     } => self.counted_after(
-                        link,
+                        method,
                         receiver,
                         receiver_dtype,
                         arguments,
@@ -2298,7 +2304,7 @@ impl Walker<'_> {
                     dtype: allowance.result().and_then(ResultDtype::class),
                     shape,
                     count,
-                    taken: taken_after(link, receiver_taken, arguments, shape),
+                    taken: taken_after(method, receiver_taken, arguments, shape),
                 }
             }
             (
@@ -2644,7 +2650,7 @@ fn refused_by_a_rule(verdict: &Verdict) -> bool {
 /// none gives none for the walk too, where Polars answers function by function. Polars flattens the
 /// keys of a window's order where they are more than one, and the receiver of `list.concat`, as
 /// well, and there the walk still gives none (#419).
-fn gives_none_given(call: &Call, operands: &[(String, Operand)], is_link: bool) -> bool {
+fn gives_none_given(call: &Call, operands: &[(String, Operand)], is_method: bool) -> bool {
     let joined = |name: &str| matches!(name, "predicates" | "constraints");
     let none_beside_the_joined = operands
         .iter()
@@ -2652,7 +2658,7 @@ fn gives_none_given(call: &Call, operands: &[(String, Operand)], is_link: bool) 
     if none_beside_the_joined {
         // What a method that flattens its inputs follows is one of them, and it picks a column.
         return !flattens_its_inputs(call.entry_id())
-            || (!is_link && operands.iter().all(|(_, operand)| operand.gives_none));
+            || (!is_method && operands.iter().all(|(_, operand)| operand.gives_none));
     }
     // Only what is joined gives none: one predicate alone, no constraint, is the condition itself.
     joins_its_predicates(call)

@@ -22,8 +22,8 @@ fn expressions_in<'a>(
             if let Start::Call(call) = expression.start() {
                 expressions_of_call(call, &under(Segment::Start), found);
             }
-            for (index, link) in expression.links().iter().enumerate() {
-                expressions_of_call(link, &under(Segment::Link(index)), found);
+            for (index, method) in expression.methods().iter().enumerate() {
+                expressions_of_call(method, &under(Segment::Method(index)), found);
             }
         }
         Value::Many(items) => {
@@ -73,8 +73,12 @@ fn each_expression_of_the_timing_corpus_is_written_as_its_document_writes_it() {
     for (index, step) in document.steps().iter().enumerate() {
         let location = Location::of_step(index, Some(step.id().clone()));
         expressions_of_call(step.call(), &location, &mut found);
-        for (at, link) in step.links().iter().enumerate() {
-            expressions_of_call(link, &location.clone().then(Segment::Link(at)), &mut found);
+        for (at, method) in step.methods().iter().enumerate() {
+            expressions_of_call(
+                method,
+                &location.clone().then(Segment::Method(at)),
+                &mut found,
+            );
         }
     }
     assert!(found.len() > 20, "{} expressions", found.len());

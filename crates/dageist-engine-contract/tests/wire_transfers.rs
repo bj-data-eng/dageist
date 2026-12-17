@@ -631,7 +631,7 @@ fn decide_control(string: String, ordinal: u64, remaining_ms: u64) -> WireContro
                 id: WireStepId::from_model(&StepId::new("step").unwrap()),
                 ordinal,
                 call: WireCall::from_model(&literal_call(string)).unwrap(),
-                links: Vec::new(),
+                methods: Vec::new(),
                 unjudged: false,
             },
         }),

@@ -1090,7 +1090,7 @@ mod streams {
                     id: WireStepId::from_model(step),
                     ordinal,
                     call: WireCall::from_model(&first_call).unwrap(),
-                    links: Vec::new(),
+                    methods: Vec::new(),
                     unjudged: false,
                 }
             } else {
@@ -1292,7 +1292,7 @@ mod streams {
                     id: self.step,
                     ordinal: 0,
                     call: self.call,
-                    links: &[],
+                    methods: &[],
                     unjudged: false,
                 }))
             }
@@ -1416,7 +1416,7 @@ mod streams {
                     id: WireStepId::from_model(&step),
                     ordinal: 0,
                     call: WireCall::from_model(&call).unwrap(),
-                    links: Vec::new(),
+                    methods: Vec::new(),
                     unjudged: false,
                 },
             }),
@@ -1697,7 +1697,7 @@ mod streams {
                             id: WireStepId::from_model(step),
                             ordinal,
                             call: WireCall::from_model(&call).unwrap(),
-                            links: Vec::new(),
+                            methods: Vec::new(),
                             unjudged: false,
                         },
                     }),
@@ -1868,7 +1868,7 @@ mod streams {
                                 id: WireStepId::from_model(step),
                                 ordinal,
                                 call: WireCall::from_model(call).unwrap(),
-                                links: Vec::new(),
+                                methods: Vec::new(),
                                 unjudged: false,
                             },
                         }),
@@ -2245,7 +2245,7 @@ mod streams {
                     id: self.step,
                     ordinal: 0,
                     call: self.call,
-                    links: &[],
+                    methods: &[],
                     unjudged: false,
                 }))
             }
@@ -2397,7 +2397,7 @@ mod streams {
                     id: WireStepId::from_model(&step),
                     ordinal: parent.ordinal,
                     call: WireCall::from_model(&call).unwrap(),
-                    links: Vec::new(),
+                    methods: Vec::new(),
                     unjudged: false,
                 },
             }),
@@ -2536,7 +2536,7 @@ mod streams {
                     id: self.step,
                     ordinal: 0,
                     call: self.call,
-                    links: &[],
+                    methods: &[],
                     unjudged: false,
                 }))
             }
@@ -2708,7 +2708,7 @@ mod streams {
                         id: WireStepId::from_model(&step),
                         ordinal: parent.ordinal,
                         call: WireCall::from_model(&call).unwrap(),
-                        links: Vec::new(),
+                        methods: Vec::new(),
                         unjudged: false,
                     },
                 }),

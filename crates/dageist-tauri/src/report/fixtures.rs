@@ -137,7 +137,7 @@ pub(crate) fn variants() -> RunView {
             start: ResolutionView::Several {
                 dtypes: vec!["Int64".to_owned(), "String".to_owned()],
             },
-            links: vec![ResolutionView::Refused {
+            methods: vec![ResolutionView::Refused {
                 reason: "no".to_owned(),
             }],
         }],
@@ -203,7 +203,7 @@ pub(crate) fn variants() -> RunView {
                     name: "named_exprs".to_owned(),
                 },
                 SegmentView::Value { index: 0 },
-                SegmentView::Link { index: 1 },
+                SegmentView::Method { index: 1 },
                 SegmentView::Parameter {
                     name: "mapping_strategy".to_owned(),
                 },

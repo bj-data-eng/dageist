@@ -345,7 +345,7 @@ pub enum Thing {
     /// The first call of an expression.
     Start,
     /// A method of an expression, or a call after `group_by` in a step that groups.
-    Link,
+    Method,
     /// An expression that begins with no call: a hole, or a connected input.
     ExpressionWithoutCall,
     /// An argument, or a part of one, of this type.
@@ -362,7 +362,7 @@ impl Thing {
             Segment::Key(_) => Self::Key,
             Segment::Value(_) => Self::EntryValue,
             Segment::Start => Self::Start,
-            Segment::Link(_) => Self::Link,
+            Segment::Method(_) => Self::Method,
         }
     }
 
@@ -382,7 +382,7 @@ impl fmt::Display for Thing {
             Self::Key => "a key of a dict",
             Self::EntryValue => "a value of a dict",
             Self::Start => "the function an expression starts with",
-            Self::Link => "a method of an expression",
+            Self::Method => "a method of an expression",
             Self::ExpressionWithoutCall => "an expression that starts with no function",
             Self::Value(kind) => kind.words(),
         })
@@ -404,7 +404,7 @@ pub enum Wanted {
     /// The key or the value of an entry of pairs.
     EntryPart,
     /// A method of an expression.
-    Link,
+    Method,
     /// A call after `group_by` in a step that groups.
     GroupCall,
     /// An expression.
@@ -425,7 +425,7 @@ impl fmt::Display for Wanted {
             Self::Parameter => "a parameter",
             Self::Item => "an item of a list",
             Self::EntryPart => "a key or value of a dict",
-            Self::Link => "a method of an expression",
+            Self::Method => "a method of an expression",
             Self::GroupCall => "a method after `group_by`",
             Self::Expression => KindName::Expression.name(),
             Self::List => KindName::List.name(),

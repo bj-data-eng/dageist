@@ -31,7 +31,7 @@ use crate::names::{self, FRAME};
 pub fn write(document: &Document) -> Result<String, WriteError> {
     let steps = document.steps();
     let named = named_steps(steps);
-    let mut links = Vec::with_capacity(steps.len() * 2);
+    let mut methods = Vec::with_capacity(steps.len() * 2);
     for (at, (step, named)) in steps.iter().zip(named).enumerate() {
         let location = Location::of_step(at, Some(step.id().clone()));
         let (_, attributes) = names::written(names::entry_of(step.call()));
@@ -44,7 +44,7 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
             Vec::new()
         };
         for (index, name) in attributes.into_iter().enumerate() {
-            links.push(Link::Attribute {
+            methods.push(Link::Attribute {
                 dot: dageist_syntax::Span::default(),
                 name: name.to_owned(),
                 name_span: dageist_syntax::Span::default(),
@@ -55,25 +55,25 @@ pub fn write(document: &Document) -> Result<String, WriteError> {
                 },
             });
         }
-        links.push(Link::call(arguments(step.call(), &location)?));
+        methods.push(Link::call(arguments(step.call(), &location)?));
         // The calls on a group by that a step that groups holds follow it, each a call of its own.
-        for (at, call) in step.links().iter().enumerate() {
+        for (at, call) in step.methods().iter().enumerate() {
             let (_, attributes) = names::written(names::entry_of(call));
             for name in attributes {
-                links.push(Link::Attribute {
+                methods.push(Link::Attribute {
                     dot: dageist_syntax::Span::default(),
                     name: name.to_owned(),
                     name_span: dageist_syntax::Span::default(),
                     comments: Vec::new(),
                 });
             }
-            links.push(Link::call(arguments(
+            methods.push(Link::call(arguments(
                 call,
-                &location.clone().then(Segment::Link(at)),
+                &location.clone().then(Segment::Method(at)),
             )?));
         }
     }
-    Ok(print(&Expr::chain(Expr::name(FRAME), links)))
+    Ok(print(&Expr::chain(Expr::name(FRAME), methods)))
 }
 
 /// One expression as text on one line, as [`write`] writes it inside a document: an integer or
@@ -382,16 +382,16 @@ fn expression(expression: &Expression, location: &Location) -> Result<Expr, Writ
             Expr::chain(Expr::name(before.unwrap_or(names::POLARS)), links)
         }
     };
-    let mut links = Vec::new();
-    for (index, link) in expression.links().iter().enumerate() {
-        let (_, attributes) = names::written(names::entry_of(link));
-        links.extend(attributes.into_iter().map(Link::attribute));
-        links.push(Link::call(arguments(
-            link,
-            &under(location, Segment::Link(index)),
+    let mut methods = Vec::new();
+    for (index, method) in expression.methods().iter().enumerate() {
+        let (_, attributes) = names::written(names::entry_of(method));
+        methods.extend(attributes.into_iter().map(Link::attribute));
+        methods.push(Link::call(arguments(
+            method,
+            &under(location, Segment::Method(index)),
         )?));
     }
-    Ok(Expr::chain(head, links))
+    Ok(Expr::chain(head, methods))
 }
 
 /// The numeric literal, `True` or `False` an expression is, where it is `pl.lit` of it alone,
@@ -403,7 +403,7 @@ fn bare_literal(expression: &Expression) -> Option<&Value> {
     let Start::Call(call) = expression.start() else {
         return None;
     };
-    if !expression.links().is_empty() || call.entry_id() != "polars.lit" {
+    if !expression.methods().is_empty() || call.entry_id() != "polars.lit" {
         return None;
     }
     match call.arguments() {

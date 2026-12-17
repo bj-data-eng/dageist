@@ -265,13 +265,13 @@ fn only_a_list_with_a_test_is_grouped_and_only_an_item_is_taken_apart() {
 
 /// A condition of the tests `tests`: its first case and the method of each further one, then the
 /// `otherwise`, and a method after it.
-fn condition(links: Vec<Json>) -> Json {
+fn condition(methods: Vec<Json>) -> Json {
     expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![greater("a", 1)]) }),
         ),
-        links,
+        methods,
     )
 }
 

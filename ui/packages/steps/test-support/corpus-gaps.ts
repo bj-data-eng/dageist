@@ -34,7 +34,7 @@ import {
   fieldNameOf,
   itemSegment,
   keySegment,
-  linkSegment,
+  methodSegment,
   parameterSegment,
   pathKey,
   under,
@@ -469,7 +469,7 @@ class Rebuild {
     const drawing = line ? lineDrawing(expression, this.using.comparisons) : null;
     if (drawing?.drawn === 'condition') {
       this.pieces += 1;
-      const [comparison] = expression.links;
+      const [comparison] = expression.methods;
       if (comparison === undefined || !this.using.comparisons.has(comparison.entry)) {
         this.fail(
           `${piece} › comparison`,
@@ -477,19 +477,26 @@ class Rebuild {
         );
         return;
       }
-      this.callArguments(`${piece} › comparison`, comparison, under(path, linkSegment(0)), report);
+      this.callArguments(
+        `${piece} › comparison`,
+        comparison,
+        under(path, methodSegment(0)),
+        report,
+      );
       return;
     }
 
     // Each method, by adding after the part before it.
     const made = whenOf(expression);
-    for (const [at, link] of expression.links.entries()) {
-      const where = `${piece} › link ${String(at)} ${link.entry}`;
+    for (const [at, method] of expression.methods.entries()) {
+      const where = `${piece} › method ${String(at)} ${method.entry}`;
       this.pieces += 1;
       const comesWithWhen = made !== null && at < made.before;
       if (!comesWithWhen) this.addedAfterPrevious(where, expression, at);
-      if (this.linkCall(where, link, insertionPoints[at] ?? null, calls[at + 1]?.verdict ?? null)) {
-        this.callArguments(where, link, under(path, linkSegment(at)), report);
+      if (
+        this.methodCall(where, method, insertionPoints[at] ?? null, calls[at + 1]?.verdict ?? null)
+      ) {
+        this.callArguments(where, method, under(path, methodSegment(at)), report);
       }
     }
   }
@@ -502,7 +509,7 @@ class Rebuild {
     }
     // What an expression begins with, with no method after it, is drawn as the slot of a value
     // draws it.
-    const alone: ExpressionView = { ...expression, links: [] };
+    const alone: ExpressionView = { ...expression, methods: [] };
     if (!actionsOfSlot(valueDrawing(alone, true), false).add) {
       const kind = startKindOf(expression.start, this.inputs);
       if (kind === null) this.fail(piece, 'a method follows a start of no kind');
@@ -537,7 +544,7 @@ class Rebuild {
    * The method: its entry is picked from the list that adds a method at the position the engine
    * reports.
    */
-  private linkCall(
+  private methodCall(
     piece: string,
     call: CallView,
     insertionPoint: InsertionPointView | null,
@@ -729,7 +736,7 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
       case 'expression': {
         starts.add(startWord(value.start, inputs));
         if (value.start.kind === 'call') inCall(value.start.call);
-        value.links.forEach(inCall);
+        value.methods.forEach(inCall);
         return;
       }
       case 'many':
@@ -750,7 +757,7 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
       steps.add(step.call.entry);
       inCall(step.call);
       // The calls on a group by that follow `group_by` hold what a step that groups is made of.
-      step.links.forEach(inCall);
+      step.methods.forEach(inCall);
     }
     for (const report of held.run.steps) {
       outcomes.add(report.outcome.status);

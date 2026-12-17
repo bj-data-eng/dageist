@@ -431,9 +431,9 @@ fn cell(point: &Point) -> Result<Cell, String> {
     let list = point.list.clone().expect("a list");
     let rows = point.rows.expect("a table");
     let (table, other) = tables(&[], &[], rows);
-    let mut links = vec![call("Expr.is_in", json!({ "other": list }))];
-    links.extend(point.then.clone().flatten());
-    let looked = then(value, links);
+    let mut methods = vec![call("Expr.is_in", json!({ "other": list }))];
+    methods.extend(point.then.clone().flatten());
+    let looked = then(value, methods);
     asked_at(context, looked, table, other)
 }
 

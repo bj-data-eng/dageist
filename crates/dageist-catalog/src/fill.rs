@@ -39,7 +39,7 @@ pub fn bare_scalar(expression: &Expression) -> Option<Scalar> {
     let Start::Call(literal) = expression.start() else {
         return None;
     };
-    if !expression.links().is_empty()
+    if !expression.methods().is_empty()
         || literal.entry_id() != "polars.lit"
         || literal.arguments().len() != 1
     {

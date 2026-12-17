@@ -963,7 +963,7 @@ fn any_call(expression: &Expression, found: &dyn Fn(&Call) -> bool) -> bool {
             Start::Call(call) => Some(call),
             Start::Input(_) | Start::Hole => None,
         })
-        .chain(expression.links());
+        .chain(expression.methods());
     calls.into_iter().any(|call| {
         found(call)
             || operands(call)
@@ -996,21 +996,21 @@ fn gives_a_number_of_its_own(call: &Call) -> bool {
     )
 }
 
-/// Whether the methods `links` give numbers of their own and then cast them to strings: a call that
+/// Whether the methods `methods` give numbers of their own and then cast them to strings: a call that
 /// gives a count or indices, and after it a fill with a string literal, which makes the numbers the
 /// strings of themselves. The strings then parse as the numbers, which the sample's strings do not.
-fn makes_a_string_of_a_count(links: &[Call]) -> bool {
-    links
+fn makes_a_string_of_a_count(methods: &[Call]) -> bool {
+    methods
         .iter()
         .position(gives_a_number_of_its_own)
-        .is_some_and(|counted| links[counted + 1..].iter().any(is_a_fill_with_a_string))
+        .is_some_and(|counted| methods[counted + 1..].iter().any(is_a_fill_with_a_string))
 }
 
-/// Whether every call of `links` keeps each value as it is and takes none away.
-fn keeps_each_value(links: &[Call]) -> bool {
-    links.iter().all(|link| {
+/// Whether every call of `methods` keeps each value as it is and takes none away.
+fn keeps_each_value(methods: &[Call]) -> bool {
+    methods.iter().all(|method| {
         matches!(
-            link.entry_id(),
+            method.entry_id(),
             "Expr.forward_fill"
                 | "Expr.backward_fill"
                 | "Expr.reverse"
@@ -1061,8 +1061,11 @@ fn writes_digits_alone(call: &Call) -> bool {
 fn is_a_date_written_as_digits(expression: &Expression, at: usize) -> bool {
     matches!(expression.start(), Start::Call(start) if is(start, "polars.element"))
         && at >= 1
-        && keeps_each_value(&expression.links()[1..at])
-        && expression.links().first().is_some_and(writes_digits_alone)
+        && keeps_each_value(&expression.methods()[1..at])
+        && expression
+            .methods()
+            .first()
+            .is_some_and(writes_digits_alone)
 }
 
 /// Whether the call at `at` of the aggregate expression `chain` of the pivot `step` follows the
@@ -1082,8 +1085,8 @@ fn is_a_string_of_the_numbers_of_a_group(
     matches!(expression.start(), Start::Call(start) if is(start, "polars.element"))
         && at >= 1
         // What stands between keeps each value as it is and takes none away.
-        && keeps_each_value(&expression.links()[1..at])
-        && expression.links().first().is_some_and(|first| {
+        && keeps_each_value(&expression.methods()[1..at])
+        && expression.methods().first().is_some_and(|first| {
             // A cast to `String`, or a fill with a string literal, which gives numbers the dtype
             // `String`.
             (is(first, "Expr.cast")
@@ -1127,8 +1130,8 @@ fn leaves_nulls_of_a_column_of_nulls(
                 .dtype_of(name)
                 .is_some_and(|dtype| *dtype == polars::prelude::DataType::Null)
         })
-        && expression.links()[..upto].iter().all(|link| {
-            let id = link.entry_id();
+        && expression.methods()[..upto].iter().all(|method| {
+            let id = method.entry_id();
             // A comparison or an arithmetic leaves a null for each null, and a call that picks
             // one of the values or orders them leaves nothing else.
             carries_nulls(id)
@@ -1164,22 +1167,22 @@ fn gives_a_null_of_integers(
     location: &Location,
     at: usize,
 ) -> bool {
-    expression.links()[..at]
+    expression.methods()[..at]
         .iter()
         .enumerate()
-        .any(|(link, call)| {
+        .any(|(method, call)| {
             is_a_bitwise_call(call)
                 && operands(call)
                     .into_iter()
                     .any(|(_, operand)| is_the_bare_null_literal(operand))
-                && class_after(prediction, location, link)
+                && class_after(prediction, location, method)
                     .is_some_and(|class| polars_example_dtype(class).is_integer())
         })
 }
 
 /// Whether `expression` is the null literal and no more.
 fn is_the_bare_null_literal(expression: &Expression) -> bool {
-    expression.links().is_empty()
+    expression.methods().is_empty()
         && matches!(expression.start(), Start::Call(start)
             if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
 }
@@ -1202,13 +1205,13 @@ fn class_after(
         .find(|traced| traced.location == *location)?;
     match done.checked_sub(1) {
         None => traced.start,
-        Some(last) => traced.links.get(last).copied().flatten(),
+        Some(last) => traced.methods.get(last).copied().flatten(),
     }
 }
 
 /// Whether the tables give the whole of `expression`, at `location`, the dtype Null.
 fn is_a_null(prediction: &Prediction, expression: &Expression, location: &Location) -> bool {
-    class_after(prediction, location, expression.links().len()) == Some(Representative::Null)
+    class_after(prediction, location, expression.methods().len()) == Some(Representative::Null)
 }
 
 /// Where a null goes along an expression, as the tables give the dtypes and Polars treats a null
@@ -1237,13 +1240,14 @@ fn nulls_along(
         meets: Vec::new(),
         is_null_after: Vec::new(),
     };
-    for (at, link) in expression.links().iter().enumerate() {
-        let operands: Vec<bool> = located_operands(link, &location.clone().then(Segment::Link(at)))
-            .into_iter()
-            .map(|(_, held_at, operand)| is_a_null(prediction, operand, &held_at))
-            .collect();
-        let meets = is_a_bitwise_call(link) && (is_null || operands.contains(&true));
-        is_null = match link.entry_id() {
+    for (at, method) in expression.methods().iter().enumerate() {
+        let operands: Vec<bool> =
+            located_operands(method, &location.clone().then(Segment::Method(at)))
+                .into_iter()
+                .map(|(_, held_at, operand)| is_a_null(prediction, operand, &held_at))
+                .collect();
+        let meets = is_a_bitwise_call(method) && (is_null || operands.contains(&true));
+        is_null = match method.entry_id() {
             "Expr.and_" => meets,
             "Expr.or_" => is_null && operands.iter().all(|null| *null),
             "Expr.xor" => false,
@@ -1266,12 +1270,12 @@ fn expressions_inside<'a>(
         Start::Call(call) => Some((call, location.clone().then(Segment::Start))),
         Start::Input(_) | Start::Hole => None,
     };
-    let links = expression
-        .links()
+    let methods = expression
+        .methods()
         .iter()
         .enumerate()
-        .map(|(at, link)| (link, location.clone().then(Segment::Link(at))));
-    for (call, call_at) in start.into_iter().chain(links) {
+        .map(|(at, method)| (method, location.clone().then(Segment::Method(at))));
+    for (call, call_at) in start.into_iter().chain(methods) {
         for (_, held_at, inside) in located_operands(call, &call_at) {
             expressions_inside(inside, &held_at, found);
         }
@@ -1288,16 +1292,16 @@ fn negates_a_bitwise_call_on_a_null(
 ) -> bool {
     let mut inside = Vec::new();
     expressions_inside(expression, location, &mut inside);
-    let combines = |link: &Call| is(link, "Expr.and_") || is(link, "Expr.or_");
+    let combines = |method: &Call| is(method, "Expr.and_") || is(method, "Expr.or_");
     inside.into_iter().any(|(at, inside)| {
         let along = nulls_along(prediction, inside, &at);
-        let links = inside.links();
-        (0..links.len()).any(|negation| {
-            is(&links[negation], "Expr.not_")
+        let methods = inside.methods();
+        (0..methods.len()).any(|negation| {
+            is(&methods[negation], "Expr.not_")
                 && (0..negation)
                     .rev()
-                    .take_while(|link| combines(&links[*link]))
-                    .any(|link| along.meets[link])
+                    .take_while(|method| combines(&methods[*method]))
+                    .any(|method| along.meets[method])
         })
     })
 }
@@ -1310,7 +1314,7 @@ fn gives_a_predicate_the_dtype_null(
     location: &Location,
 ) -> bool {
     let along = nulls_along(prediction, predicate, location);
-    predicate.links().last().is_some_and(is_a_bitwise_call)
+    predicate.methods().last().is_some_and(is_a_bitwise_call)
         && along.is_null_after.last().copied().unwrap_or(false)
 }
 
@@ -1384,7 +1388,7 @@ fn parameters_given_the_count(call: &Call, named: i64) -> Vec<&'static str> {
         .copied()
         .filter(|parameter| {
             matches!(call.argument(parameter), Some(Value::Expression(count))
-            if count.links().is_empty()
+            if count.methods().is_empty()
                 && matches!(count.start(), Start::Call(literal) if integer_of(literal) == Some(named)))
         })
         .collect()
@@ -1508,12 +1512,12 @@ fn has_explode(call: &Call) -> bool {
 }
 
 /// The indexes of the methods of `expression` that `found` says yes to.
-fn links_where(expression: &Expression, found: &dyn Fn(&Call) -> bool) -> Vec<usize> {
+fn methods_where(expression: &Expression, found: &dyn Fn(&Call) -> bool) -> Vec<usize> {
     expression
-        .links()
+        .methods()
         .iter()
         .enumerate()
-        .filter(|(_, link)| found(link))
+        .filter(|(_, method)| found(method))
         .map(|(at, _)| at)
         .collect()
 }
@@ -1521,7 +1525,7 @@ fn links_where(expression: &Expression, found: &dyn Fn(&Call) -> bool) -> Vec<us
 /// Whether a location reached `holder` where an `explode` changes the rows it meets: at the window
 /// or after it, and in the arguments of the methods after.
 fn reached_by_an_explode(holder: &Expression, reach: Reach) -> bool {
-    links_where(holder, &has_explode)
+    methods_where(holder, &has_explode)
         .into_iter()
         .any(|at| match reach {
             Reach::Whole => true,
@@ -1535,14 +1539,14 @@ fn reached_by_an_explode(holder: &Expression, reach: Reach) -> bool {
 /// not: an aggregate among them with only single values after it; with `literals`, a first call
 /// made of literals too; or a condition whose parts are single.
 fn wholly_single(expression: &Expression, upto: usize, literals: bool) -> bool {
-    let links = &expression.links()[..upto.min(expression.links().len())];
-    if let Some(last) = links.iter().rposition(is_one_value) {
-        return links[last + 1..].iter().all(is_single);
+    let methods = &expression.methods()[..upto.min(expression.methods().len())];
+    if let Some(last) = methods.iter().rposition(is_one_value) {
+        return methods[last + 1..].iter().all(is_single);
     }
     match expression.start() {
-        Start::Call(start) if is(start, "polars.lit") => literals && links.iter().all(is_single),
+        Start::Call(start) if is(start, "polars.lit") => literals && methods.iter().all(is_single),
         Start::Call(start) if is(start, "polars.when") => {
-            is_single(start) && links.iter().all(is_single)
+            is_single(start) && methods.iter().all(is_single)
         }
         _ => false,
     }
@@ -1555,7 +1559,7 @@ fn is_single(call: &Call) -> bool {
         || is(call, "Expr.replace_strict")
         || operands(call)
             .into_iter()
-            .all(|(_, inside)| wholly_single(inside, inside.links().len(), true))
+            .all(|(_, inside)| wholly_single(inside, inside.methods().len(), true))
 }
 
 /// Whether the first `upto` methods of `expression` give one value, that a literal, an aggregate or
@@ -1563,10 +1567,10 @@ fn is_single(call: &Call) -> bool {
 /// the expression is [`wholly_single`], or begins with such a function and gives no more values
 /// after it.
 fn gives_one_value_of_literals(expression: &Expression, upto: usize) -> bool {
-    let links = &expression.links()[..upto.min(expression.links().len())];
+    let methods = &expression.methods()[..upto.min(expression.methods().len())];
     wholly_single(expression, upto, true)
         || (matches!(expression.start(), Start::Call(start) if is_a_value_of_literals_alone(start))
-            && links.iter().all(is_single))
+            && methods.iter().all(is_single))
 }
 
 /// The functions that begin an expression and give one value of what they are given, which a column
@@ -1694,10 +1698,10 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
             (Node::Call(call), Segment::Parameter(name)) => call.argument(name),
             (Node::Value(Value::Many(items)), Segment::Item(at)) => items.get(*at),
             // A call that follows the step's own, as the calls after `group_by` do.
-            (Node::Call(_), Segment::Link(at))
+            (Node::Call(_), Segment::Method(at))
                 if locus.locations.is_empty() && locus.top.is_none() =>
             {
-                node = match case.document.steps()[0].links().get(*at) {
+                node = match case.document.steps()[0].methods().get(*at) {
                     Some(call) => Node::Call(call),
                     None => return locus,
                 };
@@ -1721,13 +1725,13 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
                 };
                 continue;
             }
-            (Node::Expression(expression), Segment::Link(at)) => {
+            (Node::Expression(expression), Segment::Method(at)) => {
                 locus.expression = Some(expression);
                 locus.index = Some(*at);
                 if let Some(last) = locus.reach.last_mut() {
                     *last = Reach::Operand(*at);
                 }
-                node = match expression.links().get(*at) {
+                node = match expression.methods().get(*at) {
                     Some(call) => Node::Call(call),
                     None => return locus,
                 };
@@ -1807,12 +1811,12 @@ fn keys(case: &Case, joins: bool) -> Vec<(Location, &Expression)> {
             Start::Call(call) => Some((call, location.clone().then(Segment::Start))),
             Start::Input(_) | Start::Hole => None,
         };
-        let links = expression
-            .links()
+        let methods = expression
+            .methods()
             .iter()
             .enumerate()
-            .map(|(at, link)| (link, location.clone().then(Segment::Link(at))));
-        for (call, at) in starts.into_iter().chain(links) {
+            .map(|(at, method)| (method, location.clone().then(Segment::Method(at))));
+        for (call, at) in starts.into_iter().chain(methods) {
             let held = located_operands(call, &at);
             if is(call, "Expr.over") {
                 found.extend(
@@ -1975,14 +1979,14 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
         "Expr.eq", "Expr.ne", "Expr.gt", "Expr.ge", "Expr.lt", "Expr.le",
     ];
     let is_null = |expression: &Expression| {
-        expression.links().is_empty()
+        expression.methods().is_empty()
             && matches!(expression.start(), Start::Call(start)
                 if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
     };
     // An integer below zero bounds an interval of what is unsigned, as a count is, in a way that
     // Polars decides at once, and so folds the interval, which the document does not decide.
     let is_below_zero = |expression: &Expression| {
-        expression.links().is_empty()
+        expression.methods().is_empty()
             && matches!(expression.start(), Start::Call(start)
                 if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Integer(number)) if *number < 0))
     };
@@ -1992,7 +1996,7 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
     // its dtype and rounded by Polars. Which literals those are is `is_decided_for_a_column`'s.
     let is_decided_for_some_column = |start: &Call| is_decided_for_a_column(frames, start);
     let is_such_a_literal_alone = |expression: &Expression| {
-        expression.links().is_empty()
+        expression.methods().is_empty()
             && matches!(expression.start(), Start::Call(start) if is_decided_for_some_column(start))
     };
     let compares = |expression: &Expression| {
@@ -2000,8 +2004,8 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
             if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))));
         let number_start =
             matches!(expression.start(), Start::Call(start) if is_decided_for_some_column(start));
-        expression.links().iter().enumerate().any(|(at, link)| {
-            let id = link.entry_id();
+        expression.methods().iter().enumerate().any(|(at, method)| {
+            let id = method.entry_id();
             // `is_between` compares each of its bounds with what it follows, so a bound that is
             // a null is a comparison with one, and a null it follows is not.
             // Casts after the null literal leave a null, which a comparison that follows them
@@ -2009,15 +2013,15 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
             // decide.
             (comparisons.contains(&id)
                 && null_start
-                && expression.links()[..at]
+                && expression.methods()[..at]
                     .iter()
                     .all(|before| is(before, "Expr.cast")))
                 || ((comparisons.contains(&id) || id == "Expr.is_between")
-                    && operands(link)
+                    && operands(method)
                         .into_iter()
                         .any(|(_, operand)| is_null(operand)))
                 || (id == "Expr.is_between"
-                    && operands(link)
+                    && operands(method)
                         .into_iter()
                         .any(|(_, operand)| is_below_zero(operand)))
                 // Where what is compared is a value for each row, the rule decides it by the dtype
@@ -2025,14 +2029,14 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
                 // decides whether Polars keeps the comparison, and the rule does not follow it.
                 || (matches!(id, "Expr.eq_missing" | "Expr.ne_missing")
                     && ((wholly_single(expression, at, true)
-                        && operands(link)
+                        && operands(method)
                             .into_iter()
                             .any(|(_, operand)| is_such_a_literal_alone(operand)))
                         || (number_start
                             && at == 0
-                            && operands(link).into_iter().any(|(name, operand)| {
+                            && operands(method).into_iter().any(|(name, operand)| {
                                 name == "other"
-                                    && wholly_single(operand, operand.links().len(), true)
+                                    && wholly_single(operand, operand.methods().len(), true)
                             }))))
         })
     };
@@ -2042,7 +2046,7 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
                 Start::Call(call) => Some(call),
                 Start::Input(_) | Start::Hole => None,
             })
-            .chain(expression.links());
+            .chain(expression.methods());
         compares(expression)
             || calls.into_iter().any(|call| {
                 operands(call)
@@ -2060,7 +2064,7 @@ fn window_over_a_window(expression: &Expression) -> bool {
             Start::Call(call) => Some(call),
             Start::Input(_) | Start::Hole => None,
         })
-        .chain(expression.links())
+        .chain(expression.methods())
         .collect();
     let windowed = |call: &Call| {
         is(call, "Expr.over")
@@ -2158,10 +2162,10 @@ fn effect(call: &Call) -> Effect {
 
 /// The rows a shift moves, `n` of them: positive down, negative up. The number is
 /// 1 when it is not given, and not known when it is not written as an integer.
-fn shift_amount(link: &Call) -> Option<i64> {
-    match link.argument("n") {
+fn shift_amount(method: &Call) -> Option<i64> {
+    match method.argument("n") {
         None => Some(1),
-        Some(Value::Expression(n)) if n.links().is_empty() => match n.start() {
+        Some(Value::Expression(n)) if n.methods().is_empty() => match n.start() {
             Start::Call(start) if is(start, "polars.lit") => match start.argument("value") {
                 Some(Value::Integer(rows)) => Some(*rows),
                 _ => None,
@@ -2175,10 +2179,10 @@ fn shift_amount(link: &Call) -> Option<i64> {
 /// What the rows a shift moves in hold: the `fill_value`, a value where it is a
 /// literal of one, a null where it is the null literal, and nothing known where it
 /// is another expression; null when it is not given.
-fn filled_with(link: &Call) -> Cell {
-    match link.argument("fill_value") {
+fn filled_with(method: &Call) -> Cell {
+    match method.argument("fill_value") {
         None => Cell::Null,
-        Some(Value::Expression(fill)) if fill.links().is_empty() => match fill.start() {
+        Some(Value::Expression(fill)) if fill.methods().is_empty() => match fill.start() {
             Start::Call(start) if is(start, "polars.lit") => match start.argument("value") {
                 Some(Value::Boolean(None)) => Cell::Null,
                 Some(_) => Cell::Value,
@@ -2190,11 +2194,11 @@ fn filled_with(link: &Call) -> Cell {
     }
 }
 
-/// `rows` after the shift `link`: each moves by `n`, and the rows left empty hold
+/// `rows` after the shift `method`: each moves by `n`, and the rows left empty hold
 /// what it fills them with.
-fn shifted(rows: &[Cell], link: &Call) -> Option<Vec<Cell>> {
-    let n = shift_amount(link)?;
-    let (fill, count) = (filled_with(link), rows.len());
+fn shifted(rows: &[Cell], method: &Call) -> Option<Vec<Cell>> {
+    let n = shift_amount(method)?;
+    let (fill, count) = (filled_with(method), rows.len());
     let moved = usize::try_from(n.unsigned_abs()).unwrap_or(usize::MAX);
     Some(
         (0..count)
@@ -2257,13 +2261,13 @@ fn rows_after(
             })
             .collect()
     };
-    for link in &expression.links()[..upto.min(expression.links().len())] {
+    for method in &expression.methods()[..upto.min(expression.methods().len())] {
         let skipping = matches!(
-            link.argument("ignore_nulls"),
+            method.argument("ignore_nulls"),
             Some(Value::Boolean(Some(true)))
         );
-        rows = match link.entry_id() {
-            "Expr.shift" => shifted(&rows, link)?,
+        rows = match method.entry_id() {
+            "Expr.shift" => shifted(&rows, method)?,
             "Expr.first" => vec![picked(&rows, skipping, false)],
             "Expr.last" => vec![picked(&rows, skipping, true)],
             // The smallest and the largest of rows that are all null is null, and
@@ -2273,7 +2277,7 @@ fn rows_after(
             "Expr.min" | "Expr.max" | "Expr.sum" => {
                 let one = if rows.contains(&Cell::Value) {
                     Cell::Value
-                } else if rows.contains(&Cell::Unknown) || link.entry_id() == "Expr.sum" {
+                } else if rows.contains(&Cell::Unknown) || method.entry_id() == "Expr.sum" {
                     Cell::Unknown
                 } else {
                     Cell::Null
@@ -2298,9 +2302,9 @@ fn rows_after(
             // A fill of NaN keeps the null of a row that is one, and gives the value or the row
             // itself to the others; a cast keeps a null too, and gives a null or a value to the
             // others.
-            "Expr.fill_nan" | "Expr.cast" => receiver_nulls_stay(frames, &rows, link),
-            id if carries_nulls(id) => carried(frames, &rows, link),
-            _ => match effect(link) {
+            "Expr.fill_nan" | "Expr.cast" => receiver_nulls_stay(frames, &rows, method),
+            id if carries_nulls(id) => carried(frames, &rows, method),
+            _ => match effect(method) {
                 Effect::Keeps => rows,
                 Effect::Values => vec![Cell::Value; rows.len()],
                 Effect::Blurs => {
@@ -2345,10 +2349,10 @@ fn carries_nulls(id: &str) -> bool {
 /// operands: null where the rows it follows hold a null, or an operand does,
 /// and not known elsewhere. An operand of one row meets each row, and an operand of
 /// which nothing is known, or of another number of rows, carries nothing.
-fn carried(frames: &Frames, rows: &[Cell], link: &Call) -> Vec<Cell> {
-    let held: Vec<Vec<Cell>> = operands(link)
+fn carried(frames: &Frames, rows: &[Cell], method: &Call) -> Vec<Cell> {
+    let held: Vec<Vec<Cell>> = operands(method)
         .into_iter()
-        .filter_map(|(_, operand)| rows_after(frames, operand, operand.links().len(), false))
+        .filter_map(|(_, operand)| rows_after(frames, operand, operand.methods().len(), false))
         .collect();
     let count = held
         .iter()
@@ -2392,18 +2396,18 @@ fn starts_from_a_null_literal(expression: &Expression) -> bool {
     matches!(expression.start(), Start::Call(start)
         if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
         && expression
-            .links()
+            .methods()
             .first()
-            .is_some_and(|link| is(link, "Expr.fill_nan"))
+            .is_some_and(|method| is(method, "Expr.fill_nan"))
 }
 
 /// The rows of a call that keeps the nulls of what it follows, as a fill of NaN and a cast do,
 /// and gives another row something not known: a null where `rows` hold one. An operand that is
 /// the value it fills with sets the number of rows, which `rows` of one row meet each of.
-fn receiver_nulls_stay(frames: &Frames, rows: &[Cell], link: &Call) -> Vec<Cell> {
-    let count = operands(link)
+fn receiver_nulls_stay(frames: &Frames, rows: &[Cell], method: &Call) -> Vec<Cell> {
+    let count = operands(method)
         .into_iter()
-        .filter_map(|(_, operand)| rows_after(frames, operand, operand.links().len(), false))
+        .filter_map(|(_, operand)| rows_after(frames, operand, operand.methods().len(), false))
         .map(|held| held.len())
         .chain(std::iter::once(rows.len()))
         .max()
@@ -2429,7 +2433,7 @@ fn rows_made(frames: &Frames, expression: &Expression) -> Option<Vec<Cell>> {
     if is(start, "polars.from_epoch") {
         return match start.argument("column") {
             Some(Value::Expression(counted)) => {
-                rows_after(frames, counted, counted.links().len(), false)
+                rows_after(frames, counted, counted.methods().len(), false)
             }
             _ => None,
         };
@@ -2445,13 +2449,13 @@ fn rows_made(frames: &Frames, expression: &Expression) -> Option<Vec<Cell>> {
         let Value::Expression(part) = given else {
             return None;
         };
-        let cells: Vec<Cell> = if part.links().is_empty()
+        let cells: Vec<Cell> = if part.methods().is_empty()
             && matches!(part.start(), Start::Call(call)
                 if is(call, "polars.lit")
                     && matches!(call.argument("value"), Some(Value::Integer(_) | Value::Float(_))))
         {
             vec![Cell::Value; SAMPLE_ROWS]
-        } else if let Some(name) = starting_column(part).filter(|_| part.links().is_empty()) {
+        } else if let Some(name) = starting_column(part).filter(|_| part.methods().is_empty()) {
             if matches!(
                 frames.dtype_of(name),
                 Some(polars::prelude::DataType::String)
@@ -2531,7 +2535,7 @@ fn starts_from_a_function_of_literals(expression: &Expression) -> bool {
 fn converts_when_selected(frames: &Frames, expression: &Expression, upto: usize) -> bool {
     let Ok(part) = checked_expression(
         expression.start().clone(),
-        expression.links()[..upto.min(expression.links().len())].to_vec(),
+        expression.methods()[..upto.min(expression.methods().len())].to_vec(),
     ) else {
         return false;
     };
@@ -2576,7 +2580,7 @@ fn gives_only_nulls(frames: &Frames, expression: &Expression, upto: usize) -> bo
     }
     let Ok(part) = checked_expression(
         expression.start().clone(),
-        expression.links()[..upto.min(expression.links().len())].to_vec(),
+        expression.methods()[..upto.min(expression.methods().len())].to_vec(),
     ) else {
         return false;
     };
@@ -2650,26 +2654,26 @@ fn expression_without(expression: &Expression, undo: Undo<'_>) -> Option<Express
         Start::Call(call) => Start::Call(call_without(call, undo)?),
         other => other.clone(),
     };
-    let links = expression
-        .links()
+    let methods = expression
+        .methods()
         .iter()
-        .map(|link| call_without(link, undo))
+        .map(|method| call_without(method, undo))
         .collect::<Option<Vec<_>>>()?;
-    checked_expression(start, links).ok()
+    checked_expression(start, methods).ok()
 }
 
 /// The step with `change` made of its call and of each call after it in a group by, which gives
 /// `None` where it changes none of them or the step cannot be made.
 fn step_made(step: &Step, change: &dyn Fn(&Call) -> Option<Call>) -> Option<Step> {
     let changes: Vec<Option<Call>> = std::iter::once(step.call())
-        .chain(step.links())
+        .chain(step.methods())
         .map(change)
         .collect();
     if changes.iter().all(Option::is_none) {
         return None;
     }
     let mut calls = std::iter::once(step.call())
-        .chain(step.links())
+        .chain(step.methods())
         .zip(changes)
         .map(|(call, changed)| changed.unwrap_or_else(|| call.clone()));
     let first = calls.next()?;
@@ -2783,12 +2787,12 @@ fn expression_changed(
         Start::Call(call) => Start::Call(call_changed(call, change)?),
         other => other.clone(),
     };
-    let links = expression
-        .links()
+    let methods = expression
+        .methods()
         .iter()
-        .map(|link| call_changed(link, change))
+        .map(|method| call_changed(method, change))
         .collect::<Option<Vec<_>>>()?;
-    checked_expression(start, links).ok()
+    checked_expression(start, methods).ok()
 }
 
 /// The case with every call that `change` gives another call made into it, the same in all else.
@@ -3162,7 +3166,7 @@ fn is_a_failed_cast_of_a_string(reason: &str) -> bool {
 
 /// Whether the expression is a string literal, as `"1"` is, and nothing more.
 fn is_a_string_literal(expression: &Expression) -> bool {
-    expression.links().is_empty()
+    expression.methods().is_empty()
         && matches!(expression.start(), Start::Call(start)
             if is(start, "polars.lit")
                 && (matches!(start.argument("value"), Some(Value::String(_)))
@@ -3177,7 +3181,7 @@ fn is_a_string_literal(expression: &Expression) -> bool {
 fn is_given_only_literals_one_a_string(call: &Call) -> bool {
     let literal = |expression: &Expression| {
         is_a_string_literal(expression)
-            || (expression.links().is_empty()
+            || (expression.methods().is_empty()
                 && matches!(expression.start(), Start::Call(start) if is(start, "polars.lit")))
     };
     let mut string_given = false;
@@ -3396,15 +3400,16 @@ const A_VALUE_OF_ANOTHER_LENGTH: &str = "does not match string column length";
 /// Whether `expression` replaces what a pattern matches in an expression that begins with a
 /// literal, in it or in an expression it holds.
 fn holds_a_replacement_of_a_literal(expression: &Expression) -> bool {
-    let replaces = |link: &Call| is(link, "Expr.str.replace") || is(link, "Expr.str.replace_all");
+    let replaces =
+        |method: &Call| is(method, "Expr.str.replace") || is(method, "Expr.str.replace_all");
     let starts_from_a_string = starts_from_a_string_of_literals(expression);
-    (starts_from_a_string && expression.links().iter().any(replaces))
+    (starts_from_a_string && expression.methods().iter().any(replaces))
         || std::iter::once(expression.start())
             .filter_map(|start| match start {
                 Start::Call(call) => Some(call),
                 Start::Input(_) | Start::Hole => None,
             })
-            .chain(expression.links())
+            .chain(expression.methods())
             .any(|call| {
                 operands(call)
                     .into_iter()
@@ -3504,9 +3509,9 @@ fn call_with_columns_cut_for(
                 other => other.clone(),
             }
         };
-        let mut links = Vec::new();
+        let mut methods = Vec::new();
         if replaced && let Some(dtype) = (replacing.cast_to)(expression) {
-            links.push(
+            methods.push(
                 checked_call(dageist_catalog::entry("Expr.cast")?, vec![("dtype", dtype)]).ok()?,
             );
         }
@@ -3517,13 +3522,13 @@ fn call_with_columns_cut_for(
         } else {
             0
         };
-        for link in expression.links().iter().skip(left_out) {
-            links.push(call_replaced(link, replacing)?);
-            if replaced && (replacing.cut_after)(link) {
+        for method in expression.methods().iter().skip(left_out) {
+            methods.push(call_replaced(method, replacing)?);
+            if replaced && (replacing.cut_after)(method) {
                 break;
             }
         }
-        checked_expression(start, links).ok()
+        checked_expression(start, methods).ok()
     }
     fn call_replaced(call: &Call, replacing: &Replacing) -> Option<Call> {
         let given = call
@@ -3552,9 +3557,9 @@ fn call_with_columns_cut_for(
 fn string_made_of_literals(expression: &Expression) -> usize {
     match expression.start() {
         Start::Call(start) if is(start, "polars.struct") => expression
-            .links()
+            .methods()
             .iter()
-            .position(|link| is(link, "Expr.struct.json_encode"))
+            .position(|method| is(method, "Expr.struct.json_encode"))
             .filter(|at| gives_one_value_of_literals(expression, *at))
             .map_or(0, |at| at + 1),
         _ => 0,
@@ -3573,9 +3578,9 @@ fn starts_from_a_string_of_literals(expression: &Expression) -> bool {
 fn holds_a_replacement_of_a_literal_alone(expression: &Expression) -> bool {
     starts_from_a_string_of_literals(expression)
         && expression
-            .links()
+            .methods()
             .iter()
-            .any(|link| is(link, "Expr.str.replace") || is(link, "Expr.str.replace_all"))
+            .any(|method| is(method, "Expr.str.replace") || is(method, "Expr.str.replace_all"))
 }
 
 /// Whether Polars refuses the case for a value of another length still when the literal of each
@@ -3838,7 +3843,7 @@ fn is_a_clip_bounded_by_an_aggregate(call: &Call) -> bool {
 
 /// Whether the expression is a column and nothing else, which holds the sample's rows.
 fn is_a_bare_column(expression: &Expression) -> bool {
-    expression.links().is_empty()
+    expression.methods().is_empty()
         && matches!(expression.start(), Start::Call(call) if is(call, "polars.col"))
 }
 
@@ -4080,19 +4085,19 @@ fn refused_for_lengths_without_explodes(case: &Case) -> Option<bool> {
 /// Whether the expression, or one inside it, has a method that Polars folds into a null which
 /// another method follows: what follows is executed on a null, which the tables do not know. A fold
 /// that ends an expression leaves a null literal, which is a literal's.
-fn holds_a_fold_before_a_link(expression: &Expression) -> bool {
-    let count = expression.links().len();
+fn holds_a_fold_before_a_method(expression: &Expression) -> bool {
+    let count = expression.methods().len();
     (0..count.saturating_sub(1)).any(|at| is_a_fold_at(expression, at))
         || std::iter::once(expression.start())
             .filter_map(|start| match start {
                 Start::Call(call) => Some(call),
                 Start::Input(_) | Start::Hole => None,
             })
-            .chain(expression.links())
+            .chain(expression.methods())
             .any(|call| {
                 operands(call)
                     .into_iter()
-                    .any(|(_, inside)| holds_a_fold_before_a_link(inside))
+                    .any(|(_, inside)| holds_a_fold_before_a_method(inside))
             })
 }
 
@@ -4100,12 +4105,12 @@ fn holds_a_fold_before_a_link(expression: &Expression) -> bool {
 /// or an arithmetic given the null literal, or the first method where the expression begins with
 /// the null literal and the method is one that carries nulls.
 fn is_a_fold_at(expression: &Expression, at: usize) -> bool {
-    let Some(link) = expression.links().get(at) else {
+    let Some(method) = expression.methods().get(at) else {
         return false;
     };
-    compares_with_a_null(link)
+    compares_with_a_null(method)
         || (at == 0
-            && carries_nulls(link.entry_id())
+            && carries_nulls(method.entry_id())
             && matches!(expression.start(), Start::Call(start)
                 if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None)))))
 }
@@ -4128,7 +4133,7 @@ fn call_without_folds(call: &Call) -> Option<Call> {
     }
     fn expression(held: &Expression) -> Option<Expression> {
         // A fold whose receiver is the null literal leaves the other operand in its place.
-        let (start, rest) = match (held.start(), held.links().first()) {
+        let (start, rest) = match (held.start(), held.methods().first()) {
             (Start::Call(_), Some(first))
                 if is_a_fold_at(held, 0) && !compares_with_a_null(first) =>
             {
@@ -4137,22 +4142,22 @@ fn call_without_folds(call: &Call) -> Option<Call> {
                     return None;
                 };
                 let other = expression(other)?;
-                let mut links = other.links().to_vec();
-                links.extend(held.links()[1..].iter().cloned());
-                (other.start().clone(), links)
+                let mut methods = other.methods().to_vec();
+                methods.extend(held.methods()[1..].iter().cloned());
+                (other.start().clone(), methods)
             }
             (Start::Call(start), _) => (
                 Start::Call(call_without_folds(start)?),
-                held.links().to_vec(),
+                held.methods().to_vec(),
             ),
-            (other, _) => (other.clone(), held.links().to_vec()),
+            (other, _) => (other.clone(), held.methods().to_vec()),
         };
-        let links = rest
+        let methods = rest
             .iter()
-            .filter(|link| !compares_with_a_null(link))
+            .filter(|method| !compares_with_a_null(method))
             .map(call_without_folds)
             .collect::<Option<Vec<_>>>()?;
-        checked_expression(start, links).ok()
+        checked_expression(start, methods).ok()
     }
     let given = call
         .arguments()
@@ -4471,11 +4476,11 @@ fn refused_on_columns_as_a_select(case: &Case, refused: &Refused) -> bool {
     let Some((receiver, argument)) = dtypes_of_a_bitwise_objection(&refused.reason) else {
         return false;
     };
-    let Some(link) = locate(case, &refused.location).call else {
+    let Some(method) = locate(case, &refused.location).call else {
         return false;
     };
     let (Some(on_columns), Some(entry), Some(tables)) = (
-        call_on_stand_ins(link),
+        call_on_stand_ins(method),
         dageist_catalog::entry("LazyFrame.select"),
         Tables::standing(false, &[receiver, argument, argument]),
     ) else {
@@ -4512,7 +4517,7 @@ fn refused_on_columns_as_a_select(case: &Case, refused: &Refused) -> bool {
     let at = Location::of_step(0, Some(step.id().clone()))
         .then(Segment::Parameter("exprs".to_owned()))
         .then(Segment::Item(0))
-        .then(Segment::Link(0));
+        .then(Segment::Method(0));
     (0..RUNS).any(|_| {
         observe_probe(&control, tables)
             .refusal
@@ -4537,12 +4542,12 @@ fn applies(
     let step = case.document.steps()[0].call();
     let pivot = is(step, "LazyFrame.pivot");
     // What a group by evaluates on the values of each group, as a pivot's aggregate is.
-    let grouped = !case.document.steps()[0].links().is_empty();
+    let grouped = !case.document.steps()[0].methods().is_empty();
     // What the step is given, and what the calls after a group by are given, which the controls of
     // the limits rebuild alike.
     let held: Vec<(&str, &Expression)> = operands(step)
         .into_iter()
-        .chain(case.document.steps()[0].links().iter().flat_map(operands))
+        .chain(case.document.steps()[0].methods().iter().flat_map(operands))
         .collect();
     let explodes_in = |expression: &Expression| any_call(expression, &has_explode);
     match (limit, disagreement) {
@@ -4703,7 +4708,7 @@ fn applies(
                     .reason
                     .contains("quantile` should be between 0.0 and 1.0")
                 && std::iter::once(case.document.steps()[0].call())
-                    .chain(case.document.steps()[0].links())
+                    .chain(case.document.steps()[0].methods())
                     .any(|call| matches!(call.entry_id(), "LazyGroupBy.quantile"))
         }
         (Limit::AReplacementOfMoreThanTheFirstMatch, Disagreement::PolarsRefuses(refusal)) => {
@@ -4902,7 +4907,7 @@ fn applies(
                                 || is(call, "Expr.kurtosis"))
                                 && locus.expression.zip(locus.index).is_some_and(|(expression, at)| {
                                     starts_from_a_literal(expression)
-                                        || expression.links()[..at].iter().any(compares_with_a_null)
+                                        || expression.methods()[..at].iter().any(compares_with_a_null)
                                         || locus.locations.last().is_some_and(|held| {
                                             gives_a_null_of_integers(
                                                 prediction, expression, held, at,
@@ -4912,7 +4917,7 @@ fn applies(
                                             && converts_when_selected(&frames, expression, at + 1))
                                         // The string of a count or an index, which parses as it.
                                         || (is_a_failed_cast_of_a_string(&refused.reason)
-                                            && (makes_a_string_of_a_count(&expression.links()[..at])
+                                            && (makes_a_string_of_a_count(&expression.methods()[..at])
                                                 || is_a_date_written_as_digits(expression, at)
                                                 || is_a_string_of_the_numbers_of_a_group(
                                                     &frames, step, expression, at,
@@ -4936,7 +4941,7 @@ fn applies(
                     // Polars allows beside any other key that is elementwise.
                     let keys = keys(case, true);
                     let other_cause = |key: &Expression| {
-                        !wholly_single(key, key.links().len(), true)
+                        !wholly_single(key, key.methods().len(), true)
                             && any_call(key, &|call| {
                                 is_one_value(call)
                                     || matches!(
@@ -4978,9 +4983,9 @@ fn applies(
                     })
                     || locus.call.is_some_and(|call| {
                         operands(call).into_iter().any(|(_, operand)| {
-                            leaves_only_nulls(&frames, operand, operand.links().len(), false)
+                            leaves_only_nulls(&frames, operand, operand.methods().len(), false)
                                 || (on_the_left
-                                    && gives_only_nulls(&frames, operand, operand.links().len()))
+                                    && gives_only_nulls(&frames, operand, operand.methods().len()))
                         })
                     }))
         }
@@ -4992,7 +4997,7 @@ fn applies(
                         .iter()
                         .any(|(_, key)| std::ptr::eq(*key, top))
                         && any_call(top, &is_a_single_value)
-                        && wholly_single(top, top.links().len(), true)
+                        && wholly_single(top, top.methods().len(), true)
                 })
         }
         (Limit::AnOverflow, Disagreement::PolarsRefuses(refusal)) => {
@@ -5155,7 +5160,7 @@ fn applies(
             let last = locus
                 .inside
                 .last()
-                .map(|expression| expression.links().len());
+                .map(|expression| expression.methods().len());
             refused.reason.starts_with(SCHEMA_SAYS)
                 && (locus.inside.len() > 1
                     || locus.index.is_some_and(|at| Some(at + 1) != last)
@@ -5208,7 +5213,7 @@ fn applies(
                     .is_some_and(|(expression, at)| {
                         // A drop of nulls or of NaNs before the call in its expression, or in what the
                         // first call of the expression is given, which the first call is made of.
-                        expression.links()[..at].iter().any(is_a_drop)
+                        expression.methods()[..at].iter().any(is_a_drop)
                             || matches!(expression.start(), Start::Call(start)
                             if operands(start)
                                 .into_iter()
@@ -5269,7 +5274,7 @@ fn applies(
                 && locate(case, &refused.location).call.is_some_and(|call| {
                     operands(call)
                         .into_iter()
-                        .any(|(_, given)| holds_a_fold_before_a_link(given))
+                        .any(|(_, given)| holds_a_fold_before_a_method(given))
                 })
                 && refused_without_folds(case, refused) == Some(true)
         }
@@ -5408,7 +5413,7 @@ fn says_an_open_number_does_not_cast_without_a_loss(reason: &str) -> bool {
 
 /// Whether the expression is a null literal with no dtype, which every dtype takes.
 fn is_a_null_literal(expression: &Expression) -> bool {
-    expression.links().is_empty()
+    expression.methods().is_empty()
         && matches!(expression.start(), Start::Call(start)
             if start.entry_id() == "polars.lit"
                 && matches!(start.argument("value"), Some(Value::Boolean(None)))
@@ -5576,18 +5581,18 @@ fn refused_when_the_join_keeps_the_left_rows(case: &Case, refused: &Refused) -> 
 /// Whether the expression holds the JSON of a struct, whose methods up to it make what it writes.
 fn holds_a_json(expression: &Expression) -> bool {
     expression
-        .links()
+        .methods()
         .iter()
-        .any(|link| is(link, "Expr.struct.json_encode"))
+        .any(|method| is(method, "Expr.struct.json_encode"))
 }
 
 /// How many methods make the JSON of an expression that holds one: up to and with its
 /// `json_encode`.
-fn links_that_write_a_json(expression: &Expression) -> usize {
+fn methods_that_write_a_json(expression: &Expression) -> usize {
     expression
-        .links()
+        .methods()
         .iter()
-        .position(|link| is(link, "Expr.struct.json_encode"))
+        .position(|method| is(method, "Expr.struct.json_encode"))
         .map_or(0, |at| at + 1)
 }
 
@@ -5603,7 +5608,7 @@ fn case_with_a_string_for_the_json(case: &Case) -> Option<Case> {
             &|_| "1d".to_owned(),
             &|_| None,
             &|_| false,
-            &links_that_write_a_json,
+            &methods_that_write_a_json,
             true,
         )?,
     )
@@ -5842,7 +5847,7 @@ pub fn excuses(case: &Case, prediction: &Prediction, observed: &Observed) -> Vec
 /// alone in a `select`, which must disagree the same way for a limit to excuse it, so a
 /// disagreement that only the group makes is none of theirs.
 fn excuses_as_in_a_select(case: &Case, disagreement: &Disagreement) -> Vec<Limit> {
-    if case.document.steps()[0].links().is_empty() {
+    if case.document.steps()[0].methods().is_empty() {
         return Vec::new();
     }
     let location = match disagreement {
@@ -5909,13 +5914,13 @@ fn is_null_in_every_group(case: &Case, location: &Location) -> bool {
     else {
         return false;
     };
-    let links: Vec<Call> = predicate
-        .links()
+    let methods: Vec<Call> = predicate
+        .methods()
         .iter()
         .cloned()
         .chain(std::iter::once(not_null))
         .collect();
-    let control = checked_expression(predicate.start().clone(), links)
+    let control = checked_expression(predicate.start().clone(), methods)
         .ok()
         .and_then(|tested| {
             let agg = checked_call(
@@ -6021,7 +6026,7 @@ pub fn as_a_select(case: &Case, location: Option<&Location>) -> Option<Case> {
 /// expressions on the values of each group: the aggregates of `agg` and the predicates of `having`.
 /// The keys of the group by are in the call itself, and are evaluated as the items of a select are.
 fn is_in_a_call_after_the_group_by(location: &Location) -> bool {
-    matches!(location.path().first(), Some(Segment::Link(_)))
+    matches!(location.path().first(), Some(Segment::Method(_)))
 }
 
 /// The aggregates and the predicates of a step that groups, as the items of a `select` of the same
@@ -6031,8 +6036,8 @@ fn aggregates_as_a_select(case: &Case) -> Option<Case> {
     let step = &case.document.steps()[0];
     let mut items: Vec<Value> = Vec::new();
     let mut named: Vec<(Value, Value)> = Vec::new();
-    for link in step.links() {
-        for given in link.arguments() {
+    for method in step.methods() {
+        for given in method.arguments() {
             match (given.parameter(), given.value()) {
                 ("aggs" | "predicates", Value::Many(values)) => items.extend(
                     values
@@ -6105,9 +6110,9 @@ fn refused_by_the_group_alone(case: &Case, refusal: &Refusal) -> bool {
 fn expression_at(step: &Step, location: &Location) -> Option<Expression> {
     let mut path = location.path().iter();
     let call = match location.path().first()? {
-        Segment::Link(at) => {
+        Segment::Method(at) => {
             path.next();
-            step.links().get(*at)?
+            step.methods().get(*at)?
         }
         _ => step.call(),
     };
@@ -6127,7 +6132,7 @@ fn expression_at(step: &Step, location: &Location) -> Option<Expression> {
 /// Every expression the arguments of the step's calls hold.
 fn expressions_of(step: &Step) -> Vec<Expression> {
     std::iter::once(step.call())
-        .chain(step.links())
+        .chain(step.methods())
         .flat_map(Call::arguments)
         .flat_map(|argument| match argument.value() {
             Value::Many(items) => items.iter().collect::<Vec<_>>(),
@@ -6217,12 +6222,15 @@ mod tests {
         call("polars.lit", vec![("value", Value::Boolean(None))])
     }
 
-    fn expression_from(start: Call, links: &[&str]) -> Expression {
-        expression_of(start, links.iter().map(|id| call(id, Vec::new())).collect())
+    fn expression_from(start: Call, methods: &[&str]) -> Expression {
+        expression_of(
+            start,
+            methods.iter().map(|id| call(id, Vec::new())).collect(),
+        )
     }
 
-    fn expression_of(start: Call, links: Vec<Call>) -> Expression {
-        checked_expression(Start::Call(start), links).expect("a chain")
+    fn expression_of(start: Call, methods: Vec<Call>) -> Expression {
+        checked_expression(Start::Call(start), methods).expect("a chain")
     }
 
     fn many(items: Vec<Expression>) -> Value {
@@ -6292,9 +6300,13 @@ mod tests {
         Segment::Parameter(name.to_owned())
     }
 
-    /// The location of the method at index `link` of item `item` of the parameter `name`.
-    fn link_of(name: &str, item: usize, link: usize) -> Location {
-        at(&[parameter(name), Segment::Item(item), Segment::Link(link)])
+    /// The location of the method at index `method` of item `item` of the parameter `name`.
+    fn method_location_of(name: &str, item: usize, method: usize) -> Location {
+        at(&[
+            parameter(name),
+            Segment::Item(item),
+            Segment::Method(method),
+        ])
     }
 
     fn prediction(verdict: Verdict, expressions: Vec<Traced>) -> Prediction {
@@ -6394,7 +6406,7 @@ mod tests {
         let elsewhere = expression_from(literal(), &["Expr.first"]);
         let case = select(vec![refused, elsewhere]);
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 0), ROWS, "no"),
+            tables_refuse(&case, method_location_of("exprs", 0, 0), ROWS, "no"),
             vec![]
         );
     }
@@ -6410,7 +6422,7 @@ mod tests {
         );
         let case = select(vec![refused]);
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 0), ROWS, "no"),
+            tables_refuse(&case, method_location_of("exprs", 0, 0), ROWS, "no"),
             vec![]
         );
     }
@@ -6512,11 +6524,11 @@ mod tests {
         )
         .expect("a kept case");
         let text = String::from_utf8(bytes).expect("text");
-        let listed = r#""new":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"Int64"}}},"then":[]}}"#;
+        let listed = r#""new":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"Int64"}}},"methods":[]}}"#;
         let given = text.replace(
             listed,
             &format!(
-                r#"{listed},"default":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"integer":2}},"dtype":{{"dtype":"Int64"}}}}}},"then":[]}}}}"#
+                r#"{listed},"default":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"integer":2}},"dtype":{{"dtype":"Int64"}}}}}},"methods":[]}}}}"#
             ),
         );
         assert_ne!(given, text, "a default was added");
@@ -6569,8 +6581,8 @@ mod tests {
         }
         // The first value of a date is no null, so a having is not given a date as a null.
         let dates = Case::decode(
-            br#"{"a":"Date","b":"Date","revision":2}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{}},"then":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"then":[{"entry":"Expr.first","arguments":{}}]}}]}}},{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Date","b":"Date","revision":3}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{}},"methods":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.first","arguments":{}}]}}]}}},{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         assert!(!excused_by(&dates).contains(&Limit::AHavingPredicateOfNulls));
@@ -6589,8 +6601,8 @@ mod tests {
         // A key that drops the nulls it reads, where the order of the groups is kept, is refused
         // by Polars for lengths that differ, which the same key alone in a select is not.
         let case = Case::decode(
-            br#"{"a":"Date","b":"Date","revision":2}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[{"entry":"Expr.drop_nulls","arguments":{}}]}}]},"maintain_order":{"boolean":true}}},"then":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Date","b":"Date","revision":3}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.drop_nulls","arguments":{}}]}}]},"maintain_order":{"boolean":true}}},"methods":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         assert_eq!(excused_by(&case), Vec::<Limit>::new());
@@ -6703,7 +6715,12 @@ mod tests {
             ("no window", expression_from(literal(), &["Expr.len"])),
         ] {
             assert_eq!(
-                tables_refuse(&item(operand), link_of("exprs", 0, 2), ROWS, "no"),
+                tables_refuse(
+                    &item(operand),
+                    method_location_of("exprs", 0, 2),
+                    ROWS,
+                    "no"
+                ),
                 vec![],
                 "{name}"
             );
@@ -6726,9 +6743,9 @@ mod tests {
         let inside = at(&[
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Link(1),
+            Segment::Method(1),
             parameter("other"),
-            Segment::Link(0),
+            Segment::Method(0),
         ]);
         // What the tables refuse when they built the step is refused.
         assert_eq!(
@@ -6746,9 +6763,9 @@ mod tests {
         let inside = at(&[
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Link(1),
+            Segment::Method(1),
             parameter("other"),
-            Segment::Link(0),
+            Segment::Method(0),
         ]);
         assert_eq!(
             tables_refuse(&select(vec![plain]), inside, ROWS, "no"),
@@ -6780,7 +6797,7 @@ mod tests {
             vec![Limit::AGroupAggregate]
         );
         let text = "conversion from `str` to `i32` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]";
-        let at_the_cast = || at(&[parameter("aggregate_function"), Segment::Link(0)]);
+        let at_the_cast = || at(&[parameter("aggregate_function"), Segment::Method(0)]);
         let made_of = |part: Expression| {
             pivot(expression_of(
                 call(
@@ -6843,7 +6860,7 @@ mod tests {
             vec![Limit::AGroupAggregate]
         );
         let text = "conversion from `str` to `f64` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]";
-        let at_the_call = || at(&[parameter("aggregate_function"), Segment::Link(0)]);
+        let at_the_call = || at(&[parameter("aggregate_function"), Segment::Method(0)]);
         let one = || call("polars.lit", vec![("value", Value::String("1".to_owned()))]);
         for entry in ["Expr.skew", "Expr.kurtosis"] {
             let case = pivot(expression_of(one(), vec![call(entry, Vec::new())]));
@@ -6884,7 +6901,7 @@ mod tests {
                 call("Expr.skew", Vec::new()),
             ],
         ));
-        let at_the_skew = at(&[parameter("aggregate_function"), Segment::Link(1)]);
+        let at_the_skew = at(&[parameter("aggregate_function"), Segment::Method(1)]);
         assert_eq!(
             excused_by_kept("uncovered-a-group-aggregate--a-skew-of-a-sum-with-a-null-text.case"),
             vec![Limit::AGroupAggregate]
@@ -6945,8 +6962,9 @@ mod tests {
                 call("Expr.skew", Vec::new()),
             ]
         };
-        let at_the_skew = || at(&[parameter("aggregate_function"), Segment::Link(2)]);
-        let at_the_call = |link: usize| at(&[parameter("aggregate_function"), Segment::Link(link)]);
+        let at_the_skew = || at(&[parameter("aggregate_function"), Segment::Method(2)]);
+        let at_the_call =
+            |method: usize| at(&[parameter("aggregate_function"), Segment::Method(method)]);
         for making in [
             "Expr.count",
             "Expr.len",
@@ -6978,9 +6996,9 @@ mod tests {
         // The string must be made of the count: a count that no fill with a string follows, a fill
         // with a string that comes before the count, and a fill with a number are the sample's
         // strings, or no string, still.
-        let skewed = |links: Vec<Call>| {
-            let at = links.len();
-            let mut all = links;
+        let skewed = |methods: Vec<Call>| {
+            let at = methods.len();
+            let mut all = methods;
             all.push(call("Expr.skew", Vec::new()));
             (
                 pivot(expression_of(call("polars.element", Vec::new()), all)),
@@ -6994,7 +7012,7 @@ mod tests {
             )
         };
         let one = || call("polars.lit", vec![("value", Value::Integer(1))]);
-        for (what, links) in [
+        for (what, methods) in [
             ("a count and no fill", vec![call("Expr.count", Vec::new())]),
             (
                 "a fill with text before the count",
@@ -7015,7 +7033,7 @@ mod tests {
                 ],
             ),
         ] {
-            let (case, location) = skewed(links);
+            let (case, location) = skewed(methods);
             assert_eq!(
                 refused_by_the_tables_at(&case, location, text),
                 vec![],
@@ -7044,7 +7062,7 @@ mod tests {
         assert_eq!(
             refused_by_the_tables_at(
                 &after,
-                at(&[parameter("aggregate_function"), Segment::Link(0)]),
+                at(&[parameter("aggregate_function"), Segment::Method(0)]),
                 text
             ),
             vec![]
@@ -7064,7 +7082,7 @@ mod tests {
         assert_eq!(
             refused_by_the_tables_at(
                 &selected,
-                at(&[parameter("exprs"), Segment::Item(0), Segment::Link(2)]),
+                at(&[parameter("exprs"), Segment::Item(0), Segment::Method(2)]),
                 text
             ),
             vec![]
@@ -7082,8 +7100,8 @@ mod tests {
             ),
             vec![Limit::AGroupAggregate]
         );
-        let cast = |links: Vec<Call>| {
-            let mut all = links;
+        let cast = |methods: Vec<Call>| {
+            let mut all = methods;
             all.push(cast_to(Representative::Null, Vec::new()));
             excused_by(&pivot(expression_of(
                 call("polars.element", Vec::new()),
@@ -7145,7 +7163,7 @@ mod tests {
             );
             refused_by_the_tables_at(
                 &case,
-                at(&[parameter("aggregate_function"), Segment::Link(1)]),
+                at(&[parameter("aggregate_function"), Segment::Method(1)]),
                 text,
             )
         };
@@ -7175,7 +7193,7 @@ mod tests {
             assert_eq!(
                 refused_by_the_tables_at(
                     &case,
-                    at(&[parameter("aggregate_function"), Segment::Link(2)]),
+                    at(&[parameter("aggregate_function"), Segment::Method(2)]),
                     text
                 ),
                 vec![Limit::AGroupAggregate],
@@ -7212,14 +7230,15 @@ mod tests {
             vec![Limit::AGroupAggregate]
         );
         let text = "conversion from `str` to `f64` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]";
-        let expression_after = |receiver: Representative, links: Vec<Call>| {
+        let expression_after = |receiver: Representative, methods: Vec<Call>| {
             pivot_of(
                 receiver,
-                expression_of(call("polars.element", Vec::new()), links),
+                expression_of(call("polars.element", Vec::new()), methods),
             )
         };
         let cast_to_string = || cast_to(Representative::String, Vec::new());
-        let at_the_call = |link: usize| at(&[parameter("aggregate_function"), Segment::Link(link)]);
+        let at_the_call =
+            |method: usize| at(&[parameter("aggregate_function"), Segment::Method(method)]);
         for entry in ["Expr.skew", "Expr.kurtosis"] {
             for receiver in [
                 Representative::Int8,
@@ -7361,7 +7380,7 @@ mod tests {
         assert_eq!(
             refused_by_the_tables_at(
                 &selected,
-                at(&[parameter("exprs"), Segment::Item(0), Segment::Link(1)]),
+                at(&[parameter("exprs"), Segment::Item(0), Segment::Method(1)]),
                 text
             ),
             vec![]
@@ -7435,7 +7454,7 @@ mod tests {
             assert_eq!(
                 refused_by_the_tables_at(
                     &counted(),
-                    at(&[parameter("aggregate_function"), Segment::Link(2)]),
+                    at(&[parameter("aggregate_function"), Segment::Method(2)]),
                     reason
                 ),
                 expected,
@@ -7444,7 +7463,7 @@ mod tests {
             assert_eq!(
                 refused_by_the_tables_at(
                     &cast(),
-                    at(&[parameter("aggregate_function"), Segment::Link(1)]),
+                    at(&[parameter("aggregate_function"), Segment::Method(1)]),
                     reason
                 ),
                 expected,
@@ -7503,7 +7522,7 @@ mod tests {
             assert_eq!(
                 refused_by_the_tables_at(
                     &case,
-                    at(&[parameter("aggregate_function"), Segment::Link(1)]),
+                    at(&[parameter("aggregate_function"), Segment::Method(1)]),
                     reason
                 )
                 .contains(&Limit::AShiftThatLeavesNulls),
@@ -7516,7 +7535,7 @@ mod tests {
         assert!(
             !refused_by_the_tables_at(
                 &unshifted,
-                at(&[parameter("aggregate_function"), Segment::Link(0)]),
+                at(&[parameter("aggregate_function"), Segment::Method(0)]),
                 reason
             )
             .contains(&Limit::AShiftThatLeavesNulls)
@@ -7533,13 +7552,13 @@ mod tests {
             vec![Limit::AGroupAggregate]
         );
         let reason = "conversion from `bool` to `null` failed in column 'a' for 2 out of 3 values: [true, false]";
-        let at_the_cast = || at(&[parameter("aggregate_function"), Segment::Link(1)]);
-        let cast_after = |link: Call, receiver: Representative| {
+        let at_the_cast = || at(&[parameter("aggregate_function"), Segment::Method(1)]);
+        let cast_after = |method: Call, receiver: Representative| {
             pivot_of(
                 receiver,
                 expression_of(
                     call("polars.element", Vec::new()),
-                    vec![link, cast_to(Representative::Null, Vec::new())],
+                    vec![method, cast_to(Representative::Null, Vec::new())],
                 ),
             )
         };
@@ -7599,7 +7618,7 @@ mod tests {
             assert_eq!(
                 refused_by_the_tables_at(
                     &case,
-                    at(&[parameter("aggregate_function"), Segment::Link(2)]),
+                    at(&[parameter("aggregate_function"), Segment::Method(2)]),
                     reason
                 ),
                 vec![Limit::AGroupAggregate],
@@ -7625,7 +7644,7 @@ mod tests {
         assert_eq!(
             refused_by_the_tables_at(
                 &string_of_nulls,
-                at(&[parameter("aggregate_function"), Segment::Link(1)]),
+                at(&[parameter("aggregate_function"), Segment::Method(1)]),
                 "conversion from `str` to `f64` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]"
             ),
             vec![Limit::AGroupAggregate]
@@ -7648,7 +7667,7 @@ mod tests {
         assert_eq!(
             refused_by_the_tables_at(
                 &counted,
-                at(&[parameter("aggregate_function"), Segment::Link(2)]),
+                at(&[parameter("aggregate_function"), Segment::Method(2)]),
                 reason
             ),
             vec![]
@@ -7673,7 +7692,7 @@ mod tests {
         assert_eq!(
             refused_by_the_tables_at(
                 &bare,
-                at(&[parameter("aggregate_function"), Segment::Link(0)]),
+                at(&[parameter("aggregate_function"), Segment::Method(0)]),
                 reason
             ),
             vec![]
@@ -7805,7 +7824,7 @@ mod tests {
         let refused = |expression: Expression, at: usize| {
             rule_refuses(
                 &select(vec![expression]),
-                link_of("exprs", 0, at),
+                method_location_of("exprs", 0, at),
                 "moments-share-a-zone",
                 reason,
             )
@@ -7881,7 +7900,7 @@ mod tests {
                     a_datetime_in("+01:00"),
                     vec![shifted_with(a_fill_in_utc())]
                 )]),
-                link_of("exprs", 0, 0),
+                method_location_of("exprs", 0, 0),
                 "pivot-aggregate-gives-one-value",
                 reason
             )),
@@ -7903,7 +7922,7 @@ mod tests {
             vec![Limit::APartOfADateThatDependsOnTheRows]
         );
         let text = "conversion from `str` to `i8` failed in column 'b' for 2 out of 3 values: [\"1d\", \"2d\"]";
-        let at_the_replace = || at(&[parameter("aggregate_function"), Segment::Link(0)]);
+        let at_the_replace = || at(&[parameter("aggregate_function"), Segment::Method(0)]);
         let replacing = |minute: Expression| {
             let string_literal = call("polars.lit", vec![("value", Value::String("1".to_owned()))]);
             pivot(expression_of(
@@ -7968,7 +7987,7 @@ mod tests {
     #[test]
     fn a_pivot_aggregate_is_excused_for_a_fill_by_a_strategy_and_for_a_replacement_of_nothing() {
         let case = pivot(expression_from(column("a"), &["Expr.forward_fill"]));
-        let at_the_call = at(&[parameter("aggregate_function"), Segment::Link(0)]);
+        let at_the_call = at(&[parameter("aggregate_function"), Segment::Method(0)]);
         // The kernels of a group fill a list that select does not.
         assert_eq!(
             tables_refuse(
@@ -7982,7 +8001,7 @@ mod tests {
         assert_eq!(
             tables_refuse(
                 &case,
-                at(&[parameter("aggregate_function"), Segment::Link(0)]),
+                at(&[parameter("aggregate_function"), Segment::Method(0)]),
                 Some(TableStage::Rows),
                 "fill-null strategy Mean is not supported"
             ),
@@ -7992,7 +8011,7 @@ mod tests {
         assert_eq!(
             tables_refuse(
                 &case,
-                at(&[parameter("aggregate_function"), Segment::Link(0)]),
+                at(&[parameter("aggregate_function"), Segment::Method(0)]),
                 Some(TableStage::Rows),
                 "the schema says Float16 and the rows give Struct(x: Float16, y: Float16)"
             ),
@@ -8007,7 +8026,7 @@ mod tests {
         assert_eq!(
             tables_refuse(
                 &literal,
-                at(&[parameter("aggregate_function"), Segment::Link(0)]),
+                at(&[parameter("aggregate_function"), Segment::Method(0)]),
                 Some(TableStage::Rows),
                 "conversion from `str` to `u16` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]"
             ),
@@ -8024,7 +8043,7 @@ mod tests {
         assert_eq!(
             tables_refuse(
                 &compared,
-                at(&[parameter("aggregate_function"), Segment::Link(1)]),
+                at(&[parameter("aggregate_function"), Segment::Method(1)]),
                 Some(TableStage::Rows),
                 "conversion from `bool` to `null` failed in column 'a' for 2 out of 3 values: [true, false]"
             ),
@@ -8040,7 +8059,7 @@ mod tests {
         assert_eq!(
             tables_refuse(
                 &divided,
-                at(&[parameter("aggregate_function"), Segment::Link(1)]),
+                at(&[parameter("aggregate_function"), Segment::Method(1)]),
                 Some(TableStage::Rows),
                 "conversion from `f64` to `null` failed in column 'a' for 2 out of 3 values: [1.0, 3.0]"
             ),
@@ -8054,7 +8073,7 @@ mod tests {
         assert_eq!(
             tables_refuse(
                 &group,
-                at(&[parameter("aggregate_function"), Segment::Link(0)]),
+                at(&[parameter("aggregate_function"), Segment::Method(0)]),
                 Some(TableStage::Rows),
                 "conversion from `str` to `u16` failed in column 'a' for 2 out of 3 values: [\"1d\", \"2d\"]"
             ),
@@ -8121,8 +8140,8 @@ mod tests {
     }
     /// A join key that is a null literal of `Null` with a running count: Polars allows the key because it is
     /// wholly one value, and a column of `Null` as the key is not elementwise.
-    const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":2}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Null"}}},"then":[{"entry":"Expr.cum_count","arguments":{"reverse":{"boolean":true}}}]}}]},"nulls_equal":{"boolean":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
+    const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":3}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Null"}}},"methods":[{"entry":"Expr.cum_count","arguments":{"reverse":{"boolean":true}}}]}}]},"nulls_equal":{"boolean":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
 
     #[test]
     fn a_case_that_two_limits_explain_is_excused_by_both() {
@@ -8137,8 +8156,8 @@ mod tests {
     }
 
     /// The window that explodes, alone: its groups are fewer than the rows.
-    const AN_EXPLODE_ALONE: &str = r#"{"a":"Date","b":"Date","revision":2}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"then":[{"entry":"Expr.first","arguments":{}},{"entry":"Expr.over","arguments":{"partition_by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}]},"mapping_strategy":{"choice":"explode"}}}]}}]}}}}]}"#;
+    const AN_EXPLODE_ALONE: &str = r#"{"a":"Date","b":"Date","revision":3}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.first","arguments":{}},{"entry":"Expr.over","arguments":{"partition_by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}]},"mapping_strategy":{"choice":"explode"}}}]}}]}}}}]}"#;
 
     #[test]
     fn a_lengths_refusal_that_remains_without_the_explode_is_the_rows_and_not_the_explode() {
@@ -8172,14 +8191,14 @@ mod tests {
     }
 
     /// The location of the method at index `inner` of the argument `name` of the method at index
-    /// `link` of item 0 of `exprs`.
-    fn in_operand(link: usize, name: &str, inner: usize) -> Location {
+    /// `method` of item 0 of `exprs`.
+    fn in_operand(method: usize, name: &str, inner: usize) -> Location {
         at(&[
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Link(link),
+            Segment::Method(method),
             parameter(name),
-            Segment::Link(inner),
+            Segment::Method(inner),
         ])
     }
 
@@ -8198,7 +8217,7 @@ mod tests {
             ],
         )]);
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 2), ROWS, LENGTHS),
+            tables_refuse(&case, method_location_of("exprs", 0, 2), ROWS, LENGTHS),
             vec![Limit::AnExplodeChangesTheLengths]
         );
         assert_eq!(
@@ -8207,7 +8226,7 @@ mod tests {
         );
         // Before the window, or in its own arguments, they are not.
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 0), ROWS, LENGTHS),
+            tables_refuse(&case, method_location_of("exprs", 0, 0), ROWS, LENGTHS),
             vec![]
         );
         assert_eq!(
@@ -8216,7 +8235,7 @@ mod tests {
         );
         // Another reason is not about the rows an explode changes.
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 2), ROWS, "no"),
+            tables_refuse(&case, method_location_of("exprs", 0, 2), ROWS, "no"),
             vec![]
         );
     }
@@ -8231,7 +8250,7 @@ mod tests {
             ],
         )]);
         assert_eq!(
-            tables_refuse(&later, link_of("exprs", 0, 0), ROWS, LENGTHS),
+            tables_refuse(&later, method_location_of("exprs", 0, 0), ROWS, LENGTHS),
             vec![]
         );
         let elsewhere = select(vec![
@@ -8239,7 +8258,7 @@ mod tests {
             expression_of(column("b"), vec![explode()]),
         ]);
         assert_eq!(
-            tables_refuse(&elsewhere, link_of("exprs", 0, 0), ROWS, LENGTHS),
+            tables_refuse(&elsewhere, method_location_of("exprs", 0, 0), ROWS, LENGTHS),
             vec![]
         );
     }
@@ -8265,7 +8284,7 @@ mod tests {
         assert_eq!(
             polars_refuses(
                 &without,
-                Some(link_of("exprs", 0, 0)),
+                Some(method_location_of("exprs", 0, 0)),
                 Stage::Schema,
                 reason,
                 Vec::new()
@@ -8305,7 +8324,7 @@ mod tests {
         assert_eq!(
             tables_refuse(
                 &case,
-                link_of("exprs", 0, 0),
+                method_location_of("exprs", 0, 0),
                 ROWS,
                 "Polars panicked: should not fail"
             ),
@@ -8955,7 +8974,7 @@ mod tests {
         assert_eq!(
             polars_refuses(
                 &case,
-                Some(link_of("exprs", 0, 0)),
+                Some(method_location_of("exprs", 0, 0)),
                 Stage::Rows,
                 NEGATIVE_EXPONENT,
                 Vec::new()
@@ -9139,7 +9158,7 @@ mod tests {
         assert_eq!(
             refused_for_a_bound(
                 &case,
-                Some(link_of("exprs", 0, 0)),
+                Some(method_location_of("exprs", 0, 0)),
                 Stage::Rows,
                 BOUND_NOT_HELD
             ),
@@ -9160,7 +9179,7 @@ mod tests {
 
     #[test]
     fn a_failed_cast_at_a_clip_is_excused_where_a_bound_is_no_bare_column() {
-        let at_the_clip = link_of("exprs", 0, 0);
+        let at_the_clip = method_location_of("exprs", 0, 0);
         for bound in [
             integer_literal(1),
             expression_from(null(), &[]),
@@ -9198,7 +9217,7 @@ mod tests {
         assert_eq!(
             tables_refuse(
                 &pivot(upper),
-                at(&[parameter("aggregate_function"), Segment::Link(0)]),
+                at(&[parameter("aggregate_function"), Segment::Method(0)]),
                 ROWS,
                 STRING_CAST
             ),
@@ -9213,7 +9232,7 @@ mod tests {
         // sample's duration strings, as Polars refuses it: the refusal is the bare bound's, and the
         // computed one is no cause. Where `b` is a number the tables allow it, and the computed
         // bound is why.
-        let at_the_clip = link_of("exprs", 0, 0);
+        let at_the_clip = method_location_of("exprs", 0, 0);
         let mixed = select(vec![expression_of(
             column("a"),
             vec![clip_with(
@@ -9237,7 +9256,7 @@ mod tests {
     fn a_failed_cast_at_a_clip_is_not_excused_by_a_bound_that_is_a_bare_column_or_absent() {
         // A bare column holds the sample's rows as the tables measured them, and Polars refuses
         // it the same way; a clip with no bound casts nothing.
-        let at_the_clip = link_of("exprs", 0, 0);
+        let at_the_clip = method_location_of("exprs", 0, 0);
         for clip in [
             clip_with(
                 Some(expression_from(column("b"), &[])),
@@ -9264,20 +9283,20 @@ mod tests {
         )]);
         // Another reason, another stage, and another call of the expression.
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 0), ROWS, "no"),
+            tables_refuse(&case, method_location_of("exprs", 0, 0), ROWS, "no"),
             vec![]
         );
         assert_eq!(
             tables_refuse(
                 &case,
-                link_of("exprs", 0, 0),
+                method_location_of("exprs", 0, 0),
                 Some(TableStage::Schema),
                 STRING_CAST
             ),
             vec![]
         );
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 1), ROWS, STRING_CAST),
+            tables_refuse(&case, method_location_of("exprs", 0, 1), ROWS, STRING_CAST),
             vec![]
         );
     }
@@ -9288,7 +9307,7 @@ mod tests {
     fn a_failed_cast_at_a_count_of_characters_is_excused_where_a_count_is_no_bare_column() {
         // Polars casts a count to an integer, and a string that parses as one is cast, where the
         // tables measured the strings of the sample's rows, a duration no number parses.
-        let at_the_call = link_of("exprs", 0, 0);
+        let at_the_call = method_location_of("exprs", 0, 0);
         for count in [
             integer_literal(1),
             expression_from(null(), &[]),
@@ -9315,7 +9334,7 @@ mod tests {
     fn a_failed_cast_at_a_count_is_not_excused_by_a_bare_column_or_another_call() {
         // A bare column holds the sample's rows as the tables measured them, and Polars refuses it
         // the same way.
-        let at_the_call = link_of("exprs", 0, 0);
+        let at_the_call = method_location_of("exprs", 0, 0);
         let bare = call(
             "Expr.str.pad_end",
             vec![(
@@ -9339,7 +9358,7 @@ mod tests {
             vec![counted, call("Expr.str.to_uppercase", Vec::new())],
         )]);
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 1), ROWS, STRING_COUNT),
+            tables_refuse(&case, method_location_of("exprs", 0, 1), ROWS, STRING_COUNT),
             vec![]
         );
         let plain = select(vec![expression_of(
@@ -9816,7 +9835,7 @@ mod tests {
         assert_eq!(
             polars_refuses_what_the_tables_allow(
                 &case,
-                Some(link_of("exprs", 0, 1)),
+                Some(method_location_of("exprs", 0, 1)),
                 Stage::Rows,
                 NOT_OF_A_NULL
             ),
@@ -9889,15 +9908,15 @@ mod tests {
 
     const A_BITWISE_OBJECTION: &str = "^ on Int64 and Boolean is not supported Hint: cast the Boolean to Int64 using pl.Expr.cast().";
 
-    fn right_key_link() -> Location {
-        at(&[parameter("right_on"), Segment::Item(0), Segment::Link(0)])
+    fn right_key_method_location() -> Location {
+        at(&[parameter("right_on"), Segment::Item(0), Segment::Method(0)])
     }
 
     /// `join(left_on=[k], right_on=[<right>])`, which the tables refuse at the first method of the
     /// right key with `reason`, and Polars allows.
     fn refused_in_a_right_key(right: Expression, reason: &str) -> Vec<Limit> {
         let case = join(expression_from(column("k"), &[]), right);
-        excused_by_the_tables_refusing(&case, right_key_link(), reason)
+        excused_by_the_tables_refusing(&case, right_key_method_location(), reason)
     }
 
     fn excused_by_the_tables_refusing(case: &Case, location: Location, reason: &str) -> Vec<Limit> {
@@ -9993,7 +10012,11 @@ mod tests {
         // The same refusal where the step is no join, which Polars refuses as the tables do.
         let selected = select(vec![xor("a", "f")]);
         assert_eq!(
-            excused_by_the_tables_refusing(&selected, link_of("exprs", 0, 0), A_BITWISE_OBJECTION),
+            excused_by_the_tables_refusing(
+                &selected,
+                method_location_of("exprs", 0, 0),
+                A_BITWISE_OBJECTION
+            ),
             vec![]
         );
         // A key that is no join's own: the window's key in a select.
@@ -10007,10 +10030,10 @@ mod tests {
         let location = at(&[
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Link(0),
+            Segment::Method(0),
             parameter("partition_by"),
             Segment::Item(0),
-            Segment::Link(0),
+            Segment::Method(0),
         ]);
         assert_eq!(
             excused_by_the_tables_refusing(&windowed, location, A_BITWISE_OBJECTION),
@@ -10095,7 +10118,7 @@ mod tests {
         assert_eq!(
             polars_refuses(
                 &case,
-                Some(link_of("exprs", 0, 0)),
+                Some(method_location_of("exprs", 0, 0)),
                 Stage::Empty,
                 DIVISION_BY_ZERO,
                 Vec::new()
@@ -10143,7 +10166,7 @@ mod tests {
         assert_eq!(
             polars_refuses(
                 &case,
-                Some(link_of("exprs", 0, 0)),
+                Some(method_location_of("exprs", 0, 0)),
                 Stage::Rows,
                 DIVISION_BY_ZERO,
                 Vec::new()
@@ -10243,7 +10266,7 @@ mod tests {
         assert_eq!(
             polars_refuses(
                 &case,
-                Some(link_of("exprs", 0, 1)),
+                Some(method_location_of("exprs", 0, 1)),
                 Stage::Schema,
                 BEYOND_A_DECIMAL,
                 Vec::new()
@@ -10690,11 +10713,11 @@ mod tests {
         };
         let compare = compared_with("Expr.gt", expression_from(column("b"), &[]));
         let case = |shifts: Vec<Call>| {
-            let mut links = shifts;
-            links.push(compare.clone());
-            select(vec![expression_of(column("a"), links)])
+            let mut methods = shifts;
+            methods.push(compare.clone());
+            select(vec![expression_of(column("a"), methods)])
         };
-        let at_the_comparison = |shifts: usize| link_of("exprs", 0, shifts);
+        let at_the_comparison = |shifts: usize| method_location_of("exprs", 0, shifts);
         // Three shifts of one row, or one of three, empty the sample.
         let three = case(vec![shift(None), shift(None), shift(None)]);
         assert_eq!(
@@ -10745,14 +10768,19 @@ mod tests {
         // nulls; two shifts put a value last, and no shift leaves the value.
         let shift = || call("Expr.shift", Vec::new());
         let last = || call("Expr.last", Vec::new());
-        let item = |links: Vec<Call>| {
-            let mut all = links;
+        let item = |methods: Vec<Call>| {
+            let mut all = methods;
             all.push(compared_with("Expr.lt", expression_from(column("g"), &[])));
             select(vec![expression_of(column("b"), all)])
         };
-        let excused = |links: Vec<Call>| {
-            let at = links.len();
-            tables_refuse(&item(links), link_of("exprs", 0, at), ROWS, "no")
+        let excused = |methods: Vec<Call>| {
+            let at = methods.len();
+            tables_refuse(
+                &item(methods),
+                method_location_of("exprs", 0, at),
+                ROWS,
+                "no",
+            )
         };
         assert_eq!(
             excused(vec![shift(), last()]),
@@ -10767,7 +10795,7 @@ mod tests {
         assert_eq!(excused(vec![shift(), call("Expr.max", Vec::new())]), vec![]);
     }
 
-    /// `select(polars.from_epoch(polars.time(microsecond=part)).<link>)`, which meets a `Datetime`
+    /// `select(polars.from_epoch(polars.time(microsecond=part)).<method>)`, which meets a `Datetime`
     /// that Polars makes null in each row where a part is.
     fn counting_a_time_of(part: Expression) -> Case {
         let time = call(
@@ -10904,13 +10932,13 @@ mod tests {
         // leave only nulls whatever the column holds.
         let shift = || call("Expr.shift", Vec::new());
         let last = || call("Expr.last", Vec::new());
-        let excused = |start: &str, links: Vec<Call>| {
-            let at = links.len();
-            let mut all = links;
+        let excused = |start: &str, methods: Vec<Call>| {
+            let at = methods.len();
+            let mut all = methods;
             all.push(compared_with("Expr.lt", expression_from(column("g"), &[])));
             tables_refuse(
                 &select(vec![expression_of(column(start), all)]),
-                link_of("exprs", 0, at),
+                method_location_of("exprs", 0, at),
                 ROWS,
                 "no",
             )
@@ -10943,8 +10971,8 @@ mod tests {
         // a null into a null whatever the rows are, so what follows the running
         // sum meets a column of nulls however many rows there are. That is a part
         // Polars skips, which a probe settles and no limit excuses.
-        let item = |links: Vec<Call>| {
-            let mut all = links;
+        let item = |methods: Vec<Call>| {
+            let mut all = methods;
             all.push(compared_with("Expr.eq", expression_from(column("b"), &[])));
             select(vec![expression_of(column("f"), all)])
         };
@@ -10952,7 +10980,7 @@ mod tests {
         let sum = || call("Expr.cum_sum", Vec::new());
         let case = item(vec![null_comparison(), sum()]);
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 2), ROWS, "no"),
+            tables_refuse(&case, method_location_of("exprs", 0, 2), ROWS, "no"),
             vec![]
         );
     }
@@ -10968,14 +10996,14 @@ mod tests {
                 vec![compared_with("Expr.lt", operand)],
             )])
         };
-        let shift = |links: &[&str]| {
+        let shift = |methods: &[&str]| {
             let mut all: Vec<Call> = Vec::new();
-            for id in links {
+            for id in methods {
                 all.push(call(id, Vec::new()));
             }
             all
         };
-        let at_the_call = link_of("exprs", 0, 0);
+        let at_the_call = method_location_of("exprs", 0, 0);
         let first_then_shift = given(expression_of(
             column("b"),
             shift(&["Expr.first", "Expr.shift"]),
@@ -11051,13 +11079,13 @@ mod tests {
                 vec![("ignore_nulls", Value::Boolean(Some(true)))],
             )
         };
-        let excused = |links: Vec<Call>| {
-            let at = links.len();
-            let mut all = links;
+        let excused = |methods: Vec<Call>| {
+            let at = methods.len();
+            let mut all = methods;
             all.push(compared_with("Expr.gt", expression_from(column("h"), &[])));
             tables_refuse(
                 &select(vec![expression_of(column("b"), all)]),
-                link_of("exprs", 0, at),
+                method_location_of("exprs", 0, at),
                 ROWS,
                 "no",
             )
@@ -11075,15 +11103,15 @@ mod tests {
         assert_eq!(excused(vec![first(), skipping()]), vec![]);
     }
 
-    /// The tables refuse `lt` against the string column `g` after `links` on the column `start`,
+    /// The tables refuse `lt` against the string column `g` after `methods` on the column `start`,
     /// and Polars allows the step: which limits excuse it.
-    fn excused_after(start: &str, links: Vec<Call>) -> Vec<Limit> {
-        let at = links.len();
-        let mut all = links;
+    fn excused_after(start: &str, methods: Vec<Call>) -> Vec<Limit> {
+        let at = methods.len();
+        let mut all = methods;
         all.push(compared_with("Expr.lt", expression_from(column("g"), &[])));
         tables_refuse(
             &select(vec![expression_of(column(start), all)]),
-            link_of("exprs", 0, at),
+            method_location_of("exprs", 0, at),
             ROWS,
             "no",
         )
@@ -11538,7 +11566,7 @@ mod tests {
         let refuse = |case: &Case, parameter: &str, reason: &str| {
             tables_refuse(
                 case,
-                link_of(parameter, 0, 0),
+                method_location_of(parameter, 0, 0),
                 Some(TableStage::Schema),
                 reason,
             )
@@ -11568,7 +11596,7 @@ mod tests {
         assert_eq!(
             tables_refuse(
                 &case,
-                link_of("left_on", 0, 0),
+                method_location_of("left_on", 0, 0),
                 Some(TableStage::Schema),
                 reason
             ),
@@ -11630,18 +11658,18 @@ mod tests {
             &["Expr.cum_sum", "Expr.sum"],
         )]);
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 0), ROWS, reason),
+            tables_refuse(&case, method_location_of("exprs", 0, 0), ROWS, reason),
             vec![Limit::AHiddenSchema]
         );
         // At the last method of the step's own expression it is the step's schema.
         let last = select(vec![expression_from(column("a"), &["Expr.cum_sum"])]);
         assert_eq!(
-            tables_refuse(&last, link_of("exprs", 0, 0), ROWS, reason),
+            tables_refuse(&last, method_location_of("exprs", 0, 0), ROWS, reason),
             vec![]
         );
         // Another reason.
         assert_eq!(
-            tables_refuse(&case, link_of("exprs", 0, 0), ROWS, "no"),
+            tables_refuse(&case, method_location_of("exprs", 0, 0), ROWS, "no"),
             vec![]
         );
     }
@@ -11659,13 +11687,18 @@ mod tests {
             vec![compared_with("Expr.truediv", integer_literal(1))],
         );
         assert_eq!(
-            tables_refuse(&sorted(divided.clone()), link_of("by", 0, 0), ROWS, reason),
+            tables_refuse(
+                &sorted(divided.clone()),
+                method_location_of("by", 0, 0),
+                ROWS,
+                reason
+            ),
             vec![Limit::AHiddenSchema]
         );
         // The step's own schema is shown by what it selects, however the key is.
         let selected = select(vec![divided]);
         assert_eq!(
-            tables_refuse(&selected, link_of("exprs", 0, 0), ROWS, reason),
+            tables_refuse(&selected, method_location_of("exprs", 0, 0), ROWS, reason),
             vec![]
         );
         // Another reason.
@@ -11674,7 +11707,7 @@ mod tests {
             vec![compared_with("Expr.truediv", integer_literal(1))],
         );
         assert_eq!(
-            tables_refuse(&sorted(divided), link_of("by", 0, 0), ROWS, "no"),
+            tables_refuse(&sorted(divided), method_location_of("by", 0, 0), ROWS, "no"),
             vec![]
         );
     }
@@ -11692,7 +11725,12 @@ mod tests {
             vec![("predicates", many(vec![divided]))],
         ));
         assert_eq!(
-            tables_refuse(&filtered, link_of("predicates", 0, 0), ROWS, reason),
+            tables_refuse(
+                &filtered,
+                method_location_of("predicates", 0, 0),
+                ROWS,
+                reason
+            ),
             vec![Limit::AHiddenSchema]
         );
     }
@@ -11706,12 +11744,12 @@ mod tests {
         );
         let joined = join(expression_from(column("key"), &[]), divided.clone());
         assert_eq!(
-            tables_refuse(&joined, link_of("right_on", 0, 0), ROWS, reason),
+            tables_refuse(&joined, method_location_of("right_on", 0, 0), ROWS, reason),
             vec![Limit::AHiddenSchema]
         );
         let selected = select(vec![divided]);
         assert_eq!(
-            tables_refuse(&selected, link_of("exprs", 0, 0), ROWS, reason),
+            tables_refuse(&selected, method_location_of("exprs", 0, 0), ROWS, reason),
             vec![]
         );
     }
@@ -11725,7 +11763,7 @@ mod tests {
             column("a"),
             vec![compared_with("Expr.sub", integer_literal(1))],
         );
-        let at_the_call = at(&[parameter("aggregate_function"), Segment::Link(0)]);
+        let at_the_call = at(&[parameter("aggregate_function"), Segment::Method(0)]);
         for (stage, reason) in [
             (
                 Some(TableStage::Rows),
@@ -11785,7 +11823,7 @@ mod tests {
             polars_refuses(&case, None, Stage::Empty, reason, Vec::new()),
             vec![]
         );
-        let refusal_at = at(&[parameter("aggregate_function"), Segment::Link(0)]);
+        let refusal_at = at(&[parameter("aggregate_function"), Segment::Method(0)]);
         assert_eq!(
             polars_refuses(&case, Some(refusal_at), Stage::Rows, reason, Vec::new()),
             vec![]
@@ -11799,7 +11837,7 @@ mod tests {
     #[test]
     fn a_pivot_aggregate_is_excused_by_the_kernel_reason_and_by_the_empty_table_with_one() {
         let case = pivot(expression_from(column("a"), &["Expr.cum_sum"]));
-        let at_the_call = at(&[parameter("aggregate_function"), Segment::Link(0)]);
+        let at_the_call = at(&[parameter("aggregate_function"), Segment::Method(0)]);
         assert_eq!(
             tables_refuse(
                 &case,
@@ -11891,7 +11929,7 @@ mod tests {
             date(),
             vec![cast_to(Representative::UInt8, Vec::new())],
         )]);
-        let at_the_cast = || link_of("exprs", 0, 0);
+        let at_the_cast = || method_location_of("exprs", 0, 0);
         // A refusal at the cast that the case holds is the cast's.
         assert_eq!(
             refused_for_a_bound(&strict, Some(at_the_cast()), Stage::Schema, scalar,),
@@ -11908,7 +11946,7 @@ mod tests {
         assert_eq!(
             refused_for_a_bound(
                 &elsewhere,
-                Some(link_of("exprs", 0, 1)),
+                Some(method_location_of("exprs", 0, 1)),
                 Stage::Schema,
                 scalar,
             ),
@@ -12025,7 +12063,7 @@ mod tests {
         assert_eq!(
             refused_for_a_bound(
                 &case,
-                Some(link_of("exprs", 0, 0)),
+                Some(method_location_of("exprs", 0, 0)),
                 Stage::Rows,
                 CAST_NOT_HELD
             ),
@@ -12621,7 +12659,7 @@ mod tests {
         )]);
         let found = slugs(refused_by_the_tables_at(
             &powered,
-            at(&[parameter("exprs"), Segment::Item(0), Segment::Link(0)]),
+            at(&[parameter("exprs"), Segment::Item(0), Segment::Method(0)]),
             overflow,
         ));
         assert!(!found.contains(&SLUG), "{found:?}");
@@ -12726,7 +12764,7 @@ mod tests {
         assert_eq!(
             refused_for_a_bound(
                 &windowed,
-                Some(link_of("exprs", 0, 0)),
+                Some(method_location_of("exprs", 0, 0)),
                 Stage::Rows,
                 ANOTHER_LENGTH_OF_AN_AGGREGATE
             ),
@@ -12811,7 +12849,7 @@ mod tests {
         assert_eq!(
             refused_for_a_bound(
                 &case,
-                Some(link_of("exprs", 0, 1)),
+                Some(method_location_of("exprs", 0, 1)),
                 Stage::Rows,
                 A_YEAR_OF_A_TIME
             ),
@@ -12943,7 +12981,7 @@ mod tests {
         assert_eq!(
             refused_for_a_bound(
                 &case,
-                Some(link_of("exprs", 0, 1)),
+                Some(method_location_of("exprs", 0, 1)),
                 Stage::Rows,
                 INVALID_TIME
             ),
@@ -13073,7 +13111,7 @@ mod tests {
         assert_eq!(
             refused_for_a_bound(
                 &case,
-                Some(link_of("exprs", 0, 1)),
+                Some(method_location_of("exprs", 0, 1)),
                 Stage::Rows,
                 INVALID_DATE
             ),
@@ -13318,7 +13356,7 @@ mod tests {
         assert_eq!(
             refused_for_a_bound(
                 &case,
-                Some(link_of("exprs", 0, 1)),
+                Some(method_location_of("exprs", 0, 1)),
                 Stage::Rows,
                 BEYOND_NANOSECONDS
             ),
@@ -13378,7 +13416,12 @@ mod tests {
         // A refusal at a location, or the schema, or another reason is not this one.
         let case = tested_after_extracting("x", "Expr.is_unique");
         assert_eq!(
-            refused_for_a_bound(&case, Some(link_of("exprs", 0, 1)), Stage::Rows, NO_KEY),
+            refused_for_a_bound(
+                &case,
+                Some(method_location_of("exprs", 0, 1)),
+                Stage::Rows,
+                NO_KEY
+            ),
             vec![]
         );
         assert_eq!(
@@ -13484,7 +13527,7 @@ mod tests {
         assert_eq!(
             refused_for_a_bound(
                 &replacing_in(string(), column("g")),
-                Some(link_of("exprs", 0, 0)),
+                Some(method_location_of("exprs", 0, 0)),
                 Stage::Empty,
                 ANOTHER_LENGTH
             ),
@@ -13774,7 +13817,7 @@ mod tests {
 
     #[test]
     fn an_interval_is_not_excused_by_a_bound_that_is_not_a_null_or_by_a_null_beside_another_call() {
-        let at_the_interval = link_of("exprs", 0, 0);
+        let at_the_interval = method_location_of("exprs", 0, 0);
         let nothing = [
             // No bound is a null literal.
             (
@@ -13819,7 +13862,7 @@ mod tests {
                         call("Expr.sum", Vec::new()),
                     ],
                 )]),
-                link_of("exprs", 0, 1),
+                method_location_of("exprs", 0, 1),
             ),
         ];
         for (case, location) in nothing {
@@ -14029,15 +14072,15 @@ mod tests {
         ));
         assert!(!refused_for_lengths(&case).contains(&Limit::ADropChangesTheLengths));
     }
-    /// A select of a null literal followed by the calls, the first of which is `links` named.
-    fn select_of_a_null_literal(links: &[&str]) -> Case {
-        let then: Vec<String> = links
+    /// A select of a null literal followed by the calls, the first of which is `methods` named.
+    fn select_of_a_null_literal(methods: &[&str]) -> Case {
+        let then: Vec<String> = methods
             .iter()
             .map(|entry| format!(r#"{{"entry":"{entry}","arguments":{{}}}}"#))
             .collect();
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":2}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"boolean":null}}}}}},"then":[{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":3}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"boolean":null}}}}}},"methods":[{}]}}}}]}}}}}}}}]}}"#,
             then.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -14508,7 +14551,7 @@ mod tests {
         );
         let location = at(&[
             Segment::Parameter("aggregate_function".to_owned()),
-            Segment::Link(2),
+            Segment::Method(2),
         ]);
         assert_eq!(
             tables_refuse(
@@ -14534,7 +14577,7 @@ mod tests {
                 &pivot(length),
                 at(&[
                     Segment::Parameter("aggregate_function".to_owned()),
-                    Segment::Link(2)
+                    Segment::Method(2)
                 ]),
                 Some(TableStage::Schema),
                 reason

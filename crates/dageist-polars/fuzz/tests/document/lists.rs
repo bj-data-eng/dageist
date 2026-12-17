@@ -249,8 +249,8 @@ enum Context {
 }
 
 /// The step that holds the expression, and the way from the step to the expression.
-fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Segment>) {
-    let held = || expression_from(col_call(column), links.clone());
+fn step_of(context: Context, column: &str, methods: Vec<Value>) -> (Value, Vec<Segment>) {
+    let held = || expression_from(col_call(column), methods.clone());
     let item = |parameter: &str| vec![Segment::Parameter(parameter.to_owned()), Segment::Item(0)];
     match context {
         Context::Select => (
@@ -276,7 +276,7 @@ fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Seg
                     "values": { "columns": [column] },
                     "aggregate_function": expression_from(
                         call("polars.element", json!({})),
-                        links,
+                        methods,
                     ),
                 }),
             ),
@@ -317,9 +317,9 @@ fn a_call_the_tables_do_not_measure_is_refused_before_polars_is_asked() {
                 ));
             }
         }
-        for (label, link) in calls {
+        for (label, method) in calls {
             asked += 1;
-            let held = expression_from(col_call(&column), vec![link]);
+            let held = expression_from(col_call(&column), vec![method]);
             let document = Document::read(
                 &document(vec![step(
                     "s",
@@ -429,7 +429,7 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
         let column = column_of(class);
         for (namespace, name, arguments) in methods() {
             let base = call(&format!("Expr.{namespace}.{name}"), arguments.clone());
-            for (follower, link) in &followers {
+            for (follower, method) in &followers {
                 for context in [Context::Select, Context::Sort, Context::PivotAggregate] {
                     // The contexts are asked of the calls that slice or aggregate: a sort key and a
                     // pivot's aggregate are one value or the rows.
@@ -443,8 +443,8 @@ fn no_method_followed_by_any_call_is_run_into_a_panic_of_polars() {
                         continue;
                     }
                     asked += 1;
-                    let links = vec![base.clone(), link.clone()];
-                    let (value, _) = step_of(context, &column, links);
+                    let methods = vec![base.clone(), method.clone()];
+                    let (value, _) = step_of(context, &column, methods);
                     let Ok(document) =
                         Document::read(&document(vec![value]), TimeZonePolicy::Validate)
                     else {
@@ -530,7 +530,7 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
         .expressions()
         .iter()
         .find(|traced| traced.location().path() == path)
-        .and_then(|traced| match traced.links().last()? {
+        .and_then(|traced| match traced.methods().last()? {
             Resolution::Dtype(dtype) => Some(native_dtype(dtype)),
             _ => report.steps()[0].schema().and_then(|schema| {
                 schema
@@ -550,7 +550,7 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
 fn arrays_of_other_widths_are_not_met_as_arrays_and_those_of_one_width_are() {
     let two = column_of(Representative::Array(Inner::Int64));
     let three = WIDE;
-    let on = |column: &str, links: Vec<Value>| expression_from(col_call(column), links);
+    let on = |column: &str, methods: Vec<Value>| expression_from(col_call(column), methods);
     let true_literal = || {
         expression_from(
             call("polars.lit", json!({ "value": { "boolean": true } })),
@@ -799,7 +799,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                 ));
             }
             for (start, before) in &starts {
-                for (label, link) in &calls {
+                for (label, method) in &calls {
                     for (context, after) in [
                         (Context::Select, None),
                         (Context::Select, Some(call("Expr.first", json!({})))),
@@ -814,10 +814,10 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                             continue;
                         }
                         asked += 1;
-                        let mut links = before.clone();
-                        links.push(link.clone());
-                        links.extend(after);
-                        let (value, _) = step_of(context, &column, links);
+                        let mut methods = before.clone();
+                        methods.push(method.clone());
+                        methods.extend(after);
+                        let (value, _) = step_of(context, &column, methods);
                         let Ok(document) =
                             Document::read(&document(vec![value]), TimeZonePolicy::Validate)
                         else {
@@ -1020,19 +1020,19 @@ fn no_argument_of_two_levels_is_run_into_a_panic_of_polars() {
     for (label, argument, has_no_class) in &arguments {
         let calls = every_method_given(argument);
         for receiver in &receivers {
-            for (what, link) in &calls {
+            for (what, method) in &calls {
                 let sensitive = SENSITIVE_METHODS.iter().any(|name| what.starts_with(name));
                 for context in [Context::Select, Context::PivotAggregate] {
                     if context == Context::PivotAggregate && !sensitive {
                         continue;
                     }
                     asked += 1;
-                    let links = if context == Context::PivotAggregate {
-                        vec![link.clone(), call("Expr.first", json!({}))]
+                    let methods = if context == Context::PivotAggregate {
+                        vec![method.clone(), call("Expr.first", json!({}))]
                     } else {
-                        vec![link.clone()]
+                        vec![method.clone()]
                     };
-                    let (value, _) = step_of(context, receiver, links);
+                    let (value, _) = step_of(context, receiver, methods);
                     let Ok(document) =
                         Document::read(&document(vec![value]), TimeZonePolicy::Validate)
                     else {
@@ -1165,9 +1165,9 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
     let mut asked = 0;
     for (column, before) in &starts {
         for (namespace, name, arguments) in methods() {
-            let mut links = before.clone();
-            links.push(call(&format!("Expr.{namespace}.{name}"), arguments.clone()));
-            let inner = expression_from(col_call(column), links);
+            let mut methods = before.clone();
+            methods.push(call(&format!("Expr.{namespace}.{name}"), arguments.clone()));
+            let inner = expression_from(col_call(column), methods);
             let held = a_condition_that_holds_twice(&inner, &array);
             let value = step(
                 "s",
@@ -1258,8 +1258,8 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
         array.clone(),
         WIDE.to_owned(),
     ];
-    let mut links: Vec<(String, Value)> = followers();
-    links.extend([
+    let mut methods: Vec<(String, Value)> = followers();
+    methods.extend([
         (
             "str.len_chars".to_owned(),
             call("Expr.str.len_chars", json!({})),
@@ -1293,7 +1293,7 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
                 };
                 given.insert(parameter.name().to_owned(), value);
             }
-            links.push((
+            methods.push((
                 format!("{} given {column}", entry.id().as_str()),
                 call(entry.id().as_str(), Value::Object(given)),
             ));
@@ -1302,9 +1302,9 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
     let mut found = Vec::new();
     let mut asked = 0;
     for (column, before) in &starts {
-        for (label, link) in &links {
+        for (label, method) in &methods {
             let mut chained = before.clone();
-            chained.push(link.clone());
+            chained.push(method.clone());
             let inner = expression_from(col_call(column), chained);
             let held = a_condition_that_holds_twice(&inner, &array);
             let value = step(
@@ -1374,7 +1374,7 @@ fn a_refused_method_of_lists_is_reported_at_its_location_with_the_words_of_the_w
         panic!("the step is refused by the walk: {}", refusal.cause());
     };
     let mut at = path;
-    at.push(Segment::Link(0));
+    at.push(Segment::Method(0));
     assert_eq!(refusal.location().path(), at);
     assert_eq!(walked.location().path(), at);
     assert_eq!(said.reason(), walked.refusal().reason());

@@ -826,7 +826,7 @@ fn things() -> Vec<ThingView> {
         Key => [ThingView::Key],
         EntryValue => [ThingView::EntryValue],
         Start => [ThingView::Start],
-        Link => [ThingView::Link],
+        Method => [ThingView::Method],
         ExpressionWithoutCall => [ThingView::ExpressionWithoutCall],
         Value => [ThingView::Value { of: ValueKindView::Expression }],
     )
@@ -847,7 +847,7 @@ fn wanted() -> Vec<WantedView> {
         Parameter => [WantedView::Parameter],
         Item => [WantedView::Item],
         EntryPart => [WantedView::EntryPart],
-        Link => [WantedView::Link],
+        Method => [WantedView::Method],
         GroupCall => [WantedView::GroupCall],
         Expression => [WantedView::Expression],
         List => [WantedView::List],

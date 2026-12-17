@@ -1563,8 +1563,8 @@ fn ranges() -> Vec<Range> {
     ]
 }
 
-fn on_column(column: &str, links: Vec<Value>) -> Value {
-    field_then(column, links)
+fn on_column(column: &str, methods: Vec<Value>) -> Value {
+    field_then(column, methods)
 }
 
 fn head(count: i64) -> Value {
@@ -1690,8 +1690,8 @@ fn start_call(expression: &Value) -> Value {
     expression["expression"]["start"].clone()
 }
 
-fn on_start(expression: &Value, links: Vec<Value>) -> Value {
-    expression_from(start_call(expression), links)
+fn on_start(expression: &Value, methods: Vec<Value>) -> Value {
+    expression_from(start_call(expression), methods)
 }
 
 fn with_form(range: &Range, parameter: &str, form: &Value) -> Value {
@@ -1996,16 +1996,16 @@ fn slice_grid(
         .axis(Choices::of("range", ranges_to_cut()), |point, start| {
             point.0.clone_from(start)
         })
-        .axis(Choices::of("chain", firsts), |point, links| {
-            point.1.clone_from(links)
+        .axis(Choices::of("chain", firsts), |point, methods| {
+            point.1.clone_from(methods)
         })
         .axis(Choices::of("cut", below_nothing_cuts()), |point, cut| {
             point.2.clone_from(cut)
         })
-        .judge(|(start, links, cut)| {
-            let mut links = links.clone();
-            links.push(cut.clone());
-            compare(&select_of(vec![on_start(start, links)]), Some(false))
+        .judge(|(start, methods, cut)| {
+            let mut methods = methods.clone();
+            methods.push(cut.clone());
+            compare(&select_of(vec![on_start(start, methods)]), Some(false))
                 .second_judge(parity::unwired())
         })
         .assert_agree(&[], cells);
@@ -2044,12 +2044,12 @@ fn a_range_is_not_sliced_by_a_negative_length_after_an_expression_polars_used_to
     );
 }
 
-fn then(expression: &Value, links: Vec<Value>) -> Value {
+fn then(expression: &Value, methods: Vec<Value>) -> Value {
     let mut extended = expression.clone();
-    let after = extended["expression"]["then"]
+    let after = extended["expression"]["methods"]
         .as_array_mut()
         .expect("the links of a chain");
-    after.extend(links);
+    after.extend(methods);
     extended
 }
 
@@ -2072,7 +2072,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             ("end", integer_literal(4)),
         ])
     };
-    let on = |start: Value, links: Vec<Value>| expression_from(start, links);
+    let on = |start: Value, methods: Vec<Value>| expression_from(start, methods);
     let input = |name: &str| json!({ "input": name });
     let literal = |number: i64| call("polars.lit", json!({ "value": { "integer": number } }));
     let with = |id: &str, parameter: &str, other: Value| call(id, json!({ parameter: other }));

@@ -204,8 +204,8 @@ impl From<Operand> for Held {
 fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<Value, String> {
     match held {
         Held::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(expression_from(start, links))
+            let (start, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(start, methods))
         }
         Held::Literal(written, word) => Ok(written.expression(word.as_deref())),
         Held::Typed(list, word) => Ok(list.expression(word.as_deref())),
@@ -217,17 +217,17 @@ fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<V
             )],
         )),
         Held::Built(column, wrap) => {
-            let (start, links) =
+            let (start, methods) =
                 given(column, Form::Column, expression_context, "as an expression")?;
-            Ok(gathered(expression_from(start, links), *wrap))
+            Ok(gathered(expression_from(start, methods), *wrap))
         }
         Held::Structed(column, wrap) => {
-            let (start, links) =
+            let (start, methods) =
                 given(column, Form::Column, expression_context, "as an expression")?;
             let record = expression_from(
                 call(
                     "polars.struct",
-                    json!({ "exprs": many(vec![expression_from(start, links)]) }),
+                    json!({ "exprs": many(vec![expression_from(start, methods)]) }),
                 ),
                 Vec::new(),
             );

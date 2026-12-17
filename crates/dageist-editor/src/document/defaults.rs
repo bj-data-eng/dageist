@@ -102,7 +102,7 @@ fn equals(value: &Value, default: &DefaultValue, role: Role) -> bool {
 /// The number or string an expression is made of when it is only a literal: a
 /// `polars.lit` with no methods and no other argument.
 fn alone_in(expression: &Expression) -> Option<&Value> {
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
     let Start::Call(call) = expression.start() else {
@@ -125,8 +125,8 @@ impl Step {
         let mut found = Vec::new();
         let base = Location::of_step(index, Some(self.id().clone()));
         in_call(self.call(), &base, &mut found);
-        for (at, link) in self.links().iter().enumerate() {
-            in_call(link, &base.clone().then(Segment::Link(at)), &mut found);
+        for (at, method) in self.methods().iter().enumerate() {
+            in_call(method, &base.clone().then(Segment::Method(at)), &mut found);
         }
         found
     }
@@ -151,8 +151,8 @@ fn in_value(value: &Value, at: &Location, found: &mut Vec<Location>) {
             if let Start::Call(start) = expression.start() {
                 in_call(start, &at.clone().then(Segment::Start), found);
             }
-            for (index, link) in expression.links().iter().enumerate() {
-                in_call(link, &at.clone().then(Segment::Link(index)), found);
+            for (index, method) in expression.methods().iter().enumerate() {
+                in_call(method, &at.clone().then(Segment::Method(index)), found);
             }
         }
         Value::Many(items) => {

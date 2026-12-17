@@ -435,14 +435,14 @@ const STEPS: &str = r#"{
   "steps": [
     {"id": "join", "call": {"entry": "LazyFrame.join", "arguments": {
       "other": {"table": "customers"},
-      "left_on": {"many": [{"expression": {"start": {"entry": "polars.col", "arguments": {"name": {"columns": ["customer"]}}}, "then": []}}]},
-      "right_on": {"many": [{"expression": {"start": {"entry": "polars.col", "arguments": {"name": {"columns": ["customer"]}}}, "then": []}}]},
+      "left_on": {"many": [{"expression": {"start": {"entry": "polars.col", "arguments": {"name": {"columns": ["customer"]}}}, "methods": []}}]},
+      "right_on": {"many": [{"expression": {"start": {"entry": "polars.col", "arguments": {"name": {"columns": ["customer"]}}}, "methods": []}}]},
       "how": {"choice": "left"}, "maintain_order": {"choice": "left"}}}},
     {"id": "large", "call": {"entry": "LazyFrame.with_columns", "arguments": {"named_exprs": {"pairs": [[{"columns": ["large"]},
       {"expression": {"start": {"entry": "polars.col", "arguments": {"name": {"columns": ["amount"]}}},
-        "then": [{"entry": "Expr.gt", "arguments": {"other": {"expression": {"start": {"input": "cutoff"}, "then": []}}}}]}}]]}}}},
+        "methods": [{"entry": "Expr.gt", "arguments": {"other": {"expression": {"start": {"input": "cutoff"}, "methods": []}}}}]}}]]}}}},
     {"id": "holiday_count", "call": {"entry": "LazyFrame.with_columns", "arguments": {"named_exprs": {"pairs": [[{"columns": ["holiday_count"]},
-      {"expression": {"start": {"input": "holidays"}, "then": [{"entry": "Expr.len", "arguments": {}}]}}]]}}}}
+      {"expression": {"start": {"input": "holidays"}, "methods": [{"entry": "Expr.len", "arguments": {}}]}}]]}}}}
   ]
 }"#;
 

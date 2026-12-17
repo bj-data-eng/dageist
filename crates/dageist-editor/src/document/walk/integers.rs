@@ -216,8 +216,8 @@ pub(super) fn fold_of_a_missing_comparison(
     arguments: &[(String, Operand)],
     questions: QuestionContext<'_>,
 ) -> Result<Fold, EngineError> {
-    let link = &expression.links()[at];
-    if !is_a_comparison_of_missing_values(link) {
+    let method = &expression.methods()[at];
+    if !is_a_comparison_of_missing_values(method) {
         return Ok(Fold::Kept);
     }
     // What is compared, and the literals it is compared with: the value the expression has come to
@@ -225,9 +225,9 @@ pub(super) fn fold_of_a_missing_comparison(
     // it is given with the first call.
     let mut compared: Vec<(Option<Representative>, Shape, Vec<Typed>)> = Vec::new();
     if let Cur::Value { dtype, shape, .. } = receiver {
-        let literals = operands(link)
+        let literals = operands(method)
             .into_iter()
-            .filter(|operand| operand.links().is_empty())
+            .filter(|operand| operand.methods().is_empty())
             .filter_map(|operand| match operand.start() {
                 Start::Call(call) => literal_of(call, questions).transpose(),
                 Start::Input(_) | Start::Hole => None,
@@ -304,7 +304,7 @@ const fn is_an_integer(dtype: Representative) -> bool {
 
 /// Whether an expression is a negative integer and no more.
 pub(super) fn is_a_negative_integer(expression: &Expression) -> bool {
-    expression.links().is_empty()
+    expression.methods().is_empty()
         && matches!(expression.start(), Start::Call(start)
             if start.entry_id() == "polars.lit"
                 && matches!(start.argument("value"), Some(Value::Integer(number)) if *number < 0))

@@ -219,7 +219,7 @@ pub(super) enum Decision {
 
 pub(super) struct OwnedAdmission {
     call: Call,
-    links: Vec<Call>,
+    methods: Vec<Call>,
     unjudged: bool,
 }
 
@@ -268,7 +268,7 @@ impl<'doc> DocumentGate<'doc> for Gate<'doc> {
                     id: &steps[turn.index],
                     ordinal: turn.ordinal,
                     call: &admitted.call,
-                    links: &admitted.links,
+                    methods: &admitted.methods,
                     unjudged: admitted.unjudged,
                 }))
             }
@@ -516,7 +516,7 @@ impl Conversation {
                 index,
                 id,
                 call,
-                links,
+                methods,
                 unjudged,
                 ..
             } => {
@@ -529,14 +529,14 @@ impl Conversation {
                     return Ok(());
                 }
                 let call = call.into_model(policy).map_err(WorkerError::Model)?;
-                let links = links
+                let methods = methods
                     .into_iter()
-                    .map(|link| link.into_model(policy))
+                    .map(|method| method.into_model(policy))
                     .collect::<Result<Vec<_>, _>>()
                     .map_err(WorkerError::Model)?;
                 Decision::Allow(OwnedAdmission {
                     call,
-                    links,
+                    methods,
                     unjudged,
                 })
             }

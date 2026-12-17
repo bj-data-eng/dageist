@@ -49,7 +49,7 @@ function call(entry: string, given: CallView['arguments'] = []): CallView {
 
 /** An expression that reads the column `name`, as an argument. */
 function field(name: string) {
-  return { kind: 'expression', start: { kind: 'call', call: col(name) }, links: [] } as const;
+  return { kind: 'expression', start: { kind: 'call', call: col(name) }, methods: [] } as const;
 }
 
 describe('a function that takes several values', () => {
@@ -279,7 +279,7 @@ describe('the values of a list', () => {
     const chained = {
       kind: 'expression',
       start: { kind: 'call', call: col('x') },
-      links: [{ entry: 'Expr.abs', arguments: [] }],
+      methods: [{ entry: 'Expr.abs', arguments: [] }],
     } as const;
     const given = call('polars.arg_sort_by', [
       { parameter: 'exprs', value: field('a') },
@@ -291,7 +291,10 @@ describe('the values of a list', () => {
       valueLabels(
         entry,
         call('polars.arg_sort_by', [
-          { parameter: 'exprs', value: { kind: 'expression', start: { kind: 'hole' }, links: [] } },
+          {
+            parameter: 'exprs',
+            value: { kind: 'expression', start: { kind: 'hole' }, methods: [] },
+          },
         ]),
         'exprs',
       ),

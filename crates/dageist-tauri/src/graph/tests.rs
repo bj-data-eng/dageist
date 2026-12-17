@@ -821,7 +821,7 @@ fn workspace_with_a_zone_outside_the_database(folder: &std::path::Path) -> NodeI
             { "expression": { "start": {
                 "entry": "polars.lit",
                 "arguments": { "value": { "integer": 1 }, "dtype": { "dtype": zone } }
-            }, "then": [] } }
+            }, "methods": [] } }
         ] } } }
     }] })
     .to_string();

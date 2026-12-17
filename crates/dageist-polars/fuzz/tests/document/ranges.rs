@@ -285,8 +285,8 @@ fn repeat(arguments: Vec<(&str, Value)>) -> Value {
     start_of("polars.repeat", arguments)
 }
 
-fn on_column(column: &str, links: Vec<Value>) -> Value {
-    field_then(column, links)
+fn on_column(column: &str, methods: Vec<Value>) -> Value {
+    field_then(column, methods)
 }
 
 fn head(count: i64) -> Value {
@@ -297,8 +297,8 @@ fn start_call(expression: &Value) -> Value {
     expression["expression"]["start"].clone()
 }
 
-fn on_start(expression: &Value, links: Vec<Value>) -> Value {
-    expression_from(start_call(expression), links)
+fn on_start(expression: &Value, methods: Vec<Value>) -> Value {
+    expression_from(start_call(expression), methods)
 }
 
 fn refused_by(report: &Report, rule: &str) -> bool {

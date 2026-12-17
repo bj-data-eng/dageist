@@ -23,7 +23,7 @@ pub enum CallPosition {
     /// The function an expression begins with.
     Start,
     /// A method after the function an expression begins with.
-    Link,
+    Method,
     /// A call after a step begins with a `group_by`.
     Grouped,
 }
@@ -41,7 +41,7 @@ impl CallPosition {
                 )
                 | (Self::Start, EntryKind::Function | EntryKind::Condition)
                 | (
-                    Self::Link,
+                    Self::Method,
                     EntryKind::Expression | EntryKind::ConditionStep | EntryKind::ConditionEnd,
                 )
         )
@@ -53,7 +53,7 @@ impl CallPosition {
         match self {
             Self::Step => "a step",
             Self::Start => "the function an expression starts with",
-            Self::Link => "a method of an expression",
+            Self::Method => "a method of an expression",
             Self::Grouped => "a method after `group_by`",
         }
     }
@@ -82,7 +82,7 @@ pub enum ConditionNeed {
     /// A regular expression method must wait for `then`.
     Then,
     /// The condition call has no known transition.
-    KnownLink,
+    KnownConditionMethod,
 }
 
 impl ConditionNeed {
@@ -92,7 +92,7 @@ impl ConditionNeed {
         match self {
             Self::Stage(stage) => stage.name(),
             Self::Then => "`then`",
-            Self::KnownLink => "`when` or `then`",
+            Self::KnownConditionMethod => "`when` or `then`",
         }
     }
 }
@@ -126,7 +126,7 @@ impl ConditionStage {
         matches!(self, Self::When | Self::ChainedWhen)
     }
 
-    /// Advances through a method accepted by [`CallPosition::Link`].
+    /// Advances through a method accepted by [`CallPosition::Method`].
     ///
     /// # Errors
     ///
@@ -146,7 +146,7 @@ impl ConditionStage {
             "ChainedWhen.then" => (Self::ChainedWhen, Self::ChainedThen),
             "ChainedThen.when" => (Self::ChainedThen, Self::ChainedWhen),
             "ChainedThen.otherwise" => (Self::ChainedThen, Self::Value),
-            _ => return Err(ConditionNeed::KnownLink),
+            _ => return Err(ConditionNeed::KnownConditionMethod),
         };
         if needs == self {
             Ok(leaves)
@@ -598,7 +598,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
         let Value::Expression(expression) = call.argument(name)? else {
             return None;
         };
-        if !expression.links().is_empty() {
+        if !expression.methods().is_empty() {
             return None;
         }
         let Start::Call(lit) = expression.start() else {
@@ -715,11 +715,11 @@ fn is_integer_dtype(value: &Value) -> bool {
 /// `Expr::extract_i64`: a literal, a cast of a constant to an integer dtype, and the difference
 /// of two constants; an operator it cannot subtract is unreachable code, and the rest is refused.
 fn constant_of(expression: &Expression) -> Constant {
-    read_constant(expression.start(), expression.links())
+    read_constant(expression.start(), expression.methods())
 }
 
-fn read_constant(start: &Start, links: &[Call]) -> Constant {
-    let Some((last, before)) = links.split_last() else {
+fn read_constant(start: &Start, methods: &[Call]) -> Constant {
+    let Some((last, before)) = methods.split_last() else {
         let Start::Call(call) = start else {
             return Constant::NotConstant;
         };
@@ -798,7 +798,7 @@ pub fn constants(call: &Call, entry: &Entry) -> Vec<(&'static str, Constant)> {
 /// The integer `expression` is when it is an integer literal and nothing more: a literal without
 /// an explicit dtype, which would cast it, and no methods after it.
 fn integer_literal(expression: &Expression) -> Option<i64> {
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
     let Start::Call(call) = expression.start() else {
@@ -816,7 +816,7 @@ fn integer_literal(expression: &Expression) -> Option<i64> {
 /// The number `expression` is when it is a numeric literal and nothing more: a literal without an
 /// explicit dtype and no methods after it.
 fn typed_number(expression: &Expression) -> Option<Part> {
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
     let Start::Call(call) = expression.start() else {
@@ -957,7 +957,7 @@ pub fn floats(call: &Call, entry: &Entry) -> Vec<(&'static str, f64)> {
 /// The string `expression` is when it is a string literal and nothing more: a literal without an
 /// explicit dtype and no methods after it.
 fn string_literal(expression: &Expression) -> Option<&String> {
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
     let Start::Call(call) = expression.start() else {

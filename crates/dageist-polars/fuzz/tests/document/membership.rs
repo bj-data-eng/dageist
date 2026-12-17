@@ -286,7 +286,7 @@ fn a_connected_list_given_to_is_in_is_its_values_looked_up_and_is_allowed() {
 #[test]
 fn an_expression_of_a_connected_list_given_to_is_in_is_refused_until_it_is_imploded() {
     let with_methods =
-        |links: Vec<Value>| field_then("a", vec![is_in(from_input("wanted", links))]);
+        |methods: Vec<Value>| field_then("a", vec![is_in(from_input("wanted", methods))]);
     let unique = || call("Expr.unique", json!({}));
     assert_eq!(refused_by_a_rule(with_methods(vec![unique()])).0, RULE);
     let imploded = with_methods(vec![unique(), implode()]);

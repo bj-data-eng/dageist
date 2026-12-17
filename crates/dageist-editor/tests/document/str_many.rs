@@ -276,7 +276,7 @@ fn a_null_list_literal_gives_nulls_whatever_the_other_list_holds() {
 /// which is no list literal, so that the rules do not read it (#258).
 fn given(list: Value) -> Value {
     let mut held = list;
-    held["expression"]["then"] = json!([call("Expr.first", json!({}))]);
+    held["expression"]["methods"] = json!([call("Expr.first", json!({}))]);
     held
 }
 

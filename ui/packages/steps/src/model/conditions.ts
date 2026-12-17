@@ -67,7 +67,7 @@ export interface ConditionGroup {
  */
 export function groupOf(expression: ExpressionView): ConditionGroup | null {
   const call = startCall(expression.start);
-  if (call === null || expression.links.length > 0) return null;
+  if (call === null || expression.methods.length > 0) return null;
   const word = groupWordOf(call.entry);
   return word === null ? null : { word, call, lines: givenOf(call, GROUP_LINES) };
 }

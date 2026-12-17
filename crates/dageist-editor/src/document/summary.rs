@@ -183,7 +183,7 @@ impl Say<'_> {
     }
 
     fn expression(&self, expression: &Expression) -> String {
-        if !expression.links().is_empty() {
+        if !expression.methods().is_empty() {
             return self.phrase(SummaryPhrase::Worked);
         }
         match expression.start() {
@@ -224,10 +224,10 @@ impl Say<'_> {
         let Value::Expression(expression) = condition else {
             return self.phrase(SummaryPhrase::Worked);
         };
-        let (Some(link), 1) = (expression.links().first(), expression.links().len()) else {
+        let (Some(method), 1) = (expression.methods().first(), expression.methods().len()) else {
             return self.phrase(SummaryPhrase::Worked);
         };
-        let Some(sign) = Comparison::of_entry(link.entry_id()) else {
+        let Some(sign) = Comparison::of_entry(method.entry_id()) else {
             return self.phrase(SummaryPhrase::Worked);
         };
         let field = match expression.start() {
@@ -240,7 +240,7 @@ impl Say<'_> {
             }
             _ => return self.phrase(SummaryPhrase::Worked),
         };
-        match link.argument("other") {
+        match method.argument("other") {
             Some(other) => self.compared(&field, sign, other),
             None => self.phrase(SummaryPhrase::Worked),
         }

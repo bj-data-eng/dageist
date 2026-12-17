@@ -128,7 +128,7 @@ fn a_duration_literal_that_is_no_duration_is_refused_at_its_method_with_polars_w
             [
                 Segment::Parameter("named_exprs".to_owned()),
                 Segment::Value(0),
-                Segment::Link(0),
+                Segment::Method(0),
             ],
             "{id}"
         );
@@ -338,7 +338,7 @@ fn an_unknown_time_zone_is_refused_at_its_method_with_polars_words() {
         assert_eq!(refusal.location(), walked.location(), "{id}");
         assert_eq!(
             refusal.location().path().last(),
-            Some(&Segment::Link(0)),
+            Some(&Segment::Method(0)),
             "{id}"
         );
         assert!(

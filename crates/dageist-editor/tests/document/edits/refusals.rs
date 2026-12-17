@@ -108,14 +108,14 @@ fn a_segment_that_what_is_there_does_not_have_is_refused_and_says_what_is_there(
             )
         },
     );
-    let link_of_a_choice = inside(
+    let method_of_a_choice = inside(
         2,
         "third",
-        vec![parameter("how"), Segment::Link(0), parameter("n")],
+        vec![parameter("how"), Segment::Method(0), parameter("n")],
     );
     assert_refused(
-        document.clear_argument(&link_of_a_choice),
-        &inside(2, "third", vec![parameter("how"), Segment::Link(0)]),
+        document.clear_argument(&method_of_a_choice),
+        &inside(2, "third", vec![parameter("how"), Segment::Method(0)]),
         |problem| {
             matches!(
                 problem,
@@ -150,14 +150,14 @@ fn a_location_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
         |problem| matches!(problem, EditProblem::WrongLocation { .. }),
     );
     assert_refused(
-        document.remove_link(&step_at(0, "first")),
+        document.remove_method(&step_at(0, "first")),
         &step_at(0, "first"),
         |problem| matches!(problem, EditProblem::WrongLocation { .. }),
     );
     // A choice holds no expression to put a method in.
     let how = inside(2, "third", vec![parameter("how")]);
     assert_refused(
-        document.insert_link(&how, 0, "Expr.abs", None, questions),
+        document.insert_method(&how, 0, "Expr.abs", None, questions),
         &how,
         |problem| {
             matches!(
@@ -203,7 +203,7 @@ fn a_position_out_of_bounds_is_refused_for_the_list_it_was_asked_in() {
     );
     let expression = inside(0, "first", vec![parameter("exprs"), Segment::Item(0)]);
     assert_refused(
-        document.insert_link(&expression, 2, "Expr.abs", None, questions),
+        document.insert_method(&expression, 2, "Expr.abs", None, questions),
         &expression,
         |problem| matches!(problem, EditProblem::OutOfRange { index: 2, len: 0 }),
     );
@@ -225,18 +225,18 @@ fn an_entry_the_catalogue_lacks_is_refused_where_the_edit_names_it() {
     let document = document();
     let expression = inside(0, "first", vec![parameter("exprs"), Segment::Item(0)]);
     assert_refused(
-        document.insert_link(&expression, 0, "Expr.levitate", None, questions),
+        document.insert_method(&expression, 0, "Expr.levitate", None, questions),
         &expression,
         |problem| matches!(problem, EditProblem::UnknownEntry(id) if id == "Expr.levitate"),
     );
     assert_refused(
-        document.swap_link(
-            &expression.clone().then(Segment::Link(0)),
+        document.swap_method(
+            &expression.clone().then(Segment::Method(0)),
             "Expr.levitate",
             None,
             questions,
         ),
-        &expression.then(Segment::Link(0)),
+        &expression.then(Segment::Method(0)),
         |problem| matches!(problem, EditProblem::UnknownEntry(_)),
     );
     let frame = StepFrame {
@@ -406,7 +406,7 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
     ]);
     let expression = inside(0, "calc", vec![parameter("exprs"), Segment::Item(0)]);
     assert_refused(
-        document.move_link(&expression.clone().then(Segment::Link(0)), 2),
+        document.move_method(&expression.clone().then(Segment::Method(0)), 2),
         &expression,
         |problem| matches!(problem, EditProblem::OutOfRange { index: 2, len: 2 }),
     );
@@ -439,10 +439,10 @@ fn a_refusal_of_a_location_with_the_largest_index_can_be_shown() {
             EditProblem::DoesNotFit { found: list },
         ),
         (
-            Segment::Link(usize::MAX),
+            Segment::Method(usize::MAX),
             EditProblem::WrongLocation {
                 needs: Wanted::Argument,
-                found: Thing::Link,
+                found: Thing::Method,
             },
         ),
     ];

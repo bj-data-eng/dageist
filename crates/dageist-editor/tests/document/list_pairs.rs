@@ -176,9 +176,9 @@ fn a_set_beside_a_null_is_allowed_in_every_context() {
                 "{method} beside a null {form} in a select"
             );
             let followed = |tail: Vec<Value>| {
-                let mut links = vec![call(method, json!({ "other": nulled.clone() }))];
-                links.extend(tail);
-                expression_from(col_call("whole"), links)
+                let mut methods = vec![call(method, json!({ "other": nulled.clone() }))];
+                methods.extend(tail);
+                expression_from(col_call("whole"), methods)
             };
             for tail in [
                 vec![call("Expr.first", json!({}))],

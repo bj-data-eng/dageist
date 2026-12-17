@@ -75,7 +75,9 @@ fn refused_argument(error: ArgumentError) -> DocumentRefusal {
 
 fn check_nested_expressions(value: &Value) -> Result<(), DocumentRefusal> {
     match value {
-        Value::Expression(expression) => check_expression(expression.start(), expression.links())?,
+        Value::Expression(expression) => {
+            check_expression(expression.start(), expression.methods())?
+        }
         Value::Many(items) => {
             for (at, item) in items.iter().enumerate() {
                 check_nested_expressions(item).map_err(|error| error.under(Segment::Item(at)))?;
@@ -119,9 +121,9 @@ impl Step {
         if hole_in_call(self.call(), &mut path) {
             return Some(path);
         }
-        for (at, link) in self.links().iter().enumerate() {
-            path.push(Segment::Link(at));
-            if hole_in_call(link, &mut path) {
+        for (at, method) in self.methods().iter().enumerate() {
+            path.push(Segment::Method(at));
+            if hole_in_call(method, &mut path) {
                 return Some(path);
             }
             path.pop();
@@ -175,9 +177,9 @@ fn hole_in_expression(expression: &Expression, path: &mut Vec<Segment>) -> bool 
         Start::Call(_) | Start::Input(_) => {}
     }
     path.pop();
-    for (at, link) in expression.links().iter().enumerate() {
-        path.push(Segment::Link(at));
-        if hole_in_call(link, path) {
+    for (at, method) in expression.methods().iter().enumerate() {
+        path.push(Segment::Method(at));
+        if hole_in_call(method, path) {
             return true;
         }
         path.pop();
@@ -185,19 +187,19 @@ fn hole_in_expression(expression: &Expression, path: &mut Vec<Segment>) -> bool 
     false
 }
 
-/// The expression that begins with `start` and continues with the methods in `links`.
+/// The expression that begins with `start` and continues with the methods in `methods`.
 ///
 /// # Errors
 ///
 /// When a call or its arguments are refused, a method of a `pl.when` expression does not
 /// follow what comes before it, or the expression ends in a condition that
 /// still lacks its `then`. The `Location` is `start` or the method.
-pub fn checked_expression(start: Start, links: Vec<Call>) -> Result<Expression, DocumentRefusal> {
-    check_expression(&start, &links)?;
-    Ok(Expression::from_parts(start, links))
+pub fn checked_expression(start: Start, methods: Vec<Call>) -> Result<Expression, DocumentRefusal> {
+    check_expression(&start, &methods)?;
+    Ok(Expression::from_parts(start, methods))
 }
 
-fn check_expression(start: &Start, links: &[Call]) -> Result<(), DocumentRefusal> {
+fn check_expression(start: &Start, methods: &[Call]) -> Result<(), DocumentRefusal> {
     let start_entry = match start {
         Start::Input(_) | Start::Hole => None,
         Start::Call(call) => {
@@ -208,10 +210,10 @@ fn check_expression(start: &Start, links: &[Call]) -> Result<(), DocumentRefusal
         }
     };
     let mut stage = ConditionStage::from_start(start_entry);
-    for (at, link) in links.iter().enumerate() {
-        let refused = |cause| DocumentRefusal::new(cause).under(Segment::Link(at));
-        let entry = checked_entry(link).map_err(|error| error.under(Segment::Link(at)))?;
-        check_position(CallPosition::Link, entry).map_err(refused)?;
+    for (at, method) in methods.iter().enumerate() {
+        let refused = |cause| DocumentRefusal::new(cause).under(Segment::Method(at));
+        let entry = checked_entry(method).map_err(|error| error.under(Segment::Method(at)))?;
+        check_position(CallPosition::Method, entry).map_err(refused)?;
         stage = stage.after(entry).map_err(|need| {
             refused(Cause::OutOfOrder {
                 entry: entry.id().as_str(),
@@ -221,10 +223,10 @@ fn check_expression(start: &Start, links: &[Call]) -> Result<(), DocumentRefusal
         })?;
     }
     if stage.needs_then() {
-        let last = links
+        let last = methods
             .len()
             .checked_sub(1)
-            .map_or(Segment::Start, Segment::Link);
+            .map_or(Segment::Start, Segment::Method);
         return Err(DocumentRefusal::new(Cause::UnfinishedCondition { needs: "then" }).under(last));
     }
     Ok(())
@@ -238,7 +240,7 @@ fn check_expression(start: &Start, links: &[Call]) -> Result<(), DocumentRefusal
 pub struct Step {
     id: StepId,
     call: Call,
-    links: Vec<Call>,
+    methods: Vec<Call>,
 }
 
 impl Step {
@@ -252,23 +254,27 @@ impl Step {
         Self::with_methods(id, call, Vec::new())
     }
 
-    /// The step `id` that makes `call` and the calls in `links` after it, which are calls on a
+    /// The step `id` that makes `call` and the calls in `methods` after it, which are calls on a
     /// group by, which only `group_by` gives: no call follows another method of a lazy frame.
     ///
     /// # Errors
     ///
-    /// When the call's entry is not a method of a lazy frame, a call in `links` is not a call of a
+    /// When the call's entry is not a method of a lazy frame, a call in `methods` is not a call of a
     /// group by, those calls do not follow one another as Python's calls do, with at most one
     /// `having` and then exactly one call that finishes the grouping, or `group_by` is not
     /// finished. The `Location` is that call, or the last call when the step stops before it is
     /// finished.
-    pub fn with_methods(id: StepId, call: Call, links: Vec<Call>) -> Result<Self, DocumentRefusal> {
+    pub fn with_methods(
+        id: StepId,
+        call: Call,
+        methods: Vec<Call>,
+    ) -> Result<Self, DocumentRefusal> {
         let entry = checked_entry(&call)?;
         check_position(CallPosition::Step, entry).map_err(DocumentRefusal::new)?;
         let mut stage = GroupStage::from_start(entry);
-        for (at, link) in links.iter().enumerate() {
-            let refused = |cause| DocumentRefusal::new(cause).under(Segment::Link(at));
-            let entry = checked_entry(link).map_err(|error| error.under(Segment::Link(at)))?;
+        for (at, method) in methods.iter().enumerate() {
+            let refused = |cause| DocumentRefusal::new(cause).under(Segment::Method(at));
+            let entry = checked_entry(method).map_err(|error| error.under(Segment::Method(at)))?;
             check_position(CallPosition::Grouped, entry).map_err(refused)?;
             stage = stage.after(entry).map_err(|needed| {
                 refused(Cause::OutOfOrder {
@@ -279,16 +285,16 @@ impl Step {
             })?;
         }
         if stage.is_unfinished() {
-            let last = links
+            let last = methods
                 .len()
                 .checked_sub(1)
-                .map_or_else(Vec::new, |at| vec![Segment::Link(at)]);
+                .map_or_else(Vec::new, |at| vec![Segment::Method(at)]);
             return Err(DocumentRefusal::new(Cause::UnfinishedGrouping {
                 found: stage.name(),
             })
             .under_all(last));
         }
-        Ok(Self { id, call, links })
+        Ok(Self { id, call, methods })
     }
 
     /// The step's name.
@@ -306,14 +312,14 @@ impl Step {
     /// The calls on a group by that follow the call of a step that groups, in order, and no call
     /// for any other step.
     #[must_use]
-    pub fn links(&self) -> &[Call] {
-        &self.links
+    pub fn methods(&self) -> &[Call] {
+        &self.methods
     }
 
     /// The calls of the step, in the order they are made: the call that begins it and then the
     /// calls on its group by.
     pub fn calls(&self) -> impl Iterator<Item = &Call> {
-        std::iter::once(&self.call).chain(&self.links)
+        std::iter::once(&self.call).chain(&self.methods)
     }
 }
 

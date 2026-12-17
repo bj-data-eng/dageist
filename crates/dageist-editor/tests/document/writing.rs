@@ -13,17 +13,17 @@ use dageist_test_support::corpus::timing_steps;
 const CANONICAL: &str = concat!(
     r#"{"version":1,"steps":["#,
     r#"{"id":"columns","call":{"entry":"LazyFrame.with_columns","arguments":{"named_exprs":{"pairs":["#,
-    r#"[{"columns":["x"]},{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":2.5},"dtype":{"dtype":"Float32"}}},"then":[{"entry":"Expr.cum_sum","arguments":{"reverse":{"boolean":true}}}]}}],"#,
-    r#"[{"columns":["y"]},{"expression":{"start":{"input":"cutoff"},"then":[{"entry":"Expr.dt.offset_by","arguments":{"by":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"1mo"}}},"then":[]}}}}]}}],"#,
-    r#"[{"columns":["z"]},{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":-7},"dtype":{"dtype":"Datetime(time_unit='ns', time_zone='UTC')"}}},"then":[]}}]"#,
+    r#"[{"columns":["x"]},{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":2.5},"dtype":{"dtype":"Float32"}}},"methods":[{"entry":"Expr.cum_sum","arguments":{"reverse":{"boolean":true}}}]}}],"#,
+    r#"[{"columns":["y"]},{"expression":{"start":{"input":"cutoff"},"methods":[{"entry":"Expr.dt.offset_by","arguments":{"by":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"1mo"}}},"methods":[]}}}}]}}],"#,
+    r#"[{"columns":["z"]},{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":-7},"dtype":{"dtype":"Datetime(time_unit='ns', time_zone='UTC')"}}},"methods":[]}}]"#,
     r#"]}}}},"#,
     r#"{"id":"join","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"left_on":{"many":["#,
-    r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"then":[]}}]},"#,
+    r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}]},"#,
     r#""how":{"choice":"left"},"coalesce":{"boolean":null},"suffix":{"string":"_r"},"force_parallel":{"boolean":false}}}},"#,
     r#"{"id":"condition","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.when","arguments":{"predicates":{"many":["#,
-    r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[]}}]}}},"then":["#,
-    r#"{"entry":"When.then","arguments":{"statement":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"y"}}},"then":[]}}}},"#,
-    r#"{"entry":"Then.otherwise","arguments":{"statement":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"n"}}},"then":[]}}}}]}}]}}}}"#,
+    r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]}}},"methods":["#,
+    r#"{"entry":"When.then","arguments":{"statement":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"y"}}},"methods":[]}}}},"#,
+    r#"{"entry":"Then.otherwise","arguments":{"statement":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"string":"n"}}},"methods":[]}}}}]}}]}}}}"#,
     r#"]}"#,
 );
 
@@ -91,7 +91,7 @@ fn a_document_made_in_code_is_written_in_the_format() {
     let expected = concat!(
         r#"{"version":1,"steps":[{"id":"by_key","call":{"entry":"LazyFrame.sort","arguments":{"#,
         r#""by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"#,
-        r#""name":{"columns":["document_id"]}}},"then":[]}}]}}}}]}"#,
+        r#""name":{"columns":["document_id"]}}},"methods":[]}}]}}}}]}"#,
     );
     assert_eq!(document.write(), expected);
     assert_eq!(
@@ -122,7 +122,7 @@ fn a_pattern_is_written_and_read_as_a_type_of_its_own_and_one_that_is_no_regular
         format!(
             concat!(
                 r#"{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":["#,
-                r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["owner"]}}}}}},"then":["#,
+                r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["owner"]}}}}}},"methods":["#,
                 r#"{{"entry":"Expr.str.contains","arguments":{{"pattern":{pattern}}}}}]}}}}]}}}}}}}}]}}"#,
             ),
             pattern = pattern
@@ -144,7 +144,7 @@ fn a_pattern_is_written_and_read_as_a_type_of_its_own_and_one_that_is_no_regular
 
 #[test]
 fn a_document_is_written_indented_for_a_file_and_reads_back_the_same() {
-    let compact = r#"{"version":1,"steps":[{"id":"top","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.element","arguments":{}},"then":[]}}]}}}}]}"#;
+    let compact = r#"{"version":1,"steps":[{"id":"top","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.element","arguments":{}},"methods":[]}}]}}}}]}"#;
     let document = Document::read(compact, TimeZonePolicy::Validate).expect("a document");
     let indented = document.write_indented();
     assert_eq!(
@@ -166,7 +166,7 @@ fn a_document_is_written_indented_for_a_file_and_reads_back_the_same() {
             "                    \"entry\": \"polars.element\",\n",
             "                    \"arguments\": {}\n",
             "                  },\n",
-            "                  \"then\": []\n",
+            "                  \"methods\": []\n",
             "                }\n",
             "              }\n",
             "            ]\n",

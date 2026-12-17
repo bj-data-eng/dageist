@@ -27,18 +27,18 @@ pub enum Resolution {
 pub struct ExpressionDtypes {
     location: Location,
     start: Resolution,
-    links: Vec<Resolution>,
+    methods: Vec<Resolution>,
 }
 
 impl ExpressionDtypes {
     /// Records what the expression begins with, resolved, and the resolutions of its methods at one
     /// location.
     #[must_use]
-    pub const fn new(location: Location, start: Resolution, links: Vec<Resolution>) -> Self {
+    pub const fn new(location: Location, start: Resolution, methods: Vec<Resolution>) -> Self {
         Self {
             location,
             start,
-            links,
+            methods,
         }
     }
 
@@ -57,8 +57,8 @@ impl ExpressionDtypes {
 
     /// What the expression has after each method, in order.
     #[must_use]
-    pub fn links(&self) -> &[Resolution] {
-        &self.links
+    pub fn methods(&self) -> &[Resolution] {
+        &self.methods
     }
 }
 

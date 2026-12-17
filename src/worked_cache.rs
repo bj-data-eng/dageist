@@ -586,7 +586,7 @@ fn cacheable_value(value: &Value, depth: usize) -> bool {
                 Start::Input(_) => None,
                 Start::Hole => return false,
             };
-            start.into_iter().chain(expression.links()).all(|call| {
+            start.into_iter().chain(expression.methods()).all(|call| {
                 matches!(
                     call.entry_id(),
                     "polars.col"

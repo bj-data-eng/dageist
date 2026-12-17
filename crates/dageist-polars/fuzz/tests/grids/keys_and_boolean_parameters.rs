@@ -313,8 +313,8 @@ fn key_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, "as a key")?;
-            Ok(expression_from(start, links))
+            let (start, methods) = given(column, *form, expression_context, "as a key")?;
+            Ok(expression_from(start, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -382,10 +382,10 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     let arguments = Value::Object(arguments(spec)?);
     let held = match &spec.receiver {
         Some(Receiver::Column(held, form)) => {
-            let (start, mut links) =
+            let (start, mut methods) =
                 given(held, *form, spec.expression_context, "as the receiver")?;
-            links.push(call(spec.which.id(), arguments));
-            expression_from(start, links)
+            methods.push(call(spec.which.id(), arguments));
+            expression_from(start, methods)
         }
         Some(Receiver::List(held)) => expression_from(
             call("polars.concat_list", json!({ "exprs": column(&held.name) })),
@@ -399,18 +399,18 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             vec![call(spec.which.id(), arguments)],
         ),
         Some(Receiver::Zoned(held, zone)) => {
-            let (start, mut links) = given(
+            let (start, mut methods) = given(
                 held,
                 Form::Column,
                 spec.expression_context,
                 "as the receiver",
             )?;
-            links.push(call(
+            methods.push(call(
                 "Expr.dt.convert_time_zone",
                 json!({ "time_zone": { "time_zone": zone } }),
             ));
-            links.push(call(spec.which.id(), arguments));
-            expression_from(start, links)
+            methods.push(call(spec.which.id(), arguments));
+            expression_from(start, methods)
         }
         None => expression_from(call(spec.which.id(), arguments), Vec::new()),
     };
@@ -574,7 +574,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
         .filter(|_| held)
         .and_then(|case| match point.which {
             Some(Which::TopKBy | Which::BottomKBy) => {
-                dageist_polars_fuzz::judge::exact_link_dtype_difference(case, before)
+                dageist_polars_fuzz::judge::exact_method_dtype_difference(case, before)
             }
             Some(Which::ArgSortBy) => {
                 dageist_polars_fuzz::judge::exact_start_dtype_difference(case)

@@ -88,8 +88,8 @@ fn number(value: i64) -> Call {
     call("polars.lit", vec![("value", Value::Integer(value))])
 }
 
-fn expression_from(start: Call, links: Vec<Call>) -> Expression {
-    checked_expression(Start::Call(start), links).expect("an expression")
+fn expression_from(start: Call, methods: Vec<Call>) -> Expression {
+    checked_expression(Start::Call(start), methods).expect("an expression")
 }
 
 /// One value that stands for a value of a dtype: the first value of a column, or a number.
@@ -105,15 +105,15 @@ fn taken(expression: &Expression) -> Expression {
     let Start::Call(start) = expression.start() else {
         panic!("a start")
     };
-    let mut links = expression.links().to_vec();
-    links.push(call(
+    let mut methods = expression.methods().to_vec();
+    methods.push(call(
         "Expr.head",
         vec![(
             "n",
             Value::Expression(expression_from(number(1), Vec::new())),
         )],
     ));
-    checked_expression(Start::Call(start.clone()), links).expect("an expression")
+    checked_expression(Start::Call(start.clone()), methods).expect("an expression")
 }
 
 /// The window over `k` that ends the expression, whose values are a value for each row of a group
@@ -368,7 +368,7 @@ fn check(
                 // The rows of the receiver, which a sort ranks by the key, in the window where the
                 // cell asks for them; the fill of a shift is one value, and so is the receiver of
                 // the call that is its fill.
-                let mut links = if is_a_start || (windowed && rows) {
+                let mut methods = if is_a_start || (windowed && rows) {
                     Vec::new()
                 } else {
                     vec![call("Expr.first", Vec::new())]
@@ -376,21 +376,21 @@ fn check(
                 let start = if is_a_start {
                     Start::Call(called)
                 } else {
-                    links.push(called);
+                    methods.push(called);
                     Start::Call(column(receiver?))
                 };
                 if windowed {
-                    links.push(over(strategy));
+                    methods.push(over(strategy));
                 }
-                checked_expression(start, links).ok()
+                checked_expression(start, methods).ok()
             };
             let build =
                 |given: &Expression| -> Option<Document> { make(given, true).map(document_of) };
             // The call of one value, with the call given `given` as the fill of its own shift.
             let as_a_fill = |given: &Expression| -> Option<Document> {
                 let control = make(&filler, false)?;
-                let mut links = control.links().to_vec();
-                links.push(
+                let mut methods = control.methods().to_vec();
+                methods.push(
                     checked_call(
                         function("Expr.shift"),
                         vec![
@@ -403,7 +403,7 @@ fn check(
                     )
                     .ok()?,
                 );
-                checked_expression(control.start().clone(), links)
+                checked_expression(control.start().clone(), methods)
                     .ok()
                     .map(document_of)
             };
@@ -1100,7 +1100,7 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
     let form = point.form.expect("an argument form");
     let name = if param.name() == "quantile" { "q" } else { "a" };
     let given = form.expression(name);
-    let mut links = vec![call("Expr.first", Vec::new())];
+    let mut methods = vec![call("Expr.first", Vec::new())];
     let mut arguments = vec![(param.name(), Value::Expression(given))];
     if param.method() == "Expr.slice" && param.name() == "length" {
         arguments.push((
@@ -1126,11 +1126,11 @@ fn scalar_verdict(point: &ScalarPoint, frame: &DataFrame) -> Verdict {
             Value::Expression(expression_from(number(1), Vec::new())),
         ));
     }
-    links.push(checked_call(param.entry, arguments).expect("the call"));
+    methods.push(checked_call(param.entry, arguments).expect("the call"));
     if point.windowed {
-        links.push(over(None));
+        methods.push(over(None));
     }
-    let document = document_of(expression_from(column("a"), links));
+    let document = document_of(expression_from(column("a"), methods));
     let (polars, walk) = (polars_says(&document, frame), walk_says(&document, frame));
     // These calls themselves take a count. A window refuses them even given a scalar.
     let takes_a_count = matches!(

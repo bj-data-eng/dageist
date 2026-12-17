@@ -86,8 +86,8 @@ fn inputs() -> Inputs {
 }
 
 /// The pivot of `values` whose aggregate begins with `element` and goes on with the methods
-/// `links`.
-fn pivot(values: &str, links: Vec<Value>, maintain_order: bool) -> String {
+/// `methods`.
+fn pivot(values: &str, methods: Vec<Value>, maintain_order: bool) -> String {
     document(vec![step(
         "s",
         "LazyFrame.pivot",
@@ -96,13 +96,13 @@ fn pivot(values: &str, links: Vec<Value>, maintain_order: bool) -> String {
             "on_columns": { "table": "on_h" },
             "index": { "columns": ["k"] },
             "values": { "columns": [values] },
-            "aggregate_function": expression_from(call("polars.element", json!({})), links),
+            "aggregate_function": expression_from(call("polars.element", json!({})), methods),
             "maintain_order": { "boolean": maintain_order },
         }),
     )])
 }
 
-fn link(entry: &str) -> Value {
+fn method(entry: &str) -> Value {
     call(entry, json!({}))
 }
 
@@ -193,7 +193,7 @@ fn a_sum_of_the_group_sorted_in_a_pivot_gives_the_sum_of_each_group() {
     for maintain_order in [false, true] {
         let text = pivot(
             "n",
-            vec![link("Expr.sum"), link("Expr.sort")],
+            vec![method("Expr.sum"), method("Expr.sort")],
             maintain_order,
         );
         assert_eq!(
@@ -241,7 +241,7 @@ fn every_aggregate_of_the_group_sorted_in_a_pivot_gives_one_value_for_each_group
         ),
     ];
     for (entry, x, y, none) in aggregates {
-        let text = pivot("n", vec![link(entry), link("Expr.sort")], true);
+        let text = pivot("n", vec![method(entry), method("Expr.sort")], true);
         assert_eq!(
             ran(&text, &working("n")),
             Ok(vec![
@@ -255,7 +255,7 @@ fn every_aggregate_of_the_group_sorted_in_a_pivot_gives_one_value_for_each_group
 
 #[test]
 fn the_largest_string_of_the_group_sorted_in_a_pivot_is_the_string_of_each_group() {
-    let text = pivot("s", vec![link("Expr.max"), link("Expr.sort")], true);
+    let text = pivot("s", vec![method("Expr.max"), method("Expr.sort")], true);
     assert_eq!(
         ran(&text, &working("s")),
         Ok(vec![
@@ -278,7 +278,13 @@ fn the_skew_of_the_means_of_arrays_sorted_in_a_pivot_is_the_skew_of_each_group()
     // The means of the arrays of the group `x` are 1, 3, 5 and 10, whose skew is
     // m3 / m2^1.5 with m2 = 11.1875 and m3 = 21.65625, 0.5787402450; the two of the group `y`
     // are 9 and 5, which are as far from their mean on either side.
-    let links = || vec![link("Expr.arr.mean"), link("Expr.skew"), link("Expr.sort")];
+    let methods = || {
+        vec![
+            method("Expr.arr.mean"),
+            method("Expr.skew"),
+            method("Expr.sort"),
+        ]
+    };
     for (values, maintain_order) in [("w", false), ("w", true), ("d", true)] {
         let expected = vec![
             vec![
@@ -288,7 +294,7 @@ fn the_skew_of_the_means_of_arrays_sorted_in_a_pivot_is_the_skew_of_each_group()
             ],
             vec![Cell::Integer(2), Cell::Missing, Cell::Float(0.0)],
         ];
-        let found = ran(&pivot(values, links(), maintain_order), &working(values));
+        let found = ran(&pivot(values, methods(), maintain_order), &working(values));
         assert!(
             found.as_ref().is_ok_and(|found| same(found, &expected)),
             "{values} maintain_order {maintain_order}: {found:?}"
@@ -298,8 +304,12 @@ fn the_skew_of_the_means_of_arrays_sorted_in_a_pivot_is_the_skew_of_each_group()
 
 #[test]
 fn the_sum_of_the_means_of_arrays_sorted_in_a_pivot_is_the_sum_of_each_group() {
-    let links = vec![link("Expr.arr.mean"), link("Expr.sum"), link("Expr.sort")];
-    let found = ran(&pivot("w", links, true), &working("w"));
+    let methods = vec![
+        method("Expr.arr.mean"),
+        method("Expr.sum"),
+        method("Expr.sort"),
+    ];
+    let found = ran(&pivot("w", methods, true), &working("w"));
     let expected = vec![
         vec![Cell::Integer(1), Cell::Float(19.0), Cell::Float(0.0)],
         vec![Cell::Integer(2), Cell::Float(0.0), Cell::Float(14.0)],

@@ -180,16 +180,16 @@ mod tests {
         )
     }
 
-    fn selecting(link: Value) -> String {
+    fn selecting(method: Value) -> String {
         doc::document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![expression_from(column_call("a"), vec![link])]) }),
+            json!({ "exprs": many(vec![expression_from(column_call("a"), vec![method])]) }),
         )])
     }
 
     /// The same, in the aggregate of a group by the column `n`.
-    fn grouping(link: Value) -> String {
+    fn grouping(method: Value) -> String {
         doc::document(vec![doc::grouping(
             "s",
             json!({ "by": many(vec![column("n")]) }),
@@ -197,7 +197,7 @@ mod tests {
                 "LazyGroupBy.agg",
                 json!({ "named_aggs": named(vec![(
                     "out",
-                    expression_from(column_call("a"), vec![link]),
+                    expression_from(column_call("a"), vec![method]),
                 )]) }),
             )],
         )])

@@ -209,8 +209,8 @@ struct Spec {
 fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
     match given_as {
         Given::Operand(Operand::Column(column, form)) => {
-            let (start, links) = given(column, *form, spec.expression_context, "as the operand")?;
-            Ok(expression_from(start, links))
+            let (start, methods) = given(column, *form, spec.expression_context, "as the operand")?;
+            Ok(expression_from(start, methods))
         }
         Given::Operand(Operand::Literal(written, word)) => Ok(written.expression(word.as_deref())),
         Given::OfReceiver => {
@@ -221,13 +221,13 @@ fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
             match own {
                 Some(literal) => Ok(literal.expression()),
                 None => {
-                    let (start, links) = given(
+                    let (start, methods) = given(
                         &spec.receiver,
                         Form::OneValue,
                         spec.expression_context,
                         "as the element",
                     )?;
-                    Ok(expression_from(start, links))
+                    Ok(expression_from(start, methods))
                 }
             }
         }
@@ -236,13 +236,13 @@ fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(
+    let (start, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
         "as the receiver",
     )?;
-    links.extend(spec.before.iter().cloned());
+    methods.extend(spec.before.iter().cloned());
     let mut arguments = spec.arguments.clone();
     for (name, given_as) in &spec.operands {
         let held = operand_expression(spec, given_as)?;
@@ -255,8 +255,8 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         };
         arguments.insert((*name).to_owned(), held);
     }
-    links.push(call(spec.which.id(), Value::Object(arguments)));
-    Ok(expression_from(start, links))
+    methods.push(call(spec.which.id(), Value::Object(arguments)));
+    Ok(expression_from(start, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.
@@ -463,7 +463,7 @@ enum Between {
 }
 
 impl Between {
-    fn links(self) -> Vec<Value> {
+    fn methods(self) -> Vec<Value> {
         match self {
             Self::Nothing => Vec::new(),
             Self::Absolute => vec![call("Expr.abs", json!({}))],
@@ -622,9 +622,9 @@ fn untyped_grid() -> Verdicts<Outcome> {
                 Written::Float(_) => "Float64",
                 _ => "Int64",
             });
-            let mut links = between.links();
-            links.push(call(which.id(), json!({})));
-            let held = expression_from(number.call(word), links);
+            let mut methods = between.methods();
+            methods.push(call(which.id(), json!({})));
+            let held = expression_from(number.call(word), methods);
             let case = contexts::at(context, held, World::get().of(&["Int64"]));
             let in_a_select = context == Context::step(Outer::Select);
             let held_to_polars = case
@@ -672,7 +672,7 @@ fn bound_of_a_bound_grid() -> Verdicts<Outcome> {
             |point, which| point.before = vec![call(which.id(), json!({}))],
         )
         .axis(betweens_of_a_bound(), |point, between| {
-            point.before.extend(between.links());
+            point.before.extend(between.methods());
         })
         .axis(own_receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());

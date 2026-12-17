@@ -387,13 +387,13 @@ fn membership() -> [(&'static str, Join); 11] {
     let is_in = |other| call("Expr.is_in", json!({ "other": other }));
     let lookup = |other| column_then("a", vec![is_in(other)]);
     let implode = || call("Expr.implode", json!({}));
-    let literal = |links| {
+    let literal = |methods| {
         expression_from(
             call(
                 "polars.lit",
                 json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
             ),
-            links,
+            methods,
         )
     };
     let left_key = |key, expected| {

@@ -42,7 +42,7 @@ impl<'doc> DocumentGate<'doc> for WorkingDocumentGate<'doc> {
             ordinal,
             id: &self.steps[ordinal],
             call: &self.calls[ordinal],
-            links: &[],
+            methods: &[],
             unjudged: false,
         }))
     }

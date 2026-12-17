@@ -182,7 +182,7 @@ fn an_unknown_field_of_a_call_an_expression_or_a_first_call_is_refused() {
     assert!(matches!(refusal.cause(), Cause::UnknownField(field) if field == "x"));
     assert_location(&refusal, 0, Some("s"), &[]);
 
-    let in_expression = json!({ "expression": { "start": col_call("a"), "then": [], "x": 1 } });
+    let in_expression = json!({ "expression": { "start": col_call("a"), "methods": [], "x": 1 } });
     let refusal = refused_steps(vec![step(
         "s",
         "LazyFrame.select",
@@ -196,7 +196,7 @@ fn an_unknown_field_of_a_call_an_expression_or_a_first_call_is_refused() {
         &[parameter("exprs"), Segment::Item(0)],
     );
 
-    let in_input = json!({ "expression": { "start": { "input": "a", "x": 1 }, "then": [] } });
+    let in_input = json!({ "expression": { "start": { "input": "a", "x": 1 }, "methods": [] } });
     let refusal = refused_steps(vec![step(
         "s",
         "LazyFrame.select",
@@ -275,7 +275,7 @@ fn an_entry_the_catalogue_lacks_is_refused() {
         &[
             parameter("named_exprs"),
             Segment::Value(0),
-            Segment::Link(0),
+            Segment::Method(0),
         ],
     );
 }
@@ -327,7 +327,7 @@ fn a_function_or_a_step_cannot_follow_the_first_call_of_an_expression() {
             &refusal,
             0,
             Some("s"),
-            &[parameter("by"), Segment::Item(0), Segment::Link(1)],
+            &[parameter("by"), Segment::Item(0), Segment::Method(1)],
         );
     }
 }
@@ -344,13 +344,13 @@ fn a_function_in_a_wrong_position_says_what_it_applies_to() {
     ));
 }
 
-/// A condition of `links` after `when(a)`, as a `by` argument.
-fn when_then(links: Vec<Json>) -> Json {
+/// A condition of `methods` after `when(a)`, as a `by` argument.
+fn when_then(methods: Vec<Json>) -> Json {
     let start = call(
         "polars.when",
         json!({ "predicates": many(vec![field("a")]) }),
     );
-    sort_by(many(vec![expression_from(start, links)]))
+    sort_by(many(vec![expression_from(start, methods)]))
 }
 
 fn statement(value: Json) -> Json {
@@ -360,7 +360,7 @@ fn statement(value: Json) -> Json {
 #[test]
 fn condition_methods_out_of_order_are_refused_at_the_method() {
     let by = [parameter("by"), Segment::Item(0)];
-    let at = |link: usize| [by.to_vec(), vec![Segment::Link(link)]].concat();
+    let at = |method: usize| [by.to_vec(), vec![Segment::Method(method)]].concat();
     let then = || call("When.then", statement(string_literal("x")));
     let otherwise = || call("Then.otherwise", statement(string_literal("y")));
     let again = || call("Then.when", json!({ "predicates": many(vec![field("b")]) }));
@@ -479,11 +479,11 @@ fn a_condition_that_ends_without_its_then_is_refused() {
         &[parameter("by"), Segment::Item(0), Segment::Start],
     );
 
-    let links = vec![
+    let methods = vec![
         call("When.then", statement(string_literal("x"))),
         call("Then.when", json!({ "predicates": many(vec![field("b")]) })),
     ];
-    let refusal = refused_steps(vec![when_then(links)]);
+    let refusal = refused_steps(vec![when_then(methods)]);
     assert!(
         matches!(refusal.cause(), Cause::UnfinishedCondition { .. }),
         "{refusal}"
@@ -492,18 +492,21 @@ fn a_condition_that_ends_without_its_then_is_refused() {
         &refusal,
         0,
         Some("s"),
-        &[parameter("by"), Segment::Item(0), Segment::Link(1)],
+        &[parameter("by"), Segment::Item(0), Segment::Method(1)],
     );
 }
 
 #[test]
 fn a_condition_that_has_its_then_is_an_expression_and_methods_may_follow_it() {
-    let links = vec![
+    let methods = vec![
         call("When.then", statement(string_literal("x"))),
         call("Expr.is_null", json!({})),
     ];
-    let document = Document::read(&document(vec![when_then(links)]), TimeZonePolicy::Validate)
-        .expect("a document");
+    let document = Document::read(
+        &document(vec![when_then(methods)]),
+        TimeZonePolicy::Validate,
+    )
+    .expect("a document");
     assert_eq!(document.steps().len(), 1);
 }
 
@@ -645,7 +648,7 @@ fn an_argument_wrong_inside_an_expression_is_found_through_the_methods() {
         &[
             parameter("by"),
             Segment::Item(2),
-            Segment::Link(1),
+            Segment::Method(1),
             parameter("n"),
         ],
     );

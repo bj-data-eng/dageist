@@ -112,7 +112,7 @@ fn a_sum_of_strings_is_refused_at_its_method_with_polars_reason() {
         [
             parameter("named_exprs"),
             Segment::Value(0),
-            Segment::Link(0)
+            Segment::Method(0)
         ]
     );
     // The step is not built: it is refused where the walk found the refusal, with the words the
@@ -142,7 +142,7 @@ fn taking_a_string_from_a_timestamp_is_refused_at_its_method_with_polars_reason(
         [
             parameter("named_exprs"),
             Segment::Value(0),
-            Segment::Link(0)
+            Segment::Method(0)
         ]
     );
     let said = refused_by_the_tables_as_polars_did(&report, "bad", refusal);
@@ -176,7 +176,7 @@ fn a_step_the_walk_refuses_has_no_schema_so_it_reports_no_dtype_but_says_where_i
         [
             parameter("named_exprs"),
             Segment::Value(0),
-            Segment::Link(1)
+            Segment::Method(1)
         ]
     );
     // The walk still says what each part is, by its class.
@@ -292,7 +292,7 @@ fn a_missing_column_inside_a_nested_expression_is_found_through_its_methods() {
         [
             parameter("named_exprs"),
             Segment::Value(0),
-            Segment::Link(0),
+            Segment::Method(0),
             parameter("partition_by"),
             Segment::Item(0),
             Segment::Start,
@@ -397,7 +397,7 @@ fn a_number_out_of_the_range_a_parameter_takes_is_refused_at_the_method_and_its_
             [
                 parameter("named_exprs"),
                 Segment::Value(0),
-                Segment::Link(0),
+                Segment::Method(0),
                 parameter(name),
             ],
             "{entry}"
@@ -429,7 +429,7 @@ fn a_missing_argument_of_a_method_is_refused_at_the_method_and_its_parameter() {
         [
             parameter("named_exprs"),
             Segment::Value(0),
-            Segment::Link(1),
+            Segment::Method(1),
             parameter("other"),
         ]
     );
@@ -652,17 +652,17 @@ fn outcome_of<'a>(report: &'a Report, id: &str) -> &'a Outcome {
 
 /// `when(predicates[0]).then(then).otherwise(otherwise)` as an argument.
 fn when_then_otherwise(predicate: Value, then: Value, otherwise: Value, more: Vec<Value>) -> Value {
-    let mut links = vec![
+    let mut methods = vec![
         call("When.then", json!({ "statement": then })),
         call("Then.otherwise", json!({ "statement": otherwise })),
     ];
-    links.extend(more);
+    methods.extend(more);
     expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
         ),
-        links,
+        methods,
     )
 }
 

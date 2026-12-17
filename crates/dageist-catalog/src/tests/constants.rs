@@ -19,10 +19,10 @@ fn literal(number: i64, dtype: Option<Dtype>) -> Expression {
     Expression::from_parts(Start::Call(Call::from_parts("polars.lit", given)), vec![])
 }
 
-fn then(expression: Expression, link: Call) -> Expression {
-    let (start, mut links) = (expression.start().clone(), expression.links().to_vec());
-    links.push(link);
-    Expression::from_parts(start, links)
+fn then(expression: Expression, method: Call) -> Expression {
+    let (start, mut methods) = (expression.start().clone(), expression.methods().to_vec());
+    methods.push(method);
+    Expression::from_parts(start, methods)
 }
 
 fn method(id: &'static str, parameter: &'static str, other: Expression) -> Call {

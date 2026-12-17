@@ -45,7 +45,7 @@ fn float_of(document: &Document) -> f64 {
 /// A document of one step, `LazyFrame.select(polars.lit(<argument>))`, where the
 /// argument is `{"<kind>": <number>}` as written.
 fn text_with(kind: &str, number: &str) -> String {
-    r#"{"version":1,"steps":[{"id":"a","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"KIND":NUMBER}}},"then":[]}}]}}}}]}"#
+    r#"{"version":1,"steps":[{"id":"a","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"KIND":NUMBER}}},"methods":[]}}]}}}}]}"#
         .replace("KIND", kind)
         .replace("NUMBER", number)
 }

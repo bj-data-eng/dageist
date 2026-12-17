@@ -38,7 +38,7 @@ fn authored_call_nodes_keep_duplicate_arguments_and_unset_in_order() {
         {"time_zone":{"value":"raw/not-a-canonical-zone"}},
         {"given":{"parameter":""}},
         {"start_hole":{}},
-        {"expression":{"links":0}},
+        {"expression":{"methods":0}},
         {"given":{"parameter":"expr"}},
         {"call":{"entry_id":"test.unknown","arguments":4}}
     ]});
@@ -153,11 +153,11 @@ fn decoding_checks_child_counts_types_and_root() {
             json!({"call":{"entry_id":"root","arguments":1}}),
         ],
         vec![leaf.clone(), json!({"start_call":{}})],
-        vec![root.clone(), json!({"expression":{"links":0}})],
+        vec![root.clone(), json!({"expression":{"methods":0}})],
         vec![
             json!({"start_input":{"name":"input"}}),
             leaf.clone(),
-            json!({"expression":{"links":1}}),
+            json!({"expression":{"methods":1}}),
         ],
         vec![root.clone(), json!({"many":{"items":1}})],
         vec![leaf.clone(), root, json!({"pairs":{"entries":1}})],
@@ -236,7 +236,7 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
         .then(Segment::Key(1))
         .then(Segment::Value(2))
         .then(Segment::Start)
-        .then(Segment::Link(4));
+        .then(Segment::Method(4));
     let step_id_json = serde_json::to_value(WireStepId::from_model(&id)).expect("an ID serializes");
     assert_eq!(step_id_json, json!(" x😀 "));
     assert_eq!(
@@ -255,7 +255,7 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
             {"key":{"index":1}},
             {"value":{"index":2}},
             {"start":{}},
-            {"link":{"index":4}}
+            {"method":{"index":4}}
         ]})
     );
     for location in [
@@ -288,7 +288,7 @@ fn locations_reject_missing_fields_empty_ids_and_ids_without_indexes() {
         r#"{"step_index":null,"path":[]}"#,
         r#"{"step_index":null,"step_id":null}"#,
         r#"{"step_index":0,"step_id":null,"path":[{"start":{"unknown":0}}]}"#,
-        r#"{"step_index":0,"step_id":null,"path":[{"link":{"index":0,"index":1}}]}"#,
+        r#"{"step_index":0,"step_id":null,"path":[{"method":{"index":0,"index":1}}]}"#,
     ] {
         assert!(
             serde_json::from_str::<WireLocation>(source).is_err(),

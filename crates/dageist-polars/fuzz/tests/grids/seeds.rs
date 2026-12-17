@@ -250,7 +250,7 @@ fn key() -> &'static Column {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(
+    let (start, mut methods) = given(
         spec.receiver(),
         Form::Column,
         ExpressionContext::Context(Context::step(Outer::Select)),
@@ -264,20 +264,20 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert("window_size".to_owned(), json!({ "integer": 2 }));
     }
     if spec.method.is_by() {
-        let (key_start, key_links) = given(
+        let (key_start, key_methods) = given(
             key(),
             Form::Column,
             ExpressionContext::Context(Context::step(Outer::Select)),
             "as the key",
         )?;
-        arguments.insert("by".to_owned(), expression_from(key_start, key_links));
+        arguments.insert("by".to_owned(), expression_from(key_start, key_methods));
         arguments.insert("window_size".to_owned(), json!({ "duration": "2i" }));
     }
     if let Seed::Given(written) = &spec.seed {
         arguments.insert("seed".to_owned(), written.json());
     }
-    links.push(call(spec.method.id(), Value::Object(arguments)));
-    Ok(expression_from(start, links))
+    methods.push(call(spec.method.id(), Value::Object(arguments)));
+    Ok(expression_from(start, methods))
 }
 
 /// The case of the cell: the expression in a select, on a table of the receiver and the key.

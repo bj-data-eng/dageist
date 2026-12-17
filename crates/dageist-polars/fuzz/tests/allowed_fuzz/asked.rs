@@ -127,7 +127,7 @@ pub fn ask(document: &Document, frames: &Frames) -> Option<Observed> {
             .map(|traced| SeenExpression {
                 location: traced.location,
                 start: seen(traced.start),
-                links: traced.links.into_iter().map(seen).collect(),
+                methods: traced.methods.into_iter().map(seen).collect(),
             })
             .collect(),
         ..Observed::default()

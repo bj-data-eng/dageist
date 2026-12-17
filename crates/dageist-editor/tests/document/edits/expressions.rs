@@ -29,8 +29,8 @@ fn item() -> dageist_engine_contract::Location {
 }
 
 /// The `Location` of the method `at` of the one expression of `calc`.
-fn link(at: usize) -> dageist_engine_contract::Location {
-    item().then(Segment::Link(at))
+fn method(at: usize) -> dageist_engine_contract::Location {
+    item().then(Segment::Method(at))
 }
 
 /// Where a method added after a column of integers in a select would stand.
@@ -104,8 +104,8 @@ fn starting_from_when_makes_the_condition_with_a_test_and_a_then_and_an_otherwis
     let edited = document
         .start_with(&item(), "polars.when")
         .expect("started");
-    let (start, links) = started_condition();
-    assert_steps(&edited, vec![select(expression_from(start, links))]);
+    let (start, methods) = started_condition();
+    assert_steps(&edited, vec![select(expression_from(start, methods))]);
 }
 
 #[test]
@@ -125,9 +125,9 @@ fn beginning_with_element_makes_a_first_call_with_no_arguments() {
 
 #[test]
 fn beginning_with_another_function_keeps_its_methods_and_drops_those_of_a_condition() {
-    let (start, mut links) = started_condition();
-    links.push(call("Expr.abs", json!({})));
-    let document = read(vec![select(expression_from(start, links))]);
+    let (start, mut methods) = started_condition();
+    methods.push(call("Expr.abs", json!({})));
+    let document = read(vec![select(expression_from(start, methods))]);
     let edited = document
         .start_with(&item(), "polars.element")
         .expect("started");
@@ -159,7 +159,7 @@ fn a_method_added_where_the_tables_allow_polars_default_is_given_it() {
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = read(vec![select(field("a"))]);
     let edited = document
-        .insert_link(&item(), 0, "Expr.shift", Some(&after_integers()), questions)
+        .insert_method(&item(), 0, "Expr.shift", Some(&after_integers()), questions)
         .expect("added");
     // Polars shifts by one row unless it is asked otherwise.
     assert_steps(
@@ -176,7 +176,7 @@ fn a_method_added_where_no_context_is_known_has_a_hole_for_its_argument() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
-        .insert_link(&item(), 0, "Expr.shift", None, questions)
+        .insert_method(&item(), 0, "Expr.shift", None, questions)
         .expect("added");
     assert_steps(
         &edited,
@@ -192,7 +192,7 @@ fn a_method_that_takes_no_argument_is_added_with_none() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
-        .insert_link(&item(), 0, "Expr.abs", Some(&after_integers()), questions)
+        .insert_method(&item(), 0, "Expr.abs", Some(&after_integers()), questions)
         .expect("added");
     assert_steps(
         &edited,
@@ -205,7 +205,7 @@ fn a_method_whose_argument_may_be_left_to_polars_is_added_without_it() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
-        .insert_link(&item(), 0, "Expr.str.strip_chars", None, questions)
+        .insert_method(&item(), 0, "Expr.str.strip_chars", None, questions)
         .expect("added");
     // Left out, it trims whitespace.
     assert_steps(
@@ -222,7 +222,7 @@ fn what_a_method_must_be_given_besides_its_argument_is_added_as_a_hole_or_is_lef
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let edited = read(vec![select(field("a"))])
-        .insert_link(&item(), 0, "Expr.str.replace", None, questions)
+        .insert_method(&item(), 0, "Expr.str.replace", None, questions)
         .expect("added");
     // The pattern is a literal, so there is no expression yet; what replaces a match is an
     // expression.
@@ -244,7 +244,7 @@ fn a_method_is_put_in_the_middle_of_an_expression() {
         vec![call("Expr.abs", json!({})), call("Expr.is_null", json!({}))],
     ))]);
     let edited = document
-        .insert_link(&item(), 1, "Expr.shift", None, questions)
+        .insert_method(&item(), 1, "Expr.shift", None, questions)
         .expect("added");
     assert_steps(
         &edited,
@@ -273,16 +273,20 @@ fn swapping_a_comparison_keeps_what_it_compares_with() {
     let location = inside(
         0,
         "calc",
-        vec![parameter("predicates"), Segment::Item(0), Segment::Link(0)],
+        vec![
+            parameter("predicates"),
+            Segment::Item(0),
+            Segment::Method(0),
+        ],
     );
     let document = read(vec![compare("Expr.gt", integer_literal(3))]);
     let edited = document
-        .swap_link(&location, "Expr.le", None, questions)
+        .swap_method(&location, "Expr.le", None, questions)
         .expect("swapped");
     assert_steps(&edited, vec![compare("Expr.le", integer_literal(3))]);
     // A comparison with no value picked to compare with is added again.
     let unpicked = read(vec![compare("Expr.gt", hole())])
-        .swap_link(&location, "Expr.lt", None, questions)
+        .swap_method(&location, "Expr.lt", None, questions)
         .expect("swapped");
     assert_steps(&unpicked, vec![compare("Expr.lt", hole())]);
 }
@@ -307,7 +311,7 @@ fn swapping_a_method_keeps_the_options_the_new_method_has_too() {
         json!({ "n": { "integer": 2 } }),
     )]);
     let edited = document
-        .swap_link(&link(0), "Expr.str.replace_all", None, questions)
+        .swap_method(&method(0), "Expr.str.replace_all", None, questions)
         .expect("swapped");
     // `n` is not a parameter of `replace_all`, so it goes; the others stay.
     assert_steps(&edited, vec![replacing("Expr.str.replace_all", json!({}))]);
@@ -323,7 +327,7 @@ fn a_method_is_taken_away_and_moved() {
             call("Expr.shift", json!({ "n": integer_literal(2) })),
         ],
     ))]);
-    let removed = document.remove_link(&link(1)).expect("removed");
+    let removed = document.remove_method(&method(1)).expect("removed");
     assert_steps(
         &removed,
         vec![select(field_then(
@@ -334,7 +338,7 @@ fn a_method_is_taken_away_and_moved() {
             ],
         ))],
     );
-    let moved = document.move_link(&link(2), 0).expect("moved");
+    let moved = document.move_method(&method(2), 0).expect("moved");
     assert_steps(
         &moved,
         vec![select(field_then(
@@ -350,9 +354,9 @@ fn a_method_is_taken_away_and_moved() {
 
 #[test]
 fn a_method_of_a_condition_that_would_be_out_of_order_is_refused_where_it_would_be() {
-    let (start, links) = started_condition();
-    let document = read(vec![select(expression_from(start, links))]);
-    let error = refused(document.remove_link(&link(0)));
+    let (start, methods) = started_condition();
+    let document = read(vec![select(expression_from(start, methods))]);
+    let error = refused(document.remove_method(&method(0)));
     assert!(matches!(
         error.problem(),
         EditProblem::Refused(Cause::OutOfOrder {
@@ -360,16 +364,16 @@ fn a_method_of_a_condition_that_would_be_out_of_order_is_refused_where_it_would_
             ..
         })
     ));
-    assert_eq!(error.location(), &link(0));
+    assert_eq!(error.location(), &method(0));
 }
 
 #[test]
 fn a_method_cannot_come_before_the_then_of_a_condition_it_follows() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
-    let (start, links) = started_condition();
-    let document = read(vec![select(expression_from(start, links))]);
-    let error = refused(document.insert_link(&item(), 0, "Expr.abs", None, questions));
+    let (start, methods) = started_condition();
+    let document = read(vec![select(expression_from(start, methods))]);
+    let error = refused(document.insert_method(&item(), 0, "Expr.abs", None, questions));
     assert!(matches!(
         error.problem(),
         EditProblem::Refused(Cause::OutOfOrder {
@@ -431,7 +435,7 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
     ))]);
     // `over` takes a list of expressions, so the one expression becomes a list of one.
     let over = shifted
-        .swap_link(&link(0), "Expr.over", None, questions)
+        .swap_method(&method(0), "Expr.over", None, questions)
         .expect("swapped");
     assert_steps(
         &over,
@@ -445,7 +449,7 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
     );
     // And the first of a list becomes the one expression of a method that takes one.
     let back = over
-        .swap_link(&link(0), "Expr.shift", None, questions)
+        .swap_method(&method(0), "Expr.shift", None, questions)
         .expect("swapped");
     assert_steps(
         &back,
@@ -479,7 +483,7 @@ fn swapping_a_method_in_the_context_the_tables_say_gives_the_new_method_polars_d
     // No argument is carried from a method that takes no argument, so the new one is set as one
     // added there does: `shift` shifts by one row unless it is asked otherwise.
     let edited = document
-        .swap_link(&link(0), "Expr.shift", Some(&after_integers()), questions)
+        .swap_method(&method(0), "Expr.shift", Some(&after_integers()), questions)
         .expect("swapped");
     assert_steps(
         &edited,
@@ -490,7 +494,7 @@ fn swapping_a_method_in_the_context_the_tables_say_gives_the_new_method_polars_d
     );
     // Where no context is known of the position, the argument is a hole.
     let unknown = document
-        .swap_link(&link(0), "Expr.shift", None, questions)
+        .swap_method(&method(0), "Expr.shift", None, questions)
         .expect("swapped");
     assert_steps(
         &unknown,
@@ -517,7 +521,7 @@ fn wrapping_an_expression_makes_it_the_first_value_and_the_methods_after_it_foll
         ],
     ))]);
     let edited = document
-        .wrap_expression(&link(1), "polars.coalesce")
+        .wrap_expression(&method(1), "polars.coalesce")
         .expect("wrapped");
     // The expression up to and including `is_null` is the first value; `not_` stays after the
     // function.
@@ -561,7 +565,7 @@ fn wrapping_an_expression_in_a_function_that_takes_only_a_list_makes_it_the_one_
         vec![call("Expr.is_null", json!({}))],
     ))]);
     let edited = document
-        .wrap_expression(&link(0), "polars.all_horizontal")
+        .wrap_expression(&method(0), "polars.all_horizontal")
         .expect("wrapped");
     assert_steps(
         &edited,
@@ -585,7 +589,7 @@ fn wrapping_an_expression_in_a_function_of_named_parts_puts_it_in_the_first_and_
         vec![call("Expr.abs", json!({}))],
     ))]);
     let date = document
-        .wrap_expression(&link(0), "polars.date")
+        .wrap_expression(&method(0), "polars.date")
         .expect("date");
     assert_steps(
         &date,
@@ -604,7 +608,7 @@ fn wrapping_an_expression_in_a_function_of_named_parts_puts_it_in_the_first_and_
     // The part that takes the expression is the first the function takes, and the options it has
     // stay as Polars has them, not given.
     let epoch = document
-        .wrap_expression(&link(0), "polars.from_epoch")
+        .wrap_expression(&method(0), "polars.from_epoch")
         .expect("from_epoch");
     assert_steps(
         &epoch,
@@ -628,7 +632,7 @@ fn wrapping_an_expression_in_when_makes_it_the_test_and_leaves_then_and_otherwis
         ],
     ))]);
     let edited = document
-        .wrap_expression(&link(0), "polars.when")
+        .wrap_expression(&method(0), "polars.when")
         .expect("when");
     assert_steps(
         &edited,
@@ -659,7 +663,7 @@ fn an_expression_inside_a_part_is_wrapped_and_the_wrapped_expression_wraps_again
     // The first value of the `coalesce`, which is an expression of its own.
     let first = item().then(Segment::Start).then(parameter("exprs"));
     let edited = document
-        .wrap_expression(&first.clone().then(Segment::Link(0)), "polars.from_epoch")
+        .wrap_expression(&first.clone().then(Segment::Method(0)), "polars.from_epoch")
         .expect("wrapped inside the part");
     let epoch = expression_from(
         call(
@@ -700,14 +704,14 @@ fn a_function_that_takes_no_expression_cannot_wrap_an_expression() {
         "a",
         vec![call("Expr.abs", json!({}))],
     ))]);
-    let error = refused(document.wrap_expression(&link(0), "polars.col"));
+    let error = refused(document.wrap_expression(&method(0), "polars.col"));
     assert!(matches!(
         error.problem(),
         EditProblem::TakesNoExpression {
             entry: "polars.col"
         }
     ));
-    assert_eq!(error.location(), &link(0));
+    assert_eq!(error.location(), &method(0));
 }
 
 #[test]
@@ -734,21 +738,21 @@ fn only_a_method_or_a_first_call_is_wrapped_and_a_method_that_is_not_there_is_no
     ))]);
     let error = refused(document.wrap_expression(&item(), "polars.coalesce"));
     assert!(matches!(error.problem(), EditProblem::WrongLocation { .. }));
-    let past = refused(document.wrap_expression(&link(3), "polars.coalesce"));
+    let past = refused(document.wrap_expression(&method(3), "polars.coalesce"));
     assert!(matches!(past.problem(), EditProblem::Nothing));
-    assert_eq!(past.location(), &link(3));
+    assert_eq!(past.location(), &method(3));
 }
 
 #[test]
 fn a_condition_without_its_otherwise_is_no_expression_to_wrap() {
-    let (start_call, links) = started_condition();
-    let document = read(vec![select(expression_from(start_call, links))]);
+    let (start_call, methods) = started_condition();
+    let document = read(vec![select(expression_from(start_call, methods))]);
     // The `then` alone leaves the condition without its `otherwise`.
-    let error = refused(document.wrap_expression(&link(0), "polars.coalesce"));
+    let error = refused(document.wrap_expression(&method(0), "polars.coalesce"));
     assert!(matches!(error.problem(), EditProblem::Refused(_)));
     // The whole condition is an expression, and wraps.
     let whole = document
-        .wrap_expression(&link(1), "polars.coalesce")
+        .wrap_expression(&method(1), "polars.coalesce")
         .expect("wrapped");
     assert!(whole.write().contains("polars.coalesce"));
 }

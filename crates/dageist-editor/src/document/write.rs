@@ -48,11 +48,11 @@ impl Document {
 pub(super) fn depth_within(step: &Step, limit: usize) -> Option<usize> {
     nested(limit, |left| {
         let call = call_depth(step.call(), left)?;
-        if step.links().is_empty() {
+        if step.methods().is_empty() {
             return Some(call);
         }
-        let links = nested(left, |left| deepest(step.links(), left, call_depth))?;
-        Some(call.max(links))
+        let methods = nested(left, |left| deepest(step.methods(), left, call_depth))?;
+        Some(call.max(methods))
     })
 }
 
@@ -94,8 +94,8 @@ fn expression_depth(expression: &Expression, limit: usize) -> Option<usize> {
             Start::Call(start) => call_depth(start, left)?,
             Start::Input(_) | Start::Hole => nested(left, |_| Some(0))?,
         };
-        let links = nested(left, |left| deepest(expression.links(), left, call_depth))?;
-        Some(start.max(links))
+        let methods = nested(left, |left| deepest(expression.methods(), left, call_depth))?;
+        Some(start.max(methods))
     })
 }
 
@@ -126,10 +126,10 @@ fn step(step: &Step) -> Json {
         entry("call", call(step.call())),
     ];
     // Only a step that groups has calls after its first call.
-    if !step.links().is_empty() {
+    if !step.methods().is_empty() {
         fields.push(entry(
-            "then",
-            Json::Array(step.links().iter().map(call).collect()),
+            "methods",
+            Json::Array(step.methods().iter().map(call).collect()),
         ));
     }
     Json::Object(fields)
@@ -163,8 +163,8 @@ fn expression(expression: &Expression) -> Json {
             },
         ),
         entry(
-            "then",
-            Json::Array(expression.links().iter().map(call).collect()),
+            "methods",
+            Json::Array(expression.methods().iter().map(call).collect()),
         ),
     ])
 }

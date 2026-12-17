@@ -93,7 +93,7 @@ fn an_integer_a_float_cannot_hold_exactly_stays_an_integer_for_the_model_to_refu
         vec![
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Link(0),
+            Segment::Method(0),
             parameter("abs_tol"),
         ],
     );

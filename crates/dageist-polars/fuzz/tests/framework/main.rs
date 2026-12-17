@@ -800,9 +800,9 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     let mut trace = Traced {
         location: Location::of_step(0, None),
         start: nanoseconds.clone(),
-        links: Vec::new(),
+        methods: Vec::new(),
         start_names: None,
-        link_names: Vec::new(),
+        method_output_names: Vec::new(),
     };
     // A first call alone: the example of the class is not what Polars resolves, and the dtype in
     // full is.
@@ -812,13 +812,13 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     );
     assert_eq!(end_dtype_difference("Datetime(ns)", &trace), None);
     // The same claim after a method is held to the method, not to the first call.
-    trace.links.push(microseconds);
+    trace.methods.push(microseconds);
     assert_eq!(end_dtype_difference("Datetime(us)", &trace), None);
     assert_eq!(
         end_dtype_difference("Datetime(ns)", &trace).as_deref(),
         Some("the walk gives Datetime(ns), Polars plans Datetime(us)")
     );
-    assert_eq!(planned_end(&trace), &trace.links[0]);
+    assert_eq!(planned_end(&trace), &trace.methods[0]);
 }
 
 #[test]

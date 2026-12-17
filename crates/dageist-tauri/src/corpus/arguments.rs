@@ -79,7 +79,7 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
 fn is_unpicked(value: &Value) -> bool {
     match value {
         Value::Expression(expression) => {
-            matches!(expression.start(), Start::Hole) && expression.links().is_empty()
+            matches!(expression.start(), Start::Hole) && expression.methods().is_empty()
         }
         Value::Many(items) => !items.is_empty() && items.iter().all(is_unpicked),
         _ => false,

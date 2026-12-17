@@ -519,9 +519,9 @@ fn case_of(asks: &Asks) -> Result<Case, String> {
             given: arguments,
             expression_context,
         } => {
-            let (start, mut links) = given(held, *form, *expression_context, "as the receiver")?;
-            links.push(call(method.id, Value::Object(arguments.arguments())));
-            let expression = expression_from(start, links);
+            let (start, mut methods) = given(held, *form, *expression_context, "as the receiver")?;
+            methods.push(call(method.id, Value::Object(arguments.arguments())));
+            let expression = expression_from(start, methods);
             let working = World::get().of(&[held.label.as_str()]);
             match expression_context {
                 ExpressionContext::Context(context) => {

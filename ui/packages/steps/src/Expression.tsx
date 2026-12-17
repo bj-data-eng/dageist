@@ -37,7 +37,7 @@ import {
   Hint,
   Line,
   Lines,
-  Link,
+  Method,
   OfferList,
   Piece,
   Popover,
@@ -87,7 +87,7 @@ import {
   fieldNameOf,
   givenOf,
   itemSegment,
-  linkSegment,
+  methodSegment,
   parameterSegment,
   pathKey,
   shapeOf,
@@ -101,7 +101,7 @@ import type { PreparedOffer } from './model/offers';
 import { chosenOptions } from './model/offers';
 import { insertionPointRequest, startRequest, within } from './model/insertionPoint';
 import type { ExpressionDtypes } from './model/report';
-import { linkHint } from './model/report';
+import { methodHint } from './model/report';
 import {
   fieldArgument,
   inputArgument,
@@ -351,7 +351,7 @@ function ArgumentSlot({
   );
 }
 
-interface MethodLinkProps {
+interface MethodBlockProps {
   /** The way to the call of the method in the step. */
   readonly path: Path;
   /** Where the method is among the methods of its expression. */
@@ -374,7 +374,7 @@ interface MethodLinkProps {
 }
 
 /** Draws one method of an expression as a word behind its caret. */
-function MethodLink({
+function MethodBlock({
   path,
   index,
   call,
@@ -383,7 +383,7 @@ function MethodLink({
   onAddAfter,
   group,
   moves,
-}: MethodLinkProps): React.JSX.Element {
+}: MethodBlockProps): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const wrongAt = useIsWrongAt();
@@ -392,7 +392,7 @@ function MethodLink({
   const rule = argumentRule(entry);
   // What the catalogue calls the method; a method it lacks keeps its Polars name.
   const shown = entry?.name ?? methodNameOf(call.entry) ?? call.entry;
-  const dtypeHint = linkHint(dtypes, index);
+  const dtypeHint = methodHint(dtypes, index);
   // Where the method stands, as the engine reported it: what may follow what comes before it.
   const insertionPoint = dtypes?.insertionPoints[index] ?? null;
   const wrong = wrongAt(path);
@@ -422,7 +422,7 @@ function MethodLink({
       // The method's word stays where it is while the methods around it change indices, so focus
       // is put on the word now at the index the method moved to once the edit is made, and
       // stays where it is when the edit was refused or did not go through.
-      void edits.moveLink(path, move.to).then((sent) => {
+      void edits.moveMethod(path, move.to).then((sent) => {
         if (sent.status !== 'edited') return;
         requestAnimationFrame(() => {
           PART_BUTTONS.get(`${group}:${String(move.to)}`)?.focus();
@@ -437,13 +437,13 @@ function MethodLink({
     else PART_BUTTONS.set(key, element);
   };
   const swap = (picked: PreparedOffer): void => {
-    void edits.swapLink(path, picked.id, insertionPointRequestOf(insertionPoint));
+    void edits.swapMethod(path, picked.id, insertionPointRequestOf(insertionPoint));
   };
   const parameters = methodOptionParameters(entry);
   const given = new Set(call.arguments.map((held) => held.parameter));
   const actions = actionsOf('method');
   return (
-    <Link ref={ref}>
+    <Method ref={ref}>
       <Seam />
       <Piece
         dragged={isDragSource}
@@ -453,7 +453,7 @@ function MethodLink({
             ? {
                 label: `Remove ${shown}`,
                 onPress: () => {
-                  void edits.removeLink(path);
+                  void edits.removeMethod(path);
                 },
               }
             : null
@@ -532,7 +532,7 @@ function MethodLink({
           <span className="font-sans text-xs text-wrong">{`not in the catalogue as ${methodId(shown)}`}</span>
         )}
       </Piece>
-    </Link>
+    </Method>
   );
 }
 
@@ -583,8 +583,8 @@ export function MethodInsertion({
                   insertionPoint !== null,
                   typed,
                   (_name, picked) => {
-                    fresh.mark(freshKey(step.id, under(path, linkSegment(at))));
-                    void edits.insertLink(
+                    fresh.mark(freshKey(step.id, under(path, methodSegment(at))));
+                    void edits.insertMethod(
                       path,
                       at,
                       picked.id,
@@ -652,13 +652,13 @@ export function ExpressionBlocks({
     setInsertion(null);
     setOpensMethods(false);
   }, []);
-  const { start, links } = expression;
+  const { start, methods: allMethods } = expression;
   const expressionBody = expressionBodyOf(expression);
   const when = expressionBody.body === 'when' ? expressionBody.layout : null;
   // The methods of the condition (its `then`, further `when`/`then` pairs and `otherwise`) come
   // first, and the other methods after them.
   const before = when?.before ?? 0;
-  const methods = links.slice(before);
+  const methods = allMethods.slice(before);
   const startPath = under(path, START_SEGMENT);
   const startsWrong = wrongAt(startPath);
   const startCall = start.kind === 'call' ? start.call : null;
@@ -671,7 +671,7 @@ export function ExpressionBlocks({
   const [startWord, setStartWord] = useState<HTMLElement | null>(null);
   const adding: Insertion | null =
     insertion ??
-    (opensMethods && startWord !== null ? { at: links.length, anchor: startWord } : null);
+    (opensMethods && startWord !== null ? { at: methods.length, anchor: startWord } : null);
   // What the expression may begin with: the functions, the connected inputs and the columns the
   // engine allows.
   const startList = useListState();
@@ -774,16 +774,16 @@ export function ExpressionBlocks({
         const dragged = event.operation.source;
         if (event.canceled || !isSortable(dragged)) return;
         if (dragged.index !== dragged.initialIndex) {
-          void edits.moveLink(under(path, linkSegment(dragged.initialIndex)), dragged.index);
+          void edits.moveMethod(under(path, methodSegment(dragged.initialIndex)), dragged.index);
         }
       }}
     >
       {methods.map((call, at) => {
         const index = before + at;
         return (
-          <MethodLink
+          <MethodBlock
             key={index}
-            path={under(path, linkSegment(index))}
+            path={under(path, methodSegment(index))}
             index={index}
             call={call}
             dtypes={dtypes}
@@ -798,9 +798,9 @@ export function ExpressionBlocks({
   );
   // What a condition holds stands in a position inside the expression: its predicates in one, its
   // values in another.
-  const given = (link: number, label: string): React.JSX.Element => {
-    const call = links[link];
-    const valuePath = under(path, linkSegment(link), parameterSegment('statement'));
+  const given = (method: number, label: string): React.JSX.Element => {
+    const call = methods[method];
+    const valuePath = under(path, methodSegment(method), parameterSegment('statement'));
     return (
       <ValueSlot
         expression={expressionOf(call === undefined ? undefined : givenOf(call, 'statement'))}
@@ -874,7 +874,7 @@ export function ExpressionBlocks({
     body = (
       <Lines>
         {casesOf(when).map((held, caseIndex) => {
-          const whenCall = held.whenLink === null ? when.call : links[held.whenLink];
+          const whenCall = held.whenIndex === null ? when.call : methods[held.whenIndex];
           const entry =
             whenCall === undefined ? null : (catalogue.entries.get(whenCall.entry) ?? null);
           const text = entry?.name ?? whenWord.text;
@@ -885,7 +885,7 @@ export function ExpressionBlocks({
           // Each when/then is named by its index, counted from 1.
           const pair = `${whenWord.text}/${thenWord.text} ${String(caseIndex + 1)}`;
           return (
-            <Fragment key={held.thenLink}>
+            <Fragment key={held.thenIndex}>
               <Line>
                 <Piece
                   remove={
@@ -942,7 +942,7 @@ export function ExpressionBlocks({
               </Line>
               <Line>
                 <Word title={thenWord.hint}>{thenWord.text}</Word>
-                {given(held.thenLink, `Value of ${pair}, where its condition is true`)}
+                {given(held.thenIndex, `Value of ${pair}, where its condition is true`)}
               </Line>
             </Fragment>
           );
@@ -959,7 +959,7 @@ export function ExpressionBlocks({
                 `${step.id}:${pathKey(
                   under(
                     path,
-                    linkSegment(added.whenLink),
+                    methodSegment(added.whenIndex),
                     parameterSegment(CONDITION_TESTS),
                     itemSegment(0),
                   ),

@@ -82,7 +82,7 @@ fn a_filter_by_one_comparison_is_that_comparison_with_its_sign() {
         filter(vec![compare(
             "Expr.lt",
             "a",
-            json!({ "expression": { "start": { "input": "cutoff" }, "then": [] } })
+            json!({ "expression": { "start": { "input": "cutoff" }, "methods": [] } })
         )]),
         "a < cutoff"
     );
@@ -133,8 +133,8 @@ fn what_is_worked_out_or_not_yet_picked_is_said_so() {
         field_then("b", vec![call("Expr.is_null", json!({}))]),
     );
     assert_eq!(filter(vec![shifted]), "a > …");
-    let hole = json!({ "expression": { "start": { "hole": null }, "then": [
-        call("Expr.eq", json!({ "other": { "expression": { "start": { "hole": null }, "then": [] } } })),
+    let hole = json!({ "expression": { "start": { "hole": null }, "methods": [
+        call("Expr.eq", json!({ "other": { "expression": { "start": { "hole": null }, "methods": [] } } })),
     ] } });
     assert_eq!(filter(vec![hole]), "column == value");
 }

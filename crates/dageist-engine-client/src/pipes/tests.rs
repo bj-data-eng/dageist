@@ -1186,7 +1186,7 @@ fn document_advance_requires_the_current_decide_first_claim() {
                 ordinal: 0,
                 call: WireCall::from_model(&Call::from_parts("LazyFrame.reverse", Vec::new()))
                     .unwrap(),
-                links: vec![],
+                methods: vec![],
                 unjudged: false,
             },
         })

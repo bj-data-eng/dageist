@@ -524,15 +524,15 @@ fn replacement_cases() -> Vec<Trial> {
         ("Expr.str.strip_chars", "characters", column("b")),
         ("Expr.str.split", "by", column("b")),
     ] {
-        let mut links = vec![call(method, json!({ parameter: operand }))];
+        let mut methods = vec![call(method, json!({ parameter: operand }))];
         if method != "Expr.str.split" {
-            links.push(replace_booleans());
+            methods.push(replace_booleans());
         }
         cases.push(select(
             format!("{method} broadcasts a text literal beside a column"),
             expression_from(
                 call("polars.lit", json!({ "value": { "string": "abc" } })),
-                links,
+                methods,
             ),
             ALLOW,
         ));

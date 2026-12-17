@@ -529,8 +529,8 @@ fn set_filter_column(session: &mut Session, transform: &NodeId, column: &str, fl
     let document = r#"{"version":1,"steps":[{"id":"floor","call":{
       "entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{
         "start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},
-        "then":[{"entry":"Expr.ge","arguments":{"other":{"expression":{
-          "start":{"entry":"polars.lit","arguments":{"value":{"integer":FLOOR}}},"then":[]
+        "methods":[{"entry":"Expr.ge","arguments":{"other":{"expression":{
+          "start":{"entry":"polars.lit","arguments":{"value":{"integer":FLOOR}}},"methods":[]
         }}}}]
       }}]}}
     }}]}"#
@@ -1228,13 +1228,13 @@ fn rewiring_a_named_table_or_editing_a_named_parameter_replans_only_their_consum
         r#"{"version":1,"steps":[
       {"id":"join","call":{"entry":"LazyFrame.join","arguments":{
         "other":{"table":"lookup"},"how":{"choice":"left"},"maintain_order":{"choice":"left"},
-        "left_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},"then":[]}}]},
-        "right_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},"then":[]}}]}
+        "left_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},"methods":[]}}]},
+        "right_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},"methods":[]}}]}
       }}},
       {"id":"filter","call":{"entry":"LazyFrame.filter","arguments":{
         "predicates":{"many":[{"expression":{
           "start":{"entry":"polars.col","arguments":{"name":{"columns":["cost"]}}},
-          "then":[{"entry":"Expr.ge","arguments":{"other":{"expression":{"start":{"input":"minimum"},"then":[]}}}}]
+          "methods":[{"entry":"Expr.ge","arguments":{"other":{"expression":{"start":{"input":"minimum"},"methods":[]}}}}]
         }}]}
       }}}
     ]}"#,

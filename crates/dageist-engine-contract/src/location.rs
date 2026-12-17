@@ -64,7 +64,7 @@ pub enum Segment {
     /// of a step that groups, counted from the first after the call that begins the step. A way
     /// that begins with it, in a location of a step, goes into that method, and one that begins
     /// with anything else goes into the step's own call.
-    Link(usize),
+    Method(usize),
 }
 
 /// A location in a document: a step, then the way down through its arguments.
@@ -157,7 +157,9 @@ impl fmt::Display for Location {
                     write!(formatter, " entry {} value", entry.saturating_add(1))?
                 }
                 Segment::Start => formatter.write_str(", the start")?,
-                Segment::Link(link) => write!(formatter, ", link {}", link.saturating_add(1))?,
+                Segment::Method(method) => {
+                    write!(formatter, ", link {}", method.saturating_add(1))?
+                }
             }
         }
         Ok(())

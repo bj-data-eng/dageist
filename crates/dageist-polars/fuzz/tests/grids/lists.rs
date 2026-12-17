@@ -464,7 +464,7 @@ fn direct_answer(
                 .traces
                 .iter()
                 .find(|trace| trace.location.path() == path)
-                .and_then(|trace| match trace.links.last()? {
+                .and_then(|trace| match trace.methods.last()? {
                     direct::Said::Dtype(dtype, _, _) => Some(from_polars_dtype(dtype)),
                     _ => None,
                 });
@@ -517,7 +517,7 @@ enum Receiver {
 impl Receiver {
     const ALL: [Self; 3] = [Self::Column, Self::OneValue, Self::Count];
 
-    fn links(self) -> Vec<Value> {
+    fn methods(self) -> Vec<Value> {
         match self {
             Self::Column => Vec::new(),
             Self::OneValue => vec![call("Expr.first", json!({}))],
@@ -559,32 +559,34 @@ impl Context {
 }
 
 /// The methods of the expression: the receiver's, the method, and what the context needs after it.
-fn links_of(receiver: Receiver, entry: &str, arguments: &Value, context: Context) -> Vec<Value> {
-    let mut links = receiver.links();
-    links.push(call(entry, arguments.clone()));
+fn methods_of(receiver: Receiver, entry: &str, arguments: &Value, context: Context) -> Vec<Value> {
+    let mut methods = receiver.methods();
+    methods.push(call(entry, arguments.clone()));
     match context {
-        Context::FilterContinued => links.push(call("Expr.is_not_null", json!({}))),
-        Context::JoinKey => links.push(call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } }))),
-        Context::Window => links.push(call(
+        Context::FilterContinued => methods.push(call("Expr.is_not_null", json!({}))),
+        Context::JoinKey => {
+            methods.push(call("Expr.cast", json!({ "dtype": { "dtype": "Int64" } })))
+        }
+        Context::Window => methods.push(call(
             "Expr.over",
             json!({ "partition_by": many(vec![field("k")]) }),
         )),
-        Context::WindowThatJoins => links.push(call(
+        Context::WindowThatJoins => methods.push(call(
             "Expr.over",
             json!({
                 "partition_by": many(vec![field("k")]),
                 "mapping_strategy": { "choice": "join" },
             }),
         )),
-        Context::PivotAggregate => links.push(call("Expr.first", json!({}))),
+        Context::PivotAggregate => methods.push(call("Expr.first", json!({}))),
         _ => {}
     }
-    links
+    methods
 }
 
 /// The step that holds the expression, and the way from the step to the expression.
-fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Segment>) {
-    let held = || expression_from(col_call(column), links.clone());
+fn step_of(context: Context, column: &str, methods: Vec<Value>) -> (Value, Vec<Segment>) {
+    let held = || expression_from(col_call(column), methods.clone());
     let item = |parameter: &str| vec![Segment::Parameter(parameter.to_owned()), Segment::Item(0)];
     match context {
         Context::Select => (
@@ -650,7 +652,7 @@ fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Seg
             vec![
                 Segment::Parameter("exprs".to_owned()),
                 Segment::Item(0),
-                Segment::Link(0),
+                Segment::Method(0),
                 Segment::Parameter("fill_value".to_owned()),
             ],
         ),
@@ -665,7 +667,7 @@ fn step_of(context: Context, column: &str, links: Vec<Value>) -> (Value, Vec<Seg
                     "values": { "columns": [column] },
                     "aggregate_function": expression_from(
                         call("polars.element", json!({})),
-                        links,
+                        methods,
                     ),
                 }),
             ),
@@ -686,8 +688,8 @@ struct Case {
 
 impl Case {
     fn document(&self) -> (Value, Vec<Segment>) {
-        let links = links_of(self.receiver, self.entry, &self.arguments, self.context);
-        step_of(self.context, &self.column, links)
+        let methods = methods_of(self.receiver, self.entry, &self.arguments, self.context);
+        step_of(self.context, &self.column, methods)
     }
 }
 
@@ -808,7 +810,7 @@ fn ask(case: &Case) -> Result<Found, String> {
         .expressions()
         .iter()
         .find(|expression| expression.location().path() == path);
-    let polars_dtype = expression.and_then(|expression| match expression.links().last()? {
+    let polars_dtype = expression.and_then(|expression| match expression.methods().last()? {
         Resolution::Dtype(dtype) => Some(dtype.clone()),
         _ => None,
     });
@@ -1355,7 +1357,7 @@ struct WidthCall {
 }
 
 impl WidthCall {
-    fn links(&self, other: &str) -> Vec<Value> {
+    fn methods(&self, other: &str) -> Vec<Value> {
         let mut arguments = serde_json::Map::new();
         for parameter in self.entry.parameters().iter().filter(|parameter| {
             parameter.is_needed() && matches!(parameter.kind(), dageist_catalog::Kind::Dtype)
@@ -1437,9 +1439,9 @@ struct WidthPoint {
 
 fn polars_and_walk_say(
     column: &str,
-    links: Vec<Value>,
+    methods: Vec<Value>,
 ) -> Result<(Said, Said, Option<Dtype>), String> {
-    let (value, path) = step_of(Context::Select, column, links);
+    let (value, path) = step_of(Context::Select, column, methods);
     let document = Document::read(&document(vec![value]), asked_policy())
         .map_err(|error| error.to_string())?;
     let ran = panics::watch(|| {
@@ -1471,7 +1473,7 @@ fn polars_and_walk_say(
         .expressions()
         .iter()
         .find(|traced| traced.location().path() == path)
-        .and_then(|traced| match traced.links().last()? {
+        .and_then(|traced| match traced.methods().last()? {
             Resolution::Dtype(dtype) => Some(dtype.clone()),
             _ => None,
         });
@@ -1482,8 +1484,8 @@ fn judge_width(point: &WidthPoint) -> Judged<Verdict> {
     let call = point.call.as_ref().expect("a catalogue call");
     let receiver = point.receiver.column();
     let other = point.receiver.other().column();
-    let same = polars_and_walk_say(&receiver, call.links(&receiver));
-    let mixed = polars_and_walk_say(&receiver, call.links(&other));
+    let same = polars_and_walk_say(&receiver, call.methods(&receiver));
+    let mixed = polars_and_walk_say(&receiver, call.methods(&other));
     let ((alike, _, _), (met, walked, given)) = match (same, mixed) {
         (Ok(same), Ok(mixed)) => (same, mixed),
         (Err(error), _) | (_, Err(error)) => {
@@ -1504,7 +1506,7 @@ fn judge_width(point: &WidthPoint) -> Judged<Verdict> {
     };
     let crashed = met == Said::Refuses(POLARS_PANICKED.to_owned());
     with_worker(
-        step_of(Context::Select, &receiver, call.links(&other)).0,
+        step_of(Context::Select, &receiver, call.methods(&other)).0,
         crashed,
         Judged::new(verdict),
     )

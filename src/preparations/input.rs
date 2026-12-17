@@ -46,7 +46,7 @@ impl PartialEq for Key {
 
 impl Key {
     /// Returns a key only for a lineage of supported transforms over a regular file, whose steps
-    /// are each one `LazyFrame` method without `links`.
+    /// are each one `LazyFrame` method without `methods`.
     pub(super) fn read(session: &Session, target: &NodeId) -> Option<Self> {
         let lineage = Lineage::supported(session, target)?;
         let version = SourceVersion::observe(Path::new(&lineage.file.path))?;
@@ -182,17 +182,17 @@ fn simple_column(value: &Value) -> bool {
     let Start::Call(call) = expression.start() else {
         return false;
     };
-    expression.links().is_empty()
+    expression.methods().is_empty()
         && call.entry_id() == "polars.col"
         && call.arguments().len() == 1
         && matches!(call.argument("name"), Some(Value::Columns(names))
             if names.len() == 1 && ordinary_name(&names[0]))
 }
 
-/// The `LazyFrame` methods, each a step without `links`, that the preparation path exercises.
+/// The `LazyFrame` methods, each a step without `methods`, that the preparation path exercises.
 fn supports(document: &Document) -> bool {
     document.steps().iter().all(|step| {
-        if !step.links().is_empty() {
+        if !step.methods().is_empty() {
             return false;
         }
         let call = step.call();

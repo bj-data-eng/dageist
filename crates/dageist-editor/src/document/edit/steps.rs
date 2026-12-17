@@ -7,7 +7,7 @@ use dageist_catalog::Entry;
 use super::super::error::{Cause, Location};
 use super::super::model::{Document, Step};
 use super::error::{EditError, EditProblem};
-use super::starting::{step_call, step_links};
+use super::starting::{step_call, step_methods};
 use dageist_engine_contract::StepId;
 
 impl Document {
@@ -43,9 +43,9 @@ impl Document {
             ));
         }
         let call = step_call(entry, frame).map_err(|fault| fault.at(&location))?;
-        let links = step_links(entry, frame).map_err(|fault| fault.at(&location))?;
+        let methods = step_methods(entry, frame).map_err(|fault| fault.at(&location))?;
         let id = self.fresh_id(entry)?;
-        let step = Step::with_methods(id.clone(), call, links)
+        let step = Step::with_methods(id.clone(), call, methods)
             .map_err(|refusal| EditError::of_refusal(refusal.in_step(at, Some(id))))?;
         let mut steps = self.steps().to_vec();
         steps.insert(at, step);
@@ -71,8 +71,8 @@ impl Document {
         let (index, found) = self.step_named(step)?;
         let entry = entry_named(entry, step)?;
         let call = step_call(entry, frame).map_err(|fault| fault.at(step))?;
-        let links = step_links(entry, frame).map_err(|fault| fault.at(step))?;
-        let made = Step::with_methods(found.id().clone(), call, links).map_err(|refusal| {
+        let methods = step_methods(entry, frame).map_err(|fault| fault.at(step))?;
+        let made = Step::with_methods(found.id().clone(), call, methods).map_err(|refusal| {
             EditError::of_refusal(refusal.in_step(index, Some(found.id().clone())))
         })?;
         self.with_step(index, made)

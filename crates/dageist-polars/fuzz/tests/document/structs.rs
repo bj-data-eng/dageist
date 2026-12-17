@@ -213,7 +213,7 @@ fn ask_step(step: Value) -> Found {
         .find(|expression| expression.location().path() == item);
     let polars_dtype = expression.and_then(|expression| {
         match expression
-            .links()
+            .methods()
             .last()
             .unwrap_or_else(|| expression.start())
         {
@@ -243,16 +243,16 @@ fn ask_step(step: Value) -> Found {
 }
 
 /// A select of the one expression that begins with `start` and goes on with the methods `links`.
-fn select_of(start: Value, links: Vec<Value>) -> Value {
+fn select_of(start: Value, methods: Vec<Value>) -> Value {
     step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![expression_from(start, links)]) }),
+        json!({ "exprs": many(vec![expression_from(start, methods)]) }),
     )
 }
 
-fn ask(column: &str, links: Vec<Value>) -> Found {
-    ask_step(select_of(col_call(column), links))
+fn ask(column: &str, methods: Vec<Value>) -> Found {
+    ask_step(select_of(col_call(column), methods))
 }
 
 fn the_field(name: &str) -> Value {
@@ -641,10 +641,10 @@ fn an_unnest_is_a_sort_key() {
 // ---------------------------------------------------------------------------
 // polars.struct
 
-fn a_struct_of(items: Vec<Value>, links: Vec<Value>) -> Found {
+fn a_struct_of(items: Vec<Value>, methods: Vec<Value>) -> Found {
     ask_step(select_of(
         call("polars.struct", json!({ "exprs": many(items) })),
-        links,
+        methods,
     ))
 }
 
@@ -1066,7 +1066,7 @@ fn an_unnest_of_one_field_is_named_by_the_field_as_a_struct_input() {
 
 #[test]
 fn keys_that_an_unnest_of_one_field_names_alike_are_refused_as_a_repeated_pair() {
-    let key = |links: Vec<Value>| expression_from(col_call("s_one"), links);
+    let key = |methods: Vec<Value>| expression_from(col_call("s_one"), methods);
     let held = step(
         "s",
         "LazyFrame.join",
@@ -1454,13 +1454,13 @@ fn a_struct_is_filled_forward_or_backward_and_by_no_other_strategy() {
 #[test]
 fn a_struct_of_an_untyped_number_that_a_call_keeps_is_as_open_as_the_struct_as_a_key() {
     // The struct stays open through the calls that keep it, as the largest of one does.
-    for link in ["Expr.max", "Expr.last"] {
+    for method in ["Expr.max", "Expr.last"] {
         let kept = expression_from(
             call(
                 "polars.struct",
                 json!({ "exprs": many(vec![expression_from(call("polars.lit", json!({ "value": { "float": 1.5 } })), vec![])]) }),
             ),
-            vec![call(link, json!({}))],
+            vec![call(method, json!({}))],
         );
         let held = step(
             "s",
@@ -1474,12 +1474,12 @@ fn a_struct_of_an_untyped_number_that_a_call_keeps_is_as_open_as_the_struct_as_a
         let found = ask_step(held);
         assert!(
             found.walk_refusal.is_none(),
-            "{link}: {:?}",
+            "{method}: {:?}",
             found.walk_refusal
         );
         assert!(
             found.walk_knows_nothing_of_it.is_some(),
-            "{link}: the walk says what the key gives: {:?}",
+            "{method}: the walk says what the key gives: {:?}",
             found.walked_name
         );
     }
@@ -2157,7 +2157,7 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
             "the largest of a condition whose values are the counts of a float",
             |typed| {
                 let mut key = condition_of(|| expression_from(a_float(typed), vec![counts()]));
-                key["expression"]["then"]
+                key["expression"]["methods"]
                     .as_array_mut()
                     .expect("the links of an expression")
                     .push(largest());
@@ -2170,7 +2170,7 @@ fn a_number_that_a_call_keeps_open_is_not_told_as_a_join_key() {
                 let mut key = condition_of(|| {
                     expression_from(struct_of(expression_from(a_float(typed), vec![])), vec![])
                 });
-                key["expression"]["then"]
+                key["expression"]["methods"]
                     .as_array_mut()
                     .expect("the links of an expression")
                     .push(largest());

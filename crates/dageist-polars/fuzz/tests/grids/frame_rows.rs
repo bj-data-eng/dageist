@@ -310,8 +310,8 @@ fn helpers() -> DataFrame {
 
 /// The expression a column is given as, as the document writes it.
 fn expression_of(column: &Column, form: Form) -> Result<Value, String> {
-    let (start, links) = given(column, form, select(), "as the expression")?;
-    Ok(expression_from(start, links))
+    let (start, methods) = given(column, form, select(), "as the expression")?;
+    Ok(expression_from(start, methods))
 }
 
 fn native_expression_of(held: &Column, form: Form) -> Expr {

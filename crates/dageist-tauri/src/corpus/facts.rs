@@ -88,7 +88,7 @@ fn location_of(json: &Json) -> Location {
             "key" => Segment::Key(at()),
             "value" => Segment::Value(at()),
             "start" => Segment::Start,
-            "link" => Segment::Link(at()),
+            "method" => Segment::Method(at()),
             other => panic!("a segment of kind {other}"),
         });
     }
@@ -120,7 +120,7 @@ pub(super) fn facts(documents: &[&Reported]) -> Vec<Fact> {
                     Start::Call(call) => Some(call),
                     Start::Input(_) | Start::Hole => None,
                 };
-                let entries = std::iter::once(start).chain(expression.links().iter().map(Some));
+                let entries = std::iter::once(start).chain(expression.methods().iter().map(Some));
                 for (call, walked_call) in entries.zip(calls) {
                     let Some(call) = call else { continue };
                     found.push(Fact {

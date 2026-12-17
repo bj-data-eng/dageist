@@ -143,14 +143,14 @@ pub enum Start {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Expression {
     start: Start,
-    links: Vec<Call>,
+    methods: Vec<Call>,
 }
 
 impl Expression {
     /// Holds what the expression begins with and its methods, for the caller's stage validation.
     #[must_use]
-    pub const fn from_parts(start: Start, links: Vec<Call>) -> Self {
-        Self { start, links }
+    pub const fn from_parts(start: Start, methods: Vec<Call>) -> Self {
+        Self { start, methods }
     }
 
     /// An expression that begins with a hole and has no methods.
@@ -173,8 +173,8 @@ impl Expression {
 
     /// The methods that follow it, in order.
     #[must_use]
-    pub fn links(&self) -> &[Call] {
-        &self.links
+    pub fn methods(&self) -> &[Call] {
+        &self.methods
     }
 }
 
@@ -204,13 +204,13 @@ mod tests {
 
     #[test]
     fn nested_arguments_keep_holes_inputs_and_method_order() {
-        let links = vec![
+        let methods = vec![
             Call::from_parts("When.then", Vec::new()),
             Call::from_parts("Then.otherwise", Vec::new()),
         ];
         let expression = Expression::from_parts(
             Start::Call(Call::from_parts("polars.when", Vec::new())),
-            links.clone(),
+            methods.clone(),
         );
         let values = Value::Pairs(vec![
             (Value::Field("a".to_owned()), Value::Expression(expression)),
@@ -229,7 +229,7 @@ mod tests {
         let Value::Expression(expression) = &pairs[0].1 else {
             panic!("a condition");
         };
-        assert_eq!(expression.links(), links);
+        assert_eq!(expression.methods(), methods);
         assert!(
             matches!(expression.start(), Start::Call(call) if call.entry_id() == "polars.when")
         );

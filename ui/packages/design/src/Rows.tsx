@@ -40,7 +40,7 @@ export function Flow({ children }: { readonly children: React.ReactNode }): Reac
 }
 
 /** One method of an expression: the caret before a method and the method with what it takes. */
-export function Link({
+export function Method({
   ref,
   children,
 }: {

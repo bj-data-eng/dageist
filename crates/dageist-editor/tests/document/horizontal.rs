@@ -100,19 +100,19 @@ fn selecting(function: &str, expressions: Vec<Value>) -> Walk {
     ))
 }
 
-/// The walk of `LazyFrame.select(function(*expressions).link)`, asked of `engine`.
+/// The walk of `LazyFrame.select(function(*expressions).method)`, asked of `engine`.
 fn selecting_then(
     engine: &FixtureEngine,
     function: &str,
     expressions: Vec<Value>,
-    link: Value,
+    method: Value,
 ) -> Walk {
     walked_by(
         engine,
         step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": many(vec![expression_from(call(function, arguments(function, expressions)), vec![link])]) }),
+            json!({ "exprs": many(vec![expression_from(call(function, arguments(function, expressions)), vec![method])]) }),
         ),
     )
 }

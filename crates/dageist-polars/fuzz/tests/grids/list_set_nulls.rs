@@ -111,7 +111,7 @@ impl Predicate {
     /// The expression, which a pivot's aggregate reads from the values of its group.
     fn expression(self, pivot: bool) -> Value {
         let above_one = || call("Expr.gt", json!({ "other": integer_literal(1) }));
-        let (start, mut links) = if pivot {
+        let (start, mut methods) = if pivot {
             (
                 expression_from(call("polars.element", json!({})), Vec::new()),
                 vec![call("Expr.list.len", json!({}))],
@@ -122,13 +122,13 @@ impl Predicate {
         match self {
             Self::Literal => Written::Boolean(true).expression(None),
             Self::Aggregate => {
-                links.push(call("Expr.sum", json!({})));
-                links.push(above_one());
-                then(start, links)
+                methods.push(call("Expr.sum", json!({})));
+                methods.push(above_one());
+                then(start, methods)
             }
             Self::Column => {
-                links.push(above_one());
-                then(start, links)
+                methods.push(above_one());
+                then(start, methods)
             }
         }
     }
@@ -244,7 +244,7 @@ impl Tail {
         ("a test of the lengths", Self::Test),
     ];
 
-    fn links(self) -> Vec<Value> {
+    fn methods(self) -> Vec<Value> {
         let length = || call("Expr.list.len", json!({}));
         match self {
             Self::Nothing => Vec::new(),
@@ -320,7 +320,7 @@ fn first_of_the_lists(pivot: bool) -> Value {
 
 /// The first of a column of numbers, which a pivot's aggregate reads as the lengths of its lists.
 fn first_of_the_numbers(pivot: bool) -> Value {
-    let (start, mut links) = if pivot {
+    let (start, mut methods) = if pivot {
         (
             expression_from(call("polars.element", json!({})), Vec::new()),
             vec![call("Expr.list.len", json!({}))],
@@ -328,22 +328,22 @@ fn first_of_the_numbers(pivot: bool) -> Value {
     } else {
         (column("n"), Vec::new())
     };
-    links.push(call("Expr.first", json!({})));
-    then(start, links)
+    methods.push(call("Expr.first", json!({})));
+    then(start, methods)
 }
 
 /// A condition whose values are typed nulls.
 fn condition_of(predicate: Predicate, otherwise: bool, pivot: bool) -> Value {
-    let mut links = vec![call("When.then", json!({ "statement": typed_null() }))];
+    let mut methods = vec![call("When.then", json!({ "statement": typed_null() }))];
     if otherwise {
-        links.push(call("Then.otherwise", json!({ "statement": typed_null() })));
+        methods.push(call("Then.otherwise", json!({ "statement": typed_null() })));
     }
     expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate.expression(pivot)]) }),
         ),
-        links,
+        methods,
     )
 }
 
@@ -411,14 +411,14 @@ fn held(point: &Point, context: Where) -> Result<Value, String> {
         Side::Receiver => (nulled, list),
         Side::Other => (list, nulled),
     };
-    let mut links = vec![call(method, json!({ "other": other }))];
-    links.extend(tail.links());
-    links.extend(predicate_links(context));
-    Ok(then(receiver, links))
+    let mut methods = vec![call(method, json!({ "other": other }))];
+    methods.extend(tail.methods());
+    methods.extend(predicate_methods(context));
+    Ok(then(receiver, methods))
 }
 
 /// What a context that needs a predicate, or one value for each group, follows the call with.
-fn predicate_links(context: Where) -> Vec<Value> {
+fn predicate_methods(context: Where) -> Vec<Value> {
     let Where::ExpressionContext(ExpressionContext::Context(context)) = context else {
         return Vec::new();
     };

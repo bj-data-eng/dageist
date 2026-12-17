@@ -17,7 +17,7 @@ fn call(entry: &str, arguments: &str) -> String {
 /// An expression that begins with `start` and continues with the methods `then`.
 fn expression_from(start: &str, then: &[String]) -> String {
     format!(
-        r#"{{"expression":{{"start":{start},"then":[{}]}}}}"#,
+        r#"{{"expression":{{"start":{start},"methods":[{}]}}}}"#,
         then.join(",")
     )
 }
@@ -51,7 +51,7 @@ fn pairs(entries: &[(&str, String)]) -> String {
 /// A step that groups: the call `group_by` is given `arguments`, then the calls that follow it.
 fn grouping(id: &str, arguments: &str, then: &[String]) -> String {
     format!(
-        r#"{{"id":"{id}","call":{},"then":[{}]}}"#,
+        r#"{{"id":"{id}","call":{},"methods":[{}]}}"#,
         call("LazyFrame.group_by", arguments),
         then.join(",")
     )
@@ -310,7 +310,7 @@ fn a_step_that_groups_is_among_the_steps_before_and_after_it() {
     assert_eq!(
         held.steps()
             .iter()
-            .map(|step| step.links().len())
+            .map(|step| step.methods().len())
             .collect::<Vec<_>>(),
         [0, 1, 0]
     );

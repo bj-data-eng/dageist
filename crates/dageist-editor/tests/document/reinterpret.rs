@@ -28,10 +28,10 @@ fn walked(written: &str, columns: Schema) -> Walk {
         .expect("the scripted editor questions are answered")
 }
 
-/// The walk of `select(start.reinterpret(arguments))`, the methods in `links` between `start` and
+/// The walk of `select(start.reinterpret(arguments))`, the methods in `methods` between `start` and
 /// the call.
-fn reinterpreted(start: Value, links: Vec<Value>, arguments: Value) -> Walk {
-    let mut then = links;
+fn reinterpreted(start: Value, methods: Vec<Value>, arguments: Value) -> Walk {
+    let mut then = methods;
     then.push(call("Expr.reinterpret", arguments));
     walked(
         &document(vec![step(

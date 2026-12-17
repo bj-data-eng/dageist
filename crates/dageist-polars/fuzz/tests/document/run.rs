@@ -14,7 +14,7 @@ mod tests {
     fn the_editor_retains_a_walk_but_reports_a_hole_before_its_refusal() {
         let bad_pattern = json!({"expression": {
             "start": {"entry": "polars.lit", "arguments": {"value": {"string": "("}}},
-            "then": []
+            "methods": []
         }});
         let text = json!({"version": 1, "steps": [
             {"id": "index", "call": {"entry": "LazyFrame.with_row_index", "arguments": {}}},
@@ -22,11 +22,11 @@ mod tests {
                 "exprs": {"many": [
                     {"expression": {
                         "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["index"]}}},
-                        "then": []
+                        "methods": []
                     }},
                     {"expression": {
                         "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
-                        "then": []
+                        "methods": []
                     }}
                 ]}
             }}},
@@ -34,11 +34,11 @@ mod tests {
                 "exprs": {"many": [
                     {"expression": {
                         "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
-                        "then": [{"entry": "Expr.str.split", "arguments": {
+                        "methods": [{"entry": "Expr.str.split", "arguments": {
                             "by": bad_pattern, "literal": {"boolean": false}
                         }}]
                     }},
-                    {"expression": {"start": {"hole": null}, "then": []}}
+                    {"expression": {"start": {"hole": null}, "methods": []}}
                 ]}
             }}},
             {"id": "blocked", "call": {"entry": "LazyFrame.head", "arguments": {}}}

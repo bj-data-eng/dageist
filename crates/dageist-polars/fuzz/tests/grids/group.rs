@@ -820,7 +820,7 @@ struct Listing {
 fn listed_case(point: &Listing) -> Result<Case, String> {
     let held = point.column.as_ref().ok_or("no column")?;
     let first = || call("Expr.first", json!({}));
-    let links = match point.then.as_ref().ok_or("no links")? {
+    let methods = match point.then.as_ref().ok_or("no methods")? {
         Listed::TheColumn => Vec::new(),
         Listed::Alone(entry) => vec![called(entry, held)?],
         Listed::FirstThen(entry) => vec![first(), called(entry, held)?],
@@ -839,7 +839,7 @@ fn listed_case(point: &Listing) -> Result<Case, String> {
         by(vec![column("n")]),
         vec![call(
             "LazyGroupBy.agg",
-            json!({ "named_aggs": named(vec![("out", column_then(&held.name, links))]) }),
+            json!({ "named_aggs": named(vec![("out", column_then(&held.name, methods))]) }),
         )],
         World::get().frame().clone(),
         Connections::new(),
@@ -1125,16 +1125,16 @@ fn derived_predicates() -> Choices<DerivedPredicate> {
 }
 
 fn condition(predicate: Value, statement: Value, otherwise: Option<Value>) -> Value {
-    let mut links = vec![call("When.then", json!({ "statement": statement }))];
+    let mut methods = vec![call("When.then", json!({ "statement": statement }))];
     if let Some(statement) = otherwise {
-        links.push(call("Then.otherwise", json!({ "statement": statement })));
+        methods.push(call("Then.otherwise", json!({ "statement": statement })));
     }
     expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![predicate]) }),
         ),
-        links,
+        methods,
     )
 }
 
@@ -1832,9 +1832,9 @@ fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_
         assert_eq!(schema.get("all"), Some(&listed), "{label}");
         assert_eq!(schema.get("one"), Some(&dtype), "{label}");
         // The report says the same of the column alone and of its first, where they stand.
-        let trace = |at: usize, links: usize| {
+        let trace = |at: usize, methods: usize| {
             let location = Location::of_step(0, Some(StepId::new("g").expect("an id")))
-                .then(Segment::Link(0))
+                .then(Segment::Method(0))
                 .then(Segment::Parameter("named_aggs".to_owned()))
                 .then(Segment::Value(at));
             let expression = step
@@ -1842,10 +1842,10 @@ fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_
                 .iter()
                 .find(|expression| expression.location() == &location)
                 .unwrap_or_else(|| panic!("{label}: no expression at {location}"));
-            match if links == 0 {
+            match if methods == 0 {
                 expression.start()
             } else {
-                &expression.links()[links - 1]
+                &expression.methods()[methods - 1]
             } {
                 Resolution::Dtype(dtype) => dtype.clone(),
                 other => panic!("{label}: {other:?}"),

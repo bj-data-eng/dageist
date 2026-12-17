@@ -547,7 +547,7 @@ impl Beside {
 #[derive(Debug, Clone)]
 struct After {
     /// The methods the call is made of.
-    links: Vec<Value>,
+    methods: Vec<Value>,
 }
 
 impl After {
@@ -555,8 +555,8 @@ impl After {
         Self::named(Vec::new())
     }
 
-    fn named(links: Vec<Value>) -> Self {
-        Self { links }
+    fn named(methods: Vec<Value>) -> Self {
+        Self { methods }
     }
 }
 
@@ -616,7 +616,7 @@ fn afters() -> Choices<After> {
     let framework = plain_framework_calls();
     let typed_one = || literals::Written::Integer(1).expression(Some("Int64"));
     let mut named_calls = Choices::new("call after");
-    for (label, links) in [
+    for (label, methods) in [
         (
             "Expr.head(2)",
             vec![call("Expr.head", json!({ "n": doc::integer_literal(2) }))],
@@ -644,7 +644,7 @@ fn afters() -> Choices<After> {
             )],
         ),
     ] {
-        named_calls = named_calls.with(label, After::named(links));
+        named_calls = named_calls.with(label, After::named(methods));
     }
     for id in [
         "Expr.n_unique",
@@ -697,18 +697,18 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut links) = given(
+    let (start, mut methods) = given(
         &spec.receiver.column,
         spec.form,
         spec.expression_context,
         "as the receiver",
     )?;
-    links.push(call(
+    methods.push(call(
         spec.which.id(),
         Value::Object(spec.boolean_parameters.arguments()),
     ));
-    links.extend(spec.after.iter().cloned());
-    Ok(expression_from(start, links))
+    methods.extend(spec.after.iter().cloned());
+    Ok(expression_from(start, methods))
 }
 
 /// The case of the cell: the expression in its context, on the table of the receiver.
@@ -722,7 +722,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
         }
         (ExpressionContext::Context(_), beside) if spec.expression_context == select() => {
             let beside_a_column =
-                |link: Value| json!({ "exprs": many(vec![column_then("n", vec![link])]) });
+                |method: Value| json!({ "exprs": many(vec![column_then("n", vec![method])]) });
             let (step, arguments) = match beside {
                 Beside::AColumn => (
                     "LazyFrame.select",
@@ -854,7 +854,7 @@ pub(super) fn planned_dtype(case: &Case) -> Option<String> {
         )
     })
     .ok()??;
-    match planned.traces.last()?.links.last()? {
+    match planned.traces.last()?.methods.last()? {
         dageist_polars_fuzz::ask::Said::Dtype(_, said, _) => Some(said.clone()),
         _ => None,
     }
@@ -917,9 +917,9 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
             .and_then(|(spec, case)| {
                 // The dtype in full the walk gives after the method and at the end of the
                 // expression, and the dtype execution gives, held to the resolved schema.
-                dageist_polars_fuzz::judge::exact_link_dtype_difference(
+                dageist_polars_fuzz::judge::exact_method_dtype_difference(
                     &case,
-                    spec.form.links().len(),
+                    spec.form.methods().len(),
                 )
                 .or_else(|| dageist_polars_fuzz::judge::exact_end_dtype_difference(&case))
                 .or_else(|| rows_dtype_differ_from_the_plan(&case, question.engine))
@@ -1043,7 +1043,7 @@ fn after_grid() -> Verdicts<Outcome> {
         )
         .axis(methods("method"), |point, which| point.which = Some(*which))
         .axis(afters(), |point, after| {
-            point.after.clone_from(&after.links);
+            point.after.clone_from(&after.methods);
         })
         .axis(own_receivers(), |point, receiver| {
             point.receiver = Some(receiver.clone());
@@ -1082,7 +1082,7 @@ fn beside_grid() -> Verdicts<Outcome> {
         .axis(Beside::axis(), |point, beside| point.beside = Some(*beside))
         .axis(methods("method"), |point, which| point.which = Some(*which))
         .axis(afters_beside(), |point, after| {
-            point.after.clone_from(&after.links);
+            point.after.clone_from(&after.methods);
         })
         .axis(boolean_parameter_pairs(), |point, boolean_parameters| {
             point.boolean_parameters = *boolean_parameters

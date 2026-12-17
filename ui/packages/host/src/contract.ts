@@ -564,7 +564,7 @@ export type SegmentView =
   /** What an expression begins with. */
   | { readonly kind: 'start' }
   /** A method of an expression, counted from the first one. */
-  | { readonly kind: 'link'; readonly index: number };
+  | { readonly kind: 'method'; readonly index: number };
 
 /**
  * A location in a document: a step, then the way down through its arguments.
@@ -606,7 +606,7 @@ export type ResolutionView =
 export interface ExpressionDtypesView {
   readonly location: LocationView;
   readonly start: ResolutionView;
-  readonly links: readonly ResolutionView[];
+  readonly methods: readonly ResolutionView[];
 }
 
 /**
@@ -1035,7 +1035,7 @@ export type ArgumentView =
   | {
       readonly kind: 'expression';
       readonly start: StartView;
-      readonly links: readonly CallView[];
+      readonly methods: readonly CallView[];
     }
   | { readonly kind: 'columns'; readonly names: readonly string[] }
   | { readonly kind: 'field'; readonly name: string }
@@ -1056,14 +1056,14 @@ export type ArgumentView =
 
 /**
  * One step of the document: its name, and the call it makes. A step that groups makes `group_by`
- * and holds the calls on the group by that follow it as its `links`, as an expression holds its
+ * and holds the calls on the group by that follow it as its `methods`, as an expression holds its
  * methods: at most one `having`, then the call that finishes the grouping. A step that does not
- * group has none. A location in one of those calls begins with a `link` segment.
+ * group has none. A location in one of those calls begins with a `method` segment.
  */
 export interface DocumentStepView {
   readonly id: string;
   readonly call: CallView;
-  readonly links: readonly CallView[];
+  readonly methods: readonly CallView[];
 }
 
 /** The steps of a document, in the order they run. */
@@ -1119,7 +1119,7 @@ export const THING_KINDS = [
   'key',
   'entryValue',
   'start',
-  'link',
+  'method',
   'expressionWithoutCall',
   'value',
 ] as const;
@@ -1139,7 +1139,7 @@ export const WANTED = [
   'parameter',
   'item',
   'entryPart',
-  'link',
+  'method',
   'groupCall',
   'expression',
   'list',
@@ -1358,20 +1358,20 @@ export type EditRequest =
    */
   | { readonly kind: 'wrapExpression'; readonly location: EditLocation; readonly entry: string }
   | {
-      readonly kind: 'insertLink';
+      readonly kind: 'insertMethod';
       readonly expression: EditLocation;
       readonly at: number;
       readonly entry: string;
       readonly insertionPoint: InsertionPointRequest | null;
     }
   | {
-      readonly kind: 'swapLink';
-      readonly link: EditLocation;
+      readonly kind: 'swapMethod';
+      readonly method: EditLocation;
       readonly entry: string;
       readonly insertionPoint: InsertionPointRequest | null;
     }
-  | { readonly kind: 'removeLink'; readonly link: EditLocation }
-  | { readonly kind: 'moveLink'; readonly link: EditLocation; readonly to: number }
+  | { readonly kind: 'removeMethod'; readonly method: EditLocation }
+  | { readonly kind: 'moveMethod'; readonly method: EditLocation; readonly to: number }
   /** A call of a group by, such as `having`, put into a step that groups, as the `at`th after `group_by`. */
   | {
       readonly kind: 'insertGroupCall';

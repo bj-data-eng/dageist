@@ -90,7 +90,7 @@ impl Document {
                     }),
                 )
             }
-            Segment::Start | Segment::Link(_) => Err(wrong_location(
+            Segment::Start | Segment::Method(_) => Err(wrong_location(
                 location,
                 Wanted::Argument,
                 Thing::of_segment(&last),

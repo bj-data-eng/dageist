@@ -21,11 +21,11 @@ fn case_of(entry: &str, arguments: Value) -> Case {
         .expect("a document that reads")
 }
 
-/// The case of `select`ing `a` followed by the methods `links`.
-fn select_a(links: Vec<Value>) -> Case {
+/// The case of `select`ing `a` followed by the methods `methods`.
+fn select_a(methods: Vec<Value>) -> Case {
     case_of(
         "LazyFrame.select",
-        json!({ "exprs": many(vec![column_then("a", links)]) }),
+        json!({ "exprs": many(vec![column_then("a", methods)]) }),
     )
 }
 

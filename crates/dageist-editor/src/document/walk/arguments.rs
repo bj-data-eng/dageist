@@ -167,7 +167,7 @@ impl Walker<'_> {
                 && matches!(
                     given.value(),
                     Value::Expression(expression)
-                        if expression.links().is_empty()
+                        if expression.methods().is_empty()
                             && matches!(
                                 expression.start(),
                                 Start::Input(name) if self.is_input_list(name)

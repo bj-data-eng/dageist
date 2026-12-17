@@ -75,11 +75,11 @@ const readPairsEntry: Decode<PairsEntryView> = readRecord(['key', 'value'], (fie
 function readArgumentTagged(): Decode<ArgumentView> {
   return readTagged<ArgumentView>('kind', {
     expression: {
-      fields: ['start', 'links'],
+      fields: ['start', 'methods'],
       read: (fields, path) => ({
         kind: 'expression',
         start: readField(fields, path, 'start', readStart),
-        links: readField(fields, path, 'links', readList(readCall)),
+        methods: readField(fields, path, 'methods', readList(readCall)),
       }),
     },
     columns: {
@@ -188,11 +188,11 @@ function readArgumentTagged(): Decode<ArgumentView> {
 }
 
 const readDocumentStep: Decode<DocumentStepView> = readRecord(
-  ['id', 'call', 'links'],
+  ['id', 'call', 'methods'],
   (fields, path) => ({
     id: readField(fields, path, 'id', readString),
     call: readField(fields, path, 'call', readCall),
-    links: readField(fields, path, 'links', readList(readCall)),
+    methods: readField(fields, path, 'methods', readList(readCall)),
   }),
 );
 

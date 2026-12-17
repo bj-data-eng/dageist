@@ -157,8 +157,8 @@ fn operand_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(expression_from(start, links))
+            let (start, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(start, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -620,13 +620,13 @@ fn counts_grid() -> Verdicts<Outcome> {
         .axis(every_function("function"), |point, which| {
             point.which = Some(*which);
         })
-        .axis(counts("first"), |point, (operand, links)| {
+        .axis(counts("first"), |point, (operand, methods)| {
             point.give(0, operand.clone());
-            point.after[0] = links.clone();
+            point.after[0] = methods.clone();
         })
-        .axis(counts("second"), |point, (operand, links)| {
+        .axis(counts("second"), |point, (operand, methods)| {
             point.give(1, operand.clone());
-            point.after[1] = links.clone();
+            point.after[1] = methods.clone();
         })
         .judge(|point| judged(point, &question))
 }

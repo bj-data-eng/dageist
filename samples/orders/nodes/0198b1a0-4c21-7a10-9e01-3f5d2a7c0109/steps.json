@@ -33,7 +33,7 @@
                 "entry": "polars.element",
                 "arguments": {}
               },
-              "then": [
+              "methods": [
                 {
                   "entry": "Expr.sum",
                   "arguments": {}

@@ -471,7 +471,7 @@ fn none_where_an_expression_goes_is_refused_and_pl_lit_of_none_is_written_out() 
 fn pairs_before_expressions(key: &str) -> Document {
     let column = |name: &str| {
         format!(
-            r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"then":[]}}}}"#
+            r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
         )
     };
     let json = format!(
@@ -534,7 +534,7 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_bypass_only() {
 
 #[test]
 fn pairs_whose_names_repeat_are_written_as_a_dict() {
-    let json = r#"{"version":1,"steps":[{"id":"with_columns","call":{"entry":"LazyFrame.with_columns","arguments":{"named_exprs":{"pairs":[[{"columns":["x"]},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"then":[]}}],[{"columns":["x"]},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"then":[]}}]]}}}}]}"#;
+    let json = r#"{"version":1,"steps":[{"id":"with_columns","call":{"entry":"LazyFrame.with_columns","arguments":{"named_exprs":{"pairs":[[{"columns":["x"]},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}],[{"columns":["x"]},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]]}}}}]}"#;
     let document = Document::read(json, TimeZonePolicy::Validate).expect("the document reads");
     let text = write(&document).expect("written");
     assert_eq!(

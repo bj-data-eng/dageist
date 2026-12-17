@@ -5,7 +5,7 @@
 //! builds is checked as it is built. A `Location` is followed one segment at a
 //! time. A parameter segment goes from a call to the argument it was given; an
 //! item, key or value segment goes into a list or pairs; the `Segment::Start`
-//! and `Segment::Link` segments go from an expression to a call of it.
+//! and `Segment::Method` segments go from an expression to a call of it.
 
 use super::super::defaults::{items_of, key_offset};
 use super::super::error::{DocumentRefusal, Location, Segment};
@@ -284,18 +284,18 @@ pub(super) fn rebuild_value(
                 .shifted(at));
             };
             let start = rebuild_call(start, rest, at + 1, leaf)?;
-            checked_expression(Start::Call(start), expression.links().to_vec())
+            checked_expression(Start::Call(start), expression.methods().to_vec())
                 .map(Value::Expression)
                 .map_err(|refusal| Fault::refused(refusal).shifted(at))
         }
-        (Segment::Link(index), Value::Expression(expression)) => {
-            let link = expression.links().get(*index).ok_or_else(nothing)?;
-            let link = rebuild_call(link, rest, at + 1, leaf)?;
-            let mut links = expression.links().to_vec();
-            if let Some(slot) = links.get_mut(*index) {
-                *slot = link;
+        (Segment::Method(index), Value::Expression(expression)) => {
+            let method = expression.methods().get(*index).ok_or_else(nothing)?;
+            let method = rebuild_call(method, rest, at + 1, leaf)?;
+            let mut methods = expression.methods().to_vec();
+            if let Some(slot) = methods.get_mut(*index) {
+                *slot = method;
             }
-            checked_expression(expression.start().clone(), links)
+            checked_expression(expression.start().clone(), methods)
                 .map(Value::Expression)
                 .map_err(|refusal| Fault::refused(refusal).shifted(at))
         }
@@ -314,7 +314,7 @@ fn held_as_the_list(call: &Call, parameter: &str, value: Value) -> Value {
         return value;
     }
     if let Value::Expression(expression) = &value
-        && expression.links().is_empty()
+        && expression.methods().is_empty()
         && let Start::Call(start) = expression.start()
         && start.entry_id() == "polars.lit"
         && start.argument("dtype").is_none()

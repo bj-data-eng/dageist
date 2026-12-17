@@ -11,7 +11,7 @@ import {
   isWithin,
   itemSegment,
   keySegment,
-  linkSegment,
+  methodSegment,
   listedOf,
   parameterSegment,
   pathKey,
@@ -41,8 +41,8 @@ function columnOf(id: string): ExpressionView {
 }
 
 /** An expression that begins with `start`, followed by the methods `links`. */
-function expressionFrom(start: StartView, links: CallView[] = []): ExpressionView {
-  return { kind: 'expression', start, links };
+function expressionFrom(start: StartView, methods: CallView[] = []): ExpressionView {
+  return { kind: 'expression', start, methods };
 }
 
 /** A call of `polars.col` that reads `names`. */
@@ -178,7 +178,7 @@ describe('the column a call reads', () => {
 });
 
 /** A call of `entry` with no arguments. */
-function link(entry: string): CallView {
+function method(entry: string): CallView {
   return { entry, arguments: [] };
 }
 
@@ -196,22 +196,22 @@ describe('a condition drawn as when, then and otherwise', () => {
   it('is `null` for an expression that does not begin with when, or lacks the otherwise', () => {
     expect(whenOf(columnOf('step_index'))).toBeNull();
     const when = columnOf('a_days');
-    expect(whenOf({ ...when, links: when.links.slice(0, 1) })).toBeNull();
-    expect(whenOf({ ...when, links: [] })).toBeNull();
+    expect(whenOf({ ...when, methods: when.methods.slice(0, 1) })).toBeNull();
+    expect(whenOf({ ...when, methods: [] })).toBeNull();
   });
 
   it('holds each further case after the first, each a test and a value, and the otherwise last', () => {
     const when = columnOf('a_days');
-    const methods = when.links.slice(2);
+    const methods = when.methods.slice(2);
     const layout = whenOf({
       ...when,
-      links: [
-        link('When.then'),
-        link('Then.when'),
-        link('ChainedWhen.then'),
-        link('ChainedThen.when'),
-        link('ChainedWhen.then'),
-        link('ChainedThen.otherwise'),
+      methods: [
+        method('When.then'),
+        method('Then.when'),
+        method('ChainedWhen.then'),
+        method('ChainedThen.when'),
+        method('ChainedWhen.then'),
+        method('ChainedThen.otherwise'),
         ...methods,
       ],
     });
@@ -227,10 +227,10 @@ describe('a condition drawn as when, then and otherwise', () => {
 
   it('is `null` for a further case that has no value or that no otherwise ends', () => {
     const when = columnOf('a_days');
-    const base = [link('When.then'), link('Then.when')];
-    expect(whenOf({ ...when, links: [...base, link('Then.otherwise')] })).toBeNull();
+    const base = [method('When.then'), method('Then.when')];
+    expect(whenOf({ ...when, methods: [...base, method('Then.otherwise')] })).toBeNull();
     expect(
-      whenOf({ ...when, links: [...base, link('ChainedWhen.then'), link('Expr.abs')] }),
+      whenOf({ ...when, methods: [...base, method('ChainedWhen.then'), method('Expr.abs')] }),
     ).toBeNull();
   });
 });
@@ -313,7 +313,7 @@ describe('a way within another', () => {
 
   it('tells a key from a value of the same index, and an item from a method', () => {
     expect(pathKey([keySegment(0)])).not.toBe(pathKey([valueSegment(0)]));
-    expect(pathKey([itemSegment(0)])).not.toBe(pathKey([linkSegment(0)]));
+    expect(pathKey([itemSegment(0)])).not.toBe(pathKey([methodSegment(0)]));
     expect(isWithin([keySegment(0)], [valueSegment(0)])).toBe(false);
   });
 });
@@ -331,8 +331,8 @@ describe('the call a way reaches in a step', () => {
   it('is a method of an expression, or the call an expression begins with', () => {
     if (stepIndex === undefined) throw new Error('no step');
 
-    expect(callAt(stepIndex, [...column, linkSegment(0)])?.entry).toBe('Expr.cum_count');
-    expect(callAt(stepIndex, [...column, linkSegment(1)])?.entry).toBe('Expr.over');
+    expect(callAt(stepIndex, [...column, methodSegment(0)])?.entry).toBe('Expr.cum_count');
+    expect(callAt(stepIndex, [...column, methodSegment(1)])?.entry).toBe('Expr.over');
     expect(callAt(stepIndex, [...column, { kind: 'start' }])?.entry).toBe('polars.col');
   });
 
@@ -340,7 +340,7 @@ describe('the call a way reaches in a step', () => {
     if (stepIndex === undefined) throw new Error('no step');
     const inside: Path = [
       ...column,
-      linkSegment(1),
+      methodSegment(1),
       parameterSegment('partition_by'),
       itemSegment(0),
       { kind: 'start' },
@@ -353,7 +353,7 @@ describe('the call a way reaches in a step', () => {
     if (stepIndex === undefined) throw new Error('no step');
 
     expect(callAt(stepIndex, [parameterSegment('nope')])).toBeNull();
-    expect(callAt(stepIndex, [...column, linkSegment(9)])).toBeNull();
+    expect(callAt(stepIndex, [...column, methodSegment(9)])).toBeNull();
     // The argument itself is not a call.
     expect(callAt(stepIndex, column)).toBeNull();
     expect(callAt(stepIndex, [parameterSegment('named_exprs'), itemSegment(0)])).toBeNull();

@@ -20,7 +20,7 @@ export {
   GRIP,
   GivenSelect,
   Ground,
-  Link,
+  Method,
   PartName,
   PartValue,
   Parts,

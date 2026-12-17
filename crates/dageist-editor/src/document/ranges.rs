@@ -92,7 +92,7 @@ fn integer_literal(value: &Value) -> Option<i64> {
     let Start::Call(start) = expression.start() else {
         return None;
     };
-    if !expression.links().is_empty()
+    if !expression.methods().is_empty()
         || start.entry_id() != "polars.lit"
         || start.argument("dtype").is_some()
     {
@@ -127,7 +127,7 @@ fn boxed_constant(value: &Value) -> Option<Box<TemporalConstant>> {
     let Value::Expression(expression) = value else {
         return None;
     };
-    if !expression.links().is_empty() {
+    if !expression.methods().is_empty() {
         return None;
     }
     let Start::Call(start) = expression.start() else {

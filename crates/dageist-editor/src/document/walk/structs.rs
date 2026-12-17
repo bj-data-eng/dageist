@@ -117,15 +117,15 @@ impl Walker<'_> {
     /// of: the other predicates and constraints of a filter, where it is an item of one.
     pub(super) fn siblings_of_the_item(&self) -> usize {
         // The predicates of a `having` are combined as a filter's are.
-        if let Some(Segment::Link(at)) = self.path.first()
-            && let Some(link) = self.links.get(*at)
-            && link.entry_id() == "LazyGroupBy.having"
+        if let Some(Segment::Method(at)) = self.path.first()
+            && let Some(method) = self.methods.get(*at)
+            && method.entry_id() == "LazyGroupBy.having"
             && matches!(
                 self.path.get(1),
                 Some(Segment::Parameter(name)) if name == "predicates"
             )
         {
-            return match link.argument("predicates") {
+            return match method.argument("predicates") {
                 Some(Value::Many(items)) => items.len().saturating_sub(1),
                 _ => 0,
             };
@@ -237,11 +237,11 @@ impl Walker<'_> {
             return None;
         };
         expression
-            .links()
+            .methods()
             .iter()
-            .all(|link| {
+            .all(|method| {
                 matches!(
-                    link.entry_id(),
+                    method.entry_id(),
                     "Expr.first" | "Expr.last" | "Expr.head" | "Expr.tail"
                 )
             })

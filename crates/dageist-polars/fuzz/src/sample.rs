@@ -218,28 +218,28 @@ impl Sizes {
             return None;
         }
         let expression = argument.get("expression")?;
-        if !has_only(expression, &["start", "then"]) {
+        if !has_only(expression, &["start", "methods"]) {
             return None;
         }
         let start = expression.get("start")?;
         if !has_only(start, &["entry", "arguments"]) {
             return None;
         }
-        let links = expression.get("then")?.as_array()?;
+        let methods = expression.get("methods")?.as_array()?;
         let arguments = start.get("arguments")?;
         match start.get("entry")?.as_str()? {
-            "polars.lit" if links.is_empty() => literal_size(arguments),
+            "polars.lit" if methods.is_empty() => literal_size(arguments),
             // Inside a list `len()` is the length of the list. If `Expr.list.eval` or
             // `LazyFrame.join_where` is ever catalogued, `len()` reads more there (the length of a
             // list the document makes, the rows of a cross product): read it again then.
-            "polars.len" if one_step && links.is_empty() && is_empty_object(arguments) => {
+            "polars.len" if one_step && methods.is_empty() && is_empty_object(arguments) => {
                 Some(self.elements as f64)
             }
-            "polars.col" if one_step && reads_one_column(arguments) => match links.as_slice() {
+            "polars.col" if one_step && reads_one_column(arguments) => match methods.as_slice() {
                 [] => Some(self.largest),
-                [link] if has_only(link, &["entry", "arguments"]) => {
-                    let entry = link.get("entry")?.as_str()?;
-                    (ENDS.contains(&entry) && is_empty_object(link.get("arguments")?))
+                [method] if has_only(method, &["entry", "arguments"]) => {
+                    let entry = method.get("entry")?.as_str()?;
+                    (ENDS.contains(&entry) && is_empty_object(method.get("arguments")?))
                         .then_some(self.largest)
                 }
                 _ => None,
@@ -647,13 +647,13 @@ mod tests {
         }
         // Three samples of the size 1 are held, being a third sample, and so is a product past 16.
         let samples = |count: usize, n: i64| {
-            let links = (0..count)
+            let methods = (0..count)
                 .map(|_| call("Expr.sample", replacing(json!({ "n": integer_literal(n) }))))
                 .collect();
             let text = document(vec![step(
                 "s",
                 "LazyFrame.select",
-                json!({ "exprs": many(vec![expression_from(column_call("a"), links)]) }),
+                json!({ "exprs": many(vec![expression_from(column_call("a"), methods)]) }),
             )]);
             held(&text, &three())
         };

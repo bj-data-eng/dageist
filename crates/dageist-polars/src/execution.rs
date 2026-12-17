@@ -439,7 +439,7 @@ fn is_a_list_alone(inputs: &Inputs, value: &Value) -> bool {
     matches!(
         value,
         Value::Expression(expression)
-            if expression.links().is_empty()
+            if expression.methods().is_empty()
                 && matches!(expression.start(), Start::Input(name)
                     if matches!(inputs.get(name), Some(InputBinding::List(_))))
     )
@@ -622,13 +622,13 @@ impl Builder<'_> {
                     Some(_) => 1,
                 };
                 let mut group = self.built(build(input, &arguments))?;
-                for (at, link) in step.links.iter().enumerate() {
-                    self.path.push(Segment::Link(at));
-                    let (link_entry, build) = self.operation(link)?;
-                    let arguments = self.arguments(link, link_entry)?;
+                for (at, method) in step.methods.iter().enumerate() {
+                    self.path.push(Segment::Method(at));
+                    let (method_entry, build) = self.operation(method)?;
+                    let arguments = self.arguments(method, method_entry)?;
                     match build {
                         Build::GroupedStep(build) => {
-                            if Outer::Having.host().0 == link.entry_id() {
+                            if Outer::Having.host().0 == method.entry_id() {
                                 self.remember_conditions(&arguments)?;
                             }
                             group = self.built(build(group, &arguments))?
@@ -639,7 +639,7 @@ impl Builder<'_> {
                             // as the sum, the first values and the head, aggregate every column
                             // that is no key, which is a column read, so no window stands in a
                             // group by they finish without a column of the table to size it by.
-                            match Finish::of(link_entry) {
+                            match Finish::of(method_entry) {
                                 Some(Finish::Rows) => {
                                     self.keys_make_values(positional)?;
                                     self.window_reads_no_column(positional, &[], &arguments)?;
@@ -656,7 +656,7 @@ impl Builder<'_> {
                             }
                             return self.built(build(group, &arguments));
                         }
-                        _ => return self.out_of_order(GROUPED_METHOD, link_entry),
+                        _ => return self.out_of_order(GROUPED_METHOD, method_entry),
                     }
                     self.path.pop();
                 }
@@ -991,9 +991,9 @@ impl Builder<'_> {
         };
         self.path.pop();
         let start = self.traced(&state, from_element);
-        let mut links = Vec::with_capacity(expression.links().len());
-        for (at, link) in expression.links().iter().enumerate() {
-            self.path.push(Segment::Link(at));
+        let mut methods = Vec::with_capacity(expression.methods().len());
+        for (at, method) in expression.methods().iter().enumerate() {
+            self.path.push(Segment::Method(at));
             // A duration literal is a duration string where the call takes it so, and is refused at
             // its location when Polars does not parse it as one for the `Datetime` it is applied
             // to, whose dtype, time unit and time zone included, is the one the value before the
@@ -1001,8 +1001,8 @@ impl Builder<'_> {
             // refuse it only at execution, or panic. In a traced execution the walk refuses an
             // invalid duration first, and a step it refuses is not built; this asks Polars of what
             // the walk let through, and of an execution that is not traced.
-            let (link_entry, build) = self.operation(link)?;
-            let durations = durations(link, link_entry);
+            let (method_entry, build) = self.operation(method)?;
+            let durations = durations(method, method_entry);
             if durations.iter().any(|(.., using)| !using.follows_a_key()) {
                 let temporal = match self.resolve(&state, from_element) {
                     Some(NativeResolution::Dtype(DataType::Date)) => TemporalDtype::Date,
@@ -1046,9 +1046,9 @@ impl Builder<'_> {
             };
             for receiver in &receivers {
                 let refused =
-                    allowed::rule_forbids_a_receiver(link_entry, receiver).and_then(|()| {
+                    allowed::rule_forbids_a_receiver(method_entry, receiver).and_then(|()| {
                         if self.blind {
-                            allowed::refuse_a_receiver_not_judged(link_entry, receiver)
+                            allowed::refuse_a_receiver_not_judged(method_entry, receiver)
                         } else {
                             Ok(())
                         }
@@ -1057,7 +1057,7 @@ impl Builder<'_> {
                     return self.stop(RunCause::NotAllowed(refusal));
                 }
             }
-            let arguments = self.arguments(link, link_entry)?;
+            let arguments = self.arguments(method, method_entry)?;
             // The length of a window follows the key it is given, which the arguments are built to
             // tell: a key that is not given has no bearing on its length.
             for &(parameter, text, using) in &durations {
@@ -1090,7 +1090,9 @@ impl Builder<'_> {
                     .collect();
                 for receiver in &receivers {
                     if let Err(refusal) = allowed::refuse_a_call_the_tables_refuse_after_lists(
-                        link_entry, receiver, &given,
+                        method_entry,
+                        receiver,
+                        &given,
                     ) {
                         return self.stop(RunCause::NotAllowed(refusal));
                     }
@@ -1110,16 +1112,16 @@ impl Builder<'_> {
                 (Build::ConditionEnd(build), Built::Condition(condition)) => {
                     Built::Expr(self.built(build(condition, &arguments))?)
                 }
-                _ => return self.out_of_order(EXPRESSION_METHOD, link_entry),
+                _ => return self.out_of_order(EXPRESSION_METHOD, method_entry),
             };
             self.path.pop();
-            links.push(self.traced(&state, from_element));
+            methods.push(self.traced(&state, from_element));
         }
         if let (Some(start), true) = (start, self.probe.is_some()) {
             self.traces.push(ExpressionDtypes::new(
                 location,
                 start.observed(),
-                links
+                methods
                     .into_iter()
                     .flatten()
                     .map(NativeResolution::observed)
@@ -1311,10 +1313,10 @@ impl Builder<'_> {
             let refused = std::iter::once((Segment::Start, trace.start()))
                 .chain(
                     trace
-                        .links()
+                        .methods()
                         .iter()
                         .enumerate()
-                        .map(|(at, link)| (Segment::Link(at), link)),
+                        .map(|(at, method)| (Segment::Method(at), method)),
                 )
                 .find_map(|(segment, resolution)| match resolution {
                     Resolution::Refused(reason) => Some((segment, reason.clone())),
@@ -1385,7 +1387,7 @@ mod tests {
     struct Admit<'doc> {
         id: &'doc StepId,
         call: &'doc Call,
-        links: &'doc [Call],
+        methods: &'doc [Call],
         ordinal: usize,
         on_turn: Option<&'doc dyn Fn()>,
     }
@@ -1400,7 +1402,7 @@ mod tests {
                 id: self.id,
                 ordinal: self.ordinal,
                 call: self.call,
-                links: self.links,
+                methods: self.methods,
                 unjudged: false,
             }))
         }
@@ -1414,7 +1416,7 @@ mod tests {
         let source = engine.frame_from_lazy(DataFrame::empty().lazy());
         let request = RequestContext::within(std::time::Duration::from_secs(60));
         let id = StepId::new("selected").unwrap();
-        let run = |call, links, ordinal| {
+        let run = |call, methods, ordinal| {
             execute_native(
                 &engine,
                 &request,
@@ -1427,19 +1429,19 @@ mod tests {
                 &mut Admit {
                     id: &id,
                     call,
-                    links,
+                    methods,
                     ordinal,
                     on_turn: None,
                 },
             )
         };
-        let selected = |start, links| {
+        let selected = |start, methods| {
             Call::from_parts(
                 "LazyFrame.select",
                 vec![Given::new(
                     "exprs",
                     Value::Many(vec![Value::Expression(Expression::from_parts(
-                        start, links,
+                        start, methods,
                     ))]),
                 )],
             )
@@ -1471,11 +1473,11 @@ mod tests {
             )],
         );
         let group = Call::from_parts("LazyFrame.group_by", Vec::new());
-        let links = [
+        let methods = [
             Call::from_parts("LazyGroupBy.agg", Vec::new()),
             Call::from_parts("LazyGroupBy.having", Vec::new()),
         ];
-        for (call, links, expected) in [
+        for (call, methods, expected) in [
             (
                 &unknown,
                 &[][..],
@@ -1498,11 +1500,11 @@ mod tests {
             ),
             (
                 &group,
-                &links[..],
+                &methods[..],
                 "link 2: LazyGroupBy.having needs `group_by`",
             ),
         ] {
-            let result = run(call, links, 0);
+            let result = run(call, methods, 0);
             assert!(
                 matches!(
                     &result,
@@ -1540,7 +1542,7 @@ mod tests {
             &mut Admit {
                 id: &id,
                 call: &call,
-                links: &[],
+                methods: &[],
                 ordinal: 0,
                 on_turn: Some(&|| request.cancel()),
             },
@@ -1582,7 +1584,7 @@ mod tests {
                     inputs,
                     DocumentMode::Plan { source, stop: &|| false },
                     std::slice::from_ref(&id),
-                    &mut Admit { id: &id, call: &call, links: &[], ordinal: 0, on_turn: None },
+                    &mut Admit { id: &id, call: &call, methods: &[], ordinal: 0, on_turn: None },
                 ),
                 Err(QueryError::Rejected(error))
                     if error.source().and_then(|source| source.downcast_ref::<HandleError>())
@@ -1593,7 +1595,7 @@ mod tests {
 
     #[test]
     fn counted_builder_queries_distinguish_rejections_from_cancellation() {
-        let expression = |start, links| Value::Expression(Expression::from_parts(start, links));
+        let expression = |start, methods| Value::Expression(Expression::from_parts(start, methods));
         let literal = |string: &str| {
             expression(
                 Start::Call(Call::from_parts(
@@ -1603,7 +1605,7 @@ mod tests {
                 Vec::new(),
             )
         };
-        let links = [
+        let methods = [
             Call::from_parts(
                 "Expr.str.split",
                 vec![
@@ -1615,7 +1617,7 @@ mod tests {
         ];
         let engine = InProcessEngine::new();
         crate::startup::ensure();
-        for (at, link) in links.into_iter().enumerate() {
+        for (at, method) in methods.into_iter().enumerate() {
             let id = StepId::new("select").unwrap();
             let call = Call::from_parts(
                 "LazyFrame.select",
@@ -1626,7 +1628,7 @@ mod tests {
                             "polars.col",
                             vec![Given::new("name", Value::Columns(vec!["a".to_owned()]))],
                         )),
-                        vec![link],
+                        vec![method],
                     )]),
                 )],
             );
@@ -1636,7 +1638,7 @@ mod tests {
                 id: &id,
                 ordinal: 0,
                 call: &call,
-                links: &[],
+                methods: &[],
                 unjudged: false,
             };
             let run = |request: &RequestContext| {
@@ -1662,7 +1664,7 @@ mod tests {
                 [
                     Segment::Parameter("exprs".to_owned()),
                     Segment::Item(0),
-                    Segment::Link(0),
+                    Segment::Method(0),
                     Segment::Parameter("by".to_owned()),
                 ]
             );

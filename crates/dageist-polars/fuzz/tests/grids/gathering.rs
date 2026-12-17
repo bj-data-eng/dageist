@@ -253,8 +253,8 @@ fn operand_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, links) = given(column, *form, expression_context, "as an expression")?;
-            Ok(expression_from(start, links))
+            let (start, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(start, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -278,12 +278,12 @@ fn gathered(held: Vec<Value>) -> Value {
 /// The expression a part is, as an argument of the call at `expression_context`.
 fn part_expression(part: &Part, expression_context: ExpressionContext) -> Result<Value, String> {
     match part {
-        Part::Of(operand, links) => {
+        Part::Of(operand, methods) => {
             let held = operand_expression(operand, expression_context)?;
-            Ok(if links.is_empty() {
+            Ok(if methods.is_empty() {
                 held
             } else {
-                then(held, links.clone())
+                then(held, methods.clone())
             })
         }
         Part::Len => Ok(expression_from(call("polars.len", json!({})), Vec::new())),
@@ -1222,8 +1222,8 @@ fn template_classes_grid() -> Verdicts<Outcome> {
 /// How many values an expression is, with the count of the rows beside them.
 fn counted(name: &'static str) -> Choices<Part> {
     let mut axis = Choices::new(name);
-    for (label, (operand, links)) in counts(name).iter() {
-        axis = axis.with(label.to_owned(), Part::Of(operand.clone(), links.clone()));
+    for (label, (operand, methods)) in counts(name).iter() {
+        axis = axis.with(label.to_owned(), Part::Of(operand.clone(), methods.clone()));
     }
     axis.with("the count of the rows", Part::Len)
 }
@@ -1267,7 +1267,8 @@ fn counts_grid() -> Verdicts<Outcome> {
 /// one value that a call gives, a literal and a null.
 fn counted_conditions(name: &'static str) -> Choices<Part> {
     let booleans = || World::get().column("Boolean").clone();
-    let held = |form: Form, links: Vec<Value>| Part::Of(Operand::Column(booleans(), form), links);
+    let held =
+        |form: Form, methods: Vec<Value>| Part::Of(Operand::Column(booleans(), form), methods);
     Choices::new(name)
         .with("a column", held(Form::Column, Vec::new()))
         .with("one value", held(Form::OneValue, Vec::new()))

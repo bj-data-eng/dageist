@@ -83,9 +83,12 @@ const readSegment: Decode<SegmentView> = readTagged<SegmentView>('kind', {
     }),
   },
   start: { fields: [], read: () => ({ kind: 'start' }) },
-  link: {
+  method: {
     fields: ['index'],
-    read: (fields, path) => ({ kind: 'link', index: readField(fields, path, 'index', readCount) }),
+    read: (fields, path) => ({
+      kind: 'method',
+      index: readField(fields, path, 'index', readCount),
+    }),
   },
 });
 
@@ -125,11 +128,11 @@ const readResolution: Decode<ResolutionView> = readTagged<ResolutionView>('kind'
 });
 
 const readExpressionDtypes: Decode<ExpressionDtypesView> = readRecord(
-  ['location', 'start', 'links'],
+  ['location', 'start', 'methods'],
   (fields, path) => ({
     location: readField(fields, path, 'location', readLocation),
     start: readField(fields, path, 'start', readResolution),
-    links: readField(fields, path, 'links', readList(readResolution)),
+    methods: readField(fields, path, 'methods', readList(readResolution)),
   }),
 );
 

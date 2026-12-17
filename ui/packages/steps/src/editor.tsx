@@ -266,19 +266,19 @@ export interface StepRequests {
    * methods after `path` carrying on after it.
    */
   readonly wrapExpression: (path: Path, entry: string) => EditRequest;
-  readonly insertLink: (
+  readonly insertMethod: (
     path: Path,
     at: number,
     entry: string,
     insertionPoint: InsertionPointRequest | null,
   ) => EditRequest;
-  readonly swapLink: (
+  readonly swapMethod: (
     path: Path,
     entry: string,
     insertionPoint: InsertionPointRequest | null,
   ) => EditRequest;
-  readonly removeLink: (path: Path) => EditRequest;
-  readonly moveLink: (path: Path, to: number) => EditRequest;
+  readonly removeMethod: (path: Path) => EditRequest;
+  readonly moveMethod: (path: Path, to: number) => EditRequest;
   /** Puts a call of `entry` on the group by into the step, as the `at`th after the call that groups. */
   readonly insertGroupCall: (at: number, entry: string) => EditRequest;
   /** Makes the call after `group_by` at `path` a call of `entry`. */
@@ -344,21 +344,21 @@ function requestsOf(at: StepAt): StepRequests {
       location: locationOf(at, path),
       entry,
     }),
-    insertLink: (path, index, entry, insertionPoint) => ({
-      kind: 'insertLink',
+    insertMethod: (path, index, entry, insertionPoint) => ({
+      kind: 'insertMethod',
       expression: locationOf(at, path),
       at: index,
       entry,
       insertionPoint,
     }),
-    swapLink: (path, entry, insertionPoint) => ({
-      kind: 'swapLink',
-      link: locationOf(at, path),
+    swapMethod: (path, entry, insertionPoint) => ({
+      kind: 'swapMethod',
+      method: locationOf(at, path),
       entry,
       insertionPoint,
     }),
-    removeLink: (path) => ({ kind: 'removeLink', link: locationOf(at, path) }),
-    moveLink: (path, to) => ({ kind: 'moveLink', link: locationOf(at, path), to }),
+    removeMethod: (path) => ({ kind: 'removeMethod', method: locationOf(at, path) }),
+    moveMethod: (path, to) => ({ kind: 'moveMethod', method: locationOf(at, path), to }),
     insertGroupCall: (index, entry) => ({
       kind: 'insertGroupCall',
       step: locationOf(at, []),
@@ -417,12 +417,12 @@ export function useStepEdits(): StepEdits {
       setStart: async (path, start) => act(drawn, [make.setStart(path, start)]),
       startWith: async (path, entry) => act(drawn, [make.startWith(path, entry)]),
       wrapExpression: async (path, entry) => act(drawn, [make.wrapExpression(path, entry)]),
-      insertLink: async (path, index, entry, insertionPoint) =>
-        act(drawn, [make.insertLink(path, index, entry, insertionPoint)]),
-      swapLink: async (path, entry, insertionPoint) =>
-        act(drawn, [make.swapLink(path, entry, insertionPoint)]),
-      removeLink: async (path) => act(drawn, [make.removeLink(path)]),
-      moveLink: async (path, to) => act(drawn, [make.moveLink(path, to)]),
+      insertMethod: async (path, index, entry, insertionPoint) =>
+        act(drawn, [make.insertMethod(path, index, entry, insertionPoint)]),
+      swapMethod: async (path, entry, insertionPoint) =>
+        act(drawn, [make.swapMethod(path, entry, insertionPoint)]),
+      removeMethod: async (path) => act(drawn, [make.removeMethod(path)]),
+      moveMethod: async (path, to) => act(drawn, [make.moveMethod(path, to)]),
       insertGroupCall: async (index, entry) => act(drawn, [make.insertGroupCall(index, entry)]),
       swapGroupCall: async (path, entry) => act(drawn, [make.swapGroupCall(path, entry)]),
       removeGroupCall: async (path) => act(drawn, [make.removeGroupCall(path)]),

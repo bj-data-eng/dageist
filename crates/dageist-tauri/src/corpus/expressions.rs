@@ -11,7 +11,9 @@ use dageist_editor::document::Document;
 use dageist_engine_contract::{Expression, Location, Segment, Start, Value};
 
 use super::Case;
-use super::documents::{StartPlan, call, field, filled, host_in, source_of, with_link, with_start};
+use super::documents::{
+    StartPlan, call, field, filled, host_in, source_of, with_method, with_start,
+};
 use super::grid::{Cell, Grid};
 use super::parameters::{given_parameters, with_all_parameters};
 use super::reach::{Plan, reach};
@@ -53,8 +55,8 @@ impl<'a> Planner<'a> {
         let hosted = host_in(context, plan.root);
         let start = source_of(context.outer(), plan.root);
         let mut document = with_start(&hosted.document, &hosted.at, &start);
-        for (at, (id, follows)) in plan.links.iter().enumerate() {
-            document = with_link(
+        for (at, (id, follows)) in plan.methods.iter().enumerate() {
+            document = with_method(
                 &document,
                 &hosted.at,
                 at,
@@ -128,14 +130,14 @@ fn first_start(grid: &Grid, entry: usize) -> Option<usize> {
 const INSERTION_POINTS_TRIED: usize = 8;
 
 /// How many methods an expression of the corpus has at most besides the one it is made for.
-const MOST_LINKS: usize = 7;
+const MOST_METHODS: usize = 7;
 
 /// What an expression of methods was made of: its context, the class of the column it begins
 /// from, and each method with what it follows.
 struct Made {
     context: usize,
     root: Representative,
-    links: Vec<(&'static str, After)>,
+    methods: Vec<(&'static str, After)>,
 }
 
 /// Which methods the walk says may stand where an expression puts them, by the entry and the
@@ -167,7 +169,7 @@ fn shape_of(after: After) -> Option<Shape> {
 
 /// The expression that holds the method `target` after a value of `class` and `shape` in the
 /// `context`th context, and as many methods after it as the engine allows and no expression has
-/// held yet, up to [`MOST_LINKS`].
+/// held yet, up to [`MOST_METHODS`].
 fn long_expression(
     planner: &mut Planner<'_>,
     covered: &Covered,
@@ -177,7 +179,7 @@ fn long_expression(
     shape: Shape,
 ) -> Made {
     let plan = planner.reach(context)[&(class, shape)].clone();
-    let mut links = plan.links.clone();
+    let mut methods = plan.methods.clone();
     let mut after = After::Value {
         dtype: class,
         shape,
@@ -187,7 +189,7 @@ fn long_expression(
     let mut tried: HashSet<usize> = HashSet::new();
     while let Some(entry) = next.take() {
         let id = planner.grid.entries[entry].id().as_str();
-        links.push((id, after));
+        methods.push((id, after));
         added += 1;
         tried.insert(entry);
         let here = planner.grid.after_at(after);
@@ -203,7 +205,7 @@ fn long_expression(
             dtype: gives_class,
             shape: gives_shape,
         };
-        if added > MOST_LINKS {
+        if added > MOST_METHODS {
             break;
         }
         // The values of a column that holds the lists of a `list.diff` are not read by Polars'
@@ -211,7 +213,9 @@ fn long_expression(
         // the corpus runs on, though the walk allows it: any reduction of them panics at the check
         // of the dtype of its values, or at an `Option::unwrap` (a Polars bug candidate, #292). The
         // expression ends at that method.
-        if links.iter().any(|(link, _)| *link == "Expr.list.diff")
+        if methods
+            .iter()
+            .any(|(method, _)| *method == "Expr.list.diff")
             && !gives_class.name().starts_with("List")
             && !gives_class.name().starts_with("Array")
         {
@@ -234,7 +238,7 @@ fn long_expression(
     Made {
         context,
         root: plan.root,
-        links,
+        methods,
     }
 }
 
@@ -245,7 +249,7 @@ fn made_document(planner: &Planner<'_>, made: &Made) -> (Document, Location) {
         context,
         &Plan {
             root: made.root,
-            links: made.links.clone(),
+            methods: made.methods.clone(),
         },
     )
 }
@@ -290,13 +294,11 @@ pub(super) fn entry_cases(
                         let document = filled(&document);
                         let held = walked_calls(&document, &made);
                         // The method the expression is for stands where the walk says it does.
-                        let allows =
-                            made.links
-                                .iter()
-                                .zip(&held)
-                                .any(|((link, _), (follows, allowed))| {
-                                    *link == id && *follows == Some(shape) && *allowed
-                                });
+                        let allows = made.methods.iter().zip(&held).any(
+                            |((method, _), (follows, allowed))| {
+                                *method == id && *follows == Some(shape) && *allowed
+                            },
+                        );
                         let first = chosen.is_none();
                         if allows || first {
                             chosen = Some((made, document, at, held, context, class));
@@ -321,11 +323,11 @@ pub(super) fn entry_cases(
                     );
                     // What a parameter given to a method does to what follows it is the walk's to
                     // say, so what the expression holds is read from the finished document.
-                    for ((link, _), (follows, allowed)) in
-                        made.links.iter().zip(walked_calls(&document, &made))
+                    for ((method, _), (follows, allowed)) in
+                        made.methods.iter().zip(walked_calls(&document, &made))
                     {
                         if let (true, Some(follows)) = (allowed, follows) {
-                            coverage.methods.insert((link, follows));
+                            coverage.methods.insert((method, follows));
                         }
                     }
                     cases.push(Case {
@@ -370,14 +372,15 @@ fn fold_parameters(
     given: &mut HashSet<(&'static str, &'static str)>,
 ) -> Document {
     let outcome = outcome_word(&document);
-    for (index, (id, _)) in made.links.iter().enumerate() {
-        let link = at
+    for (index, (id, _)) in made.methods.iter().enumerate() {
+        let method = at
             .clone()
-            .then(dageist_engine_contract::Segment::Link(index));
-        let candidate = with_all_parameters(&document, &link, outer);
-        if allowed_links(&candidate, made) == allowed_before && outcome_word(&candidate) == outcome
+            .then(dageist_engine_contract::Segment::Method(index));
+        let candidate = with_all_parameters(&document, &method, outer);
+        if allowed_methods(&candidate, made) == allowed_before
+            && outcome_word(&candidate) == outcome
         {
-            for parameter in given_parameters(&candidate, &link) {
+            for parameter in given_parameters(&candidate, &method) {
                 given.insert((id, parameter));
             }
             document = candidate;
@@ -409,7 +412,7 @@ pub(super) fn outcome_word(document: &Document) -> String {
 fn walked_calls(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> {
     let reported = super::source::report(document);
     let Some(step) = reported.steps().first() else {
-        return vec![(None, false); made.links.len()];
+        return vec![(None, false); made.methods.len()];
     };
     // The expression made is the one whose walk has the most calls: its arguments are walked too.
     let walked = step
@@ -417,7 +420,7 @@ fn walked_calls(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> 
         .expressions()
         .iter()
         .max_by_key(|walked| walked.calls().len());
-    (0..made.links.len())
+    (0..made.methods.len())
         .map(|at| {
             let walked_call = walked.and_then(|walked| walked.calls().get(at + 1));
             (
@@ -433,7 +436,7 @@ fn walked_calls(document: &Document, made: &Made) -> Vec<(Option<Shape>, bool)> 
 }
 
 /// Whether the walk allows each method of `made` where `document` puts it.
-fn allowed_links(document: &Document, made: &Made) -> Vec<bool> {
+fn allowed_methods(document: &Document, made: &Made) -> Vec<bool> {
     walked_calls(document, made)
         .into_iter()
         .map(|(_, allowed)| allowed)
@@ -535,7 +538,7 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             document: filled(&alone),
         });
         if let Some(method) = first_method(after) {
-            let followed = with_link(
+            let followed = with_method(
                 &alone,
                 &hosted.at,
                 0,
@@ -602,11 +605,11 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
             &hosted.at.clone().then(Segment::Start),
             Outer::Select,
         );
-        for (at, link) in long.links().iter().enumerate() {
-            if link.entry_id().ends_with(".when") {
+        for (at, method) in long.methods().iter().enumerate() {
+            if method.entry_id().ends_with(".when") {
                 document = with_all_parameters(
                     &document,
-                    &hosted.at.clone().then(Segment::Link(at)),
+                    &hosted.at.clone().then(Segment::Method(at)),
                     Outer::Select,
                 );
             }
@@ -620,10 +623,10 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let method = first_method(planner.grid, select, after);
     let mut ended = put(short.clone());
     if let Some(method) = method {
-        ended = with_link(
+        ended = with_method(
             &ended,
             &hosted.at,
-            short.links().len(),
+            short.methods().len(),
             method,
             &InsertionPoint::new(select, after),
             Representative::Int64,
@@ -711,7 +714,7 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         for (number, class, shape) in candidates {
             let id = grid.entries[number].id().as_str();
             let mut plan = planner.reach(context)[&(class, shape)].clone();
-            plan.links.push((
+            plan.methods.push((
                 id,
                 After::Value {
                     dtype: class,
@@ -721,7 +724,7 @@ pub(super) fn context_method_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             let made = Made {
                 context,
                 root: plan.root,
-                links: plan.links,
+                methods: plan.methods,
             };
             let (document, _) = made_document(planner, &made);
             let document = filled(&document);
@@ -781,10 +784,10 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                 // Only the method itself: what follows it in a long expression is not what is
                 // asked.
                 let made = Made {
-                    links: made
-                        .links
+                    methods: made
+                        .methods
                         .into_iter()
-                        .take_while(|(link, _)| *link != id)
+                        .take_while(|(method, _)| *method != id)
                         .chain([(
                             id,
                             After::Value {
@@ -796,7 +799,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                     ..made
                 };
                 let (document, at) = made_document(planner, &made);
-                let call = at.then(Segment::Link(made.links.len() - 1));
+                let call = at.then(Segment::Method(made.methods.len() - 1));
                 let outer = planner.grid.contexts[context].outer();
                 with_all_parameters(&filled(&document), &call, outer)
             }

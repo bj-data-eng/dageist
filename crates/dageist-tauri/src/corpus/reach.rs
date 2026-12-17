@@ -18,7 +18,7 @@ pub(super) struct Plan {
     /// The class of the column the expression begins with, or of the values of the pivot's group.
     pub root: Representative,
     /// The methods, in order, each with what it follows.
-    pub links: Vec<(&'static str, After)>,
+    pub methods: Vec<(&'static str, After)>,
 }
 
 /// The function that begins an expression in `outer`: `polars.col`, or `polars.element` in a pivot.
@@ -57,7 +57,7 @@ pub(super) fn reach(grid: &Grid, context: Context) -> HashMap<(Representative, S
                 (class, Shape::Many),
                 Plan {
                     root: class,
-                    links: Vec::new(),
+                    methods: Vec::new(),
                 },
             );
             queue.push_back((class, Shape::Many));
@@ -83,13 +83,13 @@ pub(super) fn reach(grid: &Grid, context: Context) -> HashMap<(Representative, S
             if found.contains_key(&(next, gives)) {
                 continue;
             }
-            let mut links = plan.links.clone();
-            links.push((entry.id().as_str(), after));
+            let mut methods = plan.methods.clone();
+            methods.push((entry.id().as_str(), after));
             found.insert(
                 (next, gives),
                 Plan {
                     root: plan.root,
-                    links,
+                    methods,
                 },
             );
             queue.push_back((next, gives));

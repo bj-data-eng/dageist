@@ -74,7 +74,7 @@ import {
   expressionOf,
   givenOf,
   keySegment,
-  linkSegment,
+  methodSegment,
   parameterSegment,
   shapeOf,
   under,
@@ -485,7 +485,7 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const actions = actionsOf('step');
-  const callPath = [linkSegment(at)];
+  const callPath = [methodSegment(at)];
   const entry = catalogue.entries.get(call.entry) ?? null;
   const name = entry?.name ?? call.entry;
   // The parameter that holds the predicates, which the catalogue says by its position.
@@ -542,7 +542,7 @@ function FinishingLine({
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const list = useListState();
-  const callPath = [linkSegment(at)];
+  const callPath = [methodSegment(at)];
   const toggle = useOptionToggle(callPath);
   const entry = catalogue.entries.get(call.entry) ?? null;
   const optionsAsked = useOptions(

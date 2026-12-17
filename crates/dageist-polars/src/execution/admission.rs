@@ -99,20 +99,20 @@ impl std::error::Error for AdmissionError {
 }
 
 pub(super) fn validate(step: &AllowedStep<'_>) -> Result<(), AdmissionError> {
-    group(step.call, step.links).map_err(|mut error| {
+    group(step.call, step.methods).map_err(|mut error| {
         error.location = error.location.in_step(step.index, Some(step.id.clone()));
         error
     })
 }
 
-fn group(call: &Call, links: &[Call]) -> Result<(), AdmissionError> {
+fn group(call: &Call, methods: &[Call]) -> Result<(), AdmissionError> {
     let entry = checked(call, CallPosition::Step)?;
     let mut stage = GroupStage::from_start(entry);
-    for (index, call) in links.iter().enumerate() {
-        let link = |error: AdmissionError| error.under(Segment::Link(index));
-        let entry = checked(call, CallPosition::Grouped).map_err(link)?;
+    for (index, call) in methods.iter().enumerate() {
+        let method = |error: AdmissionError| error.under(Segment::Method(index));
+        let entry = checked(call, CallPosition::Grouped).map_err(method)?;
         stage = stage.after(entry).map_err(|need| {
-            link(AdmissionError::new(Fault::GroupOrder {
+            method(AdmissionError::new(Fault::GroupOrder {
                 entry: entry.id().as_str(),
                 need,
                 found: stage,
@@ -121,8 +121,8 @@ fn group(call: &Call, links: &[Call]) -> Result<(), AdmissionError> {
     }
     if stage.is_unfinished() {
         let error = AdmissionError::new(Fault::UnfinishedGrouping(stage));
-        return Err(match links.len().checked_sub(1) {
-            Some(index) => error.under(Segment::Link(index)),
+        return Err(match methods.len().checked_sub(1) {
+            Some(index) => error.under(Segment::Method(index)),
             None => error,
         });
     }
@@ -189,11 +189,11 @@ fn checked_expression(expression: &Expression) -> Result<(), AdmissionError> {
         }
     };
     let mut stage = ConditionStage::from_start(start);
-    for (index, call) in expression.links().iter().enumerate() {
-        let link = |error: AdmissionError| error.under(Segment::Link(index));
-        let entry = checked(call, CallPosition::Link).map_err(link)?;
+    for (index, call) in expression.methods().iter().enumerate() {
+        let method = |error: AdmissionError| error.under(Segment::Method(index));
+        let entry = checked(call, CallPosition::Method).map_err(method)?;
         stage = stage.after(entry).map_err(|need| {
-            link(AdmissionError::new(Fault::ConditionOrder {
+            method(AdmissionError::new(Fault::ConditionOrder {
                 entry: entry.id().as_str(),
                 need,
                 found: stage,
@@ -202,10 +202,10 @@ fn checked_expression(expression: &Expression) -> Result<(), AdmissionError> {
     }
     if stage.needs_then() {
         let last = expression
-            .links()
+            .methods()
             .len()
             .checked_sub(1)
-            .map_or(Segment::Start, Segment::Link);
+            .map_or(Segment::Start, Segment::Method);
         return Err(AdmissionError::new(Fault::UnfinishedCondition).under(last));
     }
     Ok(())

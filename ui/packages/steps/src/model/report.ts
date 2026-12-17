@@ -41,7 +41,7 @@ export interface ExpressionDtypes {
   /** The dtype after what the expression begins with. */
   readonly source: string | null;
   /** The dtype after each method, in order. */
-  readonly links: ReadonlyArray<string | null>;
+  readonly methods: ReadonlyArray<string | null>;
   /**
    * The position of each method of the expression, then the position a method added at the end
    * would have, as the engine's walk reports them: what each follows. `null` where the engine could
@@ -141,7 +141,7 @@ function expressionDtypesOf(report: StepReportView): ReadonlyMap<string, Express
   for (const expression of report.expressions) {
     found.set(pathKey(pathOf(expression.location)), {
       source: dtypeOf(expression.start),
-      links: expression.links.map(dtypeOf),
+      methods: expression.methods.map(dtypeOf),
       insertionPoints: [],
       fields: [],
     });
@@ -156,7 +156,7 @@ function expressionDtypesOf(report: StepReportView): ReadonlyMap<string, Express
     const held = found.get(key);
     found.set(key, {
       source: held?.source ?? null,
-      links: held?.links ?? [],
+      methods: held?.methods ?? [],
       insertionPoints: expression.insertionPoints,
       fields: expression.fields,
     });
@@ -170,10 +170,10 @@ function expressionDtypesOf(report: StepReportView): ReadonlyMap<string, Express
  * refused, which is not planned, the class of the value the walk says the method follows. `null`
  * where the engine gives neither.
  */
-export function linkHint(dtypes: ExpressionDtypes | undefined, index: number): string | null {
+export function methodHint(dtypes: ExpressionDtypes | undefined, index: number): string | null {
   if (dtypes === undefined) return null;
-  const input = index === 0 ? dtypes.source : (dtypes.links[index - 1] ?? null);
-  if (input !== null) return `${input} → ${dtypes.links[index] ?? 'does not fit'}`;
+  const input = index === 0 ? dtypes.source : (dtypes.methods[index - 1] ?? null);
+  if (input !== null) return `${input} → ${dtypes.methods[index] ?? 'does not fit'}`;
   const after = dtypes.insertionPoints[index]?.after;
   if (after?.kind !== 'value') return null;
   // The tables measure one struct of two fields, so the dtype of a struct is the one the engine

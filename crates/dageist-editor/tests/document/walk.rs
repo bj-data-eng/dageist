@@ -177,7 +177,7 @@ fn a_window_key_is_in_its_own_context_inside_the_item_that_holds_it() {
         &[
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Link(0),
+            Segment::Method(0),
             parameter("partition_by"),
             Segment::Item(0),
         ],
@@ -823,18 +823,18 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
     };
     let not = || call("Expr.not_", json!({}));
     let empty_and = || call("Expr.and_", json!({}));
-    for links in [
+    for methods in [
         vec![not(), not(), compared("Expr.eq", field("f"))],
         vec![not(), empty_and(), not(), compared("Expr.eq", field("f"))],
         vec![not(), not(), not(), not(), compared("Expr.eq", field("f"))],
     ] {
         assert_eq!(
-            joined_on(expression_from(null_start(), links.clone())),
+            joined_on(expression_from(null_start(), methods.clone())),
             rule,
-            "{links:?}"
+            "{methods:?}"
         );
     }
-    for links in [
+    for methods in [
         vec![not(), compared("Expr.eq", field("f"))],
         vec![not(), not(), not(), compared("Expr.eq", field("f"))],
         vec![
@@ -845,9 +845,9 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
         ],
     ] {
         assert_eq!(
-            joined_on(expression_from(null_start(), links.clone())),
+            joined_on(expression_from(null_start(), methods.clone())),
             None,
-            "{links:?}"
+            "{methods:?}"
         );
     }
     // The null a column is compared with is the same.
@@ -1287,9 +1287,9 @@ fn a_comparison_with_a_null_that_follows_one_value_drops_a_null_compared_before_
     // `(null > h).last() >= null`: the comparison with a null follows one value, which it drops
     // with what that value holds, so `null > h` is not met and Polars allows the key, as it does
     // with a subtraction after it.
-    let key = |links: Vec<Value>| {
+    let key = |methods: Vec<Value>| {
         let mut all = a_null_compared_with_a_column_start();
-        all.extend(links);
+        all.extend(methods);
         all
     };
     let keys = [
@@ -1304,10 +1304,10 @@ fn a_comparison_with_a_null_that_follows_one_value_drops_a_null_compared_before_
             compared("Expr.add", field("k")),
         ]),
     ];
-    for (at, links) in keys.into_iter().enumerate() {
+    for (at, methods) in keys.into_iter().enumerate() {
         let key = expression_from(
             call("polars.lit", json!({ "value": { "boolean": null } })),
-            links,
+            methods,
         );
         assert_eq!(joined_on(key), None, "key {at}");
     }
@@ -1329,9 +1329,9 @@ fn a_comparison_with_a_null_drops_a_null_compared_before_it_only_where_it_follow
             compared("Expr.sub", field("k")),
         ],
     ];
-    for (at, links) in keys.into_iter().enumerate() {
+    for (at, methods) in keys.into_iter().enumerate() {
         let mut all = a_null_compared_with_a_column_start();
-        all.extend(links);
+        all.extend(methods);
         let key = expression_from(
             call("polars.lit", json!({ "value": { "boolean": null } })),
             all,
@@ -1350,7 +1350,7 @@ fn a_comparison_given_a_null_drops_the_aggregate_it_follows_after_an_earlier_fol
     // one that ends at the aggregate beside the column.
     let rule = Some(RefusalSource::Rule(Rule::KeyIsElementwise));
     let key = |dropped: bool, test: &str| {
-        let mut links = vec![
+        let mut methods = vec![
             compared(
                 "Expr.lt",
                 expression_from(
@@ -1361,13 +1361,13 @@ fn a_comparison_given_a_null_drops_the_aggregate_it_follows_after_an_earlier_fol
             call("Expr.last", json!({})),
         ];
         if dropped {
-            links.push(compared("Expr.ne", null()));
+            methods.push(compared("Expr.ne", null()));
         }
-        links.push(call(test, json!({})));
-        links.push(compared("Expr.ne", field("f")));
+        methods.push(call(test, json!({})));
+        methods.push(compared("Expr.ne", field("f")));
         expression_from(
             call("polars.lit", json!({ "value": { "boolean": null } })),
-            links,
+            methods,
         )
     };
     for test in ["Expr.is_not_null", "Expr.is_null"] {
@@ -1543,12 +1543,12 @@ fn a_condition_with_a_refused_predicate_gives_a_location_that_is_not_known() {
 
 #[test]
 fn the_values_of_a_condition_need_be_boolean_in_a_filter_only_where_it_ends_the_predicate() {
-    let condition = |links: Vec<Value>| {
+    let condition = |methods: Vec<Value>| {
         let mut all = vec![
             call("When.then", json!({ "statement": field("b") })),
             call("Then.otherwise", json!({ "statement": field("b") })),
         ];
-        all.extend(links);
+        all.extend(methods);
         expression_from(
             call(
                 "polars.when",
@@ -1629,7 +1629,7 @@ fn a_call_that_may_not_be_where_it_is_is_the_first_refusal_and_stops_its_express
     assert!(!refusal.at_end());
     assert_eq!(
         refusal.location().path(),
-        [parameter("exprs"), Segment::Item(0), Segment::Link(0)]
+        [parameter("exprs"), Segment::Item(0), Segment::Method(0)]
     );
     let item = expression_at(&walk, &item("exprs", 0));
     assert!(item.calls()[1].verdict().is_some_and(|v| !v.is_allowed()));

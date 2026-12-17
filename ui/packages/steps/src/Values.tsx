@@ -57,7 +57,7 @@ import {
   expressionOf,
   isWithin,
   itemSegment,
-  linkSegment,
+  methodSegment,
   parameterSegment,
   pathKey,
   under,
@@ -369,8 +369,8 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
   const positions = usePositions();
   const wrongAt = useIsWrongAt();
   const column = test.column === null ? null : findColumn(frame, test.column);
-  const linkPath = under(path, linkSegment(0));
-  const valuePath = under(linkPath, parameterSegment('other'));
+  const methodPath = under(path, methodSegment(0));
+  const valuePath = under(methodPath, parameterSegment('other'));
   // The value is the argument of the method the comparison is written as, which follows the
   // column: the engine says what fits it.
   const argument: ArgumentRequest | null =
@@ -438,7 +438,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
           label={held.sign}
           tone="compare"
           look="compare"
-          wrong={wrongAt(linkPath)}
+          wrong={wrongAt(methodPath)}
           names
           describedAs={`Comparison: ${held.hint}`}
           placeholder="Search the comparisons"
@@ -453,8 +453,8 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
                     'compare',
                     option.hint,
                     () => {
-                      void edits.swapLink(
-                        linkPath,
+                      void edits.swapMethod(
+                        methodPath,
                         option.entry,
                         insertionPoint === null ? null : insertionPointRequest(insertionPoint),
                       );

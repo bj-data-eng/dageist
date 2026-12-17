@@ -13,7 +13,7 @@ use dageist_engine_contract::{
 
 use super::Case;
 use super::documents::{
-    StartPlan, call, field, filled, hole, host_in, one_step, with_link, with_start,
+    StartPlan, call, field, filled, hole, host_in, one_step, with_method, with_start,
 };
 use super::expressions::Planner;
 use super::grid::Cell;
@@ -113,9 +113,9 @@ pub(super) fn cause_cases() -> Vec<Case> {
     cases
 }
 
-/// A document of one `select` of the expression `start`, followed by the methods `links`.
-fn selected(start: Call, links: Vec<Call>) -> Document {
-    let expression = checked_expression(Start::Call(start), links).expect("a chain");
+/// A document of one `select` of the expression `start`, followed by the methods `methods`.
+fn selected(start: Call, methods: Vec<Call>) -> Document {
+    let expression = checked_expression(Start::Call(start), methods).expect("a chain");
     one_step(
         "LazyFrame.select",
         vec![("exprs", Value::Many(vec![Value::Expression(expression)]))],
@@ -498,10 +498,10 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         let id = grid.entries[number].id().as_str();
         let plan = planner.reach(context)[&(class, shape)].clone();
         let (document, at) = planner.expression_from(found_context, &plan);
-        let document = with_link(
+        let document = with_method(
             &document,
             &at,
-            plan.links.len(),
+            plan.methods.len(),
             id,
             &InsertionPoint::new(
                 found_context,
@@ -513,7 +513,7 @@ pub(super) fn call_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             class,
         );
         let document = super::documents::filled(&document);
-        if !refused_the_same(&document, plan.links.len() + 1, source) {
+        if !refused_the_same(&document, plan.methods.len() + 1, source) {
             continue;
         }
         done.push(source);
@@ -616,10 +616,10 @@ fn method_expression(
     let context = grid.context_at(Context::step(Outer::Select));
     let plan = planner.reach(context)[&(class, shape)].clone();
     let (document, at) = planner.expression_from(grid.contexts[context], &plan);
-    let mut document = with_link(
+    let mut document = with_method(
         &document,
         &at,
-        plan.links.len(),
+        plan.methods.len(),
         id,
         &InsertionPoint::new(
             grid.contexts[context],
@@ -634,13 +634,13 @@ fn method_expression(
         document = document
             .set_argument(
                 &at.clone()
-                    .then(Segment::Link(plan.links.len()))
+                    .then(Segment::Method(plan.methods.len()))
                     .then(Segment::Parameter(parameter.to_owned())),
                 value,
             )
             .unwrap_or_else(|error| panic!("{id} is not given {parameter}: {error}"));
     }
-    (filled(&document), at, plan.links.len() + 1)
+    (filled(&document), at, plan.methods.len() + 1)
 }
 
 /// The document of [`method_expression`].
@@ -752,7 +752,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     );
     let grid = planner.grid;
     let select = grid.contexts[grid.context_at(Context::step(Outer::Select))];
-    let zoned = with_link(
+    let zoned = with_method(
         &moved,
         &at,
         methods,
@@ -768,7 +768,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     );
     let zoned = zoned
         .set_argument(
-            &at.then(Segment::Link(methods))
+            &at.then(Segment::Method(methods))
                 .then(Segment::Parameter("other".to_owned())),
             field(&column_of(Representative::DatetimeZoned)),
         )
@@ -841,11 +841,11 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     };
     let key = |name: &str| {
         format!(
-            r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"then":[]}}}}]}}}}}}"#
+            r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}]}}}}}}"#
         )
     };
     let step = |call: &str, then: &str| {
-        format!(r#"{{"version":1,"steps":[{{"id":"group_by","call":{call},"then":[{then}]}}]}}"#)
+        format!(r#"{{"version":1,"steps":[{{"id":"group_by","call":{call},"methods":[{then}]}}]}}"#)
     };
     let having = |predicate: &str| {
         format!(
@@ -854,7 +854,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     };
     let column = |name: &str, then: &str| {
         format!(
-            r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"then":[{then}]}}}}"#
+            r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[{then}]}}}}"#
         )
     };
     let len =
@@ -888,7 +888,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 
     // Where the order of the groups is kept, a key that takes some of the values is no key of the
     // rows.
-    let head = r#"{"entry":"Expr.head","arguments":{"n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":2}}},"then":[]}}}}"#;
+    let head = r#"{"entry":"Expr.head","arguments":{"n":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":2}}},"methods":[]}}}}"#;
     let ordered = format!(
         r#"{{"entry":"LazyFrame.group_by","arguments":{{"by":{{"many":[{}]}},"maintain_order":{{"boolean":true}}}}}}"#,
         column(&integer, head)

@@ -43,12 +43,12 @@ pub(super) struct Reading<'a> {
 /// a name by an alias, which Polars refuses in a join's key.
 fn key_name(key: &Expression, reading: Reading<'_>) -> Result<Option<String>, EngineError> {
     // What a field read or an unnest of fields not known here names it by, as the walk does.
-    let name = start_name(key.start(), key.links(), reading)?;
+    let name = start_name(key.start(), key.methods(), reading)?;
     let root = root_of(key, reading);
     Ok(key
-        .links()
+        .methods()
         .iter()
-        .fold(name, |name, link| name_after(link, name, None, &root)))
+        .fold(name, |name, method| name_after(method, name, None, &root)))
 }
 
 /// The column whose name `name.keep` keeps: the first column node Polars finds in the expression,
@@ -124,7 +124,7 @@ impl Root {
 
 /// The first column an expression reads.
 pub(super) fn root_of(expression: &Expression, reading: Reading<'_>) -> Root {
-    root_through(expression, expression.links().len(), reading)
+    root_through(expression, expression.methods().len(), reading)
 }
 
 /// Whether the call of `entry` makes a condition: what follows `polars.when`, up to its `otherwise`.
@@ -177,32 +177,31 @@ pub(super) fn picks_by_a_pattern(start: &Start) -> bool {
         if call.entry_id() == "polars.col" && named_by_col(call).is_none())
 }
 
-/// The first column the first call of an expression reads and the first `links` calls after it, the
+/// The first column the first call of an expression reads and the first `methods` calls after it, the
 /// expression as `name.keep` finds it where it stands after them: what a later call is given is no
 /// part of it, for `lit(1).name.keep().add(col("a"))` keeps the name of no column.
-pub(super) fn root_through(expression: &Expression, links: usize, reading: Reading<'_>) -> Root {
-    let links = &expression.links()[..links.min(expression.links().len())];
+pub(super) fn root_through(expression: &Expression, methods: usize, reading: Reading<'_>) -> Root {
+    let methods = &expression.methods()[..methods.min(expression.methods().len())];
     match expression.start() {
         Start::Call(call) if call.entry_id() == "polars.when" => {
             // A condition is a ternary, which Polars goes through as its `then`, its `otherwise` and
             // its predicate, so the values come in the order they are written, then the predicates,
             // the last one first.
-            let made = links
+            let made = methods
                 .iter()
-                .position(|link| !makes_a_condition(link.entry_id()))
-                .unwrap_or(links.len());
-            let (made, rest) = links.split_at(made);
-            let values = made.iter().filter(|link| {
+                .position(|method| !makes_a_condition(method.entry_id()))
+                .unwrap_or(methods.len());
+            let (made, rest) = methods.split_at(made);
+            let values = made.iter().filter(|method| {
                 matches!(
-                    link.entry_id(),
+                    method.entry_id(),
                     "When.then" | "ChainedWhen.then" | "Then.otherwise" | "ChainedThen.otherwise"
                 )
             });
-            let predicates =
-                std::iter::once(call)
-                    .chain(made.iter().filter(|link| {
-                        matches!(link.entry_id(), "Then.when" | "ChainedThen.when")
-                    }));
+            let predicates = std::iter::once(call)
+                .chain(made.iter().filter(|method| {
+                    matches!(method.entry_id(), "Then.when" | "ChainedThen.when")
+                }));
             let condition = values
                 .fold(Root::Absent, |root, value| {
                     root.or(|| root_in_arguments(value, reading))
@@ -216,9 +215,9 @@ pub(super) fn root_through(expression: &Expression, links: usize, reading: Readi
                             root.or(|| root_in_arguments(predicate, reading))
                         })
                 });
-            rest.iter().fold(condition, |root, link| {
-                root.flattened(link.entry_id())
-                    .or(|| root_in_arguments(link, reading))
+            rest.iter().fold(condition, |root, method| {
+                root.flattened(method.entry_id())
+                    .or(|| root_in_arguments(method, reading))
             })
         }
         start => {
@@ -256,9 +255,9 @@ pub(super) fn root_through(expression: &Expression, links: usize, reading: Readi
                 Start::Call(call) => root_in_arguments(call, reading),
                 Start::Input(_) | Start::Hole => Root::Unknown,
             };
-            links.iter().fold(first, |root, link| {
-                root.flattened(link.entry_id())
-                    .or(|| root_in_arguments(link, reading))
+            methods.iter().fold(first, |root, method| {
+                root.flattened(method.entry_id())
+                    .or(|| root_in_arguments(method, reading))
             })
         }
     }
@@ -317,8 +316,8 @@ fn root_in_value(value: &Value, parameter: &str, reading: Reading<'_>) -> Root {
 }
 
 /// The string a call is given for the parameter `parameter`.
-fn string_argument<'a>(link: &'a Call, parameter: &str) -> Option<&'a str> {
-    match link.argument(parameter) {
+fn string_argument<'a>(method: &'a Call, parameter: &str) -> Option<&'a str> {
+    match method.argument(parameter) {
         Some(Value::String(string)) => Some(string),
         _ => None,
     }
@@ -335,32 +334,32 @@ fn is_plain(pattern: &str, value: &str) -> bool {
 
 /// What `name.replace` makes of a name, where the walk can tell: every part of it that the pattern
 /// finds is replaced, and the walk does not read a regular expression.
-fn replaced(link: &Call, name: &str) -> Option<String> {
-    let pattern = match link.argument("pattern") {
+fn replaced(method: &Call, name: &str) -> Option<String> {
+    let pattern = match method.argument("pattern") {
         Some(Value::Pattern(pattern) | Value::String(pattern)) => pattern.as_str(),
         _ => return None,
     };
-    let value = string_argument(link, "value")?;
-    let literal = matches!(link.argument("literal"), Some(Value::Boolean(Some(true))));
+    let value = string_argument(method, "value")?;
+    let literal = matches!(method.argument("literal"), Some(Value::Boolean(Some(true))));
     (literal || is_plain(pattern, value)).then(|| name.replace(pattern, value))
 }
 
-/// The name an expression is written under after `link`, which `before` is the name it was written
+/// The name an expression is written under after `method`, which `before` is the name it was written
 /// under before it: reading a field names the value by the field, an unnest of a struct of one
 /// field by that field and of several by none, for it writes a column for each, and any other call
 /// keeps the name. `followed` is the fields of the struct the call follows, where they are known.
 pub(super) fn name_after(
-    link: &Call,
+    method: &Call,
     before: Option<String>,
     followed: Option<&Fields>,
     root: &Root,
 ) -> Option<String> {
-    match link.entry_id() {
+    match method.entry_id() {
         // The names that follow come from the column `alias` names, whatever came before.
-        "Expr.alias" => string_argument(link, "name").map(str::to_owned),
+        "Expr.alias" => string_argument(method, "name").map(str::to_owned),
         _ => {
             let before = before.map(|before| vec![before]);
-            let mut names = names_after(link, before.as_deref(), followed, root)?;
+            let mut names = names_after(method, before.as_deref(), followed, root)?;
             match (names.pop(), names.is_empty()) {
                 (Some(only), true) => Some(only),
                 _ => None,
@@ -369,12 +368,12 @@ pub(super) fn name_after(
     }
 }
 
-/// The names an expression writes after `link`, which `before` are the names it wrote before it,
+/// The names an expression writes after `method`, which `before` are the names it wrote before it,
 /// one for each column it gives, none where the walk does not know them: `alias` names each the
 /// same, a method of `name` changes each, `keep` gives each the name of the column it was read
 /// from, a read of fields and an unnest name the columns by the fields. Any other call keeps them.
 pub(super) fn names_after(
-    link: &Call,
+    method: &Call,
     before: Option<&[String]>,
     followed: Option<&Fields>,
     root: &Root,
@@ -382,9 +381,9 @@ pub(super) fn names_after(
     let each = |change: &dyn Fn(&str) -> Option<String>| -> Option<Vec<String>> {
         before?.iter().map(|name| change(name)).collect()
     };
-    match link.entry_id() {
+    match method.entry_id() {
         "Expr.alias" => {
-            let name = string_argument(link, "name")?;
+            let name = string_argument(method, "name")?;
             Some(vec![name.to_owned(); before.map_or(1, <[String]>::len)])
         }
         "Expr.name.keep" => match root {
@@ -393,30 +392,30 @@ pub(super) fn names_after(
             Root::Unknown | Root::Absent => None,
         },
         "Expr.name.prefix" => {
-            let prefix = string_argument(link, "prefix")?;
+            let prefix = string_argument(method, "prefix")?;
             each(&|name| Some(format!("{prefix}{name}")))
         }
         "Expr.name.suffix" => {
-            let suffix = string_argument(link, "suffix")?;
+            let suffix = string_argument(method, "suffix")?;
             each(&|name| Some(format!("{name}{suffix}")))
         }
         "Expr.name.strip_prefix" => {
-            let prefix = string_argument(link, "prefix")?;
+            let prefix = string_argument(method, "prefix")?;
             each(&|name| Some(name.strip_prefix(prefix).unwrap_or(name).to_owned()))
         }
         "Expr.name.strip_suffix" => {
-            let suffix = string_argument(link, "suffix")?;
+            let suffix = string_argument(method, "suffix")?;
             each(&|name| Some(name.strip_suffix(suffix).unwrap_or(name).to_owned()))
         }
         "Expr.name.to_lowercase" => each(&|name| Some(name.to_lowercase())),
         "Expr.name.to_uppercase" => each(&|name| Some(name.to_uppercase())),
-        "Expr.name.replace" => each(&|name| replaced(link, name)),
+        "Expr.name.replace" => each(&|name| replaced(method, name)),
         "Expr.struct.field" => {
-            let Some(Value::Field(first)) = link.argument("name") else {
+            let Some(Value::Field(first)) = method.argument("name") else {
                 return None;
             };
             let mut names = vec![first.clone()];
-            match link.argument("more_names") {
+            match method.argument("more_names") {
                 Some(Value::Many(more)) => {
                     for item in more {
                         let Value::Field(field) = item else {
@@ -484,11 +483,11 @@ fn gives_no_expression(expression: &Expression, reading: Reading<'_>) -> bool {
         )
 }
 
-/// The name that the first call of an expression gives it, which `links` tell where a condition's
+/// The name that the first call of an expression gives it, which `methods` tell where a condition's
 /// first value is one of them.
 pub(super) fn start_name(
     start: &Start,
-    links: &[Call],
+    methods: &[Call],
     reading: Reading<'_>,
 ) -> Result<Option<String>, EngineError> {
     let Start::Call(start) = start else {
@@ -619,10 +618,10 @@ pub(super) fn start_name(
             Some(Value::Expression(first)) => key_name(first, reading)?,
             _ => None,
         },
-        "polars.when" => match links
+        "polars.when" => match methods
             .iter()
-            .find(|link| link.entry_id() == "When.then")
-            .and_then(|link| link.argument("statement"))
+            .find(|method| method.entry_id() == "When.then")
+            .and_then(|method| method.argument("statement"))
         {
             Some(Value::Expression(value)) => key_name(value, reading)?,
             _ => None,
@@ -728,7 +727,7 @@ impl Walker<'_> {
     /// calls after the group by are given as it evaluates the items of a select, which it does
     /// not for the groups of a key, as the grid of the kernels of a group shows.
     pub(super) fn has_no_key(&self) -> bool {
-        !self.links.is_empty()
+        !self.methods.is_empty()
             && !matches!(self.step.argument("by"), Some(Value::Many(items)) if !items.is_empty())
             && !matches!(self.step.argument("named_by"), Some(Value::Pairs(pairs)) if !pairs.is_empty())
     }
@@ -840,17 +839,17 @@ impl Walker<'_> {
         calls: &[WalkedCall],
         name: Option<&String>,
     ) -> Option<Vec<String>> {
-        let several = |link: &Call| match link.entry_id() {
+        let several = |method: &Call| match method.entry_id() {
             "Expr.struct.unnest" => true,
             "Expr.struct.field" => matches!(
-                link.argument("more_names"),
+                method.argument("more_names"),
                 Some(Value::Many(more)) if !more.is_empty()
             ),
             _ => false,
         };
-        if expression.links().iter().any(several) {
+        if expression.methods().iter().any(several) {
             // Only what ends in the several columns says their names.
-            if !expression.links().last().is_some_and(several) {
+            if !expression.methods().last().is_some_and(several) {
                 return None;
             }
             let columns = calls.last()?.verdict()?.allowance()?.columns()?;

@@ -20,7 +20,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               },
               {
@@ -35,7 +35,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
@@ -68,7 +68,7 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.cum_count",
                         "arguments": {}
@@ -90,7 +90,7 @@
                                       }
                                     }
                                   },
-                                  "then": []
+                                  "methods": []
                                 }
                               }
                             ]
@@ -131,7 +131,7 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.shift",
                         "arguments": {
@@ -145,7 +145,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -167,7 +167,7 @@
                                       }
                                     }
                                   },
-                                  "then": []
+                                  "methods": []
                                 }
                               }
                             ]
@@ -208,7 +208,7 @@
                         }
                       }
                     },
-                    "then": []
+                    "methods": []
                   }
                 }
               ]
@@ -242,7 +242,7 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.dt.date",
                         "arguments": {}
@@ -281,7 +281,7 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.sub",
                         "arguments": {
@@ -297,7 +297,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -347,7 +347,7 @@
                                     }
                                   }
                                 },
-                                "then": [
+                                "methods": [
                                   {
                                     "entry": "Expr.eq",
                                     "arguments": {
@@ -361,7 +361,7 @@
                                               }
                                             }
                                           },
-                                          "then": []
+                                          "methods": []
                                         }
                                       }
                                     }
@@ -373,7 +373,7 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "When.then",
                         "arguments": {
@@ -389,7 +389,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -407,7 +407,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -433,7 +433,7 @@
                                       }
                                     }
                                   },
-                                  "then": []
+                                  "methods": []
                                 }
                               }
                             ]
@@ -471,7 +471,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
@@ -490,7 +490,7 @@
                       }
                     }
                   },
-                  "then": []
+                  "methods": []
                 }
               }
             ]
@@ -536,7 +536,7 @@
                                     }
                                   }
                                 },
-                                "then": [
+                                "methods": [
                                   {
                                     "entry": "Expr.le",
                                     "arguments": {
@@ -552,7 +552,7 @@
                                               }
                                             }
                                           },
-                                          "then": []
+                                          "methods": []
                                         }
                                       }
                                     }
@@ -564,7 +564,7 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "When.then",
                         "arguments": {
@@ -578,7 +578,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -596,7 +596,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -642,7 +642,7 @@
                                     }
                                   }
                                 },
-                                "then": [
+                                "methods": [
                                   {
                                     "entry": "Expr.dt.date",
                                     "arguments": {}
@@ -655,7 +655,7 @@
                                           "start": {
                                             "input": "as_of"
                                           },
-                                          "then": []
+                                          "methods": []
                                         }
                                       }
                                     }
@@ -667,7 +667,7 @@
                         }
                       }
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "When.then",
                         "arguments": {
@@ -681,7 +681,7 @@
                                   }
                                 }
                               },
-                              "then": []
+                              "methods": []
                             }
                           }
                         }
@@ -708,7 +708,7 @@
                                               }
                                             }
                                           },
-                                          "then": [
+                                          "methods": [
                                             {
                                               "entry": "Expr.gt",
                                               "arguments": {
@@ -717,7 +717,7 @@
                                                     "start": {
                                                       "input": "sla_cutoff"
                                                     },
-                                                    "then": []
+                                                    "methods": []
                                                   }
                                                 }
                                               }
@@ -729,7 +729,7 @@
                                   }
                                 }
                               },
-                              "then": [
+                              "methods": [
                                 {
                                   "entry": "When.then",
                                   "arguments": {
@@ -743,7 +743,7 @@
                                             }
                                           }
                                         },
-                                        "then": []
+                                        "methods": []
                                       }
                                     }
                                   }
@@ -761,7 +761,7 @@
                                             }
                                           }
                                         },
-                                        "then": []
+                                        "methods": []
                                       }
                                     }
                                   }
@@ -798,7 +798,7 @@
                     "start": {
                       "input": "holidays"
                     },
-                    "then": [
+                    "methods": [
                       {
                         "entry": "Expr.len",
                         "arguments": {}
@@ -844,7 +844,7 @@
                 "entry": "polars.element",
                 "arguments": {}
               },
-              "then": [
+              "methods": [
                 {
                   "entry": "Expr.first",
                   "arguments": {}

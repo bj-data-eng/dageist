@@ -274,8 +274,8 @@ fn days_expression(days: &Days) -> Result<Value, String> {
     match days {
         Days::Open(number) => Ok(integer_literal(*number)),
         Days::Of(held, form) => {
-            let (start, links) = given(held, *form, select(), "as the number of days")?;
-            Ok(expression_from(start, links))
+            let (start, methods) = given(held, *form, select(), "as the number of days")?;
+            Ok(expression_from(start, methods))
         }
         Days::TypedNull(held) => {
             let class = held.class.ok_or("the tables have no class of the dtype")?;
@@ -300,8 +300,8 @@ struct Point {
     holidays: Option<Holidays>,
     expression_context: Option<ExpressionContext>,
     /// The methods that follow `start` and `end` of a count, which say how many values each is.
-    start_links: Vec<Value>,
-    end_links: Vec<Value>,
+    start_methods: Vec<Value>,
+    end_methods: Vec<Value>,
 }
 
 /// The expression the cell asks.
@@ -313,7 +313,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
     // A pivot's aggregate reads the values of its group, which `element()` stands for.
     let pivot = point.expression_context == Some(ExpressionContext::PivotAggregate);
     let form = point.receiver_form.unwrap_or(Form::Column);
-    let (receiver_call, receiver_links) = if pivot {
+    let (receiver_call, receiver_methods) = if pivot {
         (call("polars.element", json!({})), Vec::new())
     } else {
         given(receiver, form, select(), "as the receiver")?
@@ -328,8 +328,8 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
             labels.extend(column.clone());
         }
         Some(Holidays::Form(held, form)) => {
-            let (start, links) = given(held, *form, select(), "as the holidays")?;
-            arguments.insert("holidays".to_owned(), expression_from(start, links));
+            let (start, methods) = given(held, *form, select(), "as the holidays")?;
+            arguments.insert("holidays".to_owned(), expression_from(start, methods));
             if matches!(form, Form::OneValue | Form::FirstRow) {
                 labels.push(held.label.clone());
             }
@@ -358,7 +358,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
             Ok((
                 expression_from(
                     receiver_call,
-                    receiver_links
+                    receiver_methods
                         .into_iter()
                         .chain([call(which.id(), Value::Object(arguments))])
                         .collect(),
@@ -369,7 +369,7 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
         Which::Is => Ok((
             expression_from(
                 receiver_call,
-                receiver_links
+                receiver_methods
                     .into_iter()
                     .chain([call(which.id(), Value::Object(arguments))])
                     .collect(),
@@ -386,15 +386,15 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
             let start = if pivot {
                 element()
             } else {
-                expression_from(receiver_call, receiver_links)
+                expression_from(receiver_call, receiver_methods)
             };
             arguments.insert(
                 "start".to_owned(),
-                doc::then(start, point.start_links.clone()),
+                doc::then(start, point.start_methods.clone()),
             );
             arguments.insert(
                 "end".to_owned(),
-                doc::then(read(end), point.end_links.clone()),
+                doc::then(read(end), point.end_methods.clone()),
             );
             Ok((
                 expression_from(call(which.id(), Value::Object(arguments)), Vec::new()),
@@ -778,11 +778,11 @@ fn the_number_of_values_of_the_start_and_the_end_of_a_count_is_what_polars_says(
             Choices::of("receiver", [("Date", World::get().column("Date").clone())]),
             |point, held| point.receiver = Some(held.clone()),
         )
-        .axis(counted("start"), |point, links| {
-            point.start_links.clone_from(links);
+        .axis(counted("start"), |point, methods| {
+            point.start_methods.clone_from(methods);
         })
-        .axis(counted("end"), |point, links| {
-            point.end_links.clone_from(links);
+        .axis(counted("end"), |point, methods| {
+            point.end_methods.clone_from(methods);
         })
         .judge(|point| question.judge(case_of(point)))
         .assert_agree(&known(), 9);

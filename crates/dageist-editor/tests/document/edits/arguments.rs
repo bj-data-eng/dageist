@@ -565,7 +565,7 @@ fn the_per_key_values_of_a_method_in_an_expression_follow_its_keys_too() {
         vec![
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Link(0),
+            Segment::Method(0),
             parameter("by"),
         ],
     );
@@ -588,7 +588,7 @@ fn the_per_key_values_of_a_method_in_an_expression_follow_its_keys_too() {
             vec![
                 parameter("exprs"),
                 Segment::Item(0),
-                Segment::Link(0),
+                Segment::Method(0),
                 parameter("by"),
                 Segment::Item(0),
             ],
@@ -801,14 +801,14 @@ fn an_option_that_takes_an_expression_is_added_as_one_still_to_be_picked() {
         &inside(
             0,
             "shifting",
-            vec![parameter("exprs"), Segment::Item(0), Segment::Link(0)],
+            vec![parameter("exprs"), Segment::Item(0), Segment::Method(0)],
         ),
         "fill_value",
     )
     .expect("added");
     let written = super::json_of(&edited);
     assert_eq!(
-        written["steps"][0]["call"]["arguments"]["exprs"]["many"][0]["expression"]["then"][0]["arguments"]
+        written["steps"][0]["call"]["arguments"]["exprs"]["many"][0]["expression"]["methods"][0]["arguments"]
             ["fill_value"],
         hole()
     );
@@ -1083,7 +1083,7 @@ fn the_argument_of_a_method_inside_an_expression_is_set_through_the_expression()
         vec![
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Link(0),
+            Segment::Method(0),
             parameter("n"),
         ],
     );
@@ -1125,7 +1125,7 @@ fn a_float_literal_is_an_expression_of_a_float() {
                 vec![
                     parameter("exprs"),
                     Segment::Item(0),
-                    Segment::Link(0),
+                    Segment::Method(0),
                     parameter("n"),
                 ],
             ),
@@ -1174,7 +1174,7 @@ fn a_number_that_is_not_finite_is_refused_where_it_was_put() {
             vec![
                 parameter("exprs"),
                 Segment::Item(0),
-                Segment::Link(0),
+                Segment::Method(0),
                 parameter("abs_tol"),
             ],
         ),

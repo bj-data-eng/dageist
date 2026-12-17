@@ -80,10 +80,10 @@ pub struct EntryView {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ArgumentView {
-    /// An expression: what it begins with, then its methods, in `links`.
+    /// An expression: what it begins with, then its methods, in `methods`.
     Expression {
         start: StartView,
-        links: Vec<CallView>,
+        methods: Vec<CallView>,
     },
     /// Names of input columns.
     Columns { names: Vec<String> },
@@ -118,13 +118,13 @@ pub enum ArgumentView {
 }
 
 /// One step of the document: its call, and, for a step that groups, the calls on the group by that
-/// follow `group_by`, which an expression holds as its `links`. A step that does not group has
+/// follow `group_by`, which an expression holds as its `methods`. A step that does not group has
 /// none.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StepView {
     id: String,
     call: CallView,
-    links: Vec<CallView>,
+    methods: Vec<CallView>,
 }
 
 /// The steps of a document, in the order they run.
@@ -156,7 +156,7 @@ fn expression_view(expression: &Expression) -> ArgumentView {
             Start::Input(name) => StartView::Input { name: name.clone() },
             Start::Hole => StartView::Hole,
         },
-        links: expression.links().iter().map(call_view).collect(),
+        methods: expression.methods().iter().map(call_view).collect(),
     }
 }
 
@@ -210,7 +210,7 @@ pub fn document_view(document: &Document) -> DocumentView {
             .map(|step| StepView {
                 id: step.id().as_str().to_owned(),
                 call: call_view(step.call()),
-                links: step.links().iter().map(call_view).collect(),
+                methods: step.methods().iter().map(call_view).collect(),
             })
             .collect(),
     }
@@ -487,7 +487,7 @@ pub(crate) enum EditRequest {
         entry: String,
     },
     /// A method put into an expression.
-    InsertLink {
+    InsertMethod {
         expression: EditLocation,
         at: usize,
         entry: String,
@@ -495,16 +495,16 @@ pub(crate) enum EditRequest {
         insertion_point: Option<InsertionPointRequest>,
     },
     /// A method swapped for another method.
-    SwapLink {
-        link: EditLocation,
+    SwapMethod {
+        method: EditLocation,
         entry: String,
         #[serde(rename = "insertionPoint")]
         insertion_point: Option<InsertionPointRequest>,
     },
     /// A method taken away.
-    RemoveLink { link: EditLocation },
+    RemoveMethod { method: EditLocation },
     /// A method moved to the position `to`.
-    MoveLink { link: EditLocation, to: usize },
+    MoveMethod { method: EditLocation, to: usize },
     /// A call of a group by, such as `having`, put into a step that groups.
     InsertGroupCall {
         step: EditLocation,
@@ -610,30 +610,30 @@ impl EditRequest {
                 location: at,
                 entry,
             } => document.wrap_expression(&location(at)?, entry),
-            Self::InsertLink {
+            Self::InsertMethod {
                 expression,
                 at,
                 entry,
                 insertion_point: requested,
-            } => document.insert_link(
+            } => document.insert_method(
                 &location(expression)?,
                 *at,
                 entry,
                 insertion_point_of(requested)?.as_ref(),
                 questions,
             ),
-            Self::SwapLink {
-                link,
+            Self::SwapMethod {
+                method,
                 entry,
                 insertion_point: requested,
-            } => document.swap_link(
-                &location(link)?,
+            } => document.swap_method(
+                &location(method)?,
                 entry,
                 insertion_point_of(requested)?.as_ref(),
                 questions,
             ),
-            Self::RemoveLink { link } => document.remove_link(&location(link)?),
-            Self::MoveLink { link, to } => document.move_link(&location(link)?, *to),
+            Self::RemoveMethod { method } => document.remove_method(&location(method)?),
+            Self::MoveMethod { method, to } => document.move_method(&location(method)?, *to),
             Self::InsertGroupCall { step, at, entry } => {
                 document.insert_group_call(&location(step)?, *at, entry)
             }
@@ -724,7 +724,7 @@ pub(crate) enum ThingView {
     Key,
     EntryValue,
     Start,
-    Link,
+    Method,
     ExpressionWithoutCall,
     /// An argument of this kind.
     #[serde(rename_all = "camelCase")]
@@ -742,7 +742,7 @@ const fn thing_view(thing: Thing) -> ThingView {
         Thing::Key => ThingView::Key,
         Thing::EntryValue => ThingView::EntryValue,
         Thing::Start => ThingView::Start,
-        Thing::Link => ThingView::Link,
+        Thing::Method => ThingView::Method,
         Thing::ExpressionWithoutCall => ThingView::ExpressionWithoutCall,
         Thing::Value(kind) => ThingView::Value {
             of: value_kind_view(kind),
@@ -761,7 +761,7 @@ impl ThingView {
         "key",
         "entryValue",
         "start",
-        "link",
+        "method",
         "expressionWithoutCall",
         "value",
     ];
@@ -776,7 +776,7 @@ pub(crate) enum WantedView {
     Parameter,
     Item,
     EntryPart,
-    Link,
+    Method,
     GroupCall,
     Expression,
     List,
@@ -791,7 +791,7 @@ const fn wanted_view(wanted: Wanted) -> WantedView {
         Wanted::Parameter => WantedView::Parameter,
         Wanted::Item => WantedView::Item,
         Wanted::EntryPart => WantedView::EntryPart,
-        Wanted::Link => WantedView::Link,
+        Wanted::Method => WantedView::Method,
         Wanted::GroupCall => WantedView::GroupCall,
         Wanted::Expression => WantedView::Expression,
         Wanted::List => WantedView::List,
@@ -809,7 +809,7 @@ impl WantedView {
         Self::Parameter,
         Self::Item,
         Self::EntryPart,
-        Self::Link,
+        Self::Method,
         Self::GroupCall,
         Self::Expression,
         Self::List,
