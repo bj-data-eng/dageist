@@ -6,7 +6,7 @@ use dageist_engine_contract::{
 use crate::call::zfill_too_wide;
 use crate::entry;
 
-fn typed(number: i64) -> Value {
+fn integer_literal(number: i64) -> Value {
     Value::Expression(Expression::from_parts(
         Root::Call(Call::from_parts(
             "polars.lit",
@@ -24,11 +24,11 @@ fn over(id: &'static str, value: Value) -> Option<LimitExceeded> {
 #[test]
 fn a_literal_width_above_what_polars_writes_is_held_and_the_edge_and_below_it_are_not() {
     let most = i64::try_from(Limit::ZfillCharacters.maximum()).unwrap();
-    assert_eq!(over("Expr.str.zfill", typed(most)), None);
-    assert_eq!(over("Expr.str.zfill", typed(0)), None);
-    assert_eq!(over("Expr.str.zfill", typed(-1)), None);
+    assert_eq!(over("Expr.str.zfill", integer_literal(most)), None);
+    assert_eq!(over("Expr.str.zfill", integer_literal(0)), None);
+    assert_eq!(over("Expr.str.zfill", integer_literal(-1)), None);
     assert_eq!(
-        over("Expr.str.zfill", typed(most + 1)),
+        over("Expr.str.zfill", integer_literal(most + 1)),
         Some(LimitExceeded::new(Limit::ZfillCharacters, 65_536))
     );
     assert_eq!(
@@ -76,5 +76,5 @@ fn a_width_the_rows_decide_and_the_other_pads_are_not_judged_by_the_catalogue() 
     ));
     assert_eq!(over("Expr.str.zfill", column), None);
     // Only `str.zfill` is held to what Polars writes the zeros through.
-    assert_eq!(over("Expr.str.pad_start", typed(1_000_000)), None);
+    assert_eq!(over("Expr.str.pad_start", integer_literal(1_000_000)), None);
 }

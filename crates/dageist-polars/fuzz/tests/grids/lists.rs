@@ -2138,7 +2138,7 @@ fn known_literals() -> Vec<Known<Kind>> {
             Kind::Unknown,
             Pattern::new()
                 .contains_one_of("call", INDEX_AND_COUNT_PARAMETERS)
-                .one_of("value", floats_typed_in()),
+                .one_of("value", float_literals()),
             "a float given as an index or a count is no count: Polars casts it to an integer or \
              refuses it by what the rows hold, and the walk does not tell the dtype it takes \
              (#227)",
@@ -2147,7 +2147,7 @@ fn known_literals() -> Vec<Known<Kind>> {
             Kind::Unknown,
             Pattern::new()
                 .contains_one_of("call", ["count_matches(element)", "(separator)"])
-                .one_of("value", numbers_typed_in())
+                .one_of("value", numeric_literals())
                 .is("dtype", "none"),
             "a numeric literal without an explicit dtype takes the inner dtype where it fits it, \
              and has no dtype the tables tell beside elements it does not fit, as an integer past \
@@ -2161,7 +2161,7 @@ fn known_literals() -> Vec<Known<Kind>> {
 
 /// The labels of the integers and the floats a literal is written with, as no string, Boolean or
 /// null is a number.
-fn numbers_typed_in() -> Vec<String> {
+fn numeric_literals() -> Vec<String> {
     literals::values_of_run(8)
         .iter()
         .filter(|(_, written)| matches!(written, Written::Integer(_) | Written::Float(_)))
@@ -2170,7 +2170,7 @@ fn numbers_typed_in() -> Vec<String> {
 }
 
 /// The labels of the floats a literal is written with, which no string, Boolean or integer shares.
-fn floats_typed_in() -> Vec<String> {
+fn float_literals() -> Vec<String> {
     literals::edge_floats()
         .iter()
         .map(|(label, _)| label.to_owned())

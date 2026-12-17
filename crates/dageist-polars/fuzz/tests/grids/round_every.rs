@@ -20,7 +20,7 @@ use super::support;
 /// How the length of the round is given.
 #[derive(Clone, Copy)]
 enum Every {
-    Typed(&'static str),
+    Literal(&'static str),
     Column(&'static str),
     Made(&'static str),
 }
@@ -50,9 +50,9 @@ fn lengths() -> Choices<Every> {
     Choices::of(
         "every",
         [
-            ("typed 1ns", Every::Typed("1ns")),
-            ("typed 1ms", Every::Typed("1ms")),
-            ("typed 1d", Every::Typed("1d")),
+            ("typed 1ns", Every::Literal("1ns")),
+            ("typed 1ms", Every::Literal("1ms")),
+            ("typed 1d", Every::Literal("1d")),
             ("a column of 1ns", Every::Column("e_nanosecond")),
             ("a column of 1d", Every::Column("e_day")),
             ("a column of 0d", Every::Column("e_nothing")),
@@ -64,7 +64,7 @@ fn lengths() -> Choices<Every> {
 
 fn every_of(every: Every) -> Value {
     match every {
-        Every::Typed(length) => string_literal(length),
+        Every::Literal(length) => string_literal(length),
         Every::Column(name) => column(name),
         Every::Made(length) => dageist_polars_fuzz::doc::expression_from(
             call("polars.lit", json!({ "value": { "string": length } })),

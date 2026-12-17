@@ -485,7 +485,7 @@ fn the_refusal_of_a_pair_names_the_dtypes_in_the_order_they_are_written() {
 }
 
 #[test]
-fn a_numeric_literal_kept_open_through_its_calls_leaves_the_supertype_unsaid_too() {
+fn a_numeric_literal_kept_dynamic_through_its_calls_leaves_the_supertype_unsaid_too() {
     let open = selecting(
         "polars.sum_horizontal",
         vec![

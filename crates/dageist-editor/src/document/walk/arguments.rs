@@ -2,7 +2,7 @@
 
 use super::by_index::{Picked, picked};
 use super::counts::imploded;
-use super::literals::{literal_class, typed_list_of};
+use super::literals::{list_literal_of, literal_class};
 use super::output_names::Reading;
 use super::time::made_dtype;
 use super::{Operand, Walker};
@@ -377,7 +377,7 @@ impl Walker<'_> {
                     Picked::Refused(_) | Picked::ReadsAColumn | Picked::Unknown => None,
                 }
             }
-            "polars.lit" => match (typed_list_of(root), root.argument("dtype")) {
+            "polars.lit" => match (list_literal_of(root), root.argument("dtype")) {
                 (Some(list), _) => list.ok().map(Cow::Owned),
                 (None, Some(Value::Dtype(dtype))) => Some(Cow::Borrowed(dtype.as_dtype())),
                 _ => None,

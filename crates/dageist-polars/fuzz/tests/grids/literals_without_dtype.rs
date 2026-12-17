@@ -16,7 +16,7 @@
 //! join's key on either side against a key of the literal with an explicit dtype, against a key of
 //! it unresolved too, and against a key of it with an explicit dtype on both sides, which is the
 //! control. The walk has to tell a key that holds an unresolved literal, in the words of
-//! `an-open-number-in-a-key`, where Polars refuses it, and to tell the control without them. The
+//! `a-literal-without-dtype-in-a-key`, where Polars refuses it, and to tell the control without them. The
 //! grid of the other contexts puts the same expressions in a select, a filter and a sort key,
 //! unresolved and with an explicit dtype, where Polars refuses none of them for the literal.
 //!
@@ -159,11 +159,11 @@ fn the_literal_field() -> Value {
     )
 }
 
-fn open_float() -> Value {
+fn float_without_dtype() -> Value {
     Written::Float(2.5).expression(None)
 }
 
-fn typed_float() -> Value {
+fn explicit_float() -> Value {
     Written::Float(2.5).expression(Some("Float64"))
 }
 
@@ -261,11 +261,11 @@ pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
     calls.extend([
         (
             "add an open number".to_owned(),
-            vec![with("Expr.add", "other", open_float())],
+            vec![with("Expr.add", "other", float_without_dtype())],
         ),
         (
             "add a typed number".to_owned(),
-            vec![with("Expr.add", "other", typed_float())],
+            vec![with("Expr.add", "other", explicit_float())],
         ),
         (
             "add a column".to_owned(),
@@ -277,7 +277,7 @@ pub(super) fn calls() -> Vec<(String, Vec<Value>)> {
         ),
         (
             "fill_null with an open number".to_owned(),
-            vec![with("Expr.fill_null", "value", open_float())],
+            vec![with("Expr.fill_null", "value", float_without_dtype())],
         ),
         (
             "Expr.abs, Expr.max, cast to Float64".to_owned(),
@@ -441,10 +441,10 @@ fn expressions(repeated: bool, integers_only: bool) -> Choices<CellExpression> {
 /// Where the expression stands, and which of it is unresolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum LiteralContext {
-    LeftOpen,
-    RightOpen,
-    BothOpen,
-    BothTyped,
+    LeftWithoutDtype,
+    RightWithoutDtype,
+    BothWithoutDtype,
+    BothExplicit,
     Select(bool),
     Filter(bool),
     Sort(bool),
@@ -456,13 +456,16 @@ fn keys() -> Choices<LiteralContext> {
     Choices::of(
         "context",
         [
-            ("a left key open, the right typed", LiteralContext::LeftOpen),
+            (
+                "a left key open, the right typed",
+                LiteralContext::LeftWithoutDtype,
+            ),
             (
                 "a right key open, the left typed",
-                LiteralContext::RightOpen,
+                LiteralContext::RightWithoutDtype,
             ),
-            ("both keys open", LiteralContext::BothOpen),
-            ("both keys typed", LiteralContext::BothTyped),
+            ("both keys open", LiteralContext::BothWithoutDtype),
+            ("both keys typed", LiteralContext::BothExplicit),
         ],
     )
 }
@@ -491,8 +494,8 @@ struct Point {
 }
 
 /// The literal, unresolved or of the class it falls back to.
-fn literal(number: &Written, typed: bool) -> Value {
-    let word = typed.then(|| {
+fn literal(number: &Written, explicit: bool) -> Value {
+    let word = explicit.then(|| {
         literals::falls_back_to(number)
             .expect("a number")
             .name()
@@ -502,10 +505,10 @@ fn literal(number: &Written, typed: bool) -> Value {
 }
 
 /// The expression the literal makes, unresolved or with an explicit dtype.
-fn expression(number: &Written, chosen: &CellExpression, typed: bool) -> Value {
-    let own = || expression_from(literal(number, typed), vec![]);
+fn expression(number: &Written, chosen: &CellExpression, explicit: bool) -> Value {
+    let own = || expression_from(literal(number, explicit), vec![]);
     let root = match chosen.form {
-        Form::Alone => literal(number, typed),
+        Form::Alone => literal(number, explicit),
         Form::Repeated => call(
             "polars.repeat",
             json!({ "value": own(), "n": integer_literal(3) }),
@@ -520,13 +523,13 @@ fn expression(number: &Written, chosen: &CellExpression, typed: bool) -> Value {
         ),
         Form::InAStructOfAbs => call(
             "polars.struct",
-            json!({ "exprs": many(vec![expression_from(literal(number, typed), vec![call("Expr.abs", json!({}))])]) }),
+            json!({ "exprs": many(vec![expression_from(literal(number, explicit), vec![call("Expr.abs", json!({}))])]) }),
         ),
         Form::BothValues | Form::OneValue | Form::StructValues | Form::CountedValues => {
             // A value of the condition, with the literal unresolved or with an explicit dtype as
             // asked.
-            let value = |typed: bool| {
-                let number = expression_from(literal(number, typed), vec![]);
+            let value = |explicit: bool| {
+                let number = expression_from(literal(number, explicit), vec![]);
                 match chosen.form {
                     Form::StructValues => expression_from(
                         call("polars.struct", json!({ "exprs": many(vec![number]) })),
@@ -539,7 +542,7 @@ fn expression(number: &Written, chosen: &CellExpression, typed: bool) -> Value {
             let second = if chosen.form == Form::OneValue {
                 value(true)
             } else {
-                value(typed)
+                value(explicit)
             };
             let condition = expression_from(
                 call(
@@ -547,7 +550,7 @@ fn expression(number: &Written, chosen: &CellExpression, typed: bool) -> Value {
                     json!({ "predicates": many(vec![Written::Boolean(true).expression(None)]) }),
                 ),
                 vec![
-                    call("When.then", json!({ "statement": value(typed) })),
+                    call("When.then", json!({ "statement": value(explicit) })),
                     call("Then.otherwise", json!({ "statement": second })),
                 ],
             );
@@ -563,16 +566,16 @@ fn case_of(point: &Point) -> Result<Case, String> {
     let chosen = point.expression.as_ref().expect("an expression");
     let world = World::get();
     let int64 = world.column("Int64");
-    let key = |typed: bool| expression(number, chosen, typed);
+    let key = |explicit: bool| expression(number, chosen, explicit);
     let (entry, arguments) = match context {
-        LiteralContext::LeftOpen
-        | LiteralContext::RightOpen
-        | LiteralContext::BothOpen
-        | LiteralContext::BothTyped => {
+        LiteralContext::LeftWithoutDtype
+        | LiteralContext::RightWithoutDtype
+        | LiteralContext::BothWithoutDtype
+        | LiteralContext::BothExplicit => {
             let (left, right) = match context {
-                LiteralContext::LeftOpen => (key(false), key(true)),
-                LiteralContext::RightOpen => (key(true), key(false)),
-                LiteralContext::BothOpen => (key(false), key(false)),
+                LiteralContext::LeftWithoutDtype => (key(false), key(true)),
+                LiteralContext::RightWithoutDtype => (key(true), key(false)),
+                LiteralContext::BothWithoutDtype => (key(false), key(false)),
                 _ => (key(true), key(true)),
             };
             // The right key reads the other table, whose columns are the world's under other names.
@@ -586,18 +589,20 @@ fn case_of(point: &Point) -> Result<Case, String> {
                 }),
             )
         }
-        LiteralContext::Select(typed) => (
+        LiteralContext::Select(explicit) => (
             "LazyFrame.select",
-            json!({ "exprs": many(vec![key(typed)]) }),
+            json!({ "exprs": many(vec![key(explicit)]) }),
         ),
-        LiteralContext::Filter(typed) => (
+        LiteralContext::Filter(explicit) => (
             "LazyFrame.filter",
             json!({ "predicates": many(vec![column_then(
                 &int64.name,
-                vec![call("Expr.gt", json!({ "other": key(typed) }))],
+                vec![call("Expr.gt", json!({ "other": key(explicit) }))],
             )]) }),
         ),
-        LiteralContext::Sort(typed) => ("LazyFrame.sort", json!({ "by": many(vec![key(typed)]) })),
+        LiteralContext::Sort(explicit) => {
+            ("LazyFrame.sort", json!({ "by": many(vec![key(explicit)]) }))
+        }
     };
     Case::of_step(
         entry,
@@ -625,23 +630,35 @@ fn grid(
 
 fn question() -> Question {
     Question::any_refusal()
-        .cannot_tell(|words| words.contains(&Unknown::AnOpenNumberInAKey.to_string()))
+        .cannot_tell(|words| words.contains(&Unknown::ALiteralWithoutDtypeInAKey.to_string()))
 }
 
 fn keys_verdicts() -> Verdicts<Outcome> {
     let question = question();
-    grid("open-keys", true, false, keys()).judge(|point| question.judge(case_of(point)))
+    grid("literals-without-dtype-keys", true, false, keys())
+        .judge(|point| question.judge(case_of(point)))
 }
 
 fn elsewhere_verdicts() -> Verdicts<Outcome> {
     let question = Question::any_refusal().with_dtypes();
-    grid("open-elsewhere", false, false, elsewhere()).judge(|point| question.judge(case_of(point)))
+    grid(
+        "literals-without-dtype-elsewhere",
+        false,
+        false,
+        elsewhere(),
+    )
+    .judge(|point| question.judge(case_of(point)))
 }
 
 fn integer_verdicts() -> Verdicts<Outcome> {
     let question = question().with_dtypes();
-    grid("open-integers", false, true, keys().and(elsewhere()))
-        .judge(|point| question.judge(case_of(point)))
+    grid(
+        "integers-without-dtype",
+        false,
+        true,
+        keys().and(elsewhere()),
+    )
+    .judge(|point| question.judge(case_of(point)))
 }
 
 /// The methods that are not elementwise by the tables of contexts: a key of a join refuses them

@@ -833,7 +833,7 @@ fn the_ones_and_the_zeros_of_every_dtype_are_what_python_and_polars_say() {
 /// zero rows and on three, with no dtype word; here each is crossed with the dtypes, the four
 /// tables and the engines.
 fn counts() -> Choices<Value> {
-    let typed = |number: i64, word: &str| {
+    let literal_with_dtype = |number: i64, word: &str| {
         expression_from(
             call(
                 "polars.lit",
@@ -852,51 +852,54 @@ fn counts() -> Choices<Value> {
     ] {
         axis = axis.with(label, integer_literal(number));
     }
-    axis.with("typed 2 as an unsigned byte", typed(2, "UInt8"))
-        .with("typed 2 as a float", typed(2, "Float64"))
-        .with("typed -1 as a signed byte", typed(-1, "Int8"))
-        .with(
-            "a null of whole numbers",
-            expression_from(
-                call(
-                    "polars.lit",
-                    json!({ "value": { "boolean": null }, "dtype": dtype("Int64") }),
-                ),
-                Vec::new(),
+    axis.with(
+        "typed 2 as an unsigned byte",
+        literal_with_dtype(2, "UInt8"),
+    )
+    .with("typed 2 as a float", literal_with_dtype(2, "Float64"))
+    .with("typed -1 as a signed byte", literal_with_dtype(-1, "Int8"))
+    .with(
+        "a null of whole numbers",
+        expression_from(
+            call(
+                "polars.lit",
+                json!({ "value": { "boolean": null }, "dtype": dtype("Int64") }),
             ),
-        )
-        .with(
-            "a null typed in",
-            expression_from(
-                call("polars.lit", json!({ "value": { "boolean": null } })),
-                Vec::new(),
-            ),
-        )
-        .with(
-            "a number with a fraction",
-            dageist_polars_fuzz::doc::float_literal(2.5),
-        )
-        .with("a text", dageist_polars_fuzz::doc::string_literal("2"))
-        .with(
-            "a flag",
-            expression_from(
-                call("polars.lit", json!({ "value": { "boolean": true } })),
-                Vec::new(),
-            ),
-        )
-        .with(
-            "the count of the rows",
-            expression_from(call("polars.len", json!({})), Vec::new()),
-        )
-        .with(
-            "the first row of a column of whole numbers",
-            expression_from(
-                dageist_polars_fuzz::doc::column_call("n"),
-                vec![call("Expr.first", json!({}))],
-            ),
-        )
-        .with("a column of whole numbers", column("n"))
-        .with("a column of text", column("k"))
+            Vec::new(),
+        ),
+    )
+    .with(
+        "a null typed in",
+        expression_from(
+            call("polars.lit", json!({ "value": { "boolean": null } })),
+            Vec::new(),
+        ),
+    )
+    .with(
+        "a number with a fraction",
+        dageist_polars_fuzz::doc::float_literal(2.5),
+    )
+    .with("a text", dageist_polars_fuzz::doc::string_literal("2"))
+    .with(
+        "a flag",
+        expression_from(
+            call("polars.lit", json!({ "value": { "boolean": true } })),
+            Vec::new(),
+        ),
+    )
+    .with(
+        "the count of the rows",
+        expression_from(call("polars.len", json!({})), Vec::new()),
+    )
+    .with(
+        "the first row of a column of whole numbers",
+        expression_from(
+            dageist_polars_fuzz::doc::column_call("n"),
+            vec![call("Expr.first", json!({}))],
+        ),
+    )
+    .with("a column of whole numbers", column("n"))
+    .with("a column of text", column("k"))
 }
 
 fn counts_verdicts() -> Verdicts<Outcome> {

@@ -325,7 +325,7 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> &str {
         .unwrap_or("non-string panic payload")
 }
 
-fn count_panic(case: &Typed, payload: &(dyn std::any::Any + Send)) -> Verdict {
+fn count_panic(case: &LiteralCount, payload: &(dyn std::any::Any + Send)) -> Verdict {
     let message = panic_message(payload);
     // The ordinary ask may have added the step name around the Polars payload.
     let cause = message
@@ -366,7 +366,7 @@ fn count_panic(case: &Typed, payload: &(dyn std::any::Any + Send)) -> Verdict {
     }
 }
 
-fn compare_count(case: &Typed) -> Judged<Verdict> {
+fn compare_count(case: &LiteralCount) -> Judged<Verdict> {
     let attempted = std::panic::catch_unwind(|| {
         if case.by_hand.is_some() {
             planned(
@@ -413,7 +413,7 @@ fn compare_count(case: &Typed) -> Judged<Verdict> {
 
 #[test]
 fn a_range_of_literal_arguments_gives_the_count_polars_gives_it() {
-    let cases = counts_typed_in();
+    let cases = literal_counts();
     assert_eq!(
         cases.iter().filter(|case| case.by_hand.is_some()).count(),
         4
@@ -426,7 +426,7 @@ fn a_range_of_literal_arguments_gives_the_count_polars_gives_it() {
         )
         .saying(DST_ASSERTION)
     });
-    Grid::<Option<Typed>>::new("range-typed-counts")
+    Grid::<Option<LiteralCount>>::new("range-literal-counts")
         .axis(
             Choices::of("case", cases.into_iter().map(|case| (case.name, case))),
             |point, case| *point = Some(case.clone()),
@@ -530,23 +530,23 @@ fn receiver_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
 /// One case of a range of literal arguments: the call, and the number of values Polars gives it,
 /// which the run counts, or that the case is too large to execute and is computed by hand.
 #[derive(Clone)]
-struct Typed {
+struct LiteralCount {
     name: &'static str,
     call: Value,
     /// `None` where the range is run in Polars; the number it must have where it is not.
     by_hand: Option<u64>,
 }
 
-fn ran(name: &'static str, call: Value) -> Typed {
-    Typed {
+fn ran(name: &'static str, call: Value) -> LiteralCount {
+    LiteralCount {
         name,
         call,
         by_hand: None,
     }
 }
 
-fn counted_by_hand(name: &'static str, call: Value, count: u64) -> Typed {
-    Typed {
+fn counted_by_hand(name: &'static str, call: Value, count: u64) -> LiteralCount {
+    LiteralCount {
         name,
         call,
         by_hand: Some(count),
@@ -580,7 +580,7 @@ fn repeat(arguments: Vec<(&str, Value)>) -> Value {
 /// The ranges of literal arguments that Polars makes, with the edges of each: an empty range, a
 /// negative step, every `closed`, calendar and clock intervals, a time zone with a DST transition,
 /// and the time units. Every name says what it holds.
-fn counts_typed_in() -> Vec<Typed> {
+fn literal_counts() -> Vec<LiteralCount> {
     let both = |first: &str, last: &str| vec![("start", date(first)), ("end", date(last))];
     let with = |mut arguments: Vec<(&'static str, Value)>, more: Vec<(&'static str, Value)>| {
         arguments.extend(more);
@@ -1514,7 +1514,7 @@ struct Range {
     /// The parameters of expressions, each with the column of the table that gives a value of the
     /// dtype it takes, and the number of values the call gives where each is a literal.
     parameters: Vec<(&'static str, &'static str)>,
-    typed: Vec<(&'static str, Value)>,
+    literals: Vec<(&'static str, Value)>,
 }
 
 fn ranges() -> Vec<Range> {
@@ -1522,17 +1522,17 @@ fn ranges() -> Vec<Range> {
         Range {
             id: "polars.int_range",
             parameters: vec![("start", "a"), ("end", "a")],
-            typed: vec![("start", integer_literal(0)), ("end", integer_literal(4))],
+            literals: vec![("start", integer_literal(0)), ("end", integer_literal(4))],
         },
         Range {
             id: "polars.date_range",
             parameters: vec![("start", "d"), ("end", "d")],
-            typed: vec![("start", date("2024-01-01")), ("end", date("2024-01-04"))],
+            literals: vec![("start", date("2024-01-01")), ("end", date("2024-01-04"))],
         },
         Range {
             id: "polars.datetime_range",
             parameters: vec![("start", "dt"), ("end", "dt")],
-            typed: vec![
+            literals: vec![
                 ("start", datetime("2024-01-01 00:00:00")),
                 ("end", datetime("2024-01-01 03:00:00")),
                 ("interval", interval("1h")),
@@ -1541,7 +1541,7 @@ fn ranges() -> Vec<Range> {
         Range {
             id: "polars.time_range",
             parameters: vec![("start", "tm"), ("end", "tm")],
-            typed: vec![
+            literals: vec![
                 ("start", time_of_day("01:00:00")),
                 ("end", time_of_day("04:00:00")),
             ],
@@ -1549,7 +1549,7 @@ fn ranges() -> Vec<Range> {
         Range {
             id: "polars.linear_space",
             parameters: vec![("start", "x"), ("end", "x"), ("num_samples", "n")],
-            typed: vec![
+            literals: vec![
                 ("start", integer_literal(0)),
                 ("end", integer_literal(10)),
                 ("num_samples", integer_literal(4)),
@@ -1558,7 +1558,7 @@ fn ranges() -> Vec<Range> {
         Range {
             id: "polars.repeat",
             parameters: vec![("value", "a"), ("n", "n")],
-            typed: vec![("value", integer_literal(1)), ("n", integer_literal(4))],
+            literals: vec![("value", integer_literal(1)), ("n", integer_literal(4))],
         },
     ]
 }
@@ -1696,7 +1696,7 @@ fn on_receiver(expression: &Value, methods: Vec<Value>) -> Value {
 
 fn with_form(range: &Range, parameter: &str, form: &Value) -> Value {
     let arguments: Vec<(&str, Value)> = range
-        .typed
+        .literals
         .iter()
         .map(|(name, value)| {
             if *name == parameter {
@@ -1714,7 +1714,7 @@ fn parameter_cases() -> Choices<Value> {
     for range in ranges() {
         cases = cases.with(
             format!("{} typed in", range.id),
-            receiver_of(range.id, range.typed.clone()),
+            receiver_of(range.id, range.literals.clone()),
         );
         for (parameter, column) in &range.parameters {
             for (form, given) in forms(column) {

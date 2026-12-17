@@ -519,7 +519,7 @@ mod tests {
     }
 
     #[test]
-    fn list_scalars_keep_nested_values_order_and_typed_nulls() {
+    fn list_scalars_keep_nested_values_order_and_nulls_with_dtype() {
         use polars::prelude::{NamedFrom, Series};
 
         let native_inner = DataType::List(Box::new(DataType::Int64));

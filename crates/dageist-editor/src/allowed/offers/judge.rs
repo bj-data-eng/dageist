@@ -809,12 +809,18 @@ pub(super) fn judge(
         Outer::JoinLeft | Outer::JoinRight
     ) && insertion_point.context.nested().is_none();
     if in_a_key
-        && ((id == "polars.struct" && chosen.inputs.iter().any(Input::is_loose))
-            || (chosen.fields.is_some_and(Fields::has_a_loose_field)
+        && ((id == "polars.struct"
+            && chosen
+                .inputs
+                .iter()
+                .any(Input::holds_a_literal_without_dtype))
+            || (chosen
+                .fields
+                .is_some_and(Fields::has_a_literal_without_dtype_field)
                 && result.as_ref().and_then(ResultDtype::class) == Some(Representative::Struct))
-            || struct_gives.reads_a_loose_field())
+            || struct_gives.reads_a_literal_without_dtype_field())
     {
-        ending = Ending::NotKnown(Unknown::AnOpenNumberInAKey);
+        ending = Ending::NotKnown(Unknown::ALiteralWithoutDtypeInAKey);
     }
     // Several columns of a field read with several names are no dtype of one value, and the tables
     // measured one name: where the context is no item of a select or a sort key, they do not say.

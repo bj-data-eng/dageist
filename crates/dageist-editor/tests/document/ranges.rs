@@ -45,7 +45,7 @@ fn expression_of(entry: &str, arguments: Value) -> Value {
 }
 
 /// An integer literal, as the engine is asked of it.
-const fn typed(number: i64) -> RangeBound<i64> {
+const fn constant(number: i64) -> RangeBound<i64> {
     RangeBound::Constant(number)
 }
 
@@ -113,8 +113,8 @@ fn an_integer_range_asks_the_bounds_the_step_and_the_dtype_that_are_literals() {
     assert_eq!(
         asked(range),
         [RangeRequest::Integer {
-            start: typed(1),
-            end: typed(10),
+            start: constant(1),
+            end: constant(10),
             step: Some(3),
             dtype: Some(Dtype::Int32),
         }]
@@ -129,7 +129,7 @@ fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column
         asked(only_an_end),
         [RangeRequest::Integer {
             start: RangeBound::Omitted,
-            end: typed(4),
+            end: constant(4),
             step: None,
             dtype: None,
         }]
@@ -141,7 +141,7 @@ fn an_integer_range_asks_a_bound_the_call_leaves_out_as_omitted_and_one_a_column
     assert_eq!(
         asked(by_a_column),
         [RangeRequest::Integer {
-            start: typed(0),
+            start: constant(0),
             end: RangeBound::Dynamic,
             step: None,
             dtype: None,
@@ -169,7 +169,7 @@ fn an_integer_that_is_cast_or_followed_by_a_method_is_dynamic_and_not_a_literal(
                 json!({ "start": integer_literal(0), "end": bound })
             )),
             [RangeRequest::Integer {
-                start: typed(0),
+                start: constant(0),
                 end: RangeBound::Dynamic,
                 step: None,
                 dtype: None,
@@ -187,7 +187,9 @@ fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_on
     );
     assert_eq!(
         asked(space),
-        [RangeRequest::LinearSpace { samples: typed(5) }]
+        [RangeRequest::LinearSpace {
+            samples: constant(5)
+        }]
     );
     let by_the_rows = expression_of(
         "polars.linear_space",
@@ -203,13 +205,13 @@ fn a_linear_space_asks_its_number_of_samples_and_a_repeat_its_count_and_so_do_on
         "polars.repeat",
         json!({ "value": integer_literal(7), "n": integer_literal(4) }),
     );
-    assert_eq!(asked(repeat), [RangeRequest::Repeat { count: typed(4) }]);
+    assert_eq!(asked(repeat), [RangeRequest::Repeat { count: constant(4) }]);
     // The ones and the zeros are a repeat of one value, and ask the same of their count.
     for entry in ["polars.ones", "polars.zeros"] {
         let made = expression_of(entry, json!({ "n": integer_literal(4) }));
         assert_eq!(
             asked(made),
-            [RangeRequest::Repeat { count: typed(4) }],
+            [RangeRequest::Repeat { count: constant(4) }],
             "{entry}"
         );
         let by_the_rows = expression_of(entry, json!({ "n": field("a") }));

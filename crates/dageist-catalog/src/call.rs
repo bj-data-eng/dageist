@@ -349,7 +349,7 @@ pub fn durations<'a>(call: &'a Call, entry: &Entry) -> Vec<(&'static str, &'a st
 /// Whether the call is given, to a parameter that holds a duration string a round reads, an
 /// expression that is no string literal: a column, or a string made of another, which Polars
 /// parses at execution and where a zero duration makes it divide by zero.
-pub fn unread_rounds(call: &Call, entry: &Entry) -> bool {
+pub fn non_literal_every(call: &Call, entry: &Entry) -> bool {
     entry.parameters().iter().any(|parameter| {
         parameter.duration_string() == Some(DurationUse::Round)
             && matches!(
@@ -368,7 +368,7 @@ pub fn datetime_parts(call: &Call, entry: &Entry) -> Option<Parts> {
     }
     let part = |name: &str| match call.argument(name) {
         None => Part::Integer(0),
-        Some(Value::Expression(expression)) => typed_number(expression).unwrap_or(Part::Rows),
+        Some(Value::Expression(expression)) => numeric_literal(expression).unwrap_or(Part::Rows),
         Some(_) => Part::Rows,
     };
     Some(Parts {
@@ -390,13 +390,13 @@ pub fn zfill_too_wide(call: &Call, entry: &Entry) -> Option<LimitExceeded> {
     if entry.id().as_str() != "Expr.str.zfill" {
         return None;
     }
-    let typed = match call.argument("length")? {
+    let width = match call.argument("length")? {
         Value::Integer(number) => *number,
         Value::Expression(expression) => integer_literal(expression)?,
         _ => return None,
     };
     Limit::ZfillCharacters
-        .within(u64::try_from(typed).ok()?)
+        .within(u64::try_from(width).ok()?)
         .err()
 }
 
@@ -436,20 +436,20 @@ pub fn unique_keys_refused(call: &Call, entry: &Entry) -> Option<(&'static str, 
             if let Some((rule, said)) = crate::allowed::forbids_unique_keys(items.len()) {
                 return Some(("subset", rule, said));
             }
-            items.iter().find_map(bare_key)
+            items.iter().find_map(key_without_dtype)
         }
-        key => bare_key(key),
+        key => key_without_dtype(key),
     }
 }
 
 /// The refusal of a key of `unique` that is a bare numeric or Boolean literal, which Python takes
 /// as no column, selector or expression.
-fn bare_key(key: &Value) -> Option<(&'static str, Rule, String)> {
+fn key_without_dtype(key: &Value) -> Option<(&'static str, Rule, String)> {
     let Value::Expression(expression) = key else {
         return None;
     };
-    let scalar = crate::fill::bare_scalar(expression)?;
-    let (rule, said) = crate::allowed::forbids_unique_bare_key(scalar.python_type());
+    let scalar = crate::fill::scalar_without_dtype(expression)?;
+    let (rule, said) = crate::allowed::forbids_unique_key_without_dtype(scalar.python_type());
     Some(("subset", rule, said))
 }
 
@@ -640,7 +640,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Constant {
     /// An integer literal without an explicit dtype and with no method after it.
-    Bare(i64),
+    LiteralWithoutDtype(i64),
     /// Another form Polars reads as one integer: a literal with an integer dtype, a cast to one,
     /// or the difference of such integers.
     Integer(i64),
@@ -657,7 +657,7 @@ impl Constant {
     #[must_use]
     pub const fn integer(self) -> Option<i64> {
         match self {
-            Self::Bare(number) | Self::Integer(number) => Some(number),
+            Self::LiteralWithoutDtype(number) | Self::Integer(number) => Some(number),
             Self::NotConstant | Self::Calculation => None,
         }
     }
@@ -666,7 +666,7 @@ impl Constant {
     /// longer a bare literal.
     const fn cast(self) -> Self {
         match self {
-            Self::Bare(number) => Self::Integer(number),
+            Self::LiteralWithoutDtype(number) => Self::Integer(number),
             other => other,
         }
     }
@@ -746,7 +746,7 @@ fn read_constant(root: &Root, methods: &[Call]) -> Constant {
             Some(_) => return Constant::NotConstant,
         };
         return match (call.argument("value"), integer) {
-            (Some(Value::Integer(number)), None) => Constant::Bare(*number),
+            (Some(Value::Integer(number)), None) => Constant::LiteralWithoutDtype(*number),
             (Some(Value::Integer(number)), Some(())) => Constant::Integer(*number),
             (Some(Value::Float(number)), Some(())) if I64_RANGE.contains(number) => {
                 Constant::Integer(number.trunc() as i64)
@@ -772,7 +772,7 @@ fn read_constant(root: &Root, methods: &[Call]) -> Constant {
                 // A difference out of the integer range is no constant Polars reads: it subtracts
                 // the integers unchecked and panics where a build checks for overflow.
                 Some(Value::Expression(other)) => match constant_of(other) {
-                    Constant::Bare(right) | Constant::Integer(right) => left
+                    Constant::LiteralWithoutDtype(right) | Constant::Integer(right) => left
                         .checked_sub(right)
                         .map_or(Constant::NotConstant, Constant::Integer),
                     other => other,
@@ -798,7 +798,9 @@ pub fn constants(call: &Call, entry: &Entry) -> Vec<(&'static str, Constant)> {
         .filter(|parameter| matches!(parameter.kind(), Kind::Expression(_)))
         .filter_map(|parameter| match call.argument(parameter.name())? {
             Value::Expression(expression) => Some((parameter.name(), constant_of(expression))),
-            Value::Integer(number) => Some((parameter.name(), Constant::Bare(*number))),
+            Value::Integer(number) => {
+                Some((parameter.name(), Constant::LiteralWithoutDtype(*number)))
+            }
             _ => Some((parameter.name(), Constant::NotConstant)),
         })
         .collect()
@@ -824,7 +826,7 @@ fn integer_literal(expression: &Expression) -> Option<i64> {
 
 /// The number `expression` is when it is a numeric literal and nothing more: a literal without an
 /// explicit dtype and no methods after it.
-fn typed_number(expression: &Expression) -> Option<Part> {
+fn numeric_literal(expression: &Expression) -> Option<Part> {
     if !expression.methods().is_empty() {
         return None;
     }

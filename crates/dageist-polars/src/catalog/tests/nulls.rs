@@ -318,8 +318,8 @@ fn two_numbers_are_close_within_the_tolerances_and_nan_is_equal_to_itself_only_w
     )
     .unwrap();
     assert_eq!(run_close(&near, none()), [Some(true), Some(false)]);
-    let loose = Arguments::new().with("rel_tol", Argument::Float(0.1));
-    assert_eq!(run_close(&near, loose), [Some(true), Some(true)]);
+    let relaxed = Arguments::new().with("rel_tol", Argument::Float(0.1));
+    assert_eq!(run_close(&near, relaxed), [Some(true), Some(true)]);
     let nans = df!("x" => [f64::NAN], "y" => [f64::NAN]).unwrap();
     assert_eq!(run_close(&nans, none()), [Some(false)]);
     let equal = Arguments::new().with("nans_equal", boolean(true));
@@ -453,8 +453,8 @@ fn a_strict_replacement_gives_the_default_for_the_values_it_does_not_list() {
     assert_eq!(out.column("out").unwrap().dtype(), &DataType::Int32);
     let values: Vec<_> = out.column("out").unwrap().i32().unwrap().iter().collect();
     assert_eq!(values, [Some(10), Some(0), Some(0)]);
-    let typed = given.with("return_dtype", Argument::Dtype(DataType::Int64));
-    let out = run_on(&frame, "Expr.replace_strict", &typed);
+    let with_return_dtype = given.with("return_dtype", Argument::Dtype(DataType::Int64));
+    let out = run_on(&frame, "Expr.replace_strict", &with_return_dtype);
     assert_eq!(out.column("out").unwrap().dtype(), &DataType::Int64);
     // A value that is not listed is refused at execution, where there is no default.
     let no_default = Arguments::new()

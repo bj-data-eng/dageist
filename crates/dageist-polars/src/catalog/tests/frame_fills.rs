@@ -141,7 +141,7 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
         "LazyFrame.fill_null",
         &Arguments::new()
             .with("value", number(0))
-            .with_bare("value", [Some(Scalar::Integer)]),
+            .with_scalars_without_dtype("value", [Some(Scalar::Integer)]),
     );
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(integers(&frame, "i"), [Some(1), Some(0), Some(3), Some(0)]);
@@ -163,7 +163,7 @@ fn a_number_fills_the_columns_of_numbers_and_leaves_the_others() {
 fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset() {
     let given = Arguments::new()
         .with("value", number(0))
-        .with_bare("value", [Some(Scalar::Integer)])
+        .with_scalars_without_dtype("value", [Some(Scalar::Integer)])
         .with("matches_supertype", boolean(false));
     let frame = stepped("LazyFrame.fill_null", &given);
     assert_eq!(dtypes(&frame), every_dtype());
@@ -172,7 +172,7 @@ fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset
     assert_eq!(small(&frame, "u"), [Some(1), None, Some(3), None]);
     let given = Arguments::new()
         .with("value", expression_arg(lit(0.5_f64)))
-        .with_bare("value", [Some(Scalar::Float)])
+        .with_scalars_without_dtype("value", [Some(Scalar::Float)])
         .with("matches_supertype", boolean(false));
     let frame = stepped("LazyFrame.fill_null", &given);
     assert_eq!(dtypes(&frame), every_dtype());
@@ -188,7 +188,7 @@ fn a_number_fills_only_the_columns_of_its_own_dtype_where_the_supertype_is_unset
 fn a_float_makes_a_column_of_integers_one_of_floats() {
     let given = Arguments::new()
         .with("value", expression_arg(lit(0.5_f64)))
-        .with_bare("value", [Some(Scalar::Float)]);
+        .with_scalars_without_dtype("value", [Some(Scalar::Float)]);
     let frame = stepped("LazyFrame.fill_null", &given);
     assert_eq!(
         dtypes(&frame),
@@ -214,7 +214,7 @@ fn a_float_makes_a_column_of_integers_one_of_floats() {
 fn a_boolean_fills_only_the_columns_of_booleans() {
     let given = Arguments::new()
         .with("value", expression_arg(lit(true)))
-        .with_bare("value", [Some(Scalar::Boolean)]);
+        .with_scalars_without_dtype("value", [Some(Scalar::Boolean)]);
     let frame = stepped("LazyFrame.fill_null", &given);
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(
@@ -230,7 +230,7 @@ fn a_boolean_fills_only_the_columns_of_booleans() {
 /// supertype of the two.
 #[test]
 fn an_expression_fills_every_column_and_gives_each_the_supertype_of_the_two() {
-    let typed = function(
+    let literal_with_dtype = function(
         "polars.lit",
         &Arguments::new()
             .with("value", integer(0))
@@ -239,7 +239,7 @@ fn an_expression_fills_every_column_and_gives_each_the_supertype_of_the_two() {
     .unwrap();
     let frame = stepped(
         "LazyFrame.fill_null",
-        &Arguments::new().with("value", expression_arg(typed)),
+        &Arguments::new().with("value", expression_arg(literal_with_dtype)),
     );
     assert_eq!(
         dtypes(&frame),
@@ -377,7 +377,7 @@ fn clear_refuses_a_count_below_zero_before_it_builds_a_table() {
 /// `True` fills the columns of Booleans alone.
 #[test]
 fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
-    let typed = function(
+    let literal_with_dtype = function(
         "polars.lit",
         &Arguments::new()
             .with("value", boolean(true))
@@ -386,7 +386,7 @@ fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
     .unwrap();
     let frame = stepped(
         "LazyFrame.fill_null",
-        &Arguments::new().with("value", expression_arg(typed)),
+        &Arguments::new().with("value", expression_arg(literal_with_dtype)),
     );
     assert_eq!(dtypes(&frame), every_dtype());
     assert_eq!(integers(&frame, "i"), [Some(1), Some(1), Some(3), Some(1)]);
@@ -415,7 +415,7 @@ fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
 /// column a string.
 #[test]
 fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {
-    let typed = function(
+    let literal_with_dtype = function(
         "polars.lit",
         &Arguments::new()
             .with("value", Argument::Float(0.5))
@@ -426,7 +426,7 @@ fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {
     let frame = run(step(
         "LazyFrame.fill_null",
         numbers,
-        &Arguments::new().with("value", expression_arg(typed)),
+        &Arguments::new().with("value", expression_arg(literal_with_dtype)),
     )
     .unwrap());
     assert_eq!(
@@ -606,7 +606,7 @@ fn unique_gives_its_table_the_schema_it_was_given() {
 /// number or a Boolean written bare with `cannot turn 'int' into selector`, where a literal given a
 /// dtype is an expression it takes.
 #[test]
-fn unique_refuses_a_key_that_is_a_number_or_a_boolean_written_bare() {
+fn unique_refuses_a_key_that_is_a_number_or_a_boolean_written_without_dtype() {
     for (key, scalar, python) in [
         (lit(1), Scalar::Integer, "int"),
         (lit(1.5_f64), Scalar::Float, "float"),
@@ -614,7 +614,7 @@ fn unique_refuses_a_key_that_is_a_number_or_a_boolean_written_bare() {
     ] {
         let given = Arguments::new()
             .with("subset", many(vec![expression_arg(key)]))
-            .with_bare("subset", [Some(scalar)]);
+            .with_scalars_without_dtype("subset", [Some(scalar)]);
         let refused = step("LazyFrame.unique", repeated(), &given)
             .err()
             .expect("a refusal")
@@ -624,13 +624,14 @@ fn unique_refuses_a_key_that_is_a_number_or_a_boolean_written_bare() {
             "{refused}"
         );
     }
-    let typed = function(
+    let literal_with_dtype = function(
         "polars.lit",
         &Arguments::new()
             .with("value", integer(1))
             .with("dtype", Argument::Dtype(DataType::Int64)),
     )
     .unwrap();
-    let frame = uniqued(&Arguments::new().with("subset", many(vec![expression_arg(typed)])));
+    let frame =
+        uniqued(&Arguments::new().with("subset", many(vec![expression_arg(literal_with_dtype)])));
     assert_eq!(frame.height(), 1);
 }

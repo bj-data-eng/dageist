@@ -443,9 +443,9 @@ mod tests {
         assert_ne!(list, missing_list);
         let empty = Scalar::new(booleans.clone(), ScalarValue::List(Vec::new())).unwrap();
         assert_ne!(empty, missing_list);
-        let untyped_null = Scalar::new(Dtype::Null, ScalarValue::Null).unwrap();
+        let null_of_dtype_null = Scalar::new(Dtype::Null, ScalarValue::Null).unwrap();
         assert_eq!(
-            Scalar::new(booleans, ScalarValue::List(vec![untyped_null])),
+            Scalar::new(booleans, ScalarValue::List(vec![null_of_dtype_null])),
             Err(ScalarError::ListElementDtype {
                 index: 0,
                 expected: Dtype::Boolean,
@@ -478,7 +478,7 @@ mod tests {
     }
 
     #[test]
-    fn typed_nulls_keep_their_dtype() {
+    fn nulls_with_dtype_keep_their_dtype() {
         let datetime = Dtype::Datetime(TimeUnit::Nanoseconds, Some("UTC".to_owned()));
         let null_datetime = Scalar::new(datetime.clone(), ScalarValue::Null).unwrap();
         let null_time = Scalar::new(Dtype::Time, ScalarValue::Null).unwrap();

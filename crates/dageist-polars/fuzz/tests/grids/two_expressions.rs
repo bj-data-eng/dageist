@@ -602,8 +602,11 @@ pub(super) fn counts(name: &'static str) -> Choices<(Operand, Vec<Value>)> {
             (column(Form::Column), vec![call("Expr.sum", json!({}))]),
         )
         .with("a literal", (column(Form::Literal), Vec::new()))
-        .with("a typed null", (column(Form::TypedNull), Vec::new()))
-        .with("an open number", (column(Form::OpenNumber), Vec::new()))
+        .with("a typed null", (column(Form::NullWithDtype), Vec::new()))
+        .with(
+            "an open number",
+            (column(Form::IntegerWithoutDtype), Vec::new()),
+        )
 }
 
 /// The grid of the counts: each of the two expressions is as many values as the rows, one value, or

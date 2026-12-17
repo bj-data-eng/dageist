@@ -51,7 +51,7 @@
 //!   contexts puts one sample at the value of a condition and at its predicate, against a column or
 //!   a null, and no grid of the samples puts two samples, or a sample and another counted value, in
 //!   the branches of a condition or among the values of a replacement. Other grids hold counted
-//!   values there: `group_keys.rs`, `ranges.rs` and `open.rs` put counted values in the branches of
+//!   values there: `group_keys.rs`, `ranges.rs` and `literals_without_dtype.rs` put counted values in the branches of
 //!   a condition, and `replace.rs` crosses a column, one value and a count of two values as the
 //!   `old`, `new` and `default` of a replacement.
 //!
@@ -390,11 +390,11 @@ fn receivers() -> Choices<Receiver> {
             ("a literal", Form::Literal),
         ] {
             let name = format!("{label} {form_label}");
-            let typed_in = match form {
+            let is_literal = match form {
                 Form::Literal => held.class.and_then(literals::one_of).is_some(),
                 _ => true,
             };
-            axis = if typed_in {
+            axis = if is_literal {
                 axis.with(name, Receiver(held.clone(), form))
             } else {
                 axis.leave_out(
@@ -672,10 +672,10 @@ fn numbers() -> Choices<Given> {
         for (label, written) in values.iter() {
             for (word_label, word) in words.iter() {
                 for replacement in [BooleanParameter::NotSet, BooleanParameter::Set(true)] {
-                    let typed = Some(written.expression(word.as_deref()));
+                    let literal = Some(written.expression(word.as_deref()));
                     let given = Given {
-                        n: typed.clone().filter(|_| parameter == "n"),
-                        fraction: typed.filter(|_| parameter == "fraction"),
+                        n: literal.clone().filter(|_| parameter == "n"),
+                        fraction: literal.filter(|_| parameter == "fraction"),
                         with_replacement: replacement,
                         ..Given::neither()
                     };
@@ -1042,7 +1042,7 @@ fn known_shared(without: Without) -> Vec<Known<Kind>> {
 }
 
 /// What the walk and Polars say apart where a call is given a numeric literal as `n`.
-fn known_of_the_typed_counts(axis: &'static str) -> Vec<Known<Kind>> {
+fn known_of_the_literal_counts(axis: &'static str) -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::PolarsRefusesOnly,
@@ -1096,7 +1096,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             [", with_replacement not set", ", with_replacement false"],
         )]
     });
-    known.extend(known_of_the_typed_counts("size"));
+    known.extend(known_of_the_literal_counts("size"));
     known.extend(known_of_the_panics());
     known
 }
@@ -1176,7 +1176,7 @@ fn known_of_the_forms() -> Vec<Known<Kind>> {
                 }),
             ),
     ));
-    known.extend(known_of_the_typed_counts("given"));
+    known.extend(known_of_the_literal_counts("given"));
     known.extend(known_of_the_walk_counts());
     known.extend([Known::new(
         Kind::CannotTellPolarsAllows,
@@ -1426,7 +1426,7 @@ const FIRST_AS_BOOLEAN: &str = "of 2 as Boolean, with replacement";
 /// the walk reads no number of: the walk refuses a count it does not know beside a column and as a
 /// column a step adds, where Polars accepts one value as it accepts the sample of one, and allows
 /// it beside any sample, where the in-memory engine of Polars refuses one value beside more.
-fn known_of_a_count_typed_as_a_boolean() -> Vec<Known<Kind>> {
+fn known_of_a_boolean_count_literal() -> Vec<Known<Kind>> {
     // The samples of two or more values that stand beside it, with and without replacement.
     let samples_of_more = || {
         let mut labels = besides_where(|values, kind| kind == Beside2::Sample && values >= 2);
@@ -1510,7 +1510,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
          arguments decide, which is neither one value nor the table's rows, and refuses it beside \
          another count or a column: stricter by design (#232)",
     ));
-    known.extend(known_of_a_count_typed_as_a_boolean());
+    known.extend(known_of_a_boolean_count_literal());
     known.extend([
         Known::new(
             Kind::PolarsRefusesOnly,

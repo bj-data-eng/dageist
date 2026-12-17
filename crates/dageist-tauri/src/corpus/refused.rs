@@ -104,7 +104,7 @@ pub(super) fn cause_cases() -> Vec<Case> {
             document: still_to_pick,
         },
     ];
-    cases.extend(typed_list_cases());
+    cases.extend(list_literal_cases());
     cases.extend(week_mask_cases());
     cases.extend(key_cases());
     cases.extend(unique_cases());
@@ -126,7 +126,7 @@ fn selected(root: Call, methods: Vec<Call>) -> Document {
 /// refuses whatever the values: elements with no common dtype, the dtype of one value given to the
 /// list, and elements the dtype given does not hold. The engine's own tables say none of them: no
 /// call is refused where it stands for the list, so the refusal is made by hand.
-fn typed_list_cases() -> Vec<Case> {
+fn list_literal_cases() -> Vec<Case> {
     let lit = |items: Vec<Value>, dtype: Option<&str>| {
         let mut given = vec![NamedArgument::new("value", Value::List(items))];
         if let Some(word) = dtype {
@@ -658,7 +658,7 @@ fn method_given(
 }
 
 /// The expression of a literal.
-fn typed(literal: &Literal) -> Value {
+fn literal_value(literal: &Literal) -> Value {
     Value::Expression(literal_expression(literal).expect("a literal"))
 }
 
@@ -669,7 +669,7 @@ fn typed(literal: &Literal) -> Value {
 /// given a count of values, and a value looked up in a column of its own dtype.
 pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let integer = column_of(Representative::Int64);
-    let string = |words: &str| typed(&Literal::String(words.to_owned()));
+    let string = |words: &str| literal_value(&Literal::String(words.to_owned()));
     let mut cases = vec![
         Case {
             name: "a pattern that is no regular expression".to_owned(),
@@ -738,7 +738,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             Shape::Many,
             "Expr.replace",
             vec![
-                ("old", typed(&Literal::Integer(1))),
+                ("old", literal_value(&Literal::Integer(1))),
                 ("new", field(&integer)),
             ],
         ),
@@ -811,7 +811,7 @@ pub(super) fn rule_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             Representative::String,
             Shape::Many,
             "Expr.str.zfill",
-            vec![("length", typed(&Literal::Integer(65_536)))],
+            vec![("length", literal_value(&Literal::Integer(65_536)))],
         ),
     });
 

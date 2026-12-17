@@ -178,7 +178,7 @@ const TEMPORAL_COLUMNS: [&str; 5] = [
 
 /// The fills that are a numeric literal without an explicit dtype, an integer and a float, alone
 /// and through a method that leaves its dtype unresolved.
-const OPEN_NUMBERS: [&str; 4] = [
+const LITERALS_WITHOUT_DTYPE: [&str; 4] = [
     "an open whole number, no call",
     "an open whole number, Expr.abs",
     "an open number with a fraction, no call",
@@ -197,7 +197,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new()
                 .one_of("column", TEMPORAL_COLUMNS)
-                .one_of("fill", OPEN_NUMBERS),
+                .one_of("fill", LITERALS_WITHOUT_DTYPE),
             "the walk requires a fill with an explicit dtype for the shift of a temporal column, \
              by design, in every context: a literal without an explicit dtype makes Polars panic \
              in some contexts (the column of a select in its streaming engine, a test of whether \

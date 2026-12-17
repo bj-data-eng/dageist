@@ -109,11 +109,11 @@ fn a_call_given_both_n_and_a_fraction_is_refused_at_the_fraction_in_pythons_word
 #[test]
 fn a_null_literal_is_given_and_a_call_given_one_of_the_two_or_neither_is_not_refused_by_the_rule() {
     for (entry, receiver) in ENTRIES {
-        let typed_null = number(json!({ "boolean": null }));
+        let null_with_dtype = number(json!({ "boolean": null }));
         let walk = walked(vec![sampled(
             receiver,
             entry,
-            json!({ "n": typed_null, "fraction": share(0.5) }),
+            json!({ "n": null_with_dtype, "fraction": share(0.5) }),
         )]);
         assert_eq!(
             the_rule_of(&walk).map(|(rule, _)| rule).as_deref(),
@@ -230,7 +230,7 @@ fn the_count_of_a_sample_meets_the_count_of_a_slice_and_of_another_sample_where_
 fn a_count_given_an_integer_dtype_is_read_and_one_given_another_dtype_is_not() {
     // `lit(2, Boolean)` is `true`, which Polars reads as a count of 1: the walk does not say it
     // is 2, so it meets a sample of one value and a sample of three alike.
-    let typed = |dtype: &str| {
+    let literal_with_dtype = |dtype: &str| {
         expression_from(
             call(
                 "polars.lit",
@@ -245,28 +245,45 @@ fn a_count_given_an_integer_dtype_is_read_and_one_given_another_dtype_is_not() {
     };
     for beside in [1, 2, 3] {
         assert_eq!(
-            pair(sample(typed("Boolean")), sample(integer_literal(beside))),
+            pair(
+                sample(literal_with_dtype("Boolean")),
+                sample(integer_literal(beside))
+            ),
             None,
             "Boolean beside {beside}"
         );
         assert_eq!(
-            pair(sample(typed("Float64")), sample(integer_literal(beside))),
+            pair(
+                sample(literal_with_dtype("Float64")),
+                sample(integer_literal(beside))
+            ),
             None,
             "Float64 beside {beside}"
         );
     }
     // A dtype of integers keeps the number: 2 of `Int8` is a count of 2.
     assert_eq!(
-        pair(sample(typed("Int8")), sample(integer_literal(2))),
+        pair(
+            sample(literal_with_dtype("Int8")),
+            sample(integer_literal(2))
+        ),
         None,
         "Int8 beside 2"
     );
     assert_eq!(
-        pair(sample(typed("Int8")), sample(integer_literal(3))).as_deref(),
+        pair(
+            sample(literal_with_dtype("Int8")),
+            sample(integer_literal(3))
+        )
+        .as_deref(),
         Some("values-meet-in-count")
     );
     assert_eq!(
-        pair(sample(typed("UInt64")), sample(integer_literal(1))).as_deref(),
+        pair(
+            sample(literal_with_dtype("UInt64")),
+            sample(integer_literal(1))
+        )
+        .as_deref(),
         Some("values-meet-in-count")
     );
 }

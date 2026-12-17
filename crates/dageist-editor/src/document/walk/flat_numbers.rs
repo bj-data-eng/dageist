@@ -47,7 +47,7 @@ impl Walker<'_> {
         };
         arguments
             .iter()
-            .any(|(name, operand)| name == parameter && operand.open)
+            .any(|(name, operand)| name == parameter && operand.dynamic)
             .then(|| format!("`{parameter}`"))
     }
 }

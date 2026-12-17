@@ -13,7 +13,7 @@ use dageist_catalog::ValueType;
 use dageist_catalog::allowed::Representative;
 use dageist_editor::allowed::{Literal, LiteralTarget, Read, Unread};
 
-/// The readings of `text` typed into `typed`, each by its literal and the name of its dtype, or
+/// The readings of `text` entered for `target`, each by its literal and the name of its dtype, or
 /// by why it is not read.
 fn readings(
     text: &str,

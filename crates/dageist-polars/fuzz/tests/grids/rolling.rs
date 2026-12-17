@@ -309,9 +309,9 @@ pub(super) enum Form {
     /// A literal of the class of the column.
     Literal,
     /// A null literal of the dtype of the class of the column.
-    TypedNull,
+    NullWithDtype,
     /// An integer literal without an explicit dtype, whatever the class of the column is.
-    OpenNumber,
+    IntegerWithoutDtype,
 }
 
 impl Form {
@@ -329,7 +329,9 @@ impl Form {
 
     pub(super) fn methods(self) -> Vec<Value> {
         match self {
-            Self::Column | Self::Literal | Self::TypedNull | Self::OpenNumber => Vec::new(),
+            Self::Column | Self::Literal | Self::NullWithDtype | Self::IntegerWithoutDtype => {
+                Vec::new()
+            }
             Self::OneValue => vec![call("Expr.first", json!({}))],
             Self::FirstRow => vec![call(
                 "Expr.head",
@@ -442,7 +444,7 @@ pub(super) fn given(
                 })?
                 .call()
         }
-        Form::TypedNull => {
+        Form::NullWithDtype => {
             let class = column
                 .class
                 .ok_or("the tables have no class of the dtype")?;
@@ -450,7 +452,7 @@ pub(super) fn given(
                 .ok_or_else(|| format!("the editor types in no null of {} {what}", column.label))?
                 .call()
         }
-        Form::OpenNumber => literals::Written::Integer(1).call(None),
+        Form::IntegerWithoutDtype => literals::Written::Integer(1).call(None),
         _ if expression_context == ExpressionContext::PivotAggregate => {
             call("polars.element", json!({}))
         }
@@ -771,8 +773,8 @@ pub(super) fn key_forms() -> Choices<(Form, Form)> {
             ("one value", (Form::OneValue, Form::OneValue)),
             ("the first row", (Form::FirstRow, Form::FirstRow)),
             ("a literal", (Form::Literal, Form::Literal)),
-            ("a typed null", (Form::TypedNull, Form::Literal)),
-            ("an open number", (Form::OpenNumber, Form::Literal)),
+            ("a typed null", (Form::NullWithDtype, Form::Literal)),
+            ("an open number", (Form::IntegerWithoutDtype, Form::Literal)),
         ],
     )
 }

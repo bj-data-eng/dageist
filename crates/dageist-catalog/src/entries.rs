@@ -532,7 +532,7 @@ const STRICT: Parameter = boolean("strict", "True").keyword_only();
 /// `strict` of a method whose pattern is a literal, which is refused when it is no pattern whatever
 /// `strict` says, as the editor holds every argument to what Polars accepts: it is in Python's
 /// signature, and the editor does not offer it.
-const TYPED_STRICT: Parameter = STRICT.not_offered();
+const STRICT_NOT_OFFERED: Parameter = STRICT.not_offered();
 
 /// What a replacement puts in place of what the pattern matches. Where the pattern is a regular
 /// expression, `$1` and `${name}` stand for the string of a group of the match, and `$$` for a
@@ -3298,7 +3298,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.str.contains"),
         family: Family::Compare,
         accepts: STRING,
-        parameters: &[PATTERN_OR_LITERAL, LITERAL, TYPED_STRICT],
+        parameters: &[PATTERN_OR_LITERAL, LITERAL, STRICT_NOT_OFFERED],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },
@@ -3390,7 +3390,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         id: EntryId("Expr.str.find"),
         family: Family::Search,
         accepts: STRING,
-        parameters: &[PATTERN_OR_LITERAL, LITERAL, TYPED_STRICT],
+        parameters: &[PATTERN_OR_LITERAL, LITERAL, STRICT_NOT_OFFERED],
         laziness: Laziness::Lazy,
         kind: EntryKind::Expression,
     },

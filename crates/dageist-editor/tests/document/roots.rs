@@ -816,22 +816,22 @@ fn a_constraint_beside_a_predicate_that_is_left_out_is_read_as_a_constraint() {
             )],
         )
     };
-    let typed = expression_from(
+    let literal_with_dtype = expression_from(
         call(
             "polars.lit",
             json!({ "value": { "integer": 1 }, "dtype": { "dtype": "Int64" } }),
         ),
         vec![],
     );
-    let loose = select_of(vec![filtered(integer_literal(1))], &numbers());
-    assert!(loose.refusal().is_none());
+    let literal_without_dtype = select_of(vec![filtered(integer_literal(1))], &numbers());
+    assert!(literal_without_dtype.refusal().is_none());
     assert!(
-        loose
+        literal_without_dtype
             .not_known()
             .is_some_and(|said| said.contains("the dtype of an argument of `Expr.filter`"))
     );
-    let typed = select_of(vec![filtered(typed)], &numbers());
-    assert_eq!(rule_of(&typed), Some("another source"));
+    let literal_with_dtype = select_of(vec![filtered(literal_with_dtype)], &numbers());
+    assert_eq!(rule_of(&literal_with_dtype), Some("another source"));
 }
 
 #[test]

@@ -16,15 +16,15 @@ use dageist_engine_contract::polars::QuestionContext;
 use super::literal::Literal;
 use super::offers::chosen::Chosen;
 use super::offers::insertion_point::{After, InsertionPoint};
-use super::offers::open_numbers::same_for_any_number;
+use super::offers::literals_without_dtype::same_for_any_literal_without_dtype;
 use super::offers::outcome::Verdict;
 use super::offers::{offer, offer_input};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{Context, default_word, options};
 use dageist_catalog::allowed::{
-    Loose, adapted_dtype, is_count, is_left_unresolved, is_refused_as_a_count, is_required,
-    operand_adapts,
+    LiteralWithoutDtype, adapted_dtype, is_count, is_left_unresolved, is_refused_as_a_count,
+    is_required, operand_adapts,
 };
 use dageist_engine_contract::Refusal;
 
@@ -156,15 +156,17 @@ pub fn fit(
     };
     let mut verdict = None;
     if let Some(argument) = slot.argument {
-        let loose = match candidate {
-            Candidate::Literal(Literal::Integer(value)) => Some(Loose::integer(*value)),
-            Candidate::Literal(Literal::Float(_)) => Some(Loose::float()),
+        let literal_without_dtype = match candidate {
+            Candidate::Literal(Literal::Integer(value)) => {
+                Some(LiteralWithoutDtype::integer(*value))
+            }
+            Candidate::Literal(Literal::Float(_)) => Some(LiteralWithoutDtype::float()),
             _ => None,
         };
         let insertion_point = argument.method_insertion_point;
         // A numeric literal without an explicit dtype adapts to what the method follows where it
         // fits it, so the tables are asked of it as that dtype.
-        let adapted = match (loose, insertion_point.after()) {
+        let adapted = match (literal_without_dtype, insertion_point.after()) {
             (Some(number), After::Value { dtype, .. })
                 if operand_adapts(argument.entry, argument.parameter)
                     && !is_left_unresolved(argument.entry, argument.parameter, number, dtype) =>
@@ -198,16 +200,16 @@ pub fn fit(
                 verdict: found,
             }));
         };
-        let counts = loose.is_some_and(|number| {
+        let counts = literal_without_dtype.is_some_and(|number| {
             number.is_integer()
                 && !is_refused_as_a_count(argument.entry, argument.parameter, number)
         }) && is_count(argument.entry, argument.parameter);
         verdict = Some(Verdict::Allowed(
-            if loose.is_none() || adapted.is_some() || counts {
+            if literal_without_dtype.is_none() || adapted.is_some() || counts {
                 allowance
             } else if operand_adapts(argument.entry, argument.parameter)
                 && is_required(argument.entry, argument.parameter)
-                && let Some((result, shape)) = same_for_any_number(
+                && let Some((result, shape)) = same_for_any_literal_without_dtype(
                     argument.entry,
                     &insertion_point,
                     &Chosen::default(),

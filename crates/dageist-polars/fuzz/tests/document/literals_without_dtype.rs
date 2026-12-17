@@ -639,7 +639,7 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
         Some(&Ending::NotKnown(Unknown::TheResultsDtype))
     );
     // With a value of an explicit dtype, the tables are not contradicted: it may end.
-    let typed = expression_from(
+    let literal_with_dtype = expression_from(
         call(
             "polars.when",
             json!({ "predicates": many(vec![field("f")]) }),
@@ -649,7 +649,7 @@ fn a_condition_with_no_otherwise_that_holds_a_number_is_not_known_to_end() {
     let text = document(vec![step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![typed]) }),
+        json!({ "exprs": many(vec![literal_with_dtype]) }),
     )]);
     let read = Document::read(&text, TimeZonePolicy::Validate).expect("a document");
     let walk = read.steps()[0]

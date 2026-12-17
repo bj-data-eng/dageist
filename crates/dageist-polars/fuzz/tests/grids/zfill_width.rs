@@ -43,7 +43,7 @@ const LONG: usize = 5_000;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
     /// A numeric literal.
-    Typed,
+    Literal,
     /// A column of the table.
     Rows,
     /// A sum of two numeric literals, which reads no column and which the walk does not read.
@@ -114,7 +114,7 @@ fn sources() -> Choices<Source> {
     Choices::of(
         "source",
         [
-            ("typed in", Source::Typed),
+            ("typed in", Source::Literal),
             ("the rows", Source::Rows),
             ("a sum typed in", Source::Sum),
         ],
@@ -144,9 +144,9 @@ fn width_json(width: Width, source: Source) -> Value {
     };
     match (source, width) {
         (Source::Rows, _) => column("w"),
-        (Source::Typed, Width::Integer(width)) => integer_literal(width),
-        (Source::Typed, Width::Float(width)) => float_literal(width),
-        (Source::Typed, Width::Null) => null(),
+        (Source::Literal, Width::Integer(width)) => integer_literal(width),
+        (Source::Literal, Width::Float(width)) => float_literal(width),
+        (Source::Literal, Width::Null) => null(),
         (Source::Sum, Width::Integer(width)) => expression_from(
             call("polars.lit", json!({ "value": { "integer": width - 1 } })),
             vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
@@ -169,9 +169,9 @@ fn width_json(width: Width, source: Source) -> Value {
 fn width_native(width: Width, source: Source, prefix: &str) -> Expr {
     match (source, width) {
         (Source::Rows, _) => col(format!("{prefix}w")),
-        (Source::Typed, Width::Integer(width)) => lit(width),
-        (Source::Typed, Width::Float(width)) => lit(width),
-        (Source::Typed, Width::Null) => lit(NULL).cast(DataType::Int64),
+        (Source::Literal, Width::Integer(width)) => lit(width),
+        (Source::Literal, Width::Float(width)) => lit(width),
+        (Source::Literal, Width::Null) => lit(NULL).cast(DataType::Int64),
         (Source::Sum, Width::Integer(width)) => lit(width - 1) + lit(1),
         (Source::Sum, Width::Float(width)) => lit(width - 1.0) + lit(1),
         (Source::Sum, Width::Null) => lit(NULL).cast(DataType::Int64) + lit(1),

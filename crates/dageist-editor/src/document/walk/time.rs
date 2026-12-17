@@ -453,11 +453,12 @@ pub(super) fn incompatible_bounds(
     let class_of = |name: &str| operand(name).and_then(|operand| operand.dtype);
     // A numeric literal without an explicit dtype takes the dtype of the number beside it, and is
     // no other.
-    let loose = |name: &str| operand(name).is_some_and(|operand| operand.loose.is_some());
+    let is_literal_without_dtype =
+        |name: &str| operand(name).is_some_and(|operand| operand.literal_without_dtype.is_some());
     let (first, last) = match (class_of("start"), class_of("end")) {
         (Some(first), Some(last)) => (first, last),
-        (Some(known), None) if loose("end") => (known, R::Int64),
-        (None, Some(known)) if loose("start") => (R::Int64, known),
+        (Some(known), None) if is_literal_without_dtype("end") => (known, R::Int64),
+        (None, Some(known)) if is_literal_without_dtype("start") => (R::Int64, known),
         _ => return None,
     };
     let number = |class: R| {
@@ -485,7 +486,7 @@ pub(super) fn incompatible_bounds(
                 R::Date | R::Datetime | R::DatetimeZoned | R::Time | R::Duration
             ));
     let named = |name: &str, class: R| match operand(name) {
-        Some(operand) if operand.loose.is_some() => {
+        Some(operand) if operand.literal_without_dtype.is_some() => {
             "a literal without an explicit dtype".to_owned()
         }
         Some(operand) => {
@@ -522,7 +523,7 @@ pub(super) fn range_class(
     let is_a_number = |name: &str| {
         arguments.iter().any(|(given, operand)| {
             given == name
-                && (operand.loose.is_some()
+                && (operand.literal_without_dtype.is_some()
                     || operand.dtype.is_some_and(|class| {
                         matches!(
                             class,

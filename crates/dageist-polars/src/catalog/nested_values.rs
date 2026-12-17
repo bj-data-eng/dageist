@@ -28,17 +28,17 @@ fn count(arguments: &Arguments) -> Result<Expr, BuildError> {
 /// a cast of one to an integer dtype, and the difference of such integers. Where `as_array` is set
 /// Polars reads the offset and the length this way and panics on any other operator, so the
 /// expression is held to what it reads before it is asked.
-fn is_a_number_typed_in(expression: &Expr) -> bool {
+fn is_literal_expression(expression: &Expr) -> bool {
     match expression {
         Expr::Literal(_) => true,
         Expr::Cast { expr, dtype, .. } => {
-            dtype.as_literal().is_some_and(DataType::is_integer) && is_a_number_typed_in(expr)
+            dtype.as_literal().is_some_and(DataType::is_integer) && is_literal_expression(expr)
         }
         Expr::BinaryExpr {
             left,
             op: Operator::Minus,
             right,
-        } => is_a_number_typed_in(left) && is_a_number_typed_in(right),
+        } => is_literal_expression(left) && is_literal_expression(right),
         _ => false,
     }
 }
@@ -57,7 +57,7 @@ fn cut(
     let as_array = arguments.boolean("as_array", false)?;
     if as_array {
         for (expression, parameter) in [(offset, parameters.0), (length, parameters.1)] {
-            if !is_a_number_typed_in(expression) {
+            if !is_literal_expression(expression) {
                 return Err(BuildError::WrongKind {
                     parameter: parameter.into(),
                     expected: format!("{} literal where `as_array=True`", KindName::Integer).into(),

@@ -1071,7 +1071,7 @@ fn a_group_by_of_literal_keys_is_held_to_polars_beside_every_finish() {
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
         let verdicts =
-            super::panic_support::grid_in_a_process_of_its_own::<Point>("group-keys-typed-in")
+            super::panic_support::grid_in_a_process_of_its_own::<Point>("group-keys-literals")
                 .axis(calls(), |point, entry| point.call = Some(*entry))
                 .axis(keys(), |point, keys| point.keys = Some(*keys))
                 .axis(finishes(), |point, finish| point.finish = Some(*finish))

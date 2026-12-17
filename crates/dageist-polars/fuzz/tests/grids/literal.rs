@@ -1549,7 +1549,7 @@ fn known_ambiguous_dtypes() -> Known<Kind> {
     .saying("got invalid or ambiguous dtypes")
 }
 
-fn known_x_log_y_beside_a_number() -> Known<Kind> {
+fn known_x_log_y_beside_a_literal_without_dtype() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new()
@@ -1619,7 +1619,7 @@ fn known_padding_lengths() -> Known<Kind> {
     .saying("failed in column 'scalar'")
 }
 
-fn known_struct_arithmetic_after_a_number() -> Known<Kind> {
+fn known_struct_arithmetic_after_a_literal_without_dtype() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new()
@@ -1660,7 +1660,7 @@ fn known_interval_of_structs() -> Known<Kind> {
     .saying("must specify one field in the struct")
 }
 
-fn known_typed_null_folded() -> Known<Kind> {
+fn known_null_with_dtype_folded() -> Known<Kind> {
     Known::new(
         Kind::WalkRefusesOnly,
         Pattern::new().is("value", "null"),
@@ -1671,7 +1671,7 @@ fn known_typed_null_folded() -> Known<Kind> {
     .saying("tables of Polars at")
 }
 
-fn known_typed_null_of_another_dtype() -> Known<Kind> {
+fn known_null_with_dtype_of_another_dtype() -> Known<Kind> {
     Known::new(
         Kind::PolarsRefusesOnly,
         Pattern::new().is("value", "null"),
@@ -1964,15 +1964,15 @@ fn known_strict_default_of_the_column() -> Known<Kind> {
 
 /// A numeric literal without an explicit dtype beside a value that is no number, which the walk
 /// leaves to the tables or allows, and arithmetic of a struct.
-fn known_numbers_beside_what_is_no_number() -> Vec<Known<Kind>> {
+fn known_literals_without_dtype_beside_non_numeric() -> Vec<Known<Kind>> {
     vec![
         known_ambiguous_dtypes(),
-        known_x_log_y_beside_a_number(),
+        known_x_log_y_beside_a_literal_without_dtype(),
         known_bitwise_booleans(),
         known_string_arithmetic(),
         known_string_division(),
         known_padding_lengths(),
-        known_struct_arithmetic_after_a_number(),
+        known_struct_arithmetic_after_a_literal_without_dtype(),
         known_struct_met_by_a_date(),
         known_interval_of_structs(),
         known_string_bounded_by_a_date(),
@@ -2736,7 +2736,7 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.push(known_one_value_given_the_column());
     known.extend(known_literals_are_one_value());
     known.extend(known_shares());
-    known.extend(known_numbers_beside_what_is_no_number());
+    known.extend(known_literals_without_dtype_beside_non_numeric());
     known.extend(known_temporals().into_iter().map(Known::shared));
     known.extend(known_length_methods().into_iter().map(Known::shared));
     known.extend(known_panics_the_walk_does_not_refuse_yet());
@@ -2750,8 +2750,8 @@ fn known_literal_grid() -> Vec<Known<Kind>> {
     known.push(known_booleans_replaced_by_other_temporal_literals());
     // The grid asked the rows of every cell may judge these otherwise, so the lines are shared.
     known.push(known_date_past_its_range().shared());
-    known.push(known_typed_null_folded().shared());
-    known.push(known_typed_null_of_another_dtype().shared());
+    known.push(known_null_with_dtype_folded().shared());
+    known.push(known_null_with_dtype_of_another_dtype().shared());
     known
 }
 
@@ -2799,7 +2799,7 @@ fn known_comparison_grid() -> Vec<Known<Kind>> {
         known_string_bounded_by_a_date(),
         // The grid asked the rows of every cell may judge these otherwise, so they are shared.
         known_date_past_its_range().shared(),
-        known_typed_null_folded().shared(),
+        known_null_with_dtype_folded().shared(),
     ]);
     known.extend(known_interval_with_duration());
     known.extend(known_string_bounded_by_other_temporal_literals());
@@ -2810,14 +2810,14 @@ fn known_comparison_grid() -> Vec<Known<Kind>> {
 #[test]
 fn the_walk_takes_a_comparison_in_a_condition_with_equal_branches_as_polars_does() {
     let mut known = known_casts();
-    known.push(known_typed_null_folded().shared());
+    known.push(known_null_with_dtype_folded().shared());
     same_branch_comparison_grid(Depth::Plan).assert_agree(&known, 40_000);
 }
 
 #[test]
 fn at_the_rows_of_every_cell_a_comparison_in_a_condition_with_equal_branches_agrees_with_polars() {
     let mut known = known_casts();
-    known.push(known_typed_null_folded().shared());
+    known.push(known_null_with_dtype_folded().shared());
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,

@@ -495,7 +495,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
         (
             "a whole number typed in",
-            typed(Value::Integer(12)),
+            literal_root(Value::Integer(12)),
             After::Value {
                 dtype: Representative::Int32,
                 shape: Shape::One,
@@ -503,7 +503,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
         (
             "a number typed in",
-            typed(Value::Float(1.5)),
+            literal_root(Value::Float(1.5)),
             After::Value {
                 dtype: Representative::Float64,
                 shape: Shape::One,
@@ -511,7 +511,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
         (
             "text typed in",
-            typed(Value::String("text".to_owned())),
+            literal_root(Value::String("text".to_owned())),
             After::Value {
                 dtype: Representative::String,
                 shape: Shape::One,
@@ -519,7 +519,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
         (
             "a flag typed in",
-            typed(Value::Boolean(Some(true))),
+            literal_root(Value::Boolean(Some(true))),
             After::Value {
                 dtype: Representative::Boolean,
                 shape: Shape::One,
@@ -559,7 +559,7 @@ pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 }
 
 /// The first call `polars.lit` of an expression, holding the literal `value`.
-fn typed(value: Value) -> Root {
+fn literal_root(value: Value) -> Root {
     Root::Call(call("polars.lit", vec![("value", value)]))
 }
 
@@ -805,7 +805,7 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                 let hosted = host_in(Context::step(Outer::Select), Representative::Int64);
                 let root = match id {
                     "polars.col" => column_root(column_of(Representative::Int64)).expect("a field"),
-                    "polars.lit" => typed(Value::Integer(12)),
+                    "polars.lit" => literal_root(Value::Integer(12)),
                     _ => {
                         let Some(context) = first_root_context(planner.grid, number) else {
                             continue;

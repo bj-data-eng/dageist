@@ -366,8 +366,8 @@ fn free(name: &str, location: &Location) -> Result<Expr, WriteError> {
 /// An expression: a numeric literal, `True` or `False` alone where it is `pl.lit` of one with no
 /// method after it, and otherwise what it begins with and its methods.
 fn expression(expression: &Expression, location: &Location) -> Result<Expr, WriteError> {
-    if let Some(bare) = bare_literal(expression) {
-        return Ok(python(bare));
+    if let Some(value) = literal_without_dtype(expression) {
+        return Ok(python(value));
     }
     let head = match expression.root() {
         Root::Hole => Expr::new(ExprKind::Ellipsis),
@@ -399,7 +399,7 @@ fn expression(expression: &Expression, location: &Location) -> Result<Expr, Writ
 /// and not where the method reads the Python type of its argument: `fill_null` picks the columns
 /// it fills by it and `unique` refuses a bare integer as a key, so `lf.fill_null(pl.lit(0))` and
 /// `lf.unique(pl.lit(5))` are not written as Python reads them (issue #408).
-fn bare_literal(expression: &Expression) -> Option<&Value> {
+fn literal_without_dtype(expression: &Expression) -> Option<&Value> {
     let Root::Call(call) = expression.root() else {
         return None;
     };

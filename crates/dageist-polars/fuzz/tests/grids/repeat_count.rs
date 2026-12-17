@@ -30,7 +30,7 @@ use super::support;
 #[derive(Debug, Clone, Copy)]
 enum Count {
     /// An integer literal.
-    Typed(i64),
+    Literal(i64),
     /// A sum of two integer literals, which is no literal the builder reads.
     Sum(i64),
     /// The first value of a column of the table of this name.
@@ -68,9 +68,9 @@ fn counts() -> Choices<Count> {
     Choices::of(
         "count",
         [
-            ("typed 3", Count::Typed(3)),
-            ("typed 0", Count::Typed(0)),
-            ("typed -1", Count::Typed(-1)),
+            ("typed 3", Count::Literal(3)),
+            ("typed 0", Count::Literal(0)),
+            ("typed -1", Count::Literal(-1)),
             ("a sum typed 3", Count::Sum(3)),
             ("a sum typed 0", Count::Sum(0)),
             ("a sum typed -1", Count::Sum(-1)),
@@ -116,7 +116,7 @@ fn counts_held() -> Vec<Series> {
 /// value; `ones` and `zeros` make their own, a float, under the name of what they are.
 fn made(entry: &'static str, count: Count) -> Made {
     let n = match count {
-        Count::Typed(number) => integer_literal(number),
+        Count::Literal(number) => integer_literal(number),
         Count::Sum(number) => expression_from(
             call("polars.lit", json!({ "value": { "integer": number - 1 } })),
             vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
@@ -132,7 +132,7 @@ fn made(entry: &'static str, count: Count) -> Made {
         json: expression_from(call(entry, arguments), vec![]),
         native: Box::new(move |prefix| {
             let n = match count {
-                Count::Typed(number) => lit(number),
+                Count::Literal(number) => lit(number),
                 Count::Sum(number) => lit(number - 1) + lit(1),
                 Count::Rows(name) => col(format!("{prefix}{name}")).first(),
             };

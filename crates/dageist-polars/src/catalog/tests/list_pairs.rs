@@ -151,7 +151,7 @@ fn a_set_of_two_lists_is_a_list_of_the_receivers_dtype() {
 // pl.col("l").list.set_union(pl.lit([2, 9])) gives [[1, 2, 9], [3, 2, 9], None, [2, 9]]
 #[test]
 fn a_set_meets_a_list_literal_beside_every_row() {
-    let typed = function(
+    let list_literal = function(
         "polars.lit",
         &Arguments::new().with(
             "value",
@@ -159,7 +159,7 @@ fn a_set_meets_a_list_literal_beside_every_row() {
         ),
     )
     .expect("a typed list builds");
-    let arguments = Arguments::new().with("other", expression_arg(typed));
+    let arguments = Arguments::new().with("other", expression_arg(list_literal));
     assert_eq!(
         ask("Expr.list.set_union", "l", &arguments),
         vec![
@@ -244,12 +244,12 @@ fn gather_takes_the_indices_each_row_names() {
 // pl.col("m").list.gather(pl.lit([0])) gives [[2], [3], [5], None]
 #[test]
 fn gather_takes_the_same_indices_of_every_row_from_a_list_literal() {
-    let typed = function(
+    let list_literal = function(
         "polars.lit",
         &Arguments::new().with("value", many(vec![Argument::Integer(0)])),
     )
     .expect("a typed list builds");
-    let arguments = Arguments::new().with("indices", expression_arg(typed));
+    let arguments = Arguments::new().with("indices", expression_arg(list_literal));
     assert_eq!(
         ask("Expr.list.gather", "m", &arguments),
         vec![
@@ -312,7 +312,7 @@ fn dot_multiplies_two_arrays_by_their_indices_and_sums() {
 // pl.col("x").arr.dot(pl.lit([1, 10]).list.to_array(2)) gives [21, 43, 65, 87]
 #[test]
 fn dot_meets_an_array_that_is_the_same_for_every_row() {
-    let typed = function(
+    let list_literal = function(
         "polars.lit",
         &Arguments::new().with(
             "value",
@@ -322,7 +322,7 @@ fn dot_meets_an_array_that_is_the_same_for_every_row() {
     .expect("a typed list builds");
     let made = method(
         "Expr.list.to_array",
-        typed,
+        list_literal,
         &Arguments::new().with("width", Argument::Integer(2)),
     )
     .expect("an array of two");

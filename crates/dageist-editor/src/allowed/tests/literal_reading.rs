@@ -8,7 +8,7 @@ use crate::allowed::{Literal, LiteralTarget, Read, Unread};
 use dageist_catalog::ValueType;
 use dageist_catalog::allowed::Representative;
 
-/// The readings of `text` entered for `typed`, each by its literal and the name of its dtype, or
+/// The readings of `text` entered for `target`, each by its literal and the name of its dtype, or
 /// by why it is not read.
 fn readings(
     text: &str,

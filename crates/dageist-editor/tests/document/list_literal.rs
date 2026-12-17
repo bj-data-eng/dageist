@@ -139,7 +139,7 @@ fn elements_a_dtype_given_does_not_read_are_refused_by_their_rule_and_the_others
 }
 
 #[test]
-fn a_typed_list_is_what_is_in_looks_up_and_the_walk_gives_one_boolean_for_each_row() {
+fn a_list_literal_is_what_is_in_looks_up_and_the_walk_gives_one_boolean_for_each_row() {
     let is_in = expression_from(
         col_call("n"),
         vec![call(

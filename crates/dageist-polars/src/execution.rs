@@ -893,7 +893,8 @@ impl Builder<'_> {
         }
         self.given = dtypes_given;
         self.built(
-            Arguments::for_entry(entry, given).map(|arguments| arguments.reading_bare_of(call)),
+            Arguments::for_entry(entry, given)
+                .map(|arguments| arguments.reading_scalars_without_dtype_of(call)),
         )
     }
 

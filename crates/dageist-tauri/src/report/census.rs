@@ -26,7 +26,7 @@
 use dageist_editor::document::{checked_call, field_expression};
 use std::collections::BTreeSet;
 
-use dageist_catalog::allowed::{ListElement, Representative, Shape, typed_list_dtype};
+use dageist_catalog::allowed::{ListElement, Representative, Shape, list_literal_dtype};
 use dageist_catalog::{EntryKind, Kind, Shape as ShapeOf, ValueType};
 use dageist_editor::allowed::{After, ConditionState, Literal, Unknown};
 use dageist_editor::catalog::Setting;
@@ -438,7 +438,7 @@ fn literal_class(
                 })
                 .collect();
             Ok(elements
-                .and_then(|elements| typed_list_dtype(&elements, None).ok())
+                .and_then(|elements| list_literal_dtype(&elements, None).ok())
                 .as_ref()
                 .and_then(Representative::of))
         }

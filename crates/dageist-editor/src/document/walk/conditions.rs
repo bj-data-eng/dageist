@@ -2,7 +2,7 @@
 
 use super::Valued;
 use crate::allowed::Fields;
-use dageist_catalog::allowed::{Loose, Representative};
+use dageist_catalog::allowed::{LiteralWithoutDtype, Representative};
 
 /// Whether the values of a condition that are arrays are not all of one width that is known: Polars
 /// gives a list for them, where the tables, which write one width, give an array.
@@ -57,21 +57,23 @@ pub(super) fn structs_of_other_fields(values: &[Valued], structs: &[Option<Field
 /// A condition of values of different dtypes has the supertype, which the
 /// tables do not give.
 pub(super) fn unify(values: &[Valued]) -> Option<Representative> {
-    let classes: Option<Vec<(Representative, Option<Loose>)>> = values
+    let classes: Option<Vec<(Representative, Option<LiteralWithoutDtype>)>> = values
         .iter()
-        .map(|(class, loose)| class.map(|class| (class, *loose)))
+        .map(|(class, literal_without_dtype)| class.map(|class| (class, *literal_without_dtype)))
         .collect();
     let classes = classes?;
     let first_strict = classes
         .iter()
-        .find(|(_, loose)| loose.is_none())
+        .find(|(_, literal_without_dtype)| literal_without_dtype.is_none())
         .map(|(class, _)| *class);
     // Numeric literals without an explicit dtype alone have none to give: Polars cannot resolve
     // them at execution, in a sort key, for one.
     let first = first_strict?;
-    let same = |(class, loose): &(Representative, Option<Loose>)| match loose {
-        None => *class == first,
-        Some(number) => number.fits(first),
+    let same = |(class, literal_without_dtype): &(Representative, Option<LiteralWithoutDtype>)| {
+        match literal_without_dtype {
+            None => *class == first,
+            Some(number) => number.fits(first),
+        }
     };
     classes.iter().all(same).then_some(first)
 }

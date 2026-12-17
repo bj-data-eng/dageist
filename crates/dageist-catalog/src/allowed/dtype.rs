@@ -380,7 +380,7 @@ impl Representative {
 /// tables write a dtype is the business of [`table`](super::table), which reads and writes it.
 ///
 /// The class is that of the dtype, `None` for a dtype no class stands for, and `None` where the
-/// walk keeps the dtype open ([`without_class`](Self::without_class)). A struct whose fields the
+/// walk keeps the dtype dynamic ([`without_class`](Self::without_class)). A struct whose fields the
 /// walk does not know has the class alone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultDtype {
@@ -390,9 +390,9 @@ pub struct ResultDtype {
 /// What a result holds of its dtype.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Form {
-    /// A dtype, judged as its class unless it is open. It is open only where it has a class to
+    /// A dtype, judged as its class unless it is dynamic. It is dynamic only where it has a class to
     /// lose, so that two results that have none are equal when their dtypes are.
-    Dtype { dtype: Dtype, open: bool },
+    Dtype { dtype: Dtype, dynamic: bool },
     /// A class and no dtype: a struct whose fields are not known, or a `Datetime`, a `Duration`
     /// or a `Decimal` whose time unit, time zone or precision the walk does not follow.
     OfClass(Representative),
@@ -403,7 +403,10 @@ impl ResultDtype {
     #[must_use]
     pub const fn of_dtype(dtype: Dtype) -> Self {
         Self {
-            form: Form::Dtype { dtype, open: false },
+            form: Form::Dtype {
+                dtype,
+                dynamic: false,
+            },
         }
     }
 
@@ -430,14 +433,14 @@ impl ResultDtype {
     }
 
     /// The same dtype with no class: where the walk holds a numeric literal without an explicit
-    /// dtype, which Polars keeps open, so that what the tables say of the class is not said of it.
+    /// dtype, which Polars keeps dynamic, so that what the tables say of the class is not said of it.
     #[must_use]
     pub fn without_class(self) -> Self {
         match self.form {
             Form::Dtype { dtype, .. } => Self {
-                // A dtype that has no class is held open already: the one fact is kept one way.
+                // A dtype that has no class is held dynamic already: the one fact is kept one way.
                 form: Form::Dtype {
-                    open: Representative::of(&dtype).is_some(),
+                    dynamic: Representative::of(&dtype).is_some(),
                     dtype,
                 },
             },
@@ -468,7 +471,9 @@ impl ResultDtype {
     #[must_use]
     pub fn class(&self) -> Option<Representative> {
         match &self.form {
-            Form::Dtype { dtype, open } => (!open).then(|| Representative::of(dtype)).flatten(),
+            Form::Dtype { dtype, dynamic } => {
+                (!dynamic).then(|| Representative::of(dtype)).flatten()
+            }
             Form::OfClass(class) => Some(*class),
         }
     }
@@ -486,11 +491,11 @@ impl ResultDtype {
         match &self.form {
             Form::Dtype {
                 dtype: Dtype::List(inner),
-                open,
+                dynamic,
             } => Some(Self {
                 form: Form::Dtype {
                     dtype: Dtype::Array(inner.clone(), width),
-                    open: *open,
+                    dynamic: *dynamic,
                 },
             }),
             _ => None,
@@ -505,13 +510,13 @@ impl ResultDtype {
             (
                 Form::Dtype {
                     dtype: Dtype::Array(inner, MEASURED_WIDTH),
-                    open,
+                    dynamic,
                 },
                 Some(Representative::Array(_)),
             ) => Self {
                 form: Form::Dtype {
                     dtype: Dtype::Array(inner.clone(), width),
-                    open: *open,
+                    dynamic: *dynamic,
                 },
             },
             _ => self.clone(),
@@ -569,15 +574,15 @@ mod tests {
     }
 
     #[test]
-    fn an_open_dtype_keeps_its_dtype_and_loses_its_class() {
-        let open = ResultDtype::of_class(Representative::Int64).without_class();
-        assert_eq!(open.dtype(), Some(&Dtype::Int64));
-        assert_eq!(open.class(), None);
-        assert_ne!(open, ResultDtype::of_class(Representative::Int64));
+    fn a_dynamic_dtype_keeps_its_dtype_and_loses_its_class() {
+        let dynamic = ResultDtype::of_class(Representative::Int64).without_class();
+        assert_eq!(dynamic.dtype(), Some(&Dtype::Int64));
+        assert_eq!(dynamic.class(), None);
+        assert_ne!(dynamic, ResultDtype::of_class(Representative::Int64));
     }
 
     #[test]
-    fn a_dtype_that_has_no_class_is_the_same_result_open_or_not() {
+    fn a_dtype_that_has_no_class_is_the_same_result_dynamic_or_not() {
         let nested = Dtype::List(Box::new(Dtype::List(Box::new(Dtype::Float64))));
         let result = ResultDtype::of_dtype(nested);
         assert_eq!(result.clone().without_class(), result);

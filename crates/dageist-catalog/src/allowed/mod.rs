@@ -6,17 +6,17 @@ mod context;
 mod count;
 mod dtype;
 mod eligibility;
+mod list_literal;
 mod measuring_frame;
 mod rules;
 pub mod table;
 #[cfg(test)]
 mod tests;
-mod typed_list;
 
 pub use adapt::{
-    Loose, Receiver, adapted_dtype, adapts_numbers_only, broadcasts, could_be_taken_by_a_number,
-    is_count, is_left_unresolved, is_refused_as_a_count, is_required, keeps_its_dtype,
-    operand_adapts, receiver_beside,
+    LiteralWithoutDtype, Receiver, adapted_dtype, adapts_numbers_only, broadcasts,
+    could_be_taken_by_a_number, is_count, is_left_unresolved, is_refused_as_a_count, is_required,
+    keeps_its_dtype, operand_adapts, receiver_beside,
 };
 pub use columns::describe_columns;
 pub use context::{Context, Nested, Outer, Position};
@@ -36,6 +36,7 @@ pub use eligibility::{
     rule_forbids_a_range_that_cannot_be_made, rule_forbids_a_receiver,
     rule_forbids_a_repeated_pair_of_key_names, rule_refusal, rule_refusal_because,
 };
+pub use list_literal::{ListElement, list_literal_dtype};
 pub use measuring_frame::without_the_measuring_frame;
 pub use rules::{
     FillGiven, Opaque, ReinterpretGiven, SampleGiven, ShiftFill, Shifted, StringListLiteral,
@@ -45,13 +46,13 @@ pub use rules::{
     forbids_fill_given, forbids_gather_indices_of, forbids_non_elementwise_key, forbids_numbers,
     forbids_overlapping_with_leftmost, forbids_per_key_booleans, forbids_receiver,
     forbids_reinterpret_given, forbids_repeated_key_names, forbids_replacement_lists,
-    forbids_sample_given, forbids_shift_fill, forbids_unique_bare_key, forbids_unique_keys,
-    forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name, forbids_week_mask,
-    format_refusal, governing, is_a_having_predicate, is_a_pattern, key_count_rule, rule_governs,
-    rule_needs_boolean_end, rule_statement, unpivot_opaque_meeting, width_of_an_array_cut,
+    forbids_sample_given, forbids_shift_fill, forbids_unique_key_without_dtype,
+    forbids_unique_keys, forbids_unnest_name, forbids_unnest_of, forbids_unpivot_name,
+    forbids_week_mask, format_refusal, governing, is_a_having_predicate, is_a_pattern,
+    key_count_rule, rule_governs, rule_needs_boolean_end, rule_statement, unpivot_opaque_meeting,
+    width_of_an_array_cut,
 };
 pub use table::{Outcome, Produces, Reason, Shape, dtype_name, unknown_dtype};
-pub use typed_list::{ListElement, typed_list_dtype};
 
 #[cfg(test)]
 mod measuring_frame_tests;

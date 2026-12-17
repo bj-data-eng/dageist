@@ -137,7 +137,7 @@ impl Solid {
 /// element that is not null types the list, and a later integer or Boolean is accepted as a float,
 /// a Boolean as an integer; a null beside elements of other dtypes makes the dtype the widest of
 /// them and refuses what is not it.
-fn typed_by_elements(elements: &[ListElement]) -> Result<Dtype, String> {
+fn dtype_inferred_from_elements(elements: &[ListElement]) -> Result<Dtype, String> {
     use Solid::{Boolean, Float, Integer, String};
     let kinds = solids(elements);
     let Some(first) = kinds.first().copied() else {
@@ -227,12 +227,12 @@ fn unfit(inner: &Dtype, kind: Solid) -> String {
 /// # Errors
 ///
 /// The rule that holds the list refused, and what Python says of it.
-pub fn typed_list_dtype(
+pub fn list_literal_dtype(
     elements: &[ListElement],
     given: Option<&Dtype>,
 ) -> Result<Dtype, (Rule, String)> {
     let Some(given) = given else {
-        return typed_by_elements(elements)
+        return dtype_inferred_from_elements(elements)
             .map(|element| Dtype::List(Box::new(element)))
             .map_err(|said| (Rule::TypedListMeetsOneDtype, said));
     };

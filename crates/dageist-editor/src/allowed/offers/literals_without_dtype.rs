@@ -7,8 +7,8 @@ use super::outcome::Verdict;
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{
-    Context, Loose, ReasonParts, Representative, ResultDtype, could_be_taken_by_a_number,
-    reason_parts,
+    Context, LiteralWithoutDtype, ReasonParts, Representative, ResultDtype,
+    could_be_taken_by_a_number, reason_parts,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{EngineError, Refusal, RefusalSource, Stage};
@@ -21,7 +21,7 @@ use dageist_engine_contract::{EngineError, Refusal, RefusalSource, Stage};
 ///
 /// The number could take any integer or float dtype, or a `Decimal` that it adapts to, and
 /// no other: that a `Time` is subtracted from a `Time` is no word on a number.
-pub(crate) fn same_for_any_number(
+pub(crate) fn same_for_any_literal_without_dtype(
     entry: &'static Entry,
     insertion_point: &InsertionPoint,
     chosen: &Chosen<'_>,
@@ -65,12 +65,12 @@ pub(crate) fn same_for_any_number(
 /// and a float literal's `Float64`, or for the first dtype that fits where the tables say nothing
 /// of them. `None` where some dtype lets the call stand or one is refused only at execution, or
 /// none fits.
-pub(crate) fn refused_for_every_number(
+pub(crate) fn refused_for_every_literal_without_dtype(
     entry: &'static Entry,
     insertion_point: &InsertionPoint,
     chosen: &Chosen<'_>,
     parameter: &str,
-    number: Loose,
+    number: LiteralWithoutDtype,
     questions: QuestionContext<'_>,
 ) -> Result<Option<Refusal>, EngineError> {
     if !follows_a_temporal_dtype(insertion_point) {
@@ -91,15 +91,15 @@ pub(crate) fn refused_for_every_number(
 /// Why Polars refuses a call that follows a numeric literal without an explicit dtype and is given
 /// a `Date`, a `Datetime`, a `Duration` or a `Time` as `argument`, where no dtype the number could
 /// take lets the call stand: the number is the other operand of temporal arithmetic, and has no
-/// dtype beside it, whichever of the two the other is given to. As [`refused_for_every_number`]
+/// dtype beside it, whichever of the two the other is given to. As [`refused_for_every_literal_without_dtype`]
 /// says it for the number that is given, this says it for the number that is followed. `None`
 /// where some dtype lets the call stand, as a `Duration` multiplied by a number does.
-pub(crate) fn refused_for_every_receiver_number(
+pub(crate) fn refused_for_every_receiver_without_dtype(
     entry: &'static Entry,
     context: Context,
     shape: Shape,
     argument: (&str, Representative),
-    number: Loose,
+    number: LiteralWithoutDtype,
     questions: QuestionContext<'_>,
 ) -> Result<Option<Refusal>, EngineError> {
     if !is_temporal(argument.1) {
@@ -127,7 +127,7 @@ pub(crate) fn refused_for_every_receiver_number(
 /// schema resolution: what it refuses at execution is the table of rows' to say, as it is for a
 /// number of a dtype. `None` where some dtype lets the call stand.
 fn refused_for_every_dtype(
-    number: Loose,
+    number: LiteralWithoutDtype,
     mut offered: impl FnMut(Representative) -> Result<Verdict, EngineError>,
 ) -> Result<Option<Refusal>, EngineError> {
     let alone = if number.is_integer() {

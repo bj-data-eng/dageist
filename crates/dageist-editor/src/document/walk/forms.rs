@@ -26,8 +26,8 @@ impl Walker<'_> {
         around: Around<'_>,
     ) -> Result<Option<Refusal>, EngineError> {
         let Around {
-            follows_open_as_met,
-            follows_an_untyped_number,
+            follows_dynamic_in_supertype,
+            follows_a_dynamic_value,
             widened,
             literal: receiver_is_literal,
             opaque: receiver_opaque,
@@ -60,8 +60,7 @@ impl Walker<'_> {
         // A numeric literal without an explicit dtype is no list of indices, no array to multiply
         // by and no value of a supertype with an array, which Polars finds when it works out the
         // schema.
-        if let Some(said) =
-            self.flat_number_refused(entry, cur, follows_an_untyped_number, arguments)
+        if let Some(said) = self.flat_number_refused(entry, cur, follows_a_dynamic_value, arguments)
         {
             return Ok(Some(rule_refusal_because(Rule::FlatNumberIsNoList, &said)));
         }
@@ -151,13 +150,13 @@ impl Walker<'_> {
             && method.entry_id() == "Expr.is_in"
             && arguments
                 .iter()
-                .any(|(name, operand)| name == "other" && operand.gathered_open)
+                .any(|(name, operand)| name == "other" && operand.gathered_dynamic)
         {
             return Ok(Some(rule_refusal(Rule::LookupListIsTyped)));
         }
         // The least or the greatest value of a number that Polars keeps open: the open dtype has no
         // bound to say, and Polars refuses it at schema resolution.
-        if follows_an_untyped_number
+        if follows_a_dynamic_value
             && matches!(method.entry_id(), "Expr.lower_bound" | "Expr.upper_bound")
         {
             return Ok(Some(rule_refusal(Rule::BoundNeedsADtype)));
@@ -166,7 +165,7 @@ impl Walker<'_> {
         // resolution, and for `signed` at execution, as the dtype it resolves is the
         // one the number falls back to and the rows are made of the open one. The tables read such
         // a number as the dtype it falls back to and would say it is allowed.
-        if follows_an_untyped_number && method.entry_id() == "Expr.reinterpret" {
+        if follows_a_dynamic_value && method.entry_id() == "Expr.reinterpret" {
             return Ok(Some(rule_refusal(Rule::OpenNumberIsNotReinterpreted)));
         }
         // A number that Polars keeps open, divided by a null that has no dtype of a number, floor
@@ -174,7 +173,7 @@ impl Walker<'_> {
         // borrows the null as a series of the dtype the open number falls back to, and panics where
         // it is none.
         if matches!(*cur, Cur::Value { .. })
-            && follows_open_as_met
+            && follows_dynamic_in_supertype
             && matches!(method.entry_id(), "Expr.floordiv" | "Expr.truncdiv")
             && arguments.iter().any(|(name, operand)| {
                 name == "other" && operand.known && operand.dtype == Some(Representative::Null)
@@ -203,7 +202,7 @@ impl Walker<'_> {
         ) && method.entry_id() == "Expr.shift"
             && arguments
                 .iter()
-                .any(|(name, operand)| name == "fill_value" && operand.open_as_met)
+                .any(|(name, operand)| name == "fill_value" && operand.dynamic_in_supertype)
         {
             // The clause is the literal as written, where it is one; the shifted dtype is the
             // case's.
@@ -235,8 +234,8 @@ impl Walker<'_> {
             })
             // The dtype of the fill, where the walk follows every part of it.
             && let held = self.dtype_given(fill)
-            && let Some(filled) = if fill.open_as_met {
-                Some(ShiftFill::OpenNumber)
+            && let Some(filled) = if fill.dynamic_in_supertype {
+                Some(ShiftFill::LiteralWithoutDtype)
             } else if let Some(opaque) = fill.opaque {
                 Some(ShiftFill::Opaque(opaque))
             } else if fill.known {
@@ -283,7 +282,7 @@ impl Walker<'_> {
             && method.entry_id() == "Expr.fill_null"
             && arguments
                 .iter()
-                .any(|(name, operand)| name == "value" && operand.open_as_met)
+                .any(|(name, operand)| name == "value" && operand.dynamic_in_supertype)
         {
             return Ok(Some(rule_refusal(Rule::StructKeyIsNotFilledWithANumber)));
         }

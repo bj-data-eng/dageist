@@ -49,10 +49,10 @@ pub use literal::Literal;
 pub use literal_reading::{LiteralTarget, MAX_SAFE_INTEGER, Read, Unread, read_literal};
 pub use offers::chosen::Chosen;
 pub use offers::insertion_point::{After, ConditionState, InsertionPoint};
-pub use offers::open_numbers::refusal_parts;
-pub(crate) use offers::open_numbers::{
-    refused_as_ambiguous, refused_for_every_number, refused_for_every_receiver_number,
-    same_for_any_number,
+pub use offers::literals_without_dtype::refusal_parts;
+pub(crate) use offers::literals_without_dtype::{
+    refused_as_ambiguous, refused_for_every_literal_without_dtype,
+    refused_for_every_receiver_without_dtype, same_for_any_literal_without_dtype,
 };
 pub use offers::outcome::{Allowance, Ending, Offer, Unknown, Verdict};
 pub use offers::{offer, offer_input, offers, wrap, wrapped_parameter, wraps};

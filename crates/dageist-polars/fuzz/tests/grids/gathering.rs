@@ -1285,7 +1285,7 @@ fn counted_conditions(name: &'static str) -> Choices<Part> {
             held(Form::Column, vec![call("Expr.any", json!({}))]),
         )
         .with("a literal", held(Form::Literal, Vec::new()))
-        .with("a typed null", held(Form::TypedNull, Vec::new()))
+        .with("a typed null", held(Form::NullWithDtype, Vec::new()))
 }
 
 /// The grid of the counts of the condition of `arg_where`.
@@ -1625,7 +1625,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
                      value decides, which the walk does not read: it takes the count as one the \
                      data decide, which is neither one value nor the table's rows, where Polars \
                      allows the value that is true: stricter by design";
-    let open = "a numeric literal without an explicit dtype is an expression whose dtype the walk \
+    let without_dtype = "a numeric literal without an explicit dtype is an expression whose dtype the walk \
                 leaves not known beside another, where Polars settles it beside the other \
                 expression (#227)";
     let three = "Polars meets three expressions or more by the supertype of one after another, to \
@@ -1710,7 +1710,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("function", ["polars.concat_arr", "polars.concat_list"])
                 .is("first", "an open number"),
-            open,
+            without_dtype,
         )
         .saying("is not known"),
         Known::new(
@@ -1718,7 +1718,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("function", ["polars.concat_arr", "polars.concat_list"])
                 .is("second", "an open number"),
-            open,
+            without_dtype,
         )
         .saying("is not known"),
         Known::new(
@@ -1740,7 +1740,7 @@ fn counts_and_contexts() -> Vec<Known<Kind>> {
 /// The lines of the dtypes Polars gives without casting a value, and of the panics it has on a
 /// literal.
 fn conversions_and_panics() -> Vec<Known<Kind>> {
-    let typed_null = "Polars gives a typed null a Boolean, a string or the dtype of the expression \
+    let null_with_dtype = "Polars gives a typed null a Boolean, a string or the dtype of the expression \
                       beside it without casting any value, where the tables measure the \
                       unsupported cast of the non-null values of the dtype (#228)";
     let said = [
@@ -1759,7 +1759,7 @@ fn conversions_and_panics() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("function", ["polars.concat_list", "polars.format"])
                 .is("form", "a typed null"),
-            typed_null,
+            null_with_dtype,
         )
         .saying_one_of(&said),
         Known::new(
@@ -1767,7 +1767,7 @@ fn conversions_and_panics() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("function", ["polars.concat_list", "polars.format"])
                 .contains_one_of("operand", ["a typed null", "null as "]),
-            typed_null,
+            null_with_dtype,
         )
         .saying_one_of(&said),
         Known::new(

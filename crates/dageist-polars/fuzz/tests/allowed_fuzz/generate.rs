@@ -383,7 +383,7 @@ struct Gen<'a> {
     /// Whether a numeric literal without an explicit dtype may be drawn. It is not among the values
     /// of a condition: alone there Polars cannot resolve it at execution, in a sort key, for one,
     /// which the tables cannot say.
-    untyped_numbers: bool,
+    numeric_literals_without_dtype: bool,
     /// What the tables said of the function that makes a temporal value that an expression just
     /// began with: how many values it gives, or `None` where they refused it.
     root_shape: Option<Option<Shape>>,
@@ -914,7 +914,7 @@ pub fn generate(bytes: &[u8], focus: Option<&Focus>) -> Option<Case> {
         structs: structs.clone(),
         host,
         budget: 18,
-        untyped_numbers: true,
+        numeric_literals_without_dtype: true,
         root_shape: None,
         next_fields: None,
         made_of: Vec::new(),
@@ -1628,7 +1628,7 @@ impl Gen<'_> {
                             Some(class),
                         )
                     }
-                    None => self.literal_loose(),
+                    None => self.literal_without_dtype(),
                 }
             }
             4..=5 => {
@@ -1642,7 +1642,7 @@ impl Gen<'_> {
                     Some(class),
                 )
             }
-            _ => self.literal_loose(),
+            _ => self.literal_without_dtype(),
         }
     }
 
@@ -1716,8 +1716,12 @@ impl Gen<'_> {
         }
     }
 
-    fn literal_loose(&mut self) -> (Call, Option<Representative>) {
-        match self.draw.below(if self.untyped_numbers { 5 } else { 3 }) {
+    fn literal_without_dtype(&mut self) -> (Call, Option<Representative>) {
+        match self.draw.below(if self.numeric_literals_without_dtype {
+            5
+        } else {
+            3
+        }) {
             // A numeric literal without an explicit dtype adapts to the operand it is used with, so
             // its class is not one the generator names: the walk says what it gives beside a
             // column, and the case is held to what Polars gives. The numbers are ones that fit a
@@ -1921,7 +1925,7 @@ impl Gen<'_> {
                 i64::MAX,
             ])
         };
-        let typed = !from_the_end || number >= 0;
+        let with_dtype = !from_the_end || number >= 0;
         // A dtype that holds the number: a cast to one that does not is refused when the step is
         // built, which the grid of the cuts settles.
         let first = if number > i64::from(i32::MAX) {
@@ -1935,7 +1939,7 @@ impl Gen<'_> {
         };
         let class = NUMBERED[first + self.draw.below(4 - first)];
         let literal = match dtype_value(class) {
-            Some(dtype) if typed && self.draw.chance(50) => call(
+            Some(dtype) if with_dtype && self.draw.chance(50) => call(
                 "polars.lit",
                 vec![("value", Value::Integer(number)), ("dtype", dtype)],
             ),
@@ -2144,7 +2148,7 @@ impl Gen<'_> {
     }
 
     /// A numeric literal without an explicit dtype.
-    fn typed_number(number: i64) -> Expression {
+    fn integer_literal(number: i64) -> Expression {
         checked_expression(
             Root::Call(call("polars.lit", vec![("value", Value::Integer(number))])),
             Vec::new(),
@@ -2157,7 +2161,7 @@ impl Gen<'_> {
     fn made_of(id: &str, parts: &[(&'static str, i64)]) -> Expression {
         let given = parts
             .iter()
-            .map(|(name, number)| (*name, Value::Expression(Self::typed_number(*number))))
+            .map(|(name, number)| (*name, Value::Expression(Self::integer_literal(*number))))
             .collect();
         checked_expression(Root::Call(call(id, given)), Vec::new()).expect("a start")
     }
@@ -2167,7 +2171,7 @@ impl Gen<'_> {
     /// as often as a method is given what it refuses, an aggregate of a column, whose count is not
     /// known, the rows, a count of values and a value of a dtype it does not take.
     fn range_argument(&mut self, id: &str, name: &str) -> Built {
-        let typed =
+        let built =
             |expression: Expression, class: Option<Representative>| Built { expression, class };
         match self
             .draw
@@ -2187,7 +2191,7 @@ impl Gen<'_> {
                         } else {
                             self.draw.pick(&[0_i64, 1, 2, 3, 5, 10, 100])
                         };
-                        typed(Self::typed_number(bound), None)
+                        built(Self::integer_literal(bound), None)
                     }
                     ("polars.linear_space", "num_samples")
                     | ("polars.repeat" | "polars.ones" | "polars.zeros", "n") => {
@@ -2196,14 +2200,14 @@ impl Gen<'_> {
                         } else {
                             self.draw.pick(&[0_i64, 1, 2, 3, 5, 10, 1000])
                         };
-                        typed(Self::typed_number(count), None)
+                        built(Self::integer_literal(count), None)
                     }
                     ("polars.linear_space", _) => match self.draw.below(6) {
-                        0 => typed(
+                        0 => built(
                             Self::made_of("polars.date", &date()),
                             Some(Representative::Date),
                         ),
-                        1 => typed(
+                        1 => built(
                             Self::made_of(
                                 "polars.datetime",
                                 &[
@@ -2215,14 +2219,17 @@ impl Gen<'_> {
                             ),
                             Some(Representative::Datetime),
                         ),
-                        _ => typed(Self::typed_number(self.draw.pick(&[0, 1, 2, 10, -5])), None),
+                        _ => built(
+                            Self::integer_literal(self.draw.pick(&[0, 1, 2, 10, -5])),
+                            None,
+                        ),
                     },
                     ("polars.repeat", _) => match self.draw.below(6) {
-                        0 => typed(
+                        0 => built(
                             Self::made_of("polars.date", &date()),
                             Some(Representative::Date),
                         ),
-                        1 => typed(
+                        1 => built(
                             checked_expression(
                                 Root::Call(call(
                                     "polars.lit",
@@ -2233,7 +2240,7 @@ impl Gen<'_> {
                             .expect("a start"),
                             Some(Representative::String),
                         ),
-                        2 => typed(
+                        2 => built(
                             checked_expression(
                                 Root::Call(call(
                                     "polars.lit",
@@ -2244,16 +2251,16 @@ impl Gen<'_> {
                             .expect("a start"),
                             Some(Representative::Null),
                         ),
-                        _ => typed(Self::typed_number(self.draw.pick(&[0, 1, 7])), None),
+                        _ => built(Self::integer_literal(self.draw.pick(&[0, 1, 7])), None),
                     },
                     ("polars.time_range", _) => {
                         if odd {
-                            typed(
+                            built(
                                 Self::made_of("polars.date", &date()),
                                 Some(Representative::Date),
                             )
                         } else {
-                            typed(
+                            built(
                                 Self::made_of(
                                     "polars.time",
                                     &[("hour", hour), ("minute", self.draw.pick(&[0_i64, 30]))],
@@ -2262,7 +2269,7 @@ impl Gen<'_> {
                             )
                         }
                     }
-                    ("polars.datetime_range", _) if self.draw.chance(70) => typed(
+                    ("polars.datetime_range", _) if self.draw.chance(70) => built(
                         Self::made_of(
                             "polars.datetime",
                             &[
@@ -2275,8 +2282,8 @@ impl Gen<'_> {
                         Some(Representative::Datetime),
                     ),
                     // A date is the bound of a range of dates, and of `Datetime` values too.
-                    _ if odd => typed(Self::typed_number(0), None),
-                    _ => typed(
+                    _ if odd => built(Self::integer_literal(0), None),
+                    _ => built(
                         Self::made_of("polars.date", &date()),
                         Some(Representative::Date),
                     ),
@@ -2309,7 +2316,7 @@ impl Gen<'_> {
                         Root::Call(root),
                         vec![call(
                             "Expr.head",
-                            vec![("n", Value::Expression(Self::typed_number(2)))],
+                            vec![("n", Value::Expression(Self::integer_literal(2)))],
                         )],
                     )
                     .expect("a chain"),
@@ -2325,7 +2332,7 @@ impl Gen<'_> {
                     Vec::new(),
                 )
                 .expect("a start");
-                typed(string, Some(Representative::String))
+                built(string, Some(Representative::String))
             }
         }
     }
@@ -2557,7 +2564,7 @@ impl Gen<'_> {
             slots.push(Slot::Nested(
                 dageist_catalog::allowed::Nested::ConditionValue,
             ));
-            let untyped = std::mem::replace(&mut this.untyped_numbers, false);
+            let kept = std::mem::replace(&mut this.numeric_literals_without_dtype, false);
             let chosen = match &model {
                 None => {
                     let built = this.expression_from(slots, depth + 1, Goal::Anything);
@@ -2580,7 +2587,7 @@ impl Gen<'_> {
                     found
                 }
             };
-            this.untyped_numbers = untyped;
+            this.numeric_literals_without_dtype = kept;
             slots.pop();
             values.push(chosen.1);
             Value::Expression(chosen.0)
@@ -2891,7 +2898,7 @@ impl Gen<'_> {
                     let (literal, class) = if self.draw.chance(70)
                         || matches!(self.host, Host::Pivot | Host::JoinOn)
                     {
-                        self.literal_loose_string()
+                        self.string_literal_without_dtype()
                     } else {
                         let name = if self.host == Host::JoinRight {
                             "rb"
@@ -3646,7 +3653,7 @@ impl Gen<'_> {
         }
     }
 
-    fn literal_loose_string(&mut self) -> (Call, Option<Representative>) {
+    fn string_literal_without_dtype(&mut self) -> (Call, Option<Representative>) {
         (
             call(
                 "polars.lit",
@@ -4258,7 +4265,7 @@ mod tests {
             .unwrap()
             .unwrap();
         let (mut without, mut with) = (0, 0);
-        let mut typed = 0;
+        let mut with_dtype = 0;
         for offset in 0..3000_u64 {
             let bytes = entropy(offset);
             if let Some(case) = generate(&bytes, None) {
@@ -4272,7 +4279,7 @@ mod tests {
                     .any(|name| calls(&written, name));
                 with += usize::from(drawn);
                 // A range that is given literals has a count that the walk states.
-                typed += usize::from(
+                with_dtype += usize::from(
                     drawn && written.contains("\"entry\":\"polars.lit\"")
                         || written.contains("\"entry\":\"polars.date\""),
                 );
@@ -4284,7 +4291,10 @@ mod tests {
         }
         assert_eq!(without, 0, "a function held back was drawn without a focus");
         assert!(with > 500, "{with} cases of 3000 hold a function in focus");
-        assert!(typed > 200, "{typed} cases give a range numbers typed in");
+        assert!(
+            with_dtype > 200,
+            "{with_dtype} cases give a range numbers with_dtype in"
+        );
     }
 
     #[test]
@@ -5045,7 +5055,7 @@ mod tests {
                 let mut named = Vec::new();
                 columns_read(&arguments["other"], &mut named);
                 // Or a literal given the dtype of a list or an array, which is one such value.
-                let typed = root["entry"] == "polars.lit"
+                let literal_with_dtype = root["entry"] == "polars.lit"
                     && root["arguments"]["dtype"]["dtype"]
                         .as_str()
                         .and_then(Representative::from_name)
@@ -5066,7 +5076,7 @@ mod tests {
                 let makes_a_list = makes_a_collection(&calls);
                 assert!(
                     imploded
-                        || typed
+                        || literal_with_dtype
                         || element
                         || makes_a_list
                         || named.iter().any(|name| nested(name)),

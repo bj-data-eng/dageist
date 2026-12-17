@@ -139,8 +139,8 @@ fn value_forms() -> Choices<Form> {
             ("one value", Form::OneValue),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
-            ("a null of the dtype", Form::TypedNull),
-            ("a number typed in", Form::OpenNumber),
+            ("a null of the dtype", Form::NullWithDtype),
+            ("a number typed in", Form::IntegerWithoutDtype),
         ],
     )
 }
@@ -192,7 +192,7 @@ fn index_forms() -> Choices<Form> {
             ("one value", Form::OneValue),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
-            ("a null of the dtype", Form::TypedNull),
+            ("a null of the dtype", Form::NullWithDtype),
         ],
     )
     .leave_out(
@@ -1613,7 +1613,7 @@ fn known_remove_predicate() -> Vec<Known<Kind>> {
 const CASTS_TO_BOOLEAN: [&str; 5] = ["Int8", "UInt8", "Float16", "Decimal(10, 2)", "Null"];
 
 /// The forms of a predicate other than a numeric literal, which is of no class of a column.
-const ALL_BUT_A_NUMBER_TYPED_IN: [&str; 5] = [
+const ALL_BUT_A_LITERAL_WITHOUT_DTYPE: [&str; 5] = [
     "a column",
     "one value",
     "the first row",
@@ -1645,7 +1645,7 @@ fn known_remove_pair() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("column", CASTS_TO_BOOLEAN)
-                .one_of("form", ALL_BUT_A_NUMBER_TYPED_IN),
+                .one_of("form", ALL_BUT_A_LITERAL_WITHOUT_DTYPE),
             "Polars combines several predicates of a remove with `all_horizontal`, which casts a \
              predicate of an integer, a float, a decimal or the dtype Null to a Boolean, where a \
              filter refuses any that is not a Boolean: the walk judges each predicate as a \

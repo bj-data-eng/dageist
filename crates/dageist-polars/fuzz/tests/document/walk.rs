@@ -127,7 +127,7 @@ fn adding_day(expression: Value) -> Walk {
 }
 
 #[test]
-fn an_untyped_integer_is_the_dtype_polars_gives_it_and_is_no_predicate_with_polars_control() {
+fn a_literal_without_dtype_is_the_dtype_polars_gives_it_and_is_no_predicate_with_polars_control() {
     // `lit(1)` is an `Int32` by itself, which Polars refuses as a filter predicate when it runs.
     let table = source().lazy();
     assert!(table.filter(lit(1)).collect().is_err());
@@ -147,7 +147,7 @@ fn an_untyped_integer_is_the_dtype_polars_gives_it_and_is_no_predicate_with_pola
 }
 
 #[test]
-fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_it_with_polars_control()
+fn a_literal_without_dtype_that_ends_a_condition_takes_the_dtype_of_the_values_beside_it_with_polars_control()
  {
     // `when(f).then(a).otherwise(0)`: the literal adapts to the integers `a` holds, so the
     // condition gives `Int64`, as Polars gives it.

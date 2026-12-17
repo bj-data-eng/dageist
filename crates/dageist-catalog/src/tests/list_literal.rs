@@ -1,36 +1,45 @@
 use dageist_engine_contract::{Dtype, Rule};
 
 use crate::allowed::ListElement::{self, Boolean, Float, Integer, Null, String};
-use crate::allowed::typed_list_dtype;
+use crate::allowed::list_literal_dtype;
 
 fn list_of(dtype: Dtype) -> Dtype {
     Dtype::List(Box::new(dtype))
 }
 
 fn given(elements: &[ListElement], dtype: Dtype) -> Result<Dtype, Rule> {
-    typed_list_dtype(elements, Some(&list_of(dtype))).map_err(|(rule, _)| rule)
+    list_literal_dtype(elements, Some(&list_of(dtype))).map_err(|(rule, _)| rule)
 }
 
-fn typed(elements: &[ListElement]) -> Result<Dtype, Rule> {
-    typed_list_dtype(elements, None).map_err(|(rule, _)| rule)
+fn inferred_dtype(elements: &[ListElement]) -> Result<Dtype, Rule> {
+    list_literal_dtype(elements, None).map_err(|(rule, _)| rule)
 }
 
 #[test]
-fn a_list_given_no_dtype_is_typed_by_its_first_element_that_is_not_null() {
-    assert_eq!(typed(&[Integer, Integer]), Ok(list_of(Dtype::Int64)));
-    assert_eq!(typed(&[Null, String]), Ok(list_of(Dtype::String)));
-    assert_eq!(typed(&[Boolean, Boolean]), Ok(list_of(Dtype::Boolean)));
-    assert_eq!(typed(&[]), Ok(list_of(Dtype::Null)));
-    assert_eq!(typed(&[Null, Null]), Ok(list_of(Dtype::Null)));
+fn a_list_given_no_dtype_has_the_dtype_of_its_first_element_that_is_not_null() {
+    assert_eq!(
+        inferred_dtype(&[Integer, Integer]),
+        Ok(list_of(Dtype::Int64))
+    );
+    assert_eq!(inferred_dtype(&[Null, String]), Ok(list_of(Dtype::String)));
+    assert_eq!(
+        inferred_dtype(&[Boolean, Boolean]),
+        Ok(list_of(Dtype::Boolean))
+    );
+    assert_eq!(inferred_dtype(&[]), Ok(list_of(Dtype::Null)));
+    assert_eq!(inferred_dtype(&[Null, Null]), Ok(list_of(Dtype::Null)));
 }
 
 #[test]
 fn an_integer_or_a_boolean_after_a_float_is_a_float() {
     assert_eq!(
-        typed(&[Float, Integer, Boolean]),
+        inferred_dtype(&[Float, Integer, Boolean]),
         Ok(list_of(Dtype::Float64))
     );
-    assert_eq!(typed(&[Integer, Boolean]), Ok(list_of(Dtype::Int64)));
+    assert_eq!(
+        inferred_dtype(&[Integer, Boolean]),
+        Ok(list_of(Dtype::Int64))
+    );
 }
 
 #[test]
@@ -43,7 +52,7 @@ fn a_list_of_types_python_does_not_infer_as_one_dtype_is_refused_by_the_rule_of_
         vec![Integer, Null, String],
         vec![Null, Float, Integer],
     ] {
-        let said = typed_list_dtype(&elements, None).expect_err("refused");
+        let said = list_literal_dtype(&elements, None).expect_err("refused");
         assert_eq!(said.0, Rule::TypedListMeetsOneDtype, "{elements:?}");
         assert!(
             said.1
@@ -56,10 +65,10 @@ fn a_list_of_types_python_does_not_infer_as_one_dtype_is_refused_by_the_rule_of_
 
 #[test]
 fn a_list_given_the_dtype_of_one_value_is_refused_by_the_rule_of_a_list_dtype() {
-    let said = typed_list_dtype(&[Integer], Some(&Dtype::Int64)).expect_err("refused");
+    let said = list_literal_dtype(&[Integer], Some(&Dtype::Int64)).expect_err("refused");
     assert_eq!(said.0, Rule::TypedListIsGivenAListDtype);
     assert_eq!(
-        typed_list_dtype(&[Integer], Some(&Dtype::Null)),
+        list_literal_dtype(&[Integer], Some(&Dtype::Null)),
         Ok(Dtype::Null)
     );
 }
@@ -159,7 +168,7 @@ fn a_null_among_types_python_cannot_infer_makes_the_widest_the_dtype_and_names_t
             "type Float64; found value of type Boolean",
         ),
     ] {
-        let refused = typed_list_dtype(&elements, None).expect_err("refused");
+        let refused = list_literal_dtype(&elements, None).expect_err("refused");
         assert_eq!(
             refused.1,
             format!("unexpected value while building Series of {said}"),
@@ -171,7 +180,7 @@ fn a_null_among_types_python_cannot_infer_makes_the_widest_the_dtype_and_names_t
 #[test]
 fn the_words_of_an_element_no_dtype_reads_are_pythons_only_where_python_says_them() {
     let said = |elements: &[ListElement], dtype: Dtype| {
-        typed_list_dtype(elements, Some(&Dtype::List(Box::new(dtype))))
+        list_literal_dtype(elements, Some(&Dtype::List(Box::new(dtype))))
             .expect_err("refused")
             .1
     };

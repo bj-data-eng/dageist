@@ -310,7 +310,7 @@ fn compare(
 #[test]
 fn a_number_beside_any_dtype_is_known_only_as_polars_gives_it() {
     compare(
-        "untyped-number-beside-a-column",
+        "literal-without-dtype-beside-a-column",
         &[
             ("Expr.sub", "other", |left, right| left - right),
             ("Expr.gt", "other", Expr::gt),
@@ -324,7 +324,7 @@ fn a_number_beside_any_dtype_is_known_only_as_polars_gives_it() {
 #[test]
 fn a_number_beside_any_dtype_in_arithmetic_and_logic_is_known_only_as_polars_gives_it() {
     compare(
-        "untyped-number-in-arithmetic-and-logic",
+        "literal-without-dtype-in-arithmetic-and-logic",
         &[
             ("Expr.add", "other", |left, right| left + right),
             ("Expr.mul", "other", |left, right| left * right),
@@ -347,7 +347,7 @@ fn a_number_as_a_fill_value_is_known_only_as_polars_gives_it() {
         first.then(|| "this sweep fills a column's shift with the number".to_owned())
     });
     compare(
-        "untyped-number-as-fill-value",
+        "literal-without-dtype-as-fill-value",
         &[("Expr.shift", "fill_value", |left, right| {
             left.shift_and_fill(lit(1), right)
         })],

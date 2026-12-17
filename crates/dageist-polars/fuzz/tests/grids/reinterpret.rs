@@ -311,7 +311,7 @@ impl Receiver {
     }
 
     /// Whether the literal is without an explicit dtype.
-    const fn is_open(&self) -> bool {
+    const fn is_without_dtype(&self) -> bool {
         matches!(self, Self::Number(_, None))
     }
 }
@@ -379,7 +379,7 @@ fn refused_by_the_first_rule(refusal: &WalkRefusal) -> bool {
 }
 
 /// Whether the walk refused by the rule of the literals without an explicit dtype.
-fn refused_by_the_open_number_rule(refusal: &WalkRefusal) -> bool {
+fn refused_by_the_rule_of_a_literal_without_dtype(refusal: &WalkRefusal) -> bool {
     matches!(refusal.refusal().source(), RefusalSource::Rule(rule) if rule.name() == OPEN_NUMBER)
 }
 
@@ -398,7 +398,7 @@ struct Point {
     between: Vec<Value>,
     /// Whether the methods between the base expression and the call leave the literal's dtype
     /// unresolved.
-    keeps_open: bool,
+    keeps_no_dtype: bool,
     call: Option<Given>,
     expression_context: Option<ExpressionContext>,
     engine: Option<Engine>,
@@ -430,9 +430,9 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
         question.walk_counts = refused_by_the_first_rule;
     } else if spec
         .as_ref()
-        .is_ok_and(|spec| spec.receiver.is_open() && point.keeps_open)
+        .is_ok_and(|spec| spec.receiver.is_without_dtype() && point.keeps_no_dtype)
     {
-        question.walk_counts = refused_by_the_open_number_rule;
+        question.walk_counts = refused_by_the_rule_of_a_literal_without_dtype;
     }
     question.judge(spec.and_then(|spec| case_of(&spec)))
 }
@@ -457,11 +457,11 @@ fn receivers() -> Choices<(Column, Form)> {
             ("a literal", Form::Literal),
         ] {
             let name = format!("{label} {form_label}");
-            let typed_in = match form {
+            let with_dtype = match form {
                 Form::Literal => held.class.and_then(literals::one_of).is_some(),
                 _ => true,
             };
-            axis = if typed_in {
+            axis = if with_dtype {
                 axis.with(name, (held.clone(), form))
             } else {
                 axis.leave_out(
@@ -637,10 +637,10 @@ fn contexts_grid() -> Verdicts<Outcome> {
 }
 
 /// The label of the choice of a `clip` given a lower bound with an explicit dtype.
-const CLIP_WITH_A_TYPED_BOUND: &str = "a clip given a typed lower bound";
+const CLIP_WITH_AN_EXPLICIT_BOUND: &str = "a clip given a typed lower bound";
 
 /// The label of the choice of a `pow` given an exponent with an explicit dtype.
-const POWER_WITH_A_TYPED_EXPONENT: &str = "a power given a typed exponent";
+const POWER_WITH_AN_EXPLICIT_EXPONENT: &str = "a power given a typed exponent";
 
 /// What stands between a numeric literal and the call.
 #[derive(Debug, Clone, Copy)]
@@ -648,17 +648,17 @@ enum Between {
     Nothing,
     Absolute,
     Negated,
-    SumWithNumber,
+    AddIntegerWithoutDtype,
     Running,
-    FilledWithNumber,
+    FillNullIntegerWithoutDtype,
     CastToInt64,
     Summed,
     Greatest,
     First,
     AbsoluteThenSummed,
     NegatedThenGreatest,
-    ClippedWithATypedBound,
-    PoweredWithATypedExponent,
+    ClippedWithAnExplicitBound,
+    PoweredWithAnExplicitExponent,
 }
 
 impl Between {
@@ -670,12 +670,12 @@ impl Between {
             Self::Nothing => Vec::new(),
             Self::Absolute => vec![abs()],
             Self::Negated => vec![call("Expr.neg", json!({}))],
-            Self::SumWithNumber => vec![call(
+            Self::AddIntegerWithoutDtype => vec![call(
                 "Expr.add",
                 json!({ "other": Written::Integer(1).expression(None) }),
             )],
             Self::Running => vec![call("Expr.cum_sum", json!({}))],
-            Self::FilledWithNumber => vec![call(
+            Self::FillNullIntegerWithoutDtype => vec![call(
                 "Expr.fill_null",
                 json!({ "value": Written::Integer(0).expression(None) }),
             )],
@@ -687,11 +687,11 @@ impl Between {
             Self::NegatedThenGreatest => {
                 vec![call("Expr.neg", json!({})), call("Expr.max", json!({}))]
             }
-            Self::ClippedWithATypedBound => vec![call(
+            Self::ClippedWithAnExplicitBound => vec![call(
                 "Expr.clip",
                 json!({ "lower_bound": Written::Integer(0).expression(Some(word)) }),
             )],
-            Self::PoweredWithATypedExponent => vec![call(
+            Self::PoweredWithAnExplicitExponent => vec![call(
                 "Expr.pow",
                 json!({ "exponent": Written::Integer(1).expression(Some(word)) }),
             )],
@@ -701,17 +701,17 @@ impl Between {
     /// Whether the literal's dtype stays unresolved through the calls: the calls that keep it as it
     /// is, and an aggregation after a call that kept it, which resolves only the literal it
     /// directly follows.
-    const fn keeps_open(self) -> bool {
+    const fn keeps_no_dtype(self) -> bool {
         matches!(
             self,
             Self::Nothing
                 | Self::Absolute
                 | Self::Negated
-                | Self::SumWithNumber
+                | Self::AddIntegerWithoutDtype
                 | Self::AbsoluteThenSummed
                 | Self::NegatedThenGreatest
-                | Self::ClippedWithATypedBound
-                | Self::PoweredWithATypedExponent
+                | Self::ClippedWithAnExplicitBound
+                | Self::PoweredWithAnExplicitExponent
         )
     }
 }
@@ -727,9 +727,15 @@ fn betweens() -> Choices<Between> {
             ("nothing", Between::Nothing),
             ("its absolute value", Between::Absolute),
             ("its negation", Between::Negated),
-            ("a sum with a number typed in", Between::SumWithNumber),
+            (
+                "a sum with a number typed in",
+                Between::AddIntegerWithoutDtype,
+            ),
             ("a running sum", Between::Running),
-            ("a fill with a number typed in", Between::FilledWithNumber),
+            (
+                "a fill with a number typed in",
+                Between::FillNullIntegerWithoutDtype,
+            ),
             ("a cast to Int64", Between::CastToInt64),
             ("its sum", Between::Summed),
             ("its greatest value", Between::Greatest),
@@ -742,10 +748,13 @@ fn betweens() -> Choices<Between> {
                 "its negation, then its greatest value",
                 Between::NegatedThenGreatest,
             ),
-            (CLIP_WITH_A_TYPED_BOUND, Between::ClippedWithATypedBound),
             (
-                POWER_WITH_A_TYPED_EXPONENT,
-                Between::PoweredWithATypedExponent,
+                CLIP_WITH_AN_EXPLICIT_BOUND,
+                Between::ClippedWithAnExplicitBound,
+            ),
+            (
+                POWER_WITH_AN_EXPLICIT_EXPONENT,
+                Between::PoweredWithAnExplicitExponent,
             ),
         ],
     )
@@ -808,7 +817,7 @@ fn number_forms() -> Choices<Given> {
 /// pivot's aggregate, after what stands between them and the call, in each engine.
 fn numbers_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("reinterpret-open-numbers")
+    Grid::<Point>::new("reinterpret-literals-without-dtype")
         .axis(
             ExpressionContext::axis("context").keep_unless(|_, expression_context| {
                 (*expression_context == ExpressionContext::PivotAggregate).then(|| {
@@ -827,9 +836,9 @@ fn numbers_grid() -> Verdicts<Outcome> {
                 "dtype",
                 [("without a dtype", false), ("as its own dtype", true)],
             ),
-            |point, typed| {
+            |point, explicit| {
                 if let Some(Receiver::Number(number, word)) = &mut point.receiver {
-                    *word = typed.then_some(match number {
+                    *word = explicit.then_some(match number {
                         Written::Float(_) => "Float64",
                         _ => "Int64",
                     });
@@ -846,7 +855,7 @@ fn numbers_grid() -> Verdicts<Outcome> {
                     "a number of the axis falls back to a class: it is whole or has a fraction",
                 );
             point.between = between.methods(word);
-            point.keeps_open = between.keeps_open();
+            point.keeps_no_dtype = between.keeps_no_dtype();
         })
         .axis(number_forms(), |point, call| {
             point.call = Some(call.clone())
@@ -999,8 +1008,8 @@ fn numbers_of_a_float() -> Vec<String> {
 
 /// The labels of the calls between a literal and the call that give another call an operand with an
 /// explicit dtype.
-fn betweens_with_a_typed_operand() -> [&'static str; 2] {
-    [CLIP_WITH_A_TYPED_BOUND, POWER_WITH_A_TYPED_EXPONENT]
+fn betweens_with_an_explicit_operand() -> [&'static str; 2] {
+    [CLIP_WITH_AN_EXPLICIT_BOUND, POWER_WITH_AN_EXPLICIT_EXPONENT]
 }
 
 /// What the walk and Polars say apart in the grid of the literals without an explicit dtype.
@@ -1071,7 +1080,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("dtype", "without a dtype")
-                .one_of("between", betweens_with_a_typed_operand()),
+                .one_of("between", betweens_with_an_explicit_operand()),
             "Polars leaves the dtype of a literal without an explicit dtype unresolved through a \
              `clip` given a bound with an explicit dtype and through a `pow` given an exponent of \
              the dtype the literal falls back to, and refuses the call that follows at schema \
@@ -1084,7 +1093,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("context", "having > over.order_by")
                 .is("dtype", "without a dtype")
-                .one_of("between", betweens_with_a_typed_operand()),
+                .one_of("between", betweens_with_an_explicit_operand()),
             "Polars refuses a window in the predicate of a group whatever literal orders it, as \
              the values of the group are a list it cannot cast to a Boolean, and the walk refuses \
              it there by the rule having-gives-one-value; after a literal without an explicit \

@@ -254,7 +254,7 @@ enum Held {
     /// A literal value, and the dtype it is given where it has one.
     Literal(Written, Option<String>),
     /// A list literal made with `polars.lit`, and the dtype it is given where it has one.
-    Typed(Listed, Option<String>),
+    ListLiteral(Listed, Option<String>),
     /// A column of the world, and how it is given, imploded that many times.
     Imploded(Column, Form, usize),
     /// A column gathered into a list or an array for each row.
@@ -286,7 +286,7 @@ impl Held {
             | Self::GatheredHead(held, _)
             | Self::Emptied(held) => Some(held),
             Self::Given(inner) => inner.reads(),
-            Self::Literal(..) | Self::Typed(..) => None,
+            Self::Literal(..) | Self::ListLiteral(..) => None,
         }
     }
 }
@@ -336,7 +336,7 @@ fn expression_of(
             Ok(expression_from(root, methods))
         }
         Held::Literal(written, word) => Ok(written.expression(word.as_deref())),
-        Held::Typed(list, word) => Ok(list.expression(word.as_deref())),
+        Held::ListLiteral(list, word) => Ok(list.expression(word.as_deref())),
         Held::Imploded(column, form, times) => {
             let (root, mut methods) = given(column, *form, expression_context, what)?;
             for _ in 0..*times {
@@ -559,12 +559,12 @@ fn a_string() -> Written {
 
 /// The list of patterns a call is given where a cell varies nothing: one string.
 fn base_patterns() -> Held {
-    Held::Typed(Listed::of(vec![a_string()]), None)
+    Held::ListLiteral(Listed::of(vec![a_string()]), None)
 }
 
 /// What replaces the patterns where a cell varies nothing: one string, which Polars broadcasts.
 fn base_replacement() -> Held {
-    Held::Typed(Listed::of(vec![a_string()]), None)
+    Held::ListLiteral(Listed::of(vec![a_string()]), None)
 }
 
 impl Default for Point {
@@ -702,29 +702,32 @@ fn patterns_grid() -> Verdicts<Outcome> {
 /// The list literals: every sequence of the classes of their elements, the list of one element of
 /// each class with the dtype of a list of it, the list of one value at each edge of every class and
 /// the strings at the edges, each as a list of one.
-fn typed_lists() -> Choices<Held> {
+fn list_literals() -> Choices<Held> {
     let mut axis = Choices::new("patterns");
     for (label, list) in lists::sequences_of_run(3).iter() {
-        axis = axis.with(format!("typed {label}"), Held::Typed(list.clone(), None));
+        axis = axis.with(
+            format!("typed {label}"),
+            Held::ListLiteral(list.clone(), None),
+        );
     }
     for class in Representative::ALL {
         if let Some((list, word)) = lists::one_of_class(class) {
             axis = axis.with(
                 format!("typed {}", list.label_as(Some(&word))),
-                Held::Typed(list, Some(word)),
+                Held::ListLiteral(list, Some(word)),
             );
         }
     }
     for (label, list) in lists::of_each_value().iter() {
         axis = axis.with(
             format!("typed {label} at an edge"),
-            Held::Typed(list.clone(), None),
+            Held::ListLiteral(list.clone(), None),
         );
     }
     for (label, written) in literals::of_run(literals::edge_strings(), 4).iter() {
         axis = axis.with(
             format!("typed text [{label}]"),
-            Held::Typed(Listed::of(vec![written.clone()]), None),
+            Held::ListLiteral(Listed::of(vec![written.clone()]), None),
         );
     }
     axis.leave_out(
@@ -747,9 +750,9 @@ fn typed_lists() -> Choices<Held> {
 }
 
 /// The grid of the list literals as the patterns.
-fn typed_grid() -> Verdicts<Outcome> {
+fn list_literal_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("many-typed")
+    Grid::<Point>::new("many-list-literals")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
@@ -759,7 +762,7 @@ fn typed_grid() -> Verdicts<Outcome> {
         .axis(every_method("method"), |point, which| {
             point.which = Some(*which);
         })
-        .axis(typed_lists(), |point, held| point.give(held.clone()))
+        .axis(list_literals(), |point, held| point.give(held.clone()))
         .axis(
             boolean_parameter_subsets("flags"),
             |point, boolean_parameters| point.boolean_parameters = *boolean_parameters,
@@ -769,13 +772,13 @@ fn typed_grid() -> Verdicts<Outcome> {
 
 /// The lists given each dtype word: every sequence of the classes of their elements to three, each
 /// beside every dtype a document writes.
-fn typed_words() -> Choices<Held> {
+fn list_literal_dtypes() -> Choices<Held> {
     let mut axis = Choices::new("patterns");
     for (_, list) in lists::sequences_of_run(3).iter() {
         for (_, word) in lists::dtype_words_of_run().iter() {
             axis = axis.with(
                 format!("typed {}", list.label_as(word.as_deref())),
-                Held::Typed(list.clone(), word.clone()),
+                Held::ListLiteral(list.clone(), word.clone()),
             );
         }
     }
@@ -806,9 +809,9 @@ fn typed_words() -> Choices<Held> {
 }
 
 /// The grid of the list literals with every dtype word.
-fn typed_words_grid() -> Verdicts<Outcome> {
+fn list_literal_dtypes_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("many-typed-words")
+    Grid::<Point>::new("many-list-literal-dtypes")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
@@ -818,7 +821,9 @@ fn typed_words_grid() -> Verdicts<Outcome> {
         .axis(every_method("method"), |point, which| {
             point.which = Some(*which);
         })
-        .axis(typed_words(), |point, held| point.give(held.clone()))
+        .axis(list_literal_dtypes(), |point, held| {
+            point.give(held.clone())
+        })
         .judge(|point| judged(point, &question))
 }
 
@@ -927,12 +932,12 @@ fn lengths(name: &'static str) -> Choices<Held> {
         let list = Listed::of(kinds.iter().map(|kind| kind.written()).collect());
         axis = axis.with(
             format!("typed {}", list.label()),
-            Held::Typed(list.clone(), None),
+            Held::ListLiteral(list.clone(), None),
         );
         if !kinds.contains(&Element::String) {
             axis = axis.with(
                 format!("typed {}", list.label_as(Some(LIST_OF_STRINGS))),
-                Held::Typed(list, Some(LIST_OF_STRINGS.to_owned())),
+                Held::ListLiteral(list, Some(LIST_OF_STRINGS.to_owned())),
             );
         }
     }
@@ -1091,14 +1096,20 @@ fn replacement_forms_grid() -> Verdicts<Outcome> {
             Choices::of(
                 "patterns",
                 [
-                    ("typed [a]", Held::Typed(Listed::of(vec![a_string()]), None)),
+                    (
+                        "typed [a]",
+                        Held::ListLiteral(Listed::of(vec![a_string()]), None),
+                    ),
                     (
                         "typed [a, a]",
-                        Held::Typed(Listed::of(vec![a_string(), a_string()]), None),
+                        Held::ListLiteral(Listed::of(vec![a_string(), a_string()]), None),
                     ),
                     (
                         "typed [a, null]",
-                        Held::Typed(Listed::of(vec![a_string(), Element::Null.written()]), None),
+                        Held::ListLiteral(
+                            Listed::of(vec![a_string(), Element::Null.written()]),
+                            None,
+                        ),
                     ),
                     (
                         "null as List(String)",
@@ -1144,7 +1155,10 @@ fn replacement_lists_grid() -> Verdicts<Outcome> {
             Choices::of(
                 "patterns",
                 [
-                    ("typed [a]", Held::Typed(Listed::of(vec![a_string()]), None)),
+                    (
+                        "typed [a]",
+                        Held::ListLiteral(Listed::of(vec![a_string()]), None),
+                    ),
                     (
                         "a column of String imploded",
                         Held::Imploded(World::get().column("String").clone(), Form::Column, 1),
@@ -1160,7 +1174,7 @@ fn replacement_lists_grid() -> Verdicts<Outcome> {
             ),
             |point, held| point.give(held.clone()),
         )
-        .axis(typed_lists().named("replace_with"), |point, held| {
+        .axis(list_literals().named("replace_with"), |point, held| {
             point.replace(held.clone());
         })
         .judge(|point| judged(point, &question))
@@ -1273,7 +1287,7 @@ fn samples_grid() -> Verdicts<Outcome> {
                     .map(|(label, written)| {
                         (
                             format!("typed text [{label}]"),
-                            Held::Typed(Listed::of(vec![written.clone()]), None),
+                            Held::ListLiteral(Listed::of(vec![written.clone()]), None),
                         )
                     }),
             ),
@@ -1295,7 +1309,7 @@ fn context_patterns() -> Choices<Held> {
         [
             (
                 "typed [a, a]".to_owned(),
-                Held::Typed(Listed::of(vec![a_string(), a_string()]), None),
+                Held::ListLiteral(Listed::of(vec![a_string(), a_string()]), None),
             ),
             (
                 "a column of String imploded".to_owned(),
@@ -1528,12 +1542,12 @@ fn every_form_of_the_patterns_is_what_polars_says() {
 
 #[test]
 fn a_list_literal_as_the_patterns_is_what_polars_says() {
-    typed_grid().assert_agree(&known(), 100);
+    list_literal_grid().assert_agree(&known(), 100);
 }
 
 #[test]
 fn a_list_literal_with_every_dtype_word_is_what_polars_says() {
-    typed_words_grid().assert_agree(&known(), 100);
+    list_literal_dtypes_grid().assert_agree(&known(), 100);
 }
 
 #[test]

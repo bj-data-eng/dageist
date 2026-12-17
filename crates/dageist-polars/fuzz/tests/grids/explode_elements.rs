@@ -614,7 +614,7 @@ fn plain_framework_calls() -> Choices<After> {
 /// an explicit dtype, and the field of a struct.
 fn afters() -> Choices<After> {
     let framework = plain_framework_calls();
-    let typed_one = || literals::Written::Integer(1).expression(Some("Int64"));
+    let int64_one = || literals::Written::Integer(1).expression(Some("Int64"));
     let mut named_calls = Choices::new("call after");
     for (label, methods) in [
         (
@@ -634,7 +634,7 @@ fn afters() -> Choices<After> {
         ),
         (
             "Expr.add(1)",
-            vec![call("Expr.add", json!({ "other": typed_one() }))],
+            vec![call("Expr.add", json!({ "other": int64_one() }))],
         ),
         (
             "Expr.struct.field(x)",

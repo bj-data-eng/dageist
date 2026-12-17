@@ -14,7 +14,7 @@ use dageist_polars_fuzz::doc::{call, column, column_then, float_literal, integer
 use dageist_polars_fuzz::judge::{Case, Connections, Depth, Kind, Question};
 use dageist_polars_fuzz::literals::{self, Written};
 
-use super::open;
+use super::literals_without_dtype;
 use polars::prelude::{DataFrame, IntoSeries, NamedFrom, Series, StructChunked};
 use serde_json::{Value, json};
 
@@ -78,7 +78,7 @@ fn columns() -> Choices<&'static str> {
     )
 }
 
-fn typed(class: Representative) -> Value {
+fn literal_of(class: Representative) -> Value {
     literals::one_of(class)
         .expect("a literal of the class")
         .expression()
@@ -95,7 +95,7 @@ fn fills() -> Choices<Value> {
     ] {
         // A method alone, the expressions of two or more methods reaching other kernels than the
         // fill.
-        for (calls, methods) in open::calls()
+        for (calls, methods) in literals_without_dtype::calls()
             .into_iter()
             .filter(|(label, methods)| methods.len() <= 1 && !label.contains(", "))
         {
@@ -112,8 +112,8 @@ fn fills() -> Choices<Value> {
         }
     }
     for (label, value) in [
-        ("an Int64 typed in", typed(Representative::Int64)),
-        ("a Float64 typed in", typed(Representative::Float64)),
+        ("an Int64 typed in", literal_of(Representative::Int64)),
+        ("a Float64 typed in", literal_of(Representative::Float64)),
         ("a text", Written::String("a".to_owned()).expression(None)),
         ("a flag", Written::Boolean(true).expression(None)),
         ("a null", Written::Null.expression(None)),

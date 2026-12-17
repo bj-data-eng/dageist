@@ -32,7 +32,7 @@ pub struct Field {
     /// Whether the field was made of a numeric literal without an explicit dtype, which Polars
     /// keeps open: what reads the field and is combined with another number gives the dtype of
     /// that number, not the one the struct is written with.
-    loose: bool,
+    from_literal_without_dtype: bool,
     /// The width of the `Array` the field is, where it is one whose width is known.
     width: Option<usize>,
 }
@@ -43,7 +43,7 @@ impl Field {
         let result = ResultDtype::of_dtype(self.dtype.clone()?);
         // A numeric literal left open is combined with another number as that one's dtype, which
         // the tables do not say.
-        Some(if self.loose {
+        Some(if self.from_literal_without_dtype {
             result.without_class()
         } else {
             result
@@ -57,7 +57,7 @@ impl Field {
             name: name.into(),
             dtype: Some(dtype.clone()),
             fields: Fields::of_dtype(dtype),
-            loose: false,
+            from_literal_without_dtype: false,
             width: match dtype {
                 Dtype::Array(_, width) => Some(*width),
                 _ => None,
@@ -73,7 +73,7 @@ impl Field {
             name: name.into(),
             dtype: class.map(Representative::example_dtype),
             fields: None,
-            loose: false,
+            from_literal_without_dtype: false,
             width: None,
         }
     }
@@ -90,13 +90,13 @@ impl Field {
                 _ => None,
             },
             dtype,
-            loose: self.loose,
+            from_literal_without_dtype: self.from_literal_without_dtype,
         }
     }
 
     /// Whether the field was made of a numeric literal without an explicit dtype, which stays open.
-    pub(super) const fn is_loose(&self) -> bool {
-        self.loose
+    pub(super) const fn is_from_literal_without_dtype(&self) -> bool {
+        self.from_literal_without_dtype
     }
 
     /// The width of the `Array` the field is, where it is known.
@@ -265,9 +265,13 @@ impl Fields {
     }
 
     /// Whether a field was made of a numeric literal without an explicit dtype, which stays open.
-    pub(crate) fn has_a_loose_field(&self) -> bool {
+    pub(crate) fn has_a_literal_without_dtype_field(&self) -> bool {
         self.0.iter().any(|field| {
-            field.is_loose() || field.fields.as_ref().is_some_and(Fields::has_a_loose_field)
+            field.is_from_literal_without_dtype()
+                || field
+                    .fields
+                    .as_ref()
+                    .is_some_and(Fields::has_a_literal_without_dtype_field)
         })
     }
 
@@ -316,7 +320,7 @@ pub struct Input<'a> {
     name: Option<&'a str>,
     class: Option<Representative>,
     fields: Option<&'a Fields>,
-    loose: bool,
+    literal_without_dtype: bool,
     width: Option<usize>,
 }
 
@@ -333,7 +337,7 @@ impl<'a> Input<'a> {
             name,
             class,
             fields,
-            loose: false,
+            literal_without_dtype: false,
             width: None,
         }
     }
@@ -347,14 +351,17 @@ impl<'a> Input<'a> {
 
     /// Whether the input is a numeric literal without an explicit dtype, or a struct that holds
     /// one.
-    pub(super) fn is_loose(&self) -> bool {
-        self.loose || self.fields.is_some_and(Fields::has_a_loose_field)
+    pub(super) fn holds_a_literal_without_dtype(&self) -> bool {
+        self.literal_without_dtype
+            || self
+                .fields
+                .is_some_and(Fields::has_a_literal_without_dtype_field)
     }
 
-    /// The same input, which is a numeric literal without an explicit dtype where `loose`.
+    /// The same input, which is a numeric literal without an explicit dtype where `literal_without_dtype`.
     #[must_use]
-    pub const fn loose_if(mut self, loose: bool) -> Self {
-        self.loose = loose;
+    pub const fn literal_without_dtype_if(mut self, literal_without_dtype: bool) -> Self {
+        self.literal_without_dtype = literal_without_dtype;
         self
     }
 }
@@ -568,7 +575,7 @@ pub(super) fn gives(
                 .map(|input| {
                     input.name.map(|name| {
                         let mut field = Field::of_class(name, input.class);
-                        field.loose = input.loose;
+                        field.from_literal_without_dtype = input.literal_without_dtype;
                         if let (Some(width), Some(Representative::Array(_))) =
                             (input.width, input.class)
                         {
@@ -663,7 +670,7 @@ pub(super) fn gives(
             // The values keep what the receiver is: a numeric literal left open, the fields of a
             // struct, with a numeric literal left open in it, and the width of an `Array`.
             let mut values = Field::of_class(name, receiver);
-            values.loose = chosen.follows_an_open_number;
+            values.from_literal_without_dtype = chosen.follows_a_literal_without_dtype;
             if receiver == Some(Representative::Struct)
                 && let Some(held) = chosen.fields
             {
@@ -689,7 +696,7 @@ pub(super) fn gives(
         // of what it follows, in that order.
         "Expr.rle" => {
             let mut value = value_field("value", receiver, chosen);
-            value.loose = chosen.follows_an_open_number;
+            value.from_literal_without_dtype = chosen.follows_a_literal_without_dtype;
             let length = Field::of_class("len", Some(Representative::UInt32));
             Fields::new(vec![length, value])
                 .map(|fields| Gives::Struct(Some(fields)))
@@ -854,7 +861,7 @@ pub(super) fn arithmetic_refused(
         )
     };
     let met_by_a_number = chosen.arguments.iter().any(|(_, class)| is_a_number(class))
-        || !chosen.open_numbers.is_empty()
+        || !chosen.literals_without_dtype.is_empty()
         || (!struct_receiver && struct_argument && receiver.as_ref().is_some_and(is_a_number));
     if !met_by_a_number {
         return None;
@@ -918,8 +925,8 @@ impl Gives {
     }
 
     /// Whether the call reads a field made of a numeric literal without an explicit dtype.
-    pub(super) fn reads_a_loose_field(&self) -> bool {
-        matches!(self, Self::Field(Some(field)) if field.is_loose())
+    pub(super) fn reads_a_literal_without_dtype_field(&self) -> bool {
+        matches!(self, Self::Field(Some(field)) if field.is_from_literal_without_dtype())
     }
 
     /// The width of the `Array` a field read holds, where it is known.

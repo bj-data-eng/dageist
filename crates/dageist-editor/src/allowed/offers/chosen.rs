@@ -28,7 +28,7 @@ pub struct Chosen<'a> {
     pub(in crate::allowed) json_paths: &'a [(&'a str, &'a str)],
     pub(super) durations: &'a [(&'a str, &'a str, DurationUse)],
     /// A round is given an `every` that is no string literal, which Polars parses at execution.
-    pub(super) unread_rounds: bool,
+    pub(super) non_literal_every: bool,
     /// The components of the `Datetime` that `polars.datetime` is given.
     pub(super) datetime: Option<DatetimeParts>,
     /// What a call of `str.zfill` asks for, where it is given a `length` literal that Polars
@@ -53,10 +53,10 @@ pub struct Chosen<'a> {
     pub(in crate::allowed) argument_fields: &'a [(&'a str, &'a Fields)],
     /// The arguments that are a numeric literal without an explicit dtype, which adapts to what it
     /// is combined with.
-    pub(in crate::allowed) open_numbers: &'a [&'a str],
+    pub(in crate::allowed) literals_without_dtype: &'a [&'a str],
     /// The call follows a numeric literal without an explicit dtype, which it keeps open in what it
     /// makes.
-    pub(in crate::allowed) follows_an_open_number: bool,
+    pub(in crate::allowed) follows_a_literal_without_dtype: bool,
     /// How many other expressions stand beside this one in the list it is an item of: the other
     /// predicates of a filter.
     pub(in crate::allowed) among_others: usize,
@@ -147,8 +147,8 @@ impl<'a> Chosen<'a> {
     /// one in UTC is not rounded by: Polars parses it at execution, and divides by it in the time
     /// unit of the `Datetime`, which a zero `every` makes it panic on.
     #[must_use]
-    pub const fn with_unread_rounds(mut self, unread: bool) -> Self {
-        self.unread_rounds = unread;
+    pub const fn with_non_literal_every(mut self, non_literal: bool) -> Self {
+        self.non_literal_every = non_literal;
         self
     }
 
@@ -236,16 +236,16 @@ impl<'a> Chosen<'a> {
     /// The arguments that are a numeric literal without an explicit dtype, by the parameter that
     /// holds each.
     #[must_use]
-    pub const fn with_open_numbers(mut self, numbers: &'a [&'a str]) -> Self {
-        self.open_numbers = numbers;
+    pub const fn with_literals_without_dtype(mut self, numbers: &'a [&'a str]) -> Self {
+        self.literals_without_dtype = numbers;
         self
     }
 
     /// That the call follows a numeric literal without an explicit dtype, as the first call of an
     /// expression that begins with one does.
     #[must_use]
-    pub(crate) const fn following_an_open_number(mut self, open: bool) -> Self {
-        self.follows_an_open_number = open;
+    pub(crate) const fn following_a_literal_without_dtype(mut self, open: bool) -> Self {
+        self.follows_a_literal_without_dtype = open;
         self
     }
 

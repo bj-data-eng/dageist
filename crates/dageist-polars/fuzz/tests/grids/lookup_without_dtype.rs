@@ -34,7 +34,7 @@ struct Point {
     rows: Option<usize>,
 }
 
-fn typed(number: i64, word: &str) -> Value {
+fn literal_with_dtype(number: i64, word: &str) -> Value {
     expression_from(
         call(
             "polars.lit",
@@ -122,7 +122,7 @@ fn values() -> Choices<Value> {
         "value",
         [
             ("a whole number typed in", integer_literal(1)),
-            ("a whole number given Int64", typed(1, "Int64")),
+            ("a whole number given Int64", literal_with_dtype(1, "Int64")),
             (
                 "a whole number typed in, cast to Int32",
                 then(
@@ -313,16 +313,16 @@ fn lists() -> Choices<Value> {
     let kept = kept();
     for (label, called, entry) in &kept.calls {
         let repeated = format!("a whole number repeated, then {label}, gathered");
-        let typed_in = format!("a whole number typed in, then {label}, gathered");
+        let without_dtype_label = format!("a whole number typed in, then {label}, gathered");
         forms.add(&repeated, "repeated, then, gathered", entry);
-        forms.add(&typed_in, "typed in, then, gathered", entry);
+        forms.add(&without_dtype_label, "typed in, then, gathered", entry);
         axis = axis
             .with(
                 repeated,
                 gathered(then(repeat(integer_literal(1), None), [called.clone()])),
             )
             .with(
-                typed_in,
+                without_dtype_label,
                 gathered(then(integer_literal(1), [called.clone()])),
             );
     }
@@ -335,22 +335,27 @@ fn lists() -> Choices<Value> {
     let after = after_a_list();
     for (label, called, entry) in &after.calls {
         let repeated = format!("a whole number repeated, gathered, then {label}");
-        let typed_in = format!("a whole number typed in, gathered, then {label}");
-        let typed = format!("a whole number repeated as Int64, gathered, then {label}");
+        let without_dtype_label = format!("a whole number typed in, gathered, then {label}");
+        let repeated_with_dtype_label =
+            format!("a whole number repeated as Int64, gathered, then {label}");
         forms.add(&repeated, "repeated, gathered, then", entry);
-        forms.add(&typed_in, "typed in, gathered, then", entry);
-        forms.add(&typed, "repeated as Int64, gathered, then", entry);
+        forms.add(&without_dtype_label, "typed in, gathered, then", entry);
+        forms.add(
+            &repeated_with_dtype_label,
+            "repeated as Int64, gathered, then",
+            entry,
+        );
         axis = axis
             .with(
                 repeated,
                 then(gathered(repeat(integer_literal(1), None)), [called.clone()]),
             )
             .with(
-                typed_in,
+                without_dtype_label,
                 then(gathered(integer_literal(1)), [called.clone()]),
             )
             .with(
-                typed,
+                repeated_with_dtype_label,
                 then(
                     gathered(repeat(integer_literal(1), Some("Int64"))),
                     [called.clone()],
@@ -452,36 +457,36 @@ fn judged(point: &Point) -> Judged<Verdict> {
 /// The lists of the axis that gather integer literals without an explicit dtype, which the rule
 /// holds a lookup in: every list but those of a literal with an explicit dtype, of a float, of a
 /// string and of a column, which Polars makes the set of as it should.
-fn open_lists() -> Vec<String> {
+fn lists_without_dtype() -> Vec<String> {
     lists()
         .iter()
         .map(|(label, _)| label.to_owned())
         .filter(|label| {
             !["Int64", "fraction", "text", "column"]
                 .iter()
-                .any(|typed| label.contains(typed))
+                .any(|listed| label.contains(listed))
         })
         .collect()
 }
 
 /// The unresolved lists that no `shift` moves: a list that shift moves is a list of a null, which
 /// neither the in-memory nor the streaming engine makes a set of, at any number of rows.
-fn open_lists_not_shifted() -> Vec<String> {
+fn lists_without_dtype_not_shifted() -> Vec<String> {
     let shifted = lists_after(&["Expr.shift"], true);
-    open_lists()
+    lists_without_dtype()
         .into_iter()
         .filter(|label| !shifted.contains(label))
         .collect()
 }
 
 /// The lists of the axis that are followed by one of `calls`: those that gather integer literals
-/// without an explicit dtype where `open` is set, and all of them where it is not.
-fn lists_after(calls: &[&str], open: bool) -> Vec<String> {
-    let open_ones = open_lists();
+/// without an explicit dtype where `only_without_dtype` is set, and all of them where it is not.
+fn lists_after(calls: &[&str], only_without_dtype: bool) -> Vec<String> {
+    let without_dtype = lists_without_dtype();
     lists()
         .iter()
         .map(|(label, _)| label.to_owned())
-        .filter(|label| !open || open_ones.contains(label))
+        .filter(|label| !only_without_dtype || without_dtype.contains(label))
         .filter(|label| {
             label
                 .rsplit_once(", then ")
@@ -510,7 +515,7 @@ fn lookup_known() -> Known<Kind> {
                     .filter(|label| !ALWAYS_FOLDED.contains(&label.as_str()))
                     .filter(|label| !label.contains("column")),
             )
-            .one_of("list", open_lists()),
+            .one_of("list", lists_without_dtype()),
         "Polars folds an integer literal, a cast of one and the sum of two into a literal before \
          it looks the value up, which is what makes the set of the unresolved dtype and panics, \
          and takes a value that another method made, a second sum or a second cast, and the sum of \
@@ -584,7 +589,7 @@ fn column_known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new()
                 .one_of("value", another_integer())
-                .one_of("list", open_lists())
+                .one_of("list", lists_without_dtype())
                 .one_of("context", of_groups_and_windows())
                 .is("table", "no rows"),
             "a table of zero rows has no group or partition to evaluate the lookup for, so that \
@@ -599,7 +604,7 @@ fn column_known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new()
                 .one_of("value", another_integer())
-                .one_of("list", open_lists())
+                .one_of("list", lists_without_dtype())
                 .one_of("context", of_a_value_a_condition_takes())
                 .is("table", "no rows"),
             "a table of zero rows has no row for a condition to take its value for, so that Polars \
@@ -612,7 +617,7 @@ fn column_known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new()
                 .one_of("value", another_integer())
-                .one_of("list", open_lists_not_shifted())
+                .one_of("list", lists_without_dtype_not_shifted())
                 .one_of("context", of_rows())
                 .is("table", "no rows"),
             "a table of zero rows has no row to look a value up for, which Polars' streaming \
@@ -660,7 +665,7 @@ fn column_known() -> Vec<Known<Kind>> {
                         .into_iter()
                         .filter(|label| label.contains(", then ")),
                 )
-                .one_of("list", open_lists())
+                .one_of("list", lists_without_dtype())
                 .one_of("context", ordering_contexts())
                 .is("table", "3 rows"),
             "the value a column is aggregated to is one value, which as the key a table is sorted \
@@ -916,18 +921,19 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
 
 #[test]
 fn a_value_looked_up_in_a_list_of_unresolved_integer_literals_is_held_to_polars_in_every_context() {
-    const TEST: &str = "lookup_open::a_value_looked_up_in_a_list_of_unresolved_integer_literals_is_held_to_polars_in_every_context";
+    const TEST: &str = "lookup_without_dtype::a_value_looked_up_in_a_list_of_unresolved_integer_literals_is_held_to_polars_in_every_context";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
-        let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("lookup-open")
-            .axis(contexts("context"), |point, context| {
-                point.context = Some(*context)
-            })
-            .axis(values(), |point, value| point.value = Some(value.clone()))
-            .axis(lists(), |point, list| point.list = Some(list.clone()))
-            .axis(following(), |point, then| point.then = Some(then.clone()))
-            .axis(rows(), |point, rows| point.rows = Some(*rows))
-            .judge(judged);
+        let verdicts =
+            super::panic_support::grid_in_a_process_of_its_own::<Point>("lookup-without-dtype")
+                .axis(contexts("context"), |point, context| {
+                    point.context = Some(*context)
+                })
+                .axis(values(), |point, value| point.value = Some(value.clone()))
+                .axis(lists(), |point, list| point.list = Some(list.clone()))
+                .axis(following(), |point, then| point.then = Some(then.clone()))
+                .axis(rows(), |point, rows| point.rows = Some(*rows))
+                .judge(judged);
         drop(std::panic::take_hook());
         verdicts.assert_agree(&known(), 100);
     });

@@ -721,10 +721,10 @@ fn a_pivot_aggregate_that_is_a_condition_over_element_is_valid_as_polars_accepts
 }
 
 #[test]
-fn a_join_key_that_is_a_condition_of_typed_literals_is_valid_as_polars_accepts_it() {
+fn a_join_key_that_is_a_condition_of_literals_with_dtype_is_valid_as_polars_accepts_it() {
     // `when(row_days > 1).then(lit(1, Int64)).otherwise(lit(2, Int64))` is an
     // `Int64` key, as `sla_days` is.
-    let typed = |number: i64| {
+    let literal_with_dtype = |number: i64| {
         expression_from(
             call(
                 "polars.lit",
@@ -738,8 +738,8 @@ fn a_join_key_that_is_a_condition_of_typed_literals_is_valid_as_polars_accepts_i
             "row_days",
             vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
         ),
-        typed(1),
-        typed(2),
+        literal_with_dtype(1),
+        literal_with_dtype(2),
         vec![],
     );
     // Polars, by hand: the same join, on its own API, collects.

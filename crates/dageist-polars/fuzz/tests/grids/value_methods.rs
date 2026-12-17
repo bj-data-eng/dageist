@@ -181,7 +181,7 @@ pub(super) fn operand_forms() -> Choices<Form> {
             ("one value", Form::OneValue),
             ("the first row", Form::FirstRow),
             ("a literal", Form::Literal),
-            ("a typed null", Form::TypedNull),
+            ("a typed null", Form::NullWithDtype),
         ],
     )
 }
@@ -669,7 +669,10 @@ fn operands_grid() -> Verdicts<Outcome> {
     }
     receivers = receivers.with(
         "an open whole number",
-        (World::get().column("Int64").clone(), Form::OpenNumber),
+        (
+            World::get().column("Int64").clone(),
+            Form::IntegerWithoutDtype,
+        ),
     );
     Grid::<Point>::new("value-method-operands")
         .axis(

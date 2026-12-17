@@ -342,7 +342,10 @@ fn each_struct_call_the_walk_cannot_tell_says_why_in_words_of_its_own() {
         "`struct.unnest` of a `Struct` with no fields gives no expression"
     );
     // A struct of a numeric literal without an explicit dtype as a join's key.
-    let open = [Input::new(Some("literal"), Some(Representative::Float64), None).loose_if(true)];
+    let open = [
+        Input::new(Some("literal"), Some(Representative::Float64), None)
+            .literal_without_dtype_if(true),
+    ];
     assert_eq!(
         cannot_tell(&offer(
             entry("polars.struct"),

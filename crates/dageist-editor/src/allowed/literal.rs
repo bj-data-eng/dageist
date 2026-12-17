@@ -4,7 +4,7 @@ use dageist_engine_contract::polars::{QueryError, QuestionContext};
 use dageist_engine_contract::{EngineError, LiteralValue};
 
 use crate::document::{value_from_literal, value_python};
-use dageist_catalog::allowed::{ListElement, Representative, typed_list_dtype};
+use dageist_catalog::allowed::{ListElement, Representative, list_literal_dtype};
 use dageist_catalog::{Kind, ValueType};
 
 /// A numeric, string, Boolean or list literal, as a document writes it.
@@ -123,6 +123,6 @@ impl Literal {
                 Self::List(_) => None,
             })
             .collect::<Option<_>>()?;
-        Some(typed_list_dtype(&elements, None))
+        Some(list_literal_dtype(&elements, None))
     }
 }

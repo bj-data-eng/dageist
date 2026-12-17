@@ -435,7 +435,7 @@ fn a_duration_string_is_held_to_polars_on_every_receiver_and_never_asked_to_pani
         )
         .saying(TOO_LARGE)];
         let verdicts =
-            super::panic_support::grid_in_a_process_of_its_own::<Point>("durations-typed-in")
+            super::panic_support::grid_in_a_process_of_its_own::<Point>("durations-strings")
                 .axis(methods(), |point, method| point.method = Some(*method))
                 .axis(receivers(), |point, receiver| {
                     point.receiver = Some(receiver.clone())

@@ -28,14 +28,14 @@ pub fn scalar_of(call: &Call) -> Option<Scalar> {
     let Value::Expression(expression) = call.argument("value")? else {
         return None;
     };
-    bare_scalar(expression)
+    scalar_without_dtype(expression)
 }
 
 /// The Python scalar `expression` is where it is `polars.lit` of a numeric or Boolean value alone,
 /// without an explicit dtype and with no method after it, which the text form of a document writes
 /// bare.
 #[must_use]
-pub fn bare_scalar(expression: &Expression) -> Option<Scalar> {
+pub fn scalar_without_dtype(expression: &Expression) -> Option<Scalar> {
     let Root::Call(literal) = expression.root() else {
         return None;
     };
