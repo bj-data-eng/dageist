@@ -157,7 +157,7 @@ fn one_boolean_or_a_boolean_for_each_key_is_taken() {
 fn a_ranking_given_no_key_is_taken_as_a_step_given_none_is() {
     // Polars panics on a ranking of a column given no key where the table has rows, where it takes
     // the empty list of `sort_by` and of the steps, and its typing takes the list: the call it is
-    // meant to accept stays allowed, and the grid `keys-none` names the panic as a Polars bug.
+    // meant to accept stays allowed, and the grid `keys-empty` names the panic as a Polars bug.
     for id in ["Expr.top_k_by", "Expr.bottom_k_by"] {
         let walk = selected(col_then(
             "a",

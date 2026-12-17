@@ -156,7 +156,7 @@ being worked out is a problem reported on it, not a refusal:
 - a column a list reads that its table lacks;
 - a step that is refused or still to be completed.
 
-A node that reads a node with a problem says that the other gives nothing yet.
+A node that reads a node with a problem says that the other gives no table yet.
 
 The host reports the worked-out graph as one view. For each node it gives:
 
@@ -1466,7 +1466,7 @@ What they do:
   says, so the walk allows it, though `top_k_by` and `bottom_k_by` read the first key without a check and panic on it:
   in memory on an out-of-bounds index where the table has rows and while streaming on a key that is not there, whatever
   the rows, and Polars picks the streaming engine for the plan. The in-memory engine gives no value for a table of no
-  rows. The grid `keys-none` names the panic, as a Polars bug candidate
+  rows. The grid `keys-empty` names the panic, as a Polars bug candidate
   ([#292](https://github.com/bj-data-eng/dageist/issues/292)). `bottom_k_by` ranks as `top_k_by` with `reverse`
   inverted. `k` is a count that Polars reads as one value, as `top_k`'s is, so `parameter-takes-one-value` refuses the
   rows for it, and a value of it that is no index of 32 bits is the rows' to refuse
@@ -3828,7 +3828,7 @@ as `checked_expression` makes an expression, so that calls that do not follow on
 writes them cannot be held: a call that is not a method of a group by, any call after a step that
 does not group, a second `having`, a call after the one that finishes the grouping, and a grouping
 that stops before one finishes it are each refused with the reason, at the call, before Polars is
-asked. A location in a step that groups is a step, then a `Link` segment for the call, then the way
+asked. A location in a step that groups is a step, then a `Method` segment for the call, then the way
 into its arguments, as a location in an expression is. Its edits are the ones of any call's
 arguments, at the location of the call, and three of its own: `insert_group_call` puts a `having` in
 before the call that finishes the grouping, `swap_group_call` changes the call that finishes it for

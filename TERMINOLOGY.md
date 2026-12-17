@@ -90,6 +90,8 @@ refusals and errors, documentation, comments, test names and identifiers.
 | refusal | dageist's answer that a step, expression or argument is not valid, with its reason. |
 | engine | dageist's process that runs Polars. Polars' own engines are always named in full. |
 | measuring frame | The small frame the tables of allowed combinations are measured on. |
+| coverage engine | The instrumented fuzzing engine a campaign runs, which proposes inputs and reports coverage; distinct from dageist's engine and Polars' engines. |
+| dtype group | A set of dtypes a grid or a rule treats alike, such as the signed integers or the temporal dtypes. |
 | host; view | The Tauri application; the React interface it serves. |
 
 ## Messages
