@@ -450,7 +450,7 @@ pub(super) fn polars_datetime_range(arguments: &Arguments) -> Result<Expr, Build
 }
 
 /// A `Time`, as the nanoseconds since midnight Python's `time` is.
-pub(crate) fn time_of_day(hours: i64, minutes: i64, seconds: i64, microseconds: i64) -> Expr {
+pub(crate) fn time_literal(hours: i64, minutes: i64, seconds: i64, microseconds: i64) -> Expr {
     let nanoseconds = (((hours * 60 + minutes) * 60 + seconds) * 1_000_000 + microseconds) * 1_000;
     lit(Scalar::new(DataType::Time, AnyValue::Time(nanoseconds)))
 }
@@ -469,10 +469,10 @@ pub(super) fn polars_time_range(arguments: &Arguments) -> Result<Expr, BuildErro
     }
     let start = arguments
         .expression("start")?
-        .unwrap_or_else(|| time_of_day(0, 0, 0, 0));
+        .unwrap_or_else(|| time_literal(0, 0, 0, 0));
     let end = arguments
         .expression("end")?
-        .unwrap_or_else(|| time_of_day(23, 59, 59, 999_999));
+        .unwrap_or_else(|| time_literal(23, 59, 59, 999_999));
     Ok(time_range(start, end, interval, closed_window(arguments)?))
 }
 

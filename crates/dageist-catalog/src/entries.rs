@@ -58,7 +58,7 @@ const DURATION: &[Dtypes] = &[Dtypes::Duration];
 // refused the offsets.
 const ZONED: &[Dtypes] = &[Dtypes::Datetime];
 // The `Time` `combine` puts on a `Date` or a `Datetime`.
-const TIME_OF_DAY: &[Dtypes] = &[Dtypes::Time];
+const TIME: &[Dtypes] = &[Dtypes::Time];
 // What Polars formats as a string: `Datetime`, `Date`, `Time` and `Duration`.
 const WRITABLE: &[Dtypes] = &[Dtypes::Temporal];
 const HAS_A_UNIT: &[Dtypes] = &[Dtypes::Datetime, Dtypes::Duration];
@@ -1319,7 +1319,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         "Expr.dt.combine",
         DATE_PART,
         &[
-            required("time", Kind::Expression(TIME_OF_DAY), Shape::One),
+            required("time", Kind::Expression(TIME), Shape::One),
             optional("time_unit", Kind::Choice(TIME_UNIT), Shape::One, "'us'"),
         ],
     ),

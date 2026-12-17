@@ -8,7 +8,7 @@ use polars::prelude::{
     AnyValue, DataFrame, Duration, Expr, IntoLazy, NamedFrom, Series, TimeUnit as NativeTimeUnit,
 };
 
-use crate::catalog::{self, Argument, Build, time_of_day};
+use crate::catalog::{self, Argument, Build, time_literal};
 use crate::polars_types::try_to_polars_dtype;
 use dageist_catalog::datetime::{Part as DatetimePart, Parts as DatetimeParts, nanosecond_refusal};
 use dageist_engine_contract::{Dtype, LiteralValue, TimeUnit};
@@ -38,18 +38,22 @@ pub fn range_count(request: &RangeRequest) -> Result<RangeCount, RangeError> {
         ),
         RangeRequest::LinearSpace { samples } => times(samples, RangeError::NegativeSamples),
         RangeRequest::Repeat { count } => times(count, RangeError::NegativeRepeats),
-        RangeRequest::Date(range) => temporal_range_count(TemporalKind::Date, range, None, None),
+        RangeRequest::Date(range) => {
+            temporal_range_count(TemporalRangeDtype::Date, range, None, None)
+        }
         RangeRequest::Datetime {
             range,
             time_unit,
             time_zone,
         } => temporal_range_count(
-            TemporalKind::Datetime,
+            TemporalRangeDtype::Datetime,
             range,
             *time_unit,
             time_zone.as_deref(),
         ),
-        RangeRequest::Time(range) => temporal_range_count(TemporalKind::Time, range, None, None),
+        RangeRequest::Time(range) => {
+            temporal_range_count(TemporalRangeDtype::Time, range, None, None)
+        }
     }
 }
 
@@ -249,13 +253,13 @@ fn built(id: &str, given: Vec<(&str, Argument)>) -> Option<Expr> {
 }
 
 #[derive(PartialEq, Eq)]
-enum TemporalKind {
+enum TemporalRangeDtype {
     Date,
     Datetime,
     Time,
 }
 
-impl TemporalKind {
+impl TemporalRangeDtype {
     const fn id(&self) -> &'static str {
         match self {
             Self::Date => "polars.date_range",
@@ -266,12 +270,12 @@ impl TemporalKind {
 }
 
 fn temporal_range_count(
-    dtype: TemporalKind,
+    dtype: TemporalRangeDtype,
     request: &TemporalRange,
     time_unit: Option<TimeUnit>,
     time_zone: Option<&str>,
 ) -> Result<RangeCount, RangeError> {
-    let default = if dtype == TemporalKind::Time {
+    let default = if dtype == TemporalRangeDtype::Time {
         "1h"
     } else {
         "1d"
@@ -294,10 +298,10 @@ fn temporal_range_count(
     if interval.is_zero() || interval.negative() {
         return Err(RangeError::NonPositiveInterval);
     }
-    if dtype == TemporalKind::Date && !interval.is_full_days() {
+    if dtype == TemporalRangeDtype::Date && !interval.is_full_days() {
         return Err(RangeError::DateInterval(text.to_owned()));
     }
-    if dtype == TemporalKind::Time
+    if dtype == TemporalRangeDtype::Time
         && let Some(unit) = ["y", "mo", "w", "d"]
             .into_iter()
             .find(|unit| text.contains(unit))
@@ -324,9 +328,9 @@ fn temporal_range_count(
     }
     let bound = |declared: &RangeBound<Box<TemporalConstant>>, endpoint| match declared {
         RangeBound::Constant(constant) => build_constant(constant),
-        RangeBound::Omitted if dtype == TemporalKind::Time => Some(match endpoint {
-            RangeEndpoint::Start => time_of_day(0, 0, 0, 0),
-            RangeEndpoint::End => time_of_day(23, 59, 59, 999_999),
+        RangeBound::Omitted if dtype == TemporalRangeDtype::Time => Some(match endpoint {
+            RangeEndpoint::Start => time_literal(0, 0, 0, 0),
+            RangeEndpoint::End => time_literal(23, 59, 59, 999_999),
         }),
         RangeBound::Omitted | RangeBound::Dynamic => None,
     };
@@ -380,7 +384,7 @@ fn temporal_range_count(
         }
         Asked::Refused(reason) => return Err(RangeError::Polars(reason)),
     };
-    if dtype != TemporalKind::Time
+    if dtype != TemporalRangeDtype::Time
         && let Some(refusal) = calendar_refusal(
             &interval,
             &Calendar {
@@ -449,7 +453,7 @@ fn datetime_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
 
 /// What a range of intervals that need the calendar is made of.
 struct Calendar<'a> {
-    dtype: &'a TemporalKind,
+    dtype: &'a TemporalRangeDtype,
     text: &'a str,
     time_unit: Option<TimeUnit>,
     time_zone: Option<&'a str>,
@@ -524,7 +528,7 @@ fn calendar_refusal(
     let unit = range
         .time_unit
         .or_else(|| {
-            (range.dtype == &TemporalKind::Datetime && range.text.contains("ns"))
+            (range.dtype == &TemporalRangeDtype::Datetime && range.text.contains("ns"))
                 .then_some(TimeUnit::Nanoseconds)
         })
         .or_else(|| {

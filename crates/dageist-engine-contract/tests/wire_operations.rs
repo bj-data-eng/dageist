@@ -568,7 +568,7 @@ fn temporal_arguments_keep_the_model_depth_boundary_without_deep_json() {
         .as_array_mut()
         .unwrap()
         .push(json!({
-            "time":{"clock":{"hour":true,"minute":false,"second":false,"microsecond":false}}
+            "time":{"time":{"hour":true,"minute":false,"second":false,"microsecond":false}}
         }));
     let decoded: WireRangeRequest = serde_json::from_value(added).unwrap();
     assert!(matches!(

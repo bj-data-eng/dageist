@@ -29,7 +29,7 @@ pub(crate) use refusals::{
 };
 pub use timezone::check_time_zone;
 
-pub(crate) use builders::functions::{cast_literal, time_of_day};
+pub(crate) use builders::functions::{cast_literal, time_literal};
 pub(crate) use builders::groups::{group_aggregates, group_conditions, group_keys};
 pub(crate) use builders::reading::written_columns;
 
