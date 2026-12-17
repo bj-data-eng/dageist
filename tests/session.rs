@@ -470,7 +470,7 @@ fn connected() -> (Session, NodeId, NodeId, NodeId) {
             name: ParameterName::new("cutoff").unwrap(),
             parameter: Parameter {
                 dtype: "Int64".to_owned(),
-                text: "100".to_owned(),
+                value: "100".to_owned(),
             },
         },
     );
@@ -670,7 +670,7 @@ fn a_column_the_table_lacks_and_a_parameter_that_is_not_its_dtype_are_problems()
             name: ParameterName::new("cutoff").unwrap(),
             parameter: Parameter {
                 dtype: "Int64".to_owned(),
-                text: "a hundred".to_owned(),
+                value: "a hundred".to_owned(),
             },
         },
     );

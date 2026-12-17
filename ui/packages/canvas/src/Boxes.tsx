@@ -380,29 +380,31 @@ function ParameterEditor({ box }: { readonly box: CanvasBox }): React.JSX.Elemen
   const [adding, setAdding] = useState(false);
   return (
     <div className="nodrag flex flex-col gap-1 px-3 py-2 text-[12px]">
-      {box.parameters.map((value) => (
-        <div key={value.name} className="flex items-center gap-2">
-          <span className="w-24 truncate font-mono text-input-ink">{value.name}</span>
+      {box.parameters.map((parameter) => (
+        <div key={parameter.name} className="flex items-center gap-2">
+          <span className="w-24 truncate font-mono text-input-ink">{parameter.name}</span>
           <input
             // A literal the host changed is drawn afresh.
-            key={value.text}
-            aria-label={`Literal of ${value.name}`}
-            defaultValue={value.text}
+            key={parameter.value}
+            aria-label={`Literal of ${parameter.name}`}
+            defaultValue={parameter.value}
             className="min-w-0 flex-1 rounded border border-line bg-canvas px-1 font-mono text-value outline-none"
             onBlur={(event) => {
               const text = event.currentTarget.value;
-              if (text !== value.text) setParameter(box.id, value.name, value.dtype, text);
+              if (text !== parameter.value) {
+                setParameter(box.id, parameter.name, parameter.dtype, text);
+              }
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') event.currentTarget.blur();
             }}
           />
-          <span className="shrink-0 font-mono text-dtype">{value.dtype}</span>
+          <span className="shrink-0 font-mono text-dtype">{parameter.dtype}</span>
           <BoxButton
             label="×"
-            title={`Remove the value ${value.name}`}
+            title={`Remove the value ${parameter.name}`}
             onPress={() => {
-              removeParameter(box.id, value.name);
+              removeParameter(box.id, parameter.name);
             }}
           />
         </div>

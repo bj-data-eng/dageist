@@ -121,14 +121,14 @@ pub struct Input {
     pub from: Option<Reference>,
 }
 
-/// One value of a Parameters node, as the engine reads it: `text` is parsed as
+/// One value of a Parameters node, as the engine reads it: `value` is parsed as
 /// `dtype`, and the graph does not check either.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parameter {
     /// The dtype, as Polars names it, such as `Int64` or `Date`.
     pub dtype: String,
     /// The value as it is typed, such as `1` or `2026-03-02`.
-    pub text: String,
+    pub value: String,
 }
 
 /// A position on a node that a reference can fill.

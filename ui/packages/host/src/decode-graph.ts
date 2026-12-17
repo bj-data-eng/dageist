@@ -104,11 +104,11 @@ const readFile: Decode<FileView> = readRecord(['path', 'format'], (fields, path)
 }));
 
 const readParameter: Decode<GraphParameterView> = readRecord(
-  ['name', 'dtype', 'text'],
+  ['name', 'dtype', 'value'],
   (fields, path) => ({
     name: readProperty(fields, path, 'name', readString),
     dtype: readProperty(fields, path, 'dtype', readString),
-    text: readProperty(fields, path, 'text', readString),
+    value: readProperty(fields, path, 'value', readString),
   }),
 );
 

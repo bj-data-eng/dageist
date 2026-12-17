@@ -90,7 +90,7 @@ def orders(fixture, spec):
     assert connected["takes"] == "value" and connected["from"]["kind"] == "parameter"
     value = records[connected["from"]["node"]]["values"][connected["from"]["name"]]
     assert value["dtype"] == "Int64"
-    filtered = multiplied.filter(column(expression) >= int(value["text"]))
+    filtered = multiplied.filter(column(expression) >= int(value["value"]))
 
     return {"version": pl.__version__, "source_rows": source.height, "steps": [
         {"id": step["id"], **rows(frame)}

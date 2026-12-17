@@ -434,7 +434,7 @@ impl Session {
                     match walk.engine.parse_parameter(
                         walk.request,
                         &parameter.dtype,
-                        &parameter.text,
+                        &parameter.value,
                     ) {
                         Ok(_) => {}
                         Err(QueryError::Rejected(error)) => {
@@ -567,7 +567,7 @@ impl Session {
                 let value = match walk.engine.parse_parameter(
                     walk.request,
                     &parameter.dtype,
-                    &parameter.text,
+                    &parameter.value,
                 ) {
                     Ok(value) => value,
                     Err(QueryError::Rejected(error)) => {

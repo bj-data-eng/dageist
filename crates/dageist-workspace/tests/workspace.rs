@@ -121,7 +121,7 @@ fn sample(root: &Path) -> (Saved, Nodes) {
             name: ParameterName::new("as_of").expect("a name"),
             parameter: Parameter {
                 dtype: "Date".to_owned(),
-                text: "2026-03-02".to_owned(),
+                value: "2026-03-02".to_owned(),
             },
         },
     );

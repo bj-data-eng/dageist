@@ -1182,7 +1182,7 @@ fn rewiring_a_named_table_or_editing_a_named_parameter_replans_only_their_consum
                 name: parameter.clone(),
                 parameter: Parameter {
                     dtype: "Int64".into(),
-                    text: value.into(),
+                    value: value.into(),
                 },
             },
         );

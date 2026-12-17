@@ -184,7 +184,7 @@ fn connecting_refuses_a_slot_of_another_kind_than_the_reference_gives() {
             name: cutoff.clone(),
             parameter: Parameter {
                 dtype: "Int64".to_owned(),
-                text: "1".to_owned(),
+                value: "1".to_owned(),
             },
         },
     );
@@ -370,7 +370,7 @@ fn removing_a_parameter_clears_the_inputs_that_read_it() {
             name: cutoff.clone(),
             parameter: Parameter {
                 dtype: "Int64".to_owned(),
-                text: "1".to_owned(),
+                value: "1".to_owned(),
             },
         },
     );
@@ -464,7 +464,7 @@ fn what_feeds_a_slot_leaves_out_the_nodes_that_read_it() {
             name: ParameterName::new("as_of").unwrap(),
             parameter: Parameter {
                 dtype: "Date".to_owned(),
-                text: "2026-03-02".to_owned(),
+                value: "2026-03-02".to_owned(),
             },
         },
     );

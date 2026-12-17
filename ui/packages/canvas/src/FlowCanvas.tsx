@@ -242,7 +242,7 @@ function Flow({
         );
       },
       setParameter: (node, name, dtype, text) => {
-        send({ edit: 'setParameter', node, name, dtype, text });
+        send({ edit: 'setParameter', node, name, dtype, value: text });
       },
       removeParameter: (node, name) => {
         send({ edit: 'removeParameter', node, name });

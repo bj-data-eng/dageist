@@ -149,7 +149,7 @@ function outputsOf(node: NodeBoxView): BoxOutput[] {
         pin: parameterPin(value.name),
         name: value.name,
         dtype: value.dtype,
-        text: value.text,
+        text: value.value,
       }));
     case 'output':
       return [];

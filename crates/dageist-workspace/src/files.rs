@@ -151,7 +151,7 @@ struct InputFile {
 #[serde(deny_unknown_fields)]
 struct ParameterFile {
     dtype: String,
-    text: String,
+    value: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -387,12 +387,12 @@ fn node_file(
             name,
             values: values
                 .iter()
-                .map(|(value, Parameter { dtype, text })| {
+                .map(|(name, Parameter { dtype, value })| {
                     (
-                        value.to_string(),
+                        name.to_string(),
                         ParameterFile {
                             dtype: dtype.clone(),
-                            text: text.clone(),
+                            value: value.clone(),
                         },
                     )
                 })
@@ -605,14 +605,14 @@ impl BuildOrder {
                 }
             }
             NodeFile::Parameters { values, .. } => {
-                for (value, ParameterFile { dtype, text }) in values {
+                for (parameter_name, ParameterFile { dtype, value }) in values {
                     self.sets.push((
                         at(),
                         Edit::SetParameter {
                             node: id.clone(),
-                            name: ParameterName::new(value)
+                            name: ParameterName::new(parameter_name)
                                 .map_err(|error| refused(path, error))?,
-                            parameter: Parameter { dtype, text },
+                            parameter: Parameter { dtype, value },
                         },
                     ));
                 }
@@ -1056,8 +1056,8 @@ mod tests {
         let values = with(
             &node(SOURCE),
             r#"{ "kind": "parameters", "name": "Documents", "values": {
-                "x": { "dtype": "Int64", "text": "1" },
-                "x": { "dtype": "Int64", "text": "2" } } }"#,
+                "x": { "dtype": "Int64", "value": "1" },
+                "x": { "dtype": "Int64", "value": "2" } } }"#,
         );
         assert!(refusal(&values).1.contains("\"x\" is written twice"));
         let layout = with(

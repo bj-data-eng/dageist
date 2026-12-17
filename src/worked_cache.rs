@@ -356,15 +356,15 @@ impl<'a> CacheWalk<'a> {
                 let Body::Parameters { values } = session.graph().node(node)?.body() else {
                     return None;
                 };
-                let value = values.get(name)?;
-                let weight = value.dtype.len().checked_add(value.text.len())?;
+                let parameter = values.get(name)?;
+                let weight = parameter.dtype.len().checked_add(parameter.value.len())?;
                 (weight <= ENTRY_WEIGHT).then(|| {
                     (
                         NamedDependency::Parameter {
                             node: node.clone(),
                             name: name.clone(),
-                            dtype: value.dtype.clone(),
-                            text: value.text.clone(),
+                            dtype: parameter.dtype.clone(),
+                            value: parameter.value.clone(),
                         },
                         weight,
                     )
@@ -548,7 +548,7 @@ pub(crate) enum NamedDependency {
         node: NodeId,
         name: ParameterName,
         dtype: String,
-        text: String,
+        value: String,
     },
 }
 

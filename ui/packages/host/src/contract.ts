@@ -439,7 +439,7 @@ export interface FileView {
 export interface GraphParameterView {
   readonly name: string;
   readonly dtype: string;
-  readonly text: string;
+  readonly value: string;
 }
 
 /**
@@ -515,7 +515,7 @@ export type GraphEdit =
       readonly node: string;
       readonly name: string;
       readonly dtype: string;
-      readonly text: string;
+      readonly value: string;
     }
   | { readonly edit: 'removeParameter'; readonly node: string; readonly name: string };
 

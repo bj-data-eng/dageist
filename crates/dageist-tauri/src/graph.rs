@@ -266,7 +266,7 @@ impl FileView {
 pub struct ParameterView {
     name: String,
     dtype: String,
-    text: String,
+    value: String,
 }
 
 /// The bounds of a node's box: where it is and, once resized, its size.
@@ -429,7 +429,7 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
                         .map(|(name, value)| ParameterView {
                             name: name.to_string(),
                             dtype: value.dtype.clone(),
-                            text: value.text.clone(),
+                            value: value.value.clone(),
                         })
                         .collect(),
                     None,
@@ -539,7 +539,7 @@ pub enum GraphEditRequest {
         node: String,
         name: String,
         dtype: String,
-        text: String,
+        value: String,
     },
     /// Removes one value of a Parameters node.
     RemoveParameter { node: String, name: String },
@@ -605,13 +605,13 @@ impl GraphEditRequest {
                 node,
                 name,
                 dtype,
-                text,
+                value,
             } => Edit::SetParameter {
                 node: known_id(node)?,
                 name: ParameterName::new(name.as_str()).map_err(unknown)?,
                 parameter: Parameter {
                     dtype: dtype.clone(),
-                    text: text.clone(),
+                    value: value.clone(),
                 },
             },
             Self::RemoveParameter { node, name } => Edit::RemoveParameter {

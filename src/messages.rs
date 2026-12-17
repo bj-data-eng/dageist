@@ -115,7 +115,7 @@ pub fn graph_message(edit: &Edit, before: &Graph, after: &Graph) -> String {
             "Set {} of {} to {}",
             short(value.as_str()),
             name(before, node),
-            short(&parameter.text)
+            short(&parameter.value)
         ),
         Edit::RemoveParameter { node, name: value } => {
             format!(
@@ -254,7 +254,7 @@ mod tests {
                     name: cutoff,
                     parameter: Parameter {
                         dtype: "Int64".to_owned(),
-                        text: "3".to_owned(),
+                        value: "3".to_owned(),
                     },
                 },
                 "Set cutoff of Parameters to 3",
@@ -279,7 +279,7 @@ mod tests {
                 name: ParameterName::new("cutoff").unwrap(),
                 parameter: Parameter {
                     dtype: "Int64".to_owned(),
-                    text: "3".to_owned(),
+                    value: "3".to_owned(),
                 },
             },
             Edit::Connect {
@@ -353,7 +353,7 @@ mod tests {
             name: ParameterName::new("note").unwrap(),
             parameter: Parameter {
                 dtype: "String".to_owned(),
-                text: format!("first line\n  second {}", "x".repeat(60)),
+                value: format!("first line\n  second {}", "x".repeat(60)),
             },
         };
         let shown = message(edit);
