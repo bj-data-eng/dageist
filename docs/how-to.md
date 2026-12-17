@@ -676,7 +676,7 @@ walk works its count out of the arguments in `counted_by` in `crates/dageist-edi
 result's length its arguments decide, as the ranges and `repeat` do, is named there too, as
 `Counting::TheArguments`, and the walk asks `made_by` in `crates/dageist-editor/src/document/ranges.rs` how many values it
 gives and what no arguments make of it; its expression parameters that Polars takes as one value say so with
-`reading_one_value`, and the generator of the tables lists them in `SCALAR_ONLY`. The
+`reading_a_scalar`, and the generator of the tables lists them in `SCALAR_ONLY`. The
 generator of the tables then writes `counted` for it in the dtype and option tables, whatever three rows give, and
 measures its context going on to one value. The fuzz target draws such a method, and such a function, only where
 `DAGEIST_FUZZ_FOCUS` names it: a campaign without a focus that draws them finds counts that no control settles, as

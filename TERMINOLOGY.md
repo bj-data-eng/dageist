@@ -83,6 +83,9 @@ refusals and errors, documentation, comments, test names and identifiers.
 | cast literal | A literal given an explicit dtype, which the engine is asked to cast and check. |
 | literal target | What a literal entered in an argument is read into: its dtype or its form. |
 | dynamic | Polars' `dyn int` and `dyn float`: the dtype a literal without an explicit dtype keeps through calls until a supertype settles it. |
+| context position | A parameter of a step, or a parameter inside an expression, that holds an expression and sets its context. |
+| result length | Whether an expression gives a scalar, one value per row or a counted number of values. |
+| working window | The rows of a table the engine holds in memory for the view to page through. |
 | rule | A named constraint dageist enforces on a step document. |
 | refusal | dageist's answer that a step, expression or argument is not valid, with its reason. |
 | engine | dageist's process that runs Polars. Polars' own engines are always named in full. |

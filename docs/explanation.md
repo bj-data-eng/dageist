@@ -1136,7 +1136,7 @@ What Polars does with each is what the tables say, and some of it is not what a 
 ### A Count Of Values
 
 An expression gives one value, as many values as the table has rows, or another number of them. The tables measure the
-three, and the walk follows them as the shape of a value: `one`, `many` and `counted`. The first values of a column, the
+three, and the walk follows them as the result length of a value: `one`, `many` and `counted`. The first values of a column, the
 rows that pass a filter, the values that differ and the values of a range are counted: the data or the arguments decide
 how many, which is neither one nor the rows. A top-level function may give one too: the [ranges and
 repeats](#ranges-and-repeats), whose count is the arguments' own. A method that takes some of the values it follows says
@@ -2744,8 +2744,8 @@ parameter is written inline. Any other parameter of a method or step is an
 option: the list its name opens offers the rest by name. The editor writes
 every option that is set into the document; the engine decides which are at
 their default. A parameter that a step must give and Polars gives no default, beyond that first one, is not
-left to be found in that list: the engine names it as a slot the method starts with (`slots` in the
-offers, from `slots_at_start`), and the editor starts the method with an option for each, set to what is
+left to be found in that list: the engine names it as a slot the method starts with (`unsetParameters` in the
+offers, from `unset_parameters_at_root`), and the editor starts the method with an option for each, set to what is
 still to be given. They are the pattern of the methods that take one, what `str.replace` puts in place of
 a match, the dtype a `cast` gives and `is_between`'s upper bound. A slot that takes an expression is a hole
 until it is picked, so the engine walks the step up to it; one that takes a literal has nothing to stand for
@@ -2863,7 +2863,7 @@ answer:
   location of an expression's first call is the positions that hold it and
   nothing yet.
 - `candidate_fits` says which columns and connected inputs fit a slot, as an
-  expression's `start`, as a method's `argument` or both. A `start` is offered a
+  expression's `rootContextPositions`, as a method's `argument` or both. A root is offered a
   connected input where the engine allows a literal of its dtype, which is what
   a run makes of an input.
 - `read_literal` says how a string entered into a slot reads, which is the
@@ -3140,11 +3140,11 @@ readings.
 - **A string** is read as entered, with the dtype `String`, or with none for a
   path.
 
-Where a slot is both an expression's `start` and a method's `argument`, as a
+Where a slot is both an expression's `rootContextPositions` and a method's `argument`, as a
 window's key is, a reading is refused where either side refuses it. Where both
 allow it, the result and the shape are the argument's, for they say what the
 call it is given to gives, and whether an expression may end there is the
-`start`'s, for the mark on a reading is about the expression the reading begins
+the root's, for the mark on a reading is about the expression the reading begins
 and not about whether the call's result may end the expression the call stands
 in.
 
@@ -4787,7 +4787,7 @@ what it holds:
 | `several-columns-of-a-field-read` | A field read by several names gives several columns, which are no value of one dtype outside a select or a sort. |
 | `an-unnest-among-predicates` | An unnest that is one of several predicates of a filter expands to a predicate for each field, or to none, which Polars takes as they come. |
 | `arithmetic-on-a-struct` | It is done field by field, by the dtype of each field and of what meets it, and Polars does it irregularly: a sum with a string, a `Duration` times a number and a struct against a struct are the rest after the rule below. |
-| `structs-of-other-fields-meet` | A call on a struct is given one whose fields differ, or the values of a condition are, which Polars casts field by field and refuses or not by what the fields are. |
+| `supertype-of-structs-with-other-fields` | A call on a struct is given one whose fields differ, or the values of a condition are, which Polars casts field by field and refuses or not by what the fields are. |
 
 An unnest of a struct of no field gives no expression, so a filter of it alone is refused by `one-column-is-needed`, as
 Polars refuses it, and a field that is made of a numeric literal without an explicit dtype says no dtype once it is read, for it
@@ -5286,7 +5286,7 @@ A census compares the metadata and builder tables in both directions. It checks 
 
 ### Schemas, dtypes and scalars
 
-A runtime `Dtype` carries integer and float widths, `Boolean`, `String`, `Null`, time units and time zones, decimal precision and scale, list inner dtypes, fixed array widths, and ordered struct fields. `Schema::try_from_fields` preserves order and rejects duplicate field names. Lookup uses exact names. The adapter can supply display metadata for an unclassified dtype, such as a backend-specific type. The editor can carry and display that metadata while the walk reports an unknown dtype. The catalogue derives its measured `Representative` from the structural dtype. The measured class inventory and the rules for unclassed results remain the same. What a call gives is held as a `Dtype` with its class, so that the time unit of a `Datetime`, its time zone and the width of an array are read from the dtype; no word is taken out of a name. The tables' own spelling of a dtype, such as `Datetime(us, UTC)`, is read and written only in the table module, which also names the classes; the display spelling is that of `Dtype`, and the document's that of `DocumentDtype`. [Measured classes and results](../crates/dageist-catalog/src/allowed/dtype.rs), [the tables' spelling](../crates/dageist-catalog/src/allowed/table.rs), [column descriptions](../crates/dageist-catalog/src/allowed/columns.rs)
+A runtime `Dtype` carries integer and float widths, `Boolean`, `String`, `Null`, time units and time zones, decimal precision and scale, list inner dtypes, fixed array widths, and ordered struct fields. `Schema::try_from_columns` preserves order and rejects duplicate field names. Lookup uses exact names. The adapter can supply display metadata for an unclassified dtype, such as a backend-specific type. The editor can carry and display that metadata while the walk reports an unknown dtype. The catalogue derives its measured `Representative` from the structural dtype. The measured class inventory and the rules for unclassed results remain the same. What a call gives is held as a `Dtype` with its class, so that the time unit of a `Datetime`, its time zone and the width of an array are read from the dtype; no word is taken out of a name. The tables' own spelling of a dtype, such as `Datetime(us, UTC)`, is read and written only in the table module, which also names the classes; the display spelling is that of `Dtype`, and the document's that of `DocumentDtype`. [Measured classes and results](../crates/dageist-catalog/src/allowed/dtype.rs), [the tables' spelling](../crates/dageist-catalog/src/allowed/table.rs), [column descriptions](../crates/dageist-catalog/src/allowed/columns.rs)
 
 `DocumentDtype` validates the subset a document can write. It preserves the existing names, their offered order, canonical temporal spellings and the 32-level list limit. Runtime schemas and transport decoding have their own bounds. The dtype printed in a block, the catalogue's short dtype name and the dtype spelling in a document retain their existing forms. [Document dtype grammar](../crates/dageist-engine-contract/src/dtype.rs), [block metadata](../crates/dageist-polars/src/block.rs)
 
@@ -5306,7 +5306,7 @@ The answers to these questions depend on their inputs and the pinned backend. Th
 | --- | --- | --- |
 | `literal_dtype` | `&LiteralValue` | `Option<Dtype>`, `LiteralError` |
 | `cast_literal` | `&LiteralValue`, `&DocumentDtype` | `Scalar`, `LiteralError` |
-| `read_date` | `&str` | Canonical date string, `DateReadError` |
+| `parse_date` | `&str` | Canonical date string, `DateReadError` |
 | `check_pattern` | `&str` | `()`, `PatternError` |
 | `check_json_path` | `&str` | `()`, `PatternError` |
 | `pattern_groups` | `&str` | Ordered `Vec<String>` group names, `PatternError` |
@@ -5736,7 +5736,7 @@ was left out:
 - the client's test of whether a request binds handles of an old epoch
   (`stale_binding`) and its decoding of a reply (`decode_reply`);
 - the worker's variant of `Operation` and its admission (`admit`), its
-  `kind`, `execute`, `requires_native`, `inline_reply`, `stop`, `plan_stop` and
+  `kind`, `execute`, `requires_native`, `inline_reply`, `stop`, `schema_resolution_stop` and
   `Refusal::of`, which say whether the operation needs a native session, which
   reply an operation answers on its own, and how a stop and a refusal reach it;
 - the contract's test table, which holds one sample and one expected capability
