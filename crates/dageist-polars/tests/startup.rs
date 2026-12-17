@@ -65,7 +65,7 @@ fn sql_plan_json() -> String {
     let mut json = Vec::new();
     plan.serialize_json_into(&mut json)
         .expect("the plan is written");
-    String::from_utf8(json).expect("the plan is text")
+    String::from_utf8(json).expect("the plan is a string")
 }
 
 fn collect_sql_plan() -> PolarsResult<DataFrame> {

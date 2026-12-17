@@ -135,7 +135,7 @@ fn keep_gives_the_name_of_the_first_column_the_expression_reads() {
     assert_eq!(names(keep(col("Ab").alias("z"))), ["Ab"]);
     assert_eq!(names(keep((lit(1) + col("k")).alias("z"))), ["k"]);
     assert_eq!(names(keep(col("Ab") + col("k"))), ["Ab"]);
-    // Whatever stands before, what is kept is the column's, and a later name is the later one.
+    // Whatever precedes it, what is kept is the column's, and a later name is the later one.
     let prefixed = method(
         "Expr.name.prefix",
         col("Ab"),

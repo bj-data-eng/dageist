@@ -502,16 +502,16 @@ struct Builder<'a> {
     schema: SchemaRef,
 }
 
-/// What a step's call after `group_by` is, where another call stands.
+/// What a step's call after `group_by` is, where another call is given.
 const GROUPED_METHOD: &str = "a `LazyGroupBy` method, such as `having` or `agg`";
 /// What ends a step that groups, where its last call is another.
 const GROUPED_END: &str = "a `LazyGroupBy` method such as `agg` to end the step";
-/// What a step is, where another call stands.
+/// What a step is, where another call is given.
 const FRAME_METHOD: &str = "a `LazyFrame` method";
-/// What an expression begins with, where another call stands.
+/// What an expression begins with, where another call is given.
 const EXPRESSION_ROOT: &str =
-    "a function that starts an expression, such as `polars.col` or `polars.when`";
-/// What follows the function an expression begins with, where another call stands.
+    "a function call that is the root of an expression, such as `polars.col` or `polars.when`";
+/// What follows the function an expression begins with, where another call is given.
 const EXPRESSION_METHOD: &str =
     "an `Expr` method, or `then`, `when` or `otherwise` after `polars.when(...)`";
 
@@ -575,7 +575,7 @@ impl Builder<'_> {
 
     /// Whether the function that begins an expression may stand in the named
     /// positions that hold the expression, as the named rules beside the
-    /// tables of allowed combinations say: `element` stands only in a pivot's
+    /// tables of allowed combinations say: `element` is given only in a pivot's
     /// aggregate. Nothing else is asked of the tables here. A row of the
     /// context table was measured with the expression ending at one entry,
     /// with one argument, such as a bare `element()` or a `lit(1)` without an
@@ -637,7 +637,7 @@ impl Builder<'_> {
                             // The calls that finish a group by without aggregates of their own,
                             // `agg` given none and `len`, read no column of the table. The others,
                             // as the sum, the first values and the head, aggregate every column
-                            // that is no key, which is a column read, so no window stands in a
+                            // that is no key, which is a column read, so no window is in a
                             // group by they finish without a column of the table to size it by.
                             match Finish::of(method_entry) {
                                 Some(Finish::Rows) => {
@@ -668,7 +668,7 @@ impl Builder<'_> {
         }
     }
 
-    /// Keeps the conditions of a call of `having`, with where each stands.
+    /// Keeps the conditions of a call of `having`, with the location of each.
     fn remember_conditions(&mut self, arguments: &Arguments) -> Result<(), Stop> {
         let conditions = self.built(group_conditions(arguments))?;
         for (at, condition) in conditions.into_iter().enumerate() {
@@ -683,7 +683,7 @@ impl Builder<'_> {
     }
 
     /// Refuses a group by where Polars' own analysis of its keys, conditions and aggregates says
-    /// that none reads a column of the table, one key is not one value and a window stands in one of
+    /// that none reads a column of the table, one key is not one value and a window is in one of
     /// them: the engine plans the window without a column of the table to size it by. `positional`
     /// is how many keys are given by position, and `aggregates` are those of the call that finishes
     /// the group by, those given by position first, as `by` and `aggs` place them.
@@ -710,8 +710,8 @@ impl Builder<'_> {
             return Ok(());
         };
         let refusal = allowed::rule_refusal(Rule::GroupWindowReadsTheTable);
-        // The path ends at the method that finishes the group by, which is not where the window
-        // stands.
+        // The path ends at the method that finishes the group by, which is not the location of
+        // the window.
         let mut path = self.path.clone();
         path.pop();
         let in_keys = |at: usize| {
@@ -764,8 +764,8 @@ impl Builder<'_> {
         };
         let refusal = allowed::rule_refusal(Rule::GroupKeysDependOnTheTable);
         let mut path = self.path.clone();
-        // The path ends at the method that finishes the group by, which is not where the key
-        // stands.
+        // The path ends at the method that finishes the group by, which is not the location of
+        // the key.
         path.pop();
         path.extend(if at < positional {
             [Segment::Parameter("by".to_owned()), Segment::Item(at)]
@@ -1231,7 +1231,7 @@ impl Builder<'_> {
     }
 
     /// The dtype `state` has where the report says it, when the dtypes are wanted: what it gives
-    /// where it stands. In an aggregate or a predicate of a group by that is what it gives for
+    /// at its location. In an aggregate or a predicate of a group by that is what it gives for
     /// each group, which is a value for an expression that aggregates and a list of the values
     /// of the group for one that does not; anywhere else it is [`resolve`](Self::resolve)'s.
     fn traced(&self, state: &Built, from_element: bool) -> Option<NativeResolution> {
@@ -1502,7 +1502,7 @@ mod tests {
             (
                 &non_finite_sibling,
                 &[][..],
-                "abs_tol: a number must be finite",
+                "abs_tol: a float must be finite",
             ),
             (
                 &group,

@@ -34,9 +34,9 @@ fn integers(id: &str, column: &str, arguments: &Arguments) -> (DataType, Vec<Opt
     let column = out.column("out").expect("a column");
     let values = column
         .cast(&DataType::Int64)
-        .expect("whole numbers")
+        .expect("integers")
         .i64()
-        .expect("whole numbers")
+        .expect("integers")
         .iter()
         .collect();
     (column.dtype().clone(), values)
@@ -163,7 +163,7 @@ fn a_duration_is_counted_in_integer_and_in_fractional_units() {
         let out = run(duration_frame().lazy().select([expr.alias("out")]));
         let column = out.column("out").expect("a column");
         assert_eq!(column.dtype(), &DataType::Int64, "{id}");
-        let values: Vec<_> = column.i64().expect("whole numbers").iter().collect();
+        let values: Vec<_> = column.i64().expect("integers").iter().collect();
         assert_eq!(values, [Some(expected), None], "{id}");
     }
     let fractions: [(&str, f64); 3] = [
@@ -257,9 +257,9 @@ fn a_datetime_is_cast_to_another_time_unit_and_keeps_its_value() {
         assert_eq!(column.dtype(), &DataType::Datetime(wanted, None), "{unit}");
         let counted: Vec<_> = column
             .cast(&DataType::Int64)
-            .expect("whole numbers")
+            .expect("integers")
             .i64()
-            .expect("whole numbers")
+            .expect("integers")
             .iter()
             .collect();
         assert_eq!(counted, [Some(expected), None], "{unit}");
@@ -270,7 +270,7 @@ fn a_datetime_is_cast_to_another_time_unit_and_keeps_its_value() {
 fn a_datetime_is_truncated_to_the_start_of_its_period_and_rounded_to_the_nearest_one() {
     // 2024-02-29 13:45:30.123456 and the date 2023-02-10, truncated and rounded by a
     // duration string.
-    let cut = |id: &str, column: &str, every: &str| {
+    let truncate_or_round = |id: &str, column: &str, every: &str| {
         let given = Arguments::new().with("every", expression_arg(lit(every)));
         let expr = method(id, col(column), &given).expect("the method builds");
         let out = run(datetime_and_date().lazy().select([expr.alias("out")]));
@@ -278,9 +278,9 @@ fn a_datetime_is_truncated_to_the_start_of_its_period_and_rounded_to_the_nearest
         let dtype = column.dtype().clone();
         let values: Vec<_> = column
             .cast(&DataType::Int64)
-            .expect("whole numbers")
+            .expect("integers")
             .i64()
-            .expect("whole numbers")
+            .expect("integers")
             .iter()
             .collect();
         (dtype, values)
@@ -288,21 +288,21 @@ fn a_datetime_is_truncated_to_the_start_of_its_period_and_rounded_to_the_nearest
     let datetime = DataType::Datetime(TimeUnit::Microseconds, None);
     // The start of the hour is 13:00 and of the month 2024-02-01: 1,709,211,600 and
     // 1,706,745,600 seconds after the Unix epoch.
-    let (dtype, values) = cut("Expr.dt.truncate", "t", "1h");
+    let (dtype, values) = truncate_or_round("Expr.dt.truncate", "t", "1h");
     assert_eq!(dtype, datetime);
     assert_eq!(values, [Some(1_709_211_600_000_000), None]);
-    let (_, values) = cut("Expr.dt.truncate", "t", "1mo");
+    let (_, values) = truncate_or_round("Expr.dt.truncate", "t", "1mo");
     assert_eq!(values, [Some(1_706_745_600_000_000), None]);
     // 13:45:30 is nearer 14:00 than 13:00, and the afternoon is nearer the next midnight.
-    let (_, values) = cut("Expr.dt.round", "t", "1h");
+    let (_, values) = truncate_or_round("Expr.dt.round", "t", "1h");
     assert_eq!(values, [Some(1_709_215_200_000_000), None]);
-    let (_, values) = cut("Expr.dt.round", "t", "1d");
+    let (_, values) = truncate_or_round("Expr.dt.round", "t", "1d");
     assert_eq!(values, [Some(1_709_251_200_000_000), None]);
     // 2023-02-01 is the 19,389th day of the epoch, 9 days before the 10th and nearer than March.
-    let (dtype, values) = cut("Expr.dt.truncate", "d", "1mo");
+    let (dtype, values) = truncate_or_round("Expr.dt.truncate", "d", "1mo");
     assert_eq!(dtype, DataType::Date);
     assert_eq!(values, [Some(19_389), None]);
-    let (_, values) = cut("Expr.dt.round", "d", "1mo");
+    let (_, values) = truncate_or_round("Expr.dt.round", "d", "1mo");
     assert_eq!(values, [Some(19_389), None]);
 }
 
@@ -338,9 +338,9 @@ fn a_date_or_a_datetime_is_given_the_time_it_is_combined_with() {
         let column = out.column("out").expect("a column");
         let values: Vec<_> = column
             .cast(&DataType::Int64)
-            .expect("whole numbers")
+            .expect("integers")
             .i64()
-            .expect("whole numbers")
+            .expect("integers")
             .iter()
             .collect();
         (column.dtype().clone(), values)
@@ -403,7 +403,7 @@ fn a_datetime_is_written_by_a_format_and_by_iso_where_none_is_given() {
         assert_eq!(column.dtype(), &DataType::String, "{id}");
         column
             .str()
-            .expect("text")
+            .expect("a string")
             .iter()
             .map(|value| value.map(str::to_owned))
             .collect::<Vec<_>>()
@@ -450,9 +450,9 @@ fn the_components_of_a_datetime_are_replaced_by_the_ones_given_and_the_rest_is_k
         let dtype = column.dtype().clone();
         let values: Vec<_> = column
             .cast(&DataType::Int64)
-            .expect("whole numbers")
+            .expect("integers")
             .i64()
-            .expect("whole numbers")
+            .expect("integers")
             .iter()
             .collect();
         (dtype, values)

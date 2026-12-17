@@ -58,7 +58,7 @@ fn lists(rows: &[Option<&[i64]>]) -> DataFrame {
 }
 
 fn integers(series: &Series) -> Vec<Option<i64>> {
-    series.i64().expect("whole numbers").iter().collect()
+    series.i64().expect("integers").iter().collect()
 }
 
 /// The rows of lists whose four settings give four different numbers of values, so that a builder
@@ -440,6 +440,6 @@ fn an_argument_that_is_no_boolean_is_refused() {
             col("a"),
             &Arguments::new().with("keep_nulls", Argument::Choice("yes".to_owned())),
         );
-        assert!(refused.is_err(), "{id} took a word for a flag");
+        assert!(refused.is_err(), "{id} took a string for a Boolean");
     }
 }

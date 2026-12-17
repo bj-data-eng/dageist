@@ -22,7 +22,7 @@ fn strings(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<Str
         .column("out")
         .expect("a column")
         .str()
-        .expect("text")
+        .expect("a string")
         .iter()
         .map(|value| value.map(str::to_owned))
         .collect()
@@ -44,7 +44,7 @@ fn unsigned(frame: &DataFrame, expression: Expr) -> Vec<Option<u64>> {
         .column("out")
         .expect("a column")
         .u64()
-        .expect("unsigned whole numbers")
+        .expect("unsigned integers")
         .iter()
         .collect()
 }

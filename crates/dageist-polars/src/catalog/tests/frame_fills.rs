@@ -235,7 +235,7 @@ fn a_boolean_fills_only_the_columns_of_booleans() {
     assert_eq!(strings(&frame, "s")[1], None);
 }
 
-/// A value that is not a number or a Boolean written alone, as the literal with a dtype, is an
+/// A value that is not numeric or a Boolean written alone, as the literal with a dtype, is an
 /// expression to Python, which fills every column with it, and Polars gives each column the
 /// supertype of the two.
 #[test]
@@ -423,8 +423,8 @@ fn a_boolean_given_a_dtype_fills_every_column_as_an_expression_does() {
     );
 }
 
-/// A number given a dtype fills every column too, where the number written bare fills those of
-/// numbers: Python's `pl.lit(0.5, dtype=pl.Float64)` makes the numbers floats and the string
+/// A numeric literal given a dtype fills every column too, where one written without a dtype fills those of
+/// numeric dtypes: Python's `pl.lit(0.5, dtype=pl.Float64)` makes the numeric columns floats and the string
 /// column a string.
 #[test]
 fn a_number_given_a_dtype_fills_every_column_as_an_expression_does() {

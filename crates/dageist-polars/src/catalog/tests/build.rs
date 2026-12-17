@@ -421,7 +421,7 @@ fn lit_gives_the_dtype_polars_gives_a_literal_with_dtype() {
 #[test]
 fn lit_with_a_dtype_refuses_a_value_that_does_not_fit_it() {
     let given = Arguments::new()
-        .with("value", string("not a number"))
+        .with("value", string("not an integer"))
         .with("dtype", Argument::Dtype(DataType::Int64));
     let error = function("polars.lit", &given).unwrap_err();
     assert!(matches!(error, BuildError::Rejected(_)), "{error}");
@@ -511,8 +511,8 @@ fn filter_keeps_the_rows_every_condition_holds_for() {
     let rows = run(step("LazyFrame.filter", sample(), &equal).unwrap());
     assert_eq!(integers(&rows, "i"), [Some(2)]);
 
-    let nothing = step("LazyFrame.filter", sample(), &no_arguments()).unwrap();
-    assert_eq!(run(nothing).height(), 3);
+    let unfiltered = step("LazyFrame.filter", sample(), &no_arguments()).unwrap();
+    assert_eq!(run(unfiltered).height(), 3);
     assert_eq!(
         names(sample()),
         names(step("LazyFrame.filter", sample(), &by_boolean).unwrap())

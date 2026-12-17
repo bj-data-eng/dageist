@@ -23,7 +23,7 @@ fn table() -> DataFrame {
 
 /// What `id` makes, given `arguments`, selected from `frame`, as Polars plans and runs it.
 fn selected(id: &str, arguments: &Arguments, frame: DataFrame) -> DataFrame {
-    let expr = function(id, arguments).expect("the start builds");
+    let expr = function(id, arguments).expect("the function builds");
     run(frame.lazy().select([expr]))
 }
 
@@ -68,7 +68,7 @@ fn column(frame: &DataFrame, name: &str) -> Series {
 fn floats(series: &Series) -> Vec<Option<f64>> {
     series
         .cast(&DataType::Float64)
-        .expect("a number")
+        .expect("a float")
         .f64()
         .unwrap()
         .iter()
@@ -348,7 +348,7 @@ fn the_count_is_the_expression_it_is_given() {
 // ---- first, last and nth -----------------------------------------------------------------------
 
 fn resolved_schema(id: &str, arguments: &Arguments) -> Result<Vec<(String, DataType)>, String> {
-    let expr = function(id, arguments).expect("the start builds");
+    let expr = function(id, arguments).expect("the function builds");
     crate::startup::ensure();
     let mut frame = table().lazy().select([expr]);
     frame

@@ -81,7 +81,7 @@ fn integer_values(frame: &DataFrame, name: &str) -> Vec<Option<i64>> {
         .column(name)
         .expect("a column")
         .i64()
-        .expect("whole numbers")
+        .expect("integers")
         .iter()
         .collect()
 }
@@ -157,7 +157,11 @@ fn having_keeps_the_groups_every_predicate_holds_for() {
     )
     .expect("a chain"));
     assert_eq!(frame.height(), 1);
-    let key = frame.column("k").expect("a column").str().expect("text");
+    let key = frame
+        .column("k")
+        .expect("a column")
+        .str()
+        .expect("a string");
     // Only the second group holds more than one row and has a sum of `y` above 3.5.
     assert_eq!(key.get(0), Some("b"));
 }
@@ -315,6 +319,10 @@ fn a_key_given_by_name_is_a_column_of_that_name() {
         .sort(["key"], SortMultipleOptions::default())
         .expect("a sort");
     assert_eq!(frame.get_column_names(), ["key", "len"]);
-    let key = frame.column("key").expect("a column").str().expect("text");
+    let key = frame
+        .column("key")
+        .expect("a column")
+        .str()
+        .expect("a string");
     assert_eq!(key.iter().collect::<Vec<_>>(), [Some("A"), Some("B")]);
 }

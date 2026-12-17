@@ -91,7 +91,7 @@ fn series(dtype: Representative, name: &str) -> Series {
         .into_series(),
         other => ints(name)
             .cast(&polars_example_dtype(other))
-            .unwrap_or_else(|error| panic!("whole numbers cast to {other}: {error}")),
+            .unwrap_or_else(|error| panic!("integers cast to {other}: {error}")),
     }
 }
 

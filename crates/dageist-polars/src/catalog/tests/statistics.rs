@@ -395,7 +395,7 @@ fn append_follows_the_values_with_the_values_of_another() {
             Some(9.0),
         ],
     );
-    // Without `upcast` an integer and a float do not meet: Polars refuses it as it collects.
+    // Without `upcast` an integer and a float have no supertype: Polars refuses it as it collects.
     let strict = Arguments::new()
         .with("other", expression_arg(col("a")))
         .with("upcast", boolean(false));
@@ -505,14 +505,14 @@ fn extend_constant_reads_the_first_value_of_a_count_of_a_column_as_polars_does()
     assert!(said.contains("n can not be None"), "{said}");
     let negative_first = (col("i") * lit(-1_i64)).first();
     assert!(refused(table(), extended(negative_first)).contains("failed"));
-    let not_a_number = (col("i").cast(DataType::String) + lit("x")).first();
-    assert!(refused(table(), extended(not_a_number)).contains("failed"));
+    let not_an_integer = (col("i").cast(DataType::String) + lit("x")).first();
+    assert!(refused(table(), extended(not_an_integer)).contains("failed"));
     // The column's first value counts: the rest are not asked.
     let first_fine = (col("i") - lit(1_i64)).first();
     assert_eq!(
         selected(table(), extended(first_fine)).height(),
         6,
-        "a count of none adds nothing"
+        "a count of null adds no row"
     );
     let a_float = (col("i").cast(DataType::Float64) * lit(1.5_f64)).first();
     assert_eq!(selected(table(), extended(a_float)).height(), 7);

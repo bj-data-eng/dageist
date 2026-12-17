@@ -169,7 +169,7 @@ pub(super) fn repeat_count(count: Expr) -> Expr {
 }
 
 /// Wraps `count`, the number of values `extend_constant` adds, in a check that ends the execution
-/// where the first value of the count is one that Polars does not read as a number of values, which
+/// where the first value of the count is one that Polars does not cast to a count of values, which
 /// its streaming engine unwraps and panics on and its in-memory engine refuses with an error, and
 /// passes the count on unchanged otherwise. A count given as a literal is left as it is: the walk
 /// refuses the ones Polars cannot read, whatever the values are.
@@ -311,7 +311,7 @@ fn reads_no_column(expression: &Expr, windows_read_nothing: bool) -> bool {
         })
 }
 
-/// Whether a window stands in `expression`.
+/// Whether a window is in `expression`.
 fn holds_a_window(expression: &Expr) -> bool {
     expression
         .into_iter()
@@ -333,7 +333,7 @@ fn aggregates_a_non_scalar(key: &Expr, schema: &Schema) -> bool {
     })
 }
 
-/// Where a window stands in a group by that Polars plans without a column of the table.
+/// Where a window is in a group by that Polars plans without a column of the table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum WindowIn {
     /// The key of this position among the keys, those given by position first.
@@ -833,7 +833,7 @@ mod tests {
             for number in [3_i64, 0] {
                 let series = Series::new("literal".into(), [number])
                     .strict_cast(&dtype)
-                    .expect("a number of the dtype");
+                    .expect("an integer of the dtype");
                 let scalar = Scalar::new(
                     series.dtype().clone(),
                     series.get(0).expect("a value").into_static(),
@@ -845,7 +845,7 @@ mod tests {
             // The guard reads an `n` of 16 and a `fraction` of 3 at the most.
             let series = Series::new("literal".into(), [16_i64])
                 .strict_cast(&dtype)
-                .expect("a number of the dtype");
+                .expect("an integer of the dtype");
             let scalar = Scalar::new(
                 series.dtype().clone(),
                 series.get(0).expect("a value").into_static(),

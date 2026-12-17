@@ -33,7 +33,7 @@ pub(super) const LANE_THREAD_PREFIX: &str = "engine-native-";
 /// The names the worker's other threads begin with.
 const WORKER_THREAD_PREFIX: &str = "engine-";
 /// What a panic that carries no string message says.
-const NO_MESSAGE: &str = "a panic with no text";
+const NO_MESSAGE: &str = "a panic with no message";
 
 /// What a panic said and where it was raised.
 #[derive(Clone)]

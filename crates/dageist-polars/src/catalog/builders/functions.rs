@@ -52,7 +52,7 @@ pub(super) fn literal_without_dtype(
 pub(super) fn polars_lit(arguments: &Arguments) -> Result<Expr, BuildError> {
     if arguments.boolean("allow_object", false)? {
         return Err(refused(
-            "`allow_object=True` lets Python Polars make an `Object` literal of a Python object, which a step document cannot hold; set `allow_object=False`",
+            "`polars.lit` takes `allow_object=False` only, as a step document holds no `Object` literal. Set `allow_object=False`.",
         ));
     }
     let value = arguments.get("value").ok_or(BuildError::Missing {
@@ -183,7 +183,7 @@ pub(crate) fn list_literal(
         Some(DataType::Null) => return Ok(Scalar::new(DataType::Null, AnyValue::Null)),
         Some(_) => {
             return Err(refused(
-                "Python Polars makes a list literal a `List` or an `Array`, or a null given `Null`; set `dtype` to a `List` dtype, or remove it",
+                "A list literal has a `List` or `Array` dtype, or is a null given `Null`. Set `dtype` to a `List` dtype, or remove it.",
             ));
         }
     }
@@ -365,7 +365,7 @@ pub(super) fn polars_from_epoch(arguments: &Arguments) -> Result<Expr, BuildErro
 pub(in crate::catalog) fn lazily(arguments: &Arguments) -> Result<(), BuildError> {
     if arguments.boolean("eager", false)? {
         return Err(refused(
-            "`eager=True` makes a Python Polars `Series`, which a step cannot hold; set `eager=False`",
+            "`eager=True` gives a `Series`, which a step cannot hold. Set `eager=False`.",
         ));
     }
     Ok(())
@@ -620,8 +620,8 @@ fn temporal_elements(
     if read.null_count() > strings.null_count() {
         return Err(PolarsError::InvalidOperation(
             format!(
-                "Python Polars casts the strings of a list literal to `{name}` strictly: each \
-                 must be a valid `{name}` in the format of the first",
+                "The strings of a list literal are cast to `{name}` strictly: each \
+                 must be a valid `{name}` in the format of the first.",
                 name = python_dtype_name(element)
             )
             .into(),

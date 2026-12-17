@@ -51,7 +51,7 @@ fn arguments_for(entry: &dageist_catalog::Entry) -> Arguments {
             .filter(|parameter| matches!(parameter.name(), "statement" | "predicates"))
             .map(|parameter| (parameter.name(), argument(parameter.name()))),
     )
-    .expect("arguments for the link")
+    .expect("arguments for the method")
 }
 
 #[test]

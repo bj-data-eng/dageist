@@ -115,7 +115,7 @@ fn a_duration_of_nanoseconds_is_parsed_for_a_datetime_counted_in_them_and_refuse
     // so that the duration is refused before Polars is asked, in the words Polars gives of an
     // interval that a range rounds down to zero.
     let error = check_duration("1ns", DurationUse::Round, &counted(TimeUnit::Microseconds))
-        .expect_err("a length of nothing");
+        .expect_err("a zero duration");
     assert_eq!(
         error.reason(),
         "interval 1ns is too small for time unit us and was rounded down to zero"
@@ -162,7 +162,7 @@ fn a_round_by_a_duration_of_zero_is_refused_where_polars_divides_by_it_and_nowhe
     // A `Datetime` with a zone goes the way of its calendar, which refuses a duration of zero in
     // its own words, and does not divide by it.
     assert_eq!(check_duration("999us", DurationUse::Round, &berlin), Ok(()));
-    let error = check_duration("0d", DurationUse::Round, &berlin).expect_err("a length of nothing");
+    let error = check_duration("0d", DurationUse::Round, &berlin).expect_err("a zero duration");
     assert_eq!(error.reason(), "duration cannot be zero");
     // The truncation by a duration of zero leaves the `Datetime` as it is.
     assert_eq!(check_duration("0d", DurationUse::Truncate, &utc), Ok(()));

@@ -62,7 +62,7 @@ fn drawn(entry: &str, frame: &DataFrame, arguments: &Arguments) -> Series {
 fn integer_values(series: &Series) -> Vec<i64> {
     series
         .i64()
-        .expect("whole numbers")
+        .expect("integers")
         .iter()
         .map(|value| value.expect("no null"))
         .collect()
@@ -179,7 +179,7 @@ fn a_sample_larger_than_what_it_follows_is_refused_by_polars_and_so_is_a_negativ
         .lazy()
         .select([built.alias("out")])
         .collect()
-        .expect_err("a count below nothing");
+        .expect_err("a negative count");
     assert!(error.to_string().contains("conversion from"), "{error}");
     let built = method(LIST_SAMPLE, col("a"), &seeded(fraction(1.5))).expect("the method builds");
     let error = lists()

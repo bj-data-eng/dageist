@@ -34,9 +34,9 @@ fn reinterpreted(values: Series, arguments: &Arguments) -> Series {
 fn strings(series: &Series) -> Vec<Option<String>> {
     series
         .cast(&DataType::String)
-        .expect("a cast to text")
+        .expect("a cast to `String`")
         .str()
-        .expect("text")
+        .expect("a string")
         .iter()
         .map(|value| value.map(str::to_owned))
         .collect()
@@ -262,8 +262,8 @@ fn a_call_gives_signed_or_a_dtype_and_not_both_and_not_neither() {
     );
 }
 
-/// An argument of the wrong kind is refused: a word where a Boolean stands and a Boolean where a
-/// dtype stands.
+/// An argument of the wrong kind is refused: a string where a Boolean is expected and a Boolean where a
+/// dtype is expected.
 #[test]
 fn an_argument_of_the_wrong_kind_is_refused() {
     let word = Arguments::new().with("signed", Argument::Choice("yes".to_owned()));

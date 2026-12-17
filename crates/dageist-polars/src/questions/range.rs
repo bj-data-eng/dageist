@@ -484,8 +484,8 @@ fn calendar_refusal(
             .any(|bound| !(calendar_first..=calendar_last).contains(bound))
     {
         return Some(
-            "a bound of the range is a moment out of range for the calendar of the time zone it \
-             is cast to, that of the moments from -262143-01-01 to 262142-12-31"
+            "a bound of the range is a `Datetime` out of range for the calendar of the time zone it \
+             is cast to, that of the `Datetime` values from -262143-01-01 to 262142-12-31"
                 .to_owned(),
         );
     }
@@ -582,13 +582,13 @@ fn calendar_refusal(
     if steps_from_start && !(chrono_first..=chrono_last).contains(&start) {
         return Some(format!(
             "the range starts at {start} {word}, which is out of range for the calendar its \
-             interval needs, that of the moments from -262143-01-01 to 262142-12-31"
+             interval needs, that of the `Datetime` values from -262143-01-01 to 262142-12-31"
         ));
     }
     if end > chrono_last {
         return Some(format!(
             "the range ends at {end} {word}, which is out of range for the calendar its interval \
-             needs, that of the moments from -262143-01-01 to 262142-12-31"
+             needs, that of the `Datetime` values from -262143-01-01 to 262142-12-31"
         ));
     }
     // The size of the range is `(end - start) / duration + 1` in an `i64` that wraps, as a count
@@ -618,7 +618,7 @@ fn exceeds_temporal_cap(first: i128, last: i128, step: u128) -> bool {
 /// What a bound of a range is.
 enum Bound {
     /// The nanoseconds since the Unix epoch or since midnight, where it is a `Datetime`, a `Time`
-    /// or a number that a time range reads so.
+    /// or an integer that a time range reads so.
     At(i128),
     /// A null, which Polars refuses at once.
     Null,

@@ -174,7 +174,7 @@ fn ceil_and_floor_round_to_the_integer_above_and_below_and_leave_integers() {
     );
     for id in ["Expr.ceil", "Expr.floor", "Expr.round", "Expr.truncate"] {
         let built = method(id, col("i"), &no_arguments()).unwrap();
-        assert_eq!(dtype_of(&built), DataType::Int64, "{id} of whole numbers");
+        assert_eq!(dtype_of(&built), DataType::Int64, "{id} of integers");
     }
 }
 
@@ -332,8 +332,8 @@ fn significant_figures_must_be_given_and_fit_a_signed_32_bit_number() {
             "{digits}"
         );
     }
-    // Polars refuses fewer than one figure at execution, not when it builds: a negative number
-    // of figures is a number the binding takes.
+    // Polars refuses fewer than one figure at execution, not when it builds: a negative integer
+    // of figures is an integer the binding takes.
     let given = Arguments::new().with("digits", integer_literal(-3));
     let built: Expr = method("Expr.round_sig_figs", col("f"), &given).unwrap();
     assert_eq!(dtype_of(&built), DataType::Float64);

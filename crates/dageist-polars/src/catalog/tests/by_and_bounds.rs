@@ -19,7 +19,7 @@ fn integer_values(frame: &DataFrame, expression: Expr) -> Vec<Option<i64>> {
         .column("out")
         .expect("a column")
         .i64()
-        .expect("whole numbers")
+        .expect("integers")
         .iter()
         .collect()
 }
@@ -29,7 +29,7 @@ fn string_values(frame: &DataFrame, expression: Expr) -> Vec<Option<String>> {
         .column("out")
         .expect("a column")
         .str()
-        .expect("text")
+        .expect("a string")
         .iter()
         .map(|value| value.map(str::to_owned))
         .collect()
@@ -267,7 +267,7 @@ fn top_k_by_and_bottom_k_by_refuse_keys_and_booleans_that_do_not_pair() {
                 method(id, col("x"), &unset),
                 Err(BuildError::WrongKind { parameter, .. }) if parameter == "reverse"
             ),
-            "{id}: a flag that is not set"
+            "{id}: a Boolean that is not set"
         );
         assert!(
             matches!(
@@ -426,7 +426,7 @@ fn top_k_and_bottom_k_refuse_what_python_refuses() {
                 step(id, frame(), &unset),
                 Err(BuildError::WrongKind { parameter, .. }) if parameter == "reverse"
             ),
-            "{id}: a flag that is not set"
+            "{id}: a Boolean that is not set"
         );
         let negative = Arguments::new()
             .with("k", Argument::Integer(-1))

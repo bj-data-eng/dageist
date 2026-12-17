@@ -241,7 +241,7 @@ fn coalesce_gives_the_first_value_that_is_not_null_in_the_order_written() {
     );
 }
 
-/// An integer and a float meet in a float, and a last value that is a literal fills the row
+/// An integer and a float have a float as their supertype, and a last value that is a literal fills the row
 /// where all the others are null: the second row is -1.
 #[test]
 fn coalesce_coerces_its_values_in_one_dtype_and_ends_on_a_literal() {
@@ -420,7 +420,7 @@ fn coalesce_is_refused_when_it_is_told_to_be_eager() {
     assert!(
         refused
             .to_string()
-            .contains("`eager=True` makes a Python Polars `Series`"),
+            .contains("`eager=True` gives a `Series`"),
         "{refused}"
     );
 }

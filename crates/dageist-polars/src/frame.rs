@@ -64,13 +64,13 @@ pub(crate) fn parameter_value(dtype: &str, text: &str) -> Result<Scalar, String>
         "Int64" => trimmed
             .parse::<i64>()
             .map(|value| Scalar::new(DataType::Int64, AnyValue::Int64(value)))
-            .map_err(|_| format!("{text:?} is not a whole number")),
+            .map_err(|_| format!("{text:?} is not an integer")),
         "Float64" => trimmed
             .parse::<f64>()
             .ok()
             .filter(|value| value.is_finite())
             .map(|value| Scalar::new(DataType::Float64, AnyValue::Float64(value)))
-            .ok_or_else(|| format!("{text:?} is not a number")),
+            .ok_or_else(|| format!("{text:?} is not a float")),
         "Boolean" => match trimmed {
             "true" => Ok(true),
             "false" => Ok(false),

@@ -137,7 +137,7 @@ fn set_sorted_refuses_an_argument_that_is_no_boolean() {
             col("a"),
             &Arguments::new().with(name, Argument::Choice("yes".to_owned())),
         );
-        assert!(refused.is_err(), "{name} took a word for a flag");
+        assert!(refused.is_err(), "{name} took a string for a Boolean");
     }
 }
 

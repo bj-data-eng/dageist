@@ -43,7 +43,7 @@ fn root(given: Vec<(&str, Argument)>) -> Result<Conditional, BuildError> {
     let arguments = Arguments::for_entry(entry, given)?;
     match builder_for(entry) {
         Build::Condition(build) => build(&arguments),
-        other => panic!("polars.when is {other:?}, not the start of a condition"),
+        other => panic!("polars.when is {other:?}, not the root of a condition"),
     }
 }
 
@@ -374,7 +374,7 @@ fn a_string_for_a_value_is_refused_before_it_is_built() {
     let entry = entry("When.then").expect("an entry");
     let error = Arguments::for_entry(entry, [("statement", string("foo"))])
         .err()
-        .expect("text is not an expression");
+        .expect("a string is not an expression");
     assert!(
         matches!(
             &error,

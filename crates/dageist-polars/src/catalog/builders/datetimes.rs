@@ -182,7 +182,7 @@ pub(super) fn dt_dst_offset(expr: Expr, _: &Arguments) -> Result<Expr, BuildErro
     Ok(expr.dt().dst_offset())
 }
 
-/// A `Datetime` converted to the time zone, which keeps its instant and changes its local time.
+/// A `Datetime` cast to the time zone, which keeps its instant and changes its local time.
 /// Python takes a zone only, so `None` is refused.
 pub(super) fn dt_convert_time_zone(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     let zone = arguments

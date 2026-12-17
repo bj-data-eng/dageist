@@ -18,7 +18,7 @@ fn strings(frame: &DataFrame, id: &str, arguments: &Arguments) -> Vec<Option<Str
     out.column("out")
         .expect("a column")
         .str()
-        .expect("text")
+        .expect("a string")
         .iter()
         .map(|value| value.map(str::to_owned))
         .collect()
@@ -386,9 +386,9 @@ fn substrings(words: &DataFrame, arguments: &Arguments) -> Vec<Option<Vec<String
         .map(|at| {
             lists.get_as_series(at).map(|row| {
                 row.str()
-                    .expect("text")
+                    .expect("a string")
                     .iter()
-                    .map(|substring| substring.expect("a piece").to_owned())
+                    .map(|substring| substring.expect("a substring").to_owned())
                     .collect()
             })
         })
@@ -492,7 +492,7 @@ fn a_join_gives_one_string_and_skips_nulls_unless_it_is_asked_to_keep_them() {
             .column("out")
             .expect("a column")
             .str()
-            .expect("text")
+            .expect("a string")
             .iter()
             .map(|value| value.map(str::to_owned))
             .collect()
@@ -520,10 +520,7 @@ fn a_str_method_refuses_integers() {
     ] {
         let on_numbers = method(id, col("i"), &no_arguments()).expect("the method builds");
         let frame = super::build::sample().select([on_numbers.alias("out")]);
-        assert!(
-            frame.clone().collect().is_err(),
-            "{id} refuses whole numbers"
-        );
+        assert!(frame.clone().collect().is_err(), "{id} refuses integers");
     }
 }
 
@@ -886,7 +883,7 @@ fn a_group_is_extracted_by_its_number_and_every_match_by_the_pattern() {
                 .map(|at| {
                     lists.get_as_series(at).map(|row| {
                         row.str()
-                            .expect("text")
+                            .expect("a string")
                             .iter()
                             .map(|substring| substring.expect("a match").to_owned())
                             .collect::<Vec<_>>()
@@ -939,7 +936,7 @@ fn the_groups_of_a_pattern_are_the_fields_of_a_struct_of_what_each_matched() {
             .field_by_name(name)
             .expect("a field")
             .str()
-            .expect("text")
+            .expect("a string")
             .iter()
             .map(|cell| cell.map(str::to_owned))
             .collect()

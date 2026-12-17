@@ -233,7 +233,7 @@ fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from
         DataType::Datetime(TimeUnit::Microseconds, None),
     );
     assert_eq!(
-        format!("{}", datetime.get(0).expect("a moment")),
+        format!("{}", datetime.get(0).expect("a `Datetime`")),
         "1970-01-01 00:00:00.000001"
     );
     let offset = elements(
@@ -244,11 +244,11 @@ fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from
         DataType::Datetime(TimeUnit::Microseconds, None),
     );
     assert_eq!(
-        format!("{}", offset.get(0).expect("a moment")),
+        format!("{}", offset.get(0).expect("a `Datetime`")),
         "2020-01-05 23:02:03"
     );
     assert_eq!(
-        format!("{}", offset.get(1).expect("a moment")),
+        format!("{}", offset.get(1).expect("a `Datetime`")),
         "2020-01-06 01:02:03"
     );
     // A `Datetime` of a zone, of a time unit other than nanoseconds: a string is parsed in the
@@ -266,7 +266,7 @@ fn a_date_a_datetime_and_a_time_are_integers_or_the_strings_they_are_parsed_from
                 TimeZone::opt_try_new(Some("Europe/Berlin")).expect("a zone"),
             ),
         );
-        assert_eq!(format!("{}", berlin.get(0).expect("a moment")), said);
+        assert_eq!(format!("{}", berlin.get(0).expect("a `Datetime`")), said);
     }
     let named = elements(vec![string("2020-01-06")], DataType::Date);
     assert_eq!(format!("{}", named.get(0).expect("a day")), "2020-01-06");
@@ -333,11 +333,11 @@ fn a_string_that_follows_another_pattern_than_the_first_is_refused_not_made_a_nu
         naive.clone(),
     );
     assert_eq!(
-        format!("{}", both.get(0).expect("a moment")),
+        format!("{}", both.get(0).expect("a `Datetime`")),
         "2020-01-06 00:00:00"
     );
     assert_eq!(
-        format!("{}", both.get(1).expect("a moment")),
+        format!("{}", both.get(1).expect("a `Datetime`")),
         "2020-01-06 01:02:03"
     );
     let spaced = elements(
@@ -390,7 +390,7 @@ fn a_string_in_a_list_literal_of_durations_is_refused_by_what_the_literal_takes(
             vec![string("x"), null_boolean()],
             Some(DataType::List(Box::new(DataType::Duration(unit)))),
         );
-        let refused = function("polars.lit", &given).expect_err("a string as a length of time");
+        let refused = function("polars.lit", &given).expect_err("a string as a `Duration`");
         assert_eq!(refused.to_string(), said);
     }
 }
@@ -406,7 +406,7 @@ fn booleans_and_strings_are_held_only_by_their_own_dtype() {
     assert!(refused(vec![integer_literal(1)], DataType::String));
     assert!(refused(vec![boolean(true)], DataType::String));
     let strings = elements(vec![string("a")], DataType::String);
-    assert_eq!(strings.str().expect("text").get(0), Some("a"));
+    assert_eq!(strings.str().expect("a string").get(0), Some("a"));
 }
 
 #[test]

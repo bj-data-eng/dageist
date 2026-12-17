@@ -229,7 +229,7 @@ fn cast_of_no_pair_leaves_every_column_as_it_was() {
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3)]);
 }
 
-/// Python's `cast({"s": pl.Int64})` and the same with `strict=False`: a string that is no number
+/// Python's `cast({"s": pl.Int64})` and the same with `strict=False`: a string that is not an integer
 /// refuses the cast where it is strict, which it is where `strict` is not given, and gives a null
 /// where it is not.
 #[test]
@@ -249,7 +249,7 @@ fn cast_is_strict_unless_told_otherwise() {
 
 /// Python's `cast(pl.Int64)` and the same with `strict=True` and `strict=False`, of a column of the
 /// strings "1" and "x" and a null: the cast of every column is as strict as the pairs' is, so a
-/// string that is no number refuses it unless `strict` is false, which gives it a null.
+/// string that is not an integer refuses it unless `strict` is false, which gives it a null.
 #[test]
 fn cast_of_one_dtype_is_strict_unless_told_otherwise() {
     let given = |strict: Option<bool>| {
@@ -270,7 +270,7 @@ fn cast_of_one_dtype_is_strict_unless_told_otherwise() {
     assert_eq!(integers(&lenient, "s"), [Some(1), None, None]);
 }
 
-/// Python's `cast({"f": pl.Int8})` of 300.5: a number past the edges of the dtype is refused
+/// Python's `cast({"f": pl.Int8})` of 300.5: a float past the edges of the dtype is refused
 /// where the cast is strict and is a null where it is not.
 #[test]
 fn cast_of_a_number_past_the_edges_of_the_dtype_is_refused_where_strict_and_null_where_not() {
@@ -834,9 +834,9 @@ fn unpivot_refuses_a_name_that_is_a_column_or_the_name_of_the_other() {
             .with("on", columns(&["a"]))
             .with("index", columns(&["k"]))
     };
-    let meets = on_a().with("variable_name", string("k"));
+    let clashing = on_a().with("variable_name", string("k"));
     assert!(
-        refusal(step("LazyFrame.unpivot", wide(), &meets).unwrap())
+        refusal(step("LazyFrame.unpivot", wide(), &clashing).unwrap())
             .contains("duplicate column name 'k'")
     );
     let twice = on_a()

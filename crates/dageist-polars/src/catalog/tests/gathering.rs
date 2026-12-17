@@ -130,7 +130,7 @@ fn concat_list_gathers_each_row_into_a_list() {
     );
 }
 
-/// An integer and a float meet as `Float64` in the list, as Python's `List(Float64)` does.
+/// An integer and a float have the supertype `Float64` in the `List`, as Python's `List(Float64)` does.
 #[test]
 fn concat_list_coerces_to_the_supertype_of_its_elements() {
     assert_eq!(
@@ -164,7 +164,7 @@ fn concat_arr_gathers_each_row_into_an_array_as_wide_as_its_expressions() {
 }
 
 /// An array holds one dtype: Polars refuses an integer beside a float at schema resolution, where
-/// `concat_list` meets the supertype.
+/// `concat_list` casts to the supertype.
 #[test]
 fn concat_arr_refuses_elements_of_two_dtypes() {
     let built = function("polars.concat_arr", &first_and_more(&["a", "f"])).unwrap();
@@ -401,7 +401,7 @@ fn arg_sort_by_refuses_booleans_that_do_not_pair_with_its_expressions() {
                 function("polars.arg_sort_by", &short),
                 Err(BuildError::WrongKind { parameter, .. }) if parameter == name
             ),
-            "{name}: one flag for two expressions"
+            "{name}: one Boolean for two expressions"
         );
         let unset = first_and_more(&["q", "b"])
             .with(name, many(vec![boolean(true), Argument::Boolean(None)]));
@@ -410,7 +410,7 @@ fn arg_sort_by_refuses_booleans_that_do_not_pair_with_its_expressions() {
                 function("polars.arg_sort_by", &unset),
                 Err(BuildError::WrongKind { parameter, .. }) if parameter == name
             ),
-            "{name}: a flag that is not set"
+            "{name}: a Boolean that is not set"
         );
     }
 }

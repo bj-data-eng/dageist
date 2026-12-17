@@ -56,7 +56,7 @@ pub(super) fn abs(expr: Expr, _arguments: &Arguments) -> Result<Expr, BuildError
     Ok(expr.abs())
 }
 
-/// As Python folds `self & *others`: each operand meets what the ones before it gave, and
+/// As Python folds `self & *others`: each operand is combined with what the ones before it gave, and
 /// with none the expression is as it was.
 pub(super) fn and_(expr: Expr, arguments: &Arguments) -> Result<Expr, BuildError> {
     Ok(arguments

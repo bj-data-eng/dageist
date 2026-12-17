@@ -177,13 +177,13 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
             "ms",
         ),
         (
-            "round nanoseconds by a length of nothing",
+            "round nanoseconds by a zero duration",
             "0d",
             datetime(TimeUnit::Nanoseconds, None),
             "ns",
         ),
         (
-            "round an unknown moment by a length of nothing",
+            "round an unknown `Datetime` by a zero duration",
             "0ns",
             TemporalDtype::Unknown,
             "ns",
@@ -212,7 +212,7 @@ fn native_worker_refuses_a_duration_polars_panics_on_and_keeps_answering() {
     // it is, and a round by a duration the time unit holds works.
     let microseconds = datetime(TimeUnit::Microseconds, None);
     agrees(
-        "cut microseconds by a nanosecond",
+        "truncate microseconds by a nanosecond",
         in_process.check_duration(&request, "1ns", DurationUse::Truncate, &microseconds),
         worker.check_duration(&request, "1ns", DurationUse::Truncate, &microseconds),
         (),
@@ -672,7 +672,7 @@ fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_
     let in_process = InProcessEngine::new();
     let refused = [
         (
-            "the step after the end passes the last moment",
+            "the step after the end passes the last `Datetime`",
             zoned_range(
                 ([262_142, 12, 28, 0, 0], [262_142, 12, 31, 1, 0]),
                 None,
@@ -690,7 +690,7 @@ fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_
             ),
         ),
         (
-            "UTC bounds at the last moment, cast to a zone ahead of it",
+            "UTC bounds at the last `Datetime`, cast to a zone ahead of it",
             zoned_range(
                 ([262_142, 12, 31, 23, 30], [262_142, 12, 31, 23, 45]),
                 Some("UTC"),
@@ -699,7 +699,7 @@ fn native_worker_refuses_a_zoned_calendar_range_at_the_edge_of_the_calendar_and_
             ),
         ),
         (
-            "a UTC bound at the first moment, cast to a zone behind it",
+            "a UTC bound at the first `Datetime`, cast to a zone behind it",
             zoned_range(
                 ([-262_143, 1, 1, 0, 30], [-262_143, 1, 4, 0, 0]),
                 Some("UTC"),
@@ -899,7 +899,7 @@ fn write_documents_with_missing_owner(path: &Path) {
         .column("owner")
         .expect("owners")
         .str()
-        .expect("text owners")
+        .expect("string owners")
         .iter()
         .enumerate()
         .map(|(index, value)| if index == 1 { None } else { value })
@@ -1206,8 +1206,8 @@ fn input_parameters(local: &InProcessEngine, worker: &EngineClient, request: &Re
         );
     }
     for (dtype, text, expected) in [
-        ("Int64", "1.5", r#""1.5" is not a whole number"#),
-        ("Float64", "NaN", r#""NaN" is not a number"#),
+        ("Int64", "1.5", r#""1.5" is not an integer"#),
+        ("Float64", "NaN", r#""NaN" is not a float"#),
         ("Boolean", "yes", r#""yes" is neither true nor false"#),
         ("Date", "not a date", r#""not a date" is not a date"#),
         (
@@ -1965,7 +1965,7 @@ fn assert_multichunk_arrow_block(
         .map(|index| format!("{index:05}:{suffix}"))
         .collect();
     let mut part = df!("document_id" => vec![1_i64; ROWS], "payload" => values)
-        .expect("rows with a distinct text value per row");
+        .expect("rows with a distinct string value per row");
     let path = directory.join("part-00000.parquet");
     ParquetWriter::new(fs::File::create(path).expect("a test-owned Parquet file"))
         .finish(&mut part)
@@ -2463,14 +2463,14 @@ fn durations_and_ranges(
     let utc = TemporalDtype::Datetime(TimeUnit::Milliseconds, Some("UTC".to_owned()));
     let interval = "2d12h";
     agrees(
-        "cut UTC by days and hours",
+        "truncate UTC by days and hours",
         local.check_duration(request, interval, DurationUse::Truncate, &utc),
         worker.check_duration(request, interval, DurationUse::Truncate, &utc),
         (),
     );
     let day = TemporalDtype::Date;
     let error = agrees_on_refusal(
-        "cut a date by days and hours",
+        "truncate a date by days and hours",
         local.check_duration(request, interval, DurationUse::Truncate, &day),
         worker.check_duration(request, interval, DurationUse::Truncate, &day),
     );
