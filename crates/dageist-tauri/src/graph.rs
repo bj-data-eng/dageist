@@ -395,7 +395,7 @@ fn problem_text(problem: &Problem, session: &Session) -> String {
             .map_or_else(|| node.to_string(), |read| read.name().to_string())
     };
     match problem {
-        Problem::NoTableGiven { from, .. } => format!("{} gives nothing yet", named(from)),
+        Problem::NoTableGiven { from, .. } => format!("{} gives no table yet", named(from)),
         other => other.to_string(),
     }
 }
