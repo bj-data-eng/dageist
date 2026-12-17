@@ -998,9 +998,9 @@ pub(crate) fn table_fixture_metadata(
         height,
         columns: columns
             .iter()
-            .map(|&(name, data_type, numeric)| WireColumnInfo {
+            .map(|&(name, dtype, numeric)| WireColumnInfo {
                 name: name.to_owned(),
-                data_type: data_type.to_owned(),
+                dtype: dtype.to_owned(),
                 numeric,
             })
             .collect(),

@@ -684,7 +684,7 @@ pub struct WireColumnInfo {
     /// The name of the column.
     pub name: String,
     /// The engine's displayed dtype.
-    pub data_type: String,
+    pub dtype: String,
     /// Whether the renderer aligns cells as numbers.
     pub numeric: bool,
 }
@@ -701,7 +701,7 @@ impl WireTableMetadata {
             .iter()
             .map(|column| WireColumnInfo {
                 name: column.name.clone(),
-                data_type: column.data_type.clone(),
+                dtype: column.dtype.clone(),
                 numeric: column.numeric,
             })
             .collect();
@@ -729,7 +729,7 @@ impl WireTableMetadata {
                 .into_iter()
                 .map(|column| ColumnInfo {
                     name: column.name,
-                    data_type: column.data_type,
+                    dtype: column.dtype,
                     numeric: column.numeric,
                 })
                 .collect(),

@@ -199,7 +199,7 @@ fn empty_directory_gets_a_sample_and_a_working_window_of_whole_keys() {
     assert_eq!(columns.len(), SMALL_COLUMNS);
     assert_eq!(
         columns[0],
-        serde_json::json!({ "name": "document_id", "dataType": "str", "numeric": false })
+        serde_json::json!({ "name": "document_id", "dtype": "str", "numeric": false })
     );
     // Ten keys of two to eight step rows each.
     assert!((20..=80).contains(&rows), "{rows} rows for ten keys");
@@ -435,7 +435,7 @@ fn columns_say_which_of_them_hold_numbers() {
         .iter()
         .map(|column| {
             (
-                column["dataType"].as_str().expect("a dtype"),
+                column["dtype"].as_str().expect("a dtype"),
                 column["numeric"].as_bool().expect("a flag"),
             )
         })

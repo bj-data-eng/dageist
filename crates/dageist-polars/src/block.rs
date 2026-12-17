@@ -13,10 +13,10 @@ use dageist_engine_contract::{Block, ColumnInfo, EngineError};
 pub(crate) fn column_infos(schema: &Schema) -> Vec<ColumnInfo> {
     schema
         .iter()
-        .map(|(name, data_type)| ColumnInfo {
+        .map(|(name, dtype)| ColumnInfo {
             name: name.to_string(),
-            data_type: data_type.to_string(),
-            numeric: data_type.is_numeric(),
+            dtype: dtype.to_string(),
+            numeric: dtype.is_numeric(),
         })
         .collect()
 }

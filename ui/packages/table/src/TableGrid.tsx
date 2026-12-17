@@ -334,7 +334,7 @@ export function TableGrid({
               }}
             >
               <span className="overflow-hidden font-semibold text-ellipsis">{column.name}</span>
-              <span className="font-mono text-[11px] text-muted">{column.dataType}</span>
+              <span className="font-mono text-[11px] text-muted">{column.dtype}</span>
             </div>
           ))}
         </div>

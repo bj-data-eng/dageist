@@ -45,26 +45,14 @@ describe('the shape of an opened table', () => {
       figures: { rows: '46 rows', columns: '12 columns', opened: '12.0 ms' },
     });
     expect(workingWindow.columns).toHaveLength(12);
-    expect(workingWindow.columns[0]).toEqual({
-      name: 'document_id',
-      dataType: 'str',
-      numeric: false,
-    });
+    expect(workingWindow.columns[0]).toEqual({ name: 'document_id', dtype: 'str', numeric: false });
     expect(workingWindow.columns[1]).toEqual({
       name: 'timestamp',
-      dataType: 'datetime[μs]',
+      dtype: 'datetime[μs]',
       numeric: false,
     });
-    expect(workingWindow.columns[8]).toEqual({
-      name: 'measure_001',
-      dataType: 'f64',
-      numeric: true,
-    });
-    expect(workingWindow.columns[9]).toEqual({
-      name: 'measure_002',
-      dataType: 'i32',
-      numeric: true,
-    });
+    expect(workingWindow.columns[8]).toEqual({ name: 'measure_001', dtype: 'f64', numeric: true });
+    expect(workingWindow.columns[9]).toEqual({ name: 'measure_002', dtype: 'i32', numeric: true });
 
     const result = decodeTable(resultFixture);
     expect(result.rows).toBe(192);
@@ -89,8 +77,8 @@ describe('the shape of an opened table', () => {
     expect(refusal(decodeTable, replaced(windowFixture, ['rows'], '3')).message).toBe(
       '$.rows: must be an integer, not a string',
     );
-    expect(refusal(decodeTable, without(windowFixture, ['columns', 0], 'dataType')).message).toBe(
-      '$.columns[0]: is missing the key "dataType"',
+    expect(refusal(decodeTable, without(windowFixture, ['columns', 0], 'dtype')).message).toBe(
+      '$.columns[0]: is missing the key "dtype"',
     );
     expect(refusal(decodeTable, without(windowFixture, ['columns', 0], 'numeric')).message).toBe(
       '$.columns[0]: is missing the key "numeric"',

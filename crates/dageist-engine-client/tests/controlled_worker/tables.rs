@@ -58,12 +58,12 @@ fn table_reads_preserve_roles_and_release_last_clones() {
             columns: vec![
                 ColumnInfo {
                     name: "z".to_owned(),
-                    data_type: "str".to_owned(),
+                    dtype: "str".to_owned(),
                     numeric: false
                 },
                 ColumnInfo {
                     name: "a".to_owned(),
-                    data_type: "i64".to_owned(),
+                    dtype: "i64".to_owned(),
                     numeric: true
                 },
             ],
@@ -79,17 +79,17 @@ fn table_reads_preserve_roles_and_release_last_clones() {
             columns: vec![
                 ColumnInfo {
                     name: "z".to_owned(),
-                    data_type: "u64".to_owned(),
+                    dtype: "u64".to_owned(),
                     numeric: true
                 },
                 ColumnInfo {
                     name: "a".to_owned(),
-                    data_type: "bool".to_owned(),
+                    dtype: "bool".to_owned(),
                     numeric: false
                 },
                 ColumnInfo {
                     name: "dates".to_owned(),
-                    data_type: "date".to_owned(),
+                    dtype: "date".to_owned(),
                     numeric: false
                 },
             ],

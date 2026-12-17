@@ -133,7 +133,7 @@ fn strings(frame: &DataFrame, name: &str) -> Vec<Option<String>> {
         .collect()
 }
 
-fn small(frame: &DataFrame, name: &str) -> Vec<Option<i8>> {
+fn int8_values(frame: &DataFrame, name: &str) -> Vec<Option<i8>> {
     frame.column(name).unwrap().i8().unwrap().iter().collect()
 }
 
@@ -191,7 +191,7 @@ fn cast_gives_each_pair_its_column_the_dtype_and_leaves_the_other_columns() {
         [Some("1".into()), Some("x".into()), None]
     );
     // 0.5 and 2.5 cast to an integer by truncating, as Python's does.
-    assert_eq!(small(&frame, "f"), [Some(0), None, Some(2)]);
+    assert_eq!(int8_values(&frame, "f"), [Some(0), None, Some(2)]);
 }
 
 /// Python's `cast(pl.String)`: one dtype casts every column.
@@ -289,7 +289,7 @@ fn cast_of_a_number_past_the_edges_of_the_dtype_is_refused_where_strict_and_null
             .with("strict", boolean(false)),
     )
     .unwrap();
-    assert_eq!(small(&run(lenient), "f"), [Some(0), None, None]);
+    assert_eq!(int8_values(&run(lenient), "f"), [Some(0), None, None]);
 }
 
 /// The values of a column as the integers a `Datetime` or a `Duration` counts.

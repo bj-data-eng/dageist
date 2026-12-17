@@ -579,7 +579,7 @@ fn the_sample_commands_keep_the_open_table_between_requests() {
     );
     assert_eq!(
         shape["columns"][0],
-        json!({ "name": "document_id", "dataType": "str", "numeric": false })
+        json!({ "name": "document_id", "dtype": "str", "numeric": false })
     );
 
     let block = call(

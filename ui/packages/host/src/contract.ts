@@ -46,7 +46,7 @@ export interface EngineMemoryView {
 export interface ColumnView {
   readonly name: string;
   /** The column's type, as Polars prints it. */
-  readonly dataType: string;
+  readonly dtype: string;
   /** Whether the column holds numbers, which are drawn against the right of a cell. */
   readonly numeric: boolean;
 }

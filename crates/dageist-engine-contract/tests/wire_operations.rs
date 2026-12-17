@@ -442,7 +442,7 @@ fn every_operation_pairs_with_its_typed_success_and_preserves_the_tags() {
         ),
         (
             json!({"table_metadata":{"table":{"working_window":window}}}),
-            json!({"table_metadata":{"value":{"height":3,"columns":[{"name":"i","data_type":"i64","numeric":true}]}}}),
+            json!({"table_metadata":{"value":{"height":3,"columns":[{"name":"i","dtype":"i64","numeric":true}]}}}),
         ),
         (
             json!({"block":{"table":{"stored":stored},"offset":0,"length":3,"columns":["i"]}}),

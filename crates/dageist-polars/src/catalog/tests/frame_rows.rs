@@ -45,7 +45,7 @@ fn booleans(frame: &DataFrame, name: &str) -> Vec<Option<bool>> {
     frame.column(name).unwrap().bool().unwrap().iter().collect()
 }
 
-fn small(frame: &DataFrame, name: &str) -> Vec<Option<u8>> {
+fn uint8_values(frame: &DataFrame, name: &str) -> Vec<Option<u8>> {
     frame.column(name).unwrap().u8().unwrap().iter().collect()
 }
 
@@ -124,7 +124,7 @@ fn remove_drops_the_rows_a_predicate_is_true_of_and_keeps_the_false_and_the_null
     assert_eq!(integers(&frame, "i"), [None, Some(3)]);
     assert_eq!(strings(&frame, "s"), [None, Some("c".into())]);
     assert_eq!(booleans(&frame, "b"), [Some(false), None]);
-    assert_eq!(small(&frame, "u"), [Some(2), Some(3)]);
+    assert_eq!(uint8_values(&frame, "u"), [Some(2), Some(3)]);
 }
 
 /// The reverse of `filter(pl.col("i") > 2)`, which Python keeps the rows `3` and `4` of: `remove` keeps
@@ -135,7 +135,7 @@ fn remove_is_not_the_filter_of_the_rows_left_out_where_a_predicate_is_null() {
     let removed = stepped("LazyFrame.remove", &given);
     kept_the_table(&removed);
     assert_eq!(integers(&removed, "i"), [Some(1), None]);
-    assert_eq!(small(&removed, "u"), [Some(1), Some(2)]);
+    assert_eq!(uint8_values(&removed, "u"), [Some(1), Some(2)]);
     let filtered = stepped("LazyFrame.filter", &given);
     assert_eq!(integers(&filtered, "i"), [Some(3), Some(4)]);
 }
@@ -151,7 +151,7 @@ fn several_predicates_remove_the_rows_all_of_them_are_true_of() {
     let frame = stepped("LazyFrame.remove", &given);
     kept_the_table(&frame);
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3)]);
-    assert_eq!(small(&frame, "u"), [Some(1), Some(2), Some(3)]);
+    assert_eq!(uint8_values(&frame, "u"), [Some(1), Some(2), Some(3)]);
 }
 
 /// Python's `remove(i=1)`: a constraint removes the rows its column equals the value of, and a row
@@ -164,7 +164,7 @@ fn a_constraint_removes_the_rows_its_column_equals_and_all_of_them_together() {
     let frame = stepped("LazyFrame.remove", &one);
     kept_the_table(&frame);
     assert_eq!(integers(&frame, "i"), [None, Some(3), Some(4)]);
-    assert_eq!(small(&frame, "u"), [Some(2), Some(3), Some(4)]);
+    assert_eq!(uint8_values(&frame, "u"), [Some(2), Some(3), Some(4)]);
 
     let both = Arguments::new().with(
         "constraints",
@@ -227,7 +227,7 @@ fn gather_takes_the_rows_at_the_indices_of_a_list_in_its_order() {
     assert_eq!(integers(&frame, "i"), [Some(1), Some(3)]);
     assert_eq!(strings(&frame, "s"), [Some("a".into()), Some("c".into())]);
     assert_eq!(booleans(&frame, "b"), [Some(true), None]);
-    assert_eq!(small(&frame, "u"), [Some(1), Some(3)]);
+    assert_eq!(uint8_values(&frame, "u"), [Some(1), Some(3)]);
 
     // `gather([3, 0, 0])`: an index may come twice, and the order is the list's.
     let frame = stepped(
@@ -235,7 +235,7 @@ fn gather_takes_the_rows_at_the_indices_of_a_list_in_its_order() {
         &Arguments::new().with("indices", indices(&[3, 0, 0])),
     );
     assert_eq!(integers(&frame, "i"), [Some(4), Some(1), Some(1)]);
-    assert_eq!(small(&frame, "u"), [Some(4), Some(1), Some(1)]);
+    assert_eq!(uint8_values(&frame, "u"), [Some(4), Some(1), Some(1)]);
 }
 
 /// Python's `gather([-1])` and `gather([-4])`: a negative index counts from the last row.
@@ -278,14 +278,14 @@ fn gather_gives_a_row_of_nulls_for_an_index_out_of_bounds_only_where_asked() {
     assert_eq!(integers(&frame, "i"), [None, None]);
     assert_eq!(strings(&frame, "s"), [None, None]);
     assert_eq!(booleans(&frame, "b"), [Some(false), None]);
-    assert_eq!(small(&frame, "u"), [Some(2), None]);
+    assert_eq!(uint8_values(&frame, "u"), [Some(2), None]);
 
     let past = Arguments::new()
         .with("indices", indices(&[-9, 1]))
         .with("null_on_oob", boolean(true));
     let frame = stepped("LazyFrame.gather", &past);
     assert_eq!(booleans(&frame, "b"), [None, Some(false)]);
-    assert_eq!(small(&frame, "u"), [None, Some(2)]);
+    assert_eq!(uint8_values(&frame, "u"), [None, Some(2)]);
 
     for refused in [
         Arguments::new().with("indices", indices(&[1, 7])),
@@ -343,7 +343,7 @@ fn gather_gives_a_row_of_nulls_for_a_null_index() {
     let frame = stepped("LazyFrame.gather", &by_column);
     assert_eq!(integers(&frame, "i"), [Some(1), None, Some(3), Some(4)]);
     assert_eq!(booleans(&frame, "b"), [Some(true), None, None, Some(true)]);
-    assert_eq!(small(&frame, "u"), [Some(1), None, Some(3), Some(4)]);
+    assert_eq!(uint8_values(&frame, "u"), [Some(1), None, Some(3), Some(4)]);
 }
 
 /// Indices given as a list are 64-bit integers, and a list that holds anything else is no list of
@@ -389,7 +389,10 @@ fn select_seq_repeats_the_one_value_beside_a_column() {
     let frame = stepped("LazyFrame.select_seq", &given);
     assert_eq!(names(&frame), ["u", "y"]);
     assert_eq!(dtypes(&frame), [DataType::UInt8, DataType::Int64]);
-    assert_eq!(small(&frame, "u"), [Some(2), Some(3), Some(4), Some(5)]);
+    assert_eq!(
+        uint8_values(&frame, "u"),
+        [Some(2), Some(3), Some(4), Some(5)]
+    );
     assert_eq!(integers(&frame, "y"), [Some(8); 4]);
 }
 

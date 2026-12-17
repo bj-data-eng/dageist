@@ -1651,9 +1651,9 @@ fn key_metadata(height: usize) -> TableMetadata {
         ("amount", "f64", true),
         ("confirmed", "bool", false),
     ]
-    .map(|(name, data_type, numeric)| ColumnInfo {
+    .map(|(name, dtype, numeric)| ColumnInfo {
         name: name.into(),
-        data_type: data_type.into(),
+        dtype: dtype.into(),
         numeric,
     })
     .to_vec();

@@ -15,7 +15,7 @@ pub struct ColumnInfo {
     /// The column's name.
     pub name: String,
     /// The column's Polars dtype, as Polars prints it.
-    pub data_type: String,
+    pub dtype: String,
     /// Whether the column holds numbers, which a table draws against the
     /// right of the cell.
     pub numeric: bool,

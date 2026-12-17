@@ -52,7 +52,7 @@ const KEY_COLUMN: &str = "document_id";
 #[serde(rename_all = "camelCase")]
 pub struct ColumnView {
     name: String,
-    data_type: String,
+    dtype: String,
     numeric: bool,
 }
 
@@ -83,7 +83,7 @@ impl TableView {
                 .iter()
                 .map(|column| ColumnView {
                     name: column.name.clone(),
-                    data_type: column.data_type.clone(),
+                    dtype: column.dtype.clone(),
                     numeric: column.numeric,
                 })
                 .collect(),

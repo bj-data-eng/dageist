@@ -266,12 +266,12 @@ impl TemporalKind {
 }
 
 fn temporal_range_count(
-    kind: TemporalKind,
+    dtype: TemporalKind,
     request: &TemporalRange,
     time_unit: Option<TimeUnit>,
     time_zone: Option<&str>,
 ) -> Result<RangeCount, RangeError> {
-    let default = if kind == TemporalKind::Time {
+    let default = if dtype == TemporalKind::Time {
         "1h"
     } else {
         "1d"
@@ -294,10 +294,10 @@ fn temporal_range_count(
     if interval.is_zero() || interval.negative() {
         return Err(RangeError::NonPositiveInterval);
     }
-    if kind == TemporalKind::Date && !interval.is_full_days() {
+    if dtype == TemporalKind::Date && !interval.is_full_days() {
         return Err(RangeError::DateInterval(text.to_owned()));
     }
-    if kind == TemporalKind::Time
+    if dtype == TemporalKind::Time
         && let Some(unit) = ["y", "mo", "w", "d"]
             .into_iter()
             .find(|unit| text.contains(unit))
@@ -324,7 +324,7 @@ fn temporal_range_count(
     }
     let bound = |declared: &RangeBound<Box<TemporalConstant>>, endpoint| match declared {
         RangeBound::Constant(constant) => build_constant(constant),
-        RangeBound::Omitted if kind == TemporalKind::Time => Some(match endpoint {
+        RangeBound::Omitted if dtype == TemporalKind::Time => Some(match endpoint {
             RangeEndpoint::Start => time_of_day(0, 0, 0, 0),
             RangeEndpoint::End => time_of_day(23, 59, 59, 999_999),
         }),
@@ -350,7 +350,7 @@ fn temporal_range_count(
     if request.eager {
         given.push(("eager", Argument::Boolean(Some(true))));
     }
-    let Some(range) = built(kind.id(), given) else {
+    let Some(range) = built(dtype.id(), given) else {
         return Ok(RangeCount::Unknown);
     };
 
@@ -380,11 +380,11 @@ fn temporal_range_count(
         }
         Asked::Refused(reason) => return Err(RangeError::Polars(reason)),
     };
-    if kind != TemporalKind::Time
+    if dtype != TemporalKind::Time
         && let Some(refusal) = calendar_refusal(
             &interval,
             &Calendar {
-                kind: &kind,
+                dtype: &dtype,
                 text,
                 time_unit,
                 time_zone,
@@ -449,7 +449,7 @@ fn datetime_beyond_nanoseconds(constant: &TemporalConstant) -> Option<String> {
 
 /// What a range of intervals that need the calendar is made of.
 struct Calendar<'a> {
-    kind: &'a TemporalKind,
+    dtype: &'a TemporalKind,
     text: &'a str,
     time_unit: Option<TimeUnit>,
     time_zone: Option<&'a str>,
@@ -524,7 +524,7 @@ fn calendar_refusal(
     let unit = range
         .time_unit
         .or_else(|| {
-            (range.kind == &TemporalKind::Datetime && range.text.contains("ns"))
+            (range.dtype == &TemporalKind::Datetime && range.text.contains("ns"))
                 .then_some(TimeUnit::Nanoseconds)
         })
         .or_else(|| {

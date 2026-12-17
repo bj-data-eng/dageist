@@ -21,14 +21,11 @@ const readIdentity: Decode<IdentityView> = readRecord(['name', 'version'], (fiel
   version: readProperty(fields, path, 'version', readString),
 }));
 
-const readColumn: Decode<ColumnView> = readRecord(
-  ['name', 'dataType', 'numeric'],
-  (fields, path) => ({
-    name: readProperty(fields, path, 'name', readString),
-    dataType: readProperty(fields, path, 'dataType', readString),
-    numeric: readProperty(fields, path, 'numeric', readBoolean),
-  }),
-);
+const readColumn: Decode<ColumnView> = readRecord(['name', 'dtype', 'numeric'], (fields, path) => ({
+  name: readProperty(fields, path, 'name', readString),
+  dtype: readProperty(fields, path, 'dtype', readString),
+  numeric: readProperty(fields, path, 'numeric', readBoolean),
+}));
 
 const readFigures: Decode<FiguresView> = readRecord(
   ['rows', 'columns', 'opened'],
