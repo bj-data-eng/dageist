@@ -641,7 +641,7 @@ impl Walker<'_> {
     /// The names of the two zones of the bounds `start` and `end` of a range, where both are
     /// `Datetime` values, their zones are known and they differ.
     pub(super) fn bounds_clash(&self, arguments: &[(String, Operand)]) -> Option<(String, String)> {
-        const NONE: &str = "no time zone";
+        const NAIVE: &str = "no time zone";
         let zone_of = |name: &str| {
             arguments
                 .iter()
@@ -653,8 +653,8 @@ impl Walker<'_> {
             (Zone::Named(first), Zone::Named(second)) if first != second => {
                 Some((named(first), named(second)))
             }
-            (Zone::Named(first), Zone::Naive) => Some((named(first), NONE.to_owned())),
-            (Zone::Naive, Zone::Named(second)) => Some((NONE.to_owned(), named(second))),
+            (Zone::Named(first), Zone::Naive) => Some((named(first), NAIVE.to_owned())),
+            (Zone::Naive, Zone::Named(second)) => Some((NAIVE.to_owned(), named(second))),
             _ => None,
         }
     }

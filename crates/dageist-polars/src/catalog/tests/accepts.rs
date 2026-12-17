@@ -123,7 +123,7 @@ const TAKEN_OF_ANY_DTYPE: [&str; 2] = ["Expr.struct.json_encode", "Expr.list.exp
 
 /// The methods that read a time zone a `Datetime` has: Polars refuses the sample's `ts`, which has
 /// none, and the sample's `tz` is the column of the group they take.
-const ONLY_WITH_A_ZONE: [&str; 2] = ["Expr.dt.base_utc_offset", "Expr.dt.dst_offset"];
+const TIME_ZONE_AWARE_ONLY: [&str; 2] = ["Expr.dt.base_utc_offset", "Expr.dt.dst_offset"];
 
 /// Whether a column of the groups `groups` is one an entry accepting `accepts` takes.
 fn accepted(accepts: &[Dtypes], groups: &[Dtypes]) -> bool {
@@ -392,7 +392,7 @@ fn polars_resolves_each_method_on_every_dtype_it_claims_to_accept() {
         .filter(|entry| entry.applies() == Applies::Expression)
     {
         for (column, groups) in &columns() {
-            if *column == "ts" && ONLY_WITH_A_ZONE.contains(&entry.id().as_str()) {
+            if *column == "ts" && TIME_ZONE_AWARE_ONLY.contains(&entry.id().as_str()) {
                 continue;
             }
             if GIVE_SEVERAL_COLUMNS.contains(&entry.id().as_str()) {

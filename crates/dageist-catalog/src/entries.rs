@@ -65,7 +65,7 @@ const HAS_A_UNIT: &[Dtypes] = &[Dtypes::Datetime, Dtypes::Duration];
 // What Polars counts since the Unix epoch: a `Datetime`, and a numeric value or a `Boolean`, which
 // it takes as the count of microseconds of a `Datetime`. `Time`, `Duration` and `String` it
 // refuses.
-const COUNTED_SINCE_1970: &[Dtypes] = &[
+const EPOCH_COUNTABLE: &[Dtypes] = &[
     Dtypes::Numeric,
     Dtypes::Boolean,
     Dtypes::Datetime,
@@ -1341,7 +1341,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     temporal("Expr.dt.dst_offset", ZONED, &[]),
     temporal(
         "Expr.dt.epoch",
-        COUNTED_SINCE_1970,
+        EPOCH_COUNTABLE,
         &[optional(
             "time_unit",
             Kind::Choice(EPOCH_UNIT),
@@ -1458,7 +1458,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     temporal(
         "Expr.dt.timestamp",
-        COUNTED_SINCE_1970,
+        EPOCH_COUNTABLE,
         &[optional(
             "time_unit",
             Kind::Choice(TIME_UNIT),
