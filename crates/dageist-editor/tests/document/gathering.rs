@@ -117,7 +117,7 @@ fn item(walk: &Walk, at: usize) -> &WalkedExpression {
 /// What the item stands after: its dtype's class and how many values it is.
 fn after_of(walk: &Walk) -> After {
     item(walk, 0)
-        .places()
+        .insertion_points()
         .last()
         .copied()
         .flatten()

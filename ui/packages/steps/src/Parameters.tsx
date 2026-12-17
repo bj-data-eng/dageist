@@ -25,7 +25,7 @@ import type {
   KindView,
   LiteralView,
   NoneView,
-  OfferPlaceView,
+  InsertionPointView,
   ParameterView,
   TypedKind,
   ValueRequest,
@@ -101,7 +101,7 @@ import {
   shownRows,
 } from './model/ordering';
 import type { PreparedOption, PreparedReading } from './model/offers';
-import { placeRequest, within } from './model/place';
+import { insertionPointRequest, within } from './model/insertionPoint';
 import type { Shown } from './model/values';
 import { shownOf } from './model/values';
 import { actionsOf, noAddition } from './model/words';
@@ -144,7 +144,7 @@ export interface Surroundings {
   readonly method?:
     | {
         readonly entry: string;
-        readonly place: OfferPlaceView | null;
+        readonly insertionPoint: InsertionPointView | null;
         /** The fields of the struct the method follows, where the engine knows them. */
         readonly fields: readonly FieldView[] | null;
       }
@@ -758,12 +758,12 @@ function OneDrawing({
   // that holds the parameter stands, and is the argument of the method the parameter is of.
   const stands = within(outer, parameter.position);
   const asked: ArgumentRequest | null =
-    around.method?.place == null
+    around.method?.insertionPoint == null
       ? null
       : {
           entry: around.method.entry,
           parameter: parameter.name,
-          place: placeRequest(around.method.place),
+          insertionPoint: insertionPointRequest(around.method.insertionPoint),
         };
   const drawn = oneControlOf(kind);
   switch (drawn.control) {

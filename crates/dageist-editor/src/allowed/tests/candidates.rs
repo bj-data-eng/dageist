@@ -4,7 +4,9 @@
 
 use super::local::{default_argument, fit};
 
-use crate::allowed::{After, ArgumentSlot, Candidate, Literal, OfferPlace, Slot, option_offers};
+use crate::allowed::{
+    After, ArgumentSlot, Candidate, InsertionPoint, Literal, Slot, option_offers,
+};
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::Rule;
@@ -26,8 +28,12 @@ fn select() -> Context {
 
 /// The `Slot` of the argument `parameter` of `id` after a value of `receiver`, in a select.
 fn argument(id: &str, parameter: &'static str, receiver: Representative) -> Slot<'static> {
-    let place = OfferPlace::new(select(), after(receiver));
-    Slot::new(None, Some(ArgumentSlot::new(entry(id), parameter, place))).expect("a slot")
+    let insertion_point = InsertionPoint::new(select(), after(receiver));
+    Slot::new(
+        None,
+        Some(ArgumentSlot::new(entry(id), parameter, insertion_point)),
+    )
+    .expect("a slot")
 }
 
 #[test]
@@ -124,13 +130,17 @@ fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_stands_in()
 fn a_candidate_that_stands_and_is_an_argument_must_fit_both() {
     // `over`'s `partition_by` is an argument of `over` and an expression in a
     // context of its own. A key may be a column of any dtype there.
-    let place = OfferPlace::new(select(), after(Representative::Int64));
+    let insertion_point = InsertionPoint::new(select(), after(Representative::Int64));
     let key = Slot::new(
         Some(Context::inside(
             Outer::Select,
             dageist_catalog::allowed::Nested::PartitionBy,
         )),
-        Some(ArgumentSlot::new(entry("Expr.over"), "partition_by", place)),
+        Some(ArgumentSlot::new(
+            entry("Expr.over"),
+            "partition_by",
+            insertion_point,
+        )),
     )
     .expect("a slot");
     let found = fit(&Candidate::Field(Representative::String), &key).expect("a class");
@@ -154,14 +164,20 @@ fn a_candidate_with_no_class_cannot_be_judged_and_a_slot_needs_a_context_or_an_a
 
 #[test]
 fn a_method_is_added_with_polars_default_when_the_tables_allow_it() {
-    let place = OfferPlace::new(select(), after(Representative::Int64));
+    let insertion_point = InsertionPoint::new(select(), after(Representative::Int64));
     // `shift(n=1)`: one row, an integer.
-    let shift = default_argument(entry("Expr.shift"), &place).expect("a default");
+    let shift = default_argument(entry("Expr.shift"), &insertion_point).expect("a default");
     assert_eq!(shift.parameter(), "n");
     assert_eq!(shift.literal(), &Literal::Integer(1));
     // `is_null` takes no argument, and `dt.offset_by` has no default.
-    assert_eq!(default_argument(entry("Expr.is_null"), &place), None);
-    assert_eq!(default_argument(entry("Expr.dt.offset_by"), &place), None);
+    assert_eq!(
+        default_argument(entry("Expr.is_null"), &insertion_point),
+        None
+    );
+    assert_eq!(
+        default_argument(entry("Expr.dt.offset_by"), &insertion_point),
+        None
+    );
 }
 
 #[test]
@@ -374,8 +390,8 @@ fn a_candidate_that_stands_and_is_an_argument_has_the_verdict_of_the_argument_wh
     // beginning of an expression. A `1.0` literal there is allowed by both, and the call it is
     // given to gives one value for each row, where an expression that is a literal alone is one
     // value.
-    let place = OfferPlace::new(select(), after(Representative::Int64));
-    let as_argument = ArgumentSlot::new(entry("Expr.shift"), "n", place);
+    let insertion_point = InsertionPoint::new(select(), after(Representative::Int64));
+    let as_argument = ArgumentSlot::new(entry("Expr.shift"), "n", insertion_point);
     let candidate = Candidate::Literal(Literal::Float(1.0));
     let verdict_in = |slot: Slot<'_>| fit(&candidate, &slot).expect("a class").verdict().clone();
     let argument_only = verdict_in(Slot::new(None, Some(as_argument)).expect("a slot"));
@@ -398,8 +414,8 @@ fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() 
     // A string is no number for `sub`, which refuses it as an argument; the beginning of an
     // expression refuses what the rule of a filter's predicate refuses to end, which is not a
     // refusal to stand.
-    let place = OfferPlace::new(select(), after(Representative::Float64));
-    let as_argument = ArgumentSlot::new(entry("Expr.sub"), "other", place);
+    let insertion_point = InsertionPoint::new(select(), after(Representative::Float64));
+    let as_argument = ArgumentSlot::new(entry("Expr.sub"), "other", insertion_point);
     let string = Candidate::Literal(Literal::String("x".to_owned()));
     let by_argument = Slot::new(Some(select()), Some(as_argument)).expect("a slot");
     let found = fit(&string, &by_argument).expect("a class");
@@ -410,7 +426,7 @@ fn a_candidate_that_stands_and_is_an_argument_is_refused_where_either_refuses() 
     let by_start = Slot::new(Some(pivot), None).expect("a slot");
     let column = fit(&Candidate::Field(Representative::Int64), &by_start).expect("a class");
     assert!(column.verdict().refusal().is_some(), "{column:?}");
-    let allowed_argument = ArgumentSlot::new(entry("Expr.shift"), "n", place);
+    let allowed_argument = ArgumentSlot::new(entry("Expr.shift"), "n", insertion_point);
     let both = Slot::new(Some(pivot), Some(allowed_argument)).expect("a slot");
     let refused = fit(&Candidate::Field(Representative::Int64), &both).expect("a class");
     assert!(refused.verdict().refusal().is_some(), "{refused:?}");
@@ -422,8 +438,8 @@ fn a_candidate_that_stands_and_is_an_argument_may_end_as_the_expression_it_begin
     // the `1.0` given to it also begins the expression in a filter's predicate, which may not end
     // as a number. Whether the candidate's own expression may end is that expression's to say,
     // and what the call gives is the argument's.
-    let place = OfferPlace::new(select(), after(Representative::Int64));
-    let as_argument = ArgumentSlot::new(entry("Expr.shift"), "n", place);
+    let insertion_point = InsertionPoint::new(select(), after(Representative::Int64));
+    let as_argument = ArgumentSlot::new(entry("Expr.shift"), "n", insertion_point);
     let candidate = Candidate::Literal(Literal::Float(1.0));
     let allowance_in = |slot: Slot<'_>| {
         fit(&candidate, &slot)

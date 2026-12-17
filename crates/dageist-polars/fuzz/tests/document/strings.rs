@@ -77,7 +77,7 @@ fn an_expression_of_str_methods_runs_and_previews_what_is_left_of_each_owner() {
         })
         .expect("the walk holds the chain");
     let after: Vec<Option<Representative>> = expression
-        .places()
+        .insertion_points()
         .iter()
         .map(|place| match place.as_ref()?.after() {
             After::Value { dtype, .. } => Some(dtype),
@@ -313,7 +313,7 @@ fn a_negative_length_given_as_an_integer_is_refused_by_polars_and_gives_the_walk
                 ]
         })
         .expect("the walk holds the chain");
-    let last = expression.places().last().cloned().flatten();
+    let last = expression.insertion_points().last().cloned().flatten();
     assert_eq!(last, None, "no dtype is claimed after the pad");
     let headed = field_then(
         "owner",

@@ -521,7 +521,7 @@ fn claimed_and_given(expression: Value) -> (Option<Representative>, Option<DataT
         .expressions()
         .iter()
         .find(|walked| walked.place().path() == path)
-        .and_then(|walked| walked.places().last().copied().flatten())
+        .and_then(|walked| walked.insertion_points().last().copied().flatten())
         .and_then(|place| match place.after() {
             After::Value { dtype, .. } => Some(dtype),
             _ => None,

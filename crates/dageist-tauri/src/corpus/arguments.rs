@@ -270,7 +270,7 @@ fn is_allowed(document: &Document, expression: &Place, index: usize) -> bool {
             walked
                 .calls()
                 .get(index)
-                .and_then(dageist_editor::document::Standing::verdict)
+                .and_then(dageist_editor::document::WalkedCall::verdict)
                 .map(allowed::Verdict::is_allowed)
         })
         .unwrap_or(false)

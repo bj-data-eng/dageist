@@ -1,4 +1,4 @@
-//! The judgment of a call at an `OfferPlace`: the rules first, then the tables, then how it may
+//! The judgment of a call at an `InsertionPoint`: the rules first, then the tables, then how it may
 //! end.
 
 mod refusals;
@@ -6,8 +6,8 @@ mod refusals;
 use super::super::fields;
 use super::super::fields::{Fields, Gives, Input};
 use super::chosen::Chosen;
+use super::insertion_point::{After, ConditionState, InsertionPoint};
 use super::outcome::{Allowance, Ending, Unknown};
-use super::place::{After, ConditionState, OfferPlace};
 use dageist_catalog::allowed::table::{
     Outcome, Produces, Shape, Tables, is_method, meets, restored, subject_of,
 };
@@ -213,22 +213,22 @@ impl From<EngineError> for JudgeError {
 
 pub(super) fn judge(
     entry: &'static Entry,
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
     chosen: &Chosen<'_>,
     questions: QuestionContext<'_>,
 ) -> Result<Allowance, JudgeError> {
     let refuse = |refusal| Err(JudgeError::Refused(refusal));
     let id = entry.id().as_str();
     let tables = Tables::committed();
-    if let Some(refusal) = refusals::by_structure(entry, place) {
+    if let Some(refusal) = refusals::by_structure(entry, insertion_point) {
         return refuse(refusal);
     }
-    if let Some(refusal) = refusals::by_rules(entry, place, chosen) {
+    if let Some(refusal) = refusals::by_rules(entry, insertion_point, chosen) {
         return refuse(refusal);
     }
     // What the call says of a struct: a field that does not exist, names that do not fit, or
     // fields made.
-    let receiver_class = match place.after {
+    let receiver_class = match insertion_point.after {
         After::Value { dtype, .. } => Some(dtype),
         _ => None,
     };
@@ -244,8 +244,8 @@ pub(super) fn judge(
     if struct_gives
         .columns()
         .is_some_and(|columns| columns.len() != 1)
-        && place.context.outer() == Outer::Filter
-        && place.context.nested().is_none()
+        && insertion_point.context.outer() == Outer::Filter
+        && insertion_point.context.nested().is_none()
         && chosen.among_others == 0
     {
         return refuse(rule_refusal(Rule::OneColumnIsNeeded));
@@ -279,12 +279,14 @@ pub(super) fn judge(
     }
     let policy = questions.time_zone_policy();
     let resolve_zone = |text: &str| resolve_time_zone(text, policy);
-    if let Some(refusal) = refusals::in_polars_words(place, chosen, questions, resolve_zone)? {
+    if let Some(refusal) =
+        refusals::in_polars_words(insertion_point, chosen, questions, resolve_zone)?
+    {
         return refuse(refusal);
     }
     // What the options set are refused for, on the dtype of the value the method follows.
     if is_method(entry) && !struct_arithmetic && !meets_other_fields {
-        let receiver = match place.after {
+        let receiver = match insertion_point.after {
             After::Value { dtype, .. } => Some(dtype),
             _ => None,
         };
@@ -393,7 +395,7 @@ pub(super) fn judge(
         },
         true,
     ) = (
-        place.after,
+        insertion_point.after,
         is_method(entry) && !struct_arithmetic && !meets_other_fields,
     ) {
         let fit = on_receiver(
@@ -542,7 +544,7 @@ pub(super) fn judge(
     }
     // What follows a struct by arithmetic keeps its shape and has no dtype the tables say.
     if (struct_arithmetic || meets_other_fields)
-        && let After::Value { shape: kept, .. } = place.after
+        && let After::Value { shape: kept, .. } = insertion_point.after
     {
         shape = kept;
     }
@@ -568,10 +570,13 @@ pub(super) fn judge(
     // the tables measured as one, and are named by the fields, which the keys' names are asked of
     // by what the document says: where it is a join's key, they do not say.
     let unnested_in_key = id == "Expr.struct.unnest"
-        && matches!(place.context.outer(), Outer::JoinLeft | Outer::JoinRight);
+        && matches!(
+            insertion_point.context.outer(),
+            Outer::JoinLeft | Outer::JoinRight
+        );
     // Inside a value of the key, as of a condition, the tables are asked what they say of the
     // context, and what they allow is not told, for the key's names are no better known there.
-    let unnested_key = unnested_in_key && place.context.nested().is_none();
+    let unnested_key = unnested_in_key && insertion_point.context.nested().is_none();
     // An unnest of a struct that has no field gives no expression, which the tables, measured on a
     // struct of two fields, do not say of any context.
     let unnested_nothing = id == "Expr.struct.unnest"
@@ -581,13 +586,13 @@ pub(super) fn judge(
     // Beside another predicate of a filter an unnest is taken, which the tables, measured with it as
     // the only one, refuse.
     let unnested_among_predicates = id == "Expr.struct.unnest"
-        && place.context.outer() == Outer::Filter
-        && place.context.nested().is_none()
+        && insertion_point.context.outer() == Outer::Filter
+        && insertion_point.context.nested().is_none()
         && chosen.among_others > 0;
     // Each field is a predicate then, which must be a `Boolean`.
     if unnested_among_predicates
         && matches!(
-            place.after,
+            insertion_point.after,
             After::Value {
                 shape: Shape::Many,
                 ..
@@ -609,12 +614,12 @@ pub(super) fn judge(
     let skipped = unnested_key || unnested_nothing || unnested_among_predicates;
     let cell = tables
         .contexts
-        .get(&(measured_as, form, place.context))
+        .get(&(measured_as, form, insertion_point.context))
         .filter(|_| !skipped)
         .or_else(|| {
             tables
                 .contexts
-                .get(&(measured_as, Vec::new(), place.context))
+                .get(&(measured_as, Vec::new(), insertion_point.context))
                 .filter(|_| !skipped)
         });
     if let Some(cell) = cell {
@@ -634,14 +639,14 @@ pub(super) fn judge(
         // entry follows is one value it gives one, and the rules of how the expression ends say
         // what a predicate may be. What the entry may stand after is the line of the expression
         // that continues.
-        if place.context.outer() == Outer::Having {
+        if insertion_point.context.outer() == Outer::Having {
             ends = Outcome::Allowed(None);
         }
     }
     // A method that follows one value gives one: the aggregate of a value is that value, and a
     // method that takes some of the values of one keeps it. One that follows a count that the
     // data or the arguments decide, and gives a value for each of them, gives that count.
-    match place.after {
+    match insertion_point.after {
         After::Value {
             shape: Shape::One, ..
         } => shape = Shape::One,
@@ -659,10 +664,12 @@ pub(super) fn judge(
     // values of one value, as `drop_nulls`, `unique`, `head` and `mode` do, gives a list of them for
     // each group, which is many values and not the one value it takes them of: Polars keeps one value
     // that a method keeps whole, as `sort` and `abs` do, and gathers what is taken into a list.
-    if matches!(place.context.outer(), Outer::Aggregate | Outer::Having)
-        && is_method(entry)
+    if matches!(
+        insertion_point.context.outer(),
+        Outer::Aggregate | Outer::Having
+    ) && is_method(entry)
         && matches!(
-            place.after,
+            insertion_point.after,
             After::Value {
                 shape: Shape::One,
                 ..
@@ -686,7 +693,7 @@ pub(super) fn judge(
     }
     // Whether it may also end the expression there: a rule first, so that its
     // words explain the refusal, then what Polars said of an entry that ends.
-    let boolean_needed = boolean_needed(place.context);
+    let boolean_needed = boolean_needed(insertion_point.context);
     // A field that is read is a value of its own dtype, which the tables measured as a number: it
     // ends where a value of that dtype does, as an expression that begins with one does, which the
     // rules judge.
@@ -696,7 +703,7 @@ pub(super) fn judge(
         .and_then(|(read, _)| read);
     let judged = read.as_ref().or(result.as_ref());
     let mut ending = if let Some(rule) =
-        forbids_end(place.context, judged, shape, chosen.among_others).filter(|rule| {
+        forbids_end(insertion_point.context, judged, shape, chosen.among_others).filter(|rule| {
             // A null literal alone is cast to a `Boolean` by a `having`, as it is a null of
             // every dtype; beside another predicate it is combined with it as a filter's are.
             !(chosen.null_literal
@@ -719,7 +726,7 @@ pub(super) fn judge(
                 rule_refusal(rule)
             },
         )
-    } else if let Some(refusal) = count_refusal(place.context, shape) {
+    } else if let Some(refusal) = count_refusal(insertion_point.context, shape) {
         Ending::Refused(refusal)
     } else if let Some(read) = &read {
         if read.class().is_none() && boolean_needed {
@@ -781,8 +788,8 @@ pub(super) fn judge(
         ending = Ending::NotKnown(Unknown::AnUnnestOfNoField);
     }
     if id == "Expr.struct.unnest"
-        && place.context.outer() == Outer::Filter
-        && place.context.nested().is_none()
+        && insertion_point.context.outer() == Outer::Filter
+        && insertion_point.context.nested().is_none()
         && chosen.among_others > 0
         && !unnested_nothing
         && struct_gives
@@ -797,8 +804,10 @@ pub(super) fn judge(
     // read from one, is not told. What follows such a struct and is no struct, as the string it is
     // encoded as, is settled. The walk tells the same of a number that an expression keeps open
     // outside a struct.
-    let in_a_key = matches!(place.context.outer(), Outer::JoinLeft | Outer::JoinRight)
-        && place.context.nested().is_none();
+    let in_a_key = matches!(
+        insertion_point.context.outer(),
+        Outer::JoinLeft | Outer::JoinRight
+    ) && insertion_point.context.nested().is_none();
     if in_a_key
         && ((id == "polars.struct" && chosen.inputs.iter().any(Input::is_loose))
             || (chosen.fields.is_some_and(Fields::has_a_loose_field)
@@ -812,7 +821,7 @@ pub(super) fn judge(
     let columns = struct_gives.columns().cloned();
     if id == "Expr.struct.field"
         && columns.as_ref().is_some_and(|columns| columns.len() >= 2)
-        && !matches!(place.context.outer(), Outer::Select | Outer::Sort)
+        && !matches!(insertion_point.context.outer(), Outer::Select | Outer::Sort)
     {
         ending = Ending::NotKnown(Unknown::SeveralColumnsOfAFieldRead);
     }

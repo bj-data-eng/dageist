@@ -19,7 +19,7 @@ import {
 } from '../../test-support/grid-gaps';
 import type { Start } from '../../test-support/grid-gaps';
 import { HOLE_START, chain } from '../../test-support/expressions';
-import { isDrawn } from '../../test-support/places';
+import { isDrawn } from '../../test-support/insertionPoints';
 import { sorted } from '../../test-support/sorted';
 import { stepOptionParameters } from './catalogue';
 import { chainBodyOf, listsOf, startWordOf } from './words';
@@ -76,11 +76,11 @@ describe('the positions the engine was asked about', () => {
       const offered = decodeOffers(fixture);
       const at = grid.contexts.findIndex(
         (context) =>
-          context.outer === offered.place.context.outer &&
-          context.nested === offered.place.context.nested,
+          context.outer === offered.insertionPoint.context.outer &&
+          context.nested === offered.insertionPoint.context.nested,
       );
       const kind = grid.afters.findIndex(
-        (after) => JSON.stringify(after) === JSON.stringify(offered.place.after),
+        (after) => JSON.stringify(after) === JSON.stringify(offered.insertionPoint.after),
       );
       const allowed = offered.entries
         .filter((entry) => entry.verdict.kind === 'allowed')

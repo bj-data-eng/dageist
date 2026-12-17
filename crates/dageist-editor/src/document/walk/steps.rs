@@ -4,7 +4,7 @@ use super::arguments::option_words;
 use super::counts::given_other_than_one_value;
 use super::{Operand, Walk, WalkRefusal, Walker};
 use crate::allowed;
-use crate::allowed::{After, Allowance, Chosen, OfferPlace, Verdict};
+use crate::allowed::{After, Allowance, Chosen, InsertionPoint, Verdict};
 use crate::document::model::{Step, admitted_entry};
 use dageist_catalog::allowed::{
     Context, Count, Outer, Representative, Shape, rule_forbids_a_grouped_name_given_twice,
@@ -171,7 +171,7 @@ impl Walker<'_> {
                 self.path.clear();
                 continue;
             };
-            let place = OfferPlace::new(
+            let insertion_point = InsertionPoint::new(
                 Context::step(Outer::Aggregate),
                 After::Value {
                     dtype: class,
@@ -179,7 +179,7 @@ impl Walker<'_> {
                 },
             );
             if let Verdict::Refused(refusal) =
-                allowed::offer(entry, &place, &chosen, self.questions)?
+                allowed::offer(entry, &insertion_point, &chosen, self.questions)?
             {
                 self.path = vec![Segment::Link(finish_at)];
                 self.refuse(&refusal, false);
@@ -222,7 +222,7 @@ impl Walker<'_> {
         // The columns Polars computes a quantile of: those the method of an expression takes,
         // but a Boolean, which the step leaves a null, and a column of the dtype Null, which it
         // resolves to one at schema resolution.
-        let mut places = Vec::new();
+        let mut insertion_points = Vec::new();
         for field in self.source.iter() {
             let Some(class) = Representative::of(field.dtype()) else {
                 continue;
@@ -230,7 +230,7 @@ impl Walker<'_> {
             if matches!(class, Representative::Boolean | Representative::Null) {
                 continue;
             }
-            let place = OfferPlace::new(
+            let insertion_point = InsertionPoint::new(
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: class,
@@ -240,17 +240,17 @@ impl Walker<'_> {
             let computes = matches!(
                 allowed::offer(
                     method,
-                    &place,
+                    &insertion_point,
                     &Chosen::default().with_arguments(&float),
                     self.questions,
                 )?,
                 Verdict::Allowed(_)
             );
             if computes {
-                places.push(place);
+                insertion_points.push(insertion_point);
             }
         }
-        if places.is_empty() {
+        if insertion_points.is_empty() {
             return Ok(());
         }
         // The share is one value, which Polars checks as it reads it for the first of them.
@@ -267,9 +267,9 @@ impl Walker<'_> {
         let chosen = Chosen::default()
             .with_options(&options)
             .with_arguments(&shares);
-        for place in &places {
+        for insertion_point in &insertion_points {
             if let Verdict::Refused(refusal) =
-                allowed::offer(method, place, &chosen, self.questions)?
+                allowed::offer(method, insertion_point, &chosen, self.questions)?
             {
                 self.path = vec![Segment::Parameter("quantile".to_owned())];
                 self.refuse(&refusal, false);
@@ -838,7 +838,7 @@ impl Walker<'_> {
             let Some(class) = self.source.get(name).and_then(Representative::of) else {
                 continue;
             };
-            let place = OfferPlace::new(
+            let insertion_point = InsertionPoint::new(
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: class,
@@ -846,7 +846,7 @@ impl Walker<'_> {
                 },
             );
             if let Verdict::Refused(refusal) =
-                allowed::offer(test, &place, &Chosen::default(), self.questions)?
+                allowed::offer(test, &insertion_point, &Chosen::default(), self.questions)?
             {
                 self.path = vec![Segment::Parameter("subset".to_owned())];
                 self.refuse(&refusal, false);

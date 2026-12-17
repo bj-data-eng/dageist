@@ -5,7 +5,7 @@
 //! The walk follows the document as execution does: the arguments of a call
 //! first, each expression from its first call method by method, the way it is
 //! placed in the named positions that hold it. Every call of an expression is asked of
-//! [`allowed::offer`], at the `OfferPlace` the expression has come to, with the dtypes of
+//! [`allowed::offer`], at the `InsertionPoint` the expression has come to, with the dtypes of
 //! the arguments chosen for its expression parameters, the options it is given,
 //! and, for the first call, the dtype of the column or literal it reads. Every
 //! expression that a position holds is asked whether it may end there, and a
@@ -40,7 +40,7 @@ mod time;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Dtype, EngineError};
 
-use crate::allowed::{After, ConditionState, Ending, Fields, OfferPlace, Verdict};
+use crate::allowed::{After, ConditionState, Ending, Fields, InsertionPoint, Verdict};
 use dageist_catalog::allowed::{
     Context, Count, Loose, Opaque, Position as Slot, Representative, Shape,
 };
@@ -51,14 +51,14 @@ use dageist_engine_contract::{Call, Value};
 use dageist_engine_contract::{InputFacts, Place, Segment};
 use dageist_engine_contract::{Schema, TimeUnit};
 
-/// A call of an expression: what it follows, and whether it may stand there.
+/// A call of an expression as the walk found it: what it follows, and whether it may be added there.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Standing {
+pub struct WalkedCall {
     follows: Option<After>,
     verdict: Option<Verdict>,
 }
 
-impl Standing {
+impl WalkedCall {
     const fn not_asked() -> Self {
         Self {
             follows: None,
@@ -77,7 +77,7 @@ impl Standing {
     /// Whether the call may stand there and what it gives, as [`allowed::offer`]
     /// answered. `None` where it was not asked. Where the dtype of an argument
     /// was not known it was asked with the arguments that were, so what it says
-    /// the call gives is not what the expression has; the `OfferPlace` values say that.
+    /// the call gives is not what the expression has; the `InsertionPoint` values say that.
     #[must_use]
     pub const fn verdict(&self) -> Option<&Verdict> {
         self.verdict.as_ref()
@@ -89,7 +89,7 @@ impl Standing {
 pub struct WalkedExpression {
     place: Place,
     context: Option<Context>,
-    calls: Vec<Standing>,
+    calls: Vec<WalkedCall>,
     next: Option<After>,
     ending: Option<Ending>,
     count: Option<Count>,
@@ -127,27 +127,27 @@ impl WalkedExpression {
 
     /// The first call of the expression, then each of its methods.
     #[must_use]
-    pub fn calls(&self) -> &[Standing] {
+    pub fn calls(&self) -> &[WalkedCall] {
         &self.calls
     }
 
-    /// The `OfferPlace` of each method, in order, and after them the one a method
+    /// The `InsertionPoint` of each method, in order, and after them the one a method
     /// added at the end would stand in. `None` where the context or what comes
     /// before is not known. They are what [`allowed::offers`] is asked at.
     #[must_use]
-    pub fn places(&self) -> Vec<Option<OfferPlace>> {
+    pub fn insertion_points(&self) -> Vec<Option<InsertionPoint>> {
         let follows = self
             .calls
             .iter()
             .skip(1)
-            .map(Standing::follows)
+            .map(WalkedCall::follows)
             .chain(std::iter::once(self.next));
         follows
-            .map(|after| Some(OfferPlace::new(self.context?, after?)))
+            .map(|after| Some(InsertionPoint::new(self.context?, after?)))
             .collect()
     }
 
-    /// The fields of the struct that each of [`places`](Self::places) follows, in the same order,
+    /// The fields of the struct that each of [`insertion_points`](Self::insertion_points) follows, in the same order,
     /// and none where the value there is no struct or the walk does not know what it holds.
     #[must_use]
     pub fn fields(&self) -> &[Option<Fields>] {

@@ -19,7 +19,7 @@
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
 use dageist_catalog::{Applies, Entry, ValueType};
 use dageist_editor::allowed::{
-    self, After, ArgumentSlot, Candidate, ConditionState, Literal, OfferPlace, Slot, Typed,
+    self, After, ArgumentSlot, Candidate, ConditionState, InsertionPoint, Literal, Slot, Typed,
 };
 use dageist_editor::catalog::{self, StepFrame};
 use dageist_engine_contract::EngineError;
@@ -32,8 +32,8 @@ use crate::budget::Work;
 use crate::failure::{ErrorKind, ErrorView};
 use crate::graph::workspace::Workspace;
 use crate::report::{
-    ConditionStateView, OfferPlaceView, RefusalView, ValueShapeView, VerdictView, offer_place_view,
-    refusal_view, verdict_view,
+    ConditionStateView, InsertionPointView, RefusalView, ValueShapeView, VerdictView,
+    insertion_point_view, refusal_view, verdict_view,
 };
 
 /// Reads the position named by the word `name` out of `all`, by the word the
@@ -155,18 +155,18 @@ impl From<AfterRequest> for After {
     }
 }
 
-/// Where a call would stand: the positions that hold the expression, and what
+/// An insertion point of a call: the positions that hold the expression, and what
 /// it has so far.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct PlaceRequest {
+pub(crate) struct InsertionPointRequest {
     positions: Vec<PositionRequest>,
     after: AfterRequest,
 }
 
-impl PlaceRequest {
-    pub(crate) fn place(&self) -> Result<OfferPlace, ErrorView> {
-        Ok(OfferPlace::new(
+impl InsertionPointRequest {
+    pub(crate) fn insertion_point(&self) -> Result<InsertionPoint, ErrorView> {
+        Ok(InsertionPoint::new(
             context_of(&self.positions)?,
             self.after.into(),
         ))
@@ -187,14 +187,14 @@ pub(crate) enum CandidateRequest {
 /// The argument a candidate would be given: a parameter of a method that
 /// stands where `place` says.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct ArgumentRequest {
     /// The method, by the identifier the catalogue gives it.
     entry: String,
     /// The parameter, by Python's name.
     parameter: String,
     /// Where the method stands.
-    place: PlaceRequest,
+    insertion_point: InsertionPointRequest,
 }
 
 /// One option of an entry that is already chosen.
@@ -349,9 +349,10 @@ struct EntryOfferView {
 
 /// Every call that stands in an expression, offered or refused where it would stand.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct OffersView {
     /// Where the call would stand, as the engine took it.
-    place: OfferPlaceView,
+    insertion_point: InsertionPointView,
     /// One for each entry that stands in an expression, ordered by identifier.
     entries: Vec<EntryOfferView>,
 }
@@ -366,9 +367,10 @@ struct WrapOfferView {
 /// Every function that begins an expression, offered or refused as the one that holds the
 /// expression so far.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct WrapsView {
     /// Where the expression so far stands, as the engine took it.
-    place: OfferPlaceView,
+    insertion_point: InsertionPointView,
     /// One for each function that begins an expression, ordered by identifier.
     entries: Vec<WrapOfferView>,
 }
@@ -476,13 +478,13 @@ pub fn offers_view(
     after: AfterRequest,
     questions: QuestionContext<'_>,
 ) -> Result<OffersView, ErrorView> {
-    let place = OfferPlace::new(context_of(positions)?, after.into());
-    let entries = allowed::offers(&place, questions)?
+    let insertion_point = InsertionPoint::new(context_of(positions)?, after.into());
+    let entries = allowed::offers(&insertion_point, questions)?
         .into_iter()
         .map(|offer| {
             let entry = offer.entry();
             let argument = if offer.verdict().is_allowed() {
-                allowed::default_argument(entry, &place, questions)?.map(|default| {
+                allowed::default_argument(entry, &insertion_point, questions)?.map(|default| {
                     DefaultArgumentView {
                         parameter: default.parameter(),
                         literal: literal_view(default.literal()),
@@ -511,7 +513,7 @@ pub fn offers_view(
         })
         .collect::<Result<_, EngineError>>()?;
     Ok(OffersView {
-        place: offer_place_view(&place),
+        insertion_point: insertion_point_view(&insertion_point),
         entries,
     })
 }
@@ -524,8 +526,8 @@ pub fn wraps_view(
     after: AfterRequest,
     questions: QuestionContext<'_>,
 ) -> Result<WrapsView, ErrorView> {
-    let place = OfferPlace::new(context_of(positions)?, after.into());
-    let entries = allowed::wraps(&place, questions)?
+    let insertion_point = InsertionPoint::new(context_of(positions)?, after.into());
+    let entries = allowed::wraps(&insertion_point, questions)?
         .into_iter()
         .map(|offer| WrapOfferView {
             entry: offer.entry().id().as_str(),
@@ -533,7 +535,7 @@ pub fn wraps_view(
         })
         .collect();
     Ok(WrapsView {
-        place: offer_place_view(&place),
+        insertion_point: insertion_point_view(&insertion_point),
         entries,
     })
 }
@@ -560,11 +562,11 @@ fn slot_of(
     argument: Option<&ArgumentRequest>,
 ) -> Result<Option<Slot<'static>>, ErrorView> {
     let context = start.map(context_of).transpose()?;
-    let place = argument
-        .map(|argument| argument.place.place())
+    let insertion_point = argument
+        .map(|argument| argument.insertion_point.insertion_point())
         .transpose()?;
-    Ok(match (argument, place) {
-        (Some(argument), Some(place)) => {
+    Ok(match (argument, insertion_point) {
+        (Some(argument), Some(insertion_point)) => {
             let entry = entry_named(&argument.entry)?;
             let parameter = entry
                 .parameters()
@@ -577,7 +579,10 @@ fn slot_of(
                         format!("{} has no parameter {}", argument.entry, argument.parameter),
                     )
                 })?;
-            Slot::new(context, Some(ArgumentSlot::new(entry, parameter, place)))
+            Slot::new(
+                context,
+                Some(ArgumentSlot::new(entry, parameter, insertion_point)),
+            )
         }
         _ => Slot::new(context, None),
     })

@@ -9,7 +9,7 @@ use super::local::{fit, literal_class};
 use polars::prelude::{DataType, IntoLazy, lit};
 
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, ArgumentSlot, Candidate, Literal, OfferPlace, Slot};
+use dageist_editor::allowed::{After, ArgumentSlot, Candidate, InsertionPoint, Literal, Slot};
 use dageist_polars::polars_types::from_polars_dtype;
 
 fn entry(id: &str) -> &'static dageist_catalog::Entry {
@@ -29,8 +29,12 @@ fn select() -> Context {
 
 /// The slot of the argument `parameter` of `id` after a value of `receiver`, in a select.
 fn argument(id: &str, parameter: &'static str, receiver: Representative) -> Slot<'static> {
-    let place = OfferPlace::new(select(), after(receiver));
-    Slot::new(None, Some(ArgumentSlot::new(entry(id), parameter, place))).expect("a slot")
+    let insertion_point = InsertionPoint::new(select(), after(receiver));
+    Slot::new(
+        None,
+        Some(ArgumentSlot::new(entry(id), parameter, insertion_point)),
+    )
+    .expect("a slot")
 }
 
 /// The dtype Polars gives `expression` selected from a table with no rows.

@@ -149,19 +149,19 @@ pub(crate) fn variants() -> RunView {
                     Nested::OrderBy,
                 ))),
                 calls: vec![
-                    StandingView {
+                    WalkedCallView {
                         follows: Some(after_view(After::Condition(ConditionState::ChainedWhen))),
                         verdict: Some(VerdictView::Refused {
                             refusal: refusal(RefusalSourceView::Structure),
                         }),
                     },
-                    StandingView {
+                    WalkedCallView {
                         follows: Some(after_view(After::Condition(ConditionState::ChainedThen))),
                         verdict: None,
                     },
                 ],
-                places: vec![
-                    Some(OfferPlaceView {
+                insertion_points: vec![
+                    Some(InsertionPointView {
                         context: context_view(Context::step(Outer::Sort)),
                         after: after_view(After::Condition(ConditionState::ChainedThen)),
                     }),

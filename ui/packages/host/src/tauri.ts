@@ -115,10 +115,16 @@ export function tauriHost(): Host | null {
       invokeDecoded('edit_document', decodeEditAnswer, { node, revision, edits }),
     rowsAfterStep: async (node, revision, step, limit) =>
       invokeDecoded('rows_after_step', decodeRows, { node, revision, step, limit }),
-    offersAt: async (place) =>
-      invokeDecoded('offers_at', decodeOffers, { positions: place.positions, after: place.after }),
-    wrapsAt: async (place) =>
-      invokeDecoded('wraps_at', decodeWraps, { positions: place.positions, after: place.after }),
+    offersAt: async (insertionPoint) =>
+      invokeDecoded('offers_at', decodeOffers, {
+        positions: insertionPoint.positions,
+        after: insertionPoint.after,
+      }),
+    wrapsAt: async (insertionPoint) =>
+      invokeDecoded('wraps_at', decodeWraps, {
+        positions: insertionPoint.positions,
+        after: insertionPoint.after,
+      }),
     candidateFits: async (request) =>
       invokeDecoded('candidate_fits', decodeFits, {
         start: request.start,

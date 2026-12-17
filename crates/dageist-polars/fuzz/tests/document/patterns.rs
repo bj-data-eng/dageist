@@ -166,8 +166,8 @@ fn the_groups_of_a_pattern_are_the_fields_the_step_reports_and_the_walk_says_no_
     );
     // Polars' schema of the expression names the fields of the struct, which the report holds.
     let walked = &step.walk().expressions()[0];
-    let standing = walked.calls().last().expect("the call stands");
-    let result = standing
+    let walked_call = walked.calls().last().expect("the call stands");
+    let result = walked_call
         .verdict()
         .and_then(|verdict| verdict.allowance())
         .and_then(|allowance| allowance.result())
@@ -178,9 +178,9 @@ fn the_groups_of_a_pattern_are_the_fields_the_step_reports_and_the_walk_says_no_
     );
     assert_eq!(result.class(), Some(Representative::Struct));
     let after: Vec<Option<Representative>> = walked
-        .places()
+        .insertion_points()
         .iter()
-        .map(|place| match place.as_ref()?.after() {
+        .map(|insertion_point| match insertion_point.as_ref()?.after() {
             After::Value { dtype, .. } => Some(dtype),
             _ => None,
         })

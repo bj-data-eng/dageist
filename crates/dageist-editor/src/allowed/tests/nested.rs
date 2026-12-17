@@ -6,7 +6,7 @@ use dageist_catalog::allowed::{Inner, Representative};
 
 #[test]
 fn a_method_that_reads_the_inner_dtype_is_refused_by_a_rule_after_a_class_not_measured_for_it() {
-    use crate::allowed::{After, Chosen, OfferPlace, Verdict};
+    use crate::allowed::{After, Chosen, InsertionPoint, Verdict};
     use dageist_catalog::allowed::table::{SENSITIVE, measured_classes};
     use dageist_catalog::allowed::{Context, Outer, Shape};
     use dageist_engine_contract::RefusalSource;
@@ -22,7 +22,7 @@ fn a_method_that_reads_the_inner_dtype_is_refused_by_a_rule_after_a_class_not_me
             .into_iter()
             .filter(|class| class.is_nested() && !measured_classes(id).contains(class))
         {
-            let place = OfferPlace::new(
+            let insertion_point = InsertionPoint::new(
                 Context::step(Outer::Select),
                 After::Value {
                     dtype: class,
@@ -32,7 +32,7 @@ fn a_method_that_reads_the_inner_dtype_is_refused_by_a_rule_after_a_class_not_me
             // Polars is not asked of what the tables do not measure, and may panic on it: the
             // call is refused, and not allowed with no reason given.
             let by_a_rule = matches!(
-                offer(entry, &place, &Chosen::default()),
+                offer(entry, &insertion_point, &Chosen::default()),
                 Verdict::Refused(refusal) if matches!(refusal.source(), RefusalSource::Rule(_))
             );
             if !by_a_rule {
@@ -50,7 +50,7 @@ fn a_method_that_reads_the_inner_dtype_is_refused_by_a_rule_after_a_class_not_me
 
 #[test]
 fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
-    use crate::allowed::{After, Chosen, OfferPlace, Verdict};
+    use crate::allowed::{After, Chosen, InsertionPoint, Verdict};
     use dageist_catalog::allowed::{Context, Outer, Shape};
     use dageist_engine_contract::RefusalSource;
     // A fill takes a strategy in place of a value, so no line of the dtype table is asked of it.
@@ -60,7 +60,7 @@ fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
         Representative::Array(Inner::Null),
         Representative::List(Inner::Time),
     ] {
-        let place = OfferPlace::new(
+        let insertion_point = InsertionPoint::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: class,
@@ -70,7 +70,7 @@ fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
         for strategy in ["forward", "mean", "zero"] {
             let verdict = offer(
                 entry,
-                &place,
+                &insertion_point,
                 &Chosen::default().with_options(&[("strategy", strategy)]),
             );
             assert!(
@@ -90,12 +90,13 @@ fn a_fill_by_a_strategy_is_refused_after_a_class_it_is_not_measured_on() {
 /// their elements.
 #[test]
 fn explode_is_offered_as_the_elements_of_a_list_and_as_the_column_it_follows_that_is_no_list() {
-    use crate::allowed::{After, Chosen, OfferPlace, Verdict};
+    use crate::allowed::{After, Chosen, InsertionPoint, Verdict};
     use dageist_catalog::allowed::{Context, Outer, Shape};
     let shape_of = |id: &str, dtype: Representative, shape: Shape| {
         let entry = dageist_catalog::entry(id).expect("an entry");
-        let place = OfferPlace::new(Context::step(Outer::Select), After::Value { dtype, shape });
-        match offer(entry, &place, &Chosen::default()) {
+        let insertion_point =
+            InsertionPoint::new(Context::step(Outer::Select), After::Value { dtype, shape });
+        match offer(entry, &insertion_point, &Chosen::default()) {
             Verdict::Allowed(allowance) => Some(allowance.shape()),
             Verdict::Refused(_) => None,
         }

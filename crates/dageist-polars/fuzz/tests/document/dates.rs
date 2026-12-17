@@ -184,8 +184,8 @@ fn a_truncated_datetime_is_a_datetime_and_the_walk_says_so() {
         .iter()
         .find(|walked| walked.calls().len() == 2)
         .expect("the step's expression");
-    let standing = walked.calls().last().expect("the call stands");
-    let result = standing
+    let walked_call = walked.calls().last().expect("the call stands");
+    let result = walked_call
         .verdict()
         .and_then(|verdict| verdict.allowance())
         .and_then(|allowance| allowance.result())
@@ -382,8 +382,8 @@ fn no_time_zone_takes_the_zone_off_and_only_replace_takes_it() {
         .calls()
         .iter()
         .skip(1)
-        .map(|standing| {
-            standing
+        .map(|walked_call| {
+            walked_call
                 .verdict()
                 .and_then(|verdict| verdict.allowance())
                 .and_then(|allowance| allowance.result())
@@ -453,7 +453,7 @@ fn last_result_name(report: &Report) -> String {
     walked
         .calls()
         .last()
-        .and_then(|standing| standing.verdict())
+        .and_then(|walked_call| walked_call.verdict())
         .and_then(|verdict| verdict.allowance())
         .and_then(|allowance| allowance.result())
         .map(|result| result.to_string())

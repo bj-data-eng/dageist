@@ -7,7 +7,7 @@ use crate::support::{
     working_rows,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, OfferPlace};
+use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Outcome, RowsError};
 use dageist_engine_contract::{Inputs, Segment, TimeZonePolicy};
 use polars::prelude::*;
@@ -82,8 +82,8 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
         .expect("the item");
     let select = Context::step(Outer::Select);
     assert_eq!(
-        walked.places()[0],
-        Some(OfferPlace::new(
+        walked.insertion_points()[0],
+        Some(InsertionPoint::new(
             select,
             After::Value {
                 dtype: Representative::Int64,

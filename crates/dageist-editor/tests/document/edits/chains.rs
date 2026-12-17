@@ -6,7 +6,7 @@ use crate::support::{
     string_literal,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, OfferPlace};
+use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Cause, EditProblem, checked_call, field_expression, field_start};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Expression, RequestContext, Segment, Start};
@@ -34,8 +34,8 @@ fn link(at: usize) -> dageist_engine_contract::Place {
 }
 
 /// Where a method added after a column of integers in a select would stand.
-fn after_integers() -> OfferPlace {
-    OfferPlace::new(
+fn after_integers() -> InsertionPoint {
+    InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::Int64,

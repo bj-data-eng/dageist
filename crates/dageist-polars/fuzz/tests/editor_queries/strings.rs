@@ -8,7 +8,7 @@ use polars::prelude::{DataType, JoinType, col, lit};
 use dageist_catalog::allowed::{Context, Outer, Shape};
 use dageist_catalog::allowed::{Inner, Representative};
 use dageist_editor::allowed::{
-    After, ArgumentSlot, Candidate, Chosen, Literal, OfferPlace, Slot, Verdict,
+    After, ArgumentSlot, Candidate, Chosen, InsertionPoint, Literal, Slot, Verdict,
 };
 use dageist_engine_contract::Stage;
 use dageist_engine_contract::{RefusalSource, Rule};
@@ -19,11 +19,11 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> OfferPlace {
-    OfferPlace::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, shape: Shape) -> InsertionPoint {
+    InsertionPoint::new(context, After::Value { dtype, shape })
 }
 
-fn select_after(dtype: Representative) -> OfferPlace {
+fn select_after(dtype: Representative) -> InsertionPoint {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 
@@ -84,9 +84,9 @@ fn a_str_method_is_offered_after_a_string_and_refused_after_what_is_not() {
 
 #[test]
 fn a_length_is_an_unsigned_integer_and_a_test_is_a_boolean() {
-    let place = select_after(Representative::String);
+    let insertion_point = select_after(Representative::String);
     for id in ["Expr.str.len_chars", "Expr.str.len_bytes"] {
-        let verdict = offer(entry(id), &place, &Chosen::default());
+        let verdict = offer(entry(id), &insertion_point, &Chosen::default());
         assert_eq!(result_of(&verdict).as_deref(), Some("UInt32"), "{id}");
     }
     assert_eq!(
@@ -99,7 +99,7 @@ fn a_length_is_an_unsigned_integer_and_a_test_is_a_boolean() {
     );
     let starts = offer(
         entry("Expr.str.starts_with"),
-        &place,
+        &insertion_point,
         &Chosen::default().with_arguments(&[("prefix", Representative::String)]),
     );
     assert_eq!(result_of(&starts).as_deref(), Some("Boolean"), "{starts:?}");
@@ -125,7 +125,7 @@ fn a_length_is_an_unsigned_integer_and_a_test_is_a_boolean() {
 
 #[test]
 fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one() {
-    let place = select_after(Representative::String);
+    let insertion_point = select_after(Representative::String);
     // Trimming and splitting take a string, or a null that is no characters.
     for (id, parameter) in [
         ("Expr.str.strip_chars", "characters"),
@@ -135,13 +135,13 @@ fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one
     ] {
         let string_offer = offer(
             entry(id),
-            &place,
+            &insertion_point,
             &Chosen::default().with_arguments(&[(parameter, Representative::String)]),
         );
         assert!(string_offer.is_allowed(), "{id}: {string_offer:?}");
         let number = offer(
             entry(id),
-            &place,
+            &insertion_point,
             &Chosen::default().with_arguments(&[(parameter, Representative::Int64)]),
         );
         assert!(number.refusal().is_some(), "{id} is refused a number");
@@ -163,7 +163,7 @@ fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one
     ] {
         let tested = offer(
             entry("Expr.str.starts_with"),
-            &place,
+            &insertion_point,
             &Chosen::default().with_arguments(&[("prefix", argument)]),
         );
         assert!(tested.is_allowed(), "{argument}: {tested:?}");
@@ -178,7 +178,7 @@ fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one
     }
     let list = offer(
         entry("Expr.str.starts_with"),
-        &place,
+        &insertion_point,
         &Chosen::default().with_arguments(&[("prefix", Representative::List(Inner::Int64))]),
     );
     assert!(list.refusal().is_some(), "{list:?}");
@@ -186,7 +186,7 @@ fn what_is_trimmed_or_tested_for_must_be_a_string_or_a_value_polars_casts_to_one
 
 #[test]
 fn a_count_of_characters_is_cast_to_an_integer_so_a_float_is_taken_and_a_string_is_not() {
-    let place = select_after(Representative::String);
+    let insertion_point = select_after(Representative::String);
     for (id, parameter) in [
         ("Expr.str.head", "n"),
         ("Expr.str.tail", "n"),
@@ -206,7 +206,7 @@ fn a_count_of_characters_is_cast_to_an_integer_so_a_float_is_taken_and_a_string_
         ] {
             let verdict = offer(
                 entry(id),
-                &place,
+                &insertion_point,
                 &Chosen::default().with_arguments(&[(parameter, argument)]),
             );
             assert_eq!(
@@ -324,15 +324,18 @@ fn a_split_may_stand_in_a_join_key_as_polars_joins_on_a_list_of_strings() {
 /// What a literal given as the argument `parameter` of `id` after a string gives, as the offers
 /// say.
 fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Option<String> {
-    let place = OfferPlace::new(
+    let insertion_point = InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::String,
             shape: Shape::Many,
         },
     );
-    let slot =
-        Slot::new(None, Some(ArgumentSlot::new(entry(id), parameter, place))).expect("a slot");
+    let slot = Slot::new(
+        None,
+        Some(ArgumentSlot::new(entry(id), parameter, insertion_point)),
+    )
+    .expect("a slot");
     let found = fit(&Candidate::Literal(literal), &slot).expect("a class");
     let allowance = found.verdict().allowance().expect("the tables allow it");
     allowance.result().map(|result| result.to_string())
@@ -382,7 +385,7 @@ fn a_negative_integer_given_as_a_length_is_refused_by_polars_and_gives_no_dtype(
 
 #[test]
 fn what_a_method_of_a_pattern_gives_is_what_polars_gives_of_it() {
-    let place = select_after(Representative::String);
+    let insertion_point = select_after(Representative::String);
     for (id, result) in [
         ("Expr.str.contains", "Boolean"),
         ("Expr.str.count_matches", "UInt32"),
@@ -391,7 +394,7 @@ fn what_a_method_of_a_pattern_gives_is_what_polars_gives_of_it() {
         ("Expr.str.extract_all", "List(String)"),
         ("Expr.str.escape_regex", "String"),
     ] {
-        let verdict = offer(entry(id), &place, &Chosen::default());
+        let verdict = offer(entry(id), &insertion_point, &Chosen::default());
         assert_eq!(
             result_of(&verdict).as_deref(),
             Some(result),
@@ -400,7 +403,7 @@ fn what_a_method_of_a_pattern_gives_is_what_polars_gives_of_it() {
     }
     let replaced = offer(
         entry("Expr.str.replace_all"),
-        &place,
+        &insertion_point,
         &Chosen::default().with_arguments(&[("value", Representative::String)]),
     );
     assert_eq!(
@@ -433,7 +436,7 @@ fn what_a_method_of_a_pattern_gives_is_what_polars_gives_of_it() {
 
 #[test]
 fn a_pattern_polars_cannot_compile_is_refused_by_a_rule_in_polars_words_and_before_the_tables() {
-    let place = select_after(Representative::String);
+    let insertion_point = select_after(Representative::String);
     for id in [
         "Expr.str.contains",
         "Expr.str.replace_all",
@@ -441,7 +444,7 @@ fn a_pattern_polars_cannot_compile_is_refused_by_a_rule_in_polars_words_and_befo
     ] {
         let verdict = offer(
             entry(id),
-            &place,
+            &insertion_point,
             &Chosen::default().with_patterns(&[("pattern", "(a")]),
         );
         let refusal = verdict
@@ -473,7 +476,7 @@ fn a_pattern_polars_cannot_compile_is_refused_by_a_rule_in_polars_words_and_befo
     // A valid one is judged by the tables as it was.
     let valid = offer(
         entry("Expr.str.contains"),
-        &place,
+        &insertion_point,
         &Chosen::default().with_patterns(&[("pattern", "(a)")]),
     );
     assert!(valid.is_allowed(), "{valid:?}");

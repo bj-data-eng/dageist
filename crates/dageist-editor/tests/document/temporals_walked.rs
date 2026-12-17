@@ -7,7 +7,7 @@ use crate::support::{
     integer_literal, many, schema, step,
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, Ending, OfferPlace};
+use dageist_editor::allowed::{After, Ending, InsertionPoint};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
     Dtype, Inputs, RefusalSource, Rule, Schema, Segment, Stage, TimeUnit, TimeZonePolicy,
@@ -57,12 +57,12 @@ fn selected(walk: &Walk) -> &WalkedExpression {
 }
 
 /// Where a method added after the function would stand: what the function gives.
-fn gives(walk: &Walk) -> Option<OfferPlace> {
-    selected(walk).places().last().copied().flatten()
+fn gives(walk: &Walk) -> Option<InsertionPoint> {
+    selected(walk).insertion_points().last().copied().flatten()
 }
 
-fn select_after(dtype: Representative, shape: Shape) -> Option<OfferPlace> {
-    Some(OfferPlace::new(
+fn select_after(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
+    Some(InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value { dtype, shape },
     ))

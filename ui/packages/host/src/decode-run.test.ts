@@ -204,7 +204,7 @@ describe('the report of running the document-timing steps', () => {
       shape: 'one',
       ending: { kind: 'allowed' },
     });
-    expect(walked?.places).toEqual([
+    expect(walked?.insertionPoints).toEqual([
       {
         context: { outer: 'select', nested: null },
         after: { kind: 'value', dtype: 'Date', shape: 'counted' },
@@ -361,7 +361,7 @@ describe('the report of a document with a step that holds something still to be 
     const value = steps[1]?.walk.expressions.find(
       (expression) => expression.place.path.length === 2,
     );
-    expect(value?.places[0]).toEqual({
+    expect(value?.insertionPoints[0]).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
     });
@@ -413,7 +413,7 @@ describe('the report built by hand for the variants no document gives together',
       },
       { follows: { kind: 'condition', state: 'chainedThen' }, verdict: null },
     ]);
-    expect(walked?.places).toEqual([
+    expect(walked?.insertionPoints).toEqual([
       {
         context: { outer: 'sort', nested: null },
         after: { kind: 'condition', state: 'chainedThen' },

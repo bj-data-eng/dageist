@@ -11,7 +11,7 @@ use crate::support::{
     integer_literal, many, named, schema, step,
 };
 use dageist_catalog::allowed::{Context, Count, Inner, Nested, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, ConditionState, Ending, OfferPlace, Unknown};
+use dageist_editor::allowed::{After, ConditionState, Ending, InsertionPoint, Unknown};
 use dageist_editor::document::{Document, Walk, WalkedExpression};
 use dageist_engine_contract::{
     Dtype, Inputs, ListOrigin, RefusalSource, Rule, Scalar, ScalarValue, Schema, Segment,
@@ -98,8 +98,8 @@ fn after(dtype: Representative, shape: Shape) -> After {
     After::Value { dtype, shape }
 }
 
-fn at(context: Context, after: After) -> Option<OfferPlace> {
-    Some(OfferPlace::new(context, after))
+fn at(context: Context, after: After) -> Option<InsertionPoint> {
+    Some(InsertionPoint::new(context, after))
 }
 
 fn item(name: &str, at: usize) -> Vec<Segment> {
@@ -124,7 +124,7 @@ fn each_method_of_a_select_item_follows_the_value_before_it() {
     // A running sum of integers is integers, one for each row, and a
     // test for a null is a Boolean, one for each row.
     assert_eq!(
-        item.places(),
+        item.insertion_points(),
         vec![
             at(select, after(Representative::Int64, Shape::Many)),
             at(select, after(Representative::Int64, Shape::Many)),
@@ -152,7 +152,7 @@ fn an_aggregate_gives_one_value_and_what_follows_it_follows_one_value() {
     );
     let item = expression_at(&walk, &item("exprs", 0));
     assert_eq!(
-        item.places()[1],
+        item.insertion_points()[1],
         at(
             Context::step(Outer::Select),
             after(Representative::Int64, Shape::One)
@@ -185,7 +185,7 @@ fn a_window_key_stands_in_its_own_context_inside_the_item_that_holds_it() {
     let partition = Context::inside(Outer::Select, Nested::PartitionBy);
     assert_eq!(key.context(), Some(partition));
     assert_eq!(
-        key.places(),
+        key.insertion_points(),
         vec![at(partition, after(Representative::Int64, Shape::Many))]
     );
     // Walked before the item that holds it.
@@ -210,7 +210,7 @@ fn a_window_that_joins_gives_a_list() {
     );
     let item = expression_at(&walk, &item("exprs", 0));
     assert_eq!(
-        item.places()[1],
+        item.insertion_points()[1],
         at(
             Context::step(Outer::Select),
             after(Representative::List(Inner::Int64), Shape::Many)
@@ -218,15 +218,15 @@ fn a_window_that_joins_gives_a_list() {
     );
 }
 
-/// The `OfferPlace` the walk finds after the window given `arguments`, which follows
+/// The `InsertionPoint` the walk finds after the window given `arguments`, which follows
 /// `a` in a `select`.
-fn after_window(arguments: Value) -> Option<OfferPlace> {
+fn after_window(arguments: Value) -> Option<InsertionPoint> {
     let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![field_then("a", vec![call("Expr.over", arguments)])]) }),
     );
     let item = expression_at(&walk, &item("exprs", 0));
-    item.places()[1]
+    item.insertion_points()[1]
 }
 
 #[test]
@@ -315,7 +315,7 @@ fn a_condition_follows_where_it_has_come_to_and_gives_the_dtype_of_its_values() 
     let item = expression_at(&walk, &item("exprs", 0));
     let select = Context::step(Outer::Select);
     assert_eq!(
-        item.places(),
+        item.insertion_points(),
         vec![
             at(select, After::Condition(ConditionState::When)),
             at(select, After::Condition(ConditionState::Then)),
@@ -341,14 +341,14 @@ fn a_column_of_the_other_table_is_read_against_that_table_in_a_right_key() {
     assert_eq!(right.context(), Some(Context::step(Outer::JoinRight)));
     // Both are strings, which the left table's `b` and the other's `ra` are.
     assert_eq!(
-        left.places(),
+        left.insertion_points(),
         vec![at(
             Context::step(Outer::JoinLeft),
             after(Representative::String, Shape::Many)
         )]
     );
     assert_eq!(
-        right.places(),
+        right.insertion_points(),
         vec![at(
             Context::step(Outer::JoinRight),
             after(Representative::String, Shape::Many)
@@ -369,7 +369,7 @@ fn a_column_that_the_table_does_not_have_leaves_what_follows_it_not_known() {
         }),
     );
     let right = expression_at(&walk, &item("right_on", 0));
-    assert_eq!(right.places(), vec![None]);
+    assert_eq!(right.insertion_points(), vec![None]);
 }
 
 #[test]
@@ -425,7 +425,7 @@ fn a_function_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() 
         predicate.ending(),
         Some(&Ending::NotKnown(Unknown::TheStartsDtype))
     );
-    assert_eq!(predicate.places(), vec![None]);
+    assert_eq!(predicate.insertion_points(), vec![None]);
     // Names given as a list of the first argument are the same.
     let listed = chain(
         call("polars.col", json!({ "name": { "columns": ["f", "a"] } })),
@@ -453,7 +453,7 @@ fn a_function_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() 
         key.ending(),
         Some(&Ending::NotKnown(Unknown::TheStartsDtype))
     );
-    assert_eq!(key.places(), vec![None]);
+    assert_eq!(key.insertion_points(), vec![None]);
     // One name is as before.
     let one = walk_of(
         "LazyFrame.filter",
@@ -501,13 +501,17 @@ fn element_has_no_dtype_where_a_pivot_takes_values_from_several_columns() {
             }),
         )
     };
-    let aggregate = |walk: &Walk| expression_at(walk, &[parameter("aggregate_function")]).places();
+    let aggregate =
+        |walk: &Walk| expression_at(walk, &[parameter("aggregate_function")]).insertion_points();
     let several = pivot(vec!["a", "b"]);
     assert_eq!(aggregate(&several), vec![None, None]);
     // One column is as before: a group of integers, summed to one.
     let one = pivot(vec!["a"]);
-    let places = aggregate(&one);
-    assert!(places.iter().all(Option::is_some), "{places:?}");
+    let insertion_points = aggregate(&one);
+    assert!(
+        insertion_points.iter().all(Option::is_some),
+        "{insertion_points:?}"
+    );
 }
 
 #[test]
@@ -546,14 +550,14 @@ fn an_untyped_number_is_asked_of_the_tables_as_the_dtype_polars_gives_it() {
     assert_eq!(walk.not_known(), None);
     let select = Context::step(Outer::Select);
     assert_eq!(
-        expression_at(&walk, &item("exprs", 0)).places(),
+        expression_at(&walk, &item("exprs", 0)).insertion_points(),
         vec![
             at(select, after(Representative::Int32, Shape::One)),
             at(select, after(Representative::Boolean, Shape::One)),
         ]
     );
     assert_eq!(
-        expression_at(&walk, &item("exprs", 1)).places(),
+        expression_at(&walk, &item("exprs", 1)).insertion_points(),
         vec![
             at(select, after(Representative::Float64, Shape::One)),
             at(select, after(Representative::Boolean, Shape::One)),
@@ -582,7 +586,7 @@ fn an_untyped_number_that_ends_a_condition_takes_the_dtype_of_the_values_beside_
     );
     let select = Context::step(Outer::Select);
     assert_eq!(
-        expression_at(&walk, &item("exprs", 0)).places()[2..],
+        expression_at(&walk, &item("exprs", 0)).insertion_points()[2..],
         [
             at(select, after(Representative::Int64, Shape::Many)),
             at(select, after(Representative::Boolean, Shape::Many)),
@@ -1474,15 +1478,15 @@ fn a_condition_whose_values_are_one_expression_has_the_shape_of_that_expression(
             ],
         )
     };
-    let places = |otherwise: Value| {
+    let insertion_points = |otherwise: Value| {
         let walk = walk_of(
             "LazyFrame.select",
             json!({ "exprs": many(vec![condition(otherwise)]) }),
         );
-        expression_at(&walk, &item("exprs", 0)).places()
+        expression_at(&walk, &item("exprs", 0)).insertion_points()
     };
     // One expression twice: one value.
-    assert_eq!(places(literal()).last(), Some(&None));
+    assert_eq!(insertion_points(literal()).last(), Some(&None));
     // Two values: a value for each row, as the predicate is, and a list.
     let other = chain(
         call(
@@ -1491,7 +1495,7 @@ fn a_condition_whose_values_are_one_expression_has_the_shape_of_that_expression(
         ),
         vec![],
     );
-    let many_values = places(other);
+    let many_values = insertion_points(other);
     assert!(matches!(many_values.last(), Some(Some(_))));
 }
 
@@ -1531,7 +1535,7 @@ fn a_condition_with_a_refused_predicate_gives_a_place_that_is_not_known() {
         json!({ "exprs": many(vec![condition]) }),
     );
     let item = expression_at(&walk, &item("exprs", 0));
-    assert_eq!(item.places().last(), Some(&None));
+    assert_eq!(item.insertion_points().last(), Some(&None));
 }
 
 #[test]
@@ -1628,7 +1632,7 @@ fn a_call_that_may_not_stand_where_it_does_is_the_first_refusal_and_stops_its_ex
     assert!(item.calls()[1].verdict().is_some_and(|v| !v.is_allowed()));
     // No question is asked after a refused call.
     assert!(item.calls()[2].verdict().is_none());
-    assert_eq!(item.places()[1..], [None, None]);
+    assert_eq!(item.insertion_points()[1..], [None, None]);
 }
 
 /// The expression argument that begins with the connected input `name` and
@@ -1656,7 +1660,7 @@ fn an_expression_that_begins_with_a_connected_value_is_walked_as_a_literal_of_it
     assert_eq!(walked.calls()[0].follows(), Some(After::Start));
     assert!(walked.calls()[0].verdict().is_some_and(|v| v.is_allowed()));
     assert_eq!(
-        walked.places(),
+        walked.insertion_points(),
         vec![
             at(select, after(Representative::Int64, Shape::One)),
             at(select, after(Representative::Boolean, Shape::One)),
@@ -1677,7 +1681,7 @@ fn a_connected_list_gives_a_count_of_values_of_its_own() {
     assert_eq!(walk.refusal(), None);
     let walked = expression_at(&walk, &item("exprs", 0));
     assert_eq!(
-        walked.places(),
+        walked.insertion_points(),
         vec![at(
             Context::step(Outer::Select),
             after(Representative::Int64, Shape::Counted)
@@ -1843,7 +1847,7 @@ fn uses_that_take_a_count_of_values_stay_allowed_for_a_connected_list() {
         let walked = expression_at(&walk, &[parameter("named_exprs"), Segment::Value(0)]);
         assert_eq!(
             walked
-                .places()
+                .insertion_points()
                 .last()
                 .copied()
                 .flatten()
@@ -1899,7 +1903,7 @@ fn an_input_that_is_not_connected_leaves_what_follows_it_not_known() {
         Some("step \"s\", exprs item 1: no connected input is named \"missing\"")
     );
     let walked = expression_at(&walk, &item("exprs", 0));
-    assert_eq!(walked.places(), vec![None, None]);
+    assert_eq!(walked.insertion_points(), vec![None, None]);
 }
 
 #[test]

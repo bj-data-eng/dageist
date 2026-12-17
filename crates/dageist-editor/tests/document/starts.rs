@@ -96,7 +96,7 @@ fn dtype_given(walk: &Walk) -> Option<Dtype> {
 
 fn after_of(walk: &Walk) -> After {
     item(walk, 0)
-        .places()
+        .insertion_points()
         .last()
         .copied()
         .flatten()

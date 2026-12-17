@@ -667,7 +667,7 @@ export interface ContextView {
 }
 
 /** Where a call would stand: in which context, and after what. */
-export interface OfferPlaceView {
+export interface InsertionPointView {
   readonly context: ContextView;
   readonly after: AfterView;
 }
@@ -834,7 +834,7 @@ export type VerdictView =
   | { readonly kind: 'refused'; readonly refusal: RefusalView };
 
 /** A call of an expression: what it follows, and whether it may stand there. Both are `null` where the tables were not asked. */
-export interface StandingView {
+export interface WalkedCallView {
   readonly follows: AfterView | null;
   readonly verdict: VerdictView | null;
 }
@@ -845,12 +845,12 @@ export interface WalkedExpressionView {
   /** `null` where no named position holds the expression. */
   readonly context: ContextView | null;
   /** What the expression begins with, then each method. */
-  readonly calls: readonly StandingView[];
+  readonly calls: readonly WalkedCallView[];
   /**
    * The position of each method, and after them the position a method added at the end
    * would have; `null` where the context or what comes before is not known.
    */
-  readonly places: ReadonlyArray<OfferPlaceView | null>;
+  readonly insertionPoints: ReadonlyArray<InsertionPointView | null>;
   /**
    * The struct each of the positions follows, in the same order, as the engine writes it; `null`
    * where the value there is no struct.
@@ -1362,13 +1362,13 @@ export type EditRequest =
       readonly expression: EditPlace;
       readonly at: number;
       readonly entry: string;
-      readonly standing: PlaceRequest | null;
+      readonly insertionPoint: InsertionPointRequest | null;
     }
   | {
       readonly kind: 'swapLink';
       readonly link: EditPlace;
       readonly entry: string;
-      readonly standing: PlaceRequest | null;
+      readonly insertionPoint: InsertionPointRequest | null;
     }
   | { readonly kind: 'removeLink'; readonly link: EditPlace }
   | { readonly kind: 'moveLink'; readonly link: EditPlace; readonly to: number }
@@ -1387,10 +1387,10 @@ export type EditRequest =
 /**
  * Where a call would stand, as a request names it: the named positions that hold
  * the expression, outermost first, and what it has so far. The engine works
- * out the context from the positions. A walk's `OfferPlaceView` is the same
+ * out the context from the positions. A walk's `InsertionPointView` is the same
  * position, whose context is its outer position and the nested one if it has one.
  */
-export interface PlaceRequest {
+export interface InsertionPointRequest {
   readonly positions: readonly PositionView[];
   readonly after: AfterView;
 }
@@ -1425,7 +1425,7 @@ export interface ArgumentRequest {
   /** The parameter, by Python's name. */
   readonly parameter: string;
   /** Where the method stands. */
-  readonly place: PlaceRequest;
+  readonly insertionPoint: InsertionPointRequest;
 }
 
 /** Which candidates are asked about, and where they would be given. */
@@ -1508,7 +1508,7 @@ export interface EntryOfferView {
  */
 export interface OffersView {
   /** The position that was asked about, as the engine took it. */
-  readonly place: OfferPlaceView;
+  readonly insertionPoint: InsertionPointView;
   /** One for each entry that stands in an expression, ordered by identifier. */
   readonly entries: readonly EntryOfferView[];
 }
@@ -1528,7 +1528,7 @@ export interface WrapOfferView {
  */
 export interface WrapsView {
   /** The position of the expression so far, as the engine took it. */
-  readonly place: OfferPlaceView;
+  readonly insertionPoint: InsertionPointView;
   /** One for each function an expression begins with, ordered by identifier. */
   readonly entries: readonly WrapOfferView[];
 }
@@ -1752,13 +1752,13 @@ export interface Host {
    * expression, offered or refused, with whether the expression may end there.
    * It rejects with `unknownName` for a position the engine does not know.
    */
-  readonly offersAt: (place: PlaceRequest) => Promise<OffersView>;
+  readonly offersAt: (insertionPoint: InsertionPointRequest) => Promise<OffersView>;
   /**
    * Asks which functions may hold, as their first value, the expression that has come to `place`:
    * every function an expression begins with, offered or refused, with the engine's reason. It
    * rejects with `unknownName` for a position the engine does not know.
    */
-  readonly wrapsAt: (place: PlaceRequest) => Promise<WrapsView>;
+  readonly wrapsAt: (insertionPoint: InsertionPointRequest) => Promise<WrapsView>;
   /**
    * Asks which of the candidates fit a slot: as what an expression begins with,
    * as the argument of a method, or both. It rejects with `unknownName` for an

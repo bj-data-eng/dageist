@@ -14,7 +14,7 @@ import type {
   CallView,
   EntryView,
   InputView,
-  OfferPlaceView,
+  InsertionPointView,
   ParameterView,
   StartView,
   StepReportView,
@@ -46,12 +46,12 @@ import { FOUND_BY, coverKey } from '../src/model/limits';
 import { methodFamilies, startOffers } from '../src/model/offers';
 import { headNames, offeredSteps } from '../src/model/steps';
 import type { PreparedOffer } from '../src/model/offers';
-import { START } from '../src/model/place';
+import { START } from '../src/model/insertionPoint';
 import { prepareRun, sayingOf } from '../src/model/report';
 import type { PreparedStep } from '../src/model/report';
 import { OFFERED_INPUTS, actionsOf, lineDrawing, listsOf, valueDrawing } from '../src/model/words';
 import { undrawnKind } from './grid-gaps';
-import { actionsOfSlot, canPick, isDrawn, routeOf, wordsAt } from './places';
+import { actionsOfSlot, canPick, isDrawn, routeOf, wordsAt } from './insertionPoints';
 import { sorted } from './sorted';
 
 /** What a rebuild of the corpus found. */
@@ -206,9 +206,9 @@ function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind 
 }
 
 /** The engine's answer for one entry at a position, as a list is built from it. */
-function offersFor(place: OfferPlaceView, entry: string, verdict: VerdictView) {
+function offersFor(insertionPoint: InsertionPointView, entry: string, verdict: VerdictView) {
   return {
-    place,
+    insertionPoint,
     entries: [{ entry, verdict, argument: null, leftOut: null, slots: [] }],
   };
 }
@@ -409,7 +409,7 @@ class Rebuild {
       this.gap({ kind: 'noContext', entry: this.stepEntry, parameter }, piece);
     }
     // The model's own preparation of the report gives the position of each method.
-    const places = walked?.places ?? [];
+    const insertionPoints = walked?.insertionPoints ?? [];
     const calls = walked?.calls ?? [];
     this.pieces += 1;
 
@@ -424,7 +424,8 @@ class Rebuild {
     }
 
     // What the expression begins with, from the list at the position where it begins.
-    const startPlace: OfferPlaceView | null = context === null ? null : { context, after: START };
+    const startInsertionPoint: InsertionPointView | null =
+      context === null ? null : { context, after: START };
     const { start } = expression;
     switch (start.kind) {
       case 'hole':
@@ -433,8 +434,8 @@ class Rebuild {
         const input = this.inputs.find((held) => held.name === start.name);
         const offered = OFFERED_INPUTS.some((kind) => kind === input?.kind);
         const listed =
-          startPlace === null ||
-          wordsAt(this.using, startPlace.context, 'start').some((word) =>
+          startInsertionPoint === null ||
+          wordsAt(this.using, startInsertionPoint.context, 'start').some((word) =>
             listsOf(word).includes('inputs'),
           );
         // An input that no list offers, a table, is one the engine refuses to begin an expression
@@ -448,7 +449,14 @@ class Rebuild {
       }
       case 'call':
         // What a function that no list begins an expression with is given cannot be set either.
-        if (this.startCall(`${piece} › start`, start.call, startPlace, calls[0]?.verdict ?? null)) {
+        if (
+          this.startCall(
+            `${piece} › start`,
+            start.call,
+            startInsertionPoint,
+            calls[0]?.verdict ?? null,
+          )
+        ) {
           this.callArguments(`${piece} › start`, start.call, under(path, START_SEGMENT), report);
         }
         break;
@@ -480,7 +488,7 @@ class Rebuild {
       this.pieces += 1;
       const comesWithWhen = made !== null && at < made.before;
       if (!comesWithWhen) this.addedAfterPrevious(where, expression, at);
-      if (this.linkCall(where, link, places[at] ?? null, calls[at + 1]?.verdict ?? null)) {
+      if (this.linkCall(where, link, insertionPoints[at] ?? null, calls[at + 1]?.verdict ?? null)) {
         this.callArguments(where, link, under(path, linkSegment(at)), report);
       }
     }
@@ -508,7 +516,7 @@ class Rebuild {
   private startCall(
     piece: string,
     call: CallView,
-    place: OfferPlaceView | null,
+    insertionPoint: InsertionPointView | null,
     verdict: VerdictView | null,
   ): boolean {
     const entry = this.using.entries.get(call.entry);
@@ -516,12 +524,12 @@ class Rebuild {
       this.fail(piece, `the catalogue has no ${call.entry}`);
       return false;
     }
-    if (place === null) return true;
-    if (!canPick(this.using, entry, place)) {
+    if (insertionPoint === null) return true;
+    if (!canPick(this.using, entry, insertionPoint)) {
       this.gap({ kind: 'entry', entry: call.entry }, piece);
       return false;
     }
-    const rows = startOffers(this.using, offersFor(place, call.entry, verdict ?? ALLOWED));
+    const rows = startOffers(this.using, offersFor(insertionPoint, call.entry, verdict ?? ALLOWED));
     return this.rowIsRight(piece, entry, rows, verdict);
   }
 
@@ -532,7 +540,7 @@ class Rebuild {
   private linkCall(
     piece: string,
     call: CallView,
-    place: OfferPlaceView | null,
+    insertionPoint: InsertionPointView | null,
     verdict: VerdictView | null,
   ): boolean {
     const entry = this.using.entries.get(call.entry);
@@ -540,14 +548,14 @@ class Rebuild {
       this.fail(piece, `the catalogue has no ${call.entry}`);
       return false;
     }
-    if (place === null) return true;
-    if (!canPick(this.using, entry, place)) {
+    if (insertionPoint === null) return true;
+    if (!canPick(this.using, entry, insertionPoint)) {
       this.gap({ kind: 'entry', entry: call.entry }, piece);
       return false;
     }
     const rows = methodFamilies(
       this.using,
-      offersFor(place, call.entry, verdict ?? ALLOWED),
+      offersFor(insertionPoint, call.entry, verdict ?? ALLOWED),
     ).flatMap((family) => family.offers);
     return this.rowIsRight(piece, entry, rows, verdict);
   }

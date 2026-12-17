@@ -1,4 +1,4 @@
-//! Where a call stands: what it follows and the context that holds the expression.
+//! Where an entry would be added in an expression: the context it is in and what precedes it.
 
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{Context, Representative};
@@ -59,21 +59,21 @@ impl ConditionState {
     }
 }
 
-/// Where an entry would stand: in which context, and after what.
+/// Where an entry would be added: in which context, and after what.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OfferPlace {
+pub struct InsertionPoint {
     pub(super) context: Context,
     pub(super) after: After,
 }
 
-impl OfferPlace {
-    /// The `OfferPlace` after `after`, in `context`.
+impl InsertionPoint {
+    /// The `InsertionPoint` after `after`, in `context`.
     #[must_use]
     pub const fn new(context: Context, after: After) -> Self {
         Self { context, after }
     }
 
-    /// The context the expression stands in.
+    /// The context the expression is in.
     #[must_use]
     pub const fn context(&self) -> Context {
         self.context

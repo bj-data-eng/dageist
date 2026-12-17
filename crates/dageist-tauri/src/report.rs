@@ -16,7 +16,7 @@ use dageist_catalog::allowed::{
     Context, Nested, Outer, Representative, ResultDtype, Shape, dtype_name,
 };
 use dageist_editor::allowed::{
-    After, ConditionState, Ending, Fields, OfferPlace, Verdict, refusal_parts,
+    After, ConditionState, Ending, Fields, InsertionPoint, Verdict, refusal_parts,
 };
 use dageist_editor::document::{
     Document, Outcome, Report, StepReport, Walk, WalkRefusal, WalkedExpression,
@@ -366,17 +366,17 @@ pub(crate) fn context_view(context: Context) -> ContextView {
     }
 }
 
-/// Where a call would stand: in which context, and after what.
+/// An insertion point: in which context, and after what.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct OfferPlaceView {
+pub(crate) struct InsertionPointView {
     context: ContextView,
     after: AfterView,
 }
 
-pub(crate) fn offer_place_view(place: &OfferPlace) -> OfferPlaceView {
-    OfferPlaceView {
-        context: context_view(place.context()),
-        after: after_view(place.after()),
+pub(crate) fn insertion_point_view(insertion_point: &InsertionPoint) -> InsertionPointView {
+    InsertionPointView {
+        context: context_view(insertion_point.context()),
+        after: after_view(insertion_point.after()),
     }
 }
 
@@ -498,29 +498,30 @@ pub(crate) fn verdict_view(verdict: &Verdict) -> VerdictView {
 /// A call of an expression: what it follows, and whether it may stand there.
 /// Both are absent where the tables were not asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-struct StandingView {
+struct WalkedCallView {
     follows: Option<AfterView>,
     verdict: Option<VerdictView>,
 }
 
 /// An expression of a step, as the tables see it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct WalkedExpressionView {
     place: PlaceView,
     context: Option<ContextView>,
     /// The first call, then each method.
-    calls: Vec<StandingView>,
+    calls: Vec<WalkedCallView>,
     /// Where each method stands, and after them where a method added at the
     /// end would stand; absent where the context or what comes before is not
     /// known.
-    places: Vec<Option<OfferPlaceView>>,
-    /// The struct each of the `places` follows, in the same order, written as the engine writes
+    insertion_points: Vec<Option<InsertionPointView>>,
+    /// The struct each of the `insertion_points` follows, in the same order, written as the engine writes
     /// it with its fields where the walk knows them; `None` where the value there is no struct.
     fields: Vec<Option<StructView>>,
     ending: Option<EndingView>,
 }
 
-/// A struct one of the `places` follows: the dtype as the engine writes it, which is `Struct` alone
+/// A struct one of the `insertion_points` follows: the dtype as the engine writes it, which is `Struct` alone
 /// where the walk does not know what it holds, and its fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct StructView {
@@ -553,23 +554,23 @@ fn walked_expression_view(expression: &WalkedExpression) -> WalkedExpressionView
         calls: expression
             .calls()
             .iter()
-            .map(|standing| StandingView {
-                follows: standing.follows().map(after_view),
-                verdict: standing.verdict().map(verdict_view),
+            .map(|walked_call| WalkedCallView {
+                follows: walked_call.follows().map(after_view),
+                verdict: walked_call.verdict().map(verdict_view),
             })
             .collect(),
-        places: expression
-            .places()
+        insertion_points: expression
+            .insertion_points()
             .iter()
-            .map(|place| place.as_ref().map(offer_place_view))
+            .map(|insertion_point| insertion_point.as_ref().map(insertion_point_view))
             .collect(),
         fields: expression
-            .places()
+            .insertion_points()
             .iter()
             .zip(expression.fields())
-            .map(|(place, held)| {
+            .map(|(insertion_point, held)| {
                 let follows_a_struct = matches!(
-                    place.as_ref().map(OfferPlace::after),
+                    insertion_point.as_ref().map(InsertionPoint::after),
                     Some(After::Value {
                         dtype: Representative::Struct,
                         ..

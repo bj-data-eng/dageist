@@ -1,11 +1,11 @@
-//! Which entries may stand at an [`OfferPlace`], answered from the committed
+//! Which entries may stand at an [`InsertionPoint`], answered from the committed
 //! tables and the named rules.
 
 pub(super) mod chosen;
+pub(super) mod insertion_point;
 mod judge;
 pub(super) mod open_numbers;
 pub(super) mod outcome;
-pub(super) mod place;
 
 use dageist_catalog::call::CallPosition;
 use dageist_catalog::{Entry, Kind, Parameter};
@@ -15,9 +15,9 @@ use dageist_engine_contract::{EngineError, Refusal};
 use chosen::Chosen;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{Context, Position, Representative};
+use insertion_point::{After, InsertionPoint};
 use judge::{JudgeError, judge};
 use outcome::{Offer, Verdict};
-use place::{After, OfferPlace};
 
 /// Whether the entry `entry` may stand at `place`, given what has been
 /// [chosen](Chosen) for it, the dtypes of the arguments for its expression
@@ -51,11 +51,11 @@ use place::{After, OfferPlace};
 /// When the engine could not answer a question about the call's chosen arguments.
 pub fn offer(
     entry: &'static Entry,
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
     chosen: &Chosen<'_>,
     questions: QuestionContext<'_>,
 ) -> Result<Verdict, EngineError> {
-    match judge(entry, place, chosen, questions) {
+    match judge(entry, insertion_point, chosen, questions) {
         Ok(allowance) => Ok(Verdict::Allowed(allowance)),
         Err(JudgeError::Refused(refusal)) => Ok(Verdict::Refused(refusal)),
         Err(JudgeError::Engine(error)) => Err(error),
@@ -77,7 +77,7 @@ pub fn offer(
 ///
 /// When the engine could not complete a question needed to judge the input.
 pub fn offer_input(
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
     dtype: Representative,
     shape: Shape,
     questions: QuestionContext<'_>,
@@ -90,7 +90,7 @@ pub fn offer_input(
     let chosen = Chosen::default().giving(dtype);
     offer(
         literal,
-        place,
+        insertion_point,
         &match shape {
             Shape::Many => chosen.giving_many(),
             Shape::Counted => chosen.giving_shape(Shape::Counted),
@@ -110,7 +110,7 @@ pub fn offer_input(
 ///
 /// When the engine could not complete a question needed to judge an entry.
 pub fn offers(
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
     questions: QuestionContext<'_>,
 ) -> Result<Vec<Offer>, EngineError> {
     dageist_catalog::entries()
@@ -119,7 +119,7 @@ pub fn offers(
         .map(|entry| {
             Ok(Offer {
                 entry,
-                verdict: offer(entry, place, &Chosen::default(), questions)?,
+                verdict: offer(entry, insertion_point, &Chosen::default(), questions)?,
             })
         })
         .collect()
@@ -147,7 +147,7 @@ pub fn wrapped_parameter(entry: &'static Entry) -> Option<&'static Parameter> {
 /// When the engine could not complete a question needed to judge the function.
 pub fn wrap(
     entry: &'static Entry,
-    chain: &OfferPlace,
+    chain: &InsertionPoint,
     questions: QuestionContext<'_>,
 ) -> Result<Verdict, EngineError> {
     let After::Value { dtype, shape } = chain.after() else {
@@ -161,11 +161,11 @@ pub fn wrap(
             entry.id().as_str()
         ))));
     };
-    let place = OfferPlace::new(chain.context(), After::Start);
+    let insertion_point = InsertionPoint::new(chain.context(), After::Start);
     let given = [(parameter.name(), dtype)];
     let verdict = offer(
         entry,
-        &place,
+        &insertion_point,
         &Chosen::default().with_arguments(&given),
         questions,
     )?;
@@ -179,7 +179,7 @@ pub fn wrap(
     }
     // The expression is all the parameter holds, so it ends there: a condition's predicate must
     // give a `Boolean`, which the tables say of a value of its dtype in that position.
-    let inside = OfferPlace::new(
+    let inside = InsertionPoint::new(
         Context::inside(chain.context().outer(), nested),
         After::Start,
     );
@@ -209,7 +209,7 @@ pub fn wrap(
 ///
 /// When the engine could not complete a question needed to judge a function.
 pub fn wraps(
-    chain: &OfferPlace,
+    chain: &InsertionPoint,
     questions: QuestionContext<'_>,
 ) -> Result<Vec<Offer>, EngineError> {
     dageist_catalog::entries()

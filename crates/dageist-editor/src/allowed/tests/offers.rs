@@ -3,7 +3,7 @@
 
 use super::local::{offer, offers, wraps};
 
-use crate::allowed::{After, Chosen, ConditionState, Ending, OfferPlace, Unknown, Verdict};
+use crate::allowed::{After, Chosen, ConditionState, Ending, InsertionPoint, Unknown, Verdict};
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, Shape};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::{Rule, Stage};
@@ -19,14 +19,18 @@ fn after(dtype: Representative) -> After {
     }
 }
 
-fn select_after(dtype: Representative) -> OfferPlace {
-    OfferPlace::new(Context::step(Outer::Select), after(dtype))
+fn select_after(dtype: Representative) -> InsertionPoint {
+    InsertionPoint::new(Context::step(Outer::Select), after(dtype))
 }
 
-fn verdict(id: &str, place: &OfferPlace, arguments: &[(&str, Representative)]) -> Verdict {
+fn verdict(
+    id: &str,
+    insertion_point: &InsertionPoint,
+    arguments: &[(&str, Representative)],
+) -> Verdict {
     offer(
         entry(id),
-        place,
+        insertion_point,
         &Chosen::default().with_arguments(arguments),
     )
 }
@@ -38,10 +42,10 @@ fn result_of(verdict: &Verdict) -> Option<String> {
         .map(ToString::to_string)
 }
 
-/// The `OfferPlace` of what follows a value of `dtype` in an expression that
+/// The `InsertionPoint` of what follows a value of `dtype` in an expression that
 /// stands in `positions`, the outermost first.
-fn deep_place(positions: &[Position], dtype: Representative) -> OfferPlace {
-    OfferPlace::new(
+fn deep_insertion_point(positions: &[Position], dtype: Representative) -> InsertionPoint {
+    InsertionPoint::new(
         Context::from_positions(positions).expect("a position of a step comes first"),
         after(dtype),
     )
@@ -51,7 +55,7 @@ fn deep_place(positions: &[Position], dtype: Representative) -> OfferPlace {
 fn a_key_of_a_window_inside_the_value_of_a_filters_condition_need_not_be_boolean() {
     // `filter(when(p).then(x.over(key)))`: the key is judged as a key, not as
     // the value of the condition that the filter needs to be Boolean.
-    let key = deep_place(
+    let key = deep_insertion_point(
         &[
             Position::Outer(Outer::Filter),
             Position::Nested(Nested::ConditionValue),
@@ -68,7 +72,7 @@ fn a_key_of_a_window_inside_the_value_of_a_filters_condition_need_not_be_boolean
 fn a_predicate_inside_the_value_of_a_condition_must_be_boolean() {
     // `select(when(p).then(when(q).then(..)))`: `q` is a predicate, though the
     // context it stands in is also inside a value.
-    let predicate = deep_place(
+    let predicate = deep_insertion_point(
         &[
             Position::Outer(Outer::Select),
             Position::Nested(Nested::ConditionValue),
@@ -91,13 +95,13 @@ fn a_predicate_inside_the_value_of_a_condition_must_be_boolean() {
 
 /// What is offered at `place` for the entry `id` that gives `dtype`, by what
 /// the call decides.
-fn giving(id: &str, place: &OfferPlace, dtype: Representative) -> Verdict {
-    offer(entry(id), place, &Chosen::default().giving(dtype))
+fn giving(id: &str, insertion_point: &InsertionPoint, dtype: Representative) -> Verdict {
+    offer(entry(id), insertion_point, &Chosen::default().giving(dtype))
 }
 
 #[test]
 fn a_column_or_a_literal_given_its_dtype_gives_it() {
-    let start = OfferPlace::new(Context::step(Outer::Select), After::Start);
+    let start = InsertionPoint::new(Context::step(Outer::Select), After::Start);
     let unknown = verdict("polars.col", &start, &[]);
     assert_eq!(result_of(&unknown).as_deref(), None);
     for dtype in [Representative::Int64, Representative::Datetime] {
@@ -117,7 +121,7 @@ fn a_column_or_a_literal_given_its_dtype_gives_it() {
 
 #[test]
 fn a_column_that_is_not_boolean_cannot_end_a_filters_predicate() {
-    let start = OfferPlace::new(Context::step(Outer::Filter), After::Start);
+    let start = InsertionPoint::new(Context::step(Outer::Filter), After::Start);
     let number = giving("polars.col", &start, Representative::Int64);
     let refusal = number
         .allowance()
@@ -135,7 +139,7 @@ fn a_column_that_is_not_boolean_cannot_end_a_filters_predicate() {
 
 #[test]
 fn a_string_literal_cannot_end_a_conditions_predicate() {
-    let start = OfferPlace::new(
+    let start = InsertionPoint::new(
         Context::inside(Outer::Select, Nested::ConditionPredicate),
         After::Start,
     );
@@ -154,7 +158,7 @@ fn a_string_literal_cannot_end_a_conditions_predicate() {
 
 #[test]
 fn the_values_of_a_condition_that_ends_in_otherwise_give_the_dtype_it_is_told() {
-    let ended = OfferPlace::new(
+    let ended = InsertionPoint::new(
         Context::step(Outer::Filter),
         After::Condition(ConditionState::Then),
     );
@@ -178,14 +182,14 @@ fn the_values_of_a_condition_that_ends_in_otherwise_give_the_dtype_it_is_told() 
 fn a_function_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtype_is_given() {
     let ends = |verdict: &Verdict| verdict.allowance().expect("offered").can_end().clone();
     // A predicate needs a Boolean, which the column's dtype decides.
-    let filter = OfferPlace::new(Context::step(Outer::Filter), After::Start);
+    let filter = InsertionPoint::new(Context::step(Outer::Filter), After::Start);
     assert_eq!(
         ends(&verdict("polars.col", &filter, &[])),
         Ending::NotKnown(Unknown::TheStartsDtype)
     );
     // A literal without an explicit dtype cannot end a join key's condition value, and one
     // with a dtype can: the table was measured with one without an explicit dtype.
-    let key = OfferPlace::new(
+    let key = InsertionPoint::new(
         Context::inside(Outer::JoinLeft, Nested::ConditionValue),
         After::Start,
     );
@@ -198,7 +202,7 @@ fn a_function_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtyp
         Ending::Allowed
     );
     // In a pivot's aggregation, `element` stands for the values of a group.
-    let predicate = OfferPlace::new(
+    let predicate = InsertionPoint::new(
         Context::inside(Outer::PivotAggregate, Nested::ConditionPredicate),
         After::Start,
     );
@@ -219,7 +223,7 @@ fn a_function_whose_arguments_decide_whether_it_ends_is_not_known_until_its_dtyp
 #[test]
 fn a_function_that_its_arguments_do_not_decide_ends_without_its_dtype() {
     // Any column ends a select's item.
-    let select = OfferPlace::new(Context::step(Outer::Select), After::Start);
+    let select = InsertionPoint::new(Context::step(Outer::Select), After::Start);
     let offered = verdict("polars.col", &select, &[]);
     assert_eq!(
         offered.allowance().expect("offered").can_end(),
@@ -231,8 +235,9 @@ fn a_function_that_its_arguments_do_not_decide_ends_without_its_dtype() {
 fn a_method_whose_result_the_arguments_decide_is_not_known_to_end_a_predicate() {
     // A subtraction gives what its argument decides, so without it no table says
     // whether a filter's predicate may end there.
-    let place = OfferPlace::new(Context::step(Outer::Filter), after(Representative::Date));
-    let undecided = verdict("Expr.sub", &place, &[]);
+    let insertion_point =
+        InsertionPoint::new(Context::step(Outer::Filter), after(Representative::Date));
+    let undecided = verdict("Expr.sub", &insertion_point, &[]);
     assert_eq!(result_of(&undecided).as_deref(), None);
     assert_eq!(
         undecided.allowance().expect("offered").can_end(),
@@ -248,11 +253,11 @@ fn a_method_whose_result_the_arguments_decide_is_not_known_to_end_a_predicate() 
 
 #[test]
 fn a_method_is_offered_with_the_options_chosen_and_refused_for_one_it_does_not_have() {
-    let place = select_after(Representative::Int64);
+    let insertion_point = select_after(Representative::Int64);
     let chosen = |options: &'static [(&'static str, &'static str)]| {
         offer(
             entry("Expr.cum_sum"),
-            &place,
+            &insertion_point,
             &Chosen::default().with_options(options),
         )
     };
@@ -366,8 +371,8 @@ fn an_option_that_does_not_change_the_result_leaves_what_the_method_gives() {
 
 #[test]
 fn a_method_gives_what_the_tables_say_whatever_it_is_told() {
-    let place = select_after(Representative::Int64);
-    let told = giving("Expr.cum_sum", &place, Representative::String);
+    let insertion_point = select_after(Representative::Int64);
+    let told = giving("Expr.cum_sum", &insertion_point, Representative::String);
     assert_eq!(result_of(&told).as_deref(), Some("Int64"), "{told:?}");
 }
 
@@ -402,8 +407,9 @@ fn and_and_or_are_offered_only_where_some_operand_is_allowed() {
 
 #[test]
 fn a_condition_method_is_offered_only_where_the_condition_has_come_to() {
-    let place = |state| OfferPlace::new(Context::step(Outer::Select), After::Condition(state));
-    let allowed = |id: &str, state| verdict(id, &place(state), &[]).is_allowed();
+    let insertion_point =
+        |state| InsertionPoint::new(Context::step(Outer::Select), After::Condition(state));
+    let allowed = |id: &str, state| verdict(id, &insertion_point(state), &[]).is_allowed();
     assert!(allowed("When.then", ConditionState::When));
     assert!(!allowed("Then.otherwise", ConditionState::When));
     assert!(allowed("Then.otherwise", ConditionState::Then));
@@ -421,10 +427,10 @@ fn two_arguments_that_give_different_results_leave_the_result_unknown() {
     // The tables measure each parameter with the other at its default, so what
     // the two give together is not in them: a `n` that leaves the dtype and a
     // `fill_value` string that makes it a `String` are not combined by guessing.
-    let place = select_after(Representative::Int64);
+    let insertion_point = select_after(Representative::Int64);
     let given = verdict(
         "Expr.shift",
-        &place,
+        &insertion_point,
         &[
             ("n", Representative::Int32),
             ("fill_value", Representative::String),
@@ -437,7 +443,7 @@ fn two_arguments_that_give_different_results_leave_the_result_unknown() {
         ("n", Representative::Int32, "Int64"),
         ("fill_value", Representative::String, "String"),
     ] {
-        let alone = verdict("Expr.shift", &place, &[(parameter, dtype)]);
+        let alone = verdict("Expr.shift", &insertion_point, &[(parameter, dtype)]);
         assert_eq!(
             result_of(&alone).as_deref(),
             Some(expected),
@@ -534,7 +540,7 @@ fn is_in_is_offered_after_a_value_of_every_class_where_a_collection_fits_it() {
 }
 
 #[test]
-fn the_entries_an_offer_place_offers_are_those_that_can_follow_what_it_has() {
+fn the_entries_an_insertion_point_offers_are_those_that_can_follow_what_it_has() {
     let listed = offers(&select_after(Representative::Datetime));
     let allowed = |id: &str| {
         listed
@@ -558,7 +564,10 @@ fn the_entries_an_offer_place_offers_are_those_that_can_follow_what_it_has() {
             .all(|offer| !offer.entry().id().as_str().starts_with("LazyFrame."))
     );
 
-    let start = offers(&OfferPlace::new(Context::step(Outer::Select), After::Start));
+    let start = offers(&InsertionPoint::new(
+        Context::step(Outer::Select),
+        After::Start,
+    ));
     let at_start = |id: &str| {
         start
             .iter()
@@ -601,8 +610,8 @@ fn a_function_is_offered_to_wrap_an_expression_where_it_takes_a_value_of_what_th
 #[test]
 fn a_function_is_refused_where_the_expression_has_no_value_yet() {
     for chain in [
-        OfferPlace::new(Context::step(Outer::Select), After::Start),
-        OfferPlace::new(
+        InsertionPoint::new(Context::step(Outer::Select), After::Start),
+        InsertionPoint::new(
             Context::step(Outer::Select),
             After::Condition(ConditionState::When),
         ),

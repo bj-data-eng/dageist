@@ -1,9 +1,9 @@
 //! What the tables say of a numeric literal without an explicit dtype for every dtype it may take.
 
 use super::chosen::Chosen;
+use super::insertion_point::{After, InsertionPoint};
 use super::offer;
 use super::outcome::Verdict;
-use super::place::{After, OfferPlace};
 use dageist_catalog::Entry;
 use dageist_catalog::allowed::table::Shape;
 use dageist_catalog::allowed::{
@@ -23,7 +23,7 @@ use dageist_engine_contract::{EngineError, Refusal, RefusalSource, Stage};
 /// no other: that a `Time` is subtracted from a `Time` is no word on a number.
 pub(crate) fn same_for_any_number(
     entry: &'static Entry,
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
     chosen: &Chosen<'_>,
     parameter: &str,
     questions: QuestionContext<'_>,
@@ -35,8 +35,12 @@ pub(crate) fn same_for_any_number(
     {
         let mut arguments = chosen.arguments.to_vec();
         arguments.push((parameter, class));
-        let Verdict::Allowed(allowance) =
-            offer(entry, place, &chosen.with_arguments(&arguments), questions)?
+        let Verdict::Allowed(allowance) = offer(
+            entry,
+            insertion_point,
+            &chosen.with_arguments(&arguments),
+            questions,
+        )?
         else {
             continue;
         };
@@ -63,19 +67,24 @@ pub(crate) fn same_for_any_number(
 /// none fits.
 pub(crate) fn refused_for_every_number(
     entry: &'static Entry,
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
     chosen: &Chosen<'_>,
     parameter: &str,
     number: Loose,
     questions: QuestionContext<'_>,
 ) -> Result<Option<Refusal>, EngineError> {
-    if !follows_a_temporal_dtype(place) {
+    if !follows_a_temporal_dtype(insertion_point) {
         return Ok(None);
     }
     refused_for_every_dtype(number, |class| {
         let mut arguments = chosen.arguments.to_vec();
         arguments.push((parameter, class));
-        offer(entry, place, &chosen.with_arguments(&arguments), questions)
+        offer(
+            entry,
+            insertion_point,
+            &chosen.with_arguments(&arguments),
+            questions,
+        )
     })
 }
 
@@ -97,7 +106,7 @@ pub(crate) fn refused_for_every_receiver_number(
         return Ok(None);
     }
     refused_for_every_dtype(number, |class| {
-        let place = OfferPlace::new(
+        let insertion_point = InsertionPoint::new(
             context,
             After::Value {
                 dtype: class,
@@ -106,7 +115,7 @@ pub(crate) fn refused_for_every_receiver_number(
         );
         offer(
             entry,
-            &place,
+            &insertion_point,
             &Chosen::default().with_arguments(&[argument]),
             questions,
         )
@@ -164,8 +173,8 @@ pub(super) const fn is_temporal(dtype: Representative) -> bool {
 /// Whether the call follows a `Date`, a `Datetime`, a `Duration` or a `Time`, which a numeric
 /// literal without an explicit dtype has no dtype beside, where it has one beside every other
 /// number.
-fn follows_a_temporal_dtype(place: &OfferPlace) -> bool {
-    matches!(place.after(), After::Value { dtype, .. } if is_temporal(dtype))
+fn follows_a_temporal_dtype(insertion_point: &InsertionPoint) -> bool {
+    matches!(insertion_point.after(), After::Value { dtype, .. } if is_temporal(dtype))
 }
 
 /// Why Polars refuses the value `fill_null` fills with, where it is a numeric literal without an
@@ -175,22 +184,24 @@ fn follows_a_temporal_dtype(place: &OfferPlace) -> bool {
 /// for the other methods that fill, of which `shift` takes such a number as it takes any other.
 pub(crate) fn refused_as_ambiguous(
     entry: &'static Entry,
-    place: &OfferPlace,
+    insertion_point: &InsertionPoint,
     parameter: &str,
 ) -> Option<Refusal> {
-    let After::Value { dtype, .. } = place.after() else {
+    let After::Value { dtype, .. } = insertion_point.after() else {
         return None;
     };
-    (entry.id().as_str() == "Expr.fill_null" && follows_a_temporal_dtype(place)).then(|| {
-        Refusal::backend(
-            Stage::Schema,
-            format!(
-                "`{parameter}` of `{}`{AMBIGUOUS_NUMBER}`{}`{AMBIGUOUS_DTYPES}",
-                entry.id().as_str(),
-                dtype.name()
-            ),
-        )
-    })
+    (entry.id().as_str() == "Expr.fill_null" && follows_a_temporal_dtype(insertion_point)).then(
+        || {
+            Refusal::backend(
+                Stage::Schema,
+                format!(
+                    "`{parameter}` of `{}`{AMBIGUOUS_NUMBER}`{}`{AMBIGUOUS_DTYPES}",
+                    entry.id().as_str(),
+                    dtype.name()
+                ),
+            )
+        },
+    )
 }
 
 /// What [`refused_as_ambiguous`] says of the number, between the method it is given to and the
@@ -226,8 +237,8 @@ mod tests {
         dageist_catalog::entry("Expr.fill_null").expect("the catalogue has fill_null")
     }
 
-    fn after(dtype: Representative) -> OfferPlace {
-        OfferPlace::new(
+    fn after(dtype: Representative) -> InsertionPoint {
+        InsertionPoint::new(
             Context::step(dageist_catalog::allowed::Outer::Select),
             After::Value {
                 dtype,

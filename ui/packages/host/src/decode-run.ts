@@ -15,7 +15,7 @@ import type {
   EndingView,
   ExpressionDtypesView,
   NestedPosition,
-  OfferPlaceView,
+  InsertionPointView,
   OuterPosition,
   OutcomeView,
   PlaceView,
@@ -26,7 +26,7 @@ import type {
   RunView,
   SegmentView,
   StageView,
-  StandingView,
+  WalkedCallView,
   StepReportView,
   ValueShapeView,
   VerdictView,
@@ -165,7 +165,7 @@ export const readContext: Decode<ContextView> = readRecord(['outer', 'nested'], 
   nested: readField(fields, path, 'nested', readNullable(readNested)),
 }));
 
-export const readOfferPlace: Decode<OfferPlaceView> = readRecord(
+export const readInsertionPoint: Decode<InsertionPointView> = readRecord(
   ['context', 'after'],
   (fields, path) => ({
     context: readField(fields, path, 'context', readContext),
@@ -245,10 +245,13 @@ export const readVerdict: Decode<VerdictView> = readTagged<VerdictView>('kind', 
   },
 });
 
-const readStanding: Decode<StandingView> = readRecord(['follows', 'verdict'], (fields, path) => ({
-  follows: readField(fields, path, 'follows', readNullable(readAfter)),
-  verdict: readField(fields, path, 'verdict', readNullable(readVerdict)),
-}));
+const readWalkedCall: Decode<WalkedCallView> = readRecord(
+  ['follows', 'verdict'],
+  (fields, path) => ({
+    follows: readField(fields, path, 'follows', readNullable(readAfter)),
+    verdict: readField(fields, path, 'verdict', readNullable(readVerdict)),
+  }),
+);
 
 const readStruct: Decode<StructView> = readRecord(['dtype', 'fields'], (fields, path) => ({
   dtype: readField(fields, path, 'dtype', readString),
@@ -256,12 +259,17 @@ const readStruct: Decode<StructView> = readRecord(['dtype', 'fields'], (fields, 
 }));
 
 const readWalkedExpression: Decode<WalkedExpressionView> = readRecord(
-  ['place', 'context', 'calls', 'places', 'fields', 'ending'],
+  ['place', 'context', 'calls', 'insertionPoints', 'fields', 'ending'],
   (fields, path) => ({
     place: readField(fields, path, 'place', readPlace),
     context: readField(fields, path, 'context', readNullable(readContext)),
-    calls: readField(fields, path, 'calls', readList(readStanding)),
-    places: readField(fields, path, 'places', readList(readNullable(readOfferPlace))),
+    calls: readField(fields, path, 'calls', readList(readWalkedCall)),
+    insertionPoints: readField(
+      fields,
+      path,
+      'insertionPoints',
+      readList(readNullable(readInsertionPoint)),
+    ),
     fields: readField(fields, path, 'fields', readList(readNullable(readStruct))),
     ending: readField(fields, path, 'ending', readNullable(readEnding)),
   }),

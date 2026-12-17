@@ -292,7 +292,7 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
 #[test]
 fn a_method_inserted_where_the_report_says_it_stands_gets_the_default_the_tables_allow() {
     let documents = documents_of(&small_text());
-    let standing = json!({
+    let insertion_point = json!({
         "positions": [{ "kind": "outer", "name": "select" }],
         "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
     });
@@ -307,7 +307,7 @@ fn a_method_inserted_where_the_report_says_it_stands_gets_the_default_the_tables
             ])),
             "at": 1,
             "entry": "Expr.dt.date",
-            "standing": standing
+            "insertionPoint": insertion_point
         }] }),
     )
     .expect("an answer");
@@ -343,7 +343,7 @@ fn a_method_inserted_after_a_literal_leaves_the_literal_where_it_begins_the_expr
             "expression": place(1, "earlier", shifted_by()),
             "at": 0,
             "entry": "Expr.abs",
-            "standing": null
+            "insertionPoint": null
         }),
     )
     .expect("an answer");
@@ -380,7 +380,7 @@ fn a_literal_that_begins_an_expression_with_methods_is_retyped_with_its_methods_
             "expression": place(1, "earlier", shifted_by()),
             "at": 0,
             "entry": "Expr.abs",
-            "standing": null
+            "insertionPoint": null
         }),
     );
     // The number is typed again where it stands: the first call is another literal and the method
@@ -428,7 +428,7 @@ fn an_expression_wrapped_in_a_function_is_its_first_argument_and_the_methods_aft
             ])),
             "at": 1,
             "entry": "Expr.abs",
-            "standing": null
+            "insertionPoint": null
         }),
     );
     // The expression up to and including the shift goes inside `coalesce`; the `abs` stays after
@@ -1031,8 +1031,8 @@ fn every_edit_the_engine_makes_is_a_request_the_host_reads() {
         json!({ "kind": "setStart", "expression": step_place(0, "sort"), "start": { "kind": "field", "name": "a" } }),
         json!({ "kind": "startWith", "expression": step_place(0, "sort"), "entry": "polars.when" }),
         json!({ "kind": "wrapChain", "place": step_place(0, "sort"), "entry": "polars.coalesce" }),
-        json!({ "kind": "insertLink", "expression": step_place(0, "sort"), "at": 0, "entry": "Expr.abs", "standing": null }),
-        json!({ "kind": "swapLink", "link": step_place(0, "sort"), "entry": "Expr.abs", "standing": null }),
+        json!({ "kind": "insertLink", "expression": step_place(0, "sort"), "at": 0, "entry": "Expr.abs", "insertionPoint": null }),
+        json!({ "kind": "swapLink", "link": step_place(0, "sort"), "entry": "Expr.abs", "insertionPoint": null }),
         json!({ "kind": "removeLink", "link": step_place(0, "sort") }),
         json!({ "kind": "moveLink", "link": step_place(0, "sort"), "to": 0 }),
         json!({ "kind": "insertGroupCall", "step": step_place(0, "sort"), "at": 0, "entry": "LazyGroupBy.having" }),

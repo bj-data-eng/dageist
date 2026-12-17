@@ -2,7 +2,7 @@
 //! what the functions that make them give.
 
 use super::literals::{is_a_number_of_a_dtype, is_a_numeric_string};
-use super::{Cur, Operand, Standing, Walker, Zone};
+use super::{Cur, Operand, WalkedCall, Walker, Zone};
 use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_catalog::{Entry, Kind, Role, parses_strings_to_temporal};
 use dageist_engine_contract::polars::QuestionContext;
@@ -595,9 +595,9 @@ const fn unit_of(dtype: &Dtype) -> Option<TimeUnit> {
 pub(super) fn unit_after(
     entry: &Entry,
     before: Option<TimeUnit>,
-    standing: &Standing,
+    walked_call: &WalkedCall,
 ) -> Option<TimeUnit> {
-    let result = standing.verdict()?.allowance()?.result()?;
+    let result = walked_call.verdict()?.allowance()?.result()?;
     if !matches!(
         result.class(),
         Some(Representative::Datetime | Representative::DatetimeZoned | Representative::Duration)
@@ -765,9 +765,9 @@ impl Walker<'_> {
         &mut self,
         entry: &Entry,
         before: Option<Zone>,
-        standing: &Standing,
+        walked_call: &WalkedCall,
     ) -> Option<Zone> {
-        let result = standing.verdict()?.allowance()?.result()?;
+        let result = walked_call.verdict()?.allowance()?.result()?;
         match result.class() {
             Some(Representative::Datetime) => Some(Zone::Naive),
             Some(Representative::DatetimeZoned) => {

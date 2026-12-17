@@ -122,7 +122,7 @@ impl Ending {
     }
 }
 
-/// What an entry that may stand at an `OfferPlace` gives.
+/// What an entry that may stand at an `InsertionPoint` gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Allowance {
     pub(super) result: Option<ResultDtype>,
@@ -215,7 +215,7 @@ impl Allowance {
     }
 }
 
-/// Whether an entry may stand at an `OfferPlace`.
+/// Whether an entry may stand at an `InsertionPoint`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
     /// It may, and gives this.
@@ -250,7 +250,7 @@ impl Verdict {
     }
 }
 
-/// An entry and whether it may stand at an `OfferPlace`.
+/// An entry and whether it may stand at an `InsertionPoint`.
 #[derive(Debug, Clone)]
 pub struct Offer {
     pub(super) entry: &'static Entry,

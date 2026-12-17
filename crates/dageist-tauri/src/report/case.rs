@@ -243,7 +243,7 @@ fn dtype_after(step: &StepReport, place: &Place, methods: usize) -> Option<Strin
             .expressions()
             .iter()
             .find(|expression| expression.place() == place)?;
-        match walked.places().get(methods)?.as_ref()?.after() {
+        match walked.insertion_points().get(methods)?.as_ref()?.after() {
             After::Value {
                 dtype: Representative::Struct,
                 ..

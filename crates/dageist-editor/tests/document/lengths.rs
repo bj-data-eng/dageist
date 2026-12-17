@@ -3,7 +3,7 @@
 //! the ones each test names, and the engine is the in-process one.
 
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, OfferPlace};
+use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::polars::LiteralError;
 use dageist_engine_contract::{
@@ -86,7 +86,7 @@ fn selecting(items: Vec<Value>) -> Walk {
 }
 
 /// What the first item of a select gives, and the name of the rule that refuses it.
-fn walked(item: Value) -> (Option<OfferPlace>, Option<&'static str>) {
+fn walked(item: Value) -> (Option<InsertionPoint>, Option<&'static str>) {
     let walk = selecting(vec![item]);
     let gave = walk
         .expressions()
@@ -94,7 +94,7 @@ fn walked(item: Value) -> (Option<OfferPlace>, Option<&'static str>) {
         .find(|expression| {
             expression.place().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
         })
-        .and_then(|expression| expression.places().last().copied().flatten());
+        .and_then(|expression| expression.insertion_points().last().copied().flatten());
     (gave, refused_by(&walk))
 }
 
@@ -107,8 +107,8 @@ fn refused_by(walk: &Walk) -> Option<&'static str> {
         })
 }
 
-fn gives(dtype: Representative, shape: Shape) -> Option<OfferPlace> {
-    Some(OfferPlace::new(
+fn gives(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
+    Some(InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value { dtype, shape },
     ))

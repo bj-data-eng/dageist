@@ -4,7 +4,7 @@
 //! holds it. The `Place` of a method is that way and one more segment, the
 //! method's. Methods are counted from the first after the first call.
 
-use crate::allowed::OfferPlace;
+use crate::allowed::InsertionPoint;
 use dageist_catalog::EntryKind;
 use dageist_engine_contract::polars::QuestionContext;
 
@@ -126,7 +126,7 @@ impl Document {
     /// after the first call, and the methods from there on follow it. `at` is
     /// the number of methods to add it at the end.
     ///
-    /// `standing` is where the offers say the method stands: what it follows and
+    /// `insertion_point` is where the offers say the method stands: what it follows and
     /// the context of the expression, as the report gives them for the
     /// position a method would be added at, or `None` where it does not know
     /// them. The method is added with the argument the tables allow there as Polars'
@@ -146,12 +146,12 @@ impl Document {
         expression: &Place,
         at: usize,
         entry: &str,
-        standing: Option<&OfferPlace>,
+        insertion_point: Option<&InsertionPoint>,
         questions: QuestionContext<'_>,
     ) -> Result<Self, EditError> {
         let entry = entry_named(entry, expression)?;
-        let call =
-            link_call(entry, standing, None, questions).map_err(|fault| fault.at(expression))?;
+        let call = link_call(entry, insertion_point, None, questions)
+            .map_err(|fault| fault.at(expression))?;
         self.with_expression(expression, expression.path().len(), &|held| {
             let mut links = held.links().to_vec();
             if at > links.len() {
@@ -174,7 +174,7 @@ impl Document {
     /// the new method of the same name, `Kind` and shape; and what the new method
     /// must be given besides is set as for a method added there. Whether the
     /// new method accepts what it is given is for the report to say.
-    /// `standing` is as for [`insert_link`](Self::insert_link).
+    /// `insertion_point` is as for [`insert_link`](Self::insert_link).
     ///
     /// # Errors
     ///
@@ -185,7 +185,7 @@ impl Document {
         &self,
         link: &Place,
         entry: &str,
-        standing: Option<&OfferPlace>,
+        insertion_point: Option<&InsertionPoint>,
         questions: QuestionContext<'_>,
     ) -> Result<Self, EditError> {
         let (expression, at) = link_of(link)?;
@@ -195,7 +195,7 @@ impl Document {
                 .links()
                 .get(at)
                 .ok_or_else(|| Fault::beyond(1, EditProblem::Nothing))?;
-            let made = link_call(entry, standing, Some(old), questions)
+            let made = link_call(entry, insertion_point, Some(old), questions)
                 .map_err(|fault| fault.shifted(1))?;
             let mut links = held.links().to_vec();
             if let Some(slot) = links.get_mut(at) {
@@ -346,7 +346,7 @@ mod tests {
         let expression = Place::of_step(0, Some(step))
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0));
-        let standing = OfferPlace::new(
+        let insertion_point = InsertionPoint::new(
             Context::step(Outer::Select),
             After::Value {
                 dtype: Representative::Int64,
@@ -359,7 +359,13 @@ mod tests {
         let questions = QuestionContext::new(&engine, &request);
 
         let error = document
-            .insert_link(&expression, 0, "Expr.shift", Some(&standing), questions)
+            .insert_link(
+                &expression,
+                0,
+                "Expr.shift",
+                Some(&insertion_point),
+                questions,
+            )
             .expect_err("choosing the default needs the engine");
         assert!(matches!(
             error.problem(),
@@ -367,13 +373,19 @@ mod tests {
         ));
 
         let existing = document
-            .insert_link(&expression, 0, "Expr.abs", Some(&standing), questions)
+            .insert_link(
+                &expression,
+                0,
+                "Expr.abs",
+                Some(&insertion_point),
+                questions,
+            )
             .expect("abs takes no default argument");
         let error = existing
             .swap_link(
                 &expression.clone().then(Segment::Link(0)),
                 "Expr.shift",
-                Some(&standing),
+                Some(&insertion_point),
                 questions,
             )
             .expect_err("the old method has no argument to carry");

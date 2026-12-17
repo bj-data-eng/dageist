@@ -10,8 +10,8 @@
 import type {
   AfterView,
   ContextView,
-  OfferPlaceView,
-  PlaceRequest,
+  InsertionPointView,
+  InsertionPointRequest,
   PositionView,
 } from '@dageist/host';
 
@@ -36,11 +36,11 @@ export function positionsOf(context: ContextView): readonly PositionView[] {
 }
 
 /** Returns the request for where the engine reported a call stands. */
-export function placeRequest(place: OfferPlaceView): PlaceRequest {
+export function insertionPointRequest(place: InsertionPointView): InsertionPointRequest {
   return { positions: positionsOf(place.context), after: place.after };
 }
 
 /** Returns the request for where a call would begin an expression held at `positions`. */
-export function startRequest(positions: readonly PositionView[]): PlaceRequest {
+export function startRequest(positions: readonly PositionView[]): InsertionPointRequest {
   return { positions, after: START };
 }

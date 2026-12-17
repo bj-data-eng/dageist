@@ -28,7 +28,7 @@ import type {
   ArgumentView,
   CallView,
   LiteralView,
-  OfferPlaceView,
+  InsertionPointView,
   ValueRequest,
 } from '@dageist/host';
 import {
@@ -99,7 +99,7 @@ import { assertNever, findColumn } from './model/frame';
 import { findInput, inputLines } from './model/inputs';
 import type { PreparedOffer } from './model/offers';
 import { chosenOptions } from './model/offers';
-import { placeRequest, startRequest, within } from './model/place';
+import { insertionPointRequest, startRequest, within } from './model/insertionPoint';
 import type { ChainDtypes } from './model/report';
 import { linkHint } from './model/report';
 import {
@@ -112,7 +112,7 @@ import {
 import { START_TONE, startLayoutOf } from './model/starts';
 import { movesOf } from './model/moves';
 import type { MoveOffer } from './model/moves';
-import { holdsValue, wrapPlaceOf, wrapRequest } from './model/wraps';
+import { holdsValue, wrapPathOf, wrapRequest } from './model/wraps';
 import { OFFERED_INPUTS, actionsOf, chainBodyOf, startWordOf } from './model/words';
 
 /** How every drag-and-drop area in the editor is set up. */
@@ -186,10 +186,12 @@ function keepNothing(): void {}
  * Returns the position a call would stand at as the engine's request for it, or `null` where it is
  * not known.
  */
-function standingOf(
-  place: OfferPlaceView | null | undefined,
-): ReturnType<typeof placeRequest> | null {
-  return place === undefined || place === null ? null : placeRequest(place);
+function insertionPointRequestOf(
+  insertionPoint: InsertionPointView | null | undefined,
+): ReturnType<typeof insertionPointRequest> | null {
+  return insertionPoint === undefined || insertionPoint === null
+    ? null
+    : insertionPointRequest(insertionPoint);
 }
 
 /** Returns how an argument that is an expression, or that is not given, is shown as a word. */
@@ -231,7 +233,7 @@ interface ArgumentSlotProps {
   /** The way to the call. */
   readonly callPath: Path;
   /** Where the method stands, as the engine reported it, or `null` where it did not. */
-  readonly place: OfferPlaceView | null;
+  readonly insertionPoint: InsertionPointView | null;
   readonly frame: Frame;
   /** Whether the engine refused the method. */
   readonly wrong: boolean;
@@ -246,7 +248,7 @@ function ArgumentSlot({
   call,
   rule,
   callPath,
-  place,
+  insertionPoint,
   frame,
   wrong,
 }: ArgumentSlotProps): React.JSX.Element {
@@ -277,14 +279,18 @@ function ArgumentSlot({
   // the engine has reported where the method stands.
   const start = within(outer, parameter.position);
   const slot: FitSlot | null =
-    start.length === 0 && place === null
+    start.length === 0 && insertionPoint === null
       ? null
       : {
           start: start.length === 0 ? null : start,
           argument:
-            place === null
+            insertionPoint === null
               ? null
-              : { entry: call.entry, parameter: parameter.name, place: placeRequest(place) },
+              : {
+                  entry: call.entry,
+                  parameter: parameter.name,
+                  insertionPoint: insertionPointRequest(insertionPoint),
+                },
         };
   const fits = useCandidateFits(slot, list.open, frame, node);
   const readings = useReadTyped(
@@ -388,10 +394,12 @@ function MethodLink({
   const shown = entry?.name ?? methodNameOf(call.entry) ?? call.entry;
   const dtypeHint = linkHint(dtypes, index);
   // Where the method stands, as the engine reported it: what may follow what comes before it.
-  const place = dtypes?.places[index] ?? null;
+  const insertionPoint = dtypes?.insertionPoints[index] ?? null;
   const wrong = wrongAt(path);
   const list = useListState();
-  const offered = useOffers(list.open && place !== null ? placeRequest(place) : null);
+  const offered = useOffers(
+    list.open && insertionPoint !== null ? insertionPointRequest(insertionPoint) : null,
+  );
   const optionsAsked = useOptions(
     list.open && entry !== null
       ? {
@@ -429,7 +437,7 @@ function MethodLink({
     else PART_BUTTONS.set(key, element);
   };
   const swap = (picked: PreparedOffer): void => {
-    void edits.swapLink(path, picked.id, standingOf(place));
+    void edits.swapLink(path, picked.id, insertionPointRequestOf(insertionPoint));
   };
   const parameters = methodOptionParameters(entry);
   const given = new Set(call.arguments.map((held) => held.parameter));
@@ -474,9 +482,15 @@ function MethodLink({
                 {
                   options: () => [optionOffers(parameters, given, typed, toggle, optionsAsked)],
                   methods: () =>
-                    methodGroups(catalogue, offered, place !== null, typed, (_name, picked) => {
-                      swap(picked);
-                    }),
+                    methodGroups(
+                      catalogue,
+                      offered,
+                      insertionPoint !== null,
+                      typed,
+                      (_name, picked) => {
+                        swap(picked);
+                      },
+                    ),
                 },
               )
             }
@@ -490,7 +504,7 @@ function MethodLink({
             call={call}
             rule={rule}
             callPath={path}
-            place={place}
+            insertionPoint={insertionPoint}
             frame={frame}
             wrong={wrong}
           />
@@ -506,7 +520,11 @@ function MethodLink({
             method:
               entry === null
                 ? undefined
-                : { entry: entry.id, place, fields: dtypes?.fields[index]?.fields ?? null },
+                : {
+                    entry: entry.id,
+                    insertionPoint,
+                    fields: dtypes?.fields[index]?.fields ?? null,
+                  },
           }}
           layout="inline"
         />
@@ -543,28 +561,41 @@ export function MethodInsertion({
   const step = useStepAt();
   const dtypes = usePreparedStep()?.chains.get(pathKey(path));
   // What may stand where a method would be added, as the engine says of the position it reported.
-  const place = dtypes?.places[at] ?? null;
-  const inserting = useOffers(place === null ? null : placeRequest(place));
+  const insertionPoint = dtypes?.insertionPoints[at] ?? null;
+  const inserting = useOffers(
+    insertionPoint === null ? null : insertionPointRequest(insertionPoint),
+  );
   // Where the expression so far has a value, the functions that may hold it are asked of the engine
   // too.
-  const wrapping = useWraps(wrapRequest(place));
+  const wrapping = useWraps(wrapRequest(insertionPoint));
   return (
     <Popover anchor={anchor} onDismiss={onDone}>
       <OfferList
         placeholder="Search the methods"
         groups={(typed) =>
           listedGroups(
-            { word: 'insertion', wraps: holdsValue(place) },
+            { word: 'insertion', wraps: holdsValue(insertionPoint) },
             {
               methods: () =>
-                methodGroups(catalogue, inserting, place !== null, typed, (_name, picked) => {
-                  fresh.mark(freshKey(step.id, under(path, linkSegment(at))));
-                  void edits.insertLink(path, at, picked.id, standingOf(place));
-                }),
+                methodGroups(
+                  catalogue,
+                  inserting,
+                  insertionPoint !== null,
+                  typed,
+                  (_name, picked) => {
+                    fresh.mark(freshKey(step.id, under(path, linkSegment(at))));
+                    void edits.insertLink(
+                      path,
+                      at,
+                      picked.id,
+                      insertionPointRequestOf(insertionPoint),
+                    );
+                  },
+                ),
               wraps: () =>
-                wrapFunctions(catalogue, wrapping, place !== null, typed, (id) => {
+                wrapFunctions(catalogue, wrapping, insertionPoint !== null, typed, (id) => {
                   markOpeningAfterWrap(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-                  void edits.wrapChain(wrapPlaceOf(path, at), id);
+                  void edits.wrapChain(wrapPathOf(path, at), id);
                 }),
             },
           )

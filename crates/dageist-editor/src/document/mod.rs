@@ -140,7 +140,7 @@ pub use model::{
     literal_expression, value_from_literal,
 };
 pub use run::{Outcome, Report, RowsError, RunError, StepReport};
-pub use walk::{Standing, Walk, WalkRefusal, WalkedExpression};
+pub use walk::{Walk, WalkRefusal, WalkedCall, WalkedExpression};
 pub use wording::value_python;
 
 /// The version of the document format this engine reads and writes.

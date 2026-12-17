@@ -28,7 +28,7 @@ import {
   under,
 } from './model/doc';
 import type { Frame } from './model/frame';
-import { within } from './model/place';
+import { within } from './model/insertionPoint';
 import { HOLE, listArgument } from './model/requests';
 import type { Opening, ValueList } from './model/starts';
 import {

@@ -640,8 +640,8 @@ fn integer_verdicts() -> Verdicts<Outcome> {
 /// after an integer, which the walk refuses in a key.
 fn not_elementwise() -> Vec<String> {
     use dageist_catalog::allowed::{Context, Outer, Shape};
-    use dageist_editor::allowed::{self, After, Chosen, OfferPlace as Standing};
-    let place = Standing::new(
+    use dageist_editor::allowed::{self, After, Chosen, InsertionPoint as WalkedCall};
+    let place = WalkedCall::new(
         Context::step(Outer::JoinLeft),
         After::Value {
             dtype: Representative::Int64,

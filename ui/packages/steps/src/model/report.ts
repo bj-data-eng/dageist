@@ -15,7 +15,7 @@ import type {
   CountView,
   DocumentStepView,
   ErrorKind,
-  OfferPlaceView,
+  InsertionPointView,
   PlaceView,
   ResolutionView,
   RowsView,
@@ -47,7 +47,7 @@ export interface ChainDtypes {
    * would have, as the engine's walk reports them: what each follows. `null` where the engine could
    * not say. What may stand at a position is asked of the engine at it.
    */
-  readonly places: ReadonlyArray<OfferPlaceView | null>;
+  readonly insertionPoints: ReadonlyArray<InsertionPointView | null>;
   /**
    * The struct each of the positions follows, as the engine writes it; `null` where it follows
    * none.
@@ -142,7 +142,7 @@ function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
     found.set(pathKey(wayOf(expression.place)), {
       source: dtypeOf(expression.start),
       links: expression.links.map(dtypeOf),
-      places: [],
+      insertionPoints: [],
       fields: [],
     });
   }
@@ -157,7 +157,7 @@ function chainsOf(report: StepReportView): ReadonlyMap<string, ChainDtypes> {
     found.set(key, {
       source: held?.source ?? null,
       links: held?.links ?? [],
-      places: expression.places,
+      insertionPoints: expression.insertionPoints,
       fields: expression.fields,
     });
   }
@@ -174,7 +174,7 @@ export function linkHint(dtypes: ChainDtypes | undefined, index: number): string
   if (dtypes === undefined) return null;
   const input = index === 0 ? dtypes.source : (dtypes.links[index - 1] ?? null);
   if (input !== null) return `${input} → ${dtypes.links[index] ?? 'does not fit'}`;
-  const after = dtypes.places[index]?.after;
+  const after = dtypes.insertionPoints[index]?.after;
   if (after?.kind !== 'value') return null;
   // The tables measure one struct of two fields, so the dtype of a struct is the one the engine
   // writes for what the walk carries, and not its class.

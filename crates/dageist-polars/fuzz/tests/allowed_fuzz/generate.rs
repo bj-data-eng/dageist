@@ -18,7 +18,7 @@ use dageist_catalog::{
     Applies, Counting, Decay, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
 };
 use dageist_editor::allowed::{
-    self, After, Chosen, ConditionState, Fields, Input, OfferPlace, Verdict as OfferVerdict,
+    self, After, Chosen, ConditionState, Fields, Input, InsertionPoint, Verdict as OfferVerdict,
 };
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
@@ -2118,7 +2118,7 @@ impl Gen<'_> {
         let verdict = with_questions(|questions| {
             allowed::offer(
                 entry,
-                &OfferPlace::new(context, After::Start),
+                &InsertionPoint::new(context, After::Start),
                 &chosen,
                 questions,
             )
@@ -2444,7 +2444,7 @@ impl Gen<'_> {
             match with_questions(|questions| {
                 allowed::offer(
                     entry_of(&start),
-                    &OfferPlace::new(context, After::Start),
+                    &InsertionPoint::new(context, After::Start),
                     &Chosen::default(),
                     questions,
                 )
@@ -2665,7 +2665,7 @@ impl Gen<'_> {
             let verdict = with_questions(|questions| {
                 allowed::offer(
                     chosen,
-                    &OfferPlace::new(
+                    &InsertionPoint::new(
                         context,
                         After::Value {
                             dtype: class,
@@ -2735,7 +2735,7 @@ impl Gen<'_> {
         match with_questions(|questions| {
             allowed::offer(
                 chosen,
-                &OfferPlace::new(
+                &InsertionPoint::new(
                     context,
                     After::Value {
                         dtype: class,

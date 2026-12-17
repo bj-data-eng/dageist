@@ -1,7 +1,7 @@
 //! Order and count facts from the walk over a known schema.
 
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
-use dageist_editor::allowed::{After, OfferPlace};
+use dageist_editor::allowed::{After, InsertionPoint};
 use dageist_editor::document::{Document, Walk};
 use dageist_engine_contract::{
     Dtype, Inputs, RefusalSource, Rule, Schema, Segment, TimeZonePolicy,
@@ -62,17 +62,17 @@ pub(crate) fn select_walk(expression: Value) -> Walk {
 }
 
 /// Where a method added after the select item would stand: what the item gives.
-pub(crate) fn gives(walk: &Walk) -> Option<OfferPlace> {
+pub(crate) fn gives(walk: &Walk) -> Option<InsertionPoint> {
     walk.expressions()
         .iter()
         .find(|expression| {
             expression.place().path() == [Segment::Parameter("exprs".to_owned()), Segment::Item(0)]
         })
-        .and_then(|expression| expression.places().last().copied().flatten())
+        .and_then(|expression| expression.insertion_points().last().copied().flatten())
 }
 
-pub(crate) fn select_after(dtype: Representative, shape: Shape) -> Option<OfferPlace> {
-    Some(OfferPlace::new(
+pub(crate) fn select_after(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
+    Some(InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value { dtype, shape },
     ))

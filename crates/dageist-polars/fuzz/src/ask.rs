@@ -266,8 +266,11 @@ pub fn class_at_start(
 /// is many values is a list of them for each group: a list of the scalar dtype the tables measured,
 /// and no class for a list of a dtype that is no scalar.
 #[must_use]
-pub fn claimed_class(place: Option<allowed::OfferPlace>, by_group: bool) -> Option<Representative> {
-    match place?.after() {
+pub fn claimed_class(
+    insertion_point: Option<allowed::InsertionPoint>,
+    by_group: bool,
+) -> Option<Representative> {
+    match insertion_point?.after() {
         allowed::After::Value { dtype, shape }
             if by_group && shape != dageist_catalog::allowed::Shape::One =>
         {
@@ -288,23 +291,23 @@ pub fn claimed_classes(
     step: &Step,
     expression: &WalkedExpression,
 ) -> (Option<Representative>, Vec<Option<Representative>>) {
-    let places = expression.places();
+    let insertion_points = expression.insertion_points();
     let by_group = expression.context().is_some_and(|context| {
         matches!(
             context.outer(),
             dageist_catalog::allowed::Outer::Aggregate | dageist_catalog::allowed::Outer::Having
         )
     });
-    let followed = places
+    let followed = insertion_points
         .first()
         .copied()
-        .and_then(|place| claimed_class(place, by_group));
+        .and_then(|insertion_point| claimed_class(insertion_point, by_group));
     let start = class_at_start(step, expression, followed);
-    let links = places
+    let links = insertion_points
         .iter()
         .skip(1)
         .copied()
-        .map(|place| claimed_class(place, by_group))
+        .map(|insertion_point| claimed_class(insertion_point, by_group))
         .collect();
     (start, links)
 }

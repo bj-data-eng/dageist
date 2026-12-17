@@ -817,7 +817,7 @@ fn ask(case: &Case) -> Result<Found, String> {
         .expressions()
         .iter()
         .find(|expression| expression.place().path() == path)
-        .and_then(|expression| expression.places().last().copied().flatten())
+        .and_then(|expression| expression.insertion_points().last().copied().flatten())
         .map(|place| place.after());
     let walked_count = report.steps()[0]
         .walk()

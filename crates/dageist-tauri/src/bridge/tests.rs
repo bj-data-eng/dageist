@@ -268,7 +268,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
             "argument": {
                 "entry": "Expr.dt.offset_by",
                 "parameter": "by",
-                "place": {
+                "insertionPoint": {
                     "positions": select,
                     "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
                 }
@@ -293,7 +293,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
             "argument": {
                 "entry": "Expr.dt.offset_by",
                 "parameter": "by",
-                "place": {
+                "insertionPoint": {
                     "positions": select,
                     "after": { "kind": "value", "dtype": "Datetime(us)", "shape": "many" }
                 }
@@ -395,7 +395,7 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
             "argument": {
                 "entry": "Expr.nothing",
                 "parameter": "n",
-                "place": {
+                "insertionPoint": {
                     "positions": [{ "kind": "outer", "name": "select" }],
                     "after": { "kind": "start" }
                 }

@@ -10,7 +10,7 @@
 import type {
   ContextView,
   EntryView,
-  OfferPlaceView,
+  InsertionPointView,
   ParameterView,
   PositionView,
 } from '@dageist/host';
@@ -28,7 +28,7 @@ import {
   OTHERWISES,
   THEN,
 } from '../src/model/doc';
-import { START } from '../src/model/place';
+import { START } from '../src/model/insertionPoint';
 import type { Actions, Group, ListedWord, ValueDrawing } from '../src/model/words';
 import { actionsOf, listsOf } from '../src/model/words';
 
@@ -130,7 +130,7 @@ const REMEMBERED = new WeakMap<Catalogue, Map<string, readonly ListedWord[]>>();
 export function wordsAt(
   catalogue: Catalogue,
   context: ContextView,
-  kind: OfferPlaceView['after']['kind'],
+  kind: InsertionPointView['after']['kind'],
 ): readonly ListedWord[] {
   const key = `${context.outer}/${context.nested ?? ''}/${kind}`;
   const remembered = REMEMBERED.get(catalogue)?.get(key);
@@ -146,7 +146,7 @@ export function wordsAt(
 function wordsOf(
   catalogue: Catalogue,
   context: ContextView,
-  kind: OfferPlaceView['after']['kind'],
+  kind: InsertionPointView['after']['kind'],
 ): readonly ListedWord[] {
   const drawn =
     outerIsDrawn(catalogue, context) &&
@@ -209,19 +209,23 @@ export function routeOf(entry: EntryView): Route {
  * holds the group the entry is picked from, or, for a method made with a function, the function can
  * be picked where an expression begins in the same context and the position is inside a condition.
  */
-export function canPick(catalogue: Catalogue, entry: EntryView, place: OfferPlaceView): boolean {
+export function canPick(
+  catalogue: Catalogue,
+  entry: EntryView,
+  insertionPoint: InsertionPointView,
+): boolean {
   const route = routeOf(entry);
   switch (route.route) {
     case 'group':
-      return wordsAt(catalogue, place.context, place.after.kind).some((word) =>
+      return wordsAt(catalogue, insertionPoint.context, insertionPoint.after.kind).some((word) =>
         listsOf(word).includes(route.group),
       );
     case 'with': {
       const via = catalogue.entries.get(route.via);
       return (
-        place.after.kind === 'condition' &&
+        insertionPoint.after.kind === 'condition' &&
         via !== undefined &&
-        canPick(catalogue, via, { context: place.context, after: START })
+        canPick(catalogue, via, { context: insertionPoint.context, after: START })
       );
     }
     case 'none':

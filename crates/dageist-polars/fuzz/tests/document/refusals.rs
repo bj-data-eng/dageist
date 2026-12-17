@@ -185,7 +185,7 @@ fn a_step_the_walk_refuses_has_no_schema_so_it_reports_no_dtype_but_says_where_i
             expression.place().path() == [parameter("named_exprs"), Segment::Value(0)]
         })
         .expect("the expression");
-    assert!(!walked.places().is_empty());
+    assert!(!walked.insertion_points().is_empty());
 }
 
 #[test]

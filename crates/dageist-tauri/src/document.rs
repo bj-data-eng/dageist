@@ -20,7 +20,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dageist::{CheckedSeed, DocumentError, Request, Seed, Stale, WorkedCacheStage};
-use dageist_editor::allowed::{Literal, OfferPlace};
+use dageist_editor::allowed::{InsertionPoint, Literal};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::RunError;
 use dageist_editor::document::{
@@ -38,7 +38,7 @@ use crate::budget::Work;
 use crate::failure::{ErrorKind, ErrorView};
 use crate::graph::known_id;
 use crate::graph::workspace::{WorkedSnapshot, Workspace};
-use crate::offers::PlaceRequest;
+use crate::offers::InsertionPointRequest;
 use crate::report::{EditPlace, PlaceView, RunView, place_view};
 
 /// One call of the document: the entry of the catalogue it uses and the arguments it was
@@ -485,13 +485,15 @@ pub(crate) enum EditRequest {
         expression: EditPlace,
         at: usize,
         entry: String,
-        standing: Option<PlaceRequest>,
+        #[serde(rename = "insertionPoint")]
+        insertion_point: Option<InsertionPointRequest>,
     },
     /// A method swapped for another method.
     SwapLink {
         link: EditPlace,
         entry: String,
-        standing: Option<PlaceRequest>,
+        #[serde(rename = "insertionPoint")]
+        insertion_point: Option<InsertionPointRequest>,
     },
     /// A method taken away.
     RemoveLink { link: EditPlace },
@@ -527,9 +529,13 @@ impl EditRequest {
     fn make(&self, document: &Document, questions: QuestionContext<'_>) -> Result<Made, ErrorView> {
         let policy = questions.time_zone_policy();
         let place = |view: &EditPlace| view.place().map_err(bad_place);
-        let standing = |request: &Option<PlaceRequest>| -> Result<Option<OfferPlace>, ErrorView> {
-            request.as_ref().map(PlaceRequest::place).transpose()
-        };
+        let insertion_point_of =
+            |request: &Option<InsertionPointRequest>| -> Result<Option<InsertionPoint>, ErrorView> {
+                request
+                    .as_ref()
+                    .map(InsertionPointRequest::insertion_point)
+                    .transpose()
+            };
         Ok(match self {
             Self::AddStep { at, entry, frame } => document.add_step(
                 *at,
@@ -598,22 +604,22 @@ impl EditRequest {
                 expression,
                 at,
                 entry,
-                standing: at_place,
+                insertion_point: requested,
             } => document.insert_link(
                 &place(expression)?,
                 *at,
                 entry,
-                standing(at_place)?.as_ref(),
+                insertion_point_of(requested)?.as_ref(),
                 questions,
             ),
             Self::SwapLink {
                 link,
                 entry,
-                standing: at_place,
+                insertion_point: requested,
             } => document.swap_link(
                 &place(link)?,
                 entry,
-                standing(at_place)?.as_ref(),
+                insertion_point_of(requested)?.as_ref(),
                 questions,
             ),
             Self::RemoveLink { link } => document.remove_link(&place(link)?),

@@ -120,7 +120,7 @@ pub(super) fn facts(documents: &[&Reported]) -> Vec<Fact> {
                     Start::Input(_) | Start::Hole => None,
                 };
                 let entries = std::iter::once(start).chain(expression.links().iter().map(Some));
-                for (call, standing) in entries.zip(calls) {
+                for (call, walked_call) in entries.zip(calls) {
                     let Some(call) = call else { continue };
                     found.push(Fact {
                         document: held.name.clone(),
@@ -129,8 +129,8 @@ pub(super) fn facts(documents: &[&Reported]) -> Vec<Fact> {
                             .id()
                             .as_str(),
                         context: context.clone(),
-                        follows: follows_of(&standing["follows"]),
-                        verdict: verdict_of(&standing["verdict"]),
+                        follows: follows_of(&walked_call["follows"]),
+                        verdict: verdict_of(&walked_call["verdict"]),
                     });
                 }
             }

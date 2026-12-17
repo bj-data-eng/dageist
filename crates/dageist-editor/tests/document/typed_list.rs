@@ -69,7 +69,7 @@ fn walked(expression: Value) -> Result<Option<Representative>, String> {
         .expressions()
         .iter()
         .find(|walked| walked.place().path() == path)
-        .and_then(|walked| walked.places().last().copied().flatten())
+        .and_then(|walked| walked.insertion_points().last().copied().flatten())
         .and_then(|place| match place.after() {
             After::Value { dtype, .. } => Some(dtype),
             _ => None,

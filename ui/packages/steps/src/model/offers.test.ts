@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   CandidateRequest,
   FitsView,
-  OfferPlaceView,
+  InsertionPointView,
   OptionsView,
   RefusalView,
 } from '@dageist/host';
@@ -42,7 +42,13 @@ import {
   startOffers,
   wrapOffers,
 } from './offers';
-import { NO_POSITIONS, placeRequest, positionsOf, startRequest, within } from './place';
+import {
+  NO_POSITIONS,
+  insertionPointRequest,
+  positionsOf,
+  startRequest,
+  within,
+} from './insertionPoint';
 
 // The catalogue and the answers the host writes from the engine, as the editor gets them.
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
@@ -477,18 +483,18 @@ describe('the options of an entry', () => {
 });
 
 describe('where a slot stands', () => {
-  const place: OfferPlaceView = {
+  const insertionPoint: InsertionPointView = {
     context: { outer: 'select', nested: 'condition.value' },
     after: { kind: 'value', dtype: 'Int64', shape: 'one' },
   };
 
   it('is the positions that hold the expression, which the engine reads as a context', () => {
-    expect(positionsOf(place.context)).toEqual([
+    expect(positionsOf(insertionPoint.context)).toEqual([
       { kind: 'outer', name: 'select' },
       { kind: 'nested', name: 'condition.value' },
     ]);
     expect(positionsOf({ outer: 'sort', nested: null })).toEqual([{ kind: 'outer', name: 'sort' }]);
-    expect(placeRequest(place)).toEqual({
+    expect(insertionPointRequest(insertionPoint)).toEqual({
       positions: [
         { kind: 'outer', name: 'select' },
         { kind: 'nested', name: 'condition.value' },

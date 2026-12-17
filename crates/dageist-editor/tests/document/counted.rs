@@ -110,7 +110,7 @@ fn item(walk: &Walk, at: usize) -> &WalkedExpression {
 /// What the expression has at its end.
 fn last_after(expression: &WalkedExpression) -> After {
     expression
-        .places()
+        .insertion_points()
         .last()
         .copied()
         .flatten()

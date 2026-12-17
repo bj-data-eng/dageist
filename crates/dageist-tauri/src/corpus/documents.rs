@@ -4,7 +4,7 @@
 
 use dageist_catalog::Shape as ParameterShape;
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative};
-use dageist_editor::allowed::OfferPlace;
+use dageist_editor::allowed::InsertionPoint;
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, field_expression, field_start};
 use dageist_engine_contract::RequestContext;
@@ -345,23 +345,23 @@ pub(super) fn call_at<'a>(document: &'a Document, place: &Place) -> &'a Call {
 }
 
 /// The document with the method `id` added as the `at`th method of the expression at `expression`,
-/// where it stands at `standing`, given what it must be given, and each argument of it that is
+/// where it stands at `insertion_point`, given what it must be given, and each argument of it that is
 /// still to be picked given what the walk allows it with.
 pub(super) fn with_link(
     document: &Document,
     expression: &Place,
     at: usize,
     id: &str,
-    standing: &OfferPlace,
+    insertion_point: &InsertionPoint,
     receiver: Representative,
 ) -> Document {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let added = document
-        .insert_link(expression, at, id, Some(standing), questions)
-        .unwrap_or_else(|error| panic!("{id} is not added at {standing:?}: {error}"));
+        .insert_link(expression, at, id, Some(insertion_point), questions)
+        .unwrap_or_else(|error| panic!("{id} is not added at {insertion_point:?}: {error}"));
     let link = expression.clone().then(Segment::Link(at));
-    let outer = standing.context().outer();
+    let outer = insertion_point.context().outer();
     let given = with_required(&added, &link, outer);
     settle(&given, expression, at + 1, &link, Some(receiver), outer)
 }

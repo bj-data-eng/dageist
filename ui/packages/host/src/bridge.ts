@@ -130,10 +130,16 @@ export function bridgeHost(): Host {
       call('edit_document', decodeEditAnswer, { node, revision, edits }),
     rowsAfterStep: async (node, revision, step, limit) =>
       call('rows_after_step', decodeRows, { node, revision, step, limit }),
-    offersAt: async (place) =>
-      call('offers_at', decodeOffers, { positions: place.positions, after: place.after }),
-    wrapsAt: async (place) =>
-      call('wraps_at', decodeWraps, { positions: place.positions, after: place.after }),
+    offersAt: async (insertionPoint) =>
+      call('offers_at', decodeOffers, {
+        positions: insertionPoint.positions,
+        after: insertionPoint.after,
+      }),
+    wrapsAt: async (insertionPoint) =>
+      call('wraps_at', decodeWraps, {
+        positions: insertionPoint.positions,
+        after: insertionPoint.after,
+      }),
     candidateFits: async (request) =>
       call('candidate_fits', decodeFits, {
         start: request.start,

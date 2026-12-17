@@ -21,7 +21,7 @@
 //! Some rules are not Polars' to hold, and are named in [`Rule`](dageist_engine_contract::Rule) and applied
 //! beside the tables. [`offers`] and [`offer`] answer, from the committed
 //! tables the catalogue embeds and those rules, whether an entry may stand
-//! at a [`OfferPlace`], and give a reason for each refusal. Chosen arguments that
+//! at a [`InsertionPoint`], and give a reason for each refusal. Chosen arguments that
 //! require a probe are checked through the engine's question interface.
 //! [`rule_forbids`](dageist_catalog::allowed::rule_forbids) answers from the rules alone, [`rule_forbids_a_key_known_not_elementwise`](dageist_catalog::allowed::rule_forbids_a_key_known_not_elementwise)
 //! for a join's key whose whole expression holds an aggregate beside a column,
@@ -47,12 +47,12 @@ pub use candidates::{
 pub use fields::{Field, Fields, Input, RepeatedName};
 pub use literal::Literal;
 pub use offers::chosen::Chosen;
+pub use offers::insertion_point::{After, ConditionState, InsertionPoint};
 pub use offers::open_numbers::refusal_parts;
 pub(crate) use offers::open_numbers::{
     refused_as_ambiguous, refused_for_every_number, refused_for_every_receiver_number,
     same_for_any_number,
 };
 pub use offers::outcome::{Allowance, Ending, Offer, Unknown, Verdict};
-pub use offers::place::{After, ConditionState, OfferPlace};
 pub use offers::{offer, offer_input, offers, wrap, wrapped_parameter, wraps};
 pub use typed::{MAX_SAFE_INTEGER, Read, Typed, Unread, read_typed};

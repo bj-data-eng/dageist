@@ -143,16 +143,16 @@ describe('the host that calls the bridge', () => {
   });
 
   it('names the arguments of the offers commands as the host does', async () => {
-    const place = {
+    const insertionPoint = {
       positions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
     } as const;
     bridgeAnswers(() => jsonResponse(offersFixture));
-    const offers = await bridgeHost().offersAt(place);
+    const offers = await bridgeHost().offersAt(insertionPoint);
     bridgeAnswers(() => jsonResponse(fitsFixture));
     const request = {
       start: null,
-      argument: { entry: 'Expr.dt.offset_by', parameter: 'by', place },
+      argument: { entry: 'Expr.dt.offset_by', parameter: 'by', insertionPoint },
       candidates: [{ kind: 'field', dtype: 'String' }],
     } as const;
     const fits = await bridgeHost().candidateFits(request);
@@ -176,15 +176,15 @@ describe('the host that calls the bridge', () => {
 
   it('sends the position of the expression so far to ask which functions may hold it', async () => {
     bridgeAnswers(() => jsonResponse(wrapsFixture));
-    const place = {
+    const insertionPoint = {
       positions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'value', dtype: 'Int64', shape: 'many' },
     } as const;
 
-    const wraps = await bridgeHost().wrapsAt(place);
+    const wraps = await bridgeHost().wrapsAt(insertionPoint);
 
     expect(wraps.entries.map((entry) => entry.entry)).toContain('polars.coalesce');
-    expect(sent[0]).toMatchObject({ path: '/bridge/wraps_at', body: place });
+    expect(sent[0]).toMatchObject({ path: '/bridge/wraps_at', body: insertionPoint });
   });
 
   it('sends the columns and the tables a new step is added on, and decodes the entries of the steps that can be added', async () => {
@@ -206,7 +206,7 @@ describe('the host that calls the bridge', () => {
       argument: {
         entry: 'Expr.dt.offset_by',
         parameter: 'by',
-        place: {
+        insertionPoint: {
           positions: [{ kind: 'outer', name: 'select' }],
           after: { kind: 'value', dtype: 'Datetime(us)', shape: 'many' },
         },
@@ -221,13 +221,13 @@ describe('the host that calls the bridge', () => {
 
   it('sends the position of the offers as the named positions and what the expression has', async () => {
     bridgeAnswers(() => jsonResponse(offersFixture));
-    const place = {
+    const insertionPoint = {
       positions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'start' },
     } as const;
-    await bridgeHost().offersAt(place);
+    await bridgeHost().offersAt(insertionPoint);
 
-    expect(sent[0]).toMatchObject({ path: '/bridge/offers_at', body: place });
+    expect(sent[0]).toMatchObject({ path: '/bridge/offers_at', body: insertionPoint });
   });
 
   it('names the arguments of the rows and the sample commands as the host does', async () => {

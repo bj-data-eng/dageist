@@ -47,7 +47,7 @@ import { isChanged, prepareRun, sayingOf } from '../src/model/report';
 import { NULL_DASH, cellText, shownOf } from '../src/model/values';
 import { valueDrawing } from '../src/model/words';
 import { STARTS, grid } from './grid-gaps';
-import { isDrawn } from './places';
+import { isDrawn } from './insertionPoints';
 import { sorted } from './sorted';
 
 /** What a census holds that the editor has no plan for, and the gaps the census shows. */
@@ -348,7 +348,7 @@ function planParameters(census: Census, found: Findings): void {
  * Holds the classes of dtype, the shapes and the kinds of position against the grid of positions
  * the engine was asked about.
  */
-function planPlaces(census: Census, found: Findings): void {
+function planInsertionPoints(census: Census, found: Findings): void {
   const classes = new Set<string>();
   const shapes = new Set<string>();
   const kinds = new Set<string>();
@@ -1028,7 +1028,7 @@ export function planFor(census: Census, dtypeShown: DtypeShown = PREPARED_DTYPE)
   planStarts(census, found);
   planTyped(census, found);
   planParameters(census, found);
-  planPlaces(census, found);
+  planInsertionPoints(census, found);
   planReports(census, found);
   planFamilies(census, found, dtypeShown);
   planRows(census, found);

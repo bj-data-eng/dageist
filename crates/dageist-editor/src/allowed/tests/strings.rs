@@ -3,7 +3,9 @@
 
 use super::local::{fit, offer};
 
-use crate::allowed::{After, ArgumentSlot, Candidate, Chosen, Literal, OfferPlace, Slot, Verdict};
+use crate::allowed::{
+    After, ArgumentSlot, Candidate, Chosen, InsertionPoint, Literal, Slot, Verdict,
+};
 use dageist_catalog::allowed::Representative;
 use dageist_catalog::allowed::{Context, Outer, Shape, options};
 
@@ -11,11 +13,11 @@ fn entry(id: &str) -> &'static dageist_catalog::Entry {
     dageist_catalog::entry(id).unwrap_or_else(|| panic!("no entry {id}"))
 }
 
-fn at(context: Context, dtype: Representative, shape: Shape) -> OfferPlace {
-    OfferPlace::new(context, After::Value { dtype, shape })
+fn at(context: Context, dtype: Representative, shape: Shape) -> InsertionPoint {
+    InsertionPoint::new(context, After::Value { dtype, shape })
 }
 
-fn select_after(dtype: Representative) -> OfferPlace {
+fn select_after(dtype: Representative) -> InsertionPoint {
     at(Context::step(Outer::Select), dtype, Shape::Many)
 }
 
@@ -28,10 +30,10 @@ fn result_of(verdict: &Verdict) -> Option<String> {
 
 #[test]
 fn a_split_gives_many_lists_of_strings_and_a_join_gives_one_string() {
-    let place = select_after(Representative::String);
+    let insertion_point = select_after(Representative::String);
     let split = offer(
         entry("Expr.str.split"),
-        &place,
+        &insertion_point,
         &Chosen::default().with_arguments(&[("by", Representative::String)]),
     );
     assert_eq!(
@@ -43,7 +45,7 @@ fn a_split_gives_many_lists_of_strings_and_a_join_gives_one_string() {
         split.allowance().map(crate::allowed::Allowance::shape),
         Some(Shape::Many)
     );
-    let join = offer(entry("Expr.str.join"), &place, &Chosen::default());
+    let join = offer(entry("Expr.str.join"), &insertion_point, &Chosen::default());
     assert_eq!(result_of(&join).as_deref(), Some("String"), "{join:?}");
     // One value for the rows: an aggregation, which Polars may hold beside a column in a select and
     // not in a join's own key.
@@ -96,15 +98,18 @@ fn a_string_a_join_makes_may_stand_in_a_select_beside_a_column_and_not_as_a_join
 /// What a literal given as the argument `parameter` of `id` after a string gives, as the offers
 /// say.
 fn given_a_literal(id: &str, parameter: &'static str, literal: Literal) -> Option<String> {
-    let place = OfferPlace::new(
+    let insertion_point = InsertionPoint::new(
         Context::step(Outer::Select),
         After::Value {
             dtype: Representative::String,
             shape: Shape::Many,
         },
     );
-    let slot =
-        Slot::new(None, Some(ArgumentSlot::new(entry(id), parameter, place))).expect("a slot");
+    let slot = Slot::new(
+        None,
+        Some(ArgumentSlot::new(entry(id), parameter, insertion_point)),
+    )
+    .expect("a slot");
     let found = fit(&Candidate::Literal(literal), &slot).expect("a class");
     let allowance = found.verdict().allowance().expect("the tables allow it");
     allowance.result().map(|result| result.to_string())
@@ -129,16 +134,20 @@ fn an_integer_literal_given_as_a_count_is_that_dtype_and_a_string_is_what_the_ca
 
 #[test]
 fn a_call_whose_pattern_names_the_fields_it_gives_gives_no_dtype_until_it_is_told_the_pattern() {
-    let place = select_after(Representative::String);
+    let insertion_point = select_after(Representative::String);
     let told = |pattern: &'static str| {
         offer(
             entry("Expr.str.extract_groups"),
-            &place,
+            &insertion_point,
             &Chosen::default().with_patterns(&[("pattern", pattern)]),
         )
     };
     // The dtype table measured one pattern, whose fields are not the call's.
-    let untold = offer(entry("Expr.str.extract_groups"), &place, &Chosen::default());
+    let untold = offer(
+        entry("Expr.str.extract_groups"),
+        &insertion_point,
+        &Chosen::default(),
+    );
     assert!(untold.is_allowed(), "{untold:?}");
     assert_eq!(result_of(&untold).as_deref(), None);
     // Told the pattern, it gives the struct Polars works out of its groups.
@@ -160,7 +169,7 @@ fn a_call_whose_pattern_names_the_fields_it_gives_gives_no_dtype_until_it_is_tol
     // pattern they are told.
     let extracted = offer(
         entry("Expr.str.extract"),
-        &place,
+        &insertion_point,
         &Chosen::default().with_patterns(&[("pattern", "(a)")]),
     );
     assert_eq!(result_of(&extracted).as_deref(), Some("String"));
@@ -198,18 +207,18 @@ fn the_options_of_the_methods_that_take_a_pattern_are_free_beside_each_other() {
 
 #[test]
 fn an_integer_parsed_from_a_string_is_refused_for_a_dtype_that_is_no_integer() {
-    let place = select_after(Representative::String);
+    let insertion_point = select_after(Representative::String);
     for word in ["Boolean", "Date", "Float64", "String"] {
         let verdict = offer(
             entry("Expr.str.to_integer"),
-            &place,
+            &insertion_point,
             &Chosen::default().with_options(&[("dtype", word)]),
         );
         assert!(verdict.allowance().is_none(), "{word}: {verdict:?}");
     }
     let verdict = offer(
         entry("Expr.str.to_integer"),
-        &place,
+        &insertion_point,
         &Chosen::default().with_options(&[("dtype", "Int8")]),
     );
     assert!(verdict.allowance().is_some(), "{verdict:?}");

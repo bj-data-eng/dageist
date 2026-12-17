@@ -5,7 +5,7 @@ use super::by_place::{Picked, is_by_place, picked};
 use super::literals::is_a_number_of_a_dtype;
 use super::structs::struct_inputs;
 use super::time::{DATETIME_PARTS, PARTS_OF_A_LENGTH, all_parts_fold};
-use super::{Standing, WalkRefusal, Walker};
+use super::{WalkRefusal, WalkedCall, Walker};
 use crate::allowed::{Ending, Fields};
 use dageist_catalog::allowed::{
     Context, Outer, rule_forbids_a_name_written_twice, rule_forbids_a_repeated_pair_of_key_names,
@@ -837,7 +837,7 @@ impl Walker<'_> {
     pub(super) fn names_written(
         &self,
         expression: &Expression,
-        calls: &[Standing],
+        calls: &[WalkedCall],
         name: Option<&String>,
     ) -> Option<Vec<String>> {
         let several = |link: &Call| match link.entry_id() {
