@@ -4,8 +4,8 @@
 
 import type { Offer, OfferGroup, Tone } from '@dageist/design';
 
-import type { Dtype, Frame } from './model/frame';
-import { findColumn } from './model/frame';
+import type { Dtype, Schema } from './model/schema';
+import { findColumn } from './model/schema';
 import { columnsInOrder } from './model/ordering';
 
 /** Reports whether what was typed is found in any of `texts`. Nothing typed finds everything. */
@@ -68,7 +68,7 @@ export interface ColumnOffering {
  * takes several, the ticked columns come first, in the order the document holds them, and the rest
  * follow in the order of the rows.
  */
-export function columnOffers(frame: Frame, typed: string, offering: ColumnOffering): Offer[] {
+export function columnOffers(schema: Schema, typed: string, offering: ColumnOffering): Offer[] {
   const { reasonFor, chosen, renderExtra, onPick } = offering;
   const pick = (name: string): (() => void) => {
     return () => {
@@ -76,7 +76,7 @@ export function columnOffers(frame: Frame, typed: string, offering: ColumnOfferi
     };
   };
   const rowOf = (name: string, ticked: boolean | null): Offer => {
-    const column = findColumn(frame, name);
+    const column = findColumn(schema, name);
     // A ticked column that is no longer in the rows is still listed, so that it can be unticked.
     return column === null
       ? offer(name, 'column', 'not in the table', pick(name), {
@@ -92,14 +92,14 @@ export function columnOffers(frame: Frame, typed: string, offering: ColumnOfferi
   };
   const wanted = (name: string): boolean => matches(typed, name);
   if (chosen === null) {
-    return frame.filter((column) => wanted(column.name)).map((column) => rowOf(column.name, null));
+    return schema.filter((column) => wanted(column.name)).map((column) => rowOf(column.name, null));
   }
   const held = new Set(chosen);
   if (offering.rows !== undefined) {
     return offering.rows.map((name) => rowOf(name, held.has(name)));
   }
   const { ticked, others } = columnsInOrder(
-    frame.map((column) => column.name),
+    schema.map((column) => column.name),
     chosen,
     wanted,
   );

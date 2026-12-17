@@ -316,22 +316,22 @@ describe('the values of a list', () => {
 describe('what opens when a function is picked', () => {
   it('is the first part it must be given, or the first value of its list', () => {
     expect(openingOf(entryOf('polars.date'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'year',
       item: null,
     });
     expect(openingOf(entryOf('polars.coalesce'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'exprs',
       item: null,
     });
     expect(openingOf(entryOf('polars.format'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'f_string',
       item: null,
     });
     expect(openingOf(entryOf('polars.business_day_count'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'start',
       item: null,
     });
@@ -339,7 +339,7 @@ describe('what opens when a function is picked', () => {
 
   it('is the first test of a condition for `when`', () => {
     expect(openingOf(entryOf('polars.when'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'predicates',
       item: 0,
     });
@@ -363,17 +363,17 @@ describe('what opens once an expression has been put inside a function as its fi
     // `polars.date(year=<expression>, month, day)`: the year is the expression, so the month is
     // what is next.
     expect(openingAfterWrap(entryOf('polars.date'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'month',
       item: null,
     });
     expect(openingAfterWrap(entryOf('polars.datetime'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'month',
       item: null,
     });
     expect(openingAfterWrap(entryOf('polars.business_day_count'))).toEqual({
-      kind: 'part',
+      kind: 'parameter',
       parameter: 'end',
       item: null,
     });

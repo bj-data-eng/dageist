@@ -18,7 +18,7 @@ import type { FailureView } from './model/failure';
 import { failureOf, restartEngine } from './model/failure';
 
 /** What the editor is made of. */
-interface Parts {
+interface ParameterGrid {
   readonly host: Host;
   readonly catalogue: Catalogue;
   readonly node: NodeView;
@@ -31,12 +31,12 @@ interface Fetched {
   readonly graph: number;
   readonly outcome:
     | { readonly state: 'failed'; readonly failure: FailureView }
-    | { readonly state: 'ready'; readonly parts: Parts };
+    | { readonly state: 'ready'; readonly parts: ParameterGrid };
 }
 
-const PartsContext = createContext<Parts | null>(null);
+const PartsContext = createContext<ParameterGrid | null>(null);
 
-function useParts(): Parts {
+function useParts(): ParameterGrid {
   const parts = useContext(PartsContext);
   if (parts === null) throw new Error('The editor is used outside an EngineProvider.');
   return parts;

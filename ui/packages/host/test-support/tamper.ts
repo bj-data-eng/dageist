@@ -5,7 +5,7 @@
  */
 
 /** One step down into a value: a field of an object, or an item of a list. */
-export type Step = string | number;
+export type PathSegment = string | number;
 
 function isList(value: unknown): value is readonly unknown[] {
   return Array.isArray(value);
@@ -18,7 +18,7 @@ function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
 /** A copy of `value` with what is at `path` changed by `change`. */
 function changed(
   value: unknown,
-  path: readonly Step[],
+  path: readonly PathSegment[],
   change: (found: unknown) => unknown,
 ): unknown {
   const [head, ...rest] = path;
@@ -33,12 +33,16 @@ function changed(
 }
 
 /** A copy of `value` with `replacement` where `path` leads. */
-export function replaced(value: unknown, path: readonly Step[], replacement: unknown): unknown {
+export function replaced(
+  value: unknown,
+  path: readonly PathSegment[],
+  replacement: unknown,
+): unknown {
   return changed(value, path, () => replacement);
 }
 
 /** A copy of `value` without the field `name` of the object `path` leads to. */
-export function without(value: unknown, path: readonly Step[], name: string): unknown {
+export function without(value: unknown, path: readonly PathSegment[], name: string): unknown {
   return changed(value, path, (found) => {
     if (!isObject(found)) throw new Error('there is no object to take a field from');
     return Object.fromEntries(Object.entries(found).filter(([key]) => key !== name));
@@ -48,7 +52,7 @@ export function without(value: unknown, path: readonly Step[], name: string): un
 /** A copy of `value` with the field `name` set to `field` in the object `path` leads to. */
 export function withProperty(
   value: unknown,
-  path: readonly Step[],
+  path: readonly PathSegment[],
   name: string,
   field: unknown,
 ): unknown {
@@ -59,7 +63,7 @@ export function withProperty(
 }
 
 /** What is at `path` in `value`. */
-export function at(value: unknown, path: readonly Step[]): unknown {
+export function at(value: unknown, path: readonly PathSegment[]): unknown {
   let found = value;
   for (const step of path) {
     if (isList(found) && typeof step === 'number') {

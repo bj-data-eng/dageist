@@ -6,7 +6,7 @@ import { methodSegment, parameterSegment, ROOT_SEGMENT } from './doc';
 import { holdsValue, wrapPathOf, wrapRequest } from './wraps';
 
 /** Where a method would be added after a column of integers in a select. */
-const AFTER_NUMBERS: InsertionPointView = {
+const AFTER_INTEGERS: InsertionPointView = {
   context: { outer: 'select', nested: null },
   after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
 };
@@ -37,7 +37,7 @@ describe('where an expression is wrapped', () => {
 
 describe('whether an expression has a value to put in a function', () => {
   it('is so where the engine reported the dtype of the expression so far', () => {
-    expect(holdsValue(AFTER_NUMBERS)).toBe(true);
+    expect(holdsValue(AFTER_INTEGERS)).toBe(true);
   });
 
   it('is not so where no value is picked yet, in the middle of a condition, or where the engine reported none', () => {
@@ -49,7 +49,7 @@ describe('whether an expression has a value to put in a function', () => {
 
 describe('what is asked of the engine about the functions that may hold an expression', () => {
   it('is the context position of the expression so far as the engine reported it', () => {
-    expect(wrapRequest(AFTER_NUMBERS)).toEqual({
+    expect(wrapRequest(AFTER_INTEGERS)).toEqual({
       contextPositions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
     });

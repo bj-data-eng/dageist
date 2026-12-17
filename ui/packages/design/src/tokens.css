@@ -108,7 +108,7 @@
 }
 
 /* The second word of an entry, such as a field's direction, sits close to the first. */
-.dg-many .dg-entry > span + span > .dg-block {
+.dg-many .dg-entry > span + span > .dg-token {
   margin-left: -6px;
 }
 
@@ -122,7 +122,7 @@
 /* The word                                                            */
 /* ------------------------------------------------------------------ */
 
-.dg-block {
+.dg-token {
   appearance: none;
   margin: 0;
   border: 0;
@@ -137,20 +137,20 @@
   cursor: pointer;
 }
 
-.dg-block:hover:enabled {
+.dg-token:hover:enabled {
   background-color: var(--hover);
 }
 
-.dg-block[aria-expanded='true'] {
+.dg-token[aria-expanded='true'] {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-ink) 55%, transparent);
 }
 
-.dg-block:focus-visible {
+.dg-token:focus-visible {
   outline: 1px solid var(--color-accent);
   outline-offset: 1px;
 }
 
-.dg-block:disabled {
+.dg-token:disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -197,21 +197,21 @@
 }
 
 /* How a word is written: a step's name, text between quotation marks, nothing yet. */
-.dg-block[data-look='verb'] {
+.dg-token[data-look='verb'] {
   font-weight: 600;
 }
 
-.dg-block[data-look='quoted']::before,
-.dg-block[data-look='quoted']::after {
+.dg-token[data-look='quoted']::before,
+.dg-token[data-look='quoted']::after {
   content: '"';
 }
 
-.dg-block[data-look='none'] {
+.dg-token[data-look='none'] {
   font-style: italic;
 }
 
 /* Something that is missing or cannot be worked out is in the colour of a mistake. */
-.dg-block.dg-wrong,
+.dg-token.dg-wrong,
 .dg-token-input.dg-wrong {
   --tone: var(--color-wrong);
 
@@ -220,16 +220,16 @@
 }
 
 /* A word that waits where the next thing goes. */
-.dg-block.dg-waits:not([aria-expanded='true']) {
+.dg-token.dg-waits:not([aria-expanded='true']) {
   color: color-mix(in srgb, var(--color-muted) 55%, var(--ground));
 }
 
 /* A word that only shows something, such as the == of a join: it is not pressed. */
-.dg-block.dg-fixed {
+.dg-token.dg-fixed {
   cursor: default;
 }
 
-.dg-block.dg-fixed:hover {
+.dg-token.dg-fixed:hover {
   background: none;
 }
 
@@ -471,12 +471,12 @@
   cursor: default;
 }
 
-.dg-offer-pick:disabled .dg-block {
+.dg-offer-pick:disabled .dg-token {
   opacity: 0.45;
 }
 
 /* In a row the word is a picture of what is on offer: the row is what is pressed. */
-.dg-offer-pick > .dg-block {
+.dg-offer-pick > .dg-token {
   flex: 0 1 auto;
   padding: 0;
   line-height: inherit;

@@ -19,7 +19,7 @@ import type {
   FrameRequest,
 } from '@dageist/host';
 import {
-  Block,
+  Token,
   cx,
   Dtype,
   FixedWord,
@@ -34,7 +34,7 @@ import {
   Peek,
   SyntaxUnit,
   Popover,
-  Slot,
+  Picker,
   TokenInput,
   Word,
 } from '@dageist/design';
@@ -81,7 +81,7 @@ import {
   valueSegment,
 } from './model/doc';
 import { groupLayoutOf } from './model/group';
-import type { Frame } from './model/frame';
+import type { Schema } from './model/schema';
 import { joinTableAction } from './model/actions';
 import { findTable, tablesOf } from './model/inputs';
 import { chosenOptions } from './model/offers';
@@ -152,10 +152,13 @@ export function stepOffers(
  * bring in.
  */
 export function frameRequest(
-  frame: Frame,
+  schema: Schema,
   tables: ReadonlyArray<{ readonly name: string }>,
 ): FrameRequest {
-  return { columns: frame.map((column) => column.name), tables: tables.map((table) => table.name) };
+  return {
+    columns: schema.map((column) => column.name),
+    tables: tables.map((table) => table.name),
+  };
 }
 
 /**
@@ -175,14 +178,14 @@ function keyLabels(call: CallView, of: string): readonly string[] {
 
 interface HeadProps {
   readonly call: CallView;
-  readonly frame: Frame;
+  readonly schema: Schema;
 }
 
 /** Draws the parameter `name` of the step by its kind and shape, as the catalogue gives them. */
 function StepParameter({
   call,
   name,
-  frame,
+  schema,
 }: HeadProps & { readonly name: string }): React.JSX.Element {
   const catalogue = useCatalogue();
   const parameter = catalogue.entries
@@ -200,7 +203,7 @@ function StepParameter({
       parameter={parameter}
       argument={namedArgumentOf(call, name)}
       path={[parameterSegment(name)]}
-      around={{ frame, items: (of) => keyLabels(call, of) }}
+      around={{ schema, items: (of) => keyLabels(call, of) }}
     />
   );
 }
@@ -224,7 +227,7 @@ function NamedExpression({
   callPath,
   parameter,
   words,
-  frame,
+  schema,
   at,
   alias,
   value,
@@ -272,7 +275,7 @@ function NamedExpression({
       <ValueSlot
         expression={expressionOf(value)}
         path={valuePath}
-        frame={frame}
+        schema={schema}
         label={words.holds(name)}
         contextPositions={within(NO_CONTEXT_POSITIONS, holds)}
         argument={null}
@@ -296,7 +299,7 @@ const NEW_COLUMN: NamedWords = {
   dtype: false,
 };
 
-function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
+function AddColumnHead({ call, schema }: HeadProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const step = useStepAt().id;
   const named = namedArgumentOf(call, HEAD.with_columns.named);
@@ -306,14 +309,14 @@ function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
     <>
       {first === undefined ? (
         // No new column is in the document: the list of them is drawn with what adds one.
-        <StepParameter call={call} name={HEAD.with_columns.named} frame={frame} />
+        <StepParameter call={call} name={HEAD.with_columns.named} schema={schema} />
       ) : (
         <NamedExpression
           call={call}
           callPath={NO_PATH}
           parameter={HEAD.with_columns.named}
           words={NEW_COLUMN}
-          frame={frame}
+          schema={schema}
           at={0}
           alias={first.key}
           value={first.value}
@@ -327,7 +330,7 @@ function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
             callPath={NO_PATH}
             parameter={HEAD.with_columns.named}
             words={NEW_COLUMN}
-            frame={frame}
+            schema={schema}
             at={at + 1}
             alias={entry.key}
             value={entry.value}
@@ -336,28 +339,28 @@ function AddColumnHead({ call, frame }: HeadProps): React.JSX.Element {
         </Line>
       ))}
       {namedArgumentOf(call, HEAD.with_columns.exprs) !== undefined && (
-        <StepParameter call={call} name={HEAD.with_columns.exprs} frame={frame} />
+        <StepParameter call={call} name={HEAD.with_columns.exprs} schema={schema} />
       )}
     </>
   );
 }
 
-function SortHead({ call, frame }: HeadProps): React.JSX.Element {
+function SortHead({ call, schema }: HeadProps): React.JSX.Element {
   return (
     <>
       <Word>by</Word>
-      <StepParameter call={call} name={HEAD.sort.by} frame={frame} />
+      <StepParameter call={call} name={HEAD.sort.by} schema={schema} />
     </>
   );
 }
 
-function FilterHead({ call, frame }: HeadProps): React.JSX.Element {
+function FilterHead({ call, schema }: HeadProps): React.JSX.Element {
   const catalogue = useCatalogue();
   return (
     <ConditionBlocks
       path={[parameterSegment(HEAD.filter.predicates)]}
       argument={namedArgumentOf(call, HEAD.filter.predicates)}
-      frame={frame}
+      schema={schema}
       contextPositions={within(
         NO_CONTEXT_POSITIONS,
         contextPositionOfParameter(
@@ -370,7 +373,7 @@ function FilterHead({ call, frame }: HeadProps): React.JSX.Element {
   );
 }
 
-function JoinHead({ call, frame }: HeadProps): React.JSX.Element {
+function JoinHead({ call, schema }: HeadProps): React.JSX.Element {
   const node = useNode();
   const edits = useStepEdits();
   const other = namedArgumentOf(call, HEAD.join.other);
@@ -390,26 +393,26 @@ function JoinHead({ call, frame }: HeadProps): React.JSX.Element {
         }}
       />
       <Word>on</Word>
-      <StepParameter call={call} name={HEAD.join.leftOn} frame={frame} />
+      <StepParameter call={call} name={HEAD.join.leftOn} schema={schema} />
       <FixedWord tone="compare" look="compare">
         ==
       </FixedWord>
-      <StepParameter call={call} name={HEAD.join.rightOn} frame={table?.columns ?? []} />
+      <StepParameter call={call} name={HEAD.join.rightOn} schema={table?.columns ?? []} />
     </>
   );
 }
 
-function PivotHead({ call, frame }: HeadProps): React.JSX.Element {
+function PivotHead({ call, schema }: HeadProps): React.JSX.Element {
   return (
     <>
       <Word>on</Word>
-      <StepParameter call={call} name={HEAD.pivot.on} frame={frame} />
+      <StepParameter call={call} name={HEAD.pivot.on} schema={schema} />
       <Word>index</Word>
-      <StepParameter call={call} name={HEAD.pivot.index} frame={frame} />
+      <StepParameter call={call} name={HEAD.pivot.index} schema={schema} />
       <Word>values</Word>
-      <StepParameter call={call} name={HEAD.pivot.values} frame={frame} />
+      <StepParameter call={call} name={HEAD.pivot.values} schema={schema} />
       <Word>aggregate_function</Word>
-      <StepParameter call={call} name={HEAD.pivot.aggregate} frame={frame} />
+      <StepParameter call={call} name={HEAD.pivot.aggregate} schema={schema} />
     </>
   );
 }
@@ -437,7 +440,7 @@ function NamedExpressions({
   callPath,
   parameter,
   words,
-  frame,
+  schema,
 }: HeadProps & {
   readonly callPath: Path;
   readonly parameter: string;
@@ -458,7 +461,7 @@ function NamedExpressions({
             callPath={callPath}
             parameter={parameter}
             words={words}
-            frame={frame}
+            schema={schema}
             at={at}
             alias={entry.key}
             value={entry.value}
@@ -475,7 +478,7 @@ function NamedExpressions({
             parameter={found}
             argument={named}
             path={under(callPath, parameterSegment(parameter))}
-            around={{ frame, items: () => [] }}
+            around={{ schema, items: () => [] }}
           />
         </>
       )}
@@ -484,7 +487,7 @@ function NamedExpressions({
 }
 
 /** Draws the predicate of a `having` that keeps the groups it holds, and what takes it away. */
-function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): React.JSX.Element {
+function HavingLine({ call, at, schema }: HeadProps & { readonly at: number }): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const actions = actionsOf('step');
@@ -512,7 +515,7 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
         add={null}
       >
         {/* The word opens a list that has nothing to offer but what takes it away. */}
-        <Slot
+        <Picker
           label={name}
           tone="verb"
           look="verb"
@@ -527,7 +530,7 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
         <ConditionBlocks
           path={under(callPath, parameterSegment(predicates.name))}
           argument={namedArgumentOf(call, predicates.name)}
-          frame={frame}
+          schema={schema}
           contextPositions={within(
             NO_CONTEXT_POSITIONS,
             contextPositionOfParameter(entry, predicates.name),
@@ -543,7 +546,7 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
 function FinishingLine({
   call,
   at,
-  frame,
+  schema,
 }: HeadProps & { readonly at: number }): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
@@ -566,14 +569,14 @@ function FinishingLine({
           head.map((parameter) => parameter.name),
         );
   const given = new Set(call.arguments.map((held) => held.parameter));
-  const around = { frame, items: () => [] };
+  const around = { schema, items: () => [] };
   // The aggregates the call is given as a list, and as named ones, where it takes any.
   const listed = head.find((parameter) => parameter.kind.kind === 'expression') ?? null;
   const named = head.find((parameter) => parameter.kind.kind === 'pairs') ?? null;
   return (
     <Line>
       <Hint lines={entry === null ? [] : [entry.hint]} code={false}>
-        <Slot
+        <Picker
           label={entry?.name ?? call.entry}
           tone="verb"
           look="verb"
@@ -614,7 +617,7 @@ function FinishingLine({
           callPath={callPath}
           parameter={named.name}
           words={NAMED_AGGREGATE}
-          frame={frame}
+          schema={schema}
         />
       )}
       <OptionRows
@@ -658,10 +661,10 @@ function ParameterOf({
 /** Draws a step that groups: its keys, the predicate that keeps some groups, and the call that finishes it. */
 function GroupHead({
   step,
-  frame,
+  schema,
 }: {
   readonly step: DocumentStepView;
-  readonly frame: Frame;
+  readonly schema: Schema;
 }): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
@@ -671,17 +674,17 @@ function GroupHead({
   return (
     <>
       <Word>by</Word>
-      <StepParameter call={call} name={HEAD.group_by.by} frame={frame} />
+      <StepParameter call={call} name={HEAD.group_by.by} schema={schema} />
       <NamedExpressions
         call={call}
         callPath={NO_PATH}
         parameter={HEAD.group_by.named}
         words={NAMED_KEY}
-        frame={frame}
+        schema={schema}
       />
       {layout.having === null && having !== null && (
         <Line>
-          <Block
+          <Token
             label="+ having"
             tone="ink"
             look="plain"
@@ -695,10 +698,10 @@ function GroupHead({
         </Line>
       )}
       {layout.having !== null && (
-        <HavingLine call={layout.having.call} at={layout.having.at} frame={frame} />
+        <HavingLine call={layout.having.call} at={layout.having.at} schema={schema} />
       )}
       {layout.finishing !== null && (
-        <FinishingLine call={layout.finishing.call} at={layout.finishing.at} frame={frame} />
+        <FinishingLine call={layout.finishing.call} at={layout.finishing.at} schema={schema} />
       )}
     </>
   );
@@ -711,7 +714,7 @@ function GroupHead({
 function PlainHead({
   entry,
   call,
-  frame,
+  schema,
 }: HeadProps & { readonly entry: EntryView }): React.JSX.Element {
   return (
     <>
@@ -720,9 +723,9 @@ function PlainHead({
           {label !== null && <Word>{label}</Word>}
           {parameter.name === CONDITION_PREDICATES ? (
             // The tests of a condition are drawn as a filter draws them.
-            <FilterHead call={call} frame={frame} />
+            <FilterHead call={call} schema={schema} />
           ) : (
-            <StepParameter call={call} name={parameter.name} frame={frame} />
+            <StepParameter call={call} name={parameter.name} schema={schema} />
           )}
         </Fragment>
       ))}
@@ -733,34 +736,34 @@ function PlainHead({
 /** Draws what a step takes, by the step it is. */
 function Head({
   step,
-  frame,
+  schema,
 }: {
   readonly step: DocumentStepView;
-  readonly frame: Frame;
+  readonly schema: Schema;
 }): React.JSX.Element | null {
   const { call } = step;
   const catalogue = useCatalogue();
   const verb = verbOf(call.entry);
   switch (verb) {
     case 'with_columns':
-      return <AddColumnHead call={call} frame={frame} />;
+      return <AddColumnHead call={call} schema={schema} />;
     case 'filter':
-      return <FilterHead call={call} frame={frame} />;
+      return <FilterHead call={call} schema={schema} />;
     case 'sort':
-      return <SortHead call={call} frame={frame} />;
+      return <SortHead call={call} schema={schema} />;
     case 'group_by':
-      return <GroupHead step={step} frame={frame} />;
+      return <GroupHead step={step} schema={schema} />;
     case 'select':
-      return <StepParameter call={call} name={HEAD.select.exprs} frame={frame} />;
+      return <StepParameter call={call} name={HEAD.select.exprs} schema={schema} />;
     case 'rename':
-      return <StepParameter call={call} name={HEAD.rename.mapping} frame={frame} />;
+      return <StepParameter call={call} name={HEAD.rename.mapping} schema={schema} />;
     case 'join':
-      return <JoinHead call={call} frame={frame} />;
+      return <JoinHead call={call} schema={schema} />;
     case 'pivot':
-      return <PivotHead call={call} frame={frame} />;
+      return <PivotHead call={call} schema={schema} />;
     case null: {
       const entry = catalogue.entries.get(call.entry);
-      return entry === undefined ? null : <PlainHead entry={entry} call={call} frame={frame} />;
+      return entry === undefined ? null : <PlainHead entry={entry} call={call} schema={schema} />;
     }
     default:
       return verb satisfies never;
@@ -855,7 +858,7 @@ export interface StepRowProps {
   readonly step: DocumentStepView;
   readonly index: number;
   /** The columns this step is given. */
-  readonly frame: Frame;
+  readonly schema: Schema;
   readonly result: PreparedStep;
   readonly selected: boolean;
   readonly onSelect: () => void;
@@ -867,7 +870,7 @@ export interface StepRowProps {
 export function StepRow({
   step,
   index,
-  frame,
+  schema,
   result,
   selected,
   onSelect,
@@ -880,7 +883,7 @@ export function StepRow({
         <Row
           step={step}
           index={index}
-          frame={frame}
+          schema={schema}
           result={result}
           selected={selected}
           onSelect={onSelect}
@@ -894,7 +897,7 @@ export function StepRow({
 function Row({
   step,
   index,
-  frame,
+  schema,
   result,
   selected,
   onSelect,
@@ -932,7 +935,7 @@ function Row({
   );
   // The entries of the steps that can be added, asked of the engine while the list of steps is
   // open, to change this step into another, or to add one after it.
-  const changeEntries = useStepEntries(list.open, frame, node);
+  const changeEntries = useStepEntries(list.open, schema, node);
   const addEntries = useStepEntries(adding !== null, result.after, node);
   const parameters = stepOptionParameters(catalogue, call.entry);
   // What the head of a step with none of its own draws is not drawn again among the options set.
@@ -988,7 +991,7 @@ function Row({
             add={actions.add ? { label: `Add a step after ${name}`, onPress: setAdding } : null}
           >
             <Hint lines={result.summary === '' ? [] : [result.summary]} code={false}>
-              <Slot
+              <Picker
                 label={name}
                 tone="verb"
                 look="verb"
@@ -1007,7 +1010,7 @@ function Row({
                             void listEdits.swapStep(
                               { index, id: step.id },
                               picked,
-                              frameRequest(frame, tables),
+                              frameRequest(schema, tables),
                             );
                           }
                         }),
@@ -1018,13 +1021,13 @@ function Row({
               />
             </Hint>
           </SyntaxUnit>
-          <Head step={step} frame={frame} />
+          <Head step={step} schema={schema} />
           <OptionRows
             entry={entry}
             call={call}
             callPath={NO_PATH}
             parameters={optionRows}
-            around={{ frame, items: (of) => keyLabels(call, of) }}
+            around={{ schema, items: (of) => keyLabels(call, of) }}
             layout="lines"
           />
           {missing && (
@@ -1079,7 +1082,7 @@ function partLabel(part: ProblemPart): string | null {
 }
 
 /** What one line that says more of a problem holds: the case's expression and its dtype, or words. */
-function PartText({ part }: { readonly part: ProblemPart }): React.JSX.Element {
+function NoteText({ part }: { readonly part: ProblemPart }): React.JSX.Element {
   if (part.kind !== 'case') return <>{part.text}</>;
   return (
     <>
@@ -1102,7 +1105,7 @@ function Problem({ said }: { readonly said: ProblemSaid }): React.JSX.Element {
         <Notes>
           {said.parts.map((part) => (
             <Note key={part.kind} label={partLabel(part)}>
-              <PartText part={part} />
+              <NoteText part={part} />
             </Note>
           ))}
         </Notes>

@@ -12,7 +12,7 @@ import type { Asked, CandidateFits, Fits } from './ask';
 import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
 import type { Catalogue } from './model/catalogue';
 import { methodNameOf } from './model/catalogue';
-import type { Frame } from './model/frame';
+import type { Schema } from './model/schema';
 import type { PreparedFamily, PreparedOffer, PreparedReading } from './model/offers';
 import { candidateKey, methodFamilies, refusalWords, rootOffers, wrapOffers } from './model/offers';
 import type { Group, GroupOfWord, ListedWord } from './model/words';
@@ -122,7 +122,7 @@ export function offerGroups(
 
 /** What the rows that offer a value, an input or a column are made of. */
 export interface CandidateRows {
-  readonly frame: Frame;
+  readonly schema: Schema;
   readonly node: NodeView;
   /** What is typed into the list. */
   readonly typed: string;
@@ -228,7 +228,7 @@ export function inputGroup(rows: CandidateRows): OfferGroup {
 export function columnGroup(rows: CandidateRows): OfferGroup {
   return counted(
     'Columns',
-    columnOffers(rows.frame, rows.typed, {
+    columnOffers(rows.schema, rows.typed, {
       ...anyColumn(rows.onColumn),
       reasonFor: (dtype) => verdictOn(rows.fits.listed, { kind: 'column', dtype }).reason,
     }),

@@ -18,7 +18,7 @@ import {
   OfferList,
   SyntaxUnit,
   Popover,
-  Slot,
+  Picker,
 } from '@dageist/design';
 import type {
   ArgumentRequest,
@@ -71,8 +71,8 @@ import {
   pathKey,
   under,
 } from './model/doc';
-import type { Frame } from './model/frame';
-import { findColumn } from './model/frame';
+import type { Schema } from './model/schema';
+import { findColumn } from './model/schema';
 import { findInput, inputLines } from './model/inputs';
 import { lineIntoNewListAction } from './model/actions';
 import { comparisonOption, comparisonOptions } from './model/catalogue';
@@ -127,7 +127,7 @@ export interface ValueSlotProps {
   readonly listed?: LiteralShape | null | undefined;
   /** The way to the value in the step, or `null` for one that is not in the document yet. */
   readonly path: Path | null;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** What the value is for, for assistive technology. */
   readonly label: string;
   /**
@@ -149,7 +149,7 @@ export interface ValueSlotProps {
  * Returns how a literal is shown as a block: in the words the engine gave it, a string between
  * quotation marks the block draws.
  */
-function literalBlock(shown: string, isString: boolean): { label: string; look: Look } {
+function literalToken(shown: string, isString: boolean): { label: string; look: Look } {
   return { label: shown, look: isString ? 'quoted' : 'plain' };
 }
 
@@ -163,7 +163,7 @@ export function ValueSlot({
   expression,
   listed = null,
   path,
-  frame,
+  schema,
   label,
   contextPositions,
   argument,
@@ -193,13 +193,13 @@ export function ValueSlot({
     !rootKnown && argument === null
       ? null
       : { rootContextPositions: rootKnown ? contextPositions : null, argument };
-  const fits = useCandidateFits(slot, list.open, frame, node);
+  const fits = useCandidateFits(slot, list.open, schema, node);
   const readings = useReadLiteral(
     list.open ? { text: list.typed, target: { kind: 'expression' }, slot } : null,
   );
   const offers = (typed: string): OfferGroup[] => {
     const rows = {
-      frame,
+      schema,
       node,
       typed,
       fits,
@@ -256,7 +256,7 @@ export function ValueSlot({
         <ExpressionBlocks
           expression={expression}
           path={path}
-          frame={frame}
+          schema={schema}
           onRemove={
             onRemove ??
             (() => {
@@ -288,7 +288,7 @@ export function ValueSlot({
       lines: input === null ? [] : inputLines(input),
     };
   } else if (shape.kind === 'column') {
-    const column = findColumn(frame, shape.name);
+    const column = findColumn(schema, shape.name);
     shown = {
       label: shape.name,
       tone: 'column',
@@ -298,7 +298,7 @@ export function ValueSlot({
     };
   } else if (shape.kind === 'literal') {
     shown = {
-      ...literalBlock(shape.shown, shape.isString),
+      ...literalToken(shape.shown, shape.isString),
       tone: 'value',
       wrong: false,
       lines: [],
@@ -325,7 +325,7 @@ export function ValueSlot({
         }
       >
         <Hint lines={shown.lines} code={false}>
-          <Slot
+          <Picker
             label={shown.label}
             tone={shown.tone}
             look={shown.look}
@@ -359,7 +359,7 @@ interface ComparisonLineBlocksProps {
   readonly comparisonLine: ComparisonLine;
   /** The way to the expression that is the comparison line. */
   readonly path: Path;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** Takes the line away, which each of the three words offers. */
   readonly remove: SideAction | null;
   /** Adds a line after this one, which the comparison and the value offer. */
@@ -373,7 +373,7 @@ interface ComparisonLineBlocksProps {
 function ComparisonLineBlocks({
   comparisonLine,
   path,
-  frame,
+  schema,
   remove,
   add,
 }: ComparisonLineBlocksProps): React.JSX.Element {
@@ -385,7 +385,7 @@ function ComparisonLineBlocks({
   const columnHint = useColumnHint();
   const contextPositions = useContextPositions();
   const wrongAt = useIsWrongAt();
-  const column = comparisonLine.column === null ? null : findColumn(frame, comparisonLine.column);
+  const column = comparisonLine.column === null ? null : findColumn(schema, comparisonLine.column);
   const methodPath = under(path, methodSegment(0));
   const valuePath = under(methodPath, parameterSegment('other'));
   // The value is the argument of the method the comparison is written as, which follows the
@@ -414,7 +414,7 @@ function ComparisonLineBlocks({
         add={insertion === null ? null : { label: insertion.label, onPress: setInserting }}
       >
         <Hint lines={columnHint(column)} code={false}>
-          <Slot
+          <Picker
             label={comparisonLine.column ?? 'column'}
             tone={comparisonLine.column === null ? 'value' : 'column'}
             look={comparisonLine.column === null ? 'none' : 'plain'}
@@ -431,7 +431,7 @@ function ComparisonLineBlocks({
               counted(
                 'Columns',
                 columnOffers(
-                  frame,
+                  schema,
                   typed,
                   anyColumn((name) => {
                     void edits.setRoot(path, { kind: 'column', name });
@@ -453,7 +453,7 @@ function ComparisonLineBlocks({
         />
       )}
       <SyntaxUnit remove={remove} add={add}>
-        <Slot
+        <Picker
           label={held.sign}
           tone="compare"
           look="compare"
@@ -487,7 +487,7 @@ function ComparisonLineBlocks({
         <ValueSlot
           expression={expressionOf(comparisonLine.other)}
           path={valuePath}
-          frame={frame}
+          schema={schema}
           label={
             comparisonLine.column === null
               ? 'The value the column is compared with'
@@ -510,7 +510,7 @@ interface ConditionProps {
   readonly path: Path;
   /** What the document holds for the list, or `undefined` where it is not given. */
   readonly argument: ArgumentView | undefined;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** The positions that hold the condition: a filter's predicates, or a `when`'s. */
   readonly contextPositions: readonly ContextPositionView[];
   /** The colour of the word that heads the list: that of the step, or a function's under a `when`. */
@@ -631,7 +631,7 @@ interface GroupWordProps {
 function GroupWordSlot({ word, tone, onPick, more }: GroupWordProps): React.JSX.Element {
   const wording = groupWording(word);
   return (
-    <Slot
+    <Picker
       label={wording.text}
       tone={tone}
       look="plain"
@@ -666,7 +666,7 @@ interface LineItemsProps {
   /** The way to the list the lines are in. */
   readonly listPath: Path;
   readonly items: readonly ArgumentView[];
-  readonly frame: Frame;
+  readonly schema: Schema;
   readonly tone: Tone;
   /** The group the lines make, which decides the word that joins one line to the next. */
   readonly word: GroupWord;
@@ -685,7 +685,7 @@ interface LineItemsProps {
 function LineItems({
   listPath,
   items,
-  frame,
+  schema,
   tone,
   word,
   adding,
@@ -727,7 +727,7 @@ function LineItems({
                 <ExpressionBlocks
                   expression={expression}
                   path={itemPath}
-                  frame={frame}
+                  schema={schema}
                   onRemove={removeLine}
                 />
               </Line>
@@ -738,7 +738,7 @@ function LineItems({
                 <GroupLine
                   group={drawing.group}
                   path={itemPath}
-                  frame={frame}
+                  schema={schema}
                   tone={tone}
                   onRemove={removeLine}
                   onAddAfter={addAfter}
@@ -751,7 +751,7 @@ function LineItems({
                 <ComparisonLineBlocks
                   comparisonLine={drawing.comparisonLine}
                   path={itemPath}
-                  frame={frame}
+                  schema={schema}
                   remove={remove}
                   add={add}
                 />
@@ -772,7 +772,7 @@ interface GroupLineProps {
   readonly tone: Tone;
   /** The way to the group in the step. */
   readonly path: Path;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** Takes the group away from the list it is a line of. */
   readonly onRemove: () => void;
   /** Opens the list that adds a line after the group in the list it is a line of. */
@@ -786,7 +786,7 @@ interface GroupLineProps {
 function GroupLine({
   group,
   path,
-  frame,
+  schema,
   tone,
   onRemove,
   onAddAfter,
@@ -847,7 +847,7 @@ function GroupLine({
       <LineItems
         listPath={listPath}
         items={itemsOf(group.lines)}
-        frame={frame}
+        schema={schema}
         tone={tone}
         word={group.word}
         adding={adding}
@@ -869,7 +869,7 @@ function GroupLine({
 export function ConditionBlocks({
   path,
   argument,
-  frame,
+  schema,
   contextPositions,
   tone,
 }: ConditionProps): React.JSX.Element {
@@ -908,7 +908,7 @@ export function ConditionBlocks({
   };
 
   const body = empty ? (
-    <Slot
+    <Picker
       label="condition"
       tone="value"
       look="none"
@@ -968,7 +968,7 @@ export function ConditionBlocks({
       <LineItems
         listPath={listPath}
         items={items}
-        frame={frame}
+        schema={schema}
         tone={tone}
         word={layout.word}
         adding={adding}

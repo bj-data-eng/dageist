@@ -8,7 +8,7 @@
 import { createContext, useContext } from 'react';
 
 import type { ExpressionView, Path } from './model/doc';
-import type { Frame } from './model/frame';
+import type { Schema } from './model/schema';
 
 /**
  * Where the list that adds a method is, and at which index of an expression the method is added.
@@ -31,7 +31,7 @@ export interface ExpressionBlocksProps {
   /** The way to the expression in the step. */
   readonly path: Path;
   /** The columns the expression's columns are picked from. */
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** Takes the whole expression away, leaving its location for something else. */
   readonly onRemove: () => void;
 }

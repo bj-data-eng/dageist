@@ -195,7 +195,7 @@ const readLiteralValue: Decode<CensusLiteralValue> = readRecord(
   }),
 );
 
-const readSlot: Decode<LiteralTargetKind> = readTagged<LiteralTargetKind>('kind', {
+const readLiteralTarget: Decode<LiteralTargetKind> = readTagged<LiteralTargetKind>('kind', {
   expression: { fields: [], read: () => ({ kind: 'expression' }) },
   value: {
     fields: ['type'],
@@ -223,7 +223,7 @@ const readSlot: Decode<LiteralTargetKind> = readTagged<LiteralTargetKind>('kind'
 const readReading: Decode<CensusReading> = readRecord(
   ['slot', 'literal', 'dtype'],
   (fields, path) => ({
-    slot: readProperty(fields, path, 'slot', readSlot),
+    slot: readProperty(fields, path, 'slot', readLiteralTarget),
     literal: readProperty(fields, path, 'literal', readNullable(readString)),
     dtype: readProperty(fields, path, 'dtype', readNullable(readString)),
   }),

@@ -7,13 +7,13 @@
 
 import type { InputView, NodeView, OriginView } from '@dageist/host';
 
-import type { Frame } from './frame';
+import type { Schema } from './schema';
 import { NULL_DASH, valuesLine } from './values';
 
 /** A table a step can join to, by the name the step refers to it with. */
 export interface NamedTable {
   readonly name: string;
-  readonly columns: Frame;
+  readonly columns: Schema;
 }
 
 /** Returns the input called `name`, if the node has one. */

@@ -32,7 +32,7 @@ import type {
   ValueRequest,
 } from '@dageist/host';
 import {
-  Block,
+  Token,
   FreshContext,
   Hint,
   Line,
@@ -42,7 +42,7 @@ import {
   SyntaxUnit,
   Popover,
   Seam,
-  Slot,
+  Picker,
   Word,
 } from '@dageist/design';
 
@@ -94,8 +94,8 @@ import {
   under,
 } from './model/doc';
 import type { Path } from './model/doc';
-import type { Frame } from './model/frame';
-import { assertNever, findColumn } from './model/frame';
+import type { Schema } from './model/schema';
+import { assertNever, findColumn } from './model/schema';
 import { findInput, inputLines } from './model/inputs';
 import type { PreparedOffer } from './model/offers';
 import { chosenOptions } from './model/offers';
@@ -159,7 +159,7 @@ export const DragSettingsContext = createContext<DragSettings>({});
  * list. Dragging starts only after the pointer has moved, so a plain click
  * still opens the list.
  */
-const PART_SENSORS = [
+const METHOD_SENSORS = [
   PointerSensor.configure({
     activationConstraints: [new PointerActivationConstraints.Distance({ value: 6 })],
     preventActivation: () => false,
@@ -170,7 +170,7 @@ const PART_SENSORS = [
  * The word of each method now drawn, by its group and index, for putting focus on a method that was
  * moved.
  */
-const PART_BUTTONS = new Map<string, HTMLButtonElement>();
+const METHOD_BUTTONS = new Map<string, HTMLButtonElement>();
 
 /** Returns what the methods of an expression are called where the person sees them. */
 function methodNames(catalogue: Catalogue, calls: readonly CallView[]): readonly string[] {
@@ -234,7 +234,7 @@ interface ArgumentSlotProps {
   readonly callPath: Path;
   /** Where the method stands, as the engine reported it, or `null` where it did not. */
   readonly insertionPoint: InsertionPointView | null;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** Whether the engine refused the method. */
   readonly wrong: boolean;
 }
@@ -249,7 +249,7 @@ function ArgumentSlot({
   rule,
   callPath,
   insertionPoint,
-  frame,
+  schema,
   wrong,
 }: ArgumentSlotProps): React.JSX.Element {
   const node = useNode();
@@ -273,7 +273,7 @@ function ArgumentSlot({
       ? null
       : (() => {
           const shape = shapeOf(expression);
-          return shape.kind === 'column' ? findColumn(frame, shape.name) : null;
+          return shape.kind === 'column' ? findColumn(schema, shape.name) : null;
         })();
   // The argument stands in the context of the expression, and is the argument of the method where
   // the engine has reported where the method stands.
@@ -292,7 +292,7 @@ function ArgumentSlot({
                   insertionPoint: insertionPointRequest(insertionPoint),
                 },
         };
-  const fits = useCandidateFits(slot, list.open, frame, node);
+  const fits = useCandidateFits(slot, list.open, schema, node);
   const readings = useReadLiteral(
     list.open ? { text: list.typed, target: { kind: 'expression' }, slot } : null,
   );
@@ -308,7 +308,7 @@ function ArgumentSlot({
   };
   const offers = (typed: string): OfferGroup[] => {
     const rows = {
-      frame,
+      schema,
       node,
       typed,
       fits,
@@ -335,7 +335,7 @@ function ArgumentSlot({
   };
   return (
     <Hint lines={columnHint(column)} code={false}>
-      <Slot
+      <Picker
         label={shown.label}
         tone={shown.tone}
         look={shown.look}
@@ -351,7 +351,7 @@ function ArgumentSlot({
   );
 }
 
-interface MethodBlockProps {
+interface MethodTokenProps {
   /** The way to the call of the method in the step. */
   readonly path: Path;
   /** Where the method is among the methods of its expression. */
@@ -362,7 +362,7 @@ interface MethodBlockProps {
    * has reported them.
    */
   readonly dtypes: ExpressionDtypes | undefined;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** Opens the list of methods to put one after this one. */
   readonly onAddAfter: (syntaxUnit: HTMLElement) => void;
   /** The group the method may be dragged within. */
@@ -374,16 +374,16 @@ interface MethodBlockProps {
 }
 
 /** Draws one method of an expression as a word behind its caret. */
-function MethodBlock({
+function MethodToken({
   path,
   index,
   call,
   dtypes,
-  frame,
+  schema,
   onAddAfter,
   group,
   moves,
-}: MethodBlockProps): React.JSX.Element {
+}: MethodTokenProps): React.JSX.Element {
   const catalogue = useCatalogue();
   const edits = useStepEdits();
   const wrongAt = useIsWrongAt();
@@ -414,7 +414,7 @@ function MethodBlock({
     group,
     type: `part:${group}`,
     accept: `part:${group}`,
-    sensors: PART_SENSORS,
+    sensors: METHOD_SENSORS,
   });
   const moveActions = moves.map((move) => ({
     label: move.label,
@@ -425,7 +425,7 @@ function MethodBlock({
       void edits.moveMethod(path, move.to).then((sent) => {
         if (sent.status !== 'edited') return;
         requestAnimationFrame(() => {
-          PART_BUTTONS.get(`${group}:${String(move.to)}`)?.focus();
+          METHOD_BUTTONS.get(`${group}:${String(move.to)}`)?.focus();
         });
       });
     },
@@ -433,8 +433,8 @@ function MethodBlock({
   const keepWord = (element: HTMLButtonElement | null): void => {
     handleRef(element);
     const key = `${group}:${String(index)}`;
-    if (element === null) PART_BUTTONS.delete(key);
-    else PART_BUTTONS.set(key, element);
+    if (element === null) METHOD_BUTTONS.delete(key);
+    else METHOD_BUTTONS.set(key, element);
   };
   const swap = (picked: PreparedOffer): void => {
     void edits.swapMethod(path, picked.id, insertionPointRequestOf(insertionPoint));
@@ -467,7 +467,7 @@ function MethodBlock({
           ]}
           code={false}
         >
-          <Slot
+          <Picker
             label={shown}
             tone="function"
             look="plain"
@@ -505,7 +505,7 @@ function MethodBlock({
             rule={rule}
             callPath={path}
             insertionPoint={insertionPoint}
-            frame={frame}
+            schema={schema}
             wrong={wrong}
           />
         )}
@@ -515,7 +515,7 @@ function MethodBlock({
           callPath={path}
           parameters={parameters}
           around={{
-            frame,
+            schema,
             items: () => [],
             method:
               entry === null
@@ -628,7 +628,7 @@ function wordOfCondition(
 export function ExpressionBlocks({
   expression,
   path,
-  frame,
+  schema,
   onRemove,
 }: ExpressionBlocksProps): React.JSX.Element {
   const settings = useContext(DragSettingsContext);
@@ -666,7 +666,7 @@ export function ExpressionBlocks({
   const rootName = name ?? (root.kind === 'input' ? root.name : '');
   const unset = root.kind === 'hole';
   const rootInput = root.kind === 'input' ? findInput(node, root.name) : null;
-  const column = name === null ? null : findColumn(frame, name);
+  const column = name === null ? null : findColumn(schema, name);
   // The word the expression begins with, which that first list of methods opens against.
   const [rootWord, setRootWord] = useState<HTMLElement | null>(null);
   const adding: Insertion | null =
@@ -689,7 +689,7 @@ export function ExpressionBlocks({
   const rootFits = useCandidateFits(
     rootKnown ? { rootContextPositions: contextPositions, argument: null } : null,
     rootList.open,
-    frame,
+    schema,
     node,
   );
   // What is typed into the list of a literal the expression begins with is parsed as the literal
@@ -721,7 +721,7 @@ export function ExpressionBlocks({
     expressionActions.add ? { label, onPress: addAt(at) } : null;
   const rootOffer = (typed: string): OfferGroup[] => {
     const rows = {
-      frame,
+      schema,
       node,
       typed,
       fits: rootFits,
@@ -778,13 +778,13 @@ export function ExpressionBlocks({
       {methods.map((call, at) => {
         const index = before + at;
         return (
-          <MethodBlock
+          <MethodToken
             key={index}
             path={under(path, methodSegment(index))}
             index={index}
             call={call}
             dtypes={dtypes}
-            frame={frame}
+            schema={schema}
             group={group}
             onAddAfter={addAt(index + 1)}
             moves={movesOf(names, at).map((move) => ({ ...move, to: before + move.to }))}
@@ -804,7 +804,7 @@ export function ExpressionBlocks({
           call === undefined ? undefined : namedArgumentOf(call, 'statement'),
         )}
         path={valuePath}
-        frame={frame}
+        schema={schema}
         label={label}
         contextPositions={within(
           contextPositions,
@@ -847,7 +847,7 @@ export function ExpressionBlocks({
       )}
     >
       <Hint lines={lines} code={false}>
-        <Slot
+        <Picker
           label={label}
           tone={tone}
           look={look}
@@ -902,7 +902,7 @@ export function ExpressionBlocks({
                   add={first ? addAfter(`Add a method after ${whenWord.text}`, before) : null}
                 >
                   <Hint lines={[`${text} · ${hint}`]} code={false}>
-                    <Slot
+                    <Picker
                       label={text}
                       tone="function"
                       look="plain"
@@ -934,7 +934,7 @@ export function ExpressionBlocks({
                         ? undefined
                         : namedArgumentOf(whenCall, CONDITION_PREDICATES)
                   }
-                  frame={frame}
+                  schema={schema}
                   contextPositions={within(
                     contextPositions,
                     contextPositionOfParameter(entry, CONDITION_PREDICATES),
@@ -950,7 +950,7 @@ export function ExpressionBlocks({
           );
         })}
         <Line>
-          <Block
+          <Token
             label={`+ ${whenWord.text}`}
             tone="ink"
             look="plain"
@@ -991,7 +991,7 @@ export function ExpressionBlocks({
           add={addAfter(`Add a method after ${elementWord}`, 0)}
         >
           <Hint lines={[`${elementWord} · ${elementHint}`]} code={false}>
-            <Slot
+            <Picker
               label={elementWord}
               tone="function"
               look="plain"
@@ -1021,7 +1021,7 @@ export function ExpressionBlocks({
         entry={rootEntry}
         call={rootCall}
         callPath={rootPath}
-        frame={frame}
+        schema={schema}
         name={rootSlot(
           rootEntry?.name ?? rootCall.entry,
           ROOT_FUNCTION_TONE,

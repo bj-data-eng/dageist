@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import type { Look, Tone } from './Block';
+import type { Look, Tone } from './Token';
 import { cx } from './cx';
 
 /** One row of an offer. */
@@ -245,7 +245,7 @@ export function OfferList({
                       }}
                     >
                       {offer.ticked !== null && <span aria-hidden="true" className="dg-tick" />}
-                      <span data-tone={offer.tone} data-look={offer.look} className="dg-block">
+                      <span data-tone={offer.tone} data-look={offer.look} className="dg-token">
                         {offer.label}
                       </span>
                       {/* The note stays beside a control at the end of the row, so a row always says what it is. */}

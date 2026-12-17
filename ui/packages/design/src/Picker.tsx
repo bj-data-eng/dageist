@@ -16,8 +16,8 @@ import {
   useState,
 } from 'react';
 
-import type { Look, Tone } from './Block';
-import { Block } from './Block';
+import type { Look, Tone } from './Token';
+import { Token } from './Token';
 import { HintContext } from './Hint';
 import type { ListAction, OfferGroup } from './OfferList';
 import { OfferList } from './OfferList';
@@ -48,7 +48,7 @@ interface Listing {
 }
 
 /** What a slot that holds one thing shows and offers. */
-export interface SlotProps extends Listing {
+export interface PickerProps extends Listing {
   readonly label: string;
   readonly tone: Tone;
   readonly look: Look;
@@ -69,7 +69,7 @@ export interface SlotProps extends Listing {
 }
 
 /** Shows what the slot holds as a word that opens the list it is filled from. */
-export function Slot({
+export function Picker({
   label,
   tone,
   look,
@@ -85,7 +85,7 @@ export function Slot({
   onOpenChange,
   onType,
   buttonRef,
-}: SlotProps): React.JSX.Element {
+}: PickerProps): React.JSX.Element {
   const [open, setOpen] = useState(openNow);
   const reportOpen = useEffectEvent((now: boolean) => {
     onOpenChange?.(now);
@@ -120,7 +120,7 @@ export function Slot({
   }
   return (
     <>
-      <Block
+      <Token
         label={label}
         tone={tone}
         look={look}
@@ -176,7 +176,7 @@ export interface EntryWrapProps {
 }
 
 /** What a slot that holds several things shows and offers. */
-export interface ManySlotProps extends Listing {
+export interface MultiPickerProps extends Listing {
   readonly entries: readonly Entry[];
   /**
    * Wraps each entry, for a caller that lets entries be dragged to another index. The wrapper
@@ -195,9 +195,9 @@ export interface ManySlotProps extends Listing {
  * folded away are not in view.
  */
 export function entriesInView(element: Element | undefined): number | null {
-  const slot = element?.closest('.dg-many');
-  if (slot === null || slot === undefined) return null;
-  return slot.querySelectorAll('[data-dg-entry]:not(.dg-extra)').length;
+  const picker = element?.closest('.dg-many');
+  if (picker === null || picker === undefined) return null;
+  return picker.querySelectorAll('[data-dg-entry]:not(.dg-extra)').length;
 }
 
 /** The room a count takes at the end of a folded slot. */
@@ -209,15 +209,15 @@ const COUNT_ROOM = 40;
  * the slot on that line. What follows on lines of its own, such as a step's
  * problem, takes no room on this one.
  */
-function roomFor(slot: HTMLElement): number {
-  const flow = slot.closest('[data-dg-flow]');
+function roomFor(picker: HTMLElement): number {
+  const flow = picker.closest('[data-dg-flow]');
   if (flow === null) return Number.POSITIVE_INFINITY;
   let after = 0;
-  for (let next = slot.nextElementSibling; next !== null; next = next.nextElementSibling) {
+  for (let next = picker.nextElementSibling; next !== null; next = next.nextElementSibling) {
     if (getComputedStyle(next).display === 'block') continue;
     after += next.getBoundingClientRect().width;
   }
-  return flow.getBoundingClientRect().right - after - slot.getBoundingClientRect().left;
+  return flow.getBoundingClientRect().right - after - picker.getBoundingClientRect().left;
 }
 
 /**
@@ -226,9 +226,9 @@ function roomFor(slot: HTMLElement): number {
  * would wrap. The entries are measured, not counted, so long names fold
  * sooner than short ones.
  */
-function fold(slot: HTMLElement): void {
-  const entries = [...slot.querySelectorAll('[data-dg-entry]')];
-  const count = slot.querySelector('[data-dg-count]');
+function fold(picker: HTMLElement): void {
+  const entries = [...picker.querySelectorAll('[data-dg-entry]')];
+  const count = picker.querySelector('[data-dg-count]');
   if (count === null) return;
   for (const entry of entries) entry.classList.remove('dg-extra');
   const widths = entries.map((entry) => entry.getBoundingClientRect().width);
@@ -237,7 +237,7 @@ function fold(slot: HTMLElement): void {
   // room has to be measured from.
   for (const entry of entries) entry.classList.add('dg-extra');
   count.classList.remove('dg-extra');
-  const room = roomFor(slot);
+  const room = roomFor(picker);
   let shown = entries.length;
   if (needed > room) {
     let used = 0;
@@ -264,7 +264,7 @@ function fold(slot: HTMLElement): void {
  * written, folded to the room on its line with a count of the rest. Any of
  * them opens the list, which takes several and stays open.
  */
-export function ManySlot({
+export function MultiPicker({
   entries,
   empty,
   between = ' ',
@@ -277,7 +277,7 @@ export function ManySlot({
   entryWrap,
   onOpenChange,
   onType,
-}: ManySlotProps): React.JSX.Element {
+}: MultiPickerProps): React.JSX.Element {
   const [open, setOpen] = useState(openNow);
   const reportOpen = useEffectEvent((now: boolean) => {
     onOpenChange?.(now);
@@ -285,7 +285,7 @@ export function ManySlot({
   useEffect(() => {
     reportOpen(open);
   }, [open]);
-  const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
+  const [picker, setPicker] = useState<HTMLSpanElement | null>(null);
   const close = useCallback(() => {
     setOpen(false);
   }, []);
@@ -295,23 +295,23 @@ export function ManySlot({
 
   // What is drawn is folded after every drawing, and again whenever the line changes size.
   useLayoutEffect(() => {
-    if (slot !== null) fold(slot);
+    if (picker !== null) fold(picker);
   });
   useEffect(() => {
-    const flow = slot?.closest('[data-dg-flow]') ?? null;
-    if (slot === null || flow === null) return undefined;
+    const flow = picker?.closest('[data-dg-flow]') ?? null;
+    if (picker === null || flow === null) return undefined;
     const watcher = new ResizeObserver(() => {
-      fold(slot);
+      fold(picker);
     });
     watcher.observe(flow);
     return () => {
       watcher.disconnect();
     };
-  }, [slot]);
+  }, [picker]);
 
   return (
     <>
-      <span ref={setSlot} className="dg-many">
+      <span ref={setPicker} className="dg-many">
         {entries.map((entry, at) => {
           const drawn = (
             <span key={entry.id} data-dg-entry className="dg-entry">
@@ -319,7 +319,7 @@ export function ManySlot({
                 // The words of an entry keep their indices.
                 <span key={part}>
                   {part > 0 && <i className="dg-quiet">{between}</i>}
-                  <Block
+                  <Token
                     label={block.label}
                     tone={block.tone}
                     look={block.look}
@@ -343,7 +343,7 @@ export function ManySlot({
           );
         })}
         {entries.length === 0 && (
-          <Block
+          <Token
             label={empty}
             tone="value"
             look="none"
@@ -361,14 +361,14 @@ export function ManySlot({
           data-look="plain"
           aria-label={`${describedAs}: open the list of entries`}
           aria-expanded={open}
-          className="dg-block dg-extra"
+          className="dg-token dg-extra"
           onClick={toggle}
         >
           +
         </button>
       </span>
-      {open && slot !== null && (
-        <Popover anchor={slot} onDismiss={close}>
+      {open && picker !== null && (
+        <Popover anchor={picker} onDismiss={close}>
           <OfferList
             placeholder={placeholder}
             groups={offers}

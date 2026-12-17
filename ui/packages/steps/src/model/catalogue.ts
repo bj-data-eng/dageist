@@ -9,7 +9,7 @@
 
 import type { CatalogueView, EntryView, ParameterView, ContextPositionView } from '@dageist/host';
 
-import { assertNever } from './frame';
+import { assertNever } from './schema';
 
 /** The catalogue as the editor reads it. */
 export interface Catalogue {

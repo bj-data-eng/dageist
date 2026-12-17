@@ -75,7 +75,7 @@ function stringOf(literal: LiteralView): string {
  * Returns the value of an integer or float literal, or `NaN` where it holds none: a string, a
  * Boolean or a list.
  */
-function numberOf(literal: LiteralView): number {
+function numericValueOf(literal: LiteralView): number {
   return literal.kind === 'integer' || literal.kind === 'float' ? literal.value : Number.NaN;
 }
 
@@ -87,7 +87,7 @@ function itemArgument(literal: LiteralView): ValueRequest | null {
   switch (literal.kind) {
     case 'integer':
     case 'float':
-      return Number.isFinite(literal.value) ? numberArgument(literal.kind, literal.value) : null;
+      return Number.isFinite(literal.value) ? numericArgument(literal.kind, literal.value) : null;
     case 'string':
       return { kind: 'string', value: literal.value };
     case 'boolean':
@@ -104,7 +104,7 @@ function itemArgument(literal: LiteralView): ValueRequest | null {
  * Returns a finite number as the argument of a value of any type: an integer stays an integer, a
  * float stays a float.
  */
-function numberArgument(kind: 'integer' | 'float', value: number): ValueRequest {
+function numericArgument(kind: 'integer' | 'float', value: number): ValueRequest {
   return kind === 'float' || !Number.isSafeInteger(value)
     ? { kind: 'float', value }
     : { kind: 'integer', value };
@@ -121,7 +121,7 @@ export function literalArgument(
   kind: ParameterKindView,
   literal: LiteralView,
 ): ValueRequest | null {
-  const number = numberOf(literal);
+  const number = numericValueOf(literal);
   switch (kind.kind) {
     case 'expression':
       return literalExpression(literal);

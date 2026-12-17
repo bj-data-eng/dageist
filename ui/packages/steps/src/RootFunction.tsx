@@ -10,7 +10,15 @@
 import { useContext } from 'react';
 
 import type { Fresh } from '@dageist/design';
-import { Block, FreshContext, Line, Lines, PartName, Parts, PartValue } from '@dageist/design';
+import {
+  Token,
+  FreshContext,
+  Line,
+  Lines,
+  ParameterName,
+  ParameterGrid,
+  ArgumentCell,
+} from '@dageist/design';
 import type { CallView, EntryView } from '@dageist/host';
 
 import { useStepAt, useStepEdits } from './editor';
@@ -27,7 +35,7 @@ import {
   pathKey,
   under,
 } from './model/doc';
-import type { Frame } from './model/frame';
+import type { Schema } from './model/schema';
 import { within } from './model/insertionPoint';
 import { HOLE, listArgument } from './model/requests';
 import type { Opening, ValueList } from './model/rootFunctions';
@@ -75,7 +83,7 @@ export function markOpeningAfterWrap(
  */
 function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void {
   switch (opening.kind) {
-    case 'part': {
+    case 'parameter': {
       const part = under(path, ROOT_SEGMENT, parameterSegment(opening.parameter));
       fresh.mark(
         freshKey(stepId, opening.item === null ? part : under(part, itemSegment(opening.item))),
@@ -96,8 +104,8 @@ function mark(fresh: Fresh, stepId: string, path: Path, opening: Opening): void 
 function Cells({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
   return (
     <>
-      <PartName />
-      <PartValue>{children}</PartValue>
+      <ParameterName />
+      <ArgumentCell>{children}</ArgumentCell>
     </>
   );
 }
@@ -108,14 +116,14 @@ interface ValueLinesProps {
   readonly call: CallView;
   /** The way to the call in the step. */
   readonly callPath: Path;
-  readonly frame: Frame;
+  readonly schema: Schema;
 }
 
 /**
  * Draws the values of a list, each as an expression on a line of its own, and a faint word that
  * adds another.
  */
-function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX.Element {
+function ValueLines({ list, call, callPath, schema }: ValueLinesProps): React.JSX.Element {
   const fresh = useContext(FreshContext);
   const edits = useStepEdits();
   const step = useStepAt();
@@ -140,7 +148,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
             <ValueSlot
               expression={expressionOf(value)}
               path={path}
-              frame={frame}
+              schema={schema}
               label={describe(parameter)}
               contextPositions={
                 contextPositionsOfParameter.length === 0 ? null : contextPositionsOfParameter
@@ -163,7 +171,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
         );
       })}
       <Cells>
-        <Block
+        <Token
           label="+"
           tone="ink"
           look="plain"
@@ -188,7 +196,7 @@ export interface RootFunctionProps {
   readonly call: CallView;
   /** The way to the call in the step. */
   readonly callPath: Path;
-  readonly frame: Frame;
+  readonly schema: Schema;
   /** The function's name as a word, with what can be done to it. */
   readonly name: React.JSX.Element;
   /** The methods that carry on from the function, or `null` where there are none. */
@@ -204,12 +212,12 @@ export function RootFunction({
   entry,
   call,
   callPath,
-  frame,
+  schema,
   name,
   methods,
 }: RootFunctionProps): React.JSX.Element {
   const layout = rootFunctionLayoutOf(entry);
-  const around = { frame, items: (of: string) => valueLabels(entry, call, of) };
+  const around = { schema, items: (of: string) => valueLabels(entry, call, of) };
   const options = (
     <OptionRows
       entry={entry}
@@ -233,7 +241,7 @@ export function RootFunction({
     <>
       {name}
       {options}
-      <Parts>
+      <ParameterGrid>
         <OptionRows
           entry={entry}
           call={call}
@@ -249,7 +257,7 @@ export function RootFunction({
             list={list}
             call={call}
             callPath={callPath}
-            frame={frame}
+            schema={schema}
           />
         ))}
         <OptionRows
@@ -260,7 +268,7 @@ export function RootFunction({
           around={around}
           layout="cells"
         />
-      </Parts>
+      </ParameterGrid>
       {methods !== null && (
         <Lines>
           <Line>{methods}</Line>

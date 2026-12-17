@@ -55,7 +55,7 @@ const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 const afterDatetime = decodeOffers(offersValueFixture);
 const atRoot = decodeOffers(offersRootFixture);
 const afterThen = decodeOffers(offersConditionFixture);
-const wrapsAfterNumbers = decodeWraps(wrapsValueFixture);
+const wrapsAfterIntegers = decodeWraps(wrapsValueFixture);
 const wrapsAtRoot = decodeWraps(wrapsRootFixture);
 
 describe('the methods the engine offers after a timestamp', () => {
@@ -309,7 +309,7 @@ describe('the calls the engine offers at the beginning of an expression', () => 
 });
 
 describe('the functions the engine says may hold an expression of integers', () => {
-  const rows = wrapOffers(catalogue, wrapsAfterNumbers);
+  const rows = wrapOffers(catalogue, wrapsAfterIntegers);
   const named = (name: string) => rows.find((row) => row.name === name);
 
   it('are the functions an expression begins with, ordered as the list where an expression begins orders them', () => {
@@ -393,15 +393,19 @@ describe('the candidates that fit a slot', () => {
   });
 
   it('are refused with the engine’s reason as the argument of a method, with no end to speak of', () => {
-    const stringField = columnCandidate('String');
-    const candidates: CandidateRequest[] = [stringField, columnCandidate('Int64'), input('String')];
+    const stringColumn = columnCandidate('String');
+    const candidates: CandidateRequest[] = [
+      stringColumn,
+      columnCandidate('Int64'),
+      input('String'),
+    ];
     const fits = prepareFits(candidates, decodeFits(fitsArgumentFixture), false);
     const reasons = candidates.map((candidate) => fits.get(candidateKey(candidate))?.reason);
 
     // `offset_by` takes a string: a column of integers is no duration.
     expect(reasons.map((reason) => reason === null)).toEqual([true, false, true]);
     expect(reasons[1]).toContain('expected `String`');
-    expect(fits.get(candidateKey(stringField))?.ends).toBeNull();
+    expect(fits.get(candidateKey(stringColumn))?.ends).toBeNull();
   });
 
   it('are left out where the engine answered for fewer candidates than were asked', () => {

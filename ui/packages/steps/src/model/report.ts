@@ -28,8 +28,8 @@ import { HostError } from '@dageist/host';
 import { HEAD } from './catalogue';
 import type { Path } from './doc';
 import { namedArgumentOf, pathKey } from './doc';
-import type { Frame } from './frame';
-import { findColumn } from './frame';
+import type { Schema } from './schema';
+import { findColumn } from './schema';
 import type { Outcome } from './latest';
 import { valuesLine } from './values';
 
@@ -77,9 +77,9 @@ export interface PreparedStep {
   readonly id: string;
   readonly status: StepStatus;
   /** The columns the step is given. */
-  readonly before: Frame;
+  readonly before: Schema;
   /** The columns the step gives; those it is given when it cannot be run. */
-  readonly after: Frame;
+  readonly after: Schema;
   /** What the step works on in a few words, as the engine wrote it. */
   readonly summary: string;
   /** The columns the step added or replaced, as the engine reports them. */
@@ -116,7 +116,7 @@ export interface PreparedStep {
 /** What the editor shows of a run. */
 export interface PreparedRun {
   /** The columns of the table the steps begin from. */
-  readonly source: Frame;
+  readonly source: Schema;
   /** One for each step of the document, in its order. */
   readonly steps: readonly PreparedStep[];
 }
@@ -314,7 +314,7 @@ function notSetWords(parameter: string | null): string {
  * list.
  */
 export function prepareRun(steps: readonly DocumentStepView[], run: RunView): PreparedRun {
-  const source: Frame = run.source;
+  const source: Schema = run.source;
   let before = source;
   // The parameter that is not set in each incomplete step, by the step's identifier.
   const incomplete = new Map<string, string | null>();
@@ -506,7 +506,7 @@ export function outputDtypeOf(result: PreparedStep, name: string): string | null
 export type RowsDisplay =
   | {
       readonly kind: 'rows';
-      readonly columns: Frame;
+      readonly columns: Schema;
       readonly rows: ReadonlyArray<ReadonlyArray<string | null>>;
     }
   | { readonly kind: 'message'; readonly text: string };

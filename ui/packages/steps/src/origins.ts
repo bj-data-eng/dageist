@@ -7,7 +7,7 @@
 import { createContext, useContext } from 'react';
 
 import { useNode } from './EngineProvider';
-import type { Column } from './model/frame';
+import type { Column } from './model/schema';
 import type { PreparedStep } from './model/report';
 
 /**

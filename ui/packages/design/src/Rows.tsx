@@ -3,12 +3,12 @@
  * flow its words run in, a method of an expression, a dtype, the cells of a
  * grid of parameters, a word that cannot be pressed, a setting chosen from a
  * short list and what shows that a thing is being dragged. Each is drawn in
- * the styles of `blocks.css`, so what holds a row writes no class name of its
+ * the styles of `tokens.css`, so what holds a row writes no class name of its
  * own for any of them.
  */
 
 import { cx } from './cx';
-import type { Look, Tone } from './Block';
+import type { Look, Tone } from './Token';
 
 /** What the words of a row stand on, which the colours of the words are told against. */
 export function Ground({
@@ -60,17 +60,29 @@ export function Dtype({ children }: { readonly children: React.ReactNode }): Rea
 }
 
 /** Holds the parameters of a method as a grid of names and the values that follow them. */
-export function Parts({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+export function ParameterGrid({
+  children,
+}: {
+  readonly children: React.ReactNode;
+}): React.JSX.Element {
   return <span className="dg-parts">{children}</span>;
 }
 
 /** The cell of a grid of parameters that holds a name, or nothing where a row has none. */
-export function PartName({ children }: { readonly children?: React.ReactNode }): React.JSX.Element {
+export function ParameterName({
+  children,
+}: {
+  readonly children?: React.ReactNode;
+}): React.JSX.Element {
   return <span className="dg-part-name">{children}</span>;
 }
 
 /** The cell of a grid of parameters that holds what follows a name. */
-export function PartValue({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
+export function ArgumentCell({
+  children,
+}: {
+  readonly children: React.ReactNode;
+}): React.JSX.Element {
   return <span className="dg-part-value">{children}</span>;
 }
 
@@ -85,7 +97,7 @@ export function FixedWord({
   readonly children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <span data-tone={tone} data-look={look} className="dg-block dg-fixed">
+    <span data-tone={tone} data-look={look} className="dg-token dg-fixed">
       {children}
     </span>
   );
@@ -127,6 +139,6 @@ export function Dragged({
 
 /** How a thing that can be dragged is held: by its first word, or by the button of a row of a list. */
 export const GRIP = {
-  firstWord: '.dg-block',
+  firstWord: '.dg-token',
   rowButton: '.dg-offer-pick',
 } as const;
