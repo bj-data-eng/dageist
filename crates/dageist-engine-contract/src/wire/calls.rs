@@ -152,7 +152,7 @@ fn encode_value(value: &Value, depth: usize, nodes: &mut Vec<CallNode>) -> Resul
                 encode_call(method, depth + 1, nodes)?;
             }
             CallNode::Expression {
-                methods: encode_count("expression links", expression.methods().len())?,
+                methods: encode_count("expression methods", expression.methods().len())?,
             }
         }
         Value::Columns(names) => CallNode::Columns {
@@ -243,7 +243,7 @@ impl Branch {
     fn into_root(self) -> Result<Root, ModelError> {
         match self {
             Self::Root(root) => Ok(root),
-            _ => Err(ModelError::shape(MODEL, "an expression start")),
+            _ => Err(ModelError::shape(MODEL, "an expression root")),
         }
     }
 
@@ -281,7 +281,7 @@ impl CallNode {
             }
             Self::Expression { methods } => return decode_expression(stack, methods),
             Self::RootCall {} => {
-                let expected = "one call for an expression start";
+                let expected = "one call for an expression root";
                 check_children(stack, 1, expected, |child| matches!(child, Branch::Call(_)))?;
                 return stack.node(1, |mut children| {
                     let call = children
@@ -361,8 +361,8 @@ fn decode_call(
 }
 
 fn decode_expression(stack: &mut Postorder<Branch>, methods: u64) -> Result<(), ModelError> {
-    let expected = "an expression start followed by its calls";
-    let count = decode_count("expression links", methods)?
+    let expected = "an expression root followed by its calls";
+    let count = decode_count("expression methods", methods)?
         .checked_add(1)
         .ok_or_else(|| ModelError::shape(MODEL, expected))?;
     let has_shape = {

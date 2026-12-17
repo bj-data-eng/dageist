@@ -9,7 +9,7 @@
 //! - **Printing is a fixed point:** source text that parses prints as source text that parses,
 //!   and printing what that parses gives the same source text again.
 
-use dageist_fuzz::engine::{PropertyConfig, run_property};
+use dageist_fuzz::coverage_engine::{PropertyConfig, run_property};
 use dageist_fuzz::generation::property;
 use dageist_fuzz::registry::FuzzManifest;
 use dageist_fuzz::{
@@ -132,11 +132,11 @@ fn expression(draw: &mut Draw<'_>, depth: usize, text: &mut String) {
             }
             text.push('}');
         }
-        _ => chain(draw, depth, text),
+        _ => trailed(draw, depth, text),
     }
 }
 
-fn chain(draw: &mut Draw<'_>, depth: usize, text: &mut String) {
+fn trailed(draw: &mut Draw<'_>, depth: usize, text: &mut String) {
     match draw.next() % 4 {
         0 => {
             text.push('(');

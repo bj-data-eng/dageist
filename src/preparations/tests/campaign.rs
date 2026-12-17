@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use dageist_fuzz::engine::{PropertyConfig, replay, run_property};
+use dageist_fuzz::coverage_engine::{PropertyConfig, replay, run_property};
 use dageist_fuzz::generation::property;
 use dageist_fuzz::{
     BuildRequirements, CaseFormat, CaseOutcome, CaseTarget, FailureClass, FailureKey, FuzzError,

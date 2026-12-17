@@ -321,7 +321,7 @@ fn run_and_input_causes_preserve_classification_and_original_words() {
         RunCause::Build(BuildError::Missing {
             parameter: "value".into(),
         }),
-        RunCause::NotAllowed(Refusal::structure("a link needs a start")),
+        RunCause::NotAllowed(Refusal::structure("a method needs a root")),
         RunCause::SchemaResolution(Arc::new(EngineError::request("", "backend details"))),
     ];
     for cause in run {
@@ -406,7 +406,7 @@ fn range_failures_keep_their_numeric_dtype_and_calendar_details() {
             interval: "2ns".to_owned(),
             unit: TimeUnit::Milliseconds,
         },
-        RangeError::NanosecondDatetime("a moment nanoseconds do not hold".to_owned()),
+        RangeError::NanosecondDatetime("a `Datetime` that nanoseconds do not hold".to_owned()),
         RangeError::Polars("native diagnostic".to_owned()),
     ];
     for case in cases {

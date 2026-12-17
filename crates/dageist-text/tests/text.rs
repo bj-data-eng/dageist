@@ -580,7 +580,7 @@ fn what_lit_cannot_hold_is_refused_with_the_dtypes_it_takes_a_list_of_them_among
     .expect_err("the text is refused");
     let reason = error.to_string();
     assert!(
-        reason.contains("a number, text, a flag or a list of them"),
+        reason.contains("an integer, a float, a string, a Boolean or a list literal"),
         "{reason}"
     );
 }

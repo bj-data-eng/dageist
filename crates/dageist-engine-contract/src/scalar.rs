@@ -58,7 +58,7 @@ impl std::error::Error for NonFiniteFloat {}
 pub enum LiteralValue {
     /// An integer as written in a document.
     Integer(i64),
-    /// A number written as a float.
+    /// A float as written in a document.
     Float(FiniteFloat),
     /// The contents of a string.
     String(String),
@@ -111,11 +111,11 @@ pub enum ScalarValue {
     String(String),
     /// A Boolean.
     Boolean(bool),
-    /// Days since 1970-01-01.
+    /// Days since the Unix epoch.
     Date(i32),
     /// Nanoseconds since midnight, from zero to one nanosecond before the next day.
     Time(i64),
-    /// Ticks since 1970-01-01 at midnight UTC. The dtype carries the unit and optional zone.
+    /// Ticks since the Unix epoch. The dtype carries the time unit and, if there is one, the time zone.
     Datetime(i64),
     /// Signed elapsed ticks. The dtype carries the unit.
     Duration(i64),

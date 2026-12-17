@@ -199,12 +199,12 @@ impl Graph {
         let base = kind.default_name();
         (1..)
             .map(|number| {
-                let text = if number == 1 {
+                let default = if number == 1 {
                     base.to_owned()
                 } else {
                     format!("{base} {number}")
                 };
-                Name::new(&text).expect("a kind's default name is a name")
+                Name::new(&default).expect("a kind's default name is a name")
             })
             .find(|name| !self.name_taken(name, None))
             .expect("some number is free")

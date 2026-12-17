@@ -34,7 +34,7 @@ pub use parse::{KEYWORDS, parse};
 pub use print::{WIDTH, print, print_line};
 pub use span::{Position, Span};
 pub use tree::{
-    Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, SyntaxTree,
+    Argument, ArgumentKind, Trailed, Comment, Expr, ExprKind, Trailer, Literal, LiteralValue, SyntaxTree,
 };
 
 #[cfg(test)]

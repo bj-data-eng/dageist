@@ -94,7 +94,7 @@ impl NativePath {
 pub enum WireFileFormat {
     /// Apache Parquet.
     Parquet,
-    /// Comma-separated text with a header.
+    /// Comma-separated values with a header.
     Csv,
 }
 
@@ -685,7 +685,7 @@ pub struct WireColumnInfo {
     pub name: String,
     /// The engine's displayed dtype.
     pub dtype: String,
-    /// Whether the renderer aligns cells as numbers.
+    /// Whether the renderer aligns cells as numeric.
     pub numeric: bool,
 }
 

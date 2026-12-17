@@ -7,7 +7,7 @@
 //! - **The delta is bounded:** a delta is never longer than its header and the target written as
 //!   inserts, the most an encoder that copies nothing would write.
 
-use dageist_fuzz::engine::{PropertyConfig, run_property};
+use dageist_fuzz::coverage_engine::{PropertyConfig, run_property};
 use dageist_fuzz::generation::property;
 use dageist_fuzz::registry::FuzzManifest;
 use dageist_fuzz::{

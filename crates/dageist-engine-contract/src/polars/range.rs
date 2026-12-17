@@ -222,7 +222,7 @@ impl fmt::Display for RangeError {
         match self {
             Self::ZeroStep => formatter.write_str("step must not be zero"),
             Self::IntegerDtype(dtype) => {
-                write!(formatter, "a range of {dtype} is no range of whole numbers")
+                write!(formatter, "a range of {dtype} is not a range of integers")
             }
             Self::BoundOutsideDtype { endpoint, value, dtype, least, most } => {
                 let name = match endpoint {
@@ -231,7 +231,7 @@ impl fmt::Display for RangeError {
                 };
                 write!(
                     formatter,
-                    "the {name} {value} is no whole number {dtype} holds, which are from {least} to {most}"
+                    "the {name} {value} is not an integer that {dtype} holds, which are from {least} to {most}"
                 )
             }
             Self::TooManyValues(count) => write!(
@@ -245,7 +245,7 @@ impl fmt::Display for RangeError {
                 write!(formatter, "n must not be negative, got {count}")
             }
             Self::NonPositiveInterval => formatter.write_str(
-                "`interval` must be positive: Polars refuses an interval of nothing or below nothing, \
+                "`interval` must be positive: Polars refuses a zero or negative interval, \
                  unless the end is before the start, where it gives no value",
             ),
             Self::DateInterval(text) => write!(

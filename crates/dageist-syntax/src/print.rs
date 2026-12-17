@@ -2,11 +2,11 @@
 //!
 //! What fits on a line is written on one. What does not is broken, four spaces deeper for each
 //! bracket: the items of a call, a list or a dict one to a line, each followed by a comma, and a
-//! [`Chain`] at each of its calls, a dot starting each line. The outermost `Chain` is broken at
+//! [`Trailed`] at each of its calls, a dot starting each line. The outermost `Trailed` is broken at
 //! each of its calls whenever it has more than one, so that a sequence of steps reads a step to a
 //! line, and is then put in brackets, as Python needs to parse it across lines.
 
-use crate::tree::{Argument, ArgumentKind, Chain, Expr, ExprKind, Link, LiteralValue};
+use crate::tree::{Argument, ArgumentKind, Trailed, Expr, ExprKind, Trailer, LiteralValue};
 
 /// How many characters a line may hold, as the common Python formatters hold it.
 pub const WIDTH: usize = 88;
@@ -22,9 +22,9 @@ const INDENT: usize = 4;
 #[must_use]
 pub fn print(expression: &Expr) -> String {
     let mut text = match &expression.kind {
-        ExprKind::Chain(chain) if top_broken(expression, chain) => {
+        ExprKind::Trailed(trailed) if top_broken(expression, trailed) => {
             let pad = " ".repeat(INDENT);
-            format!("(\n{pad}{}\n)", broken_chain(chain, INDENT, true))
+            format!("(\n{pad}{}\n)", broken_trailed(trailed, INDENT, true))
         }
         _ => render(expression, 0, WIDTH),
     };
@@ -39,30 +39,30 @@ pub fn print_line(expression: &Expr) -> Option<String> {
     flat(expression)
 }
 
-/// Whether the outermost [`Chain`] is written broken at its [`Link`]s, which Python parses across
+/// Whether the outermost [`Trailed`] is written broken at its [`Trailer`]s, which Python parses across
 /// lines only in brackets: where it has more than one call or a comment, or does not fit on a line
 /// and has more than one segment to break at.
-fn top_broken(expression: &Expr, chain: &Chain) -> bool {
-    if calls(chain) > 1 || has_comments(chain) {
+fn top_broken(expression: &Expr, trailed: &Trailed) -> bool {
+    if calls(trailed) > 1 || has_comments(trailed) {
         return true;
     }
     let fits = flat(expression).is_some_and(|text| width(&text) <= WIDTH);
-    !fits && segments(chain).len() > 1
+    !fits && segments(trailed).len() > 1
 }
 
-fn calls(chain: &Chain) -> usize {
-    chain
-        .links
+fn calls(trailed: &Trailed) -> usize {
+    trailed
+        .trailers
         .iter()
-        .filter(|link| matches!(link, Link::Call { .. }))
+        .filter(|trailer| matches!(trailer, Trailer::Call { .. }))
         .count()
 }
 
-fn has_comments(chain: &Chain) -> bool {
-    chain
-        .links
+fn has_comments(trailed: &Trailed) -> bool {
+    trailed
+        .trailers
         .iter()
-        .any(|link| matches!(link, Link::Attribute { comments, .. } if !comments.is_empty()))
+        .any(|trailer| matches!(trailer, Trailer::Attribute { comments, .. } if !comments.is_empty()))
 }
 
 fn width(text: &str) -> usize {
@@ -91,17 +91,17 @@ fn flat(expression: &Expr) -> Option<String> {
                 .collect::<Option<Vec<_>>>()?
                 .join(", ")
         ),
-        ExprKind::Chain(chain) => {
-            let mut text = head(&chain.head)?;
-            for link in &chain.links {
-                text.push_str(&flat_link(link)?);
+        ExprKind::Trailed(trailed) => {
+            let mut text = head(&trailed.head)?;
+            for trailer in &trailed.trailers {
+                text.push_str(&flat_trailer(trailer)?);
             }
             text
         }
     })
 }
 
-/// The head of a [`Chain`] on one line. A numeric literal is put in brackets, as `1.abs` would
+/// The head of a [`Trailed`] on one line. A numeric literal is put in brackets, as `1.abs` would
 /// parse as a float literal.
 fn head(expression: &Expr) -> Option<String> {
     let text = flat(expression)?;
@@ -118,10 +118,10 @@ fn head(expression: &Expr) -> Option<String> {
     })
 }
 
-fn flat_link(link: &Link) -> Option<String> {
-    match link {
-        Link::Attribute { name, comments, .. } => comments.is_empty().then(|| format!(".{name}")),
-        Link::Call { arguments, .. } => Some(format!(
+fn flat_trailer(trailer: &Trailer) -> Option<String> {
+    match trailer {
+        Trailer::Attribute { name, comments, .. } => comments.is_empty().then(|| format!(".{name}")),
+        Trailer::Call { arguments, .. } => Some(format!(
             "({})",
             arguments
                 .iter()
@@ -171,7 +171,7 @@ fn render(expression: &Expr, indent: usize, room: usize) -> String {
             '}',
             indent,
         ),
-        ExprKind::Chain(chain) => render_chain(chain, indent, room),
+        ExprKind::Trailed(trailed) => render_trailed(trailed, indent, room),
         // A name, a literal or `...` is one token, and cannot be broken.
         _ => flat(expression).unwrap_or_default(),
     }
@@ -224,40 +224,40 @@ fn last_line(text: &str) -> &str {
     text.rsplit('\n').next().unwrap_or(text)
 }
 
-/// The [`Link`]s of a [`Chain`] split where a line may start: at an attribute that is the first
-/// `Link`, follows a call or has a comment, and at a call that follows a call or the head.
-fn segments(chain: &Chain) -> Vec<&[Link]> {
+/// The [`Trailer`]s of a [`Trailed`] split where a line may start: at an attribute that is the first
+/// `Trailer`, follows a call or has a comment, and at a call that follows a call or the head.
+fn segments(trailed: &Trailed) -> Vec<&[Trailer]> {
     let mut cuts = Vec::new();
-    for (at, link) in chain.links.iter().enumerate() {
-        let before = at.checked_sub(1).map(|before| &chain.links[before]);
-        let starts = match link {
-            Link::Attribute { comments, .. } => {
-                !comments.is_empty() || !matches!(before, Some(Link::Attribute { .. }))
+    for (at, trailer) in trailed.trailers.iter().enumerate() {
+        let before = at.checked_sub(1).map(|before| &trailed.trailers[before]);
+        let starts = match trailer {
+            Trailer::Attribute { comments, .. } => {
+                !comments.is_empty() || !matches!(before, Some(Trailer::Attribute { .. }))
             }
-            Link::Call { .. } => !matches!(before, Some(Link::Attribute { .. })),
+            Trailer::Call { .. } => !matches!(before, Some(Trailer::Attribute { .. })),
         };
         if starts {
             cuts.push(at);
         }
     }
-    cuts.push(chain.links.len());
+    cuts.push(trailed.trailers.len());
     cuts.windows(2)
-        .map(|pair| &chain.links[pair[0]..pair[1]])
+        .map(|pair| &trailed.trailers[pair[0]..pair[1]])
         .collect()
 }
 
-fn render_chain(chain: &Chain, indent: usize, room: usize) -> String {
-    let parts = segments(chain);
+fn render_trailed(trailed: &Trailed, indent: usize, room: usize) -> String {
+    let parts = segments(trailed);
     let first_commented = matches!(
         parts.first().and_then(|part| part.first()),
-        Some(Link::Attribute { comments, .. }) if !comments.is_empty()
+        Some(Trailer::Attribute { comments, .. }) if !comments.is_empty()
     );
     if parts.len() == 1 && !first_commented {
-        let head_text = render_head(&chain.head, indent, room);
+        let head_text = render_head(&trailed.head, indent, room);
         let left = room.saturating_sub(width(last_line(&head_text)));
         return format!("{head_text}{}", segment(parts[0], indent, left));
     }
-    broken_chain(chain, indent, false)
+    broken_trailed(trailed, indent, false)
 }
 
 fn render_head(expression: &Expr, indent: usize, room: usize) -> String {
@@ -267,15 +267,15 @@ fn render_head(expression: &Expr, indent: usize, room: usize) -> String {
     }
 }
 
-/// The [`Chain`] with each segment on a line of its own, starting `indent` spaces in. The first
+/// The [`Trailed`] with each segment on a line of its own, starting `indent` spaces in. The first
 /// segment stays on the head's line unless `head_alone` or it has a comment.
-fn broken_chain(chain: &Chain, indent: usize, head_alone: bool) -> String {
+fn broken_trailed(trailed: &Trailed, indent: usize, head_alone: bool) -> String {
     let pad = " ".repeat(indent);
     let room = WIDTH.saturating_sub(indent);
-    let mut text = render_head(&chain.head, indent, room);
-    for (at, part) in segments(chain).into_iter().enumerate() {
+    let mut text = render_head(&trailed.head, indent, room);
+    for (at, part) in segments(trailed).into_iter().enumerate() {
         let comments = match part.first() {
-            Some(Link::Attribute { comments, .. }) => comments.as_slice(),
+            Some(Trailer::Attribute { comments, .. }) => comments.as_slice(),
             _ => &[],
         };
         if at == 0 && !head_alone && comments.is_empty() {
@@ -296,18 +296,18 @@ fn broken_chain(chain: &Chain, indent: usize, head_alone: bool) -> String {
     text
 }
 
-/// A segment of a [`Chain`]: its attributes, then its call, whose arguments are broken where they
+/// A segment of a [`Trailed`]: its attributes, then its call, whose arguments are broken where they
 /// do not fit in `room`.
-fn segment(links: &[Link], indent: usize, room: usize) -> String {
+fn segment(trailers: &[Trailer], indent: usize, room: usize) -> String {
     let mut text = String::new();
-    for link in links {
-        match link {
-            Link::Attribute { name, .. } => {
+    for trailer in trailers {
+        match trailer {
+            Trailer::Attribute { name, .. } => {
                 text.push('.');
                 text.push_str(name);
             }
-            Link::Call { arguments, .. } => {
-                let flat_call = flat_link(link);
+            Trailer::Call { arguments, .. } => {
+                let flat_call = flat_trailer(trailer);
                 let left = room.saturating_sub(width(&text));
                 match flat_call {
                     Some(call) if width(&call) <= left => text.push_str(&call),

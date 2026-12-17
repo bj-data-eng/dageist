@@ -3,7 +3,7 @@
 use dageist_engine_client::EngineClient;
 use dageist_engine_contract::EngineError;
 use dageist_engine_contract::polars::{LocalPolarsQuestions, QueryError};
-use dageist_fuzz::engine::{PropertyConfig, run_property};
+use dageist_fuzz::coverage_engine::{PropertyConfig, run_property};
 use dageist_fuzz::generation::property;
 use dageist_fuzz::{
     BuildRequirements, Capability, CaseFormat, CaseOutcome, CaseTarget, FailureClass, FailureKey,

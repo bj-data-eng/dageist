@@ -5,7 +5,7 @@
 pub enum FileFormat {
     /// Apache Parquet.
     Parquet,
-    /// Comma-separated text with a header row.
+    /// Comma-separated values with a header row.
     Csv,
 }
 
@@ -16,7 +16,7 @@ pub struct ColumnInfo {
     pub name: String,
     /// The column's Polars dtype, as Polars prints it.
     pub dtype: String,
-    /// Whether the column holds numbers, which a table draws against the
+    /// Whether the column's dtype is numeric, which a table draws against the
     /// right of the cell.
     pub numeric: bool,
 }

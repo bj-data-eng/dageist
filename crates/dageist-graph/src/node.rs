@@ -43,7 +43,7 @@ impl Kind {
 pub enum Format {
     /// Apache Parquet.
     Parquet,
-    /// Comma-separated text with a header row.
+    /// Comma-separated values with a header row.
     Csv,
 }
 
@@ -127,7 +127,7 @@ pub struct Input {
 pub struct Parameter {
     /// The dtype, as Polars names it, such as `Int64` or `Date`.
     pub dtype: String,
-    /// The value as it is typed, such as `1` or `2026-03-02`.
+    /// The value as it is entered, such as `1` or `2026-03-02`.
     pub value: String,
 }
 

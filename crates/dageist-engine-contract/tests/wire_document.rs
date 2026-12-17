@@ -68,8 +68,8 @@ fn document_gate_allow_stop_and_engine_failure_are_distinct() {
     let id = StepId::new("middle").expect("step identifier");
     let call = Call::from_parts("select", vec![]);
     let methods = [
-        Call::from_parts("first_link", vec![]),
-        Call::from_parts("second_link", vec![]),
+        Call::from_parts("first_method", vec![]),
+        Call::from_parts("second_method", vec![]),
     ];
     let allowed = WireDecision::from_model(&Ok(StepDecision::Allow(AllowedStep {
         index: 5,
@@ -98,11 +98,11 @@ fn document_gate_allow_stop_and_engine_failure_are_distinct() {
     );
     let methods = methods
         .into_iter()
-        .map(|method| method.into_model(policy).expect("linked call"))
+        .map(|method| method.into_model(policy).expect("a call with its methods"))
         .collect::<Vec<_>>();
     assert_eq!(
         methods.iter().map(Call::entry_id).collect::<Vec<_>>(),
-        ["first_link", "second_link"],
+        ["first_method", "second_method"],
     );
 
     let stopped = WireDecision::from_model(&Ok(StepDecision::Stop)).expect("encode stop");
@@ -205,7 +205,7 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
                 location.clone(),
                 Resolution::Dtype(Dtype::String),
                 vec![Resolution::Refused(Arc::new(EngineError::backend(
-                    std::io::Error::other("link failed"),
+                    std::io::Error::other("method failed"),
                 )))],
             )],
             outcome: NativeOutcome::Refused(StepRefusal::new(
@@ -288,7 +288,7 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
                 ));
                 assert!(matches!(
                     recovered.expressions[0].methods(),
-                    [Resolution::Refused(error)] if error.to_string() == "link failed",
+                    [Resolution::Refused(error)] if error.to_string() == "method failed",
                 ));
                 assert!(
                     matches!(&recovered.rows, StepRows::Failed(error) if error.to_string() == "count failed")

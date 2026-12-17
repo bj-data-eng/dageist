@@ -156,9 +156,9 @@ impl fmt::Display for Location {
                 Segment::Value(entry) => {
                     write!(formatter, " entry {} value", entry.saturating_add(1))?
                 }
-                Segment::Root => formatter.write_str(", the start")?,
+                Segment::Root => formatter.write_str(", the root")?,
                 Segment::Method(method) => {
-                    write!(formatter, ", link {}", method.saturating_add(1))?
+                    write!(formatter, ", method {}", method.saturating_add(1))?
                 }
             }
         }

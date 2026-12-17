@@ -144,11 +144,11 @@ impl fmt::Display for Problem {
                  leave it out, or write `pl.lit(None)`",
             ),
             Self::MethodOfALiteral => formatter
-                .write_str("a literal has no methods here; start the chain from `pl.lit(...)`"),
+                .write_str("a literal has no methods here; start the expression from `pl.lit(...)`"),
             Self::IntegerOutOfRange(written) => {
                 write!(
                     formatter,
-                    "{written} is beyond what a whole number of 64 bits holds"
+                    "{written} is beyond what an `Int64` holds"
                 )
             }
             Self::ReservedName(name) => write!(

@@ -1,8 +1,8 @@
-//! The authored spelling of a floating-point number.
+//! The authored spelling of a float.
 
 /// `number` as Python's `repr` writes it: the shortest digits that read back
-/// as the same number, with a fraction or an exponent so that it is a float,
-/// and an exponent only where the number is below 1e-4 or from 1e16 on.
+/// as the same float, with a fractional part or an exponent so that it is a float,
+/// and an exponent only where the value is below 1e-4 or from 1e16 on.
 #[must_use]
 pub fn format_float(number: f64) -> String {
     if number == 0.0 {
