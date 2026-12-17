@@ -322,7 +322,7 @@ fn an_argument_the_catalogue_refuses_is_refused_at_the_argument() {
         "lf.head(99999999999999999999)",
         (1, 9, 29),
         |problem| matches!(problem, Problem::IntegerOutOfRange(_)),
-        "64 bits",
+        "`Int64`",
     );
     refused(
         "lf.with_columns(pl.col(\"a\").cast(pl.Decimal))",

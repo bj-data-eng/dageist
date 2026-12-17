@@ -1080,7 +1080,10 @@ mod tests {
         );
         let (path, message) = refusal(&layout);
         assert_eq!(path, "layout.json");
-        assert!(message.contains("one of its width and height"), "{message}");
+        assert!(
+            message.contains("only one of a width and a height"),
+            "{message}"
+        );
         let unknown = with(
             "layout.json",
             r#"{ "0197a3c3-0b19-7c88-a4e2-5d7f3b9c1e02": { "x": 0, "y": 0, "width": null, "height": null } }"#,

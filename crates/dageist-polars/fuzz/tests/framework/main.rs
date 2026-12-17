@@ -808,7 +808,7 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     // full is.
     assert_eq!(
         end_dtype_difference("Datetime(us)", &trace).as_deref(),
-        Some("the walk gives Datetime(us), Polars plans Datetime(ns)")
+        Some("the walk gives Datetime(us), Polars resolves Datetime(ns)")
     );
     assert_eq!(end_dtype_difference("Datetime(ns)", &trace), None);
     // The same claim after a method is held to the method, not to the first call.
@@ -816,7 +816,7 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     assert_eq!(end_dtype_difference("Datetime(us)", &trace), None);
     assert_eq!(
         end_dtype_difference("Datetime(ns)", &trace).as_deref(),
-        Some("the walk gives Datetime(ns), Polars plans Datetime(us)")
+        Some("the walk gives Datetime(ns), Polars resolves Datetime(us)")
     );
     assert_eq!(resolved_end(&trace), &trace.methods[0]);
 }
@@ -827,7 +827,7 @@ fn a_dtype_the_walk_claims_that_polars_does_not_resolve_is_a_difference_in_words
     assert_eq!(exact_dtype_difference("Int64", "Int64"), None);
     assert_eq!(
         exact_dtype_difference("Int64", "Int32").as_deref(),
-        Some("the walk gives Int64, Polars plans Int32")
+        Some("the walk gives Int64, Polars resolves Int32")
     );
     // The unit, the zone, the width and the part of a nested dtype are held, where the claim is not
     // open: only a `?` is open.
