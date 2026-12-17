@@ -130,7 +130,7 @@ export function prepareOffers(
       ends: verdict.kind === 'allowed' ? endsOf(verdict.ending) : { kind: 'notKnown' },
       argument: verdict.kind === 'allowed' ? offered.argument : null,
       leftOut: verdict.kind === 'allowed' ? offered.leftOut : null,
-      slots: verdict.kind === 'allowed' ? offered.slots : [],
+      slots: verdict.kind === 'allowed' ? offered.unsetParameters : [],
     });
   }
   const present = families.filter((family) => family.offers.length > 0);
@@ -197,7 +197,7 @@ export function wrapOffers(catalogue: Catalogue, view: WrapsView): PreparedOffer
       verdict: held.verdict,
       argument: null,
       leftOut: null,
-      slots: [],
+      unsetParameters: [],
     })),
   });
 }

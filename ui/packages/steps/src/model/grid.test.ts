@@ -383,7 +383,7 @@ describe('what the engine tells of an entry beside its context position', () => 
       const names = [
         ...(entry.argument === null ? [] : [entry.argument.parameter]),
         ...(entry.leftOut === null ? [] : [entry.leftOut]),
-        ...entry.slots,
+        ...entry.unsetParameters,
       ];
       const parameters = entryOf(entry.entry).parameters;
       for (const name of names) {

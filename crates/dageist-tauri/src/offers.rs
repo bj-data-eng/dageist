@@ -350,9 +350,9 @@ struct EntryOfferView {
     /// The first parameter a method that may stand starts without giving, which holds what
     /// Polars gives it when it is not given: the method is complete as it starts.
     left_out: Option<&'static str>,
-    /// The parameters a method that may stand starts with as slots to fill, besides its argument:
+    /// The parameters a method that may stand starts with as parameters to give, besides its argument:
     /// those a step must give and Polars gives no default.
-    slots: Vec<&'static str>,
+    unset_parameters: Vec<&'static str>,
 }
 
 /// Every call that stands in an expression, offered or refused where it would stand.
@@ -506,8 +506,8 @@ pub fn offers_view(
                 .is_allowed()
                 .then(|| allowed::left_out_at_start(entry))
                 .flatten();
-            let slots = if offer.verdict().is_allowed() {
-                allowed::slots_at_start(entry)
+            let unset_parameters = if offer.verdict().is_allowed() {
+                allowed::unset_parameters_at_root(entry)
             } else {
                 Vec::new()
             };
@@ -516,7 +516,7 @@ pub fn offers_view(
                 verdict: verdict_view(offer.verdict()),
                 argument,
                 left_out,
-                slots,
+                unset_parameters,
             })
         })
         .collect::<Result<_, EngineError>>()?;

@@ -248,7 +248,7 @@ function offersAt(insertionPoint: InsertionPointView, allowed: readonly string[]
       },
       argument: null,
       leftOut: null,
-      slots: [],
+      unsetParameters: [],
     })),
   };
 }

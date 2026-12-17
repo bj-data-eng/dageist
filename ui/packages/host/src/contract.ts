@@ -1495,11 +1495,11 @@ export interface EntryOfferView {
    */
   readonly leftOut: string | null;
   /**
-   * The parameters a method that may stand is added with as slots to fill, besides its argument:
+   * The parameters a method that may stand is added with as parameters to give, besides its argument:
    * those a step must give and Polars gives no default, such as a pattern. They are options the
    * method is added with already set to what is still to be given.
    */
-  readonly slots: readonly string[];
+  readonly unsetParameters: readonly string[];
 }
 
 /**

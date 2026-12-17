@@ -303,7 +303,7 @@ pub fn left_out_at_start(entry: &'static Entry) -> Option<&'static str> {
 /// or that Python leaves to `None`, is an option to add, and is not among them. Empty for what is
 /// no method.
 #[must_use]
-pub fn slots_at_start(entry: &'static Entry) -> Vec<&'static str> {
+pub fn unset_parameters_at_root(entry: &'static Entry) -> Vec<&'static str> {
     if entry.applies() != dageist_catalog::Applies::Expression {
         return Vec::new();
     }

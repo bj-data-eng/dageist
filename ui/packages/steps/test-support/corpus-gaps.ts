@@ -209,7 +209,7 @@ function rootKindOf(root: RootView, inputs: readonly InputView[]): RootKind | nu
 function offersFor(insertionPoint: InsertionPointView, entry: string, verdict: VerdictView) {
   return {
     insertionPoint,
-    entries: [{ entry, verdict, argument: null, leftOut: null, slots: [] }],
+    entries: [{ entry, verdict, argument: null, leftOut: null, unsetParameters: [] }],
   };
 }
 

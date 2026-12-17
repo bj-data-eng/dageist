@@ -89,13 +89,13 @@ const readDefaultArgument: Decode<DefaultArgumentView> = readRecord(
 );
 
 const readEntryOffer: Decode<EntryOfferView> = readRecord(
-  ['entry', 'verdict', 'argument', 'leftOut', 'slots'],
+  ['entry', 'verdict', 'argument', 'leftOut', 'unsetParameters'],
   (fields, path) => ({
     entry: readProperty(fields, path, 'entry', readString),
     verdict: readProperty(fields, path, 'verdict', readVerdict),
     argument: readProperty(fields, path, 'argument', readNullable(readDefaultArgument)),
     leftOut: readProperty(fields, path, 'leftOut', readNullable(readString)),
-    slots: readProperty(fields, path, 'slots', readList(readString)),
+    unsetParameters: readProperty(fields, path, 'unsetParameters', readList(readString)),
   }),
 );
 

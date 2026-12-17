@@ -168,15 +168,16 @@ describe('the offers at a context position', () => {
     expect(entries.find((entry) => entry.entry === 'Expr.dt.date')?.argument).toBeNull();
   });
 
-  it('give the slots a method is added with, which a step must give and Polars gives no default', () => {
+  it('give the unset parameters a method is added with, which a step must give and Polars gives no default', () => {
     const entries = decodeOffers(offersValue).entries;
-    const slots = (id: string) => entries.find((entry) => entry.entry === id)?.slots;
+    const unsetParametersOf = (id: string) =>
+      entries.find((entry) => entry.entry === id)?.unsetParameters;
     // A cast gives the dtype it is told, and `is_between` a bound besides the one it takes first.
-    expect(slots('Expr.cast')).toEqual(['dtype']);
-    expect(slots('Expr.is_between')).toEqual(['upper_bound']);
+    expect(unsetParametersOf('Expr.cast')).toEqual(['dtype']);
+    expect(unsetParametersOf('Expr.is_between')).toEqual(['upper_bound']);
     // A parameter with a default is an option, and a method the engine refuses is added with none.
-    expect(slots('Expr.shift')).toEqual([]);
-    expect(slots('Expr.str.replace')).toEqual([]);
+    expect(unsetParametersOf('Expr.shift')).toEqual([]);
+    expect(unsetParametersOf('Expr.str.replace')).toEqual([]);
   });
 
   it('continue an unfinished condition with the methods that follow it', () => {
@@ -285,7 +286,7 @@ describe('the parsings of an entered string', () => {
     });
   });
 
-  it('say what the tables allow of each reading in the slot that was asked about', () => {
+  it('say what the tables allow of each reading in the literal target that was asked about', () => {
     // `dt.offset_by` takes a duration as a string: the float is refused when Polars runs rows.
     const [number, stringReading] = decodeReadings(literalExpression).readings;
     expect(number).toMatchObject({
@@ -300,7 +301,7 @@ describe('the parsings of an entered string', () => {
     });
   });
 
-  it('say nothing of the slot where none was asked about', () => {
+  it('say nothing of the literal target where none was asked about', () => {
     expect(decodeReadings(literalInteger).readings).toEqual([
       {
         kind: 'read',

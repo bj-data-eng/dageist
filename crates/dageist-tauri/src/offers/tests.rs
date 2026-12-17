@@ -359,7 +359,7 @@ fn a_method_that_is_added_starts_with_a_slot_for_each_parameter_it_must_be_given
         ("Expr.str.to_uppercase", json!([])),
         ("Expr.str.pad_start", json!([])),
     ] {
-        assert_eq!(offered(&answer, id)["slots"], slots, "{id}");
+        assert_eq!(offered(&answer, id)["unsetParameters"], slots, "{id}");
     }
 }
 

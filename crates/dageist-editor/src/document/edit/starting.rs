@@ -342,7 +342,7 @@ pub(super) fn method_call(
             }
         }
     }
-    for name in allowed::slots_at_start(entry) {
+    for name in allowed::unset_parameters_at_root(entry) {
         if given.iter().any(|(held, _)| *held == name) {
             continue;
         }
