@@ -76,6 +76,10 @@ refusals and errors, documentation, comments, test names and identifiers.
 | table | The tabular data a source, a transform or a step gives: a Polars `DataFrame` or `LazyFrame`. |
 | catalogue | The Polars operations dageist offers, with their parameters. |
 | insertion point | Where an entry would be added in an expression: the context it is in and what precedes it. |
+| root | The function call, connected input or hole that an expression's methods follow. |
+| receiver | The expression a method is called on. |
+| step entry | A catalogue entry a step can begin with. |
+| syntax unit | One drawn element of an expression in the step editor. |
 | rule | A named constraint dageist enforces on a step document. |
 | refusal | dageist's answer that a step, expression or argument is not valid, with its reason. |
 | engine | dageist's process that runs Polars. Polars' own engines are always named in full. |

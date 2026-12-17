@@ -2872,7 +2872,7 @@ answer:
 - `option_offers` says what the Boolean and choice parameters of an entry may be
   set to beside those already chosen, and the word each starts with when it is
   added, so that an option is added with a word Polars allows, or not at all.
-- `step_starts` says which steps of the list can be added to a table: the
+- `step_entries` says which steps of the list can be added to a table: the
   list of steps asks it while it is open, so a step cannot be picked until the
   engine has said. What a new step holds, a filter's comparison for equality of
   a column and a literal still to be given among it, is the engine's to say when
@@ -3210,19 +3210,19 @@ searched, so that the row under the pointer does not move when a row is ticked.
 The step editor splits what it can do from how it draws it. These decisions
 about a part of an expression are pure functions in
 [ui/packages/steps/src/model/](../ui/packages/steps/src/model/words.ts), and the
-components in `ui/packages/steps/src/`, `Chain.tsx`, `Values.tsx`,
+components in `ui/packages/steps/src/`, `Expression.tsx`, `Values.tsx`,
 `Parameters.tsx`, `StepRow.tsx` and `StepList.tsx`, call them and draw the
 result:
 
 | Decision | Function the components call |
 | --- | --- |
-| Which groups of offers a word's list holds, and the connected inputs it offers; the word an expression begins with lists the literals too where it begins with a numeric or string literal, so that the literal is entered again where it stands and its methods stay | `listsOf`, `listsChainRow`, `startWordOf`, `OFFERED_INPUTS` in [model/words.ts](../ui/packages/steps/src/model/words.ts), through `listedGroups`, which takes one function for each group a kind of word may list, so a group a drawing does not make fails to compile; `listsOf` takes its groups from `GROUPS_OF_WORD`, the table `listedGroups` is made from, and leaves out only the options of a name with none and the functions of a value outside the document |
+| Which groups of offers a word's list holds, and the connected inputs it offers; the word an expression begins with lists the literals too where it begins with a numeric or string literal, so that the literal is entered again where it stands and its methods stay | `listsOf`, `listsExpressionRow`, `rootWordOf`, `OFFERED_INPUTS` in [model/words.ts](../ui/packages/steps/src/model/words.ts), through `listedGroups`, which takes one function for each group a kind of word may list, so a group a drawing does not make fails to compile; `listsOf` takes its groups from `GROUPS_OF_WORD`, the table `listedGroups` is made from, and leaves out only the options of a name with none and the functions of a value outside the document |
 | Whether a method can be added after a part, or the part taken away | `actionsOf`, `noAddition` in `model/words.ts`; a component that draws no adding for a part stops compiling when the model gives that part one |
-| How a value is drawn: as one word, as one word that a method can follow, as an expression, or as the lines of a condition; a connected input or a numeric or string literal is drawn as a word a method can follow where it stands in the document, and as a word with its methods after it where it has some | `valueDrawing`, `chainBodyOf`, `lineDrawing` in `model/words.ts` |
+| How a value is drawn: as one word, as one word that a method can follow, as an expression, or as the lines of a condition; a connected input or a numeric or string literal is drawn as a word a method can follow where it stands in the document, and as a word with its methods after it where it has some | `valueDrawing`, `expressionBodyOf`, `lineDrawing` in `model/words.ts` |
 | Which control a parameter gets, and which parameters of a method are options | `controlOf`, `oneControlOf`, `startsWithEngineWord`, `methodOptionParameters` in [model/controls.ts](../ui/packages/steps/src/model/controls.ts); the name of a field of a struct gets the control `field`, which offers the fields the walk reports for the location the method stands at (`fields` of each walked expression, one for each of its locations), each with its dtype, and none where the walk does not know them |
-| Which parameters a step's head draws, and so which are options | `HEAD`, which the head reads for the names of its parameters, in [model/catalogue.ts](../ui/packages/steps/src/model/catalogue.ts); `HeadName` is the type of those names, a step parameter is drawn by one, and `CONDITION_TESTS`, which a `when` reads for its predicates, is the name `HEAD` gives a filter's |
-| Which functions an expression begins with besides a column and a literal, and their order: every top-level function the catalogue gives and `when`, as the engine allows or refuses each at the location, `when` first and then by the catalogue's words; the view keeps no list of which | `startOffers`, `orderedStarts` in [model/offers.ts](../ui/packages/steps/src/model/offers.ts), which the list of first calls reads through `startFunctions` |
-| How a top-level function is laid out: which of its parameters are a list of values, one expression to a line, which are named parts that wait to be picked, which are options that follow its name or stand on a line of their own once given, and what opens when it is picked; a parameter the catalogue does not offer is never drawn | `startLayoutOf`, `parameterLayoutOf`, `valuesOf`, `valueLabels`, `openingOf` in [model/starts.ts](../ui/packages/steps/src/model/starts.ts), drawn by [Starts.tsx](../ui/packages/steps/src/Starts.tsx) |
+| Which parameters a step's head draws, and so which are options | `HEAD`, which the head reads for the names of its parameters, in [model/catalogue.ts](../ui/packages/steps/src/model/catalogue.ts); `HeadName` is the type of those names, a step parameter is drawn by one, and `CONDITION_PREDICATES`, which a `when` reads for its predicates, is the name `HEAD` gives a filter's |
+| Which functions an expression begins with besides a column and a literal, and their order: every top-level function the catalogue gives and `when`, as the engine allows or refuses each at the location, `when` first and then by the catalogue's words; the view keeps no list of which | `rootOffers`, `orderedRoots` in [model/offers.ts](../ui/packages/steps/src/model/offers.ts), which the list of first calls reads through `rootFunctions` |
+| How a top-level function is laid out: which of its parameters are a list of values, one expression to a line, which are named parts that wait to be picked, which are options that follow its name or stand on a line of their own once given, and what opens when it is picked; a parameter the catalogue does not offer is never drawn | `rootFunctionLayoutOf`, `parameterLayoutOf`, `valuesOf`, `valueLabels`, `openingOf` in [model/rootFunctions.ts](../ui/packages/steps/src/model/rootFunctions.ts), drawn by [RootFunction.tsx](../ui/packages/steps/src/RootFunction.tsx) |
 | What a step's report and its rows say, beside its row and at its end | `sayingOf`, `rowEndOf`, `rowsFailure` in [model/report.ts](../ui/packages/steps/src/model/report.ts) |
 
 What stays in the components is the arrangement: placement, folding to the room
@@ -3245,7 +3245,7 @@ documentation says so rather than pretend otherwise. It is kept with the test, i
   with `when`. The column, the literal, `then` and `otherwise` are named by the
   constants the reading of a document uses; that `col` is picked as a column and
   `lit` as a literal is not checked. Every other function is picked from the
-  functions, which `startOffers` lists from the catalogue and not from a list
+  functions, which `rootOffers` lists from the catalogue and not from a list
   of the view's.
 - Which parameters of the column, the literal and `when` the editor sets,
   `SET_BY_THE_ENTRY` in `model/controls.ts`: the drawings of those three entries
@@ -3390,7 +3390,7 @@ documents, each with the report it gives of it, and the view rebuilds every part
 of every one.
 
 **What it holds.** The corpus is five files of
-`ui/packages/host/fixtures/`, `corpus-methods.json`, `corpus-starts.json`,
+`ui/packages/host/fixtures/`, `corpus-methods.json`, `corpus-roots.json`,
 `corpus-parameters.json`, `corpus-steps.json` and `corpus-refused.json`, 1048
 documents in all and about 3.3 MB, written one document to a line and left alone by
 the formatter. Each document has a name that says what it is for, the document as
@@ -3433,8 +3433,8 @@ brings in, while a document runs on the columns it reads.
   number.
 
 **How it is made.** Every document is made by the engine's own edits, as the editor
-makes them: a step is added with `add_step`, an expression begins with `start_with` or
-`set_start`, a method is added with `insert_link` at the location the engine reports,
+makes them: a step is added with `add_step`, an expression begins with `set_root_function` or
+`set_root`, a method is added with `insert_method` at the location the engine reports,
 and each argument still to be picked is given a column or a number the walk allows the
 call with. A condition is built from the engine's constructors, for its parts come in
 orders that no single edit makes. The host asks the engine's offers at every location
@@ -3497,7 +3497,7 @@ has the action that made it:
   argument holds;
 - *a first call*: it is picked from the list at its location, which is the location the
   walk reports for the expression, by the words that stand there, `listsOf`, the group of
-  the entry and, for a function, the row `startOffers` makes of the engine's verdict for
+  the entry and, for a function, the row `rootOffers` makes of the engine's verdict for
   it; an input is one of those a list offers, a value or a list;
 - *a method*: it is added after the part before it, `actionsOf` and `valueDrawing` say that
   a method can be added there, and it is picked from the list at its location with a row
@@ -3544,12 +3544,12 @@ configuration repository will keep, in `dageist_editor::document`. It is JSON
 with a version, and a version the reader does not know is refused: dageist is
 before 1.0, so an older document is not upgraded. A step is a call of a frame
 entry of the catalogue, with its arguments by Python parameter name, and a
-parameter left out takes its default. An expression is its `start`, a function
+parameter left out takes its default. An expression is its `root`, a function
 such as `polars.col` or `polars.lit`, `polars.when`, a connected input, or a hole,
 `{ "hole": null }`, where nothing is picked yet,
-followed by its `then`, a list of calls, one for each method or part of a
+followed by its `methods`, a list of calls, one for each method or part of a
 condition, so columns, literals and conditions are written the same way. A step
-that groups holds the calls after `group_by` in the same way, as `then`: see
+that groups holds the calls after `group_by` in the same way, as `methods`: see
 [the step that groups](#the-step-that-groups). Dtypes are written
 as Python prints them, such as `Datetime(time_unit='us', time_zone=None)`.
 
@@ -3787,7 +3787,7 @@ text and read it back as the same document.
 
 A step that groups is written as Polars writes it, `.group_by(…)` and then the calls on
 the group by: `lf.group_by(pl.col("k")).having(pl.col("x").sum().gt(1)).agg(total=pl.col("x").sum())`.
-Those calls belong to the step, in its `then`, and reading takes the calls that
+Those calls belong to the step, in its `methods`, and reading takes the calls that
 follow a group by and are calls on one, `LazyGroupBy.<name>`, as far as the call that finishes
 the grouping: Python gives a table again there, so a call after it is a step of its own, as
 `.sort(…)` is in `lf.group_by(…).agg(…).sort(…)`. A group by that the calls do not finish,
@@ -3820,10 +3820,10 @@ takes a Python function. The calls keep Polars' names and parameters, and `maint
 keeps Polars' default of false, so the order of the groups is Polars' to choose until
 it is set.
 
-The step document holds the calls in order, as an expression holds its `start` and its `then`: the
-step's `call` is `group_by`, and its `then` is the calls after it, written as the calls of an
-expression's `then` are. A step that does not group has no `then`, and the writer leaves it out. The
-model, `Step`, is the call that begins the step and the calls after it, and `Step::chain` makes one,
+The step document holds the calls in order, as an expression holds its `root` and its `methods`: the
+step's `call` is `group_by`, and its `methods` are the calls after it, written as the calls of an
+expression's `methods` are. A step that does not group has no `methods`, and the writer leaves it out. The
+model, `Step`, is the call that begins the step and the calls after it, and `Step::with_methods` makes one,
 as `checked_expression` makes an expression, so that calls that do not follow one another as Python
 writes them cannot be held: a call that is not a method of a group by, any call after a step that
 does not group, a second `having`, a call after the one that finishes the grouping, and a grouping
@@ -5162,7 +5162,7 @@ engine. The decisions below are the ones the core is expected to carry.
   row of a list of columns is dragged among the ticked rows, which the list
   works out when it opens, first in the order the document holds them, and
   ticking or unticking leaves every row where it is. Each drop is one edit of
-  the engine, `moveItem` or `moveEntry`, and what a sort keeps for each key,
+  the engine, `moveItem` or `movePair`, and what a sort keeps for each key,
   such as its `descending` value, moves with it.
 - **Signs as they are typed.** The code face is set without ligatures, so
   two signs side by side are never drawn as one: `==` is two equals signs.
