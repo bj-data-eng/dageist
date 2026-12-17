@@ -8,7 +8,7 @@
 //! and save edits under the session lock to keep the commits in order. The commands
 //! are thin: the functions beside them answer, so that the bridge serves the same
 //! views. The shapes mirror `GraphView`,
-//! `GraphEditRequest`, `GraphEditAnswerView` and `FrameView` in
+//! `GraphEditRequest`, `GraphEditAnswerView` and `BoundsView` in
 //! `ui/packages/host/src/contract.ts`.
 
 use std::path::Path;
@@ -17,8 +17,8 @@ use dageist::{Problem, Session, Workings};
 use dageist::{WorkedCache, WorkedCacheStage};
 use dageist_engine_contract::EngineError;
 use dageist_graph::{
-    Body, Edit, File, Fit, Format, Frame, InputKind, InputName, Kind, Name, NodeId, Parameter,
-    ParameterName, Place, Reference, Size, Slot,
+    Body, CanvasPosition, Edit, File, Fit, Format, InputKind, InputName, Kind, Name, NodeBounds,
+    NodeId, Parameter, ParameterName, Reference, Size, Slot,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime};
@@ -269,39 +269,39 @@ pub struct ParameterView {
     text: String,
 }
 
-/// Where a node's box stands and, once resized, its size.
+/// The bounds of a node's box: where it is and, once resized, its size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FrameView {
+pub struct BoundsView {
     x: i32,
     y: i32,
     width: Option<u32>,
     height: Option<u32>,
 }
 
-impl FrameView {
-    const fn of(frame: Frame) -> Self {
+impl BoundsView {
+    const fn of(bounds: NodeBounds) -> Self {
         Self {
-            x: frame.place.x,
-            y: frame.place.y,
-            width: match frame.size {
+            x: bounds.position.x,
+            y: bounds.position.y,
+            width: match bounds.size {
                 Some(size) => Some(size.width),
                 None => None,
             },
-            height: match frame.size {
+            height: match bounds.size {
                 Some(size) => Some(size.height),
                 None => None,
             },
         }
     }
 
-    /// The frame this asks for.
+    /// The bounds this asks for.
     ///
     /// # Errors
     ///
     /// When it gives only one of a width and a height: a size has both, or neither while the box
     /// takes the size its content needs.
-    fn frame(self) -> Result<Frame, ErrorView> {
+    fn bounds(self) -> Result<NodeBounds, ErrorView> {
         let size = match (self.width, self.height) {
             (Some(width), Some(height)) => Some(Size { width, height }),
             (None, None) => None,
@@ -311,8 +311,8 @@ impl FrameView {
                 ));
             }
         };
-        Ok(Frame {
-            place: Place {
+        Ok(NodeBounds {
+            position: CanvasPosition {
                 x: self.x,
                 y: self.y,
             },
@@ -340,7 +340,7 @@ pub struct NodeBoxView {
     file: Option<FileView>,
     /// What keeps the node from being worked out, in words.
     problems: Vec<String>,
-    frame: Option<FrameView>,
+    bounds: Option<BoundsView>,
 }
 
 /// The graph as the canvas draws it.
@@ -455,7 +455,7 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
                         .map(|problem| problem_text(problem, session))
                         .collect()
                 }),
-                frame: session.layout().frame(id).map(FrameView::of),
+                bounds: session.layout().bounds(id).map(BoundsView::of),
             }
         })
         .collect();
@@ -740,34 +740,34 @@ fn edit_graph_with_worked(
     }
 }
 
-/// The revision the layout is at after a box was placed.
+/// The revision the layout is at after the bounds of a box were set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PlacedView {
+pub struct LayoutRevisionView {
     layout_revision: u64,
 }
 
-/// Sets where the box of `node` stands, on the layout at `revision`.
+/// Sets the bounds of the box of `node`, on the layout at `revision`.
 ///
 /// # Errors
 ///
 /// When the layout is at another revision (`stale`), or the graph has no such node
 /// (`unknownName`).
-pub fn place_view(
+pub fn set_bounds_view(
     workspace: &Workspace,
     revision: u64,
     node: &str,
-    frame: FrameView,
-) -> Result<PlacedView, ErrorView> {
+    bounds: BoundsView,
+) -> Result<LayoutRevisionView, ErrorView> {
     let node = known_id(node)?;
-    let frame = frame.frame()?;
+    let bounds = bounds.bounds()?;
     let mut session = workspace.lock();
     session
-        .place(revision, &node, frame)
+        .set_bounds(revision, &node, bounds)
         .map_err(|error| stale(error, "layout"))?
         .map_err(unknown)?;
-    workspace.save(&session, &dageist::place_message(session.graph(), &node))?;
-    Ok(PlacedView {
+    workspace.save(&session, &dageist::move_message(session.graph(), &node))?;
+    Ok(LayoutRevisionView {
         layout_revision: session.layout_revision(),
     })
 }
@@ -834,15 +834,15 @@ pub async fn edit_graph<R: Runtime>(
 /// Places the box of `node` on the layout, which must be at `revision`. The edit is saved to the
 /// workspace on disk, which takes the blocking pool and not the executor.
 #[tauri::command]
-pub async fn place_node<R: Runtime>(
+pub async fn set_node_bounds<R: Runtime>(
     app: AppHandle<R>,
     revision: u64,
     node: String,
-    frame: FrameView,
-) -> Result<PlacedView, ErrorView> {
+    bounds: BoundsView,
+) -> Result<LayoutRevisionView, ErrorView> {
     crate::native_ipc::blocking(move || {
         let workspace = app.state::<Workspace>();
-        place_view(&workspace, revision, &node, frame)
+        set_bounds_view(&workspace, revision, &node, bounds)
     })
     .await
 }

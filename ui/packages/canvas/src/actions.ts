@@ -5,7 +5,7 @@
 
 import { createContext, useContext } from 'react';
 
-import type { FieldView, FilePurpose, FrameView, NodeKind, SlotView } from '@dageist/host';
+import type { FieldView, FilePurpose, BoundsView, NodeKind, SlotView } from '@dageist/host';
 
 /** What a box can ask for. */
 export interface GraphActions {
@@ -22,7 +22,7 @@ export interface GraphActions {
   readonly disconnect: (node: string, slot: SlotView) => void;
   readonly removeInput: (node: string, name: string) => void;
   /** Keeps the box of `node` where it was resized to, at its new size. */
-  readonly resized: (node: string, frame: FrameView) => void;
+  readonly resized: (node: string, bounds: BoundsView) => void;
   /** The dtypes a parameter may have. */
   readonly parameterDtypes: readonly string[];
   /** The columns the node `node` gives, when they are known. */

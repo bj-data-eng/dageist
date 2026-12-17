@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeGraph } from '@dageist/host';
 
 import graphFixture from '../../host/fixtures/graph.json';
-import { NEW_INPUT_PIN, canvasGraph, connectEdit, guessedHeight, placesOf } from './graph';
+import { NEW_INPUT_PIN, canvasGraph, connectEdit, guessedHeight, positionsOf } from './graph';
 
 // What the host writes of the graph the application opens on.
 const graph = canvasGraph(decodeGraph(graphFixture));
@@ -145,24 +145,24 @@ describe('a dragged connection', () => {
 
 describe('where the boxes stand', () => {
   it('puts each box no further left than the boxes it reads, in columns by depth', () => {
-    const places = placesOf(graph, () => 100);
-    expect(places.get(DOCUMENTS)).toEqual({ x: 0, y: 0 });
-    expect(places.get(SLA)).toEqual({ x: 0, y: 132 });
-    expect(places.get(TIMING)).toEqual({ x: 400, y: 0 });
-    expect(places.get(OUTPUT)).toEqual({ x: 800, y: 0 });
+    const positions = positionsOf(graph, () => 100);
+    expect(positions.get(DOCUMENTS)).toEqual({ x: 0, y: 0 });
+    expect(positions.get(SLA)).toEqual({ x: 0, y: 132 });
+    expect(positions.get(TIMING)).toEqual({ x: 400, y: 0 });
+    expect(positions.get(OUTPUT)).toEqual({ x: 800, y: 0 });
   });
 
   it('keeps a box where the host placed it', () => {
     const view = decodeGraph(graphFixture);
-    const placed = canvasGraph({
+    const positioned = canvasGraph({
       ...view,
       nodes: view.nodes.map((node) =>
         node.id === DOCUMENTS
-          ? { ...node, frame: { x: -40, y: 12, width: null, height: null } }
+          ? { ...node, bounds: { x: -40, y: 12, width: null, height: null } }
           : node,
       ),
     });
-    expect(placesOf(placed, () => 100).get(DOCUMENTS)).toEqual({ x: -40, y: 12 });
+    expect(positionsOf(positioned, () => 100).get(DOCUMENTS)).toEqual({ x: -40, y: 12 });
   });
 
   it('guesses a taller box for more lines', () => {

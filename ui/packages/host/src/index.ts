@@ -58,7 +58,7 @@ export type {
   FileView,
   FilePurpose,
   FitView,
-  FrameView,
+  BoundsView,
   GraphEdit,
   GraphEditAnswerView,
   GraphFitView,
@@ -89,7 +89,7 @@ export type {
   ParameterView,
   PlaceRequest,
   PlaceView,
-  PlacedView,
+  LayoutRevisionView,
   PositionView,
   ReadingView,
   ReadingsView,
@@ -148,7 +148,7 @@ export {
   decodeChosenFolder,
   decodeGraph,
   decodeGraphEditAnswer,
-  decodePlaced,
+  decodeLayoutRevision,
 } from './decode-graph';
 export { decodeRun } from './decode-run';
 export { decodeBlock } from './decode-block';

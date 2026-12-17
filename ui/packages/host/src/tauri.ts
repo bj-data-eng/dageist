@@ -21,7 +21,7 @@ import {
   decodeChosenFolder,
   decodeGraph,
   decodeGraphEditAnswer,
-  decodePlaced,
+  decodeLayoutRevision,
 } from './decode-graph';
 import { decodeBlock } from './decode-block';
 import { decodeRetried } from './decode-engine';
@@ -104,8 +104,8 @@ export function tauriHost(): Host | null {
     engineMemory: async () => invokeDecoded('engine_memory', decodeMemory),
     editGraph: async (revision, edit) =>
       invokeDecoded('edit_graph', decodeGraphEditAnswer, { revision, edit }),
-    placeNode: async (revision, node, frame) =>
-      invokeDecoded('place_node', decodePlaced, { revision, node, frame }),
+    setNodeBounds: async (revision, node, bounds) =>
+      invokeDecoded('set_node_bounds', decodeLayoutRevision, { revision, node, bounds }),
     chooseFile: async (purpose) => invokeDecoded('choose_file', decodeChosenFile, { purpose }),
     chooseFolder: async () => invokeDecoded('choose_folder', decodeChosenFolder),
     openWorkspace: async (folder) => invokeDecoded('open_workspace', decodeGraph, { folder }),

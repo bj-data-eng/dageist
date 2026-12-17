@@ -10,8 +10,8 @@ use std::marker::PhantomData;
 use std::path::{Component, Path};
 
 use dageist_graph::{
-    Body, Edit, File, Format, Frame, Graph, Input, InputKind, InputName, Kind, Layout, Name,
-    NodeId, Parameter, ParameterName, Place, Reference, Size, Slot,
+    Body, CanvasPosition, Edit, File, Format, Graph, Input, InputKind, InputName, Kind, Layout,
+    Name, NodeBounds, NodeId, Parameter, ParameterName, Reference, Size, Slot,
 };
 use serde::de::{Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -185,7 +185,7 @@ enum NodeFile {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct FrameFile {
+struct BoundsFile {
     x: i32,
     y: i32,
     #[serde(deserialize_with = "written")]
@@ -415,22 +415,22 @@ pub(crate) fn files_of(saved: &Saved, root: &Path) -> Result<Files, WorkspaceErr
         WORKSPACE.to_owned(),
         text_of(&WorkspaceFile { version: VERSION })?,
     );
-    let frames: BTreeMap<String, FrameFile> = saved
+    let bounds: BTreeMap<String, BoundsFile> = saved
         .layout
-        .frames()
-        .map(|(node, frame)| {
+        .all_bounds()
+        .map(|(node, bounds)| {
             (
                 node.to_string(),
-                FrameFile {
-                    x: frame.place.x,
-                    y: frame.place.y,
-                    width: frame.size.map(|size| size.width),
-                    height: frame.size.map(|size| size.height),
+                BoundsFile {
+                    x: bounds.position.x,
+                    y: bounds.position.y,
+                    width: bounds.size.map(|size| size.width),
+                    height: bounds.size.map(|size| size.height),
                 },
             )
         })
         .collect();
-    files.insert(LAYOUT.to_owned(), text_of(&frames)?);
+    files.insert(LAYOUT.to_owned(), text_of(&bounds)?);
     for (id, node) in saved.graph.nodes() {
         let folder = node_folder(id);
         files.insert(
@@ -646,13 +646,13 @@ fn file_name(file: &NodeFile) -> &str {
 
 fn layout(graph: &Graph, bytes: &[u8]) -> Result<Layout, WorkspaceError> {
     let mut reader = serde_json::Deserializer::from_slice(bytes);
-    let frames: BTreeMap<String, FrameFile> = unique(&mut reader)
-        .and_then(|frames| reader.end().map(|()| frames))
+    let bounds: BTreeMap<String, BoundsFile> = unique(&mut reader)
+        .and_then(|bounds| reader.end().map(|()| bounds))
         .map_err(|error| refused(LAYOUT, error))?;
     let mut layout = Layout::new();
-    for (node, frame) in frames {
+    for (node, bounds) in bounds {
         let id = node_id(LAYOUT, &node)?;
-        let size = match (frame.width, frame.height) {
+        let size = match (bounds.width, bounds.height) {
             (Some(width), Some(height)) => Some(Size { width, height }),
             (None, None) => None,
             _ => {
@@ -662,12 +662,12 @@ fn layout(graph: &Graph, bytes: &[u8]) -> Result<Layout, WorkspaceError> {
                 ));
             }
         };
-        let place = Place {
-            x: frame.x,
-            y: frame.y,
+        let position = CanvasPosition {
+            x: bounds.x,
+            y: bounds.y,
         };
         layout
-            .set(graph, &id, Frame { place, size })
+            .set(graph, &id, NodeBounds { position, size })
             .map_err(|error| refused(LAYOUT, error))?;
     }
     Ok(layout)

@@ -27,7 +27,7 @@ import type { Connection, EdgeTypes, NodeChangeset, NodeTypes } from '@xyflow/re
 
 import { Skeleton, singleFlight } from '@dageist/design';
 import { HostError, engineStateOf } from '@dageist/host';
-import type { FrameView, GraphEdit, GraphView, Host, NodeKind, SlotView } from '@dageist/host';
+import type { BoundsView, GraphEdit, GraphView, Host, NodeKind, SlotView } from '@dageist/host';
 
 import { ActionsProvider } from './actions';
 import type { GraphActions } from './actions';
@@ -36,8 +36,8 @@ import { GraphEdits } from './edits';
 import type { GraphBoxNode } from './Boxes';
 import { loadFailureOf, restartEngine } from './failure';
 import type { LoadFailure } from './failure';
-import { canvasGraph, connectEdit, guessedHeight, placesOf } from './graph';
-import type { CanvasGraph, Place } from './graph';
+import { canvasGraph, connectEdit, guessedHeight, positionsOf } from './graph';
+import type { CanvasGraph, CanvasPosition } from './graph';
 import { RoutedWire } from './RoutedWire';
 import type { Wire } from './RoutedWire';
 import type { Box as RouteBox } from './route';
@@ -68,12 +68,12 @@ const ADDABLE: ReadonlyArray<readonly [NodeKind, string, string]> = [
 const FOLLOWING_X = 420;
 
 /**
- * Returns the boxes of `graph`, each standing at `places`, with `kept` boxes' positions and sizes
+ * Returns the boxes of `graph`, each at `positions`, with `kept` boxes' positions and sizes
  * kept.
  */
 function boxesOf(
   graph: CanvasGraph,
-  places: ReadonlyMap<string, Place>,
+  positions: ReadonlyMap<string, CanvasPosition>,
   kept: readonly GraphBoxNode[],
 ): GraphBoxNode[] {
   return graph.boxes.map((box): GraphBoxNode => {
@@ -82,7 +82,7 @@ function boxesOf(
       ...before,
       id: box.id,
       type: 'box',
-      position: before?.position ?? places.get(box.id) ?? { x: 0, y: 0 },
+      position: before?.position ?? positions.get(box.id) ?? { x: 0, y: 0 },
       data: { box },
     };
   });
@@ -138,7 +138,7 @@ function Flow({
   const [boxes, setBoxes] = useState<GraphBoxNode[]>(() =>
     boxesOf(
       graph,
-      placesOf(graph, (id) => guess(graph, id)),
+      positionsOf(graph, (id) => guess(graph, id)),
       [],
     ),
   );
@@ -147,7 +147,7 @@ function Flow({
   const [settled, setSettled] = useState<readonly RouteBox[]>([]);
   const stacked = useRef(false);
   // Where a box an edit added stands, until the graph that keeps it there is drawn.
-  const pending = useRef(new Map<string, Place>());
+  const pending = useRef(new Map<string, CanvasPosition>());
   const [notice, setNotice] = useState<string | null>(null);
   const { fitView, screenToFlowPosition } = useReactFlow();
   const wires = useMemo(() => wiresOf(graph), [graph]);
@@ -181,24 +181,24 @@ function Flow({
   useEffect(() => {
     const height = (id: string): number =>
       latest.current.find((box) => box.id === id)?.measured?.height ?? guess(graph, id);
-    const places = new Map(placesOf(graph, height));
-    for (const [id, place] of pending.current) {
-      if (graph.placed.has(id)) pending.current.delete(id);
-      else places.set(id, place);
+    const positions = new Map(positionsOf(graph, height));
+    for (const [id, position] of pending.current) {
+      if (graph.positioned.has(id)) pending.current.delete(id);
+      else positions.set(id, position);
     }
-    show(boxesOf(graph, places, latest.current));
+    show(boxesOf(graph, positions, latest.current));
   }, [graph, show]);
 
-  /** Sends `edit` after the edits before it. A box it adds stands where `place` says. */
+  /** Sends `edit` after the edits before it. A box it adds is at the position `positionOfAdded` says. */
   const send = useCallback(
-    (edit: GraphEdit, place?: () => Place): void => {
+    (edit: GraphEdit, positionOfAdded?: () => CanvasPosition): void => {
       setNotice(null);
       void edits.edit(
         edit,
-        place === undefined
+        positionOfAdded === undefined
           ? undefined
           : (added) => {
-              const at = place();
+              const at = positionOfAdded();
               pending.current.set(added, at);
               return at;
             },
@@ -209,8 +209,8 @@ function Flow({
 
   /** Keeps where a box stands, and its size, in the host's layout, after the edits before it. */
   const keep = useCallback(
-    (node: string, frame: FrameView): void => {
-      void edits.place(node, frame);
+    (node: string, bounds: BoundsView): void => {
+      void edits.setBounds(node, bounds);
     },
     [edits],
   );
@@ -238,7 +238,7 @@ function Flow({
       },
       addFollowing: (node, kind) => {
         send({ edit: 'add', kind, follows: node, name: null }, () =>
-          followingPlace(latest.current, node),
+          followingPosition(latest.current, node),
         );
       },
       setParameter: (node, name, dtype, text) => {
@@ -272,11 +272,11 @@ function Flow({
     }
     // Every box has now been measured: set out the boxes the host has not placed by what they measure.
     stacked.current = true;
-    const places = placesOf(
+    const positions = positionsOf(
       graph,
       (id) => next.find((box) => box.id === id)?.measured?.height ?? guess(graph, id),
     );
-    show(next.map((box) => ({ ...box, position: places.get(box.id) ?? box.position })));
+    show(next.map((box) => ({ ...box, position: positions.get(box.id) ?? box.position })));
     // The new positions reach React Flow's store on the next frame.
     requestAnimationFrame(() => {
       void fitView({ padding: FIT_PADDING });
@@ -393,7 +393,7 @@ const BELOW = 32;
  * Returns where a box added after `node` stands: to its right, level with it,
  * or below the lowest of the boxes already standing there.
  */
-function followingPlace(boxes: readonly GraphBoxNode[], node: string): Place {
+function followingPosition(boxes: readonly GraphBoxNode[], node: string): CanvasPosition {
   const followed = boxes.find((box) => box.id === node)?.position ?? { x: 0, y: 0 };
   const x = Math.round(followed.x + FOLLOWING_X);
   const below = boxes

@@ -7,13 +7,13 @@
  * asked for.
  */
 
-import type { FrameView, GraphEdit, GraphView, Host } from '@dageist/host';
+import type { BoundsView, GraphEdit, GraphView, Host } from '@dageist/host';
 
 /** What the queue sends to the host. */
-export type EditPort = Pick<Host, 'editGraph' | 'placeNode'>;
+export type EditPort = Pick<Host, 'editGraph' | 'setNodeBounds'>;
 
 /** Where a box added by an edit is to stand, once the host has added it. */
-export type PlaceAdded = (added: string) => { readonly x: number; readonly y: number } | null;
+export type PositionOfAdded = (added: string) => { readonly x: number; readonly y: number } | null;
 
 /** What the queue reports. */
 export interface EditListener {
@@ -45,9 +45,9 @@ export class GraphEdits {
 
   /**
    * Sends `edit` once every edit before it is answered. A box it adds is
-   * placed where `place` says, as an edit of the layout that follows it.
+   * given the position `positionOfAdded` says, as an edit of the layout that follows it.
    */
-  async edit(edit: GraphEdit, place?: PlaceAdded): Promise<void> {
+  async edit(edit: GraphEdit, positionOfAdded?: PositionOfAdded): Promise<void> {
     return this.queue(async () => {
       const answer = await this.port.editGraph(this.current.revision, edit);
       if (answer.kind === 'refused') {
@@ -55,24 +55,24 @@ export class GraphEdits {
         return;
       }
       this.show(answer.graph);
-      const at = answer.added === null ? null : (place?.(answer.added) ?? null);
+      const at = answer.added === null ? null : (positionOfAdded?.(answer.added) ?? null);
       if (answer.added !== null && at !== null) {
-        await this.placeNow(answer.added, { ...at, width: null, height: null });
+        await this.setBoundsNow(answer.added, { ...at, width: null, height: null });
       }
     });
   }
 
   /** Keeps where the box of `node` stands, and its size, once every edit before it is answered. */
-  async place(node: string, frame: FrameView): Promise<void> {
-    return this.queue(async () => this.placeNow(node, frame));
+  async setBounds(node: string, bounds: BoundsView): Promise<void> {
+    return this.queue(async () => this.setBoundsNow(node, bounds));
   }
 
-  private async placeNow(node: string, frame: FrameView): Promise<void> {
-    const placed = await this.port.placeNode(this.current.layoutRevision, node, frame);
+  private async setBoundsNow(node: string, bounds: BoundsView): Promise<void> {
+    const layout = await this.port.setNodeBounds(this.current.layoutRevision, node, bounds);
     this.show({
       ...this.current,
-      layoutRevision: placed.layoutRevision,
-      nodes: this.current.nodes.map((box) => (box.id === node ? { ...box, frame } : box)),
+      layoutRevision: layout.layoutRevision,
+      nodes: this.current.nodes.map((box) => (box.id === node ? { ...box, bounds } : box)),
     });
   }
 

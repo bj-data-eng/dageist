@@ -47,8 +47,8 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
             } }),
         ),
         (
-            "place_node",
-            json!({ "revision": session.layout_revision(), "node": NODE, "frame": { "x": 10, "y": 20 } }),
+            "set_node_bounds",
+            json!({ "revision": session.layout_revision(), "node": NODE, "bounds": { "x": 10, "y": 20 } }),
         ),
         ("open_workspace", json!({ "folder": other })),
         ("node_inputs", json!({ "node": NODE })),
@@ -172,7 +172,7 @@ fn window(workspace: Workspace, cache: &Path) -> WebviewWindow<MockRuntime> {
         .invoke_handler(tauri::generate_handler![
             crate::graph::graph,
             crate::graph::edit_graph,
-            crate::graph::place_node,
+            crate::graph::set_node_bounds,
             crate::graph::open_workspace,
             crate::node::node_inputs,
             crate::node::node_document,

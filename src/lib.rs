@@ -17,7 +17,7 @@
 //! A session is saved to a [workspace](workspace::Workspace), a folder of files
 //! in a git repository, through [`Session::saved`], and opened from one through
 //! [`Session::from_saved`]. Every edit is saved as a commit with the words
-//! [`graph_message`], [`place_message`] and [`steps_message`] give, by the
+//! [`graph_message`], [`move_message`] and [`steps_message`] give, by the
 //! identity [`unsigned_author`] gives until a developer signs in.
 
 #![forbid(unsafe_code)]
@@ -36,7 +36,7 @@ pub mod workspace {
     };
 }
 
-pub use messages::{graph_message, place_message, steps_message};
+pub use messages::{graph_message, move_message, steps_message};
 pub use preparations::{CheckedSeed, Preparations, PreparedInput, Request, Seed, WORKING_ROWS};
 pub use session::{DocumentError, SavedError, Session, Stale};
 pub use walk::{Bindings, Problem, Worked, Workings};

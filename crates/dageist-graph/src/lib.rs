@@ -29,7 +29,7 @@ mod node;
 
 pub use edit::{Edit, EditError, Edited};
 pub use graph::{Fit, Gap, Graph};
-pub use layout::{Frame, Layout, NotInGraph, Place, Size};
+pub use layout::{CanvasPosition, Layout, NodeBounds, NotInGraph, Size};
 pub use names::{InputName, Name, NameError, NodeId, ParameterName};
 pub use node::{Body, File, Format, Input, InputKind, Kind, Node, Parameter, Reference, Slot};
 

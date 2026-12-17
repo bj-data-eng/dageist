@@ -1,6 +1,6 @@
 use crate::{
-    Body, Edit, EditError, File, Fit, Format, Frame, Gap, Graph, InputKind, InputName, Kind,
-    Layout, Name, NodeId, Parameter, ParameterName, Place, Reference, Slot,
+    Body, CanvasPosition, Edit, EditError, File, Fit, Format, Gap, Graph, InputKind, InputName,
+    Kind, Layout, Name, NodeBounds, NodeId, Parameter, ParameterName, Reference, Slot,
 };
 
 /// The id a test calls `label`: a UUID whose bytes are the label's, so that
@@ -496,15 +496,15 @@ fn readers_name_the_slot_they_read_through() {
 }
 
 #[test]
-fn a_layout_places_only_nodes_of_its_graph_and_drops_removed_ones() {
+fn a_layout_sets_bounds_only_for_nodes_of_its_graph_and_drops_removed_ones() {
     let graph = chain();
     let mut layout = Layout::new();
-    let frame = Frame {
-        place: Place { x: 40, y: -20 },
+    let bounds = NodeBounds {
+        position: CanvasPosition { x: 40, y: -20 },
         size: None,
     };
-    layout.set(&graph, &id("transform"), frame).unwrap();
-    assert!(layout.set(&graph, &id("missing"), frame).is_err());
+    layout.set(&graph, &id("transform"), bounds).unwrap();
+    assert!(layout.set(&graph, &id("missing"), bounds).is_err());
     let (graph, _) = edited(
         &graph,
         Edit::Remove {
@@ -512,7 +512,7 @@ fn a_layout_places_only_nodes_of_its_graph_and_drops_removed_ones() {
         },
     );
     layout.keep_to(&graph);
-    assert_eq!(layout.frame(&id("transform")), None);
+    assert_eq!(layout.bounds(&id("transform")), None);
 }
 
 #[test]

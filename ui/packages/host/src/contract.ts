@@ -443,10 +443,10 @@ export interface GraphParameterView {
 }
 
 /**
- * Where a node's box stands and, once resized, its size, in canvas units. Mirrors `FrameView` in
+ * The bounds of a node's box: where it is and, once resized, its size, in canvas units. Mirrors `BoundsView` in
  * crates/dageist-tauri/src/graph.rs.
  */
-export interface FrameView {
+export interface BoundsView {
   readonly x: number;
   readonly y: number;
   readonly width: number | null;
@@ -470,8 +470,8 @@ export interface NodeBoxView {
   readonly file: FileView | null;
   /** What keeps the node from being worked out, in words. */
   readonly problems: readonly string[];
-  /** Where its box stands, or `null` while it has not been placed. */
-  readonly frame: FrameView | null;
+  /** The bounds of its box, or `null` while it has none. */
+  readonly bounds: BoundsView | null;
 }
 
 /** The graph as the canvas draws it. Mirrors `GraphView` in crates/dageist-tauri/src/graph.rs. */
@@ -526,8 +526,8 @@ export type GraphEditAnswerView =
   /** The graph refused the edit and is still at `revision`. */
   | { readonly kind: 'refused'; readonly revision: number; readonly message: string };
 
-/** The revision the layout is at after a box was placed. Mirrors `PlacedView` in crates/dageist-tauri/src/graph.rs. */
-export interface PlacedView {
+/** The revision the layout is at after the bounds of a box were set. Mirrors `LayoutRevisionView` in crates/dageist-tauri/src/graph.rs. */
+export interface LayoutRevisionView {
   readonly layoutRevision: number;
 }
 
@@ -1697,10 +1697,14 @@ export interface Host {
    */
   readonly editGraph: (revision: number, edit: GraphEdit) => Promise<GraphEditAnswerView>;
   /**
-   * Places the box of `node` on the layout, which must be at `revision`. It rejects with `stale`
+   * Sets the bounds of the box of `node` on the layout, which must be at `revision`. It rejects with `stale`
    * when the layout is at another revision.
    */
-  readonly placeNode: (revision: number, node: string, frame: FrameView) => Promise<PlacedView>;
+  readonly setNodeBounds: (
+    revision: number,
+    node: string,
+    bounds: BoundsView,
+  ) => Promise<LayoutRevisionView>;
   /** Opens the system's file dialog and reports the file chosen, or `null`. */
   readonly chooseFile: (purpose: FilePurpose) => Promise<FileView | null>;
   /** Opens the system's folder dialog and reports the folder chosen, or `null`. */

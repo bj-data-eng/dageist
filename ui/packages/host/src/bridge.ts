@@ -25,7 +25,7 @@ import {
   decodeChosenFolder,
   decodeGraph,
   decodeGraphEditAnswer,
-  decodePlaced,
+  decodeLayoutRevision,
 } from './decode-graph';
 import { decodeBlock } from './decode-block';
 import { decodeRetried } from './decode-engine';
@@ -119,8 +119,8 @@ export function bridgeHost(): Host {
     engineMemory: async () => call('engine_memory', decodeMemory),
     editGraph: async (revision, edit) =>
       call('edit_graph', decodeGraphEditAnswer, { revision, edit }),
-    placeNode: async (revision, node, frame) =>
-      call('place_node', decodePlaced, { revision, node, frame }),
+    setNodeBounds: async (revision, node, bounds) =>
+      call('set_node_bounds', decodeLayoutRevision, { revision, node, bounds }),
     chooseFile: async (purpose) => call('choose_file', decodeChosenFile, { purpose }),
     chooseFolder: async () => call('choose_folder', decodeChosenFolder),
     openWorkspace: async (folder) => call('open_workspace', decodeGraph, { folder }),

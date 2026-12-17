@@ -6,7 +6,7 @@ import {
   decodeChosenFolder,
   decodeGraph,
   decodeGraphEditAnswer,
-  decodePlaced,
+  decodeLayoutRevision,
 } from './decode-graph';
 import graphFixture from '../fixtures/graph.json';
 import { replaced, without } from '../test-support/tamper';
@@ -60,7 +60,7 @@ describe('the graph the application opens on', () => {
       newInput: null,
       file: { path: '/sample/documents.parquet', format: 'parquet' },
       problems: [],
-      frame: null,
+      bounds: null,
     });
     expect(documents?.columns?.map((column) => column.name)).toEqual([
       'document_id',
@@ -119,13 +119,13 @@ describe('the graph the application opens on', () => {
   });
 
   it('refuses a box placed at a fraction', () => {
-    const tampered = replaced(graph, ['nodes', 0, 'frame'], {
+    const tampered = replaced(graph, ['nodes', 0, 'bounds'], {
       x: 1.5,
       y: 0,
       width: null,
       height: null,
     });
-    expect(refusal(decodeGraph, tampered).message).toContain('$.nodes[0].frame.x');
+    expect(refusal(decodeGraph, tampered).message).toContain('$.nodes[0].bounds.x');
   });
 });
 
@@ -145,8 +145,8 @@ describe('the answer to an edit of the graph', () => {
 
 describe('the layout revision and the file chosen', () => {
   it('reads the revision a placed box moved the layout to', () => {
-    expect(decodePlaced({ layoutRevision: 4 })).toEqual({ layoutRevision: 4 });
-    expect(() => decodePlaced({ layoutRevision: -1 })).toThrow(DecodeError);
+    expect(decodeLayoutRevision({ layoutRevision: 4 })).toEqual({ layoutRevision: 4 });
+    expect(() => decodeLayoutRevision({ layoutRevision: -1 })).toThrow(DecodeError);
   });
 
   it('reads a chosen file, or `null` where none is chosen', () => {

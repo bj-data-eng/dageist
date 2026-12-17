@@ -43,7 +43,7 @@ use crate::document::{EditRequest, document_state_view, edit_view};
 use crate::failure::ErrorView;
 use crate::graph::workspace::Workspace;
 use crate::graph::{
-    FrameView, GraphEditRequest, edit_graph_view, graph_view, open_workspace_view, place_view,
+    BoundsView, GraphEditRequest, edit_graph_view, graph_view, open_workspace_view, set_bounds_view,
 };
 use crate::identity::identity_view;
 use crate::node::{node_view, rows_view};
@@ -139,10 +139,10 @@ struct GraphEditArguments {
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-struct PlaceArguments {
+struct BoundsArguments {
     revision: u64,
     node: String,
-    frame: FrameView,
+    bounds: BoundsView,
 }
 
 #[derive(serde::Deserialize)]
@@ -252,7 +252,7 @@ enum Command {
     RetryEngine,
     EngineMemory,
     EditGraph,
-    PlaceNode,
+    SetNodeBounds,
     OpenWorkspace,
     ChooseFile,
     ChooseFolder,
@@ -280,7 +280,7 @@ impl Command {
         Self::RetryEngine,
         Self::EngineMemory,
         Self::EditGraph,
-        Self::PlaceNode,
+        Self::SetNodeBounds,
         Self::OpenWorkspace,
         Self::ChooseFile,
         Self::ChooseFolder,
@@ -308,7 +308,7 @@ impl Command {
             Self::RetryEngine => "retry_engine",
             Self::EngineMemory => "engine_memory",
             Self::EditGraph => "edit_graph",
-            Self::PlaceNode => "place_node",
+            Self::SetNodeBounds => "set_node_bounds",
             Self::OpenWorkspace => "open_workspace",
             Self::ChooseFile => "choose_file",
             Self::ChooseFolder => "choose_folder",
@@ -361,13 +361,18 @@ impl Command {
                 let GraphEditArguments { revision, edit } = arguments(body)?;
                 json(&edit_graph_view(&session.workspace, revision, &edit)?)
             }
-            Self::PlaceNode => {
-                let PlaceArguments {
+            Self::SetNodeBounds => {
+                let BoundsArguments {
                     revision,
                     node,
-                    frame,
+                    bounds,
                 } = arguments(body)?;
-                json(&place_view(&session.workspace, revision, &node, frame)?)
+                json(&set_bounds_view(
+                    &session.workspace,
+                    revision,
+                    &node,
+                    bounds,
+                )?)
             }
             Self::OpenWorkspace => {
                 let FolderArguments { folder } = arguments(body)?;

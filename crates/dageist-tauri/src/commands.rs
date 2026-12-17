@@ -26,7 +26,7 @@ registered! {
     startup::retry_engine,
     memory::engine_memory,
     graph::edit_graph,
-    graph::place_node,
+    graph::set_node_bounds,
     graph::open_workspace,
     dialog::choose_file,
     dialog::choose_folder,
