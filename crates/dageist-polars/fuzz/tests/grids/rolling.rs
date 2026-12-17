@@ -386,7 +386,7 @@ impl ExpressionContext {
 
     /// A select, and every other context left out for `reason`.
     pub(super) fn select_only(reason: &'static str) -> Choices<Self> {
-        let mut axis = Choices::of("place", [("select", select())]);
+        let mut axis = Choices::of("context", [("select", select())]);
         for context in Context::all() {
             if context != Context::step(Outer::Select) {
                 axis = axis.leave_out(context.name(), reason);
@@ -780,9 +780,9 @@ pub(super) fn key_forms() -> Choices<(Form, Form)> {
 /// defaults, and with more samples than its window holds.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("rolling-places")
+    Grid::<Point>::new("rolling-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -801,9 +801,9 @@ fn contexts_grid() -> Verdicts<Outcome> {
 /// a key of one class.
 fn by_contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("rolling-by-places")
+    Grid::<Point>::new("rolling-by-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -878,7 +878,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
-                    .one_of("place", KEYS)
+                    .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"]),
                 "a key that is wholly one value, a literal or the one value of a column, is taken \
                  whole by Polars whatever methods it holds, as a sort key or an order key of a \
@@ -906,7 +906,7 @@ fn known() -> Vec<Known<Kind>> {
             ]),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "filter > condition.value"),
+                Pattern::new().is("context", "filter > condition.value"),
                 "the walk refuses a condition that gives the predicate of a filter and a null for \
                  the other rows by the rule filter-predicate-is-boolean, whatever the call is: \
                  Polars accepts the condition as a Boolean, and the call is not why it is refused",
@@ -914,7 +914,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("rule filter-predicate-is-boolean"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "having"),
+                Pattern::new().is("context", "having"),
                 "a rolling method of a literal, or of one value, that gives a null where a window \
                  holds too few values is a null whatever its dtype is, which Polars accepts as the \
                  predicate of a `having`, where the walk reads the dtype of what it gives and \
@@ -974,7 +974,7 @@ fn known_data() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("place", "pivot aggregate")
+                .is("context", "pivot aggregate")
                 .is("form", "the first row"),
             "a pivot's aggregate takes the key of a window, the group's own values, beside the \
              first row of them, where Polars refuses the same beside a column of a table and in an \
@@ -986,7 +986,7 @@ fn known_data() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("place", "pivot aggregate")
+                .is("context", "pivot aggregate")
                 .one_of("method", ["Expr.rolling_rank", "Expr.rolling_rank_by"]),
             "Polars gives the ranks of a group in which no window holds enough values as another \
              dtype than the ranks of a group in which one does, and cannot gather them into the \
@@ -998,7 +998,7 @@ fn known_data() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.rolling_rank_by").one_of(
-                "place",
+                "context",
                 [
                     "aggregate",
                     "aggregate > condition.value",

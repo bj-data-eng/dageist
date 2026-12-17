@@ -1,7 +1,7 @@
 //! Walking an expression: its first call, then each method after it.
 
 use super::arguments::option_words;
-use super::by_place::{Picked, is_a_value_of_named_columns, is_by_place, picked};
+use super::by_index::{Picked, is_a_value_of_named_columns, is_by_index, picked};
 use super::conditions::{array_widths, arrays_of_other_widths, structs_of_other_fields, unify};
 use super::counts::{
     broadcast, differs_from_the_receiver_in_number, given_other_than_one_value,
@@ -533,7 +533,7 @@ impl Walker<'_> {
                     verdict = Verdict::Refused(refusal);
                 }
                 if !refused_by_a_rule(&verdict)
-                    && is_by_place(start.entry_id())
+                    && is_by_index(start.entry_id())
                     && picked(start, self.read_against(), self.in_a_pivot_aggregate())
                         == Some(Picked::ReadsAColumn)
                     && let Err(refusal) = rule_forbids_a_column_read_in_a_pivot()
@@ -749,7 +749,7 @@ impl Walker<'_> {
         let mut listed: Option<Vec<String>> = match expression.start() {
             Start::Call(start) if start.entry_id() == "polars.col" => named_by_col(start),
             // The columns an index picks are named as the table names them, where it is known.
-            Start::Call(start) if is_by_place(start.entry_id()) => {
+            Start::Call(start) if is_by_index(start.entry_id()) => {
                 match picked(start, self.read_against(), self.in_a_pivot_aggregate()) {
                     Some(Picked::Columns(names)) => Some(names),
                     _ => None,
@@ -759,7 +759,7 @@ impl Walker<'_> {
         };
         let mut listed_is_open = picks_by_a_pattern(expression.start())
             || matches!(expression.start(), Start::Call(start)
-                if is_by_place(start.entry_id()) && listed.is_none());
+                if is_by_index(start.entry_id()) && listed.is_none());
         // What is given what gives no expression, and does not leave it out, gives no column.
         if start_given_none {
             listed = Some(Vec::new());

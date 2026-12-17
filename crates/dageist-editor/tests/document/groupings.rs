@@ -86,7 +86,7 @@ fn an_expression_that_stops_before_a_finishing_call_is_refused_with_the_reason()
 }
 
 #[test]
-fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_place() {
+fn a_call_that_cannot_follow_the_one_before_it_is_refused_at_its_location() {
     let cases: [(Vec<Value>, usize, &str); 4] = [
         (vec![len(), len()], 1, "a finished `group_by`"),
         (vec![len(), having()], 1, "a finished `group_by`"),

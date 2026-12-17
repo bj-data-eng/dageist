@@ -89,7 +89,7 @@ fn typed_null(class: Representative) -> Value {
 
 fn contexts() -> Choices<Context> {
     Choices::of(
-        "place",
+        "context",
         [
             ("a select", Context::Select),
             ("an aggregate of a group", Context::Aggregate),
@@ -195,7 +195,7 @@ fn divisors() -> Choices<Value> {
 }
 
 fn case(point: &Point) -> Result<Case, String> {
-    let context = point.context.ok_or("no place")?;
+    let context = point.context.ok_or("no context")?;
     let by = point.division.ok_or("no division")?;
     let division = then(
         point.receiver.clone().ok_or("no receiver")?,

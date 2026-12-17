@@ -185,7 +185,7 @@ pub(crate) enum CandidateRequest {
 }
 
 /// The argument a candidate would be given: a parameter of a method that
-/// stands where `place` says.
+/// stands where `insertion_point` says.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct ArgumentRequest {

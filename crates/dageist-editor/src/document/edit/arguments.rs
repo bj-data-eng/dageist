@@ -25,7 +25,7 @@ enum Change {
 }
 
 impl Document {
-    /// The document with the argument at `place` set to `value`, in place of
+    /// The document with the argument at `location` set to `value`, in place of
     /// what was there.
     ///
     /// The `Location` ends at a parameter, which is given `value` if it was not
@@ -98,7 +98,7 @@ impl Document {
         }
     }
 
-    /// The document with the argument at `place` taken away, so that the
+    /// The document with the argument at `location` taken away, so that the
     /// parameter holds its default again. The `Location` ends at the parameter.
     ///
     /// # Errors
@@ -360,7 +360,7 @@ impl Document {
         )
     }
 
-    /// Makes `change` to the list at `list`, as an edit at `place`. A list
+    /// Makes `change` to the list at `list`, as an edit at `location`. A list
     /// that is the argument of a parameter is changed with the call that holds
     /// it, so that what it keeps in step goes with it.
     fn change_list(

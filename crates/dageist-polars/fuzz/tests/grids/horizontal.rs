@@ -938,9 +938,9 @@ fn separators_grid() -> Verdicts<Outcome> {
 /// of the first.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("horizontal-places")
+    Grid::<Point>::new("horizontal-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -1026,7 +1026,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::CannotTellPolarsAllows,
                 Pattern::new()
                     .is("function", "polars.cum_sum_horizontal")
-                    .is("place", "pivot aggregate"),
+                    .is("context", "pivot aggregate"),
                 "the walk does not follow what the values of a pivot's group are named, which the \
                  fields of the struct that a call makes of them are named after, so it does not \
                  say whether the names that call reads or renames are fields of it, and leaves it \
@@ -1035,7 +1035,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("the fields of the `Struct` are not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "pivot aggregate"),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregate that gives a value for each row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
@@ -1098,7 +1098,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("list lengths differed"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "filter > condition.value"),
+                Pattern::new().is("context", "filter > condition.value"),
                 "the walk refuses a condition that gives the predicate of a filter and a null for the \
                  other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars \
                  takes the condition as a Boolean, and the call is not why it is refused",
@@ -1108,7 +1108,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
                     .one_of("function", ["polars.all_horizontal", "polars.any_horizontal"])
-                    .one_of("place", ["filter", "filter > condition.predicate"]),
+                    .one_of("context", ["filter", "filter > condition.predicate"]),
                 "Polars reads the dtype of the predicate of a filter before it casts the \
                  expressions of the call to a Boolean, so it refuses the call of numbers there and \
                  takes it where another call stands over it, a disagreement of its own that the \

@@ -120,7 +120,7 @@ pub fn operand_causes<'a>(call: &'a Call, at: &Location, pivot: bool) -> Vec<Lit
     found
 }
 
-/// `expression`, at `place`, if it begins with a literal, and the expressions inside it that do.
+/// `expression`, at `location`, if it begins with a literal, and the expressions inside it that do.
 /// What stands for a literal is replaced whole, with the methods that belong to it, so only the
 /// methods after those are looked into.
 fn causes_inside<'a>(

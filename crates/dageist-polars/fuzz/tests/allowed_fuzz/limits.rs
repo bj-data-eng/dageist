@@ -837,7 +837,7 @@ impl Limit {
                 "a count of values that the data decide is one value by what they are made of, which no rows, ties or nulls in the columns change, where the tables measured counts that the rows decide"
             }
             Self::AGatherBeyondTheRows => {
-                "a gather, or a list's or an array's get, refuses a place beyond the rows it follows when they run, and every place where the table has none, where the tables measured one that gives a null for it"
+                "a gather, or a list's or an array's get, refuses an index beyond the rows it follows when they run, and every index where the table has none, where the tables measured one that gives a null for it"
             }
             Self::APartPolarsFoldsToANull => {
                 "Polars folds a comparison or an arithmetic with a null literal into a null before it runs what that call followed, so a part inside it is never met, where the tables judged the part as written"
@@ -1154,7 +1154,7 @@ fn compares_with_a_null(call: &Call) -> bool {
             .any(|(_, operand)| is_the_bare_null_literal(operand))
 }
 
-/// Whether a method of `chain`, which is at `place`, before the call at `at` is a bitwise call
+/// Whether a method of `chain`, which is at `location`, before the call at `at` is a bitwise call
 /// given the null literal that follows integers, as the tables say: the bitwise call of an integer
 /// with a null is a null in each row, where one of a `Boolean` is not (a null with a true is a
 /// true).
@@ -1186,7 +1186,7 @@ fn is_a_bitwise_call(call: &Call) -> bool {
     matches!(call.entry_id(), "Expr.and_" | "Expr.or_" | "Expr.xor")
 }
 
-/// What the tables say the expression at `place` is after its first `done` methods: its first call
+/// What the tables say the expression at `location` is after its first `done` methods: its first call
 /// for a `done` of 0.
 fn class_after(
     prediction: &Prediction,
@@ -1203,7 +1203,7 @@ fn class_after(
     }
 }
 
-/// Whether the tables give the whole of `expression`, at `place`, the dtype Null.
+/// Whether the tables give the whole of `expression`, at `location`, the dtype Null.
 fn is_a_null(prediction: &Prediction, expression: &Expression, location: &Location) -> bool {
     class_after(prediction, location, expression.links().len()) == Some(Representative::Null)
 }
@@ -1252,7 +1252,7 @@ fn nulls_along(
     along
 }
 
-/// Every expression inside `expression`, which is at `place`, itself first, and where each is.
+/// Every expression inside `expression`, which is at `location`, itself first, and where each is.
 fn expressions_inside<'a>(
     expression: &'a Expression,
     location: &Location,
@@ -1654,7 +1654,7 @@ enum Node<'a> {
     Expression(&'a Expression),
 }
 
-/// Whether the call at `place` is one that the tables judge by its values apart, each beside a
+/// Whether the call at `location` is one that the tables judge by its values apart, each beside a
 /// companion that stands for the others: a replacement, an interval, a test of closeness and a
 /// replacement of the parts of a date, which they judge by what it follows and by what it is
 /// given. Polars refuses the call for any of them, so what it says of the part is not the reason
@@ -1672,7 +1672,7 @@ pub fn judges_its_values_apart(case: &Case, location: &Location) -> bool {
     })
 }
 
-/// Follows `place` through the document.
+/// Follows `location` through the document.
 fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
     let mut locus = Locus {
         top: None,
@@ -5883,7 +5883,7 @@ pub fn a_key_drops_values(case: &Case) -> bool {
         .any(|key| matches!(key, Value::Expression(key) if any_call(key, &is_a_drop)))
 }
 
-/// Whether the predicate of a `having` at `place` is null in every group of the sample: the step's
+/// Whether the predicate of a `having` at `location` is null in every group of the sample: the step's
 /// group by is run with that predicate, tested for being no null, as its only aggregate.
 fn is_null_in_every_group(case: &Case, location: &Location) -> bool {
     let step = &case.document.steps()[0];
@@ -5974,7 +5974,7 @@ pub fn keys_as_a_select(case: &Case) -> Option<Case> {
     })
 }
 
-/// The expression of a step that groups that `place` is in, alone in a `select` of the same frames,
+/// The expression of a step that groups that `location` is in, alone in a `select` of the same frames,
 /// or every expression the step holds where the location does not name one, as a refusal of the
 /// rows does not.
 pub fn as_a_select(case: &Case, location: Option<&Location>) -> Option<Case> {
@@ -6002,7 +6002,7 @@ pub fn as_a_select(case: &Case, location: Option<&Location>) -> Option<Case> {
     })
 }
 
-/// Whether `place` is in a call after the group by of a step that groups, which evaluates its
+/// Whether `location` is in a call after the group by of a step that groups, which evaluates its
 /// expressions on the values of each group: the aggregates of `agg` and the predicates of `having`.
 /// The keys of the group by are in the call itself, and are evaluated as the items of a select are.
 fn is_in_a_call_after_the_group_by(location: &Location) -> bool {
@@ -6086,7 +6086,7 @@ fn refused_by_the_group_alone(case: &Case, refusal: &Refusal) -> bool {
     })
 }
 
-/// The expression of the step's own call or of a call after it that `place` is in.
+/// The expression of the step's own call or of a call after it that `location` is in.
 fn expression_at(step: &Step, location: &Location) -> Option<Expression> {
     let mut path = location.path().iter();
     let call = match location.path().first()? {
@@ -6286,7 +6286,7 @@ mod tests {
         }
     }
 
-    /// The tables refuse the case at `place`, at `stage`, and Polars allows it.
+    /// The tables refuse the case at `location`, at `stage`, and Polars allows it.
     fn tables_refuse(
         case: &Case,
         location: Location,
@@ -6304,7 +6304,7 @@ mod tests {
         excuses(case, &prediction(verdict, Vec::new()), &Observed::default())
     }
 
-    /// A named rule refuses the case at `place`, and Polars allows it.
+    /// A named rule refuses the case at `location`, and Polars allows it.
     fn rule_refuses(
         case: &Case,
         location: Location,
@@ -6322,7 +6322,7 @@ mod tests {
         excuses(case, &prediction(verdict, Vec::new()), &Observed::default())
     }
 
-    /// The tables allow the case and Polars refuses it, at `place` if it said.
+    /// The tables allow the case and Polars refuses it, at `location` if it said.
     fn polars_refuses(
         case: &Case,
         location: Option<Location>,
@@ -6344,7 +6344,7 @@ mod tests {
     }
 
     /// The tables allow the case, as they do, so the prediction is theirs and not made up, and
-    /// Polars refuses it at `place`, if it said.
+    /// Polars refuses it at `location`, if it said.
     fn polars_refuses_what_the_tables_allow(
         case: &Case,
         location: Option<Location>,
@@ -6738,7 +6738,7 @@ mod tests {
         );
     }
 
-    /// What the limits make of the tables refusing `case` at `place`, at the rows, for `reason`,
+    /// What the limits make of the tables refusing `case` at `location`, at the rows, for `reason`,
     /// asked on a stack that Polars' query plans fit on: the limit runs Polars again.
     fn refused_by_the_tables_at(case: &Case, location: Location, reason: &str) -> Vec<Limit> {
         std::thread::scope(|scope| {

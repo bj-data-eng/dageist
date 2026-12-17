@@ -356,16 +356,25 @@ fn every_summary_word_has_a_phrase_that_fills_exactly_its_placeholders() {
     assert_eq!(said, listed, "a phrase for each word");
     for phrase in phrases {
         let word = phrase.word();
-        let mut filled: Vec<&str> = phrase.fill().iter().map(|(place, _)| *place).collect();
+        let mut filled: Vec<&str> = phrase
+            .fill()
+            .iter()
+            .map(|(placeholder, _)| *placeholder)
+            .collect();
         filled.sort_unstable();
-        let mut expected = word.places().to_vec();
+        let mut expected = word.placeholders().to_vec();
         expected.sort_unstable();
-        assert_eq!(filled, expected, "the places {} is filled at", word.key());
+        assert_eq!(
+            filled,
+            expected,
+            "the placeholders {} is filled at",
+            word.key()
+        );
         let text = words.say(phrase);
         assert!(!text.is_empty(), "{} has no words", word.key());
         assert!(
             !text.contains('{'),
-            "{} has a place left: {text}",
+            "{} has a placeholder left: {text}",
             word.key()
         );
     }
@@ -401,7 +410,7 @@ fn each_placeholder_is_filled_once_whatever_it_is_filled_with() {
 }
 
 #[test]
-fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_place_is_refused() {
+fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_placeholder_is_refused() {
     let english = ENGLISH.lines().collect::<Vec<_>>().join("\n");
     // A file with no summary table gives no words, as one with no entries gives no entry.
     let (without, _) = english
@@ -410,10 +419,10 @@ fn a_language_file_with_a_summary_word_missing_or_in_the_wrong_place_is_refused(
     let words = Words::parse(without).expect("a language file");
     assert_eq!(words.say(SummaryPhrase::NoFields), "");
 
-    let wrong_location = english.replacen("{count} columns", "{number} columns", 1);
+    let wrong_placeholder = english.replacen("{count} columns", "{number} columns", 1);
     assert_eq!(
-        Words::parse(&wrong_location).unwrap_err(),
-        WordsError::Places {
+        Words::parse(&wrong_placeholder).unwrap_err(),
+        WordsError::Placeholders {
             path: "summary.fields".to_owned(),
             expected: &["count"]
         }
@@ -798,8 +807,8 @@ fn every_entry_is_in_a_part_whose_hints_are_held() {
 
 /// Every family title, dtype hint, step head and summary word of a language file that holds a
 /// phrase or word of the lists, and every summary word that calls a frame's columns fields. A
-/// summary word is held as it is said, each place filled by [`one_phrase_of_each`], so that the
-/// name of a place such as `{fields}` is not read as a word.
+/// summary word is held as it is said, each placeholder filled by [`one_phrase_of_each`], so that the
+/// name of a placeholder such as `{fields}` is not read as a word.
 fn titles_heads_and_summary_out_of_standard_terms(words: &Words) -> Vec<String> {
     let mut texts = Vec::new();
     for family in Family::ALL {

@@ -353,7 +353,7 @@ fn a_pivot_aggregate_must_give_one_value_although_polars_lets_it_give_more() {
 }
 
 #[test]
-fn element_stands_in_a_pivot_aggregate_and_nowhere_else() {
+fn element_is_in_a_pivot_aggregate_and_nowhere_else() {
     let start = |context| InsertionPoint::new(context, After::Start);
     let in_pivot = verdict(
         "polars.element",
@@ -392,7 +392,7 @@ fn element_stands_in_a_pivot_aggregate_and_nowhere_else() {
     );
 }
 
-/// What is offered at `place` for the entry `id` that gives `dtype`, by what
+/// What is offered at `insertion_point` for the entry `id` that gives `dtype`, by what
 /// the call decides.
 
 #[test]
@@ -720,11 +720,7 @@ fn filter_after(dtype: Representative) -> InsertionPoint {
 /// Asserts that `id` is offered after `receiver` in a filter's predicate, as a method to be
 /// continued: it gives `shape`, and the expression may not end there, since a predicate ends
 /// `Boolean`.
-fn assert_stands_in_the_middle_of_a_filter_predicate(
-    id: &str,
-    receiver: Representative,
-    shape: Shape,
-) {
+fn assert_is_in_the_middle_of_a_filter_predicate(id: &str, receiver: Representative, shape: Shape) {
     let offered = verdict(id, &filter_after(receiver), &[]);
     let allowance = offered
         .allowance()
@@ -746,13 +742,13 @@ fn assert_stands_in_the_middle_of_a_filter_predicate(
 }
 
 #[test]
-fn dt_date_after_a_datetime_may_stand_in_the_middle_of_a_filter_predicate() {
+fn dt_date_after_a_datetime_may_be_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: the date of a timestamp, tested for a value, filters.
     assert!(matches!(
         filtered(Representative::Datetime, col("a").dt().date().is_not_null()),
         Seen::Ran(_)
     ));
-    assert_stands_in_the_middle_of_a_filter_predicate(
+    assert_is_in_the_middle_of_a_filter_predicate(
         "Expr.dt.date",
         Representative::Datetime,
         Shape::Many,
@@ -760,13 +756,13 @@ fn dt_date_after_a_datetime_may_stand_in_the_middle_of_a_filter_predicate() {
 }
 
 #[test]
-fn cum_sum_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
+fn cum_sum_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a running sum compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").cum_sum(false).gt(2)),
         Seen::Ran(_)
     ));
-    assert_stands_in_the_middle_of_a_filter_predicate(
+    assert_is_in_the_middle_of_a_filter_predicate(
         "Expr.cum_sum",
         Representative::Int64,
         Shape::Many,
@@ -774,35 +770,27 @@ fn cum_sum_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
 }
 
 #[test]
-fn sum_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
+fn sum_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a total compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").sum().gt(2)),
         Seen::Ran(_)
     ));
-    assert_stands_in_the_middle_of_a_filter_predicate(
-        "Expr.sum",
-        Representative::Int64,
-        Shape::One,
-    );
+    assert_is_in_the_middle_of_a_filter_predicate("Expr.sum", Representative::Int64, Shape::One);
 }
 
 #[test]
-fn len_after_an_integer_may_stand_in_the_middle_of_a_filter_predicate() {
+fn len_after_an_integer_may_be_in_the_middle_of_a_filter_predicate() {
     // Polars, by hand: a count compared with a number filters.
     assert!(matches!(
         filtered(Representative::Int64, col("a").len().gt(0)),
         Seen::Ran(_)
     ));
-    assert_stands_in_the_middle_of_a_filter_predicate(
-        "Expr.len",
-        Representative::Int64,
-        Shape::One,
-    );
+    assert_is_in_the_middle_of_a_filter_predicate("Expr.len", Representative::Int64, Shape::One);
 }
 
 #[test]
-fn the_methods_that_may_stand_in_a_filter_predicate_are_offered_in_the_values_of_its_conditions() {
+fn the_methods_that_may_be_in_a_filter_predicate_are_offered_in_the_values_of_its_conditions() {
     // `filter(when(f).then(a.cum_sum() > 2).otherwise(true))`: the value of a
     // condition in a filter is continued to a Boolean as the predicate is.
     // Polars, by hand.

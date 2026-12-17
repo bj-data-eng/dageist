@@ -603,9 +603,9 @@ fn context_forms() -> Choices<Given> {
 /// value of it, for `signed` and four dtypes, in each engine.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("reinterpret-places")
+    Grid::<Point>::new("reinterpret-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -810,7 +810,7 @@ fn numbers_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("reinterpret-open-numbers")
         .axis(
-            ExpressionContext::axis("place").keep_unless(|_, expression_context| {
+            ExpressionContext::axis("context").keep_unless(|_, expression_context| {
                 (*expression_context == ExpressionContext::PivotAggregate).then(|| {
                     "a pivot's aggregate is evaluated on the values of each group, which a literal \
                      does not read; the grid of the contexts crosses it over columns"
@@ -941,7 +941,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     ["join_left > over.partition_by", "join_left > over.order_by"],
                 )
                 .one_of("call", calls_python_refuses(&context_forms())),
@@ -952,7 +952,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "aggregate > over.partition_by",
                         "having > over.partition_by",
@@ -965,7 +965,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         .saying("reinterpret requires exactly one of"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
              where the walk refuses it: stricter by design",
         )
@@ -1010,7 +1010,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("place", ORDER_KEYS)
+                .one_of("context", ORDER_KEYS)
                 .is("dtype", "without a dtype")
                 .one_of("call", ["signed=true", "signed=false"]),
             "a key that is one value, as a literal is, is taken whole by Polars as the key of a \
@@ -1023,7 +1023,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("place", ["aggregate > over.order_by", "join_left"])
+                .one_of("context", ["aggregate > over.order_by", "join_left"])
                 .is("between", "a running sum"),
             "Polars accepts a key that is wholly one value, a literal that a cumulative sum \
              follows, as a join's left key and as the key that orders a window in an aggregation \
@@ -1049,7 +1049,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Pattern::new()
                 .is("dtype", "without a dtype")
                 .is("between", "a sum with a number typed in")
-                .one_of("place", ORDER_KEYS),
+                .one_of("context", ORDER_KEYS),
             "a literal without an explicit dtype that is added to another literal is the supertype \
              of the two, which Polars gives a dtype and the walk leaves not known (#227), so that \
              it stops before the reinterpretation and does not reach the rule that refuses it, \
@@ -1082,7 +1082,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .is("place", "having > over.order_by")
+                .is("context", "having > over.order_by")
                 .is("dtype", "without a dtype")
                 .one_of("between", betweens_with_a_typed_operand()),
             "Polars refuses a window in the predicate of a group whatever literal orders it, as \
@@ -1098,7 +1098,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     ["join_left > over.partition_by", "join_left > over.order_by"],
                 )
                 .one_of("call", calls_python_refuses(&number_forms())),
@@ -1109,7 +1109,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "join_left",
                         "join_left > condition.predicate",
@@ -1125,7 +1125,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "aggregate > over.partition_by",
                         "having > over.partition_by",
@@ -1150,7 +1150,7 @@ fn known_of_the_numbers() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     ["aggregate > over.order_by", "having > over.order_by"],
                 )
                 .is("between", "a running sum")

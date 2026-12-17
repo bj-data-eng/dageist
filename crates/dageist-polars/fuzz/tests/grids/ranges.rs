@@ -622,7 +622,7 @@ fn counts_typed_in() -> Vec<Typed> {
             ]),
         ),
         ran(
-            "int_range from a place to itself",
+            "int_range from a context to itself",
             int_range(vec![
                 ("start", integer_literal(5)),
                 ("end", integer_literal(5)),
@@ -1682,7 +1682,7 @@ fn contexts() -> Choices<RangeContext> {
             ])
         }),
     ];
-    Choices::of("place", cases)
+    Choices::of("context", cases)
 }
 
 fn start_call(expression: &Value) -> Value {
@@ -1729,13 +1729,13 @@ fn parameter_cases() -> Choices<Value> {
 
 #[test]
 fn every_parameter_of_a_range_is_given_one_value_as_polars_asks_in_every_context() {
-    Grid::<(Option<Value>, Option<RangeContext>)>::new("range-parameter-places")
+    Grid::<(Option<Value>, Option<RangeContext>)>::new("range-parameter-contexts")
         .axis(parameter_cases(), |point, start| {
             point.0 = Some(start.clone())
         })
         .axis(contexts(), |point, context| point.1 = Some(*context))
         .judge(|(start, context)| {
-            let report = context.expect("a place")(start.as_ref().expect("a range"));
+            let report = context.expect("a context")(start.as_ref().expect("a range"));
             compare(&report, None).second_judge(parity::unwired())
         })
         .assert_agree(&[], 812);
@@ -2241,7 +2241,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             ),
         ),
         (
-            "the places of a range in a column, accumulated",
+            "the contexts of a range in a column, accumulated",
             on_column(
                 "a",
                 vec![with("Expr.gather", "indices", four()), cum(), head()],

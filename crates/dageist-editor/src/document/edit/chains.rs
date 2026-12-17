@@ -71,11 +71,11 @@ impl Document {
         })
     }
 
-    /// The document with the expression up to and including `place` made the first value of the
-    /// function `entry`, which begins the expression instead, and the methods after `place` kept
+    /// The document with the expression up to and including `location` made the first value of the
+    /// function `entry`, which begins the expression instead, and the methods after `location` kept
     /// after the function.
     ///
-    /// `place` is a method, which the expression comes to as its last, or the first call of an
+    /// `location` is a method, which the expression comes to as its last, or the first call of an
     /// expression, which is then the whole expression. The first value is the first the function
     /// takes of an expression, as [`allowed::wrapped_parameter`](crate::allowed::wrapped_parameter)
     /// says: the one item of its list of values, or its first argument, such as the `year` of
@@ -90,7 +90,7 @@ impl Document {
     /// When the `Location` names no method or first call of an expression, `entry` is not in the
     /// catalogue or is not a function that begins an expression, the function takes no expression
     /// to wrap the expression in ([`EditProblem::TakesNoChain`]), or the model refuses the result:
-    /// the expression up to `place` is not a whole expression, as a condition truncated before its
+    /// the expression up to `location` is not a whole expression, as a condition truncated before its
     /// `otherwise` is not.
     pub fn wrap_chain(&self, location: &Location, entry: &str) -> Result<Self, EditError> {
         let (expression, through) = wrapped_through(location)?;
@@ -249,7 +249,7 @@ impl Document {
     }
 
     /// The document with the expression made again by `change`, which is at
-    /// the first `walk` segments of `place`; an error is for `place`.
+    /// the first `walk` segments of `location`; an error is for `location`.
     pub(super) fn with_expression(
         &self,
         location: &Location,
@@ -270,7 +270,7 @@ impl Document {
     }
 }
 
-/// The `Location` of the expression whose first call or method `place` is, and the index of the
+/// The `Location` of the expression whose first call or method `location` is, and the index of the
 /// method, which is `None` for the first call.
 fn wrapped_through(location: &Location) -> Result<(Location, Option<usize>), EditError> {
     if let Some((Segment::Start, before)) = location.path().split_last() {

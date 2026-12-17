@@ -768,7 +768,7 @@ fn joined_on(key: Value) -> Walk {
 }
 
 #[test]
-fn alias_is_refused_wherever_it_stands_in_a_join_key_and_the_name_methods_are_not() {
+fn alias_is_refused_anywhere_in_a_join_key_and_the_name_methods_are_not() {
     let aliased = joined_on(field_then("Ab", vec![alias("w")]));
     assert_eq!(rule_of(&aliased), Some(Rule::AliasIsNoJoinKey.name()));
     let nested = joined_on(field_then(

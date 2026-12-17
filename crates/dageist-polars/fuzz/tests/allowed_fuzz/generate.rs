@@ -5367,7 +5367,7 @@ mod tests {
             arrays.contains(&1) && arrays.contains(&2) && arrays.contains(&3),
             "{arrays:?}"
         );
-        assert!(unnamed > 20, "{unnamed} arrays are named by their places");
+        assert!(unnamed > 20, "{unnamed} arrays are named by their indices");
         // Polars' plan makes one field of a name given twice and its rows two of one name, which
         // no column can hold: the editor refuses it, and a campaign does not draw it.
         assert_eq!(repeated, 0, "{repeated} conversions are given a name twice");

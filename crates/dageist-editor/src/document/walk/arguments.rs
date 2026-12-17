@@ -1,6 +1,6 @@
 //! Walking the arguments of a call, and what the tables are told of them.
 
-use super::by_place::{Picked, picked};
+use super::by_index::{Picked, picked};
 use super::counts::imploded;
 use super::literals::{literal_class, typed_list_of};
 use super::output_names::Reading;

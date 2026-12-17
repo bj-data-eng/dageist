@@ -247,8 +247,8 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
         id,
     );
     assert_eq!(
-        serde_json::to_value(WireLocation::from_model(&relative).expect("a relative place"))
-            .expect("place JSON"),
+        serde_json::to_value(WireLocation::from_model(&relative).expect("a relative location"))
+            .expect("location JSON"),
         json!({"step_index":null,"step_id":null,"path":[
             {"parameter":{"name":"named_exprs"}},
             {"item":{"index":3}},
@@ -264,12 +264,12 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
         relative.clone().in_step(0, None),
         relative.in_step(usize::MAX, Some(id)),
     ] {
-        let wire = WireLocation::from_model(&location).expect("a valid place");
-        let json = serde_json::to_value(wire).expect("place JSON");
+        let wire = WireLocation::from_model(&location).expect("a valid location");
+        let json = serde_json::to_value(wire).expect("location JSON");
         let found = serde_json::from_value::<WireLocation>(json)
-            .expect("place shape")
+            .expect("location shape")
             .into_model()
-            .expect("place model");
+            .expect("location model");
         assert_eq!(found, location);
         assert_eq!(found.to_string(), location.to_string());
     }

@@ -2008,7 +2008,7 @@ pub fn settle_by_values_that_differ(case: &Case, refused: &Refused) -> Option<Se
 }
 
 /// Whether `case`, which Polars refuses, is allowed every time it is run with the predicate that
-/// holds `place` made `false`, and no other: that predicate is why it is refused.
+/// holds `location` made `false`, and no other: that predicate is why it is refused.
 fn is_refused_for_its_predicate(case: &Case, location: &Location) -> bool {
     let path = location.path();
     // The predicate is the item after the last `predicates` the location goes through, and that is
@@ -2302,7 +2302,7 @@ pub fn settle_by_evaluating_the_condition(case: &Case, refused: &Refused) -> Opt
     })
 }
 
-/// Whether Polars' refusal is in the predicate at `place`: it names no location, as when the rows
+/// Whether Polars' refusal is in the predicate at `location`: it names no location, as when the rows
 /// are refused, or a location within the predicate.
 fn lies_in(refusal: &Refusal, location: &Location) -> bool {
     refusal

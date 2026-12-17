@@ -377,7 +377,7 @@ impl Walker<'_> {
         Ok(())
     }
 
-    /// Refuses at `place`, with the words of a rule, the walk of a step as `refuse` does.
+    /// Refuses at `location`, with the words of a rule, the walk of a step as `refuse` does.
     fn refuse_rule(&mut self, location: Vec<Segment>, refused: (Rule, String)) {
         self.path = location;
         self.refuse(&rule_refusal_because(refused.0, &refused.1), false);
@@ -414,7 +414,7 @@ impl Walker<'_> {
         step.walk(index, source, self.inputs, self.questions)
     }
 
-    /// Refuses the step at `place` with what the walk of a select refuses, where it refuses one, and
+    /// Refuses the step at `location` with what the walk of a select refuses, where it refuses one, and
     /// keeps the first reason the walk could not tell, where it could not. The select is no step of
     /// the document, so a refusal of it is the step's own; `column` is the column it is applied to,
     /// where the select is of one the document does not write.
@@ -443,7 +443,7 @@ impl Walker<'_> {
         false
     }
 
-    /// Walks a select of `items` as Python builds a step as one, and refuses the step at `place` with
+    /// Walks a select of `items` as Python builds a step as one, and refuses the step at `location` with
     /// what the walk of the select refuses, as applied to `column`.
     fn refuse_what_a_select_refuses(
         &mut self,
@@ -764,7 +764,7 @@ impl Walker<'_> {
 
     /// The supertype of `held` and `next` as the tables say of `polars.coalesce` of two columns of
     /// them, as exact as the tables follow it. `None` where the walk refuses them, which it does at
-    /// `place`, or cannot say their supertype, which marks the step not known and ends the walk of
+    /// `location`, or cannot say their supertype, which marks the step not known and ends the walk of
     /// the columns: what is not known is not guessed.
     fn meet_as_coalesce(
         &mut self,

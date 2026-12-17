@@ -323,7 +323,7 @@ fn table_of(column: &Column, data: Data, setting: Setting) -> Result<DataFrame, 
 }
 
 /// The table `working` as the other table of a join takes it: each column under the name that
-/// `places::at_with` reads on the right.
+/// `contexts::at_with` reads on the right.
 fn other_of(working: &DataFrame) -> DataFrame {
     let mut other = working.clone();
     let names: Vec<String> = other
@@ -818,7 +818,7 @@ fn receivers_grid() -> Verdicts<Outcome> {
 /// `own_receivers` names, as a column and as one value of it, in each engine.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("sorted-and-shuffled-places")
+    Grid::<Point>::new("sorted-and-shuffled-contexts")
         .axis(ExpressionContext::axis("context"), |point, expression_context| {
             point.expression_context = Some(*expression_context);
         })

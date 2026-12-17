@@ -64,7 +64,7 @@ fn is_worker_thread(thread: &thread::Thread) -> bool {
 }
 
 fn is_own_source(location: Option<&str>) -> bool {
-    location.is_some_and(|place| OWN_SOURCES.iter().any(|own| place.starts_with(own)))
+    location.is_some_and(|location| OWN_SOURCES.iter().any(|own| location.starts_with(own)))
 }
 
 /// Installs the worker's panic hook.
@@ -89,8 +89,14 @@ pub(super) fn install_hook() {
 }
 
 fn location_of(info: &PanicHookInfo<'_>) -> Option<String> {
-    info.location()
-        .map(|place| format!("{}:{}:{}", place.file(), place.line(), place.column()))
+    info.location().map(|location| {
+        format!(
+            "{}:{}:{}",
+            location.file(),
+            location.line(),
+            location.column()
+        )
+    })
 }
 
 fn text_of(payload: &(dyn Any + Send)) -> String {

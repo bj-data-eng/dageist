@@ -545,7 +545,7 @@ fn a_call_given_what_gives_no_expression_gives_none_unless_it_joins_or_flattens_
             false,
         ),
         (
-            "a place `strict` leaves out",
+            "an index `strict` leaves out",
             condition(vec![nothing_left()], None),
             false,
         ),

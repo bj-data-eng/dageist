@@ -92,7 +92,7 @@ fn a_width_the_rows_decide_is_left_to_the_run_where_the_call_is_built() {
 }
 
 #[test]
-fn a_width_past_what_polars_writes_is_refused_wherever_the_call_stands() {
+fn a_width_past_what_polars_writes_is_refused_in_every_context() {
     let padded = field_then(
         "s",
         vec![call(

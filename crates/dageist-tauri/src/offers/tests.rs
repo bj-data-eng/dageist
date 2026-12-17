@@ -352,7 +352,7 @@ fn a_method_that_is_added_starts_with_a_slot_for_each_parameter_it_must_be_given
 }
 
 #[test]
-fn what_may_begin_an_expression_depends_on_where_it_stands() {
+fn what_may_begin_an_expression_depends_on_its_context() {
     let at = |outer_name: &str| {
         invoke(
             "offers_at",
@@ -1288,7 +1288,7 @@ fn grid() -> Value {
 }
 
 #[test]
-fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_that_may_stand() {
+fn the_grid_holds_a_cell_for_every_context_and_value_and_a_bit_for_every_entry_that_is_allowed() {
     let grid = grid();
     let contexts = grid["contexts"].as_array().expect("contexts").len();
     let afters = grid["afters"].as_array().expect("afters").len();

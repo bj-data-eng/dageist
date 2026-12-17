@@ -688,7 +688,7 @@ fn probe_a_set_of_two_lists_that_polars_panics_on() {
                 .agg([set(numbers(), numbers()).alias("out")])
                 .collect_with_engine(engine)
                 .map(|_| ()),
-            other => panic!("{other} is no place the probe knows"),
+            other => panic!("{other} is no context the probe knows"),
         }
     }));
     std::process::exit(match ran {

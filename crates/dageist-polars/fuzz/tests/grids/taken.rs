@@ -1158,7 +1158,7 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
             ("the rows", ArgumentForm::Rows),
         ],
     );
-    let contexts = Choices::of("place", [("select", false), ("window", true)]);
+    let contexts = Choices::of("context", [("select", false), ("window", true)]);
     Grid::<ScalarPoint>::new("taken-scalar-parameters")
         .axis(parameters, |point, parameter| {
             point.parameter = Some(*parameter)
@@ -1180,7 +1180,7 @@ fn a_parameter_that_polars_reads_as_one_value_is_given_one_as_polars_asks_in_a_s
                 Pattern::new()
                     .one_of("parameter", ["Expr.sample(n)", "Expr.sample(fraction)"])
                     .is("argument", "one value")
-                    .is("place", "window"),
+                    .is("context", "window"),
                 "the grid gives the count the first value of a column, one value, which a window \
                  over the groups of the sample's rows takes a larger sample than a group holds of, \
                  so Polars refuses it at execution: the rows of each group decide",

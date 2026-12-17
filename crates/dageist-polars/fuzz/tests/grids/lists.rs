@@ -1964,7 +1964,7 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
             vec![call("Expr.head", json!({ "n": integer_literal(2) }))],
         )),
         Given::Struct if need == Need::IndexOrCount => Some(field(STRUCT)),
-        Given::Struct => return Err("a struct is read as a place only".to_owned()),
+        Given::Struct => return Err("a struct is read as an index only".to_owned()),
         Given::Calculation(operator) if need == Need::IndexOrCount => {
             let parameter = if operator == "Expr.pow" {
                 "exponent"
@@ -1976,17 +1976,17 @@ fn argument_of(point: &ValuePoint, need: Need) -> Result<Option<Value>, String> 
                 vec![call(operator, json!({ parameter: integer_literal(1) }))],
             ))
         }
-        Given::Calculation(_) => return Err("a calculation is read as a place only".to_owned()),
+        Given::Calculation(_) => return Err("a calculation is read as an index only".to_owned()),
         Given::Cast(dtype) if need == Need::IndexOrCount => Some(chain(
             call("polars.lit", json!({ "value": { "integer": 1 } })),
             vec![call("Expr.cast", json!({ "dtype": { "dtype": dtype } }))],
         )),
-        Given::Cast(_) => return Err("a cast is read as a place only".to_owned()),
+        Given::Cast(_) => return Err("a cast is read as an index only".to_owned()),
         Given::Difference(left, right) if need == Need::IndexOrCount => Some(chain(
             call("polars.lit", json!({ "value": { "integer": left } })),
             vec![call("Expr.sub", json!({ "other": integer_literal(right) }))],
         )),
-        Given::Difference(..) => return Err("a difference is read as a place only".to_owned()),
+        Given::Difference(..) => return Err("a difference is read as an index only".to_owned()),
     })
 }
 

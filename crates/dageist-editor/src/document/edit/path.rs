@@ -69,7 +69,7 @@ impl Fault {
         self
     }
 
-    /// The error for an edit at `place`: the `Location` as far as the edit followed
+    /// The error for an edit at `location`: the `Location` as far as the edit followed
     /// it, then the way inside that the model's refusal gives.
     pub(super) fn at(self, location: &Location) -> EditError {
         let mut here = Location::of_step(

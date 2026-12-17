@@ -231,7 +231,7 @@ impl Receiver {
 }
 
 /// The table `working` as the other table of a join takes it: each column under the name that
-/// `places::at_with` reads on the right.
+/// `contexts::at_with` reads on the right.
 fn other_of(working: &DataFrame) -> DataFrame {
     let mut other = working.clone();
     let names: Vec<String> = other
@@ -769,7 +769,7 @@ fn case_of(spec: &Spec) -> Result<Case, String> {
                         Connections::new(),
                     );
                 }
-                Beside::Nothing => unreachable!("a place alone is the arm above"),
+                Beside::Nothing => unreachable!("a context alone is the arm above"),
             };
             Case::of_step(step, arguments, working, Connections::new())
         }
@@ -997,9 +997,9 @@ fn boolean_parameters_grid() -> Verdicts<Outcome> {
 /// names, in each engine.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("explode-elements-places")
+    Grid::<Point>::new("explode-elements-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -1034,7 +1034,7 @@ fn after_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("explode-elements-calls-after")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -1317,7 +1317,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
             Pattern::new()
                 .one_of("method", methods)
                 .is("flags", "defaults")
-                .is("place", "sort")
+                .is("context", "sort")
                 .is("form", "a column")
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .one_of("receiver", empty_receivers.clone()),
@@ -1361,7 +1361,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("method", methods)
                 .one_of("flags", ["defaults", "empty_as_null"])
                 .is("form", "one value")
-                .is("place", "sort")
+                .is("context", "sort")
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .one_of("receiver", only_nulls_nested.clone()),
             "the first value of a table of only null lists or arrays is a null list or array, \
@@ -1404,7 +1404,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("method", methods)
                 .one_of("flags", ["empty_as_null", "both"])
                 .is("form", "one value")
-                .is("place", "sort")
+                .is("context", "sort")
                 .one_of("engine", ["streaming", "the one Polars picks"])
                 .one_of("receiver", empty_receivers.clone()),
             "the first value of a table of empty lists or of arrays of width 0 is one empty list or \
@@ -1492,7 +1492,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("method", methods)
-                .is("place", "pivot aggregate"),
+                .is("context", "pivot aggregate"),
             "Polars lets an aggregate that gives the elements of what it follows, or what a call \
              after them makes, stand in a pivot, where the walk refuses it for it gives no one \
              value for each group: stricter by design",
@@ -1502,7 +1502,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("method", methods)
-                .one_of("place", ["sort", "sort > over.order_by"])
+                .one_of("context", ["sort", "sort > over.order_by"])
                 .one_of("call after", key_aggregates()),
             "a key that is wholly one value, as an aggregate of the elements is, is taken whole by \
              Polars as the key of the `sort` step and as the key that orders a window inside it, \
@@ -1530,7 +1530,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .one_of("method", methods)
-                .is("place", "group_key")
+                .is("context", "group_key")
                 .is("engine", "in memory"),
             "the values the elements of the sample's lists and arrays make, or what a call after \
              them makes of them, are more or fewer than the rows with the Boolean parameters the \
@@ -1592,7 +1592,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", flat.clone())
                 .is("form", "one value")
-                .is("place", "sort")
+                .is("context", "sort")
                 .is("engine", "in memory"),
             "`explode` and `list.explode` of one value of a column that is no list, or of a \
              numeric literal, gives that one value, which the walk takes as a key of the `sort` \
@@ -1607,7 +1607,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("receiver", flat.clone())
                 .is("form", "one value")
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "sort > over.order_by",
                         "select > over.order_by",
@@ -1627,7 +1627,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("method", COLUMN_EXPLODES)
                 .one_of("receiver", flat.clone())
                 .is("form", "one value")
-                .one_of("place", ["aggregate", "aggregate > condition.value"]),
+                .one_of("context", ["aggregate", "aggregate > condition.value"]),
             "`explode` and `list.explode` of one value of a column that is no list can give a \
              series even where it follows one value: in the aggregates of a group by Polars gives \
              a list for each group, and the walk keeps the dtype of the value (#244)",
@@ -1639,7 +1639,7 @@ fn known_of_the_counts() -> Vec<Known<Kind>> {
                 .one_of("method", COLUMN_EXPLODES)
                 .starts("receiver", "Struct(")
                 .is("form", "one value")
-                .is("place", "aggregate > condition.value"),
+                .is("context", "aggregate > condition.value"),
             "`explode` and `list.explode` of one value of a struct can give a series even where it \
              follows one value: the value of a condition in the aggregates of a group by is then a \
              list for each group, as many values as the group's rows are not, which `zip_with` \
@@ -1809,7 +1809,7 @@ pub(super) fn by_engine(
 fn known_of_a_filter() -> Vec<Known<Kind>> {
     [Known::new(
         Kind::WalkRefusesOnly,
-        Pattern::new().is("place", "filter > condition.value"),
+        Pattern::new().is("context", "filter > condition.value"),
         "the walk refuses a condition that gives the predicate of a filter and a null for the \
          other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars takes \
          the condition as a Boolean, and the call is not why it is refused",

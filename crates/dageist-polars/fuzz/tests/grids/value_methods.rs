@@ -478,9 +478,9 @@ fn receivers_grid() -> Verdicts<Outcome> {
 /// that is its own, of strings and of integers.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("value-method-places")
+    Grid::<Point>::new("value-method-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -854,7 +854,7 @@ pub(super) fn known_arguments() -> Vec<Known<Kind>> {
         .saying("has no option"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "filter > condition.value"),
+            Pattern::new().is("context", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars \
              accepts the condition as a Boolean, and the call is not why it is refused",
@@ -863,7 +863,7 @@ pub(super) fn known_arguments() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("place", "having")
+                .is("context", "having")
                 .is("method", "Expr.str.json_path_match"),
             "a string literal that holds no JSON gives a null at a path whatever the path is, \
              which Polars casts to the Boolean that a `having` needs, where the walk reads the \
@@ -980,7 +980,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "pivot aggregate"),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregation that gives a value for each row of its group stand in \
                  a pivot where the walk refuses it: stricter by design",
             )
@@ -1007,7 +1007,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("place", KEYS)
+                .one_of("context", KEYS)
                 .one_of("form", ["one value", "a literal"]),
             "a key that is wholly one value, a literal or the one value of a column, is taken \
              whole by Polars whatever methods it holds, as a sort key or an order key of a window, \

@@ -290,7 +290,7 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
 }
 
 #[test]
-fn a_method_inserted_where_the_report_says_it_stands_gets_the_default_the_tables_allow() {
+fn a_method_inserted_at_the_insertion_point_the_report_gives_gets_the_default_the_tables_allow() {
     let documents = documents_of(&small_text());
     let insertion_point = json!({
         "positions": [{ "kind": "outer", "name": "select" }],
@@ -1216,8 +1216,9 @@ fn the_locations_an_edit_is_asked_at_are_the_locations_a_report_gives() {
         "earlier",
         json!([{ "kind": "parameter", "name": "named_exprs" }]),
     );
-    let view: crate::report::EditLocation = serde_json::from_value(sent.clone()).expect("a place");
-    let made: Location = view.location().expect("a place");
+    let view: crate::report::EditLocation =
+        serde_json::from_value(sent.clone()).expect("a location");
+    let made: Location = view.location().expect("a location");
     assert_eq!(made.step_index(), Some(1));
     assert_eq!(made.step_id().map(|id| id.as_str()), Some("earlier"));
     assert_eq!(made.path(), [Segment::Parameter("named_exprs".to_owned())]);

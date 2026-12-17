@@ -257,7 +257,7 @@ fn a_reader_of_an_expression_or_a_query_is_refused_as_no_operation_a_step_uses()
 }
 
 #[test]
-fn a_call_that_cannot_stand_where_it_is_is_refused_with_the_catalogues_reason() {
+fn a_call_that_cannot_be_where_it_is_is_refused_with_the_catalogues_reason() {
     refused(
         "lf.col(\"a\")",
         (1, 4, 7),

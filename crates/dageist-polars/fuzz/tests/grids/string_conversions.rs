@@ -710,9 +710,9 @@ fn contexts_grid() -> Verdicts<Outcome> {
         "a context does not read the class of a receiver: the grid of the receivers crosses every \
          class, and here the class of strings and one that is no string stand for the others",
     );
-    Grid::<Point>::new("string-conversion-places")
+    Grid::<Point>::new("string-conversion-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -740,7 +740,7 @@ fn join_keys_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("string-conversion-join-keys")
         .axis(
-            ExpressionContext::axis("place").keep_unless(|_, expression_context| {
+            ExpressionContext::axis("context").keep_unless(|_, expression_context| {
                 (!is_a_join_key(expression_context)).then(|| {
                     "a context that is no join's key: only a join's key refuses a call that reads \
                      no format, as the grid of the formats holds it where the call stands in a \
@@ -1234,7 +1234,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
-                    .one_of("place", KEYS)
+                    .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"])
                     .is("receiver", "Int64"),
                 "a key that is wholly one value, a literal or the one value of a column, is taken \
@@ -1245,7 +1245,7 @@ fn known() -> Vec<Known<Kind>> {
             ),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "pivot aggregate"),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregation that gives a value for each row of its group stand in \
                  a pivot where the walk refuses it: stricter by design",
             )
@@ -1286,7 +1286,7 @@ fn known_join_keys() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new()
-                .one_of("place", ["join_left", "join_left > condition.value"])
+                .one_of("context", ["join_left", "join_left > condition.value"])
                 .is("form", "a column")
                 .is("format", "none"),
             "a conversion of strings to a Date, a Datetime or a Time that is given no format reads \

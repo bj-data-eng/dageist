@@ -177,7 +177,7 @@ enum Node<'a> {
     Value(&'a Value),
 }
 
-/// Follows `place` through `document` by the meaning of its segments, as no function of the
+/// Follows `location` through `document` by the meaning of its segments, as no function of the
 /// engine's edits does.
 fn node_at<'a>(document: &'a Document, location: &Location) -> Option<Node<'a>> {
     let mut node = Node::Call(document.steps().get(location.step_index()?)?.call());
@@ -218,7 +218,7 @@ fn expression_at<'a>(document: &'a Document, location: &Location) -> Option<&'a 
     }
 }
 
-/// The entries of the methods of the expression at `place`, in order.
+/// The entries of the methods of the expression at `location`, in order.
 fn links_of<'a>(document: &'a Document, location: &Location) -> Vec<&'a str> {
     expression_at(document, location)
         .map(|expression| {
@@ -231,7 +231,7 @@ fn links_of<'a>(document: &'a Document, location: &Location) -> Vec<&'a str> {
         .unwrap_or_default()
 }
 
-/// The items of the list at `place`.
+/// The items of the list at `location`.
 fn items_of(document: &Document, location: &Location) -> Vec<Value> {
     match value_at(document, location) {
         Some(Value::Many(items)) => items.clone(),
@@ -241,7 +241,7 @@ fn items_of(document: &Document, location: &Location) -> Vec<Value> {
 
 type Json = serde_json::Value;
 
-/// Follows `place` through the JSON of a document by what the document format says each segment
+/// Follows `location` through the JSON of a document by what the document format says each segment
 /// is, as no function of the engine's edits does.
 fn json_node<'a>(json: &'a mut Json, location: &Location) -> Option<&'a mut Json> {
     let mut node = json
@@ -280,7 +280,7 @@ fn array_in<'a>(node: &'a mut Json, keys: &[&str]) -> Option<&'a mut Vec<Json>> 
     node.as_array_mut()
 }
 
-/// The `Location` of the call or value that holds the one at `place`.
+/// The `Location` of the call or value that holds the one at `location`.
 fn parent_of(location: &Location) -> Location {
     let path = location.path();
     let kept = path.len().saturating_sub(1);
@@ -308,7 +308,7 @@ fn key_count(call: &Call, of: &str) -> usize {
 }
 
 /// Takes the values that a call keeps for each key out of both documents' JSON when the edit changed
-/// how many keys the call nearest to `place` has, since the edit then changes those values too,
+/// how many keys the call nearest to `location` has, since the edit then changes those values too,
 /// which have tests of their own. When it changed no key, everything is compared.
 fn mask_per_key_values(
     before: &Document,
@@ -352,7 +352,7 @@ fn mask_per_key_values(
     }
 }
 
-/// Asserts that `after` is `before` but for what is at `place`: everything else is as it was.
+/// Asserts that `after` is `before` but for what is at `location`: everything else is as it was.
 fn assert_only_replaced(before: &Document, after: &Document, location: &Location) {
     let mut expected = json_of(before);
     let mut actual = json_of(after);

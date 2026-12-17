@@ -109,7 +109,7 @@ fn every_position_names_the_entry_and_parameter_that_hold_it() {
 /// Polars plans a frame's `quantile` as the quantile of each column in a select, so its `quantile`
 /// is held where that of `Expr.quantile` is, in a select, and no other parameter of it is held.
 #[test]
-fn the_quantile_parameter_of_the_frame_quantile_stands_in_a_select() {
+fn the_quantile_parameter_of_the_frame_quantile_is_in_a_select() {
     assert_eq!(
         Position::of_parameter("LazyFrame.quantile", "quantile"),
         Some(Position::Outer(Outer::Select))
@@ -127,7 +127,7 @@ fn the_quantile_parameter_of_the_frame_quantile_stands_in_a_select() {
 /// it picks, and Polars adds the keys of `unique` to the table as columns, so what these steps are
 /// given as an expression stands in a select, and no other parameter of them is held.
 #[test]
-fn what_the_frame_fills_and_shifts_and_uniques_are_given_stands_in_a_select() {
+fn what_the_frame_fills_and_shifts_and_uniques_are_given_is_in_a_select() {
     for (id, parameter) in [
         ("LazyFrame.shift", "n"),
         ("LazyFrame.shift", "fill_value"),
@@ -477,7 +477,7 @@ fn the_named_rules_have_names_that_read_back() {
 }
 
 #[test]
-fn an_entry_may_stand_in_a_context_where_it_may_not_end_an_expression() {
+fn an_entry_may_be_in_a_context_where_it_may_not_end_an_expression() {
     let tables = Tables::committed();
     let cell = |entry: &'static str, context| {
         tables
@@ -885,7 +885,7 @@ fn a_template_is_a_placeholder_for_each_expression_and_no_other_brace() {
             "`f_string` has 1 `{}` placeholders and `args` has 0 expressions",
         ),
         (
-            "no place",
+            "no placeholder",
             1,
             "`f_string` has 0 `{}` placeholders and `args` has 1 expressions",
         ),

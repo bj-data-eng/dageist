@@ -105,7 +105,7 @@ fn a_struct_that_keeps_its_unknown_fields_is_not_made_undecided_by_a_call_that_n
 }
 
 #[test]
-fn a_struct_made_of_the_other_tables_columns_may_stand_as_the_key_of_that_table() {
+fn a_struct_made_of_the_other_tables_columns_may_be_the_key_of_that_table() {
     // `polars.struct(ra)` is a struct of a field named `ra`, and the key it is matched with is the
     // dtype it has, as the key `a` is where the struct reads the left table's `a`.
     let inputs = [Input::new(Some("ra"), Some(Representative::Int64), None)];
@@ -418,7 +418,7 @@ fn after(dtype: Representative) -> InsertionPoint {
     )
 }
 
-/// The names and the dtypes the walk writes of the fields of what `rle` gives after `place`, told
+/// The names and the dtypes the walk writes of the fields of what `rle` gives after `insertion_point`, told
 /// what it follows.
 fn rle_fields(insertion_point: &InsertionPoint, chosen: &Chosen<'_>) -> Vec<(String, String)> {
     let verdict = offer(entry("Expr.rle"), insertion_point, chosen);

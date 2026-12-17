@@ -702,7 +702,7 @@ fn cause_of(step: Value) -> Value {
 }
 
 #[test]
-fn a_step_is_refused_for_what_is_not_connected_or_not_allowed_where_it_stands() {
+fn a_step_is_refused_for_what_is_not_connected_or_not_allowed_at_its_location() {
     let column = |name: &str| {
         json!({ "expression": { "start": {
             "entry": "polars.col",

@@ -2,7 +2,7 @@
 //! Polars reads as one value.
 
 use super::arguments::option_words;
-use super::by_place::is_a_value_of_named_columns;
+use super::by_index::is_a_value_of_named_columns;
 use super::integers::{integer_value, is_a_replacement};
 use super::literals::cast_literal;
 use super::nulls::is_an_untyped_null;

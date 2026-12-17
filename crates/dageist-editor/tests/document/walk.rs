@@ -161,7 +161,7 @@ fn an_aggregate_gives_one_value_and_what_follows_it_follows_one_value() {
 }
 
 #[test]
-fn a_window_key_stands_in_its_own_context_inside_the_item_that_holds_it() {
+fn a_window_key_is_in_its_own_context_inside_the_item_that_holds_it() {
     let walk = walk_of(
         "LazyFrame.select",
         json!({ "exprs": many(vec![field_then(
@@ -1500,7 +1500,7 @@ fn a_condition_whose_values_are_one_expression_has_the_shape_of_that_expression(
 }
 
 #[test]
-fn a_condition_with_a_refused_predicate_gives_a_place_that_is_not_known() {
+fn a_condition_with_a_refused_predicate_gives_a_location_that_is_not_known() {
     // The shape of a condition is that of its parts, and a predicate that is
     // refused has none, so a window that joins after it is not known to give a
     // list.
@@ -1610,7 +1610,7 @@ fn a_join_key_that_holds_a_single_value_beside_a_column_is_refused_by_a_rule() {
 }
 
 #[test]
-fn a_call_that_may_not_stand_where_it_does_is_the_first_refusal_and_stops_its_expression() {
+fn a_call_that_may_not_be_where_it_is_is_the_first_refusal_and_stops_its_expression() {
     // A string has no running sum.
     let walk = walk_of(
         "LazyFrame.select",

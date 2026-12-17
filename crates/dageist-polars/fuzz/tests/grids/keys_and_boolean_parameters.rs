@@ -1208,9 +1208,9 @@ fn dtypes_verdicts() -> Verdicts<Outcome> {
 
 /// `arg_sort_by` gives the indices as `UInt32`, whatever its keys are, and the calls that follow
 /// meet them as such.
-fn contexts_verdicts() -> Verdicts<Outcome> {
+fn indices_verdicts() -> Verdicts<Outcome> {
     let question = question().with_dtypes();
-    Grid::<Point>::new("keys-places-dtype")
+    Grid::<Point>::new("keys-indices-dtype")
         .axis(
             ExpressionContext::select_only(SELECT_ONLY_ARGUMENTS),
             |point, expression_context| {
@@ -1236,7 +1236,7 @@ fn the_dtype_a_ranking_method_gives_is_what_polars_resolves() {
 
 #[test]
 fn the_dtype_arg_sort_by_gives_is_what_polars_resolves() {
-    contexts_verdicts().assert_agree(&known(), 126);
+    indices_verdicts().assert_agree(&known(), 126);
 }
 
 // ---------------------------------------------------------------------------
@@ -1328,9 +1328,9 @@ fn the_schema_a_step_gives_is_the_one_of_the_table() {
 
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("keys-places")
+    Grid::<Point>::new("keys-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },

@@ -195,7 +195,7 @@ pub(super) fn asked_at(
         let select = Context::all()
             .into_iter()
             .find(|held| held.outer() == Outer::Select && held.nested() == context.nested())
-            .ok_or_else(|| format!("no select stands for the place {context}"))?;
+            .ok_or_else(|| format!("no select stands for the context {context}"))?;
         Some(Reference {
             document: contexts::at(select, json, table.clone())?.document,
             keys: 1,
@@ -224,7 +224,7 @@ fn hosted(outer: Outer, prefix: &str) -> Expr {
     ))
 }
 
-/// The query of the call in the context, written for Polars by hand as [`places::at`] writes the
+/// The query of the call in the context, written for Polars by hand as [`contexts::at`] writes the
 /// step.
 fn native_at(
     context: Context,
@@ -282,7 +282,7 @@ fn native_at(
         Outer::Aggregate => frame.group_by([col("k")]).agg([host("")?.alias("out")]),
         Outer::Having => frame.group_by([col("k")]).having(host("")?).agg([len()]),
         Outer::JoinRight | Outer::PivotAggregate => {
-            return Err(format!("the place {context} is left out of the grids"));
+            return Err(format!("the context {context} is left out of the grids"));
         }
     })
 }
@@ -578,7 +578,7 @@ pub(super) fn values_agree(
     if engine.width() != polars.width() {
         return Err("the engine's columns are not those of Polars".to_owned());
     }
-    let by_position = |mut frame: DataFrame| {
+    let by_index = |mut frame: DataFrame| {
         let names: Vec<String> = (0..frame.width()).map(|at| format!("c{at}")).collect();
         frame
             .set_column_names(&names)
@@ -595,7 +595,7 @@ pub(super) fn values_agree(
             .sort(names, SortMultipleOptions::default().with_nulls_last(true))
             .unwrap_or(frame)
     };
-    let (engine, polars) = (by_position(engine), by_position(polars.clone()));
+    let (engine, polars) = (by_index(engine), by_index(polars.clone()));
     let ordered = matches!(context.outer(), Outer::Select | Outer::Filter | Outer::Sort);
     let agree = if ordered {
         engine.equals_missing(&polars)

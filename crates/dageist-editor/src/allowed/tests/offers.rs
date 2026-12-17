@@ -93,7 +93,7 @@ fn a_predicate_inside_the_value_of_a_condition_must_be_boolean() {
     );
 }
 
-/// What is offered at `place` for the entry `id` that gives `dtype`, by what
+/// What is offered at `insertion_point` for the entry `id` that gives `dtype`, by what
 /// the call decides.
 fn giving(id: &str, insertion_point: &InsertionPoint, dtype: Representative) -> Verdict {
     offer(entry(id), insertion_point, &Chosen::default().giving(dtype))

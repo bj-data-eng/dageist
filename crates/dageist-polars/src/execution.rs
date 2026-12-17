@@ -595,7 +595,7 @@ impl Builder<'_> {
 
     /// A call of an entry that cannot stand where the document put it, in place of the call
     /// `expected` names. A document cannot hold one, so this is not reached.
-    fn misplaced<T>(&self, expected: &'static str, entry: &Entry) -> Result<T, Stop> {
+    fn out_of_order<T>(&self, expected: &'static str, entry: &Entry) -> Result<T, Stop> {
         self.built(Err(BuildError::OutOfOrder {
             expected: expected.into(),
             found: format!("`{}`", entry.id().as_str()).into(),
@@ -656,15 +656,15 @@ impl Builder<'_> {
                             }
                             return self.built(build(group, &arguments));
                         }
-                        _ => return self.misplaced(GROUPED_METHOD, link_entry),
+                        _ => return self.out_of_order(GROUPED_METHOD, link_entry),
                     }
                     self.path.pop();
                 }
                 // A step that groups is finished by its last call, which it cannot be made
                 // without.
-                self.misplaced(GROUPED_END, entry)
+                self.out_of_order(GROUPED_END, entry)
             }
-            _ => self.misplaced(FRAME_METHOD, entry),
+            _ => self.out_of_order(FRAME_METHOD, entry),
         }
     }
 
@@ -985,7 +985,7 @@ impl Builder<'_> {
                 match build {
                     Build::Function(build) => Built::Expr(self.built(build(&arguments))?),
                     Build::Condition(build) => Built::Condition(self.built(build(&arguments))?),
-                    _ => return self.misplaced(EXPRESSION_START, entry),
+                    _ => return self.out_of_order(EXPRESSION_START, entry),
                 }
             }
         };
@@ -1110,7 +1110,7 @@ impl Builder<'_> {
                 (Build::ConditionEnd(build), Built::Condition(condition)) => {
                     Built::Expr(self.built(build(condition, &arguments))?)
                 }
-                _ => return self.misplaced(EXPRESSION_METHOD, link_entry),
+                _ => return self.out_of_order(EXPRESSION_METHOD, link_entry),
             };
             self.path.pop();
             links.push(self.traced(&state, from_element));

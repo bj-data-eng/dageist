@@ -378,7 +378,7 @@ mod tests {
     }
 
     #[test]
-    fn a_count_of_literals_columns_and_casts_is_worth_the_same_wherever_it_stands() {
+    fn a_count_of_literals_columns_and_casts_is_worth_the_same_in_every_context() {
         assert!(is_worth_the_same_in_every_context(&integer_literal(5)));
         assert!(is_worth_the_same_in_every_context(&column("a")));
         assert!(is_worth_the_same_in_every_context(&then(

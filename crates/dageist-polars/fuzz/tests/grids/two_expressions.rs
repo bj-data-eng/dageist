@@ -901,9 +901,9 @@ fn names_grid() -> Verdicts<Outcome> {
 /// classes in every form and a second of floats.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("two-expressions-places")
+    Grid::<Point>::new("two-expressions-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -948,7 +948,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("function", ["polars.corr", "polars.cov"])
-                    .one_of("place", IN_MEMORY_CONTEXTS),
+                    .one_of("context", IN_MEMORY_CONTEXTS),
                 "Polars' in-memory engine, which a pivot executes its aggregate in and a query \
                  falls back to for a window, the aggregation of a group by and the condition of a \
                  having, accepts what `corr` and `cov` are given of a Boolean, a date, a Datetime \
@@ -1065,14 +1065,14 @@ fn known() -> Vec<Known<Kind>> {
             ]),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "pivot aggregate"),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregation that gives a value for each row of its group stand in \
                  a pivot where the walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "filter > condition.value"),
+                Pattern::new().is("context", "filter > condition.value"),
                 "the walk refuses a condition that gives the predicate of a filter and a null for \
                  the other rows by the rule filter-predicate-is-boolean, whatever the call is: \
                  Polars accepts the condition as a Boolean, and the call is not why it is refused",

@@ -178,7 +178,7 @@ fn zones() -> Choices<&'static str> {
 
 fn usages() -> Choices<Usage> {
     Choices::of(
-        "place",
+        "context",
         [
             ("alone", Usage::Alone),
             ("both bounds of a range", Usage::BothBoundsOfARange),
@@ -231,7 +231,7 @@ fn working() -> DataFrame {
 
 fn case(point: &Point) -> Result<Case, String> {
     let made = made_datetime(point);
-    let expression = match point.usage.expect("a place") {
+    let expression = match point.usage.expect("a context") {
         Usage::Alone => made,
         Usage::BothBoundsOfARange => chain(
             call(
@@ -290,7 +290,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkPanicked,
                 Pattern::new()
                     .one_of("moment", WRAPPING)
-                    .is("place", "both bounds of a range"),
+                    .is("context", "both bounds of a range"),
                 "the range question runs the constants of its bounds in Polars, which a debug \
                  build panics on where the microseconds times 1000 wrap in an `i32`, as the release \
                  does not",

@@ -842,7 +842,7 @@ fn an_unpivot_is_judged_by_what_its_columns_are_together() {
 /// float, the `Datetime` that is the supertype of a date and a `Datetime`, the decimal of the wider
 /// precision and scale, and an integer of 128 bits.
 #[test]
-fn an_unpivot_of_unequal_columns_with_a_known_supertype_is_known_wherever_it_stands() {
+fn an_unpivot_of_unequal_columns_with_a_known_supertype_is_known_in_every_context() {
     let table = schema([
         ("k", Dtype::Int64),
         ("i", Dtype::Int64),

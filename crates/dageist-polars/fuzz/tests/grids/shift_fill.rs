@@ -41,7 +41,7 @@ struct Point {
 
 fn contexts() -> Choices<Context> {
     Choices::of(
-        "place",
+        "context",
         [
             ("a select", Context::Select),
             ("an aggregate of a group", Context::Aggregate),
@@ -142,7 +142,7 @@ pub(super) fn counts() -> Choices<Option<i64>> {
 }
 
 fn case(point: &Point) -> Result<Case, String> {
-    let context = point.context.ok_or("no place")?;
+    let context = point.context.ok_or("no context")?;
     let held = point.column.as_ref().ok_or("no column")?;
     let mut arguments = json!({ "fill_value": point.fill.clone().ok_or("no fill")? });
     if let Some(count) = point.count.ok_or("no count")? {
@@ -184,7 +184,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("place", "an aggregate of a group")
+                .is("context", "an aggregate of a group")
                 .one_of("count", ["the default of one", "1", "-1", "2"]),
             "Polars answers a shift of a Datetime filled with a literal without an explicit dtype \
              in the aggregates of a group by, where it evaluates the shift of the values of a \

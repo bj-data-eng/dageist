@@ -182,7 +182,7 @@ pub fn first_line(text: &str) -> String {
         .join(" ")
 }
 
-/// The expression `step` holds at `place`, the way down from the step to the expression: the
+/// The expression `step` holds at `location`, the way down from the step to the expression: the
 /// arguments of its call, or of a call that follows it, and the items of the lists and the
 /// expressions that they hold.
 pub fn expression_at<'a>(step: &'a Step, location: &Location) -> Option<&'a Expression> {
@@ -261,7 +261,7 @@ pub fn class_at_start(
     }
 }
 
-/// The class of what `place` follows, when it follows a value of one. Where the values are
+/// The class of what `location` follows, when it follows a value of one. Where the values are
 /// evaluated on the rows of each group, which an aggregate and a predicate of a group by are, what
 /// is many values is a list of them for each group: a list of the scalar dtype the tables measured,
 /// and no class for a list of a dtype that is no scalar.

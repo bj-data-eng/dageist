@@ -17,7 +17,7 @@ use super::model::{Document, Step};
 use path::{Fault, Leaf, rebuild_call};
 
 impl Document {
-    /// The step `place` names, and where it is. The `Location` names a step by its
+    /// The step `location` names, and where it is. The `Location` names a step by its
     /// number, and by its identifier too when it has one, which must be the
     /// identifier of the step there.
     fn step_named(&self, location: &Location) -> Result<(usize, &Step), EditError> {
@@ -51,9 +51,9 @@ impl Document {
         Self::new(steps).map_err(EditError::of_refusal)
     }
 
-    /// The document with the step `place` names made again with `leaf`
+    /// The document with the step `location` names made again with `leaf`
     /// applied where the first `walk` segments of its way end. An error is for
-    /// `place`.
+    /// `location`.
     ///
     /// A way that begins with a `Segment::Link` goes into that call of a step that groups, and any
     /// other way into the step's own call.

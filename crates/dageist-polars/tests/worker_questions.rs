@@ -2786,7 +2786,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                         Segment::Value(0),
                     ]
             })
-            .expect("the filled expression's exact place");
+            .expect("the filled expression's exact location");
         assert!(matches!(trace.start(), Resolution::Dtype(Dtype::Int64)));
         assert!(matches!(trace.links(), [Resolution::Dtype(Dtype::Int64)]));
         let observations = steps

@@ -703,7 +703,7 @@ fn oob_grid() -> Verdicts<Outcome> {
         )
         .axis(
             Choices::of(
-                "places",
+                "contexts",
                 [
                     (
                         "the first",
@@ -948,7 +948,7 @@ fn set_nulls_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("list-set-null-classes")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -962,9 +962,9 @@ fn set_nulls_grid() -> Verdicts<Outcome> {
 /// The grid of every context, for each method with its base arguments, beside a column or not.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("list-places")
+    Grid::<Point>::new("list-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -1045,7 +1045,7 @@ fn known_meetings() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.list.gather").one_of(
-                "places",
+                "contexts",
                 [
                     "the first and one past the end",
                     "the last",
@@ -1248,7 +1248,7 @@ fn known_meetings() -> Vec<Known<Kind>> {
         .saying_one_of(&["out-of-range date", "invalid or out-of-range datetime"]),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
              where the walk refuses it: stricter by design",
         )
@@ -1256,7 +1256,7 @@ fn known_meetings() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("place", "pivot aggregate")
+                .is("context", "pivot aggregate")
                 .one_of("method", SETS),
             "the tables measure a set method in a pivot's aggregate beside a column of the table's \
              three rows and a group of one, and Polars' kernel asserts that two lists are as many \

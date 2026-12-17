@@ -29,7 +29,7 @@ fn document() -> Document {
     ])
 }
 
-/// Asserts that `result` is refused for `problem` at `place`.
+/// Asserts that `result` is refused for `problem` at `location`.
 fn assert_refused(
     result: Result<Document, dageist_editor::document::EditError>,
     location: &dageist_engine_contract::Location,
@@ -57,7 +57,7 @@ fn a_step_that_the_document_does_not_have_is_refused() {
 }
 
 #[test]
-fn a_place_made_for_another_document_is_refused_and_names_the_step_that_is_there() {
+fn a_location_made_for_another_document_is_refused_and_names_the_step_that_is_there() {
     let document = document();
     // The step at that number is `second`, so the `Location` is out of date.
     assert_refused(
@@ -68,7 +68,7 @@ fn a_place_made_for_another_document_is_refused_and_names_the_step_that_is_there
 }
 
 #[test]
-fn a_place_with_no_part_at_its_end_is_refused_at_the_segment_that_has_none() {
+fn a_location_with_no_part_at_its_end_is_refused_at_the_segment_that_has_none() {
     let document = document();
     let past = inside(1, "second", vec![parameter("columns"), Segment::Item(4)]);
     assert_refused(
@@ -128,7 +128,7 @@ fn a_segment_that_what_is_there_does_not_have_is_refused_and_says_what_is_there(
 }
 
 #[test]
-fn a_place_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
+fn a_location_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
@@ -424,7 +424,7 @@ fn a_method_is_not_moved_beyond_the_last_and_an_entry_is_not_put_out_of_bounds()
 }
 
 #[test]
-fn a_refusal_of_a_place_with_the_largest_index_can_be_shown() {
+fn a_refusal_of_a_location_with_the_largest_index_can_be_shown() {
     let document = document();
     // Each segment that counts from one when it is shown, at the largest number there is.
     let list = Thing::Value(ValueKind::List);
@@ -476,7 +476,7 @@ fn a_refusal_of_a_place_with_the_largest_index_can_be_shown() {
 }
 
 #[test]
-fn a_place_with_no_identifier_is_checked_against_the_step_number_alone() {
+fn a_location_with_no_identifier_is_checked_against_the_step_number_alone() {
     // The documentation says so: such a `Location` names whichever step is at its number.
     let document = document();
     let edited = document
@@ -491,7 +491,7 @@ fn a_place_with_no_identifier_is_checked_against_the_step_number_alone() {
 }
 
 #[test]
-fn a_place_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_identifier() {
+fn a_location_made_for_a_step_that_was_taken_away_names_a_new_step_that_has_its_identifier() {
     // The documentation says so: a name is free again once its step is gone, so the identifier
     // check passes for a `Location` made for the step before, and a host keeps a revision of the
     // document to tell the two documents apart.

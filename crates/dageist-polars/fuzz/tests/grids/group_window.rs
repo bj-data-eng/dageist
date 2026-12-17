@@ -557,7 +557,7 @@ fn calls_with_a_column() -> Vec<String> {
 /// a window where no key, aggregate or condition reads a column: Polars takes the group by where
 /// its plan has no group to size the window for, or no more than the table has rows for.
 fn known_of_the_rule() -> Vec<Known<Kind>> {
-    let stands = |keys: Vec<String>, tables: &[&str]| {
+    let aggregate_form = |keys: Vec<String>, tables: &[&str]| {
         Pattern::new()
             .one_of("keys", keys)
             .one_of("table", tables.iter().copied())
@@ -565,7 +565,7 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
     vec![
         Known::new(
             Kind::Stricter,
-            stands(call_labels(), &["3 rows"])
+            aggregate_form(call_labels(), &["3 rows"])
                 .one_of("aggregate_form", ["a named aggregate", "a positional aggregate"]),
             "the calls make three groups, and a table of three rows has no fewer rows than groups,  \
                  which Polars plans a window for and takes; the engine does not know how many rows the  \
@@ -575,7 +575,7 @@ fn known_of_the_rule() -> Vec<Known<Kind>> {
         .saying("group-window-reads-the-table"),
         Known::new(
             Kind::Stricter,
-            stands(
+            aggregate_form(
                 vec![
                     "polars.int_range of one value".to_owned(),
                     "the head of a number typed in".to_owned(),
@@ -740,11 +740,11 @@ fn polars_ends_where_the_keys_make_more_groups_than_the_table_has_rows() {
         CELLS.polars_says(&id_named("polars.int_range", window, 2, 1)),
         "in an aggregate beside the sum of a column",
     ));
-    for (keys, rows, ends, said, stands) in asked {
+    for (keys, rows, ends, said, aggregate_form) in asked {
         assert_eq!(
             said.starts_with("ends:"),
             ends,
-            "{keys}, a window {stands}, {rows} rows: Polars says {said}"
+            "{keys}, a window {aggregate_form}, {rows} rows: Polars says {said}"
         );
         assert!(
             !said.starts_with("failed"),

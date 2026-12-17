@@ -261,7 +261,7 @@ fn receivers(name: &'static str) -> Choices<Column> {
 /// value: the walk judges `is_in` by what it gives, which only a join's key holds to be
 /// elementwise.
 fn value_or_key() -> Choices<Context> {
-    contexts::step_contexts("place")
+    contexts::step_contexts("context")
         .keep_unless(|_, context| {
             (!matches!(context.outer(), Outer::Select | Outer::JoinLeft)).then(|| {
                 "the walk judges is_in by what it gives, the same in every context of a value, \
@@ -306,7 +306,7 @@ fn is_in_case(point: &Point, right: &DataFrame) -> Result<Case, String> {
     if let Some((name, list)) = &form.list {
         connections = connections.list(name, list.clone());
     }
-    match point.context.expect("a place").outer() {
+    match point.context.expect("a context").outer() {
         Outer::Select => Case::of_step(
             "LazyFrame.select",
             json!({ "exprs": many(vec![looked_up]) }),
@@ -386,7 +386,7 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("place", "select").one_of(
+            Pattern::new().is("context", "select").one_of(
                 "form",
                 [
                     "1 a literal of Int64 then Expr.replace_strict, imploded",
@@ -409,7 +409,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .is("place", "key")
+                    .is("context", "key")
                     .starts("receiver", receiver)
                     .starts("form", form),
                 "the deprecated form with a dtype of no class on one side: Polars gathers what is \

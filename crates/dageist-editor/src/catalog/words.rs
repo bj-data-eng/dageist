@@ -67,7 +67,7 @@ pub enum WordsError {
         path: String,
     },
     /// A summary template does not hold exactly the placeholders it is filled at.
-    Places {
+    Placeholders {
         /// Where.
         path: String,
         /// The placeholders the template must hold, each written `{name}`.
@@ -84,7 +84,7 @@ impl fmt::Display for WordsError {
                 write!(formatter, "{path} in the language file must be {expected}")
             }
             Self::Unknown { path } => write!(formatter, "the language file has an unknown {path}"),
-            Self::Places { path, expected } => {
+            Self::Placeholders { path, expected } => {
                 write!(
                     formatter,
                     "{path} in the language file must hold {expected:?}"
@@ -121,7 +121,7 @@ struct DtypesWords {
 
 /// A word a step's summary is written with. A language file gives each as a
 /// template in its `summary` table, under [`key`](Self::key), with the
-/// placeholders it is filled at, [`places`](Self::places), written `{name}`.
+/// placeholders it is filled at, [`placeholders`](Self::placeholders), written `{name}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SummaryWord {
     /// What a list of no columns is called.
@@ -228,7 +228,7 @@ impl SummaryWord {
 
     /// The placeholders the word's template is filled at, as `{name}` in it.
     #[must_use]
-    pub const fn places(self) -> &'static [&'static str] {
+    pub const fn placeholders(self) -> &'static [&'static str] {
         match self {
             Self::Fields | Self::AllOf => &["count"],
             Self::SortedBy | Self::GroupedBy => &["fields"],
@@ -424,12 +424,12 @@ fn filled(template: &str, fill: &[(&str, String)]) -> String {
             rest = after;
             continue;
         };
-        let place = &after[..close];
-        match fill.iter().find(|(name, _)| *name == place) {
+        let placeholder = &after[..close];
+        match fill.iter().find(|(name, _)| *name == placeholder) {
             Some((_, value)) => text.push_str(value),
             None => {
                 text.push('{');
-                text.push_str(place);
+                text.push_str(placeholder);
                 text.push('}');
             }
         }
@@ -440,16 +440,16 @@ fn filled(template: &str, fill: &[(&str, String)]) -> String {
 }
 
 /// The placeholders written `{name}` in `template`, in the order they appear.
-fn places_in(template: &str) -> Vec<&str> {
-    let mut places = Vec::new();
+fn placeholders_in(template: &str) -> Vec<&str> {
+    let mut placeholders = Vec::new();
     let mut rest = template;
     while let Some(open) = rest.find('{') {
         let after = &rest[open + 1..];
         let Some(close) = after.find('}') else { break };
-        places.push(&after[..close]);
+        placeholders.push(&after[..close]);
         rest = &after[close + 1..];
     }
-    places
+    placeholders
 }
 
 /// The words of one language.
@@ -676,14 +676,14 @@ fn summary_words(root: &Table) -> Result<BTreeMap<SummaryWord, String>, WordsErr
         .into_iter()
         .map(|word| {
             let template = string(table, word.key(), "summary")?;
-            let mut found = places_in(&template);
+            let mut found = placeholders_in(&template);
             found.sort_unstable();
-            let mut expected = word.places().to_vec();
+            let mut expected = word.placeholders().to_vec();
             expected.sort_unstable();
             if found != expected {
-                return Err(WordsError::Places {
+                return Err(WordsError::Placeholders {
                     path: join("summary", word.key()),
-                    expected: word.places(),
+                    expected: word.placeholders(),
                 });
             }
             Ok((word, template))

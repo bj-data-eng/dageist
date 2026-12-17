@@ -1122,7 +1122,7 @@ fn compare_reports(expected: &Report, found: &Report, leniency: &mut Leniency) -
         )?;
         for (expected, found) in expected.expressions().iter().zip(found.expressions()) {
             same(
-                "an expression's place",
+                "an expression's location",
                 expected.location(),
                 found.location(),
             )?;

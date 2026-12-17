@@ -346,7 +346,7 @@ fn a_method_is_taken_away_and_moved() {
 }
 
 #[test]
-fn a_method_of_a_condition_that_would_stand_out_of_order_is_refused_where_it_would_stand() {
+fn a_method_of_a_condition_that_would_be_out_of_order_is_refused_where_it_would_be() {
     let (start, links) = started_condition();
     let document = read(vec![select(chain(start, links))]);
     let error = refused(document.remove_link(&link(0)));
@@ -466,7 +466,7 @@ fn the_first_call_that_reads_a_column_is_the_first_call_of_the_expression_that_r
 }
 
 #[test]
-fn swapping_a_method_where_the_tables_say_where_it_stands_gives_the_new_method_polars_default() {
+fn swapping_a_method_in_the_context_the_tables_say_gives_the_new_method_polars_default() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = read(vec![select(field_then(

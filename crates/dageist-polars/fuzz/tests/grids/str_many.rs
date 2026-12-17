@@ -1320,9 +1320,9 @@ fn context_patterns() -> Choices<Held> {
 /// on the rows, and on a column of strings that are all null as the receiver and as the patterns.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("many-places")
+    Grid::<Point>::new("many-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -1390,7 +1390,7 @@ fn known_strings() -> Vec<Known<Kind>> {
         .saying("the patterns read no column of text"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "Polars lets an aggregation that gives a value for each row of its group stand in a \
              pivot where the walk refuses it: stricter by design",
         )
@@ -1398,7 +1398,7 @@ fn known_strings() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .is("place", "filter > condition.value")
+                .is("context", "filter > condition.value")
                 .is("method", "Expr.str.contains_any"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars \

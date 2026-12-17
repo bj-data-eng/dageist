@@ -447,7 +447,7 @@ fn working() -> polars::prelude::DataFrame {
 }
 
 fn case_of(point: &Point) -> Result<Case, String> {
-    let context = point.context.ok_or("no place")?;
+    let context = point.context.ok_or("no context")?;
     let held = held(point, context)?;
     let working = working();
     match context {
@@ -535,10 +535,10 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
 }
 
 fn contexts_of_the_cell() -> Choices<Where> {
-    ExpressionContext::axis("place")
+    ExpressionContext::axis("context")
         .map(Where::ExpressionContext)
         .and(Choices::of(
-            "place",
+            "context",
             [
                 ("with_columns", Where::WithColumns),
                 ("group by with no key", Where::GroupWithNoKey),
@@ -625,7 +625,7 @@ fn known() -> Vec<Known<Kind>> {
                         "a condition on a column, a null alone",
                     ],
                 )
-                .is("place", "window over one value")
+                .is("context", "window over one value")
                 .is("tail", "first"),
             "Polars means to accept a set beside a null for each row, and in a window over one value, \
              which makes one group of the table, its kernel panics on the validity of the lists of the \
@@ -689,7 +689,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("is not known"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "filter > condition.value"),
+            Pattern::new().is("context", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars takes \
              the condition as a Boolean, and the call is not why it is refused",
@@ -697,7 +697,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("rule filter-predicate-is-boolean"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "the tables measure a set method in a pivot's aggregate on the rows of the table, where \
              Polars' kernel asserts that the two lists are as many as one another and panics on the \
              group of one beside the lists of the table, and the walk keeps the refusal the tables \
@@ -715,7 +715,7 @@ fn known() -> Vec<Known<Kind>> {
                     ],
                 )
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "aggregate > over.order_by",
                         "aggregate > over.partition_by",

@@ -380,7 +380,7 @@ fn reshape_cases() -> Vec<Case> {
             ),
         },
         Case {
-            name: "a step that takes the rows at places given the text of a column as the places"
+            name: "a step that takes the rows at indices given the text of a column as the indices"
                 .to_owned(),
             document: one_step(
                 "LazyFrame.gather",

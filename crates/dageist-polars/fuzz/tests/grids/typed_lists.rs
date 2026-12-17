@@ -323,7 +323,7 @@ fn known_fills() -> Vec<Known<Kind>> {
             Kind::WalkRefusesOnly,
             Pattern::new()
                 .one_of("column", scalars)
-                .is("place", "window"),
+                .is("context", "window"),
             "a column of one value in a row, filled with a list literal, keeps its dtype in the \
              in-memory engine and drops the fill, and the streaming engine panics, which the walk \
              refuses in both (a Polars bug candidate, #292)",
@@ -455,7 +455,7 @@ fn context_case(point: &InContext) -> Result<Case, String> {
     let (list, word) = point.list.as_ref().ok_or("no list")?;
     let held = list.expression(*word);
     let working = World::get().of(&["Int64"]);
-    case_at(point.expression_context.ok_or("no place")?, held, working)
+    case_at(point.expression_context.ok_or("no context")?, held, working)
 }
 
 /// The case of `held` at `expression_context`.
@@ -500,11 +500,11 @@ fn case_at(
 }
 
 #[test]
-fn a_list_stands_in_every_context_as_polars_says() {
+fn a_list_is_in_every_context_as_polars_says() {
     let question = question();
-    Grid::<InContext>::new("typed-list-places")
+    Grid::<InContext>::new("typed-list-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -609,7 +609,7 @@ fn shifted_case(point: &Shifted) -> Result<Case, String> {
         )],
     );
     case_at(
-        point.expression_context.ok_or("no place")?,
+        point.expression_context.ok_or("no context")?,
         item,
         World::get().of(&[&held.label]),
     )
@@ -631,7 +631,7 @@ fn a_shift_filled_with_a_list_is_what_polars_says_for_every_column() {
                  differently",
             )
             .and(Choices::of(
-                "place",
+                "context",
                 [("window", ExpressionContext::Window)],
             )),
             |point, expression_context| point.expression_context = Some(*expression_context),

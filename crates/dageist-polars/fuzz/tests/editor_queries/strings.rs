@@ -300,7 +300,7 @@ fn joins_on(left: polars::prelude::Expr, right: polars::prelude::Expr) -> bool {
 }
 
 #[test]
-fn a_split_may_stand_in_a_join_key_as_polars_joins_on_a_list_of_strings() {
+fn a_split_may_be_in_a_join_key_as_polars_joins_on_a_list_of_strings() {
     // Polars joins on lists, so a split of a string is a key whose other side is a list of strings
     // too.
     let split = || col("a").str().split(lit(","));

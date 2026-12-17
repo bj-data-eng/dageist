@@ -303,7 +303,7 @@ mod tests {
     }
 
     #[test]
-    fn a_count_that_depends_on_its_group_or_window_is_read_where_it_stands_or_held_back() {
+    fn a_count_that_depends_on_its_group_or_window_is_read_in_its_context_or_held_back() {
         // A count that writes a number past the bound is held back where it stands: `a - 2` is
         // `-1`, `0` and `1` in a `select` and one of the two groups' sums times a billion.
         let writes = grouping(extended(one(), sum_of_the_difference(1_000_000_000)));

@@ -780,7 +780,7 @@ fn receivers_grid() -> Verdicts<Outcome> {
 /// groups the methods read differently, in each engine.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("value-reads-places")
+    Grid::<Point>::new("value-reads-contexts")
         .axis(
             ExpressionContext::axis("context"),
             |point, expression_context| {

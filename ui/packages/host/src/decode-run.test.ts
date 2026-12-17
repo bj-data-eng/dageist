@@ -267,7 +267,7 @@ describe('the arguments of a step that are at their default', () => {
 describe('the report of a document with a step the tables refuse', () => {
   const run = decodeRun(refused);
 
-  it('places the refusal at the method, with the words the tables recorded of Polars', () => {
+  it('locates the refusal at the method, with the words the tables recorded of Polars', () => {
     const outcome = stepNamed(run, 'total').outcome;
     if (outcome.status !== 'refused') throw new Error('the step was not refused');
     expect(outcome.location).toEqual({
@@ -488,7 +488,7 @@ describe('the report built by hand for the variants no document gives together',
     });
   });
 
-  it('places a refusal at the beginning of an expression', () => {
+  it('locates a refusal at the beginning of an expression', () => {
     const outcome = stepNamed(run, 'build').outcome;
     expect(outcome.status === 'refused' && outcome.location).toEqual({
       stepIndex: 1,

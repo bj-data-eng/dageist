@@ -19,7 +19,7 @@ use insertion_point::{After, InsertionPoint};
 use judge::{JudgeError, judge};
 use outcome::{Offer, Verdict};
 
-/// Whether the entry `entry` may stand at `place`, given what has been
+/// Whether the entry `entry` may stand at `insertion_point`, given what has been
 /// [chosen](Chosen) for it, the dtypes of the arguments for its expression
 /// parameters.
 ///
@@ -63,14 +63,14 @@ pub fn offer(
 }
 
 /// Whether a connected value, or a connected list of values, of the dtype
-/// class `dtype` may begin an expression at `place`.
+/// class `dtype` may begin an expression at `insertion_point`.
 ///
 /// Execution makes a connected input a literal of its dtype, so the tables'
 /// lines of `polars.lit` judge it, as they judge a literal given a dtype: where
 /// a literal may stand and may end, so may the input. A value gives one value, and a list gives a
 /// count of values of its own, [`Shape::Counted`]: the values of another table, as many as it
 /// has, which are not the rows of the table the expression is read against. `shape` says which;
-/// [`Shape::Many`] makes it as many values as a column has. A `place` that is not the beginning of
+/// [`Shape::Many`] makes it as many values as a column has. An `insertion_point` that is not the beginning of
 /// an expression refuses it.
 ///
 /// # Errors
@@ -100,7 +100,7 @@ pub fn offer_input(
     )
 }
 
-/// Every entry that stands in an expression, offered or refused at `place`.
+/// Every entry that stands in an expression, offered or refused at `insertion_point`.
 /// A step is not offered: steps stand in a list.
 ///
 /// Where an entry takes an expression it needs, it is offered when some dtype

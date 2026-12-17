@@ -33,7 +33,7 @@ fn a_hole_is_read_and_written_back_as_it_was() {
 }
 
 #[test]
-fn a_hole_that_is_not_null_is_refused_with_its_place() {
+fn a_hole_that_is_not_null_is_refused_with_its_location() {
     let text = document(vec![step(
         "s",
         "LazyFrame.select",

@@ -205,7 +205,7 @@ impl ExpressionContext {
 
     /// A select, and every other context left out for `reason`.
     fn select_only(reason: &'static str) -> Choices<Self> {
-        let mut axis = Choices::of("place", [("select", select())]);
+        let mut axis = Choices::of("context", [("select", select())]);
         for context in Context::all() {
             if context != Context::step(Outer::Select) {
                 axis = axis.leave_out(context.name(), reason);
@@ -709,7 +709,7 @@ fn scenic_grid(name: &'static str, strict: bool) -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new(name)
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -1032,7 +1032,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("to List(Datetime("),
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new().one_of("place", ["window", "window that joins"]),
+                Pattern::new().one_of("context", ["window", "window that joins"]),
                 "a replacement of a literal by values for each row of a group is not implemented by \
                  Polars where a window evaluates it, as it is not in `agg` and in `having`, where \
                  the rule literal-beside-values-in-a-group refuses it; the rule does not read a \
@@ -1043,7 +1043,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .is("place", "window that joins")
+                    .is("context", "window that joins")
                     .is("form", "a literal")
                     .is("scenario", ONE_VALUE_FOR_A_DEFAULT),
                 "a literal given a default of one value of the group, where a window that joins \
@@ -1055,7 +1055,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
-                    .one_of("place", AN_AGGREGATE_FOLLOWS)
+                    .one_of("context", AN_AGGREGATE_FOLLOWS)
                     .is("form", "a literal")
                     .is("scenario", ONE_VALUE_FOR_A_DEFAULT)
                     .is("then", "an aggregate"),
@@ -1076,7 +1076,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("`default` input for `replace_strict` must have the same length"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "filter > condition.value"),
+                Pattern::new().is("context", "filter > condition.value"),
                 "the walk refuses a condition that gives the predicate of a filter and a null for \
                  the other rows by the rule filter-predicate-is-boolean, whatever the call is: \
                  Polars accepts the condition as a Boolean, and the replacement is not why it is \
@@ -1085,7 +1085,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("rule filter-predicate-is-boolean"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "having"),
+                Pattern::new().is("context", "having"),
                 "a literal, or one value, replaced by a null is a null whatever its dtype is, \
                  which Polars accepts as the predicate of a `having`, where the walk reads the \
                  dtype of what is replaced and refuses a string, a date or a time (#228)",
@@ -1152,7 +1152,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("place", KEYS.into_iter().chain(["join_left"]))
+                .one_of("context", KEYS.into_iter().chain(["join_left"]))
                 .is("then", "an aggregate"),
             "a key that an aggregation makes one value is taken whole by Polars, in a sort, an \
              order key of a window and a join's key, and is not evaluated, whatever the \
@@ -1162,7 +1162,7 @@ fn known_stricter() -> Vec<Known<Kind>> {
         Known::new(
             Kind::WalkRefusesOnly,
             Pattern::new()
-                .one_of("place", KEYS)
+                .one_of("context", KEYS)
                 .one_of("form", ["one value", "a literal"]),
             "a key that is wholly one value, a literal or the one value of a column, is taken \
              whole by Polars whatever methods it holds, as a sort key, an order key of a window or \
@@ -1488,14 +1488,14 @@ fn a_strict_replacement_of_every_shape_is_what_polars_says_in_a_select() {
 
 #[test]
 fn a_replacement_is_what_polars_says_in_every_context() {
-    scenic_grid("replace-places", false).assert_agree(&known(), 299_394);
+    scenic_grid("replace-contexts", false).assert_agree(&known(), 299_394);
 }
 
 #[test]
 fn a_strict_replacement_is_what_polars_says_in_every_context() {
     let mut known = known();
     known.extend(known_unknown_dtypes());
-    scenic_grid("replace-strict-places", true).assert_agree(&known, 299_394);
+    scenic_grid("replace-strict-contexts", true).assert_agree(&known, 299_394);
 }
 
 #[test]

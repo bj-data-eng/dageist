@@ -1,7 +1,7 @@
 //! The output names an expression is written under, and the checks that a join's keys
 //! or a select's items do not write the same name twice.
 
-use super::by_place::{Picked, is_by_place, picked};
+use super::by_index::{Picked, is_by_index, picked};
 use super::literals::is_a_number_of_a_dtype;
 use super::structs::struct_inputs;
 use super::time::{DATETIME_PARTS, PARTS_OF_A_LENGTH, all_parts_fold};
@@ -242,7 +242,7 @@ pub(super) fn root_through(expression: &Expression, links: usize, reading: Readi
                 {
                     Root::Unknown
                 }
-                Start::Call(call) if is_by_place(call.entry_id()) => {
+                Start::Call(call) if is_by_index(call.entry_id()) => {
                     match picked(call, reading.schema, reading.pivot) {
                         Some(Picked::Columns(mut names)) if names.len() == 1 => {
                             Root::Named(names.remove(0))

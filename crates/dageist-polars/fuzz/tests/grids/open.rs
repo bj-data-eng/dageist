@@ -452,7 +452,7 @@ enum LiteralContext {
 /// with an explicit dtype, and with an explicit dtype on both sides, the control.
 fn keys() -> Choices<LiteralContext> {
     Choices::of(
-        "place",
+        "context",
         [
             ("a left key open, the right typed", LiteralContext::LeftOpen),
             (
@@ -469,7 +469,7 @@ fn keys() -> Choices<LiteralContext> {
 /// unresolved and with an explicit dtype.
 fn elsewhere() -> Choices<LiteralContext> {
     Choices::of(
-        "place",
+        "context",
         [
             ("a select, open", LiteralContext::Select(false)),
             ("a select, typed", LiteralContext::Select(true)),
@@ -556,7 +556,7 @@ fn expression(number: &Written, chosen: &Chain, typed: bool) -> Value {
 }
 
 fn case_of(point: &Point) -> Result<Case, String> {
-    let context = point.context.expect("a place");
+    let context = point.context.expect("a context");
     let number = point.number.as_ref().expect("a number");
     let chosen = point.chain.as_ref().expect("a chain");
     let world = World::get();
@@ -712,7 +712,7 @@ fn known_keys() -> Vec<Known<Kind>> {
         .saying("must be elementwise"),
         Known::new(
             Kind::CannotTellPolarsAllows,
-            Pattern::new().is("place", "both keys open"),
+            Pattern::new().is("context", "both keys open"),
             "the walk judges each key apart, so where a key holds an unresolved literal it cannot \
              tell the key, though Polars matches the two keys that hold the same unresolved \
              literal, as `dyn float` is `dyn float` on both sides",
@@ -769,7 +769,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         known_bounds_of_a_condition(),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().starts("place", "a filter,").one_of(
+            Pattern::new().starts("context", "a filter,").one_of(
                 "chain",
                 [
                     "a struct of repeat of the number, Expr.arg_unique",
@@ -783,7 +783,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         .saying("rule values-meet-in-count"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().starts("place", "a sort key,").one_of(
+            Pattern::new().starts("context", "a sort key,").one_of(
                 "chain",
                 [
                     "a struct of repeat of the number, Expr.arg_unique",
@@ -800,7 +800,7 @@ fn known_elsewhere() -> Vec<Known<Kind>> {
         .saying("cannot end in `sort"),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().starts("place", "a sort key,").one_of(
+            Pattern::new().starts("context", "a sort key,").one_of(
                 "chain",
                 [
                     "a struct of repeat of the number, Expr.bottom_k",
@@ -851,7 +851,7 @@ fn an_integer_literal_stays_unresolved_through_the_methods_only_integers_take() 
                     ["Expr.bitwise_and", "Expr.bitwise_or", "Expr.bitwise_xor"],
                 )
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "a left key open, the right typed",
                         "a right key open, the left typed",
@@ -926,7 +926,7 @@ fn missing_verdicts() -> Verdicts<Outcome> {
             |point, first| point.first = *first,
         )
         .axis(
-            Choices::of("place", [("a select", false), ("a join's key", true)]),
+            Choices::of("context", [("a select", false), ("a join's key", true)]),
             |point, key| point.key = *key,
         );
     let question = Question::any_refusal().with_dtypes();

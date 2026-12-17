@@ -362,8 +362,8 @@ fn planned(id: &str, arguments: &Arguments) -> Result<Vec<(String, DataType)>, S
         .map_err(|error| error.to_string())
 }
 
-fn places(places: &[i64]) -> Argument {
-    many(places.iter().copied().map(Argument::Integer).collect())
+fn indices(indices: &[i64]) -> Argument {
+    many(indices.iter().copied().map(Argument::Integer).collect())
 }
 
 fn column_names(names: &[&str]) -> Argument {
@@ -416,16 +416,16 @@ fn given_names_first_and_last_are_the_first_and_the_last_value_of_the_columns() 
 /// `nth(-3, 2)`, and no column for `nth()`.
 #[test]
 fn nth_gives_the_columns_at_the_indices_in_the_order_written_counted_from_the_end() {
-    let one = given("indices", places(&[1]));
+    let one = given("indices", indices(&[1]));
     assert_eq!(names(&selected("polars.nth", &one, table())), ["b"]);
-    let back = given("indices", places(&[-1, 0]));
+    let back = given("indices", indices(&[-1, 0]));
     let out = selected("polars.nth", &back, table());
     assert_eq!(names(&out), ["c", "a"]);
     assert_eq!(column(&out, "c").dtype(), &DataType::Float64);
     assert_eq!(column(&out, "a").dtype(), &DataType::Int64);
-    let ends = given("indices", places(&[-3, 2]));
+    let ends = given("indices", indices(&[-3, 2]));
     assert_eq!(names(&selected("polars.nth", &ends, table())), ["a", "c"]);
-    let none = given("indices", places(&[]));
+    let none = given("indices", indices(&[]));
     assert_eq!(names(&selected("polars.nth", &none, table())).len(), 0);
     assert_eq!(
         names(&selected("polars.nth", &Arguments::new(), table())).len(),
@@ -440,8 +440,8 @@ fn nth_gives_the_columns_at_the_indices_in_the_order_written_counted_from_the_en
 fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not() {
     for strict in [Argument::Boolean(None), boolean(true)] {
         for outside in [3, 5, -4, i64::MAX, i64::MIN] {
-            let arguments = given("indices", places(&[0, outside])).with("strict", strict.clone());
-            let error = planned("polars.nth", &arguments).expect_err("a place the table lacks");
+            let arguments = given("indices", indices(&[0, outside])).with("strict", strict.clone());
+            let error = planned("polars.nth", &arguments).expect_err("an index the table lacks");
             assert!(
                 error.contains(&format!("cannot get the {outside}-th column")),
                 "{outside}: {error}"
@@ -451,9 +451,9 @@ fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not()
     let loose = |list: &[i64]| {
         planned(
             "polars.nth",
-            &given("indices", places(list)).with("strict", boolean(false)),
+            &given("indices", indices(list)).with("strict", boolean(false)),
         )
-        .expect("a place the table lacks is left out")
+        .expect("an index the table lacks is left out")
     };
     assert_eq!(loose(&[5, 0]), [("a".to_owned(), DataType::Int64)]);
     assert_eq!(loose(&[0, -4, 2]).len(), 2);
@@ -466,7 +466,7 @@ fn an_index_out_of_bounds_is_refused_where_strict_and_left_out_where_it_is_not()
 fn two_indices_that_are_one_column_are_refused() {
     for list in [[1, 1], [-1, 2], [0, -3]] {
         let error =
-            planned("polars.nth", &given("indices", places(&list))).expect_err("one column twice");
+            planned("polars.nth", &given("indices", indices(&list))).expect_err("one column twice");
         assert!(error.contains("duplicate column name"), "{list:?}: {error}");
     }
 }

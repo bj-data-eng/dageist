@@ -415,7 +415,7 @@ mod tests {
     }
 
     #[test]
-    fn a_method_refused_inside_an_argument_is_applied_to_the_expression_it_stands_in() {
+    fn a_method_refused_inside_an_argument_is_applied_to_the_expression_it_is_in() {
         // The value given to `fill_null` is an expression of its own, whose `sum` of a String is
         // refused; the case is that inner expression before `sum`, not the outer one.
         let inner = column(

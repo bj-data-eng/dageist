@@ -824,9 +824,9 @@ fn names_grid() -> Verdicts<Outcome> {
 /// The grid of every context, for each method with a receiver of a few classes in every form.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("lengths-places")
+    Grid::<Point>::new("lengths-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -885,14 +885,14 @@ fn known() -> Vec<Known<Kind>> {
             ]),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "pivot aggregate"),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregate that gives a value for each row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
             .saying("rule pivot-aggregate-gives-one-value"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "filter > condition.value"),
+                Pattern::new().is("context", "filter > condition.value"),
                 "the walk refuses a condition that gives the predicate of a filter and a null for the \
                  other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars \
                  takes the condition as a Boolean, and the call is not why it is refused",
@@ -1003,7 +1003,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::PolarsPanicked,
                 Pattern::new()
                     .is("function", "Expr.arg_true")
-                    .is("place", "group_key")
+                    .is("context", "group_key")
                     .one_of("form", ["a literal", "a typed null"]),
                 "Polars' streaming engine panics when it builds the query plan of a grouping by \
                  the indices of the true values of one value, where its in-memory engine answers \

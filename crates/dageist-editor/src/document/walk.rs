@@ -19,7 +19,7 @@
 //! on, and the walk says it cannot tell.
 
 mod arguments;
-mod by_place;
+mod by_index;
 mod chain;
 mod conditions;
 pub(super) mod counts;

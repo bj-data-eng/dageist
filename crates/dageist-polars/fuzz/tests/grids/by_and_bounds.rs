@@ -427,9 +427,9 @@ fn receivers_grid() -> Verdicts<Outcome> {
 /// of a string, of a float and of a date.
 fn contexts_grid() -> Verdicts<Outcome> {
     let question = question();
-    Grid::<Point>::new("by-and-bounds-places")
+    Grid::<Point>::new("by-and-bounds-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -650,7 +650,7 @@ fn chained_grid() -> Verdicts<Outcome> {
     let question = question();
     Grid::<Point>::new("by-and-bounds-chained")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| {
                 point.expression_context = Some(*expression_context);
             },
@@ -988,7 +988,7 @@ fn known() -> Vec<Known<Kind>> {
             .saying("is not known"),
             Known::new(
                 Kind::WalkRefusesOnly,
-                Pattern::new().is("place", "pivot aggregate"),
+                Pattern::new().is("context", "pivot aggregate"),
                 "Polars lets an aggregate that gives a value for each row of its group stand in a \
                  pivot where the walk refuses it: stricter by design",
             )
@@ -1009,7 +1009,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
-                    .one_of("place", KEYS)
+                    .one_of("context", KEYS)
                     .one_of("form", ["one value", "a literal"]),
                 "a key that is wholly one value, a literal or the one value of a column, is taken \
                  whole by Polars whatever calls it holds, as a sort key or an order key of a \
@@ -1052,7 +1052,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
-                    .is("place", "aggregate > condition.value"),
+                    .is("context", "aggregate > condition.value"),
                 "the call gives as many values as it is given a count of, which Polars takes beside \
                  the values of a group where the group has as many, as the sample's groups do, and \
                  the walk refuses a count of values that the arguments decide beside another by the \
@@ -1063,7 +1063,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
-                    .is("place", "window"),
+                    .is("context", "window"),
                 "the walk refuses a window whose input is a count of values that the arguments \
                  decide, by the rule window-input-is-not-counted, whatever the partition is: \
                  stricter by design",
@@ -1073,7 +1073,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::PolarsRefusesOnly,
                 Pattern::new()
                     .one_of("method", ["Expr.bottom_k_by", "Expr.top_k_by"])
-                    .one_of("place", ["aggregate", "window that joins"])
+                    .one_of("context", ["aggregate", "window that joins"])
                     .one_of("form", ["a literal", "one value"]),
                 "a literal or one value that a group's values rank is as long as one value, which \
                  Polars refuses in a group as of another length than the values it ranks, and takes \
@@ -1086,7 +1086,7 @@ fn known() -> Vec<Known<Kind>> {
                 Pattern::new()
                     .one_of("method", ["Expr.max_by", "Expr.min_by"])
                     .one_of(
-                        "place",
+                        "context",
                         [
                             "aggregate",
                             "aggregate > condition.value",
@@ -1119,7 +1119,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .one_of("method", ["Expr.lower_bound", "Expr.upper_bound"])
-                    .is("place", "aggregate > over.partition_by")
+                    .is("context", "aggregate > over.partition_by")
                     .one_of("form", ["one value", "the first row"]),
                 "in the query plan, Polars replaces the bound of a dtype with a literal of it and \
                  drops the one value it follows before it checks the partition of a window in a \
@@ -1130,7 +1130,7 @@ fn known() -> Vec<Known<Kind>> {
             Known::new(
                 Kind::WalkRefusesOnly,
                 Pattern::new()
-                    .is("place", "aggregate > over.partition_by")
+                    .is("context", "aggregate > over.partition_by")
                     .one_of("between", ["its first value", "its sum"]),
                 "in the query plan, Polars replaces the bound of a dtype with a literal of it and \
                  drops what it follows, a value of the group among it, before it checks the \
@@ -1142,7 +1142,7 @@ fn known() -> Vec<Known<Kind>> {
                 Kind::WalkRefusesOnly,
                 Pattern::new()
                     .is("method", "Expr.dot")
-                    .one_of("place", KEYS)
+                    .one_of("context", KEYS)
                     .is("receiver", "Date"),
                 "a key that is one value, as the dot product is, is taken whole by Polars and not \
                  evaluated in what orders the rows, so what it multiplies is not met, where the \

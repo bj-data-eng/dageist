@@ -208,7 +208,7 @@ impl Document {
     }
 
     /// The document with the list at `list`, the argument of a parameter, made again by
-    /// `change`, as an edit at `place`, which is the list or a part of it.
+    /// `change`, as an edit at `location`, which is the list or a part of it.
     fn changing_list(
         &self,
         location: &Location,

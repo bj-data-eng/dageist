@@ -71,7 +71,7 @@ fn a_split_is_offered_by_a_pattern_and_by_a_literal_string_and_with_either_boole
 }
 
 #[test]
-fn a_string_a_join_makes_may_stand_in_a_select_beside_a_column_and_not_as_a_joins_own_key() {
+fn a_string_a_join_makes_may_be_in_a_select_beside_a_column_and_not_as_a_joins_own_key() {
     let key = offer(
         entry("Expr.str.join"),
         &at(

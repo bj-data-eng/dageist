@@ -473,7 +473,7 @@ fn a_condition_has_no_dtype_until_its_then_and_the_dtype_of_its_values_after() {
 }
 
 #[test]
-fn the_expressions_inside_a_condition_are_resolved_where_they_stand() {
+fn the_expressions_inside_a_condition_are_resolved_in_their_context() {
     let report = run();
     let boolean = vec![parameter("named_exprs"), Segment::Value(0)];
     // The first condition: a timestamp, its date, and the comparison with the

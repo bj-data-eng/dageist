@@ -109,7 +109,7 @@ fn standing() -> Choices<Value> {
 }
 
 fn cell(point: &Point) -> Result<Cell, String> {
-    let context = point.context.ok_or("no place")?;
+    let context = point.context.ok_or("no context")?;
     let held = point.column.as_ref().ok_or("no column")?;
     let then = point.then.ok_or("nothing follows")?;
     let mut arguments = json!({ "fill_value": point.fill.clone().ok_or("no fill")? });
@@ -159,7 +159,7 @@ fn judged(point: &Point) -> Judged<Verdict> {
         Ok(cell) => cell,
         Err(reason) => return Judged::new(Verdict(Kind::Unbuildable, reason)),
     };
-    let context = point.context.expect("a place");
+    let context = point.context.expect("a context");
     let engine = ran(&cell);
     let polars = polars_of_every_engine(&cell);
     let judged = Judged::new(sort(&cell, context, &engine, Some(&polars))).decided_by("the rows");
@@ -210,7 +210,7 @@ fn known() -> Vec<Known<Kind>> {
             Kind::Stricter,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "aggregate > over.partition_by",
                         "aggregate > over.order_by",
@@ -228,7 +228,7 @@ fn known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::Stricter,
             Pattern::new()
-                .is("place", "join_left")
+                .is("context", "join_left")
                 .one_of("then", READING),
             "the engine's own schema resolution refuses a join's key that reads the values as not \
              elementwise, and Polars accepts the join the asker builds of it; the refusal is the \
@@ -237,7 +237,7 @@ fn known() -> Vec<Known<Kind>> {
         .saying("all join key expressions must be elementwise"),
         Known::new(
             Kind::Stricter,
-            Pattern::new().is("place", "filter > condition.value"),
+            Pattern::new().is("context", "filter > condition.value"),
             "the walk refuses every method that stands as the value of a condition in a filter, a \
              Boolean column among them, and Polars accepts it where the condition gives Booleans: \
              the shift is not why",
@@ -252,22 +252,23 @@ fn a_shifted_temporal_column_is_held_to_polars_in_every_context() {
         "shift_contexts::a_shifted_temporal_column_is_held_to_polars_in_every_context";
     support::in_fresh_process(TEST, Vec::new, || {
         std::panic::set_hook(Box::new(|_| {}));
-        let verdicts = super::panic_support::grid_in_a_process_of_its_own::<Point>("shift-places")
-            .axis(
-                contexts("place").leave_out(
-                    "over.partition_by with over.order_by",
-                    "the framework's contexts give a window's partition and its order one at a \
+        let verdicts =
+            super::panic_support::grid_in_a_process_of_its_own::<Point>("shift-contexts")
+                .axis(
+                    contexts("context").leave_out(
+                        "over.partition_by with over.order_by",
+                        "the framework's contexts give a window's partition and its order one at a \
                      time, never together, so that an ordered window with a partition is not \
                      crossed: Polars' streaming engine panics on one whose order is a shifted \
                      temporal column, and the walk refuses that shift in every context",
-                ),
-                |point, context| point.context = Some(*context),
-            )
-            .axis(columns(), |point, held| point.column = Some(held.clone()))
-            .axis(standing(), |point, fill| point.fill = Some(fill.clone()))
-            .axis(counts(), |point, count| point.count = Some(*count))
-            .axis(follows(), |point, then| point.then = Some(*then))
-            .judge(judged);
+                    ),
+                    |point, context| point.context = Some(*context),
+                )
+                .axis(columns(), |point, held| point.column = Some(held.clone()))
+                .axis(standing(), |point, fill| point.fill = Some(fill.clone()))
+                .axis(counts(), |point, count| point.count = Some(*count))
+                .axis(follows(), |point, then| point.then = Some(*then))
+                .judge(judged);
         drop(std::panic::take_hook());
         verdicts.assert_agree(&known(), 200);
     });

@@ -315,7 +315,7 @@ pub fn slots_at_start(entry: &'static Entry) -> Vec<&'static str> {
         .collect()
 }
 
-/// The argument the method `entry` is added with where it stands at `place`:
+/// The argument the method `entry` is added with where it stands at `insertion_point`:
 /// Polars' default for its first parameter, when that takes an expression and
 /// the default is a numeric or string literal that the tables allow as its argument there.
 /// `None` where the first parameter has no such default, which is then left to be

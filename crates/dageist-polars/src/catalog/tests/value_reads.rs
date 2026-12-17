@@ -137,8 +137,8 @@ fn value_at(frame: &DataFrame, index: Expr, null_on_oob: Option<bool>) -> Series
 #[test]
 fn get_gives_the_value_at_an_index_and_counts_a_negative_one_from_the_end() {
     let frame = df!("x" => [10_i64, 20, 30, 40]).unwrap();
-    let at = |place: i64, set: Option<bool>| {
-        value_at(&frame, lit(place), set)
+    let at = |index: i64, set: Option<bool>| {
+        value_at(&frame, lit(index), set)
             .i64()
             .expect("whole numbers")
             .iter()
@@ -161,8 +161,8 @@ fn get_refuses_an_index_out_of_bounds_unless_it_is_told_to_give_a_null() {
     crate::startup::ensure();
     let frame = df!("x" => [10_i64, 20, 30, 40]).unwrap();
     let nothing = frame.head(Some(0));
-    let refused = |frame: &DataFrame, place: i64, set: Option<bool>| {
-        let mut arguments = given("index", expression_arg(lit(place)));
+    let refused = |frame: &DataFrame, index: i64, set: Option<bool>| {
+        let mut arguments = given("index", expression_arg(lit(index)));
         if let Some(set) = set {
             arguments = arguments.with("null_on_oob", boolean(set));
         }
@@ -175,11 +175,11 @@ fn get_refuses_an_index_out_of_bounds_unless_it_is_told_to_give_a_null() {
             .err()
             .map(|error| error.to_string())
     };
-    for place in [4, -5] {
-        let said = refused(&frame, place, None).expect("refused");
+    for index in [4, -5] {
+        let said = refused(&frame, index, None).expect("refused");
         assert!(said.contains("gather indices are out of bounds"), "{said}");
-        assert!(refused(&frame, place, Some(false)).is_some());
-        assert!(refused(&frame, place, Some(true)).is_none());
+        assert!(refused(&frame, index, Some(false)).is_some());
+        assert!(refused(&frame, index, Some(true)).is_none());
     }
     assert!(refused(&nothing, 0, None).is_some());
     assert!(refused(&nothing, 0, Some(true)).is_none());
@@ -194,13 +194,13 @@ fn get_keeps_the_dtype_and_gives_a_null_for_a_null_index() {
         "s" => ["a", "b", "c"],
     )
     .unwrap();
-    let null_place = lit(polars::prelude::NULL).cast(DataType::Int64);
+    let null_index = lit(polars::prelude::NULL).cast(DataType::Int64);
     let said = selected(
         &frame,
         method(
             "Expr.get",
             col("x"),
-            &given("index", expression_arg(null_place)),
+            &given("index", expression_arg(null_index)),
         )
         .expect("the method builds"),
     );
@@ -218,10 +218,10 @@ fn get_keeps_the_dtype_and_gives_a_null_for_a_null_index() {
     assert_eq!(string_series.dtype(), &DataType::String);
     assert_eq!(string_series.str().expect("text").get(0), Some("b"));
     // The index is the first value of another column, as an expression that is one value.
-    let place = col("x").first().cast(DataType::Int64) / lit(10) - lit(1) + lit(2);
+    let index = col("x").first().cast(DataType::Int64) / lit(10) - lit(1) + lit(2);
     let read = selected(
         &frame,
-        method("Expr.get", col("s"), &given("index", expression_arg(place)))
+        method("Expr.get", col("s"), &given("index", expression_arg(index)))
             .expect("the method builds"),
     );
     assert_eq!(read.str().expect("text").get(0), Some("c"));

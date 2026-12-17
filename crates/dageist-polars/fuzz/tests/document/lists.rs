@@ -1347,7 +1347,7 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
 /// of it: where the call stands and the words that refuse it, as a step that Polars refused would,
 /// beside the walk's own refusal.
 #[test]
-fn a_refused_method_of_lists_is_reported_where_it_stands_with_the_words_of_the_walk() {
+fn a_refused_method_of_lists_is_reported_at_its_location_with_the_words_of_the_walk() {
     let column = column_of(Representative::Array(Inner::Int64));
     let (value, path) = step_of(
         Context::Select,

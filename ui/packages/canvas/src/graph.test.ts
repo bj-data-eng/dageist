@@ -152,7 +152,7 @@ describe('where the boxes stand', () => {
     expect(positions.get(OUTPUT)).toEqual({ x: 800, y: 0 });
   });
 
-  it('keeps a box where the host placed it', () => {
+  it('keeps a box where the host set its bounds', () => {
     const view = decodeGraph(graphFixture);
     const positioned = canvasGraph({
       ...view,

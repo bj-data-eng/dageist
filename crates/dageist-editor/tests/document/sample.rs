@@ -372,7 +372,7 @@ fn refusal_of_a_window_key(
                 }),
             ))
         }
-        other => panic!("no place {other}"),
+        other => panic!("no location {other}"),
     };
     let refusal = walk.refusal().expect("refused");
     WindowKeyRefusal {

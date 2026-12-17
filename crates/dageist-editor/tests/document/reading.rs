@@ -333,7 +333,7 @@ fn a_function_or_a_step_cannot_follow_the_first_call_of_an_expression() {
 }
 
 #[test]
-fn a_function_that_is_a_wrong_place_says_what_it_applies_to() {
+fn a_function_in_a_wrong_position_says_what_it_applies_to() {
     let refusal = refused_steps(vec![step("s", "Expr.shift", json!({}))]);
     assert!(matches!(
         refusal.cause(),

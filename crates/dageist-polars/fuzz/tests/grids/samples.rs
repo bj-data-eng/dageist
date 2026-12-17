@@ -825,9 +825,9 @@ const CONTEXT_CALLS_WITHOUT_REPLACEMENT: [&str; 7] = [
 ];
 
 fn contexts_cells() -> Grid<Point> {
-    Grid::<Point>::new("samples-places")
+    Grid::<Point>::new("samples-contexts")
         .axis(
-            ExpressionContext::axis("place"),
+            ExpressionContext::axis("context"),
             |point, expression_context| point.expression_context = Some(*expression_context),
         )
         .axis(methods(), |point, method| {
@@ -1230,7 +1230,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "aggregate > over.partition_by",
                         "having > over.partition_by",
@@ -1250,7 +1250,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
             Kind::BuildRefusesOnly,
             Pattern::new()
                 .one_of(
-                    "place",
+                    "context",
                     ["join_left > over.partition_by", "join_left > over.order_by"],
                 )
                 .is("call", "sample(n=1, fraction=0.5)"),
@@ -1268,7 +1268,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
                 .is("form", "a column")
                 .is("call", "sample(2)")
                 .one_of(
-                    "place",
+                    "context",
                     [
                         "group_key > condition.value",
                         "join_left > condition.value",
@@ -1289,7 +1289,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         .shared(),
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "Polars lets an aggregation that gives a value for each row of its group stand in a \
              pivot where the walk refuses it: stricter by design",
         )
@@ -1298,7 +1298,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("form", "one value")
-                .one_of("place", SORT_KEYS),
+                .one_of("context", SORT_KEYS),
             "a sample of one value is one value, which the streaming engine of Polars, and the one \
              it picks, broadcast as a key, where the in-memory engine refuses it as a column of \
              one value beside more rows; the walk says one value and allows it (#430)",
@@ -1309,7 +1309,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
         ]),
         Known::new(
             Kind::PolarsRefusesOnly,
-            Pattern::new().is("place", "group_key"),
+            Pattern::new().is("context", "group_key"),
             "the values a sample of two makes are fewer than the rows of the table, which the \
              in-memory engine of Polars refuses as the key of a group of the table's rows; the walk \
              allows the count the data decide there (#430)",
@@ -1319,7 +1319,7 @@ fn known_of_the_contexts() -> Vec<Known<Kind>> {
             Kind::DtypeDiffers,
             Pattern::new()
                 .is("form", "one value")
-                .one_of("place", ["aggregate", "aggregate > condition.value"]),
+                .one_of("context", ["aggregate", "aggregate > condition.value"]),
             "after `first()` Polars gives a list of the sample for each group in an aggregate, where \
              the walk gives one value (#244)",
         )

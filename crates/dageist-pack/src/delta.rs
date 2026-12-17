@@ -77,9 +77,9 @@ fn put_copy(out: &mut Vec<u8>, mut offset: usize, mut len: usize) {
         let mut op = 0x80_u8;
         let mut fields = [0_u8; 7];
         let mut written = 0;
-        for (place, bit) in (0..4).zip([0x01, 0x02, 0x04, 0x08]) {
+        for (byte_index, bit) in (0..4).zip([0x01, 0x02, 0x04, 0x08]) {
             // One byte of the offset, which is below 4 GiB.
-            let byte = (offset >> (8 * place)) as u8;
+            let byte = (offset >> (8 * byte_index)) as u8;
             if byte != 0 {
                 op |= bit;
                 fields[written] = byte;
@@ -88,8 +88,8 @@ fn put_copy(out: &mut Vec<u8>, mut offset: usize, mut len: usize) {
         }
         // A size of 0x10000 is written as no size bytes at all.
         let written_size = if size == MAX_COPY { 0 } else { size };
-        for (place, bit) in (0..3).zip([0x10, 0x20, 0x40]) {
-            let byte = (written_size >> (8 * place)) as u8;
+        for (byte_index, bit) in (0..3).zip([0x10, 0x20, 0x40]) {
+            let byte = (written_size >> (8 * byte_index)) as u8;
             if byte != 0 {
                 op |= bit;
                 fields[written] = byte;
@@ -121,11 +121,11 @@ impl BaseIndex {
     fn of(base: &[u8]) -> Self {
         let mut starts: HashMap<u64, Vec<usize>> = HashMap::new();
         for start in (0..base.len().saturating_sub(BLOCK - 1)).step_by(BLOCK) {
-            let places = starts
+            let offsets = starts
                 .entry(block_hash(&base[start..start + BLOCK]))
                 .or_default();
-            if places.len() < MAX_CANDIDATES {
-                places.push(start);
+            if offsets.len() < MAX_CANDIDATES {
+                offsets.push(start);
             }
         }
         Self { starts }
@@ -135,9 +135,9 @@ impl BaseIndex {
     /// how long it is, when one starts with a whole block.
     fn longest(&self, base: &[u8], target: &[u8], at: usize) -> Option<(usize, usize)> {
         let window = &target[at..at + BLOCK];
-        let places = self.starts.get(&block_hash(window))?;
+        let offsets = self.starts.get(&block_hash(window))?;
         let mut best: Option<(usize, usize)> = None;
-        for &from in places {
+        for &from in offsets {
             if &base[from..from + BLOCK] != window {
                 continue;
             }

@@ -83,7 +83,7 @@ fn a_column_and_an_input_fit_by_the_class_of_their_dtype() {
 }
 
 #[test]
-fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_stands_in() {
+fn a_candidate_that_begins_an_expression_is_judged_by_the_context_it_is_in() {
     let filter = Slot::new(Some(Context::step(Outer::Filter)), None).expect("a slot");
     // A column is offered as what a predicate begins with, and may end it only if it is a Boolean.
     let number = fit(&Candidate::Field(Representative::Int64), &filter).expect("a class");

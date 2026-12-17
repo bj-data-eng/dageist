@@ -243,7 +243,7 @@ fn gather_takes_the_indices_each_row_names() {
 
 // pl.col("m").list.gather(pl.lit([0])) gives [[2], [3], [5], None]
 #[test]
-fn gather_takes_the_same_places_of_every_row_from_a_list_literal() {
+fn gather_takes_the_same_indices_of_every_row_from_a_list_literal() {
     let typed = function(
         "polars.lit",
         &Arguments::new().with("value", many(vec![Argument::Integer(0)])),
@@ -272,7 +272,7 @@ fn gather_refuses_an_index_out_of_bounds_of_a_list_where_it_is_not_told_otherwis
         .lazy()
         .select([built.alias("out")])
         .collect()
-        .expect_err("the places lie past the lists");
+        .expect_err("the indices lie past the lists");
     assert!(refused.to_string().contains("out of bounds"), "{refused}");
 }
 

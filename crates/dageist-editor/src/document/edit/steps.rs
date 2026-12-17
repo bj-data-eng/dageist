@@ -131,7 +131,7 @@ impl Document {
     }
 }
 
-/// The entry with the identifier `id`, which the error names `place` for when
+/// The entry with the identifier `id`, which the error names `location` for when
 /// the catalogue has no such entry.
 pub(super) fn entry_named(id: &str, location: &Location) -> Result<&'static Entry, EditError> {
     dageist_catalog::entry(id)

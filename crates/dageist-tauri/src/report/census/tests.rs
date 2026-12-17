@@ -215,7 +215,7 @@ fn the_dtype_classes_and_shapes_are_those_of_the_contexts_and_values_the_engine_
     let mut shapes = BTreeSet::new();
     let mut kinds = BTreeSet::new();
     let mut states = BTreeSet::new();
-    for after in grid["afters"].as_array().expect("places") {
+    for after in grid["afters"].as_array().expect("afters") {
         kinds.insert(after["kind"].as_str().expect("a kind").to_owned());
         match after["kind"].as_str().expect("a kind") {
             "value" => {

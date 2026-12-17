@@ -625,7 +625,7 @@ fn the_values_where_a_condition_holds_are_a_count_even_of_one_value() {
 }
 
 #[test]
-fn a_count_may_stand_in_a_select_beside_no_expression_that_is_the_rows() {
+fn a_count_may_be_in_a_select_beside_no_expression_that_is_the_rows() {
     let alone = select_of(vec![on("a", vec![head(2)])]);
     assert_eq!(alone.refusal(), None);
     let with_one = select_of(vec![
@@ -714,7 +714,7 @@ fn a_count_may_not_end_where_polars_takes_one_value_or_the_rows() {
 }
 
 #[test]
-fn a_count_beside_an_aggregate_stands_in_a_filter_and_a_sort() {
+fn a_count_beside_an_aggregate_is_in_a_filter_and_a_sort() {
     let filter = walk_of(
         "LazyFrame.filter",
         json!({ "predicates": many(vec![on(

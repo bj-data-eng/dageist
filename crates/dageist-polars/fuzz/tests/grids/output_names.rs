@@ -1450,7 +1450,7 @@ fn a_call_after_a_name_method_is_named_as_polars_names_it() {
 
 fn context_verdicts() -> Verdicts<Outcome> {
     let calls = namings(&[StringArgument::StartOfName], false);
-    Grid::<Point>::new("output-names-places")
+    Grid::<Point>::new("output-names-contexts")
         .axis(
             numbers_and_a_struct(
                 "column",
@@ -1461,7 +1461,7 @@ fn context_verdicts() -> Verdicts<Outcome> {
         .axis(calls_axis("call", calls), |point, naming| {
             point.calls = vec![naming.clone()];
         })
-        .axis(contexts::contexts("place"), |point, context| point.context = Some(*context))
+        .axis(contexts::contexts("context"), |point, context| point.context = Some(*context))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
         .judge(judged)
 }
@@ -1877,7 +1877,7 @@ fn join_of_a_shape(point: &JoinPoint) -> Result<Case, String> {
     let keyed = key_of(held, shape);
     let plain = column(&held.name);
     let mut arguments = serde_json::Map::new();
-    match point.keys.ok_or("no place of the keys")? {
+    match point.keys.ok_or("no context of the keys")? {
         Keys::BothSides => {
             arguments.insert("left_on".to_owned(), many(vec![keyed.clone()]));
             arguments.insert("right_on".to_owned(), many(vec![keyed]));

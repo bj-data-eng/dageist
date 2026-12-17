@@ -77,7 +77,7 @@ fn working() -> DataFrame {
 
 fn contexts() -> Choices<Context> {
     Choices::of(
-        "place",
+        "context",
         [
             ("a select", Context::Select),
             ("an aggregate of a group", Context::Aggregate),
@@ -144,7 +144,7 @@ fn clip(point: &Point) -> Result<Value, String> {
 }
 
 fn case(point: &Point) -> Result<Case, String> {
-    let context = point.context.ok_or("no place")?;
+    let context = point.context.ok_or("no context")?;
     let item = clip(point)?;
     match context {
         Context::Select => Case::of_step(

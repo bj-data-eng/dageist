@@ -49,7 +49,7 @@ fn booleans(id: &str, arguments: &Arguments) -> Vec<Option<bool>> {
     ask(id, arguments).bool().expect("flags").iter().collect()
 }
 
-fn places(id: &str, arguments: &Arguments) -> Vec<Option<Vec<Option<u32>>>> {
+fn offsets(id: &str, arguments: &Arguments) -> Vec<Option<Vec<Option<u32>>>> {
     ask(id, arguments)
         .list()
         .expect("lists")
@@ -58,7 +58,7 @@ fn places(id: &str, arguments: &Arguments) -> Vec<Option<Vec<Option<u32>>>> {
             row.map(|row| {
                 row.as_ref()
                     .u32()
-                    .expect("places")
+                    .expect("offsets")
                     .iter()
                     .collect::<Vec<_>>()
             })
@@ -136,7 +136,7 @@ fn find_many_gives_the_offsets_of_the_matches_as_asked() {
     let patterns = words(&["ab", "a"]);
     let id = "Expr.str.find_many";
     assert_eq!(
-        places(id, &given(&patterns, &[])),
+        offsets(id, &given(&patterns, &[])),
         vec![
             integer_values(&[0]),
             integer_values(&[]),
@@ -146,7 +146,7 @@ fn find_many_gives_the_offsets_of_the_matches_as_asked() {
         ]
     );
     assert_eq!(
-        places(id, &given(&patterns, &[("ascii_case_insensitive", true)])),
+        offsets(id, &given(&patterns, &[("ascii_case_insensitive", true)])),
         vec![
             integer_values(&[0]),
             integer_values(&[1]),
@@ -156,7 +156,7 @@ fn find_many_gives_the_offsets_of_the_matches_as_asked() {
         ]
     );
     assert_eq!(
-        places(id, &given(&patterns, &[("overlapping", true)])),
+        offsets(id, &given(&patterns, &[("overlapping", true)])),
         vec![
             integer_values(&[0, 0]),
             integer_values(&[]),
@@ -166,7 +166,7 @@ fn find_many_gives_the_offsets_of_the_matches_as_asked() {
         ]
     );
     assert_eq!(
-        places(
+        offsets(
             id,
             &given(
                 &patterns,
@@ -192,7 +192,7 @@ fn find_many_gives_the_offset_of_the_match_that_starts_first_where_leftmost_is_s
     let patterns = words(&["b", "abc"]);
     let id = "Expr.str.find_many";
     assert_eq!(
-        places(id, &given(&patterns, &[])),
+        offsets(id, &given(&patterns, &[])),
         vec![
             integer_values(&[1]),
             integer_values(&[2]),
@@ -202,7 +202,7 @@ fn find_many_gives_the_offset_of_the_match_that_starts_first_where_leftmost_is_s
         ]
     );
     assert_eq!(
-        places(id, &given(&patterns, &[("leftmost", true)])),
+        offsets(id, &given(&patterns, &[("leftmost", true)])),
         vec![
             integer_values(&[0]),
             integer_values(&[2]),
@@ -212,7 +212,7 @@ fn find_many_gives_the_offset_of_the_match_that_starts_first_where_leftmost_is_s
         ]
     );
     assert_eq!(
-        places(id, &given(&patterns, &[("ascii_case_insensitive", true)])),
+        offsets(id, &given(&patterns, &[("ascii_case_insensitive", true)])),
         vec![
             integer_values(&[1]),
             integer_values(&[2]),
@@ -222,7 +222,7 @@ fn find_many_gives_the_offset_of_the_match_that_starts_first_where_leftmost_is_s
         ]
     );
     assert_eq!(
-        places(
+        offsets(
             id,
             &given(
                 &patterns,
@@ -238,7 +238,7 @@ fn find_many_gives_the_offset_of_the_match_that_starts_first_where_leftmost_is_s
         ]
     );
     assert_eq!(
-        places(id, &given(&patterns, &[("overlapping", true)])),
+        offsets(id, &given(&patterns, &[("overlapping", true)])),
         vec![
             integer_values(&[1, 0]),
             integer_values(&[2]),

@@ -118,7 +118,7 @@ describe('the graph the application opens on', () => {
     );
   });
 
-  it('refuses a box placed at a fraction', () => {
+  it('refuses bounds at a fraction', () => {
     const tampered = replaced(graph, ['nodes', 0, 'bounds'], {
       x: 1.5,
       y: 0,
@@ -144,7 +144,7 @@ describe('the answer to an edit of the graph', () => {
 });
 
 describe('the layout revision and the file chosen', () => {
-  it('reads the revision a placed box moved the layout to', () => {
+  it('reads the revision the layout moved to when bounds were set', () => {
     expect(decodeLayoutRevision({ layoutRevision: 4 })).toEqual({ layoutRevision: 4 });
     expect(() => decodeLayoutRevision({ layoutRevision: -1 })).toThrow(DecodeError);
   });

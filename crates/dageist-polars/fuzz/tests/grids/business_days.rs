@@ -596,7 +596,7 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "filter > condition.value"),
+            Pattern::new().is("context", "filter > condition.value"),
             "the walk refuses a condition that gives the predicate of a filter and a null for the \
              other rows by the rule filter-predicate-is-boolean, whatever the call is: Polars \
              takes the condition as a Boolean, and the call is not why it is refused",
@@ -607,7 +607,7 @@ fn known() -> Vec<Known<Kind>> {
     known.push(
         Known::new(
             Kind::WalkRefusesOnly,
-            Pattern::new().is("place", "pivot aggregate"),
+            Pattern::new().is("context", "pivot aggregate"),
             "Polars lets an aggregate that gives a value for each row of its group stand in a pivot \
              where the walk refuses it: stricter by design",
         )
@@ -866,10 +866,10 @@ fn the_holidays_in_every_form_are_what_polars_says_beside_a_receiver_of_every_fo
 }
 
 #[test]
-fn each_entry_stands_in_every_context_as_polars_says() {
+fn each_entry_is_in_every_context_as_polars_says() {
     let question = question();
     base_grid(
-        "business-days-places",
+        "business-days-contexts",
         World::get().classes("receiver").keep_unless(|_, held| {
             (held.class != Some(Representative::Date)).then(|| {
                 "a context does not read the receiver differently: the grid of the receivers \
@@ -879,7 +879,7 @@ fn each_entry_stands_in_every_context_as_polars_says() {
         }),
     )
     .axis(
-        ExpressionContext::axis("place"),
+        ExpressionContext::axis("context"),
         |point, expression_context| point.expression_context = Some(*expression_context),
     )
     .axis(

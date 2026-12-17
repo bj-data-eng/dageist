@@ -167,7 +167,7 @@ impl ArgumentError {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum CheckPurpose {
     Admission,
-    DocumentPlace,
+    DocumentLocation,
 }
 
 /// Whether `argument` is one value of `kind`.
@@ -343,7 +343,7 @@ fn document_parts<'a, A: ArgumentValue + 'a>(
     parameter
         .zip(first)
         .and_then(|(parameter, (_, argument))| {
-            check(parameter, argument, CheckPurpose::DocumentPlace).err()
+            check(parameter, argument, CheckPurpose::DocumentLocation).err()
         })
         .map_or_else(Vec::new, |error| error.parts)
 }
