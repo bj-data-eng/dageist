@@ -793,7 +793,7 @@ fn observe_on(case: &Case, tables: Tables, check: bool) -> Observed {
     }
     // Reports can hold an opaque dtype, including one nested in a list or array. Recover the
     // exact native key from the same input's Polars plan only when neither observation nor
-    // structural conversion supplies it. Reuse the plan if several keys need recovery.
+    // structural cast supplies it. Reuse the plan if several keys need recovery.
     let native = OnceCell::new();
     let (keys, conflict) = key_dtypes(case, &observed, |path| {
         let plan = native.get_or_init(|| {

@@ -327,7 +327,7 @@ fn window_over(key: Representative) -> &'static str {
 /// Python's `over` is refused without something to group or order by, and `*more_exprs` extends
 /// `partition_by`, so unless `partition_by` or `order_by` is what is tested, which each stand
 /// alone, it is given the key. A rounding to significant figures is given two, which a number of
-/// the dtypes has. A cast is given the dtype of its receiver, which it converts to itself, and a
+/// the dtypes has. A cast is given the dtype of its receiver, which it casts to itself, and a
 /// reinterpretation `signed`, which every number takes. A replacement is given what it replaces by
 /// and what it replaces, columns of the receiver's dtype, and a default where it is strict, as the
 /// column that stands for an argument, so that a value the columns do not list is not refused; an
@@ -432,7 +432,7 @@ fn companions(
             ("strict", Argument::Boolean(Some(false))),
         ],
         ("Expr.str.to_integer", _) => vec![("strict", Argument::Boolean(Some(false)))],
-        // A time zone every `Datetime` is given, or converted to: one that has no gap or repeat.
+        // A time zone every `Datetime` is given, or cast to: one that has no gap or repeat.
         ("Expr.dt.replace_time_zone" | "Expr.dt.convert_time_zone", _) => {
             vec![("time_zone", Argument::TimeZone(Some("UTC".to_owned())))]
         }
@@ -2044,7 +2044,7 @@ pub(super) fn option_parameters(entry: &'static Entry) -> Vec<OptionParameter> {
             !dageist_catalog::allowed::table::NOT_MEASURED
                 .contains(&(entry.id().as_str(), parameter.name()))
         })
-        // The dtype a method converts values to is measured by the cast, for what it accepts is
+        // The dtype a method casts values to is measured by the cast, for what it accepts is
         // what a cast accepts.
         .filter(|parameter| parameter.casts().is_empty())
         .filter_map(|parameter| {

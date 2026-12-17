@@ -1286,7 +1286,7 @@ pub fn normalize_plan_leaf(message: &str) -> Option<String> {
 }
 
 /// The message with the values a failed cast names left out, or `None` where it names none.
-/// Polars names some of the values it could not convert, the ones the thread that met them first
+/// Polars names some of the values it could not cast, the ones the thread that met them first
 /// had, so the same failure of two engines names different ones without differing.
 #[must_use]
 pub fn normalize_offending_values(message: &str) -> Option<String> {

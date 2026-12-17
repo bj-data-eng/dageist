@@ -92,7 +92,7 @@ pub enum Limit {
     /// Polars gives or is the empty table:
     /// - a table with no rows has no groups, and the values of an aggregate over none have no
     ///   dtype: Polars refusing the empty table, with no location, for an operation not supported,
-    ///   a null dtype, or a conversion to `null`. These refusals and the dtypes the kernels give
+    ///   a null dtype, or a cast to `null`. These refusals and the dtypes the kernels give
     ///   against the schema, for a null literal or a column of Null inside an aggregate, are the
     ///   issue 245's, and no grid can hold what the empty table has no rows to say;
     /// - Polars refusing the rows, with no location, of a pivot's aggregate that holds a quantile,
@@ -197,7 +197,7 @@ pub enum Limit {
     /// Polars raises an integer to a power by taking the exponent as a `UInt32`, so it refuses a
     /// negative integer as the exponent of an integer at execution: the number is a value, which
     /// the tables measured as the dtype and the number 1. Polars refusing the rows with a failed
-    /// conversion to `u32`, which has no location, in a case that holds a `pow` whose exponent is
+    /// cast to `u32`, which has no location, in a case that holds a `pow` whose exponent is
     /// an integer literal below zero, or holds a subtraction, a negation, a not or a difference,
     /// which can take the values of a column below zero; the sample's rows are 1, a null and 3,
     /// which a sum or a product of them does not. An integer literal past 4294967295 fails the same
@@ -210,7 +210,7 @@ pub enum Limit {
     /// integer, with the rows it reads: the rows decide where the base is read from them, for the
     /// base of a call or a column is a value of each row, and the tables measured it with a base of
     /// 10 and a string of digits. Polars refusing the rows, with no location, in the words of an
-    /// invalid base or of a base that does not convert to a number of 32 bits, in a case that holds
+    /// invalid base or of a base that does not cast to a number of 32 bits, in a case that holds
     /// a `to_integer` given a base that reads a column, and refusing no longer where each such base
     /// is the number 10, which is the control. A base given as a literal is no value of the rows,
     /// and is not excused by this limit; nor is a string that is no number, parsed with a base of
@@ -224,7 +224,7 @@ pub enum Limit {
     /// that at execution, in some of the contexts a step puts them in and not in others, which the
     /// tables measured with the number 1. Of a plain column of a `select` it says a count below
     /// zero is an invalid value of `k` (`invalid value of 'k' in top_k: Int32(-1)`, for `bottom_k`
-    /// too) and allows one beyond; in a group or after a literal it says the conversion of either
+    /// too) and allows one beyond; in a group or after a literal it says the cast of either
     /// to `u32` failed. Polars refusing the rows, with no location, in one of those words, where
     /// the value it names is a literal count below zero or beyond 4294967295 of a `top_k`, a
     /// `bottom_k` or a list's `gather_every`, and makes no such refusal with each matching count
@@ -237,7 +237,7 @@ pub enum Limit {
     /// strictly, as Python's `lit` does, so the step is refused when it is built, before any table
     /// is asked, and the tables measured literals of a dtype that holds the number 1. The limit
     /// excuses Polars refusing the schema, in a case that holds such a literal, with a failed
-    /// conversion or a cast it does not support, where the case run again with each such literal
+    /// cast or a cast it does not support, where the case run again with each such literal
     /// made the number 1 of its dtype is not refused for either.
     ALiteralThatDoesNotCast,
     /// A value of the dtype Null, a column or a literal, given that dtype explicitly or not, or
@@ -304,7 +304,7 @@ pub enum Limit {
     /// holds. Polars refusing the rows, with a failed cast that has no location, in a case
     /// whose refusal is the bound's or the listed value's: the case run again with the bounds of
     /// every `clip` undone and the values of every replacement made null is not refused for a
-    /// failed cast. A table with no rows holds no value to convert, except for a bound that
+    /// failed cast. A table with no rows holds no value to cast, except for a bound that
     /// holds an aggregate, whose value over no rows, as the NaN of an entropy, is there: the empty
     /// table is asked for a `clip` so bounded.
     ABoundTheDtypeCannotHold,
@@ -467,7 +467,7 @@ pub enum Limit {
     /// measured the column that stands for an argument, whose values are 1 and 3, or true and
     /// false, of which false is a day of 0 that no date has. Polars refusing the rows or the empty
     /// table with the refusal that the components of a date or a time are invalid, or that a value
-    /// does not convert, which has no location, in a case with a call given a subexpression: the case run
+    /// does not cast, which has no location, in a case with a call given a subexpression: the case run
     /// again with each subexpression made the number 1 is not refused for it. The tables refusing a call at
     /// the rows for invalid components that Polars allows, in a case with a call given a subexpression: the
     /// tables then no longer refuse it for them with each subexpression made the number 1, and Polars
@@ -530,7 +530,7 @@ pub enum Limit {
     /// a pivot's aggregate then reads as a number of a group where the sample's string, a duration,
     /// is no number. The tables measured the call on the sample's strings. The tables refusing, in
     /// a pivot that holds a `struct.json_encode`, with the refusal that a string cannot be
-    /// converted to a number, which Polars allows.
+    /// cast to a number, which Polars allows.
     AJsonOfANumberInAPivot,
     /// A control makes every count of an item another at once: the rows and the numbers that decide
     /// each of them. Where the item holds a count in more than one location, Polars refusing it for
@@ -741,7 +741,7 @@ impl Limit {
                 "Polars refuses, when it reads the text of the rows, a base that is no base of a number, as 0, 1 and those above 36 are, or a string that is no integer to be one, which a column or a call of one can give for some row, where the tables measured a base of 10"
             }
             Self::ACountNoIndexHolds => {
-                "Polars reads the count of top_k and bottom_k, and the step and the offset of a list's gather_every, as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, saying of a plain column that a count below zero is an invalid value of k and elsewhere that its conversion to u32 failed, which the tables measured with the number 1"
+                "Polars reads the count of top_k and bottom_k, and the step and the offset of a list's gather_every, as an index of 32 bits and refuses a number below zero or beyond it where the rows are run, saying of a plain column that a count below zero is an invalid value of k and elsewhere that its cast to u32 failed, which the tables measured with the number 1"
             }
             Self::ALiteralThatDoesNotCast => {
                 "the step engine casts the value of a literal to its dtype strictly when it builds the step, and refuses one that does not fit, before the tables are asked, where they were measured with literals of a dtype that holds the number 1"
@@ -819,7 +819,7 @@ impl Limit {
                 "Polars makes an array of a width from the lists that have it and refuses a list of another length when the rows run, which the tables measured on lists of one length"
             }
             Self::ANullElementOfACount => {
-                "the tables measure the element of a count of matches with an integer, which cannot be converted to the dtype Null that a null given as the element is, nor compared with a list of another dtype than the null is written with, where Polars takes the null as the element"
+                "the tables measure the element of a count of matches with an integer, which cannot be cast to the dtype Null that a null given as the element is, nor compared with a list of another dtype than the null is written with, where Polars takes the null as the element"
             }
             Self::ASampleBeyondWhatItFollows => {
                 "a sample without replacement larger than what it follows is refused by Polars when the rows run, as a fraction of lists outside 0 to 1 is whatever the rows are, and so is the default of one on a table of no rows, where the tables measured one drawn with replacement"
@@ -843,13 +843,13 @@ impl Limit {
                 "Polars folds a comparison or an arithmetic with a null literal into a null before it runs what that call followed, so a subexpression inside it is never met, where the tables judged the subexpression as written"
             }
             Self::ADateComponentThatDependsOnTheRows => {
-                "dt.replace, date, datetime and time refuse a subexpression outside the calendar's range, or that does not convert, when the rows run, so it depends on the values of the rows, where the tables measured the values of one column"
+                "dt.replace, date, datetime and time refuse a subexpression outside the calendar's range, or that does not cast, when the rows run, so it depends on the values of the rows, where the tables measured the values of one column"
             }
             Self::AFormatTheDtypeCannotWrite => {
                 "a format writes the fields a dtype has and Polars refuses one it has none for, where the tables measured the format iso, which every dtype takes"
             }
             Self::AFormatPolarsInfersInAJoinKey => {
-                "a conversion of text given no format reads it from the first value it meets, which is no elementwise call, so Polars refuses it in a join's key, where the tables measured the conversions given a format (#421)"
+                "a cast of text given no format reads it from the first value it meets, which is no elementwise call, so Polars refuses it in a join's key, where the tables measured the casts given a format (#421)"
             }
             Self::AReplacementOfAnAggregateInAWindowKey => {
                 "Polars' streaming engine does not meet a string of a scalar with each value of a replacement in the order key of a window, which it does in a select, where the tables measured it"
@@ -2809,7 +2809,7 @@ pub fn case_changed(case: &Case, change: &dyn Fn(&Call) -> Option<Call>) -> Opti
     })
 }
 
-/// Whether the call is a difference, which converts unsigned numbers to the signed dtype of its
+/// Whether the call is a difference, which casts unsigned numbers to the signed dtype of its
 /// result, strictly.
 fn is_a_difference(call: &Call) -> bool {
     is(call, "Expr.diff")
@@ -2821,9 +2821,9 @@ fn is_an_unsigned_cast_to_a_signed_one(reason: &str) -> bool {
     reason.starts_with("conversion from `u") && reason.contains("` to `i")
 }
 
-/// Whether the call converts strictly, so that it refuses a value its dtype cannot hold: a `cast`
+/// Whether the call casts strictly, so that it refuses a value its dtype cannot hold: a `cast`
 /// that is neither told to wrap numbers that overflow nor to give a null where a value does not
-/// convert, a test of closeness and a fill by a value or of NaN, which convert what they meet to
+/// cast, a test of closeness and a fill by a value or of NaN, which cast what they meet to
 /// the one dtype that holds both as a strict cast does, and a strict replacement asked for a dtype
 /// and given no default.
 fn is_a_strict_cast(call: &Call) -> bool {
@@ -2831,8 +2831,8 @@ fn is_a_strict_cast(call: &Call) -> bool {
         || is(call, "Expr.is_close")
         || (is(call, "Expr.fill_null") && call.argument("value").is_some())
         || is(call, "Expr.fill_nan")
-        // Given no default it converts what replaces to the dtype strictly, and given one it
-        // converts as a cast that gives a null does, which refuses no value.
+        // Given no default it casts what replaces to the dtype strictly, and given one it
+        // casts as a cast that gives a null does, which refuses no value.
         || (is(call, "Expr.replace_strict")
             && call.argument("return_dtype").is_some()
             && call.argument("default").is_none())
@@ -3034,7 +3034,7 @@ fn case_with_milliseconds(case: &Case) -> Option<Case> {
     })
 }
 
-/// Whether Polars refuses the case for a conversion to nanoseconds still when each cast is to
+/// Whether Polars refuses the case for a cast to nanoseconds still when each cast is to
 /// milliseconds: the unit is then no cause. `None` where no cast is to nanoseconds.
 fn refused_for_nanoseconds_with_milliseconds(case: &Case) -> Option<bool> {
     changed(case_with_milliseconds(case), case).map(|control| {
@@ -3079,7 +3079,7 @@ fn components_of(call: &Call) -> &'static [&'static str] {
     }
 }
 
-/// Whether the parameter of the call holds a subexpression that it converts.
+/// Whether the parameter of the call holds a subexpression that it casts.
 fn is_a_component_of(call: &Call, parameter: &str) -> bool {
     components_of(call).contains(&parameter)
 }
@@ -4601,7 +4601,7 @@ fn applies(
                 && refused_for_another_length_without_windows(case) == Some(false)
         }
         (Limit::ADatetimeBeyondTheRangeOfATimeUnit, Disagreement::PolarsRefuses(refusal)) => {
-            // The unit is the cause where Polars stops refusing the conversion once each cast is to
+            // The unit is the cause where Polars stops refusing the cast once each cast is to
             // milliseconds.
             has_no_location(refusal)
                 && matches!(refusal.stage, Stage::Rows | Stage::Empty)
@@ -4664,7 +4664,7 @@ fn applies(
         }
         (Limit::AFormatPolarsInfersInAJoinKey, Disagreement::PolarsRefuses(refusal)) => {
             // The inferred format is the cause where Polars stops refusing the key once each
-            // conversion is given one.
+            // cast is given one.
             is(step, "LazyFrame.join")
                 && has_no_location(refusal)
                 && refusal.stage == Stage::Schema
@@ -4906,7 +4906,7 @@ fn applies(
                                 call.entry_id(),
                                 "Expr.replace" | "Expr.replace_strict"
                             ) || ((is(call, "Expr.cast")
-                                // A skew and a kurtosis convert what they follow to a float, as
+                                // A skew and a kurtosis cast what they follow to a float, as
                                 // a cast does.
                                 || is(call, "Expr.skew")
                                 || is(call, "Expr.kurtosis"))
@@ -5009,7 +5009,7 @@ fn applies(
             has_no_location(refusal) && refusal.reason.contains("with overflow")
         }
         (Limit::ANegativeExponent, Disagreement::PolarsRefuses(refusal)) => {
-            // The rows hold the number; a table with no rows holds none to convert.
+            // The rows hold the number; a table with no rows holds none to cast.
             has_no_location(refusal)
                 && refusal.stage == Stage::Rows
                 && refusal.reason.starts_with("conversion from `")
@@ -5020,7 +5020,7 @@ fn applies(
         }
         (Limit::ABaseThatIsNoBase, Disagreement::PolarsRefuses(refusal)) => {
             // The rows hold the string and the base; a table with no rows reads none. The refusal
-            // is of the base, an invalid base or a base that does not convert to a number of 32
+            // is of the base, an invalid base or a base that does not cast to a number of 32
             // bits, and not of the string that is parsed, which a strict parse of a string that is
             // no number refuses whatever the base is: where the base is 10 Polars no longer refuses
             // it so.
@@ -5242,7 +5242,7 @@ fn applies(
                     })))
                 && is_a_failed_cast(&refusal.reason)
                 && {
-                    // A difference converts an unsigned number to a signed one, which the other
+                    // A difference casts an unsigned number to a signed one, which the other
                     // casts of the limit do not make of the failure.
                     let differences = is_an_unsigned_cast_to_a_signed_one(&refusal.reason);
                     held.iter().any(|(_, held)| {
@@ -5796,7 +5796,7 @@ fn case_with_null_elements_with_dtype(case: &Case) -> Option<Case> {
     })
 }
 
-/// Whether the tables stop refusing a conversion to Null, or a comparison with the null's dtype,
+/// Whether the tables stop refusing a cast to Null, or a comparison with the null's dtype,
 /// once each null element is given the dtype of the values the list holds. `None` where none is.
 fn the_tables_stop_refusing_a_cast_to_null_for_elements_with_dtype(case: &Case) -> Option<bool> {
     changed(case_with_null_elements_with_dtype(case), case).map(|control| {
@@ -6915,7 +6915,7 @@ mod tests {
             refused_by_the_tables_at(&summed, at_the_skew, text),
             vec![Limit::AGroupAggregate]
         );
-        // A call that does not convert what it follows is refused for it by no kernel of a group.
+        // A call that does not cast what it follows is refused for it by no kernel of a group.
         let running = pivot(expression_of(one(), vec![call("Expr.cum_sum", Vec::new())]));
         assert_eq!(
             refused_by_the_tables_at(&running, at_the_call(), text),
@@ -7274,7 +7274,7 @@ mod tests {
             }
         }
         // Calls that keep the strings of the numbers, and take none away, may stand between the
-        // cast and the conversion: a fill forward, a reverse, one of them picked.
+        // cast and the cast: a fill forward, a reverse, one of them picked.
         assert_eq!(
             excused_by_kept(
                 "uncovered-a-group-aggregate--text-made-of-the-numbers-of-a-group--kept-by-a-fill.case"
@@ -7396,8 +7396,8 @@ mod tests {
     fn the_strings_of_numbers_in_a_pivot_are_excused_for_a_failed_conversion_of_a_string_and_no_other_reason()
      {
         // The gates for the string of a count and of the numbers of a group excuse the failed
-        // conversion of a string, which parses as the numbers. The same expressions refused for a
-        // conversion of another dtype, or for another objection, are no such string's.
+        // cast of a string, which parses as the numbers. The same expressions refused for a
+        // cast of another dtype, or for another objection, are no such string's.
         let fill = || {
             call(
                 "Expr.fill_null",
@@ -7550,7 +7550,7 @@ mod tests {
     #[test]
     fn a_pivot_aggregate_is_excused_for_a_cast_of_what_a_column_of_nulls_is_compared_with() {
         // The values of a group of a column of the dtype Null are nulls, which a comparison leaves
-        // null and a cast converts, where the tables measured the comparison of a column that holds
+        // null and a cast casts, where the tables measured the comparison of a column that holds
         // values, whose booleans cannot become nulls.
         assert_eq!(
             excused_by_kept("uncovered-a-group-aggregate--a-cast-of-a-comparison-of-nulls.case"),
@@ -7630,7 +7630,7 @@ mod tests {
                 "{id}"
             );
         }
-        // A cast of the nulls is a column of nulls of the dtype it casts to, which a conversion
+        // A cast of the nulls is a column of nulls of the dtype it casts to, which a cast
         // that follows meets as nulls.
         assert_eq!(
             excused_by_kept("uncovered-a-group-aggregate--text-made-of-a-column-of-nulls.case"),
@@ -8040,7 +8040,7 @@ mod tests {
             ),
             vec![Limit::AGroupAggregate]
         );
-        // A cast of a comparison, or an arithmetic, with a null converts the nulls it is.
+        // A cast of a comparison, or an arithmetic, with a null casts the nulls it is.
         let compared = pivot(expression_of(
             call("polars.element", Vec::new()),
             vec![
@@ -8088,7 +8088,7 @@ mod tests {
             vec![]
         );
         // A table with no rows has no groups, so what an aggregate of none replaces is a null
-        // that no number converts to.
+        // that no number casts to.
         let reason =
             "conversion from `i32` to `null` failed in column 'literal' for 1 out of 1 values: [1]";
         assert_eq!(
@@ -8450,7 +8450,7 @@ mod tests {
     #[test]
     fn a_count_of_top_k_excuses_only_the_refusal_of_its_own_value() {
         // What Polars 2.2.0 says of a count below zero: of a plain column, that the value of `k`
-        // is invalid; in a group or after a literal, that its conversion to `u32` failed.
+        // is invalid; in a group or after a literal, that its cast to `u32` failed.
         const INVALID: &str = "invalid value of 'k' in top_k: Int32(-1)";
         const CAST_FAILED: &str =
             "conversion from `i32` to `u32` failed in column '' for 1 out of 1 values: [-1]";
@@ -8616,7 +8616,7 @@ mod tests {
                 Vec::new(),
             )
         };
-        let conversion =
+        let failed_cast =
             "conversion from `i64` to `i8` failed in column 'literal' for 1 out of 1 values: [300]";
         // An integer past the dtype's edge, a float that is one and a string that is no number of
         // the dtype do not cast.
@@ -8627,7 +8627,7 @@ mod tests {
         ] {
             let said = format!("{:?}", literal.argument("value"));
             assert_eq!(
-                refused(literal, conversion),
+                refused(literal, failed_cast),
                 vec![Limit::ALiteralThatDoesNotCast],
                 "{said}"
             );
@@ -8647,7 +8647,7 @@ mod tests {
             literal_of(Value::Float(1.5), D::Int8),
             literal_of(Value::String("100".to_owned()), D::Int8),
         ] {
-            assert_eq!(refused(literal, conversion), Vec::<Limit>::new());
+            assert_eq!(refused(literal, failed_cast), Vec::<Limit>::new());
         }
         // Nor is one where the refusal is of the rows.
         assert_eq!(
@@ -8658,7 +8658,7 @@ mod tests {
                 )]),
                 None,
                 Stage::Rows,
-                conversion,
+                failed_cast,
                 Vec::new()
             ),
             Vec::<Limit>::new()
@@ -8914,7 +8914,7 @@ mod tests {
     #[test]
     fn a_failed_conversion_to_a_u32_is_not_excused_by_a_sum_or_a_product_of_columns() {
         // The sample's rows are 1, a null and 3, so a sum or a product of columns and of numbers
-        // above zero never goes below it: something else made the number fail to convert.
+        // above zero never goes below it: something else made the number fail to cast.
         for exponent in [
             expression_of(
                 column("k"),
@@ -9070,7 +9070,7 @@ mod tests {
     fn a_failed_conversion_is_excused_in_the_empty_table_where_an_aggregate_is_a_bound() {
         // `lit(1, Datetime).clip(lower_bound=k.entropy())`: the entropy of no rows is a NaN, a
         // value of its own that the bound is cast to the dtype from, where a column of no rows has
-        // none to convert.
+        // none to cast.
         assert_eq!(
             excused_by_kept(
                 "uncovered-a-bound-the-dtype-cannot-hold--an-aggregate-in-the-empty-table.case"
@@ -9120,7 +9120,7 @@ mod tests {
     #[test]
     fn a_failed_conversion_is_not_excused_by_a_bound_without_a_clip_or_without_a_bound_given() {
         let nothing = [
-            // No clip at all, and a number that fails to convert elsewhere.
+            // No clip at all, and a number that fails to cast elsewhere.
             select(vec![expression_of(
                 column("a"),
                 vec![compared_with(
@@ -9162,7 +9162,7 @@ mod tests {
             );
         }
         // A refusal that Polars locates at a call is the call's, and a table with no rows holds no
-        // value to convert.
+        // value to cast.
         assert_eq!(
             refused_for_a_bound(
                 &case,
@@ -9355,7 +9355,7 @@ mod tests {
             tables_refuse(&case, at_the_call.clone(), ROWS, STRING_COUNT),
             vec![]
         );
-        // A `str` method given no count converts nothing, and a refusal of another call is not the
+        // A `str` method given no count casts nothing, and a refusal of another call is not the
         // count's.
         let counted = call(
             "Expr.str.pad_end",
@@ -10246,7 +10246,7 @@ mod tests {
     #[test]
     fn a_failed_conversion_of_a_value_beyond_a_decimal_without_a_subtraction_is_not_excused() {
         // The sample's own values are within a decimal: only a call that makes a
-        // value beyond it explains the conversion failing.
+        // value beyond it explains the cast failing.
         let case = select(vec![expression_of(
             column("a"),
             vec![compared_with("Expr.eq", expression_from(column("b"), &[]))],
@@ -11782,7 +11782,7 @@ mod tests {
     #[test]
     fn an_unrelated_failed_conversion_is_not_excused_in_a_pivots_aggregate() {
         // The pivot's limit is for what a group runs with kernels of its own, not for any
-        // conversion that fails: a struct that cannot become a struct, or a schema that cannot
+        // cast that fails: a struct that cannot become a struct, or a schema that cannot
         // be cast to the dtype Null, is no kernel of a group.
         let aggregate = expression_of(
             column("a"),
@@ -12025,7 +12025,7 @@ mod tests {
     #[test]
     fn a_failed_conversion_is_not_excused_by_a_cast_that_gives_a_null_or_wraps_or_by_no_cast() {
         let nothing = [
-            // A cast told to give a null where a value does not convert, and one told to wrap.
+            // A cast told to give a null where a value does not cast, and one told to wrap.
             select(vec![expression_of(
                 column("a"),
                 vec![cast_to(
@@ -12084,7 +12084,7 @@ mod tests {
             vec![]
         );
         // A refusal that Polars locates at a call is the call's, and one of the schema is no value
-        // that fails to convert.
+        // that fails to cast.
         assert_eq!(
             refused_for_a_bound(
                 &case,
@@ -12109,8 +12109,8 @@ mod tests {
 
     #[test]
     fn a_failed_conversion_is_excused_where_a_test_of_closeness_is_why() {
-        // The test of closeness converts what it compares to the dtype that holds both, strictly,
-        // and Polars stops refusing once the comparison is one that converts nothing.
+        // The test of closeness casts what it compares to the dtype that holds both, strictly,
+        // and Polars stops refusing once the comparison is one that casts nothing.
         let close =
             |other: Expression| call("Expr.is_close", vec![("other", Value::Expression(other))]);
         let case = select(vec![expression_of(
@@ -12139,7 +12139,7 @@ mod tests {
 
     #[test]
     fn a_failed_conversion_is_excused_where_a_difference_of_unsigned_numbers_is_why() {
-        // `diff` converts what it follows to the signed dtype of its result, strictly, so the
+        // `diff` casts what it follows to the signed dtype of its result, strictly, so the
         // number that a subtraction of unsigned numbers wraps to is refused where the sample's
         // is not, and Polars stops refusing once nothing is a difference.
         assert_eq!(
@@ -12199,7 +12199,7 @@ mod tests {
                 "{id}"
             );
         }
-        // The length of a slice is converted too, beside an offset that is not the cause.
+        // The length of a slice is cast too, beside an offset that is not the cause.
         let slice = call(
             "Expr.str.slice",
             vec![
@@ -12216,7 +12216,7 @@ mod tests {
 
     #[test]
     fn a_failed_conversion_is_not_excused_by_a_str_method_that_counts_nothing() {
-        // A string that is not asked to count converts nothing, so the failed cast is not its
+        // A string that is not asked to count casts nothing, so the failed cast is not its
         // count's, and the control is the case itself.
         let case = select(vec![expression_of(
             column("g"),
@@ -12270,7 +12270,7 @@ mod tests {
             vec![("length", Value::Expression(integer_literal(-1)))],
         );
         let case = select(vec![expression_of(column("g"), vec![counted])]);
-        // A column that a conversion fails for is the rows', and Polars names it when it runs them.
+        // A column that a cast fails for is the rows', and Polars names it when it runs them.
         let of_a_column =
             "conversion from `i128` to `u64` failed in column 'k' for 1 out of 1 values: [-1]";
         assert_eq!(
@@ -12977,7 +12977,7 @@ mod tests {
             refused_for_a_bound(&lasting(integer_literal(1)), None, Stage::Rows, not_held),
             vec![]
         );
-        // A `Duration` given no subexpression has none to convert.
+        // A `Duration` given no subexpression has none to cast.
         assert_eq!(
             refused_for_a_bound(
                 &select(vec![expression_of(
@@ -13265,7 +13265,7 @@ mod tests {
 
     #[test]
     fn a_string_part_that_polars_never_evaluates_is_no_part_that_depends_on_the_rows() {
-        // The tables refuse the conversion of the column of durations they measured, and Polars
+        // The tables refuse the cast of the column of durations they measured, and Polars
         // allows the case because the key is a scalar that it never evaluates the column of: the
         // subexpression is no literal that writes a number, which is what the limit blames, so it does not
         // excuse it, though the case executed with the subexpression a string that is no number is refused,
@@ -13391,7 +13391,7 @@ mod tests {
             refused_for_a_bound(&case, None, Stage::Schema, BEYOND_NANOSECONDS),
             vec![]
         );
-        // A conversion to another dtype is not the unit's.
+        // A cast to another dtype is not the unit's.
         assert_eq!(
             refused_for_a_bound(
                 &case,
@@ -13748,7 +13748,7 @@ mod tests {
             refused_for_a_bound(&replace(false), None, Stage::Rows, CAST_NOT_HELD)
                 .contains(&Limit::ACastOfAValueTheDtypeCannotHold)
         );
-        // Given a default it converts leniently, and refuses no value for a cast.
+        // Given a default it casts leniently, and refuses no value for a cast.
         assert!(
             !refused_for_a_bound(&replace(true), None, Stage::Rows, CAST_NOT_HELD)
                 .contains(&Limit::ACastOfAValueTheDtypeCannotHold)
@@ -13778,7 +13778,7 @@ mod tests {
             refused_for_a_bound(&nan, None, Stage::Rows, CLOSE_NOT_HELD),
             vec![Limit::ACastOfAValueTheDtypeCannotHold]
         );
-        // A fill by a strategy meets no value, so it converts nothing.
+        // A fill by a strategy meets no value, so it casts nothing.
         let by_a_strategy = select(vec![expression_of(
             column("a"),
             vec![call(

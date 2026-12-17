@@ -301,7 +301,7 @@ fn known_group_arguments(axis: &'static str) -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             methods(axis, &["Expr.replace_strict"]),
-            "Polars refuses the untyped numeric replacement key where it cannot convert the key \
+            "Polars refuses the untyped numeric replacement key where it cannot cast the key \
              to the receiver's dtype. The walk allows the key (#227)",
         )
         .saying("cannot use values of type"),

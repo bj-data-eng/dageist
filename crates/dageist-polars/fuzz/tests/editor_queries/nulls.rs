@@ -1,4 +1,4 @@
-//! What the tables and the offers say of the nulls, checks and conversions, against what Polars
+//! What the tables and the offers say of the nulls, checks and casts, against what Polars
 //! does when its own API is called straight, which is the oracle of each test.
 
 use super::local::offer;
@@ -198,7 +198,7 @@ fn a_cast_gives_the_dtype_it_is_given_and_is_strict_unless_it_is_not_or_wraps() 
         ),
         Seen::Refused(Stage::Execution)
     );
-    // Not strict, it gives a null where a value does not convert, and wrapping does too.
+    // Not strict, it gives a null where a value does not cast, and wrapping does too.
     for options in [
         &[("dtype", "UInt64"), ("strict", "false")],
         &[("dtype", "UInt64"), ("wrap_numerical", "true")],

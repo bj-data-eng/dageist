@@ -5401,7 +5401,7 @@ mod tests {
         assert!(unnamed > 20, "{unnamed} arrays are named by their indices");
         // Polars' plan makes one field of a name given twice and its rows two of one name, which
         // no column can hold: the editor refuses it, and a campaign does not draw it.
-        assert_eq!(repeated, 0, "{repeated} conversions are given a name twice");
+        assert_eq!(repeated, 0, "{repeated} casts are given a name twice");
     }
 
     #[test]

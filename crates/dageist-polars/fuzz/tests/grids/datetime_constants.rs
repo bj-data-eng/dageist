@@ -2,7 +2,7 @@
 //! time unit.
 //!
 //! Polars computes from the parts a count of the unit with chrono, and in nanoseconds unwraps a
-//! conversion that fails for a datetime outside the 1677 to 2262 that an `i64` of nanoseconds
+//! cast that fails for a datetime outside the 1677 to 2262 that an `i64` of nanoseconds
 //! holds, so it panics in every build. The constants are at and past both edges of the nanoseconds
 //! and of the dates chrono holds, in the finest steps the parts give, and Polars, asked to execute
 //! the step, is the oracle. A year read from a column cannot be told apart before execution.
@@ -347,7 +347,7 @@ fn polars_panics(parts: Parts) -> bool {
             time_zone: None,
             ambiguous: lit("raise"),
         });
-        // A column is worked on by the conversion that panics, where constants may be folded.
+        // A column is worked on by the cast that panics, where constants may be folded.
         DataFrame::new(1, vec![Series::new("row".into(), [0_i64]).into()])
             .expect("a table")
             .lazy()

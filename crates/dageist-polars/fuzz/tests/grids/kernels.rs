@@ -662,7 +662,7 @@ fn given_known() -> Vec<Known<Kind>> {
         Known::new(
             Kind::PolarsRefusesOnly,
             Pattern::new().is("method", "Expr.str.to_integer(base)"),
-            "the base of a conversion into an integer is read from the values of a column, an \
+            "the base of a cast into an integer is read from the values of a column, an \
              aggregate or a literal, and the string it reads in it, at execution: Polars refuses a \
              base of 0, 1 or above 36, and a string that is no number in the base the values give, \
              as the call is strict: decided by the data, which the walk cannot tell",
@@ -690,7 +690,7 @@ fn given_known() -> Vec<Known<Kind>> {
                 .is("receiver", "literal")
                 .is("argument", "literal"),
             "Polars tries to make a series of the scalar lookup value and panics when it \
-             converts the two untyped numeric literals for is_in, whatever the values are, which \
+             casts the two untyped numeric literals for is_in, whatever the values are, which \
              the walk does not refuse yet",
         )
         .saying("called `Result::unwrap()`"),

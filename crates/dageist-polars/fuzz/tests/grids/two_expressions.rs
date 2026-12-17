@@ -144,9 +144,9 @@ struct Spec {
     /// What follows each of the two expressions, which a cell of the grid of the counts gives.
     after: [Vec<Value>; 2],
     expression_context: ExpressionContext,
-    /// The time zone the first expression is converted to, where it is.
+    /// The time zone the first expression is cast to, where it is.
     first_zone: Option<&'static str>,
-    /// The time zone the second expression is converted to, where it is.
+    /// The time zone the second expression is cast to, where it is.
     second_zone: Option<&'static str>,
 }
 

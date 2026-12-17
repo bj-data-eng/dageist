@@ -413,7 +413,7 @@ fn no_time_zone_takes_the_zone_off_and_only_replace_takes_it() {
 #[test]
 fn an_empty_zone_converts_to_utc_and_replaces_by_no_zone_as_polars_reads_it() {
     // Polars reads the empty string as no time zone, and `convert_time_zone` gives a naive
-    // `Datetime` the time zone UTC, so a `Datetime` converted to it has a time zone whose offsets
+    // `Datetime` the time zone UTC, so a `Datetime` cast to it has a time zone whose offsets
     // Polars reads.
     let written = selecting(datetimes_then_all(vec![
         in_zone("Expr.dt.replace_time_zone", Some("UTC")),

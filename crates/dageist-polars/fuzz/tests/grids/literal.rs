@@ -1846,7 +1846,7 @@ fn known_datetime_out_of_range_in_string_fill() -> Known<Kind> {
                     "Expr.replace_strict(old)",
                 ],
             ),
-        "Polars panics when the fill or the replacement converts a datetime at the edge of the physical i64 \
+        "Polars panics when the fill or the replacement casts a datetime at the edge of the physical i64 \
          range to String. The timestamp is outside the range Polars can format, even in a \
          release build (a Polars bug candidate)",
     )

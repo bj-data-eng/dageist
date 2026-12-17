@@ -176,7 +176,7 @@ const fn column_of(operand: &Operand) -> Option<&Column> {
     }
 }
 
-fn converted(expression: Value, zone: Option<&'static str>) -> Value {
+fn in_time_zone(expression: Value, zone: Option<&'static str>) -> Value {
     match zone {
         Some(zone) => then(
             expression,
@@ -195,7 +195,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     if !spec.receiver_after.is_empty() {
         receiver = then(receiver, spec.receiver_after.clone());
     }
-    let receiver = converted(receiver, spec.receiver_zone);
+    let receiver = in_time_zone(receiver, spec.receiver_zone);
     let mut arguments = Map::new();
     match spec.which {
         Which::Append => {
@@ -210,7 +210,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             if !spec.other_after.is_empty() {
                 other = then(other, spec.other_after.clone());
             }
-            arguments.insert("other".to_owned(), converted(other, spec.other_zone));
+            arguments.insert("other".to_owned(), in_time_zone(other, spec.other_zone));
             if let Some(set) = spec.upcast {
                 arguments.insert("upcast".to_owned(), doc::boolean(set));
             }

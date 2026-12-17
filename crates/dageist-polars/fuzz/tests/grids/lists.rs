@@ -42,7 +42,7 @@ fn namespace_calls() -> Choices<(&'static str, Value)> {
         if id.ends_with(".to_struct") {
             choices = choices.leave_out(
                 short,
-                "the struct conversions introduce field names, outside this sweep's method set",
+                "the struct casts introduce field names, outside this sweep's method set",
             );
             continue;
         }
@@ -1666,11 +1666,11 @@ const SET_ASIDE: [(&str, &str); 17] = [
     ),
     (
         "Expr.list.to_struct",
-        "the struct conversions introduce field names, outside the method set",
+        "the struct casts introduce field names, outside the method set",
     ),
     (
         "Expr.arr.to_struct",
-        "the struct conversions introduce field names, outside the method set",
+        "the struct casts introduce field names, outside the method set",
     ),
 ];
 

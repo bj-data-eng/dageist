@@ -50,7 +50,7 @@ struct Point {
     duration: Option<DurationString>,
 }
 
-/// How a unit of a duration counts, in nanoseconds, as Polars converts it: its length, and the
+/// How a unit of a duration counts, in nanoseconds, as Polars casts it: its length, and the
 /// longest it may be, where a month is 31 days and an hour, a week 6 days and a day, and a day 25
 /// hours and a nanosecond.
 fn counts_of(unit: &str) -> (i128, i128) {
