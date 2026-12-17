@@ -24,7 +24,7 @@ import type {
   ArgumentRequest,
   ArgumentView,
   LiteralView,
-  PositionView,
+  ContextPositionView,
   ValueRequest,
 } from '@dageist/host';
 
@@ -46,7 +46,7 @@ import {
 import { markOpening } from './RootFunction';
 import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
 import { useColumnHint } from './origins';
-import { PositionsContext, useListState, usePositions } from './positions';
+import { ContextPositionsContext, useListState, useContextPositions } from './contextPositions';
 import type { ConditionGroup, GroupWord, LineKind } from './model/conditions';
 import {
   GROUP_WORDS,
@@ -76,7 +76,7 @@ import { findColumn } from './model/frame';
 import { findInput, inputLines } from './model/inputs';
 import { lineIntoNewListAction } from './model/actions';
 import { comparisonOption, comparisonOptions } from './model/catalogue';
-import { NO_POSITIONS, insertionPointRequest, rootRequest } from './model/insertionPoint';
+import { NO_CONTEXT_POSITIONS, insertionPointRequest, rootRequest } from './model/insertionPoint';
 import {
   HOLE,
   columnArgument,
@@ -134,7 +134,7 @@ export interface ValueSlotProps {
    * The positions that hold an expression picked here, which is where the engine's tables are
    * asked what it may begin with; `null` where no named position does.
    */
-  readonly positions: readonly PositionView[] | null;
+  readonly contextPositions: readonly ContextPositionView[] | null;
   /** The argument of a method that is picked here, which the engine says what fits; `null` where it is not one. */
   readonly argument: ArgumentRequest | null;
   /** The id that, when it is what was just added, opens the slot's list as soon as it is shown. */
@@ -165,7 +165,7 @@ export function ValueSlot({
   path,
   frame,
   label,
-  positions,
+  contextPositions,
   argument,
   openId,
   onRemove,
@@ -187,10 +187,12 @@ export function ValueSlot({
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
   // What may stand here, as the engine says of the position: the functions an expression may begin
   // with, and which of the columns, inputs and literals fit.
-  const rootKnown = positions !== null && positions.length > 0;
-  const rootOffers = useOffers(list.open && rootKnown ? rootRequest(positions) : null);
+  const rootKnown = contextPositions !== null && contextPositions.length > 0;
+  const rootOffers = useOffers(list.open && rootKnown ? rootRequest(contextPositions) : null);
   const slot: FitSlot | null =
-    !rootKnown && argument === null ? null : { start: rootKnown ? positions : null, argument };
+    !rootKnown && argument === null
+      ? null
+      : { rootContextPositions: rootKnown ? contextPositions : null, argument };
   const fits = useCandidateFits(slot, list.open, frame, node);
   const readings = useReadLiteral(
     list.open ? { text: list.typed, target: { kind: 'expression' }, slot } : null,
@@ -250,7 +252,7 @@ export function ValueSlot({
     // An expression is written where it stands. What it begins with takes the whole expression
     // away.
     return (
-      <PositionsContext.Provider value={positions ?? NO_POSITIONS}>
+      <ContextPositionsContext.Provider value={contextPositions ?? NO_CONTEXT_POSITIONS}>
         <ExpressionBlocks
           expression={expression}
           path={path}
@@ -262,7 +264,7 @@ export function ValueSlot({
             })
           }
         />
-      </PositionsContext.Provider>
+      </ContextPositionsContext.Provider>
     );
   }
 
@@ -381,7 +383,7 @@ function ComparisonLineBlocks({
   const edits = useStepEdits();
   const step = useStepAt();
   const columnHint = useColumnHint();
-  const positions = usePositions();
+  const contextPositions = useContextPositions();
   const wrongAt = useIsWrongAt();
   const column = comparisonLine.column === null ? null : findColumn(frame, comparisonLine.column);
   const methodPath = under(path, methodSegment(0));
@@ -389,13 +391,13 @@ function ComparisonLineBlocks({
   // The value is the argument of the method the comparison is written as, which follows the
   // column: the engine says what fits it.
   const argument: ArgumentRequest | null =
-    column === null || positions.length === 0
+    column === null || contextPositions.length === 0
       ? null
       : {
           entry: comparisonLine.comparison.entry,
           parameter: 'other',
           insertionPoint: {
-            positions,
+            contextPositions: contextPositions,
             after: { kind: 'value', dtype: column.dtype, resultLength: 'frameLength' },
           },
         };
@@ -491,7 +493,7 @@ function ComparisonLineBlocks({
               ? 'The value the column is compared with'
               : `Value compared with ${comparisonLine.column}`
           }
-          positions={positions.length === 0 ? null : positions}
+          contextPositions={contextPositions.length === 0 ? null : contextPositions}
           argument={argument}
           onSet={(request) => {
             void edits.setArgument(valuePath, request);
@@ -510,7 +512,7 @@ interface ConditionProps {
   readonly argument: ArgumentView | undefined;
   readonly frame: Frame;
   /** The positions that hold the condition: a filter's predicates, or a `when`'s. */
-  readonly positions: readonly PositionView[];
+  readonly contextPositions: readonly ContextPositionView[];
   /** The colour of the word that heads the list: that of the step, or a function's under a `when`. */
   readonly tone: Tone;
 }
@@ -868,7 +870,7 @@ export function ConditionBlocks({
   path,
   argument,
   frame,
-  positions,
+  contextPositions,
   tone,
 }: ConditionProps): React.JSX.Element {
   const edits = useStepEdits();
@@ -978,5 +980,9 @@ export function ConditionBlocks({
       {adding.list}
     </>
   );
-  return <PositionsContext.Provider value={positions}>{body}</PositionsContext.Provider>;
+  return (
+    <ContextPositionsContext.Provider value={contextPositions}>
+      {body}
+    </ContextPositionsContext.Provider>
+  );
 }

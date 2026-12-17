@@ -17,9 +17,9 @@ use tauri::webview::InvokeRequest;
 use tauri::{WebviewWindow, WebviewWindowBuilder};
 
 use super::{
-    AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, InsertionPointRequest,
-    LiteralTargetRequest, PositionRequest, ValueTypeRequest, fits_view, offers_view, options_view,
-    read_view, step_entries_view, wraps_view,
+    AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, ContextPositionRequest,
+    InsertionPointRequest, LiteralTargetRequest, ValueTypeRequest, fits_view, offers_view,
+    options_view, read_view, step_entries_view, wraps_view,
 };
 use crate::failure::ErrorView;
 use crate::graph::workspace::Workspace;
@@ -74,8 +74,8 @@ fn json_of(view: &impl serde::Serialize) -> Value {
     serde_json::to_value(view).expect("a view serializes")
 }
 
-fn outer(name: Outer) -> Vec<PositionRequest> {
-    vec![PositionRequest::Outer { name }]
+fn outer(name: Outer) -> Vec<ContextPositionRequest> {
+    vec![ContextPositionRequest::Outer { name }]
 }
 
 fn value(dtype: Representative, result_length: ResultLengthView) -> AfterRequest {
@@ -111,7 +111,7 @@ fn what_follows_a_datetime_is_what_polars_allows_of_it_with_the_reason_for_the_r
     let answer = invoke(
         "offers_at",
         json!({
-            "positions": [{ "kind": "outer", "name": "select" }],
+            "contextPositions": [{ "kind": "outer", "name": "select" }],
             "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         }),
     )
@@ -197,7 +197,7 @@ fn a_function_is_offered_to_hold_an_expression_as_polars_takes_a_value_of_what_i
         invoke(
             "wraps_at",
             json!({
-                "positions": [{ "kind": "outer", "name": "select" }],
+                "contextPositions": [{ "kind": "outer", "name": "select" }],
                 "after": { "kind": "value", "dtype": dtype, "resultLength": "frameLength" }
             }),
         )
@@ -256,7 +256,7 @@ fn no_function_holds_an_expression_where_there_is_no_value_yet() {
     ] {
         let answer = invoke(
             "wraps_at",
-            json!({ "positions": [{ "kind": "outer", "name": "select" }], "after": after }),
+            json!({ "contextPositions": [{ "kind": "outer", "name": "select" }], "after": after }),
         )
         .expect("wraps");
         assert!(allowed(&answer).is_empty(), "{after}");
@@ -272,7 +272,7 @@ fn a_method_that_takes_an_integer_by_default_is_offered_with_it() {
     let answer = invoke(
         "offers_at",
         json!({
-            "positions": [{ "kind": "outer", "name": "select" }],
+            "contextPositions": [{ "kind": "outer", "name": "select" }],
             "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         }),
     )
@@ -292,7 +292,7 @@ fn a_method_whose_first_parameter_defaults_to_none_is_offered_starting_without_i
     let answer = invoke(
         "offers_at",
         json!({
-            "positions": [{ "kind": "outer", "name": "select" }],
+            "contextPositions": [{ "kind": "outer", "name": "select" }],
             "after": { "kind": "value", "dtype": "String", "resultLength": "frameLength" }
         }),
     )
@@ -319,7 +319,7 @@ fn a_method_whose_first_parameter_defaults_to_none_is_offered_starting_without_i
     let shifted = invoke(
         "offers_at",
         json!({
-            "positions": [{ "kind": "outer", "name": "select" }],
+            "contextPositions": [{ "kind": "outer", "name": "select" }],
             "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         }),
     )
@@ -338,7 +338,7 @@ fn a_method_that_is_added_starts_with_a_slot_for_each_parameter_it_must_be_given
     let answer = invoke(
         "offers_at",
         json!({
-            "positions": [{ "kind": "outer", "name": "select" }],
+            "contextPositions": [{ "kind": "outer", "name": "select" }],
             "after": { "kind": "value", "dtype": "String", "resultLength": "frameLength" }
         }),
     )
@@ -369,7 +369,7 @@ fn what_may_begin_an_expression_depends_on_its_context() {
         invoke(
             "offers_at",
             json!({
-                "positions": [{ "kind": "outer", "name": outer_name }],
+                "contextPositions": [{ "kind": "outer", "name": outer_name }],
                 "after": { "kind": "root" }
             }),
         )
@@ -493,7 +493,7 @@ fn a_condition_that_is_not_finished_is_continued_by_the_methods_that_follow_it()
     let answer = invoke(
         "offers_at",
         json!({
-            "positions": [{ "kind": "outer", "name": "select" }],
+            "contextPositions": [{ "kind": "outer", "name": "select" }],
             "after": { "kind": "condition", "state": "then" }
         }),
     )
@@ -503,17 +503,17 @@ fn a_condition_that_is_not_finished_is_continued_by_the_methods_that_follow_it()
 }
 
 #[test]
-fn an_expression_is_found_by_a_position_of_a_step_first() {
+fn an_expression_is_found_by_a_context_position_of_a_step_first() {
     let refused = invoke(
         "offers_at",
-        json!({ "positions": [], "after": { "kind": "root" } }),
+        json!({ "contextPositions": [], "after": { "kind": "root" } }),
     )
     .expect_err("no position");
     assert_eq!(refused["kind"], "unknownName");
     let nested_first = invoke(
         "offers_at",
         json!({
-            "positions": [{ "kind": "nested", "name": "over.partition_by" }],
+            "contextPositions": [{ "kind": "nested", "name": "over.partition_by" }],
             "after": { "kind": "root" }
         }),
     )
@@ -524,13 +524,13 @@ fn an_expression_is_found_by_a_position_of_a_step_first() {
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let inside = offers_view(
         &[
-            PositionRequest::Outer {
+            ContextPositionRequest::Outer {
                 name: Outer::Select,
             },
-            PositionRequest::Nested {
+            ContextPositionRequest::Nested {
                 name: Nested::PartitionBy,
             },
-            PositionRequest::Nested {
+            ContextPositionRequest::Nested {
                 name: Nested::ConditionValue,
             },
         ],
@@ -563,14 +563,14 @@ fn an_expired_date_read_returns_the_engine_command_error() {
 }
 
 #[test]
-fn a_position_or_dtype_that_the_engine_does_not_name_is_refused_as_an_argument() {
+fn a_context_position_or_dtype_that_the_engine_does_not_name_is_refused_as_an_argument() {
     for arguments in [
-        json!({ "positions": [{ "kind": "outer", "name": "selects" }], "after": { "kind": "root" } }),
+        json!({ "contextPositions": [{ "kind": "outer", "name": "selects" }], "after": { "kind": "root" } }),
         json!({
-            "positions": [{ "kind": "outer", "name": "select" }],
+            "contextPositions": [{ "kind": "outer", "name": "select" }],
             "after": { "kind": "value", "dtype": "Categorical", "resultLength": "frameLength" }
         }),
-        json!({ "positions": [{ "kind": "outer", "name": "select" }], "after": { "kind": "end" } }),
+        json!({ "contextPositions": [{ "kind": "outer", "name": "select" }], "after": { "kind": "end" } }),
     ] {
         assert!(
             invoke("offers_at", arguments.clone()).is_err(),
@@ -603,7 +603,7 @@ fn a_column_and_an_input_begin_a_predicate_by_their_dtype() {
     let answer = invoke(
         "candidate_fits",
         json!({
-            "start": [{ "kind": "outer", "name": "filter" }],
+            "rootContextPositions": [{ "kind": "outer", "name": "filter" }],
             "argument": null,
             "candidates": [
                 { "kind": "column", "dtype": "Boolean" },
@@ -643,7 +643,7 @@ fn a_struct_column_is_a_candidate_whatever_dtypes_its_fields_have() {
     let answer = invoke(
         "candidate_fits",
         json!({
-            "start": [{ "kind": "outer", "name": "select" }],
+            "rootContextPositions": [{ "kind": "outer", "name": "select" }],
             "argument": null,
             "candidates": [
                 { "kind": "column", "dtype": "Struct(a: Categorical)" },
@@ -675,12 +675,12 @@ fn an_argument_is_judged_by_what_the_method_takes() {
     let answer = invoke(
         "candidate_fits",
         json!({
-            "start": null,
+            "rootContextPositions": null,
             "argument": {
                 "entry": "Expr.dt.offset_by",
                 "parameter": "by",
                 "insertionPoint": {
-                    "positions": [{ "kind": "outer", "name": "select" }],
+                    "contextPositions": [{ "kind": "outer", "name": "select" }],
                     "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
                 }
             },
@@ -723,7 +723,7 @@ fn a_literal_is_no_candidate_of_a_slot_for_the_engine_reads_what_is_entered() {
         let refused = invoke(
             "candidate_fits",
             json!({
-                "start": [{ "kind": "outer", "name": "select" }],
+                "rootContextPositions": [{ "kind": "outer", "name": "select" }],
                 "argument": null,
                 "candidates": [{ "kind": "literal", "literal": literal }]
             }),
@@ -736,19 +736,19 @@ fn a_literal_is_no_candidate_of_a_slot_for_the_engine_reads_what_is_entered() {
 fn a_request_that_names_no_slot_and_a_name_the_catalogue_lacks_are_refused() {
     let none = invoke(
         "candidate_fits",
-        json!({ "start": null, "argument": null, "candidates": [] }),
+        json!({ "rootContextPositions": null, "argument": null, "candidates": [] }),
     )
     .expect_err("no slot");
     assert_eq!(none["kind"], "unknownName");
     let insertion_point = json!({
-        "positions": [{ "kind": "outer", "name": "select" }],
+        "contextPositions": [{ "kind": "outer", "name": "select" }],
         "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" }
     });
     for (entry, parameter) in [("Expr.nothing", "n"), ("Expr.shift", "m")] {
         let refused = invoke(
             "candidate_fits",
             json!({
-                "start": null,
+                "rootContextPositions": null,
                 "argument": { "entry": entry, "parameter": parameter, "insertionPoint": insertion_point },
                 "candidates": []
             }),
@@ -773,7 +773,7 @@ fn an_entered_number_parses_as_a_number_and_as_a_string_with_the_dtypes_polars_g
     let read = |text: &str| {
         invoke(
             "read_literal",
-            json!({ "text": text, "target": { "kind": "expression" }, "start": null, "argument": null }),
+            json!({ "text": text, "target": { "kind": "expression" }, "rootContextPositions": null, "argument": null }),
         )
         .expect("readings")
     };
@@ -807,7 +807,7 @@ fn an_entered_number_is_shown_as_python_writes_it() {
     let shown = |target: Value, text: &str| {
         let answer = invoke(
             "read_literal",
-            json!({ "text": text, "target": target, "start": null, "argument": null }),
+            json!({ "text": text, "target": target, "rootContextPositions": null, "argument": null }),
         )
         .expect("readings");
         answer["readings"][0]["literal"]["shown"]
@@ -844,7 +844,7 @@ fn an_entered_number_is_shown_as_python_writes_it() {
 fn an_entered_string_is_shown_as_it_is_without_quotation_marks() {
     let answer = invoke(
         "read_literal",
-        json!({ "text": " a \"b\" ", "target": { "kind": "value", "type": "string" }, "start": null, "argument": null }),
+        json!({ "text": " a \"b\" ", "target": { "kind": "value", "type": "string" }, "rootContextPositions": null, "argument": null }),
     )
     .expect("readings");
     assert_eq!(
@@ -860,12 +860,12 @@ fn an_entered_string_is_judged_by_what_the_method_takes_where_a_slot_is_given() 
         json!({
             "text": "1.5",
             "target": { "kind": "expression" },
-            "start": null,
+            "rootContextPositions": null,
             "argument": {
                 "entry": "Expr.dt.offset_by",
                 "parameter": "by",
                 "insertionPoint": {
-                    "positions": [{ "kind": "outer", "name": "select" }],
+                    "contextPositions": [{ "kind": "outer", "name": "select" }],
                     "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
                 }
             }
@@ -893,7 +893,7 @@ fn an_entered_string_parses_as_the_literal_target_takes_it() {
     let read = |target: Value, text: &str| {
         invoke(
             "read_literal",
-            json!({ "text": text, "target": target, "start": null, "argument": null }),
+            json!({ "text": text, "target": target, "rootContextPositions": null, "argument": null }),
         )
         .expect("readings")
     };
@@ -957,7 +957,7 @@ fn an_entered_string_parses_as_the_literal_target_takes_it() {
 #[test]
 fn an_entered_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_its_kind() {
     let insertion_point = json!({
-        "positions": [{ "kind": "outer", "name": "select" }],
+        "contextPositions": [{ "kind": "outer", "name": "select" }],
         "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" }
     });
     for (entry, parameter) in [("Expr.nothing", "n"), ("Expr.shift", "m")] {
@@ -966,7 +966,7 @@ fn an_entered_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_
             json!({
                 "text": "1",
                 "target": { "kind": "expression" },
-                "start": null,
+                "rootContextPositions": null,
                 "argument": { "entry": entry, "parameter": parameter, "insertionPoint": insertion_point }
             }),
         )
@@ -978,7 +978,7 @@ fn an_entered_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_
         json!({
             "text": "1",
             "target": { "kind": "expression" },
-            "start": [],
+            "rootContextPositions": [],
             "argument": null
         }),
     )
@@ -993,7 +993,7 @@ fn an_entered_string_that_asks_about_a_name_the_catalogue_lacks_is_refused_with_
         assert!(
             invoke(
                 "read_literal",
-                json!({ "text": "1", "target": target, "start": null, "argument": null }),
+                json!({ "text": "1", "target": target, "rootContextPositions": null, "argument": null }),
             )
             .is_err(),
             "{target}"
@@ -1192,17 +1192,17 @@ fn an_entry_that_has_no_options_has_none_and_an_unknown_one_is_refused() {
 }
 
 /// The contexts an expression can stand in, each as the positions that hold it.
-fn contexts() -> Vec<(Context, Vec<PositionRequest>)> {
+fn contexts() -> Vec<(Context, Vec<ContextPositionRequest>)> {
     Context::all()
         .into_iter()
         .map(|context| {
-            let mut positions = vec![PositionRequest::Outer {
+            let mut positions = vec![ContextPositionRequest::Outer {
                 name: context.outer(),
             }];
             positions.extend(
                 context
                     .nested()
-                    .map(|name| PositionRequest::Nested { name }),
+                    .map(|name| ContextPositionRequest::Nested { name }),
             );
             (context, positions)
         })
@@ -1264,11 +1264,11 @@ fn grid() -> Value {
     let mut entries: Vec<String> = Vec::new();
     let mut masks: Vec<Vec<Vec<u32>>> = Vec::new();
     let afters = afters();
-    for (_, positions) in contexts() {
+    for (_, context_positions) in contexts() {
         let mut row = Vec::new();
         for after in &afters {
             let answer = json_of(
-                &offers_view(&positions, after_request(*after), questions).expect("offers"),
+                &offers_view(&context_positions, after_request(*after), questions).expect("offers"),
             );
             let ids: Vec<&str> = answer["entries"]
                 .as_array()
@@ -1471,7 +1471,7 @@ fn the_snapshots_are_what_the_commands_return() {
                         entry: "Expr.dt.offset_by".to_owned(),
                         parameter: "by".to_owned(),
                         insertion_point: InsertionPointRequest {
-                            positions: select.clone(),
+                            context_positions: select.clone(),
                             after: value(Representative::Datetime, ResultLengthView::FrameLength),
                         },
                     }),
@@ -1503,7 +1503,7 @@ fn the_snapshots_are_what_the_commands_return() {
                         entry: "Expr.dt.offset_by".to_owned(),
                         parameter: "by".to_owned(),
                         insertion_point: InsertionPointRequest {
-                            positions: select.clone(),
+                            context_positions: select.clone(),
                             after: value(Representative::Datetime, ResultLengthView::FrameLength),
                         },
                     }),
@@ -1523,7 +1523,7 @@ fn the_snapshots_are_what_the_commands_return() {
                         entry: "Expr.shift".to_owned(),
                         parameter: "n".to_owned(),
                         insertion_point: InsertionPointRequest {
-                            positions: select.clone(),
+                            context_positions: select.clone(),
                             after: value(Representative::Int64, ResultLengthView::FrameLength),
                         },
                     }),
@@ -1559,7 +1559,7 @@ fn the_snapshots_are_what_the_commands_return() {
                         entry: "Expr.is_in".to_owned(),
                         parameter: "other".to_owned(),
                         insertion_point: InsertionPointRequest {
-                            positions: select.clone(),
+                            context_positions: select.clone(),
                             after: value(Representative::Int64, ResultLengthView::FrameLength),
                         },
                     }),

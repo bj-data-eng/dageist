@@ -132,17 +132,17 @@ export function bridgeHost(): Host {
       call('rows_after_step', decodeRows, { node, revision, step, limit }),
     offersAt: async (insertionPoint) =>
       call('offers_at', decodeOffers, {
-        positions: insertionPoint.positions,
+        contextPositions: insertionPoint.contextPositions,
         after: insertionPoint.after,
       }),
     wrapsAt: async (insertionPoint) =>
       call('wraps_at', decodeWraps, {
-        positions: insertionPoint.positions,
+        contextPositions: insertionPoint.contextPositions,
         after: insertionPoint.after,
       }),
     candidateFits: async (request) =>
       call('candidate_fits', decodeFits, {
-        start: request.start,
+        rootContextPositions: request.rootContextPositions,
         argument: request.argument,
         candidates: request.candidates,
       }),
@@ -150,7 +150,7 @@ export function bridgeHost(): Host {
       call('read_literal', decodeReadings, {
         text: request.text,
         target: request.target,
-        start: request.start,
+        rootContextPositions: request.rootContextPositions,
         argument: request.argument,
       }),
     optionOffers: async (entry, chosen) => call('option_offers', decodeOptions, { entry, chosen }),

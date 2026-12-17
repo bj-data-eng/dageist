@@ -232,7 +232,7 @@ describe('the grid, run through the functions the components call', () => {
     ]);
   });
 
-  it('finds no kind of parameter without a drawing and no position that no word stands at', () => {
+  it('finds no kind of parameter without a drawing and no context position that no word stands at', () => {
     expect([...found.gaps.values()].filter((gap) => gap.cover.kind === 'parameterKind')).toEqual(
       [],
     );
@@ -312,7 +312,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
     });
   });
 
-  it('is found at a position the grid allows but no word draws, such as a named position nothing draws', () => {
+  it('is found at a context position the grid allows but no word draws, such as a named context position nothing draws', () => {
     // A catalogue whose only step parameter at the filter position is not drawn has no word there.
     const sparse: Catalogue = {
       ...catalogue,
@@ -372,7 +372,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
   });
 });
 
-describe('what the engine tells of an entry beside its position', () => {
+describe('what the engine tells of an entry beside its context position', () => {
   it('names a parameter of the entry that gets a control, for every argument and slot it is first given', () => {
     // The default argument, the parameter left out, and the slots to fill, which the engine says a
     // method is first given, are each a parameter of the method that the editor draws.

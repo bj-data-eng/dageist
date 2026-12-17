@@ -144,14 +144,14 @@ describe('the host that calls the bridge', () => {
 
   it('names the arguments of the offers commands as the host does', async () => {
     const insertionPoint = {
-      positions: [{ kind: 'outer', name: 'select' }],
+      contextPositions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
     } as const;
     bridgeAnswers(() => jsonResponse(offersFixture));
     const offers = await bridgeHost().offersAt(insertionPoint);
     bridgeAnswers(() => jsonResponse(fitsFixture));
     const request = {
-      start: null,
+      rootContextPositions: null,
       argument: { entry: 'Expr.dt.offset_by', parameter: 'by', insertionPoint },
       candidates: [{ kind: 'column', dtype: 'String' }],
     } as const;
@@ -174,10 +174,10 @@ describe('the host that calls the bridge', () => {
     });
   });
 
-  it('sends the position of the expression so far to ask which functions may hold it', async () => {
+  it('sends the context position of the expression so far to ask which functions may hold it', async () => {
     bridgeAnswers(() => jsonResponse(wrapsFixture));
     const insertionPoint = {
-      positions: [{ kind: 'outer', name: 'select' }],
+      contextPositions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
     } as const;
 
@@ -202,12 +202,12 @@ describe('the host that calls the bridge', () => {
     const request = {
       text: '1.5',
       target: { kind: 'expression' },
-      start: null,
+      rootContextPositions: null,
       argument: {
         entry: 'Expr.dt.offset_by',
         parameter: 'by',
         insertionPoint: {
-          positions: [{ kind: 'outer', name: 'select' }],
+          contextPositions: [{ kind: 'outer', name: 'select' }],
           after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },
         },
       },
@@ -219,10 +219,10 @@ describe('the host that calls the bridge', () => {
     expect(sent[0]).toMatchObject({ path: '/bridge/read_literal', body: request });
   });
 
-  it('sends the position of the offers as the named positions and what the expression has', async () => {
+  it('sends the context position of the offers as the named context positions and what the expression has', async () => {
     bridgeAnswers(() => jsonResponse(offersFixture));
     const insertionPoint = {
-      positions: [{ kind: 'outer', name: 'select' }],
+      contextPositions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'root' },
     } as const;
     await bridgeHost().offersAt(insertionPoint);

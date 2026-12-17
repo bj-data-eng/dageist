@@ -65,7 +65,7 @@ function entryAt(value: unknown, id: string): number {
 }
 
 describe('the functions that may hold an expression', () => {
-  it('say the position of the expression they were asked at, as the engine took it', () => {
+  it('say the context position of the expression they were asked at, as the engine took it', () => {
     expect(decodeWraps(wrapsValue).insertionPoint).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
@@ -101,7 +101,7 @@ describe('the functions that may hold an expression', () => {
     expect(entries.every((entry) => entry.verdict.kind === 'refused')).toBe(true);
   });
 
-  it('are refused where the answer is not the functions of a position', () => {
+  it('are refused where the answer is not the functions of a context position', () => {
     expect(refusal(decodeWraps, without(wrapsValue, [], 'entries')).message).toContain('entries');
     expect(refusal(decodeWraps, withProperty(wrapsValue, [], 'extra', 1)).message).toContain(
       'extra',
@@ -109,8 +109,8 @@ describe('the functions that may hold an expression', () => {
   });
 });
 
-describe('the offers at a position', () => {
-  it('say the position they were asked at, as the engine took it', () => {
+describe('the offers at a context position', () => {
+  it('say the context position they were asked at, as the engine took it', () => {
     expect(decodeOffers(offersValue).insertionPoint).toEqual({
       context: { outer: 'select', nested: null },
       after: { kind: 'value', dtype: 'Datetime(us)', resultLength: 'frameLength' },

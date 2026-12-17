@@ -5,8 +5,8 @@ import {
   CHANGES,
   CONDITION_STATES,
   ERROR_KINDS,
-  NESTED_POSITIONS,
-  OUTER_POSITIONS,
+  NESTED_CONTEXT_POSITIONS,
+  OUTER_CONTEXT_POSITIONS,
   PROBLEM_KINDS,
   RULE_NAMES,
   SETTING_KINDS,
@@ -57,7 +57,7 @@ describe('the words the decoders read', () => {
   }> = [
     {
       list: 'outer',
-      words: OUTER_POSITIONS,
+      words: OUTER_CONTEXT_POSITIONS,
       accepts: (word) =>
         decodeRun(
           replaced(report, ['steps', 4, 'walk', 'expressions', 0, 'context', 'outer'], word),
@@ -65,7 +65,7 @@ describe('the words the decoders read', () => {
     },
     {
       list: 'nested',
-      words: NESTED_POSITIONS,
+      words: NESTED_CONTEXT_POSITIONS,
       accepts: (word) =>
         decodeRun(
           replaced(report, ['steps', 4, 'walk', 'expressions', 0, 'context', 'nested'], word),

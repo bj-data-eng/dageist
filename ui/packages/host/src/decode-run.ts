@@ -14,9 +14,9 @@ import type {
   CountView,
   EndingView,
   ExpressionDtypesView,
-  NestedPosition,
+  NestedContextPosition,
   InsertionPointView,
-  OuterPosition,
+  OuterContextPosition,
   OutcomeView,
   LocationView,
   RefusalSourceView,
@@ -38,8 +38,8 @@ import type {
 import {
   CHANGES,
   CONDITION_STATES,
-  NESTED_POSITIONS,
-  OUTER_POSITIONS,
+  NESTED_CONTEXT_POSITIONS,
+  OUTER_CONTEXT_POSITIONS,
   RULE_NAMES,
   STAGES,
   RESULT_LENGTHS,
@@ -165,9 +165,9 @@ export const readAfter: Decode<AfterView> = readTagged<AfterView>('kind', {
   },
 });
 
-const readOuter: Decode<OuterPosition> = readWord(OUTER_POSITIONS);
+const readOuter: Decode<OuterContextPosition> = readWord(OUTER_CONTEXT_POSITIONS);
 
-const readNested: Decode<NestedPosition> = readWord(NESTED_POSITIONS);
+const readNested: Decode<NestedContextPosition> = readWord(NESTED_CONTEXT_POSITIONS);
 
 export const readContext: Decode<ContextView> = readRecord(['outer', 'nested'], (fields, path) => ({
   outer: readProperty(fields, path, 'outer', readOuter),

@@ -8,7 +8,7 @@ use super::time::made_dtype;
 use super::{Operand, Walker};
 use crate::document::model::admitted_entry;
 use dageist_catalog::allowed::{
-    Nested, Outer, Position as Slot, Representative, ResultLength, rule_refusal_because,
+    ContextPosition, Nested, Outer, Representative, ResultLength, rule_refusal_because,
 };
 use dageist_catalog::call::{
     fill_given_refused, per_key_booleans_refused, reinterpret_given_refused, sample_given_refused,
@@ -145,19 +145,19 @@ impl Walker<'_> {
             {
                 self.refuse(&rule_refusal_because(*rule, said), false);
             }
-            let slot = Slot::of_parameter(entry, given.parameter());
-            self.slots.extend(slot);
+            let context_position = ContextPosition::of_parameter(entry, given.parameter());
+            self.context_positions.extend(context_position);
             // What an expression held here ends: a filter's predicate does, and
             // a value of a condition does when the condition does.
-            let ends = match slot {
-                Some(Slot::Outer(Outer::Filter | Outer::Having)) => true,
-                Some(Slot::Nested(Nested::ConditionValue)) => values_end,
+            let ends = match context_position {
+                Some(ContextPosition::Outer(Outer::Filter | Outer::Having)) => true,
+                Some(ContextPosition::Nested(Nested::ConditionValue)) => values_end,
                 _ => false,
             };
             self.value(
                 given.value(),
                 given.parameter(),
-                slot.is_some().then_some(ends),
+                context_position.is_some().then_some(ends),
                 &mut found,
             )?;
             // A connected list given to `is_in` is looked up as one list of its values, which is
@@ -180,9 +180,12 @@ impl Walker<'_> {
             // `on` is the keys of both tables: Polars evaluates it against the other
             // one as well, so what the tables say of it there is asked too. Its
             // expressions are the left's first, at the same `Location`s.
-            if slot == Some(Slot::Outer(Outer::JoinLeft)) && given.parameter() == "on" {
-                self.slots.pop();
-                self.slots.push(Slot::Outer(Outer::JoinRight));
+            if context_position == Some(ContextPosition::Outer(Outer::JoinLeft))
+                && given.parameter() == "on"
+            {
+                self.context_positions.pop();
+                self.context_positions
+                    .push(ContextPosition::Outer(Outer::JoinRight));
                 self.value(
                     given.value(),
                     given.parameter(),
@@ -190,8 +193,8 @@ impl Walker<'_> {
                     &mut Vec::new(),
                 )?;
             }
-            if slot.is_some() {
-                self.slots.pop();
+            if context_position.is_some() {
+                self.context_positions.pop();
             }
             self.path.pop();
         }
@@ -269,7 +272,7 @@ impl Walker<'_> {
     /// read against it as well, and the table the step begins with otherwise.
     /// `None` where it is the other table and that is not known.
     pub(super) fn read_against(&self) -> Option<&Schema> {
-        if self.slots.first() == Some(&Slot::Outer(Outer::JoinRight)) {
+        if self.context_positions.first() == Some(&ContextPosition::Outer(Outer::JoinRight)) {
             self.other.as_ref()
         } else {
             Some(self.source)
@@ -328,7 +331,8 @@ impl Walker<'_> {
     /// that selects columns by index reads what the pivot aggregates.
     pub(super) fn in_a_pivot_aggregate(&self) -> bool {
         self.step.entry_id() == "LazyFrame.pivot"
-            && self.slots.first() == Some(&Slot::Outer(Outer::PivotAggregate))
+            && self.context_positions.first()
+                == Some(&ContextPosition::Outer(Outer::PivotAggregate))
     }
 
     /// The class of what a pivot's group holds, which `element` stands for: the

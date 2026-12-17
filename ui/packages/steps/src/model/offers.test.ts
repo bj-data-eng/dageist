@@ -43,7 +43,7 @@ import {
   wrapOffers,
 } from './offers';
 import {
-  NO_POSITIONS,
+  NO_CONTEXT_POSITIONS,
   insertionPointRequest,
   positionsOf,
   rootRequest,
@@ -491,14 +491,14 @@ describe('where a slot stands', () => {
     after: { kind: 'value', dtype: 'Int64', resultLength: 'scalar' },
   };
 
-  it('is the positions that hold the expression, which the engine reads as a context', () => {
+  it('is the context positions that hold the expression, which the engine reads as a context', () => {
     expect(positionsOf(insertionPoint.context)).toEqual([
       { kind: 'outer', name: 'select' },
       { kind: 'nested', name: 'condition.value' },
     ]);
     expect(positionsOf({ outer: 'sort', nested: null })).toEqual([{ kind: 'outer', name: 'sort' }]);
     expect(insertionPointRequest(insertionPoint)).toEqual({
-      positions: [
+      contextPositions: [
         { kind: 'outer', name: 'select' },
         { kind: 'nested', name: 'condition.value' },
       ],
@@ -514,12 +514,12 @@ describe('where a slot stands', () => {
     ]);
     // A parameter that no named position holds leaves it where it is.
     expect(within(outer, null)).toBe(outer);
-    expect(within(NO_POSITIONS, null)).toEqual([]);
+    expect(within(NO_CONTEXT_POSITIONS, null)).toEqual([]);
   });
 
   it('begins an expression with a call that follows no value', () => {
     expect(rootRequest([{ kind: 'outer', name: 'sort' }])).toEqual({
-      positions: [{ kind: 'outer', name: 'sort' }],
+      contextPositions: [{ kind: 'outer', name: 'sort' }],
       after: { kind: 'root' },
     });
   });

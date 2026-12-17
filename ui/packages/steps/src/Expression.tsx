@@ -62,7 +62,7 @@ import {
 } from './engineLists';
 import { OptionRows, freshKey, optionOffers, useOptionToggle } from './Parameters';
 import { RootFunction, markOpening, markOpeningAfterWrap } from './RootFunction';
-import { useListState, usePositions } from './positions';
+import { useListState, useContextPositions } from './contextPositions';
 import type { ExpressionBlocksProps, MethodInsertionProps } from './expressionDrawing';
 import { ConditionBlocks, ValueSlot, useIsWrongAt } from './Values';
 import { matches, offer, titled } from './offers';
@@ -76,7 +76,7 @@ import {
   elementEntry,
   methodId,
   methodNameOf,
-  positionOfParameter,
+  contextPositionOfParameter,
 } from './model/catalogue';
 import { addedCase, casesOf, predicatesPathOf } from './model/cases';
 import { methodOptionParameters } from './model/controls';
@@ -255,7 +255,7 @@ function ArgumentSlot({
   const node = useNode();
   const fresh = useContext(FreshContext);
   const columnHint = useColumnHint();
-  const outer = usePositions();
+  const outer = useContextPositions();
   const list = useListState();
   const edits = useStepEdits();
   const step = useStepAt();
@@ -277,12 +277,12 @@ function ArgumentSlot({
         })();
   // The argument stands in the context of the expression, and is the argument of the method where
   // the engine has reported where the method stands.
-  const start = within(outer, parameter.position);
+  const start = within(outer, parameter.contextPosition);
   const slot: FitSlot | null =
     start.length === 0 && insertionPoint === null
       ? null
       : {
-          start: start.length === 0 ? null : start,
+          rootContextPositions: start.length === 0 ? null : start,
           argument:
             insertionPoint === null
               ? null
@@ -641,7 +641,7 @@ export function ExpressionBlocks({
   const edits = useStepEdits();
   const step = useStepAt();
   const wrongAt = useIsWrongAt();
-  const positions = usePositions();
+  const contextPositions = useContextPositions();
   const dtypes = prepared?.expressionDtypes.get(pathKey(path));
   const [insertion, setInsertion] = useState<Insertion | null>(null);
   // An expression made by carrying a column on opens its list of methods as soon as it is shown.
@@ -675,7 +675,7 @@ export function ExpressionBlocks({
   // What the expression may begin with: the functions, the connected inputs and the columns the
   // engine allows.
   const rootList = useListState();
-  const rootKnown = positions.length > 0;
+  const rootKnown = contextPositions.length > 0;
   // A function the expression begins with has options, which are set from the word it is named by.
   const rootEntry = rootCall === null ? null : (catalogue.entries.get(rootCall.entry) ?? null);
   const rootFunctionLayout = rootFunctionLayoutOf(rootEntry);
@@ -685,9 +685,9 @@ export function ExpressionBlocks({
       ? { entry: rootEntry.id, chosen: chosenOptions(rootEntry, rootCall.arguments) }
       : null,
   );
-  const rootOffers = useOffers(rootList.open && rootKnown ? rootRequest(positions) : null);
+  const rootOffers = useOffers(rootList.open && rootKnown ? rootRequest(contextPositions) : null);
   const rootFits = useCandidateFits(
-    rootKnown ? { start: positions, argument: null } : null,
+    rootKnown ? { rootContextPositions: contextPositions, argument: null } : null,
     rootList.open,
     frame,
     node,
@@ -699,7 +699,7 @@ export function ExpressionBlocks({
       ? {
           text: rootList.typed,
           target: { kind: 'expression' },
-          slot: rootKnown ? { start: positions, argument: null } : null,
+          slot: rootKnown ? { rootContextPositions: contextPositions, argument: null } : null,
         }
       : null,
   );
@@ -806,9 +806,9 @@ export function ExpressionBlocks({
         path={valuePath}
         frame={frame}
         label={label}
-        positions={within(
-          positions,
-          positionOfParameter(
+        contextPositions={within(
+          contextPositions,
+          contextPositionOfParameter(
             call === undefined ? null : (catalogue.entries.get(call.entry) ?? null),
             'statement',
           ),
@@ -935,7 +935,10 @@ export function ExpressionBlocks({
                         : namedArgumentOf(whenCall, CONDITION_PREDICATES)
                   }
                   frame={frame}
-                  positions={within(positions, positionOfParameter(entry, CONDITION_PREDICATES))}
+                  contextPositions={within(
+                    contextPositions,
+                    contextPositionOfParameter(entry, CONDITION_PREDICATES),
+                  )}
                   tone="function"
                 />
               </Line>

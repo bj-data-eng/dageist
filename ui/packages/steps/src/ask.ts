@@ -174,7 +174,7 @@ export function useStepEntries(
 /** What the fits of candidates are asked about. */
 export interface FitSlot {
   /** The positions that hold the expression a candidate would begin, or `null`. */
-  readonly start: FitsRequest['start'];
+  readonly rootContextPositions: FitsRequest['rootContextPositions'];
   /** The argument a candidate would be given, or `null`. */
   readonly argument: FitsRequest['argument'];
 }
@@ -191,12 +191,12 @@ function useFitsOf(
     () =>
       slot === null || candidates === null || candidates.length === 0
         ? null
-        : { start: slot.start, argument: slot.argument, candidates },
+        : { rootContextPositions: slot.rootContextPositions, argument: slot.argument, candidates },
     [slot, candidates],
   );
   return useAsk<FitsRequest, Fits>(request, async (host, asked) => {
     const view: FitsView = await host.candidateFits(asked);
-    return prepareFits(asked.candidates, view, asked.start !== null);
+    return prepareFits(asked.candidates, view, asked.rootContextPositions !== null);
   });
 }
 
@@ -264,10 +264,10 @@ export function useReadLiteral(ask: LiteralAsk | null): Asked<readonly PreparedR
       : {
           text: ask.text,
           target: ask.target,
-          start: ask.slot?.start ?? null,
+          rootContextPositions: ask.slot?.rootContextPositions ?? null,
           argument: ask.slot?.argument ?? null,
         };
   return useAsk<LiteralTargetRequest, readonly PreparedReading[]>(request, async (host, asked) =>
-    prepareReadings(await host.readLiteral(asked), asked.start !== null),
+    prepareReadings(await host.readLiteral(asked), asked.rootContextPositions !== null),
   );
 }

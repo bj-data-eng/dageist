@@ -45,7 +45,7 @@ fn booleans(frame: &DataFrame, expression: Expr) -> Vec<Option<bool>> {
         .collect()
 }
 
-fn positions(frame: &DataFrame, expression: Expr) -> Vec<Option<u32>> {
+fn indices(frame: &DataFrame, expression: Expr) -> Vec<Option<u32>> {
     selected(frame, expression)
         .column("out")
         .expect("a column")
@@ -489,7 +489,7 @@ fn index_of_gives_the_index_of_the_first_row_that_holds_the_value() {
     .unwrap();
     let element = |value: Expr| given("element", expression_arg(value));
     let of = |receiver: &str, value: Expr| {
-        positions(
+        indices(
             &frame,
             method("Expr.index_of", col(receiver), &element(value)).unwrap(),
         )

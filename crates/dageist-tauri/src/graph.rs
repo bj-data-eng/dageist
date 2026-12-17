@@ -35,7 +35,7 @@ use workspace::{WorkedSnapshot, WorkedView, Workspace};
 /// What a node is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum KindView {
+pub enum NodeKindView {
     /// Reads a table from a file.
     Source,
     /// Runs steps on a table.
@@ -46,7 +46,7 @@ pub enum KindView {
     Parameters,
 }
 
-impl KindView {
+impl NodeKindView {
     const fn of(kind: Kind) -> Self {
         match kind {
             Kind::Source => Self::Source,
@@ -327,7 +327,7 @@ impl BoundsView {
 pub struct NodeBoxView {
     id: String,
     name: String,
-    kind: KindView,
+    kind: NodeKindView,
     /// What the node is set to, in a few words.
     summary: String,
     slots: Vec<SlotStateView>,
@@ -438,7 +438,7 @@ fn graph_view_of(session: &Session, workings: &Workings) -> GraphView {
             NodeBoxView {
                 id: id.to_string(),
                 name: node.name().to_string(),
-                kind: KindView::of(node.kind()),
+                kind: NodeKindView::of(node.kind()),
                 summary: summary(session, id, node.body()),
                 slots,
                 new_input: (node.kind() == Kind::Transform)
@@ -498,7 +498,7 @@ pub enum GraphEditRequest {
     /// Adds a node of `kind`, reading the table of `follows` when it is given, named `name` or
     /// after its kind. The host mints its id.
     Add {
-        kind: KindView,
+        kind: NodeKindView,
         follows: Option<String>,
         #[serde(default)]
         name: Option<String>,

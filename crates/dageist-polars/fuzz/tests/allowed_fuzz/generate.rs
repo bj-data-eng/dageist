@@ -13,7 +13,9 @@
 //! is [`super::predict`]'s, and Polars' is [`super::observe`]'s.
 
 use dageist_catalog::allowed::table::is_of_nested_dtypes;
-use dageist_catalog::allowed::{Context, Inner, Position as Slot, Representative, ResultLength};
+use dageist_catalog::allowed::{
+    Context, ContextPosition as Slot, Inner, Representative, ResultLength,
+};
 use dageist_catalog::{
     Applies, Counting, Decay, Entry, Kind, ParameterDefault, Shape as ParamShape, ValueType,
 };
@@ -2076,7 +2078,8 @@ impl Gen<'_> {
         } else {
             self.method_call(entry, slots, depth, None)?
         };
-        let context = Context::from_positions(slots).expect("a position of a step comes first");
+        let context =
+            Context::from_context_positions(slots).expect("a position of a step comes first");
         let given: Vec<(&str, Representative)> = operands
             .iter()
             .filter_map(|(name, class)| class.map(|class| (name.as_str(), class)))
@@ -2404,7 +2407,8 @@ impl Gen<'_> {
 
     /// An expression in the position `slots` end in, `depth` levels inside others.
     fn expression_from(&mut self, slots: &mut Vec<Slot>, depth: usize, goal: Goal) -> Built {
-        let context = Context::from_positions(slots).expect("a position of a step comes first");
+        let context =
+            Context::from_context_positions(slots).expect("a position of a step comes first");
         self.budget = self.budget.saturating_sub(1);
         let group = self.host == Host::Pivot;
         let (root, class, is_condition) = if self.budget == 0 {

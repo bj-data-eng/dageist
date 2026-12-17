@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::allowed::context::{Context, Nested, Outer, Position};
+use crate::allowed::context::{Context, ContextPosition, Nested, Outer};
 use crate::allowed::dtype::{Representative, ResultDtype};
 use crate::allowed::rules::{forbids_end, governing, rule_needs_boolean_end, rule_statement};
 use crate::allowed::table::dtype_name;
@@ -73,29 +73,29 @@ fn the_contexts_are_nine_positions_and_each_with_four_inside_it() {
 }
 
 #[test]
-fn every_position_names_the_entry_and_parameter_that_hold_it() {
+fn every_outer_context_position_names_the_entry_and_parameter_that_hold_it() {
     for outer in Outer::ALL {
-        let (entry, parameter) = outer.host();
+        let (entry, parameter) = outer.step_and_parameter();
         let host = catalog::entry(entry).unwrap_or_else(|| panic!("no entry {entry}"));
         assert!(
             host.parameters().iter().any(|p| p.name() == parameter),
             "{entry} {parameter}"
         );
         assert_eq!(
-            Position::of_parameter(entry, parameter),
-            Some(Position::Outer(outer))
+            ContextPosition::of_parameter(entry, parameter),
+            Some(ContextPosition::Outer(outer))
         );
     }
     for nested in Nested::ALL {
-        let (entry, parameter) = nested.host();
+        let (entry, parameter) = nested.step_and_parameter();
         let host = catalog::entry(entry).unwrap_or_else(|| panic!("no entry {entry}"));
         assert!(
             host.parameters().iter().any(|p| p.name() == parameter),
             "{entry} {parameter}"
         );
         assert_eq!(
-            Position::of_parameter(entry, parameter),
-            Some(Position::Nested(nested))
+            ContextPosition::of_parameter(entry, parameter),
+            Some(ContextPosition::Nested(nested))
         );
     }
     // Only a join's `right_on` is evaluated against the other table.
@@ -112,15 +112,15 @@ fn every_position_names_the_entry_and_parameter_that_hold_it() {
 #[test]
 fn the_quantile_parameter_of_the_frame_quantile_is_in_a_select() {
     assert_eq!(
-        Position::of_parameter("LazyFrame.quantile", "quantile"),
-        Some(Position::Outer(Outer::Select))
+        ContextPosition::of_parameter("LazyFrame.quantile", "quantile"),
+        Some(ContextPosition::Outer(Outer::Select))
     );
     assert_eq!(
-        Position::of_parameter("LazyFrame.quantile", "interpolation"),
+        ContextPosition::of_parameter("LazyFrame.quantile", "interpolation"),
         None
     );
     for id in ["LazyFrame.std", "LazyFrame.var"] {
-        assert_eq!(Position::of_parameter(id, "ddof"), None, "{id}");
+        assert_eq!(ContextPosition::of_parameter(id, "ddof"), None, "{id}");
     }
 }
 
@@ -136,8 +136,8 @@ fn what_the_frame_fills_and_shifts_and_uniques_are_given_is_in_a_select() {
         ("LazyFrame.unique", "subset"),
     ] {
         assert_eq!(
-            Position::of_parameter(id, parameter),
-            Some(Position::Outer(Outer::Select)),
+            ContextPosition::of_parameter(id, parameter),
+            Some(ContextPosition::Outer(Outer::Select)),
             "{id} {parameter}"
         );
     }
@@ -150,7 +150,7 @@ fn what_the_frame_fills_and_shifts_and_uniques_are_given_is_in_a_select() {
         ("LazyFrame.clear", "n"),
     ] {
         assert_eq!(
-            Position::of_parameter(id, parameter),
+            ContextPosition::of_parameter(id, parameter),
             None,
             "{id} {parameter}"
         );
@@ -158,27 +158,27 @@ fn what_the_frame_fills_and_shifts_and_uniques_are_given_is_in_a_select() {
 }
 
 #[test]
-fn a_deeper_nesting_is_judged_by_its_outer_position_and_its_innermost_nested_one() {
+fn a_deeper_nesting_is_judged_by_its_outer_context_position_and_its_innermost_nested_one() {
     let positions = [
-        Position::Outer(Outer::Select),
-        Position::Nested(Nested::OrderBy),
-        Position::Nested(Nested::ConditionPredicate),
+        ContextPosition::Outer(Outer::Select),
+        ContextPosition::Nested(Nested::OrderBy),
+        ContextPosition::Nested(Nested::ConditionPredicate),
     ];
     assert_eq!(
-        Context::from_positions(&positions),
+        Context::from_context_positions(&positions),
         Some(Context::inside(Outer::Select, Nested::ConditionPredicate))
     );
     // One nested position is the innermost.
     assert_eq!(
-        Context::from_positions(&positions[..2]),
+        Context::from_context_positions(&positions[..2]),
         Some(Context::inside(Outer::Select, Nested::OrderBy))
     );
     assert_eq!(
-        Context::from_positions(&positions[..1]),
+        Context::from_context_positions(&positions[..1]),
         Some(Context::step(Outer::Select))
     );
-    assert_eq!(Context::from_positions(&positions[1..]), None);
-    assert_eq!(Context::from_positions(&[]), None);
+    assert_eq!(Context::from_context_positions(&positions[1..]), None);
+    assert_eq!(Context::from_context_positions(&[]), None);
 }
 
 #[test]
@@ -838,7 +838,7 @@ const fn next_result_length(result_length: ResultLength) -> Option<ResultLength>
 }
 
 #[test]
-fn the_position_lists_are_every_variant_in_order() {
+fn the_context_position_lists_are_every_variant_in_order() {
     assert_eq!(chain(Outer::Select, next_outer), Outer::ALL);
     assert_eq!(chain(Nested::PartitionBy, next_nested), Nested::ALL);
     // The whole list of contexts is built from the two, so it holds each pair.

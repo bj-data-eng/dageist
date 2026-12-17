@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { KindView, LiteralView } from '@dageist/host';
+import type { ParameterKindView, LiteralView } from '@dageist/host';
 
 import {
   HOLE,
@@ -36,7 +36,7 @@ const list = (items: readonly LiteralView[]): LiteralView => ({
 
 const valueOf = (
   type: 'integer' | 'float' | 'string' | 'date' | 'any' | 'anyorlist',
-): KindView => ({
+): ParameterKindView => ({
   kind: 'value',
   type,
 });

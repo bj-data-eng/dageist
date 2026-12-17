@@ -12,7 +12,7 @@
 
 use std::fmt;
 
-use dageist_catalog::allowed::{Nested, Outer, Position};
+use dageist_catalog::allowed::{ContextPosition, Nested, Outer};
 use dageist_catalog::{
     Applies, Comparison, DefaultValue, Entry, EntryKind, Family, Kind, Laziness, Parameter,
     ParameterDefault, Shape, ValueType, entries,
@@ -65,7 +65,7 @@ struct NoneView {
 /// What a parameter holds, which decides how the view draws it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-enum KindView {
+enum ParameterKindView {
     Expression,
     Column,
     /// The name of a field of a struct.
@@ -94,12 +94,12 @@ enum KindView {
     Table,
     Path,
     Pairs {
-        key: Box<KindView>,
-        value: Box<KindView>,
+        key: Box<ParameterKindView>,
+        value: Box<ParameterKindView>,
         /// The kind of the one argument that may stand for every entry, where the parameter also
         /// takes one: `cast`'s `dtypes` takes one dtype for every column.
         #[serde(rename = "orOne")]
-        or_one: Option<Box<KindView>>,
+        or_one: Option<Box<ParameterKindView>>,
     },
 }
 
@@ -241,19 +241,19 @@ pub(crate) fn setting_view(setting: &Setting) -> SettingView {
 /// step, or inside an expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-enum PositionView {
+enum ContextPositionView {
     /// A position of a step.
     Outer { name: &'static str },
     /// A position inside an expression.
     Nested { name: &'static str },
 }
 
-const fn position_view(position: Position) -> PositionView {
-    match position {
-        Position::Outer(outer) => PositionView::Outer {
+const fn context_position_view(context_position: ContextPosition) -> ContextPositionView {
+    match context_position {
+        ContextPosition::Outer(outer) => ContextPositionView::Outer {
             name: Outer::name(outer),
         },
-        Position::Nested(nested) => PositionView::Nested {
+        ContextPosition::Nested(nested) => ContextPositionView::Nested {
             name: Nested::name(nested),
         },
     }
@@ -269,7 +269,7 @@ struct ParameterView {
     shown: String,
     /// The hint the language file gives it, shown beside its name as a note.
     hint: String,
-    kind: KindView,
+    kind: ParameterKindView,
     shape: ShapeView,
     /// Polars' default, read by the engine.
     default: DefaultView,
@@ -278,7 +278,7 @@ struct ParameterView {
     default_setting: Option<SettingView>,
     /// Where the expression the parameter holds stands, when a named position
     /// holds it. The tables of allowed combinations are asked at that position.
-    position: Option<PositionView>,
+    context_position: Option<ContextPositionView>,
     /// Whether the editor offers the parameter: it lists it among a method's options. One that is
     /// not is in Python's signature and changes nothing here.
     offered: bool,
@@ -417,7 +417,11 @@ fn shape_view(shape: Shape) -> ShapeView {
     }
 }
 
-fn kind_view(entry: &Entry, parameter: &Parameter, words: &Words) -> Result<KindView, MissingWord> {
+fn kind_view(
+    entry: &Entry,
+    parameter: &Parameter,
+    words: &Words,
+) -> Result<ParameterKindView, MissingWord> {
     kind_of(entry, parameter, parameter.kind(), words)
 }
 
@@ -426,16 +430,16 @@ fn kind_of(
     parameter: &Parameter,
     kind: Kind,
     words: &Words,
-) -> Result<KindView, MissingWord> {
+) -> Result<ParameterKindView, MissingWord> {
     Ok(match kind {
-        Kind::Expression(_) => KindView::Expression,
-        Kind::Column => KindView::Column,
-        Kind::Field => KindView::Field,
-        Kind::Value(value_type) => KindView::Value {
+        Kind::Expression(_) => ParameterKindView::Expression,
+        Kind::Column => ParameterKindView::Column,
+        Kind::Field => ParameterKindView::Field,
+        Kind::Value(value_type) => ParameterKindView::Value {
             value_type: value_type_view(value_type),
         },
-        Kind::Boolean => KindView::Boolean,
-        Kind::Choice(choices) => KindView::Choice {
+        Kind::Boolean => ParameterKindView::Boolean,
+        Kind::Choice(choices) => ParameterKindView::Choice {
             words: choices
                 .iter()
                 .map(|&word| {
@@ -455,12 +459,12 @@ fn kind_of(
                 })
                 .collect::<Result<_, MissingWord>>()?,
         },
-        Kind::Dtype => KindView::Dtype,
-        Kind::Duration => KindView::Duration,
-        Kind::Pattern => KindView::Pattern {
+        Kind::Dtype => ParameterKindView::Dtype,
+        Kind::Duration => ParameterKindView::Duration,
+        Kind::Pattern => ParameterKindView::Pattern {
             literal_parameter: parameter.literal_parameter(),
         },
-        Kind::TimeZone => KindView::TimeZone {
+        Kind::TimeZone => ParameterKindView::TimeZone {
             none: if parameter.takes_no_time_zone() {
                 let missing = || {
                     MissingWord(format!(
@@ -478,16 +482,16 @@ fn kind_of(
                 None
             },
         },
-        Kind::Table => KindView::Table,
-        Kind::Path => KindView::Path,
+        Kind::Table => ParameterKindView::Table,
+        Kind::Path => ParameterKindView::Path,
         // Pairs of a column and a dtype, or one dtype for every column, which the view draws as a
         // form of its own.
-        Kind::ColumnDtypes => KindView::Pairs {
+        Kind::ColumnDtypes => ParameterKindView::Pairs {
             key: Box::new(kind_of(entry, parameter, Kind::Column, words)?),
             value: Box::new(kind_of(entry, parameter, Kind::Dtype, words)?),
             or_one: Some(Box::new(kind_of(entry, parameter, Kind::Dtype, words)?)),
         },
-        Kind::Pairs(key, value) => KindView::Pairs {
+        Kind::Pairs(key, value) => ParameterKindView::Pairs {
             key: Box::new(kind_of(entry, parameter, *key, words)?),
             value: Box::new(kind_of(entry, parameter, *value, words)?),
             or_one: None,
@@ -516,7 +520,8 @@ fn parameter_view(
         default_setting: dageist_editor::catalog::default_setting(parameter)
             .as_ref()
             .map(setting_view),
-        position: Position::of_parameter(id.as_str(), parameter.name()).map(position_view),
+        context_position: ContextPosition::of_parameter(id.as_str(), parameter.name())
+            .map(context_position_view),
         offered: parameter.offered(),
     })
 }
@@ -694,7 +699,7 @@ mod tests {
                         "shape": { "shape": "one" },
                         "default": { "kind": "integer", "value": 1 },
                         "defaultSetting": { "kind": "integer", "value": 1, "shown": "1" },
-                        "position": null,
+                        "contextPosition": null,
                         "offered": true
                     },
                     {
@@ -705,7 +710,7 @@ mod tests {
                         "shape": { "shape": "one" },
                         "default": { "kind": "none" },
                         "defaultSetting": null,
-                        "position": null,
+                        "contextPosition": null,
                         "offered": true
                     }
                 ]
@@ -729,7 +734,7 @@ mod tests {
                 "shape": { "shape": "one" },
                 "default": { "kind": "string", "value": "inner" },
                 "defaultSetting": { "kind": "word", "value": "inner" },
-                "position": null,
+                "contextPosition": null,
                 "offered": true
             })
         );
@@ -749,7 +754,7 @@ mod tests {
                 "shape": { "shape": "perItem", "of": "by" },
                 "default": { "kind": "boolean", "value": false },
                 "defaultSetting": { "kind": "boolean", "value": false },
-                "position": null,
+                "contextPosition": null,
                 "offered": true
             })
         );
@@ -925,7 +930,7 @@ mod tests {
     }
 
     #[test]
-    fn an_expression_parameter_that_a_named_position_holds_carries_the_position() {
+    fn an_expression_parameter_that_a_named_context_position_holds_carries_the_context_position() {
         // The position the engine's tables name for the expression a parameter holds: the
         // positions of a step, and those inside an expression.
         let view = view();
@@ -983,7 +988,7 @@ mod tests {
         ];
         for (id, name, position) in cases {
             assert_eq!(
-                parameter(&view, id, name)["position"],
+                parameter(&view, id, name)["contextPosition"],
                 position,
                 "{id} {name}"
             );
@@ -997,7 +1002,7 @@ mod tests {
             ("LazyFrame.join", "how"),
         ] {
             assert_eq!(
-                parameter(&view, id, name)["position"],
+                parameter(&view, id, name)["contextPosition"],
                 Value::Null,
                 "{id} {name}"
             );

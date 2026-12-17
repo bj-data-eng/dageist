@@ -48,9 +48,9 @@ use crate::graph::{
 use crate::identity::identity_view;
 use crate::node::{node_view, rows_view};
 use crate::offers::{
-    AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, LiteralTargetRequest,
-    PositionRequest, fits_answer, offers_answer, options_view, readings_answer, step_entries_view,
-    wraps_answer,
+    AfterRequest, ArgumentRequest, CandidateRequest, ChosenOptionRequest, ContextPositionRequest,
+    LiteralTargetRequest, fits_answer, offers_answer, options_view, readings_answer,
+    step_entries_view, wraps_answer,
 };
 use crate::sample_table::open_table::OpenTable;
 use crate::sample_table::{
@@ -160,14 +160,16 @@ struct FolderArguments {
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OffersArguments {
-    positions: Vec<PositionRequest>,
+    #[serde(rename = "contextPositions")]
+    context_positions: Vec<ContextPositionRequest>,
     after: AfterRequest,
 }
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FitsArguments {
-    start: Option<Vec<PositionRequest>>,
+    #[serde(rename = "rootContextPositions")]
+    root_context_positions: Option<Vec<ContextPositionRequest>>,
     argument: Option<ArgumentRequest>,
     candidates: Vec<CandidateRequest>,
 }
@@ -177,7 +179,8 @@ struct FitsArguments {
 struct ReadLiteralArguments {
     text: String,
     target: LiteralTargetRequest,
-    start: Option<Vec<PositionRequest>>,
+    #[serde(rename = "rootContextPositions")]
+    root_context_positions: Option<Vec<ContextPositionRequest>>,
     argument: Option<ArgumentRequest>,
 }
 
@@ -418,22 +421,28 @@ impl Command {
                 )?)
             }
             Self::OffersAt => {
-                let OffersArguments { positions, after } = arguments(body)?;
+                let OffersArguments {
+                    context_positions: positions,
+                    after,
+                } = arguments(body)?;
                 json(&offers_answer(&session.workspace, &positions, after)?)
             }
             Self::WrapsAt => {
-                let OffersArguments { positions, after } = arguments(body)?;
+                let OffersArguments {
+                    context_positions: positions,
+                    after,
+                } = arguments(body)?;
                 json(&wraps_answer(&session.workspace, &positions, after)?)
             }
             Self::CandidateFits => {
                 let FitsArguments {
-                    start,
+                    root_context_positions,
                     argument,
                     candidates,
                 } = arguments(body)?;
                 json(&fits_answer(
                     &session.workspace,
-                    start.as_deref(),
+                    root_context_positions.as_deref(),
                     argument.as_ref(),
                     &candidates,
                 )?)
@@ -442,14 +451,14 @@ impl Command {
                 let ReadLiteralArguments {
                     text,
                     target,
-                    start,
+                    root_context_positions,
                     argument,
                 } = arguments(body)?;
                 json(&readings_answer(
                     &session.workspace,
                     &text,
                     target,
-                    start.as_deref(),
+                    root_context_positions.as_deref(),
                     argument.as_ref(),
                 )?)
             }

@@ -19,7 +19,7 @@ pub use adapt::{
     keeps_its_dtype, operand_adapts, receiver_beside,
 };
 pub use columns::describe_columns;
-pub use context::{Context, Nested, Outer, Position};
+pub use context::{Context, ContextPosition, Nested, Outer};
 pub use count::Count;
 pub use dtype::{Inner, Representative, ResultDtype};
 pub use eligibility::{

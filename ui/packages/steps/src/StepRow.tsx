@@ -54,7 +54,7 @@ import { ConditionBlocks, ValueSlot } from './Values';
 import { matches, offer, titled } from './offers';
 import type { Asked } from './ask';
 import { useOptions, useStepEntries } from './ask';
-import { useListState } from './positions';
+import { useListState } from './contextPositions';
 import { stepColour, stepHead, stepNote } from './verbs';
 import type { Catalogue } from './model/catalogue';
 import {
@@ -64,7 +64,7 @@ import {
   groupedHeadOf,
   havingEntry,
   optionParameters,
-  positionOfParameter,
+  contextPositionOfParameter,
   stepOptionParameters,
   verbOf,
 } from './model/catalogue';
@@ -87,7 +87,7 @@ import { findTable, tablesOf } from './model/inputs';
 import { chosenOptions } from './model/offers';
 import type { PreparedStep, ProblemPart, ProblemSaid } from './model/report';
 import { outputDtypeOf, rowEndOf, sayingOf } from './model/report';
-import { NO_POSITIONS, within } from './model/insertionPoint';
+import { NO_CONTEXT_POSITIONS, within } from './model/insertionPoint';
 import { headParameters, offeredSteps, optionRowsOf } from './model/steps';
 import { actionsOf } from './model/words';
 import { PreparedStepProvider, usePreparedStep } from './engine';
@@ -244,7 +244,7 @@ function NamedExpression({
   const edits = useStepEdits();
   const name = alias?.kind === 'columns' ? (alias.names[0] ?? '') : '';
   // What the expression holds is an item of what the step selects.
-  const holds = positionOfParameter(catalogue.entries.get(call.entry) ?? null, parameter);
+  const holds = contextPositionOfParameter(catalogue.entries.get(call.entry) ?? null, parameter);
   const namedPath = under(callPath, parameterSegment(parameter));
   const valuePath = under(namedPath, valueSegment(at));
   // What the step gives the column, as the engine reports it: of an aggregate that does not
@@ -274,7 +274,7 @@ function NamedExpression({
         path={valuePath}
         frame={frame}
         label={words.holds(name)}
-        positions={within(NO_POSITIONS, holds)}
+        contextPositions={within(NO_CONTEXT_POSITIONS, holds)}
         argument={null}
         onSet={(request) => {
           void edits.setArgument(valuePath, request);
@@ -358,9 +358,12 @@ function FilterHead({ call, frame }: HeadProps): React.JSX.Element {
       path={[parameterSegment(HEAD.filter.predicates)]}
       argument={namedArgumentOf(call, HEAD.filter.predicates)}
       frame={frame}
-      positions={within(
-        NO_POSITIONS,
-        positionOfParameter(catalogue.entries.get(call.entry) ?? null, HEAD.filter.predicates),
+      contextPositions={within(
+        NO_CONTEXT_POSITIONS,
+        contextPositionOfParameter(
+          catalogue.entries.get(call.entry) ?? null,
+          HEAD.filter.predicates,
+        ),
       )}
       tone="verb"
     />
@@ -525,7 +528,10 @@ function HavingLine({ call, at, frame }: HeadProps & { readonly at: number }): R
           path={under(callPath, parameterSegment(predicates.name))}
           argument={namedArgumentOf(call, predicates.name)}
           frame={frame}
-          positions={within(NO_POSITIONS, positionOfParameter(entry, predicates.name))}
+          contextPositions={within(
+            NO_CONTEXT_POSITIONS,
+            contextPositionOfParameter(entry, predicates.name),
+          )}
           tone="verb"
         />
       )}

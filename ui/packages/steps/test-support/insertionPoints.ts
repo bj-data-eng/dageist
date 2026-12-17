@@ -12,7 +12,7 @@ import type {
   EntryView,
   InsertionPointView,
   ParameterView,
-  PositionView,
+  ContextPositionView,
 } from '@dageist/host';
 
 import type { Catalogue } from '../src/model/catalogue';
@@ -60,7 +60,7 @@ export function isDrawn(control: ParameterControl): boolean {
  */
 function outerIsDrawn(catalogue: Catalogue, context: ContextView): boolean {
   const stands = (parameter: ParameterView): boolean =>
-    parameter.position?.kind === 'outer' && parameter.position.name === context.outer;
+    parameter.contextPosition?.kind === 'outer' && parameter.contextPosition.name === context.outer;
   return (
     VERBS.some((verb) =>
       (catalogue.entries.get(verbId(verb))?.parameters ?? []).some(
@@ -84,8 +84,8 @@ function nestedIsDrawn(catalogue: Catalogue, nested: string): boolean {
   return [...catalogue.entries.values()].some((entry) =>
     entry.parameters.some(
       (parameter) =>
-        parameter.position?.kind === 'nested' &&
-        parameter.position.name === nested &&
+        parameter.contextPosition?.kind === 'nested' &&
+        parameter.contextPosition.name === nested &&
         ['argument', 'option', 'entry'].includes(settingOf(entry, parameter).by),
     ),
   );
@@ -97,15 +97,15 @@ function nestedIsDrawn(catalogue: Catalogue, nested: string): boolean {
  * name, or the step's first parameter, as `settingOf` says.
  */
 function argumentHolds(catalogue: Catalogue, context: ContextView): boolean {
-  const innermost: PositionView =
+  const innermost: ContextPositionView =
     context.nested === null
       ? { kind: 'outer', name: context.outer }
       : { kind: 'nested', name: context.nested };
   return [...catalogue.entries.values()].some((entry) =>
     entry.parameters.some(
       (parameter) =>
-        parameter.position?.kind === innermost.kind &&
-        parameter.position.name === innermost.name &&
+        parameter.contextPosition?.kind === innermost.kind &&
+        parameter.contextPosition.name === innermost.name &&
         settingOf(entry, parameter).by === 'argument',
     ),
   );

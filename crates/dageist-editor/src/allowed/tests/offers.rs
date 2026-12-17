@@ -4,7 +4,9 @@
 use super::local::{offer, offers, wraps};
 
 use crate::allowed::{After, Chosen, ConditionState, Ending, InsertionPoint, Unknown, Verdict};
-use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, ResultLength};
+use dageist_catalog::allowed::{
+    Context, ContextPosition, Nested, Outer, Representative, ResultLength,
+};
 use dageist_engine_contract::RefusalSource;
 use dageist_engine_contract::{Rule, Stage};
 
@@ -44,9 +46,9 @@ fn result_of(verdict: &Verdict) -> Option<String> {
 
 /// The `InsertionPoint` of what follows a value of `dtype` in an expression that
 /// stands in `positions`, the outermost first.
-fn deep_insertion_point(positions: &[Position], dtype: Representative) -> InsertionPoint {
+fn deep_insertion_point(positions: &[ContextPosition], dtype: Representative) -> InsertionPoint {
     InsertionPoint::new(
-        Context::from_positions(positions).expect("a position of a step comes first"),
+        Context::from_context_positions(positions).expect("a position of a step comes first"),
         after(dtype),
     )
 }
@@ -57,9 +59,9 @@ fn a_key_of_a_window_inside_the_value_of_a_filters_condition_need_not_be_boolean
     // the value of the condition that the filter needs to be Boolean.
     let key = deep_insertion_point(
         &[
-            Position::Outer(Outer::Filter),
-            Position::Nested(Nested::ConditionValue),
-            Position::Nested(Nested::PartitionBy),
+            ContextPosition::Outer(Outer::Filter),
+            ContextPosition::Nested(Nested::ConditionValue),
+            ContextPosition::Nested(Nested::PartitionBy),
         ],
         Representative::Int64,
     );
@@ -74,9 +76,9 @@ fn a_predicate_inside_the_value_of_a_condition_must_be_boolean() {
     // context it stands in is also inside a value.
     let predicate = deep_insertion_point(
         &[
-            Position::Outer(Outer::Select),
-            Position::Nested(Nested::ConditionValue),
-            Position::Nested(Nested::ConditionPredicate),
+            ContextPosition::Outer(Outer::Select),
+            ContextPosition::Nested(Nested::ConditionValue),
+            ContextPosition::Nested(Nested::ConditionPredicate),
         ],
         Representative::Int64,
     );

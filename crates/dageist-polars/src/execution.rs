@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use dageist_catalog::allowed::{self, Context, Outer, Position};
+use dageist_catalog::allowed::{self, Context, ContextPosition, Outer};
 use dageist_catalog::call::{durations, patterns};
 use dageist_catalog::{Entry, Finish, GroupValues, Kind};
 use dageist_engine_contract::polars::{QueryError, QuestionContext, TemporalDtype};
@@ -488,7 +488,7 @@ struct Builder<'a> {
     path: Vec<Segment>,
     /// The named positions, of a step and of the expressions inside it, that
     /// hold the expression being built, outermost first.
-    positions: Vec<Position>,
+    positions: Vec<ContextPosition>,
     traces: Vec<ExpressionDtypes>,
     /// The expressions the step writes as columns, named as they are written.
     written: Vec<Expr>,
@@ -584,7 +584,7 @@ impl Builder<'_> {
     /// there is nothing to ask. Polars decides the rest when the step is
     /// built.
     fn allowed_in_context(&self, entry: &Entry) -> Result<(), Stop> {
-        let Some(context) = Context::from_positions(&self.positions) else {
+        let Some(context) = Context::from_context_positions(&self.positions) else {
             return Ok(());
         };
         match allowed::rule_forbids(entry, context) {
@@ -628,7 +628,7 @@ impl Builder<'_> {
                     let arguments = self.arguments(method, method_entry)?;
                     match build {
                         Build::GroupedStep(build) => {
-                            if Outer::Having.host().0 == method.entry_id() {
+                            if Outer::Having.step_and_parameter().0 == method.entry_id() {
                                 self.remember_conditions(&arguments)?;
                             }
                             group = self.built(build(group, &arguments))?
@@ -807,12 +807,12 @@ impl Builder<'_> {
         for argument in call.arguments() {
             self.path
                 .push(Segment::Parameter(argument.parameter().to_owned()));
-            let position = Position::of_parameter(id, argument.parameter());
+            let position = ContextPosition::of_parameter(id, argument.parameter());
             self.positions.extend(position);
             // An expression in a position that is evaluated against another
             // table's columns, as a join's `right_on` is, sees that table's.
             let other = match position {
-                Some(Position::Outer(outer)) => outer
+                Some(ContextPosition::Outer(outer)) => outer
                     .evaluated_against()
                     .and_then(|name| call.argument(name)),
                 _ => None,
@@ -1236,7 +1236,7 @@ impl Builder<'_> {
     /// of the group for one that does not; anywhere else it is [`resolve`](Self::resolve)'s.
     fn traced(&self, state: &Built, from_element: bool) -> Option<NativeResolution> {
         let in_a_group = matches!(
-            Context::from_positions(&self.positions).map(|context| context.outer()),
+            Context::from_context_positions(&self.positions).map(|context| context.outer()),
             Some(Outer::Aggregate | Outer::Having)
         );
         let (Some(keys), Some(probe), true, false) =

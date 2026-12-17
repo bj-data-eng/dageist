@@ -42,7 +42,7 @@ use dageist_engine_contract::{Dtype, EngineError};
 
 use crate::allowed::{After, ConditionState, Ending, Fields, InsertionPoint, Verdict};
 use dageist_catalog::allowed::{
-    Context, Count, LiteralWithoutDtype, Opaque, Position as Slot, Representative, ResultLength,
+    Context, ContextPosition, Count, LiteralWithoutDtype, Opaque, Representative, ResultLength,
 };
 use dageist_engine_contract::Refusal;
 
@@ -311,7 +311,7 @@ impl Step {
             questions,
             base: Location::of_step(index, Some(self.id().clone())),
             path: Vec::new(),
-            slots: Vec::new(),
+            context_positions: Vec::new(),
             walked: Vec::new(),
             refusal: None,
             not_known: None,
@@ -596,7 +596,7 @@ struct Walker<'a> {
     questions: QuestionContext<'a>,
     base: Location,
     path: Vec<Segment>,
-    slots: Vec<Slot>,
+    context_positions: Vec<ContextPosition>,
     walked: Vec<WalkedExpression>,
     refusal: Option<WalkRefusal>,
     not_known: Option<String>,

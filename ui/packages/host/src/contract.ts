@@ -91,10 +91,10 @@ export interface BlockView {
 }
 
 /**
- * What a parameter holds, mirroring `KindView` in
+ * What a parameter holds, mirroring `ParameterKindView` in
  * crates/dageist-tauri/src/catalogue.rs. Each kind has one drawing.
  */
-export type KindView =
+export type ParameterKindView =
   /** An expression. What may stand in it is the engine's to say through its offers. */
   | { readonly kind: 'expression' }
   | { readonly kind: 'column' }
@@ -121,10 +121,10 @@ export type KindView =
   | { readonly kind: 'path' }
   | {
       readonly kind: 'pairs';
-      readonly key: KindView;
-      readonly value: KindView;
+      readonly key: ParameterKindView;
+      readonly value: ParameterKindView;
       /** The kind of the one argument that may stand for every entry, where the parameter takes one. */
-      readonly orOne: KindView | null;
+      readonly orOne: ParameterKindView | null;
     };
 
 /** The types of literal a parameter takes, mirroring `ValueType` in the engine's catalogue. */
@@ -225,12 +225,12 @@ export interface PairView {
 
 /**
  * A position that holds an expression, as the engine's tables name it: of a
- * step, or inside an expression. Mirrors `PositionView` in
+ * step, or inside an expression. Mirrors `ContextPositionView` in
  * crates/dageist-tauri/src/catalogue.rs.
  */
-export type PositionView =
-  | { readonly kind: 'outer'; readonly name: OuterPosition }
-  | { readonly kind: 'nested'; readonly name: NestedPosition };
+export type ContextPositionView =
+  | { readonly kind: 'outer'; readonly name: OuterContextPosition }
+  | { readonly kind: 'nested'; readonly name: NestedContextPosition };
 
 /** Mirrors `ParameterView` in crates/dageist-tauri/src/catalogue.rs. */
 export interface ParameterView {
@@ -240,7 +240,7 @@ export interface ParameterView {
   readonly shown: string;
   /** The hint the language file gives it, shown beside its name as a note. */
   readonly hint: string;
-  readonly kind: KindView;
+  readonly kind: ParameterKindView;
   readonly shape: ShapeView;
   /** Polars' default, parsed by the engine. */
   readonly default: DefaultView;
@@ -253,7 +253,7 @@ export interface ParameterView {
    * Where the expression the parameter holds stands, when a named position
    * holds it; the engine's tables are asked at that position.
    */
-  readonly position: PositionView | null;
+  readonly contextPosition: ContextPositionView | null;
   /**
    * Whether the editor offers the parameter among a method's options. One that is not is in
    * Python's signature and changes nothing here.
@@ -385,7 +385,7 @@ export type InputView =
       readonly values: ValuesView;
     };
 
-/** What a node of the graph is. Mirrors `KindView` in crates/dageist-tauri/src/graph.rs. */
+/** What a node of the graph is. Mirrors `NodeKindView` in crates/dageist-tauri/src/graph.rs. */
 export type NodeKind = 'source' | 'transform' | 'output' | 'parameters';
 
 /** What an input takes. Mirrors `TakesView` in crates/dageist-tauri/src/graph.rs. */
@@ -634,7 +634,7 @@ export type AfterView =
   | { readonly kind: 'condition'; readonly state: ConditionStateView };
 
 /** The positions of a step that hold an expression, as the engine's tables name them. */
-export const OUTER_POSITIONS = [
+export const OUTER_CONTEXT_POSITIONS = [
   'select',
   'filter',
   'sort',
@@ -647,10 +647,10 @@ export const OUTER_POSITIONS = [
 ] as const;
 
 /** The position of a step that holds an expression. */
-export type OuterPosition = (typeof OUTER_POSITIONS)[number];
+export type OuterContextPosition = (typeof OUTER_CONTEXT_POSITIONS)[number];
 
 /** The positions inside an expression that hold another one, as the engine's tables name them. */
-export const NESTED_POSITIONS = [
+export const NESTED_CONTEXT_POSITIONS = [
   'over.partition_by',
   'over.order_by',
   'condition.predicate',
@@ -658,12 +658,12 @@ export const NESTED_POSITIONS = [
 ] as const;
 
 /** A position inside an expression that holds another one. */
-export type NestedPosition = (typeof NESTED_POSITIONS)[number];
+export type NestedContextPosition = (typeof NESTED_CONTEXT_POSITIONS)[number];
 
 /** Where an expression stands. */
 export interface ContextView {
-  readonly outer: OuterPosition;
-  readonly nested: NestedPosition | null;
+  readonly outer: OuterContextPosition;
+  readonly nested: NestedContextPosition | null;
 }
 
 /** Where a call would stand: in which context, and after what. */
@@ -1391,7 +1391,7 @@ export type EditRequest =
  * position, whose context is its outer position and the nested one if it has one.
  */
 export interface InsertionPointRequest {
-  readonly positions: readonly PositionView[];
+  readonly contextPositions: readonly ContextPositionView[];
   readonly after: AfterView;
 }
 
@@ -1434,7 +1434,7 @@ export interface FitsRequest {
    * The positions that hold the expression a candidate would begin, or `null` when it is only an
    * argument.
    */
-  readonly start: readonly PositionView[] | null;
+  readonly rootContextPositions: readonly ContextPositionView[] | null;
   /** The argument a candidate would be given, or `null` when it only begins an expression. */
   readonly argument: ArgumentRequest | null;
   readonly candidates: readonly CandidateRequest[];
@@ -1454,14 +1454,14 @@ export type LiteralTargetKind =
   | { readonly kind: 'path' };
 
 /**
- * A string typed into a slot, to be parsed by the engine. `start` and `argument` name the slot an
+ * A string typed into a slot, to be parsed by the engine. `rootContextPositions` and `argument` name the slot an
  * expression stands in, as for the fits of candidates, and the engine says what the tables
  * allow of each parsing there; where neither is given, the string is only parsed.
  */
 export interface LiteralTargetRequest {
   readonly text: string;
   readonly target: LiteralTargetKind;
-  readonly start: readonly PositionView[] | null;
+  readonly rootContextPositions: readonly ContextPositionView[] | null;
   readonly argument: ArgumentRequest | null;
 }
 

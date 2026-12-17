@@ -10,15 +10,21 @@ import type {
   ComparisonView,
   DefaultView,
   EntryView,
-  KindView,
+  ParameterKindView,
   PairView,
   ParameterView,
-  PositionView,
+  ContextPositionView,
   SettingView,
   ShapeView,
   WordsView,
 } from './contract';
-import { APPLIES, GROUPED_ROLES, NESTED_POSITIONS, OUTER_POSITIONS, VALUE_TYPES } from './contract';
+import {
+  APPLIES,
+  GROUPED_ROLES,
+  NESTED_CONTEXT_POSITIONS,
+  OUTER_CONTEXT_POSITIONS,
+  VALUE_TYPES,
+} from './contract';
 import type { Decode } from './decode';
 import {
   ROOT,
@@ -44,7 +50,7 @@ const readChoice: Decode<ChoiceView> = readRecord(['word', 'shown'], (fields, pa
   shown: readProperty(fields, path, 'shown', readString),
 }));
 
-const readKind: Decode<KindView> = readTagged<KindView>('kind', {
+const readKind: Decode<ParameterKindView> = readTagged<ParameterKindView>('kind', {
   expression: { fields: [], read: () => ({ kind: 'expression' }) },
   column: { fields: [], read: () => ({ kind: 'column' }) },
   field: { fields: [], read: () => ({ kind: 'field' }) },
@@ -239,25 +245,35 @@ function readPair(value: unknown, path: string): PairView {
   }))(value, path);
 }
 
-const readPosition: Decode<PositionView> = readTagged<PositionView>('kind', {
+const readContextPosition: Decode<ContextPositionView> = readTagged<ContextPositionView>('kind', {
   outer: {
     fields: ['name'],
     read: (fields, path) => ({
       kind: 'outer',
-      name: readProperty(fields, path, 'name', readWord(OUTER_POSITIONS)),
+      name: readProperty(fields, path, 'name', readWord(OUTER_CONTEXT_POSITIONS)),
     }),
   },
   nested: {
     fields: ['name'],
     read: (fields, path) => ({
       kind: 'nested',
-      name: readProperty(fields, path, 'name', readWord(NESTED_POSITIONS)),
+      name: readProperty(fields, path, 'name', readWord(NESTED_CONTEXT_POSITIONS)),
     }),
   },
 });
 
 const readParameter: Decode<ParameterView> = readRecord(
-  ['name', 'shown', 'hint', 'kind', 'shape', 'default', 'defaultSetting', 'position', 'offered'],
+  [
+    'name',
+    'shown',
+    'hint',
+    'kind',
+    'shape',
+    'default',
+    'defaultSetting',
+    'contextPosition',
+    'offered',
+  ],
   (fields, path) => ({
     name: readProperty(fields, path, 'name', readString),
     shown: readProperty(fields, path, 'shown', readString),
@@ -266,7 +282,12 @@ const readParameter: Decode<ParameterView> = readRecord(
     shape: readProperty(fields, path, 'shape', readShape),
     default: readProperty(fields, path, 'default', readDefault),
     defaultSetting: readProperty(fields, path, 'defaultSetting', readNullable(readSetting)),
-    position: readProperty(fields, path, 'position', readNullable(readPosition)),
+    contextPosition: readProperty(
+      fields,
+      path,
+      'contextPosition',
+      readNullable(readContextPosition),
+    ),
     offered: readProperty(fields, path, 'offered', readBoolean),
   }),
 );

@@ -22,7 +22,7 @@ import type {
   ChoiceView,
   EntryView,
   NamedDtypeView,
-  KindView,
+  ParameterKindView,
   LiteralView,
   NoneView,
   InsertionPointView,
@@ -65,7 +65,7 @@ import { ValueSlot } from './Values';
 import { readingRows } from './engineLists';
 import { anyColumn, counted, columnOffers, matches, offer, titled } from './offers';
 import { useColumnHint } from './origins';
-import { useListState, usePositions } from './positions';
+import { useListState, useContextPositions } from './contextPositions';
 import { usePreparedStep } from './engine';
 import type { LiteralType } from './model/controls';
 import {
@@ -722,7 +722,7 @@ function TimeZoneDrawing({
 
 /** What drawing an argument of one kind needs to know. */
 interface OneProps {
-  readonly kind: KindView;
+  readonly kind: ParameterKindView;
   /** The parameter that holds the argument, which says where an expression it holds stands. */
   readonly parameter: ParameterView;
   /** What the document holds there, or `undefined` where it holds no argument yet. */
@@ -753,10 +753,10 @@ function OneDrawing({
   onSet,
 }: OneProps): React.JSX.Element {
   const common = { describedAs, names, openId };
-  const outer = usePositions();
+  const outer = useContextPositions();
   // An expression a parameter holds stands where its position says, or else where the expression
   // that holds the parameter stands, and is the argument of the method the parameter is of.
-  const positionsOfParameter = within(outer, parameter.position);
+  const contextPositionsOfParameter = within(outer, parameter.contextPosition);
   const asked: ArgumentRequest | null =
     around.method?.insertionPoint == null
       ? null
@@ -775,7 +775,9 @@ function OneDrawing({
           path={path}
           frame={around.frame}
           label={describedAs}
-          positions={positionsOfParameter.length === 0 ? null : positionsOfParameter}
+          contextPositions={
+            contextPositionsOfParameter.length === 0 ? null : contextPositionsOfParameter
+          }
           argument={asked}
           openId={openId}
           onRemove={onRemove}

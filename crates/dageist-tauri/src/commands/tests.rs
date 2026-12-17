@@ -65,26 +65,26 @@ fn asked(other: &str) -> Vec<(&'static str, Value, First)> {
         ),
         (
             "offers_at",
-            json!({ "positions": select, "after": { "kind": "root" } }),
+            json!({ "contextPositions": select, "after": { "kind": "root" } }),
         ),
         (
             "wraps_at",
             json!({
-                "positions": select,
+                "contextPositions": select,
                 "after": { "kind": "value", "dtype": "Int64", "resultLength": "frameLength" },
             }),
         ),
         (
             "candidate_fits",
             json!({
-                "start": select,
+                "rootContextPositions": select,
                 "argument": null,
                 "candidates": [{ "kind": "column", "dtype": "String" }],
             }),
         ),
         (
             "read_literal",
-            json!({ "text": "1", "target": { "kind": "expression" }, "start": null, "argument": null }),
+            json!({ "text": "1", "target": { "kind": "expression" }, "rootContextPositions": null, "argument": null }),
         ),
     ];
     let mut asked: Vec<_> = plain

@@ -3,7 +3,7 @@
 //! arguments of a method begin with.
 
 use dageist_catalog::Shape as ParameterShape;
-use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative};
+use dageist_catalog::allowed::{Context, ContextPosition, Nested, Outer, Representative};
 use dageist_editor::allowed::InsertionPoint;
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, column_expression, column_root};
@@ -179,7 +179,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
             let request = RequestContext::within(std::time::Duration::from_secs(60));
             let questions =
                 QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
-            let (id, parameter) = nested.host();
+            let (id, parameter) = nested.step_and_parameter();
             let document = with_root(&document, &at, &base);
             let document = document
                 .insert_method(&at, 0, id, None, questions)
@@ -369,18 +369,18 @@ pub(super) fn with_method(
 /// The context of the expression that holds `hole`, which is a way through the step at `step`:
 /// the named positions the way passes through, outermost first.
 pub(super) fn context_of(document: &Document, step: usize, way: &[Segment]) -> Option<Context> {
-    let mut positions: Vec<Position> = Vec::new();
+    let mut positions: Vec<ContextPosition> = Vec::new();
     let (call, way) = entry_of(document.steps().get(step)?, way)?;
     let mut held = Held::Call(call);
     for segment in way {
         if let (Held::Call(call), Segment::Parameter(name)) = (&held, segment)
-            && let Some(position) = Position::of_parameter(call.entry_id(), name)
+            && let Some(position) = ContextPosition::of_parameter(call.entry_id(), name)
         {
             positions.push(position);
         }
         held = descend(held, segment)?;
     }
-    Context::from_positions(&positions)
+    Context::from_context_positions(&positions)
 }
 
 /// The document with every hole left in it filled, so that the report is of a step with no

@@ -85,7 +85,7 @@ impl Outer {
 
     /// The step and parameter that hold the position.
     #[must_use]
-    pub const fn host(self) -> (&'static str, &'static str) {
+    pub const fn step_and_parameter(self) -> (&'static str, &'static str) {
         match self {
             Self::Select => ("LazyFrame.select", "exprs"),
             Self::Filter => ("LazyFrame.filter", "predicates"),
@@ -133,7 +133,7 @@ impl Nested {
 
     /// The entry and parameter that hold the position.
     #[must_use]
-    pub const fn host(self) -> (&'static str, &'static str) {
+    pub const fn step_and_parameter(self) -> (&'static str, &'static str) {
         match self {
             Self::PartitionBy => ("Expr.over", "partition_by"),
             Self::OrderBy => ("Expr.over", "order_by"),
@@ -145,14 +145,14 @@ impl Nested {
 
 /// A position that holds an expression, of a step or inside an expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Position {
+pub enum ContextPosition {
     /// A position of a step.
     Outer(Outer),
     /// A position inside an expression.
     Nested(Nested),
 }
 
-impl Position {
+impl ContextPosition {
     /// The position the parameter `parameter` of the entry `entry` holds an
     /// expression in, if it is one of the named positions.
     #[must_use]
@@ -252,24 +252,24 @@ impl Context {
         }
     }
 
-    /// The context of an expression found by following `positions`, the
+    /// The context of an expression found by following `context_positions`, the
     /// outermost first. The tables go two positions deep, so a nesting deeper
     /// than that is judged by its outer position and the innermost nested one:
     /// an `over` key inside a condition's value is a key, and a predicate
     /// inside a condition's value is a predicate. `None` when the path does not
     /// begin at a position of a step.
     #[must_use]
-    pub fn from_positions(positions: &[Position]) -> Option<Self> {
-        let Some(Position::Outer(outer)) = positions.first().copied() else {
+    pub fn from_context_positions(context_positions: &[ContextPosition]) -> Option<Self> {
+        let Some(ContextPosition::Outer(outer)) = context_positions.first().copied() else {
             return None;
         };
-        let nested = positions
+        let nested = context_positions
             .iter()
             .skip(1)
             .rev()
             .find_map(|position| match position {
-                Position::Nested(nested) => Some(*nested),
-                Position::Outer(_) => None,
+                ContextPosition::Nested(nested) => Some(*nested),
+                ContextPosition::Outer(_) => None,
             });
         Some(Self { outer, nested })
     }

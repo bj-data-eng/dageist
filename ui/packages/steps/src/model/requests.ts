@@ -7,7 +7,7 @@
 
 import type {
   ExpressionRequest,
-  KindView,
+  ParameterKindView,
   LiteralRequest,
   LiteralView,
   RootRequest,
@@ -117,7 +117,10 @@ function numberArgument(kind: 'integer' | 'float', value: number): ValueRequest 
  * `null` where an integer or a float is wanted and the literal holds none, holds a string, or is
  * NaN: there is no value to send, and the slot is left as it was.
  */
-export function literalArgument(kind: KindView, literal: LiteralView): ValueRequest | null {
+export function literalArgument(
+  kind: ParameterKindView,
+  literal: LiteralView,
+): ValueRequest | null {
   const number = numberOf(literal);
   switch (kind.kind) {
     case 'expression':
@@ -155,7 +158,7 @@ export function literalArgument(kind: KindView, literal: LiteralView): ValueRequ
  * Returns the word `word` as the argument of a parameter of `kind`: a choice's word, a dtype, a
  * column or a table by its name, or, for a time zone that may be `None`, `None`.
  */
-export function wordArgument(kind: KindView, word: string): ValueRequest {
+export function wordArgument(kind: ParameterKindView, word: string): ValueRequest {
   switch (kind.kind) {
     case 'choice':
       return { kind: 'choice', word };
@@ -193,6 +196,6 @@ export function listOfOne(request: ValueRequest): ValueRequest {
  * Whether a parameter of `kind` has an argument that stands for no value yet: only an expression
  * does.
  */
-export function canBeLeftUnpicked(kind: KindView): boolean {
+export function canBeLeftUnpicked(kind: ParameterKindView): boolean {
   return kind.kind === 'expression';
 }

@@ -48,9 +48,9 @@ describe('whether an expression has a value to put in a function', () => {
 });
 
 describe('what is asked of the engine about the functions that may hold an expression', () => {
-  it('is the position of the expression so far as the engine reported it', () => {
+  it('is the context position of the expression so far as the engine reported it', () => {
     expect(wrapRequest(AFTER_NUMBERS)).toEqual({
-      positions: [{ kind: 'outer', name: 'select' }],
+      contextPositions: [{ kind: 'outer', name: 'select' }],
       after: { kind: 'value', dtype: 'Int64', resultLength: 'frameLength' },
     });
   });

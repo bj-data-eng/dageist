@@ -16,7 +16,9 @@
 //! expression parameter, so the view never works out which context a slot
 //! stands in.
 
-use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative, ResultLength};
+use dageist_catalog::allowed::{
+    Context, ContextPosition, Nested, Outer, Representative, ResultLength,
+};
 use dageist_catalog::{Applies, Entry, ValueType};
 use dageist_editor::allowed::{
     self, After, ArgumentSlot, Candidate, ConditionState, InsertionPoint, Literal, LiteralTarget,
@@ -79,7 +81,7 @@ fn class_named<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Representat
 /// A position that holds an expression: of a step, or inside an expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) enum PositionRequest {
+pub(crate) enum ContextPositionRequest {
     /// A position of a step.
     Outer {
         #[serde(deserialize_with = "outer_named")]
@@ -92,24 +94,24 @@ pub(crate) enum PositionRequest {
     },
 }
 
-impl PositionRequest {
-    const fn position(self) -> Position {
+impl ContextPositionRequest {
+    const fn position(self) -> ContextPosition {
         match self {
-            Self::Outer { name } => Position::Outer(name),
-            Self::Nested { name } => Position::Nested(name),
+            Self::Outer { name } => ContextPosition::Outer(name),
+            Self::Nested { name } => ContextPosition::Nested(name),
         }
     }
 }
 
-/// The context the expression found by following `positions`, outermost first,
+/// The context the expression found by following `context_positions`, outermost first,
 /// stands in.
-fn context_of(positions: &[PositionRequest]) -> Result<Context, ErrorView> {
-    let positions: Vec<Position> = positions
+fn context_of(context_positions: &[ContextPositionRequest]) -> Result<Context, ErrorView> {
+    let context_positions: Vec<ContextPosition> = context_positions
         .iter()
         .copied()
-        .map(PositionRequest::position)
+        .map(ContextPositionRequest::position)
         .collect();
-    Context::from_positions(&positions).ok_or_else(|| {
+    Context::from_context_positions(&context_positions).ok_or_else(|| {
         ErrorView::of(
             ErrorKind::UnknownName,
             "an expression is found by a position of a step first",
@@ -160,19 +162,20 @@ impl From<AfterRequest> for After {
     }
 }
 
-/// An insertion point of a call: the positions that hold the expression, and what
+/// An insertion point of a call: the context positions that hold the expression, and what
 /// it has so far.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct InsertionPointRequest {
-    positions: Vec<PositionRequest>,
+    #[serde(rename = "contextPositions")]
+    context_positions: Vec<ContextPositionRequest>,
     after: AfterRequest,
 }
 
 impl InsertionPointRequest {
     pub(crate) fn insertion_point(&self) -> Result<InsertionPoint, ErrorView> {
         Ok(InsertionPoint::new(
-            context_of(&self.positions)?,
+            context_of(&self.context_positions)?,
             self.after.into(),
         ))
     }
@@ -477,13 +480,13 @@ fn entry_named(id: &str) -> Result<&'static Entry, ErrorView> {
 }
 
 /// Every call that stands in an expression, offered or refused where an
-/// expression found by following `positions` has `after`.
+/// expression found by following `context_positions` has `after`.
 pub fn offers_view(
-    positions: &[PositionRequest],
+    context_positions: &[ContextPositionRequest],
     after: AfterRequest,
     questions: QuestionContext<'_>,
 ) -> Result<OffersView, ErrorView> {
-    let insertion_point = InsertionPoint::new(context_of(positions)?, after.into());
+    let insertion_point = InsertionPoint::new(context_of(context_positions)?, after.into());
     let entries = allowed::offers(&insertion_point, questions)?
         .into_iter()
         .map(|offer| {
@@ -524,14 +527,14 @@ pub fn offers_view(
 }
 
 /// Every function that begins an expression, offered or refused as the one that holds, as its
-/// first argument, the expression found by following `positions` as it stands so far: `after` is
+/// first argument, the expression found by following `context_positions` as it stands so far: `after` is
 /// what it has so far.
 pub fn wraps_view(
-    positions: &[PositionRequest],
+    context_positions: &[ContextPositionRequest],
     after: AfterRequest,
     questions: QuestionContext<'_>,
 ) -> Result<WrapsView, ErrorView> {
-    let insertion_point = InsertionPoint::new(context_of(positions)?, after.into());
+    let insertion_point = InsertionPoint::new(context_of(context_positions)?, after.into());
     let entries = allowed::wraps(&insertion_point, questions)?
         .into_iter()
         .map(|offer| WrapOfferView {
@@ -564,13 +567,13 @@ fn candidate_of(request: &CandidateRequest) -> Result<Candidate, String> {
     })
 }
 
-/// The slot that an expression found by following `start` and the argument `argument` names
+/// The slot that an expression found by following `root_context_positions` and the argument `argument` names
 /// stand in, or `None` where neither is given.
 fn slot_of(
-    start: Option<&[PositionRequest]>,
+    root_context_positions: Option<&[ContextPositionRequest]>,
     argument: Option<&ArgumentRequest>,
 ) -> Result<Option<Slot<'static>>, ErrorView> {
-    let context = start.map(context_of).transpose()?;
+    let context = root_context_positions.map(context_of).transpose()?;
     let insertion_point = argument
         .map(|argument| argument.insertion_point.insertion_point())
         .transpose()?;
@@ -615,15 +618,15 @@ fn judged(
 }
 
 /// What the tables say of each of `candidates` in the slot: as an expression
-/// found by following `start`, and as the argument `argument` names, when they
+/// found by following `root_context_positions`, and as the argument `argument` names, when they
 /// are given.
 pub fn fits_view(
-    start: Option<&[PositionRequest]>,
+    root_context_positions: Option<&[ContextPositionRequest]>,
     argument: Option<&ArgumentRequest>,
     candidates: &[CandidateRequest],
     questions: QuestionContext<'_>,
 ) -> Result<FitsView, ErrorView> {
-    let slot = slot_of(start, argument)?.ok_or_else(|| {
+    let slot = slot_of(root_context_positions, argument)?.ok_or_else(|| {
         ErrorView::of(
             ErrorKind::UnknownName,
             "a slot is a position of an expression, an argument of a method, or both",
@@ -640,16 +643,16 @@ pub fn fits_view(
 }
 
 /// How `text` parses entered for `target`, each way the engine parses it, and for each that parses,
-/// what the tables say of it in the slot an expression found by following `start` and the
+/// what the tables say of it in the slot an expression found by following `root_context_positions` and the
 /// argument `argument` name, when either is given.
 pub fn read_view(
     text: &str,
     target: LiteralTargetRequest,
-    start: Option<&[PositionRequest]>,
+    root_context_positions: Option<&[ContextPositionRequest]>,
     argument: Option<&ArgumentRequest>,
     questions: QuestionContext<'_>,
 ) -> Result<ReadingsView, ErrorView> {
-    let slot = slot_of(start, argument)?;
+    let slot = slot_of(root_context_positions, argument)?;
     let readings = allowed::read_literal(text, target.into(), questions)?
         .into_iter()
         .map(|reading| {
@@ -734,31 +737,31 @@ pub fn step_entries_view(columns: &[String], tables: &[String]) -> StepEntriesVi
     StepEntriesView { entries }
 }
 
-/// Answers which calls may stand where an expression found by following `positions`, outermost
+/// Answers which calls may stand where an expression found by following `context_positions`, outermost
 /// first, has `after`, asking the engine of `workspace`. Both transports answer through it.
 pub fn offers_answer(
     workspace: &Workspace,
-    positions: &[PositionRequest],
+    context_positions: &[ContextPositionRequest],
     after: AfterRequest,
 ) -> Result<OffersView, ErrorView> {
     let request = Work::Question.request();
     offers_view(
-        positions,
+        context_positions,
         after,
         QuestionContext::new(workspace.engine(), &request),
     )
 }
 
-/// Answers which functions may hold the expression so far, where `positions` and `after` name
+/// Answers which functions may hold the expression so far, where `context_positions` and `after` name
 /// it, asking the engine of `workspace`. Both transports answer through it.
 pub fn wraps_answer(
     workspace: &Workspace,
-    positions: &[PositionRequest],
+    context_positions: &[ContextPositionRequest],
     after: AfterRequest,
 ) -> Result<WrapsView, ErrorView> {
     let request = Work::Question.request();
     wraps_view(
-        positions,
+        context_positions,
         after,
         QuestionContext::new(workspace.engine(), &request),
     )
@@ -768,13 +771,13 @@ pub fn wraps_answer(
 /// answer through it.
 pub fn fits_answer(
     workspace: &Workspace,
-    start: Option<&[PositionRequest]>,
+    root_context_positions: Option<&[ContextPositionRequest]>,
     argument: Option<&ArgumentRequest>,
     candidates: &[CandidateRequest],
 ) -> Result<FitsView, ErrorView> {
     let request = Work::Question.request();
     fits_view(
-        start,
+        root_context_positions,
         argument,
         candidates,
         QuestionContext::new(workspace.engine(), &request),
@@ -787,56 +790,60 @@ pub fn readings_answer(
     workspace: &Workspace,
     text: &str,
     target: LiteralTargetRequest,
-    start: Option<&[PositionRequest]>,
+    root_context_positions: Option<&[ContextPositionRequest]>,
     argument: Option<&ArgumentRequest>,
 ) -> Result<ReadingsView, ErrorView> {
     let request = Work::Question.request();
     read_view(
         text,
         target,
-        start,
+        root_context_positions,
         argument,
         QuestionContext::new(workspace.engine(), &request),
     )
 }
 
 /// Answers which calls may stand where an expression found by following
-/// `positions`, outermost first, has `after`.
+/// `context_positions`, outermost first, has `after`.
 #[tauri::command]
 pub async fn offers_at<R: Runtime>(
     app: AppHandle<R>,
-    positions: Vec<PositionRequest>,
+    context_positions: Vec<ContextPositionRequest>,
     after: AfterRequest,
 ) -> Result<OffersView, ErrorView> {
-    crate::native_ipc::blocking(move || offers_answer(&app.state::<Workspace>(), &positions, after))
-        .await
+    crate::native_ipc::blocking(move || {
+        offers_answer(&app.state::<Workspace>(), &context_positions, after)
+    })
+    .await
 }
 
 /// Answers which functions may hold, as their first argument, the expression found by following
-/// `positions`, outermost first, as it stands so far, where it has `after`.
+/// `context_positions`, outermost first, as it stands so far, where it has `after`.
 #[tauri::command]
 pub async fn wraps_at<R: Runtime>(
     app: AppHandle<R>,
-    positions: Vec<PositionRequest>,
+    context_positions: Vec<ContextPositionRequest>,
     after: AfterRequest,
 ) -> Result<WrapsView, ErrorView> {
-    crate::native_ipc::blocking(move || wraps_answer(&app.state::<Workspace>(), &positions, after))
-        .await
+    crate::native_ipc::blocking(move || {
+        wraps_answer(&app.state::<Workspace>(), &context_positions, after)
+    })
+    .await
 }
 
 /// Answers which of `candidates` fit a slot: an expression that stands where
-/// `start` says, the argument `argument` names, or both.
+/// `root_context_positions` says, the argument `argument` names, or both.
 #[tauri::command]
 pub async fn candidate_fits<R: Runtime>(
     app: AppHandle<R>,
-    start: Option<Vec<PositionRequest>>,
+    root_context_positions: Option<Vec<ContextPositionRequest>>,
     argument: Option<ArgumentRequest>,
     candidates: Vec<CandidateRequest>,
 ) -> Result<FitsView, ErrorView> {
     crate::native_ipc::blocking(move || {
         fits_answer(
             &app.state::<Workspace>(),
-            start.as_deref(),
+            root_context_positions.as_deref(),
             argument.as_ref(),
             &candidates,
         )
@@ -845,13 +852,13 @@ pub async fn candidate_fits<R: Runtime>(
 }
 
 /// Answers how `text` parses entered for `target`, and where a slot is given, whether each reading
-/// fits it: an expression that stands where `start` says, the argument `argument` names, or both.
+/// fits it: an expression that stands where `root_context_positions` says, the argument `argument` names, or both.
 #[tauri::command]
 pub async fn read_literal<R: Runtime>(
     app: AppHandle<R>,
     text: String,
     target: LiteralTargetRequest,
-    start: Option<Vec<PositionRequest>>,
+    root_context_positions: Option<Vec<ContextPositionRequest>>,
     argument: Option<ArgumentRequest>,
 ) -> Result<ReadingsView, ErrorView> {
     crate::native_ipc::blocking(move || {
@@ -859,7 +866,7 @@ pub async fn read_literal<R: Runtime>(
             &app.state::<Workspace>(),
             &text,
             target,
-            start.as_deref(),
+            root_context_positions.as_deref(),
             argument.as_ref(),
         )
     })

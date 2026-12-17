@@ -18,7 +18,7 @@
 //! does not reach it.
 
 use crate::entry_of;
-use dageist_catalog::allowed::{Context, Position, Representative};
+use dageist_catalog::allowed::{Context, ContextPosition, Representative};
 use dageist_catalog::{DefaultValue, EntryKind, Kind};
 use dageist_editor::allowed;
 use dageist_editor::document::{Step, WalkedExpression};
@@ -460,7 +460,7 @@ struct Asking<'a> {
     path: Vec<Segment>,
     /// The named positions, of a step and of the expressions inside it, that hold the expression
     /// being built, outermost first.
-    positions: Vec<Position>,
+    positions: Vec<ContextPosition>,
     traces: Vec<Traced>,
     /// The keys of the group by the step makes, once its call is built: an aggregate and a predicate
     /// after it are evaluated on the rows of each group.
@@ -567,7 +567,7 @@ impl<'a> Asking<'a> {
     /// the expression: `element` stands only in a pivot's aggregate, and Polars panics where it
     /// stands anywhere else.
     fn allowed_in_context(&self, call: &Call) -> Result<(), Stop> {
-        let Some(context) = Context::from_positions(&self.positions) else {
+        let Some(context) = Context::from_context_positions(&self.positions) else {
             return Ok(());
         };
         match dageist_catalog::allowed::rule_forbids(entry_of(call), context) {
@@ -625,12 +625,12 @@ impl<'a> Asking<'a> {
         for argument in call.arguments() {
             self.path
                 .push(Segment::Parameter(argument.parameter().to_owned()));
-            let position = Position::of_parameter(entry, argument.parameter());
+            let position = ContextPosition::of_parameter(entry, argument.parameter());
             self.positions.extend(position);
             // An expression in a position that is evaluated against another table's columns, as a
             // join's `right_on` is, sees that table's.
             let table = match position {
-                Some(Position::Outer(outer)) => outer
+                Some(ContextPosition::Outer(outer)) => outer
                     .evaluated_against()
                     .and_then(|table| call.argument(table))
                     .and_then(|table| match table {
@@ -876,7 +876,7 @@ impl<'a> Asking<'a> {
     /// aggregates and a list of the values of the group for one that does not.
     fn traced(&self, state: &Built, from_element: bool) -> Option<Said> {
         let in_a_group = matches!(
-            Context::from_positions(&self.positions).map(|context| context.outer()),
+            Context::from_context_positions(&self.positions).map(|context| context.outer()),
             Some(
                 dageist_catalog::allowed::Outer::Aggregate
                     | dageist_catalog::allowed::Outer::Having
@@ -925,7 +925,7 @@ impl<'a> Asking<'a> {
     fn names_of(&self, state: &Built, from_element: bool) -> Option<Vec<String>> {
         let probe = self.probe.as_ref()?;
         let in_a_group = matches!(
-            Context::from_positions(&self.positions).map(|context| context.outer()),
+            Context::from_context_positions(&self.positions).map(|context| context.outer()),
             Some(
                 dageist_catalog::allowed::Outer::Aggregate
                     | dageist_catalog::allowed::Outer::Having

@@ -15,7 +15,7 @@ import type { CallView, EntryView } from '@dageist/host';
 
 import { useStepAt, useStepEdits } from './editor';
 import { OptionRows, describe, freshKey } from './Parameters';
-import { usePositions } from './positions';
+import { useContextPositions } from './contextPositions';
 import { ValueSlot } from './Values';
 import type { Path } from './model/doc';
 import {
@@ -119,7 +119,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
   const fresh = useContext(FreshContext);
   const edits = useStepEdits();
   const step = useStepAt();
-  const outer = usePositions();
+  const outer = useContextPositions();
   const { rest } = list;
   const restPath = under(callPath, parameterSegment(rest.name));
   const held = namedArgumentOf(call, rest.name);
@@ -134,7 +134,7 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
           item === null ? given : given?.kind === 'list' ? given.items[item] : undefined;
         // The values stand where the expression stands, unless the catalogue names a position for
         // them.
-        const positionsOfParameter = within(outer, parameter.position);
+        const contextPositionsOfParameter = within(outer, parameter.contextPosition);
         return (
           <Cells key={pathKey(path)}>
             <ValueSlot
@@ -142,7 +142,9 @@ function ValueLines({ list, call, callPath, frame }: ValueLinesProps): React.JSX
               path={path}
               frame={frame}
               label={describe(parameter)}
-              positions={positionsOfParameter.length === 0 ? null : positionsOfParameter}
+              contextPositions={
+                contextPositionsOfParameter.length === 0 ? null : contextPositionsOfParameter
+              }
               argument={null}
               openId={freshKey(step.id, path)}
               // The first value is the one the function must be given, so it is only unset.

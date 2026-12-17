@@ -43,7 +43,7 @@ fn resolved_dtype(id: &str, arguments: &Arguments) -> DataType {
     schema.get("out").unwrap().clone()
 }
 
-fn positions(id: &str, arguments: &Arguments) -> Vec<Option<u32>> {
+fn uint32_values(id: &str, arguments: &Arguments) -> Vec<Option<u32>> {
     selected(id, arguments)
         .column("out")
         .unwrap()
@@ -106,7 +106,7 @@ fn integer_arrays(frame: &DataFrame) -> Vec<Vec<Option<i64>>> {
 fn len_is_the_row_count_as_a_scalar_of_the_index_dtype() {
     let none = Arguments::new();
     assert_eq!(resolved_dtype("polars.len", &none), DataType::UInt32);
-    assert_eq!(positions("polars.len", &none), [Some(4)]);
+    assert_eq!(uint32_values("polars.len", &none), [Some(4)]);
 }
 
 /// Python gives `[[1, 10], [None, 20], [3, None], [4, 40]]` for `pl.concat_list("a", "b")`, a list
@@ -240,9 +240,15 @@ fn format_refuses_a_count_of_placeholders_that_is_not_the_count_of_expressions()
 #[test]
 fn arg_where_gives_the_indices_where_the_condition_is_true() {
     let booleans = Arguments::new().with("condition", expression_arg(col("p")));
-    assert_eq!(positions("polars.arg_where", &booleans), [Some(0), Some(3)]);
+    assert_eq!(
+        uint32_values("polars.arg_where", &booleans),
+        [Some(0), Some(3)]
+    );
     let greater = Arguments::new().with("condition", expression_arg(col("a").gt(lit(1))));
-    assert_eq!(positions("polars.arg_where", &greater), [Some(2), Some(3)]);
+    assert_eq!(
+        uint32_values("polars.arg_where", &greater),
+        [Some(2), Some(3)]
+    );
     assert_eq!(
         resolved_dtype("polars.arg_where", &greater),
         DataType::UInt32
@@ -267,7 +273,7 @@ fn sorted(names: &[&str], booleans: &[(&'static str, bool)]) -> Vec<Option<u32>>
     for (name, value) in booleans {
         arguments = arguments.with(name, boolean(*value));
     }
-    positions("polars.arg_sort_by", &arguments)
+    uint32_values("polars.arg_sort_by", &arguments)
 }
 
 /// Python gives `[1, 0, 2, 3]` for `pl.arg_sort_by("a")`: the null row first, then the others by
@@ -313,7 +319,7 @@ fn arg_sort_by_breaks_a_tie_with_the_next_expression_under_the_same_boolean() {
 #[test]
 fn arg_sort_by_gives_each_expression_its_own_descending_boolean() {
     let with = |name: &'static str, booleans: Argument| {
-        positions(
+        uint32_values(
             "polars.arg_sort_by",
             &first_and_more(&["q", "b"]).with(name, booleans),
         )
@@ -379,7 +385,7 @@ fn arg_sort_by_gives_each_expression_its_own_nulls_last_boolean() {
     assert_eq!(ranked(boolean(true)), ranked(pair(true, true)));
     let by = first_and_more(&["q", "b"]).with("nulls_last", pair(true, false));
     assert_eq!(
-        positions("polars.arg_sort_by", &by),
+        uint32_values("polars.arg_sort_by", &by),
         [Some(2), Some(0), Some(1), Some(3)]
     );
 }

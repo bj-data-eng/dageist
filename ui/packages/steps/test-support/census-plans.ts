@@ -9,7 +9,7 @@
 import type {
   ArgumentView,
   InputView,
-  KindView,
+  ParameterKindView,
   ParameterView,
   ProblemView,
   RunView,
@@ -107,7 +107,7 @@ function valueTypeOf(word: string | null): ValueTypeView | null {
 }
 
 /** Returns the kind of parameter the census writes as `kind`, or `null` where the contract has no such kind. */
-function kindFrom(kind: CensusKind): KindView | null {
+function kindFrom(kind: CensusKind): ParameterKindView | null {
   switch (kind.kind) {
     case 'expression':
     case 'column':
@@ -152,7 +152,7 @@ function shapeFrom(shape: string): ShapeView | null {
 }
 
 /** A parameter of `kind` held in `shape`. */
-function parameterOf(shape: ShapeView, kind: KindView): ParameterView {
+function parameterOf(shape: ShapeView, kind: ParameterKindView): ParameterView {
   return {
     name: 'parameter',
     shown: 'parameter',
@@ -161,7 +161,7 @@ function parameterOf(shape: ShapeView, kind: KindView): ParameterView {
     shape,
     default: { kind: 'required' },
     defaultSetting: null,
-    position: null,
+    contextPosition: null,
     offered: true,
   };
 }
@@ -172,7 +172,7 @@ function formWords(form: CensusForm): string {
 }
 
 /** Returns the slot of typed input as the kind of parameter it is typed into. */
-function slotKind(slot: LiteralTargetKind): KindView {
+function slotKind(slot: LiteralTargetKind): ParameterKindView {
   switch (slot.kind) {
     case 'expression':
       return { kind: 'expression' };

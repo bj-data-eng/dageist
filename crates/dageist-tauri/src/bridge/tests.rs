@@ -244,7 +244,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
     let reply = call(
         &bridge,
         "offers_at",
-        &json!({ "positions": select, "after": { "kind": "root" } }),
+        &json!({ "contextPositions": select, "after": { "kind": "root" } }),
     );
     assert_eq!(reply.status, 200);
     assert_eq!(reply.json(), fixture("offers-root.json"));
@@ -253,7 +253,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
         &bridge,
         "offers_at",
         &json!({
-            "positions": select,
+            "contextPositions": select,
             "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
         }),
     );
@@ -264,12 +264,12 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
         &bridge,
         "candidate_fits",
         &json!({
-            "start": null,
+            "rootContextPositions": null,
             "argument": {
                 "entry": "Expr.dt.offset_by",
                 "parameter": "by",
                 "insertionPoint": {
-                    "positions": select,
+                    "contextPositions": select,
                     "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
                 }
             },
@@ -289,12 +289,12 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
         &json!({
             "text": "1.5",
             "target": { "kind": "expression" },
-            "start": null,
+            "rootContextPositions": null,
             "argument": {
                 "entry": "Expr.dt.offset_by",
                 "parameter": "by",
                 "insertionPoint": {
-                    "positions": select,
+                    "contextPositions": select,
                     "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
                 }
             }
@@ -319,7 +319,7 @@ fn the_offers_commands_answer_the_views_the_application_answers() {
         let reply = call(
             &bridge,
             "read_literal",
-            &json!({ "text": text, "target": target, "start": null, "argument": null }),
+            &json!({ "text": text, "target": target, "rootContextPositions": null, "argument": null }),
         );
         assert_eq!(reply.status, 200, "{file}");
         assert_eq!(reply.json(), fixture(file), "{file}");
@@ -358,7 +358,7 @@ fn a_date_reading_has_the_dates_display_dtype_and_the_string_literals_fit() {
         &json!({
             "text": "2026-03-10",
             "target": { "kind": "value", "type": "date" },
-            "start": [{ "kind": "outer", "name": "select" }]
+            "rootContextPositions": [{ "kind": "outer", "name": "select" }]
         }),
     );
     assert_eq!(reply.status, 200);
@@ -391,12 +391,12 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
         &json!({
             "text": "1",
             "target": { "kind": "expression" },
-            "start": null,
+            "rootContextPositions": null,
             "argument": {
                 "entry": "Expr.nothing",
                 "parameter": "n",
                 "insertionPoint": {
-                    "positions": [{ "kind": "outer", "name": "select" }],
+                    "contextPositions": [{ "kind": "outer", "name": "select" }],
                     "after": { "kind": "root" }
                 }
             }
@@ -410,7 +410,7 @@ fn an_unknown_name_in_an_offers_request_is_refused_with_its_kind() {
         &bridge,
         "offers_at",
         &json!({
-            "positions": [{ "kind": "outer", "name": "selects" }],
+            "contextPositions": [{ "kind": "outer", "name": "selects" }],
             "after": { "kind": "root" }
         }),
     );

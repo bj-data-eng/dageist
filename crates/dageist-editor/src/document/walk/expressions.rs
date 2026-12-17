@@ -115,7 +115,7 @@ impl Walker<'_> {
                 .iter()
                 .all(|method| admitted_entry(method).applies() == Applies::Condition);
         let location = self.here();
-        let context = Context::from_positions(&self.slots);
+        let context = Context::from_context_positions(&self.context_positions);
         let unsaid = Operand {
             dtype: None,
             literal_without_dtype: None,

@@ -293,7 +293,7 @@ fn a_boolean_and_a_list_the_view_sends_as_a_literal_are_held_as_the_value_of_lit
 fn a_method_inserted_at_the_insertion_point_the_report_gives_gets_the_default_the_tables_allow() {
     let documents = documents_of(&small_text());
     let insertion_point = json!({
-        "positions": [{ "kind": "outer", "name": "select" }],
+        "contextPositions": [{ "kind": "outer", "name": "select" }],
         "after": { "kind": "value", "dtype": "Datetime(us)", "resultLength": "frameLength" }
     });
     let sent = invoke_on(

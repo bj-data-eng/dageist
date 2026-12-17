@@ -14,7 +14,7 @@ use dageist_engine_contract::{EngineError, Refusal};
 
 use chosen::Chosen;
 use dageist_catalog::allowed::table::ResultLength;
-use dageist_catalog::allowed::{Context, Position, Representative};
+use dageist_catalog::allowed::{Context, ContextPosition, Representative};
 use insertion_point::{After, InsertionPoint};
 use judge::{JudgeError, judge};
 use outcome::{Offer, Verdict};
@@ -173,8 +173,8 @@ pub fn wrap(
         &Chosen::default().with_arguments(&given),
         questions,
     )?;
-    let Some(Position::Nested(nested)) =
-        Position::of_parameter(entry.id().as_str(), parameter.name())
+    let Some(ContextPosition::Nested(nested)) =
+        ContextPosition::of_parameter(entry.id().as_str(), parameter.name())
     else {
         return Ok(verdict);
     };
