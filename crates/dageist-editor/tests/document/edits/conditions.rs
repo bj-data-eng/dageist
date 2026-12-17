@@ -32,7 +32,7 @@ fn test_at(at: usize) -> dageist_engine_contract::Location {
 
 /// The `Location` of the conditions of the group that is the `at`th test of the filter.
 fn conditions_at(at: usize) -> dageist_engine_contract::Location {
-    test_at(at).then(Segment::Start).then(parameter("exprs"))
+    test_at(at).then(Segment::Root).then(parameter("exprs"))
 }
 
 /// A test of the field `name` that compares it with `number`.
@@ -96,7 +96,7 @@ fn a_group_is_put_into_a_group_to_make_a_nested_one_and_a_test_into_the_nested_g
         .insert_test(
             &conditions_at(0)
                 .then(Segment::Item(1))
-                .then(Segment::Start)
+                .then(Segment::Root)
                 .then(parameter("exprs")),
             1,
         )
@@ -136,7 +136,7 @@ fn a_group_is_put_into_the_tests_of_a_when() {
         vec![
             parameter("exprs"),
             Segment::Item(0),
-            Segment::Start,
+            Segment::Root,
             parameter("predicates"),
         ],
     );
@@ -413,8 +413,8 @@ fn a_case_that_is_not_there_and_an_expression_that_is_no_condition_are_refused()
             entry: Some("polars.col")
         }
     ));
-    let hole_start = read(vec![select(hole())]);
-    let error = refused(hole_start.remove_case(&expression(), 0));
+    let hole_root = read(vec![select(hole())]);
+    let error = refused(hole_root.remove_case(&expression(), 0));
     assert!(matches!(
         error.problem(),
         EditProblem::NotACondition { entry: None }

@@ -218,16 +218,16 @@ impl Sizes {
             return None;
         }
         let expression = argument.get("expression")?;
-        if !has_only(expression, &["start", "methods"]) {
+        if !has_only(expression, &["root", "methods"]) {
             return None;
         }
-        let start = expression.get("start")?;
-        if !has_only(start, &["entry", "arguments"]) {
+        let root = expression.get("root")?;
+        if !has_only(root, &["entry", "arguments"]) {
             return None;
         }
         let methods = expression.get("methods")?.as_array()?;
-        let arguments = start.get("arguments")?;
-        match start.get("entry")?.as_str()? {
+        let arguments = root.get("arguments")?;
+        match root.get("entry")?.as_str()? {
             "polars.lit" if methods.is_empty() => literal_size(arguments),
             // Inside a list `len()` is the length of the list. If `Expr.list.eval` or
             // `LazyFrame.join_where` is ever catalogued, `len()` reads more there (the length of a

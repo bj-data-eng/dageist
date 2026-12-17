@@ -345,7 +345,7 @@ const HALF_LIFE: &str = "1d";
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut methods) = given(
+    let (root, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
@@ -381,7 +381,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         }
     }
     methods.push(call(spec.call.method.id(), Value::Object(arguments)));
-    Ok(expression_from(start, methods))
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.

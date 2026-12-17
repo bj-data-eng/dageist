@@ -119,7 +119,7 @@ pub(crate) fn steps_text() -> &'static str {
 /// step that is never run.
 fn refused_text() -> String {
     let column = |name: &str| {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
         }, "methods": [] } })
@@ -131,7 +131,7 @@ fn refused_text() -> String {
         { "id": "total", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["total"] },
-                { "expression": { "start": {
+                { "expression": { "root": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": ["document_id"] } }
                 }, "methods": [{ "entry": "Expr.sum", "arguments": {} }] } }
@@ -150,7 +150,7 @@ fn refused_text() -> String {
 /// run.
 fn incomplete_text() -> String {
     let column = |name: &str| {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
         }, "methods": [] } })
@@ -162,11 +162,11 @@ fn incomplete_text() -> String {
         { "id": "later", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["earlier"] },
-                { "expression": { "start": {
+                { "expression": { "root": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": ["timestamp"] } }
                 }, "methods": [{ "entry": "Expr.shift", "arguments": {
-                    "n": { "expression": { "start": { "hole": null }, "methods": [] } }
+                    "n": { "expression": { "root": { "hole": null }, "methods": [] } }
                 } }] } }
             ]] }
         } } },
@@ -249,16 +249,16 @@ fn counted(received: usize, kept: usize, first: Value) -> Value {
 /// and adds a column of the same test.
 fn filter_text() -> String {
     let column = |name: &str| {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
         }, "methods": [] } })
     };
-    let slow = json!({ "expression": { "start": {
+    let slow = json!({ "expression": { "root": {
         "entry": "polars.col",
         "arguments": { "name": { "columns": ["row_days"] } }
     }, "methods": [{ "entry": "Expr.gt", "arguments": { "other": { "expression": {
-        "start": { "entry": "polars.lit", "arguments": { "value": { "integer": 1 } } },
+        "root": { "entry": "polars.lit", "arguments": { "value": { "integer": 1 } } },
         "methods": []
     } } } }] } });
     json!({ "version": 1, "steps": [
@@ -282,11 +282,11 @@ fn failing_text() -> String {
         { "id": "date", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["day"] },
-                { "expression": { "start": {
+                { "expression": { "root": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": ["timestamp"] } }
                 }, "methods": [{ "entry": "Expr.dt.offset_by", "arguments": {
-                    "by": { "expression": { "start": {
+                    "by": { "expression": { "root": {
                         "entry": "polars.col",
                         "arguments": { "name": { "columns": ["document_id"] } }
                     }, "methods": [] } }
@@ -296,7 +296,7 @@ fn failing_text() -> String {
         { "id": "after", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["days"] },
-                { "expression": { "start": {
+                { "expression": { "root": {
                     "entry": "polars.col",
                     "arguments": { "name": { "columns": ["row_days"] } }
                 }, "methods": [] } }
@@ -494,7 +494,7 @@ fn the_run_command_reports_the_dtype_after_each_method_and_where_the_expression_
                     { "kind": "value", "index": 0 }
                 ]
             },
-            "start": { "kind": "dtype", "dtype": "Datetime(us)" },
+            "root": { "kind": "dtype", "dtype": "Datetime(us)" },
             "methods": [{ "kind": "dtype", "dtype": "Date" }]
         }])
     );
@@ -581,7 +581,7 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
                     { "kind": "value", "index": 0 },
                     { "kind": "method", "index": 0 },
                     { "kind": "parameter", "name": "n" },
-                    { "kind": "start" }
+                    { "kind": "root" }
                 ]
             }
         })
@@ -615,7 +615,7 @@ fn a_step_with_something_still_to_be_picked_is_incomplete_at_it_and_the_next_is_
 fn the_walk_reports_the_fields_of_the_struct_each_position_follows() {
     let text = json!({ "version": 1, "steps": [
         { "id": "counts", "call": { "entry": "LazyFrame.select", "arguments": {
-            "exprs": { "many": [{ "expression": { "start": {
+            "exprs": { "many": [{ "expression": { "root": {
                 "entry": "polars.col",
                 "arguments": { "name": { "columns": ["document_id"] } }
             }, "methods": [{ "entry": "Expr.value_counts", "arguments": {} }] } }] }
@@ -704,7 +704,7 @@ fn cause_of(step: Value) -> Value {
 #[test]
 fn a_step_is_refused_for_what_is_not_connected_or_not_allowed_at_its_location() {
     let column = |name: &str| {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
         }, "methods": [] } })
@@ -718,11 +718,11 @@ fn a_step_is_refused_for_what_is_not_connected_or_not_allowed_at_its_location() 
         cause_of(join),
         json!({ "kind": "unknownTable", "name": "nope" })
     );
-    let with = |start: Value| {
+    let with = |root: Value| {
         json!({ "id": "with", "call": { "entry": "LazyFrame.with_columns", "arguments": {
             "named_exprs": { "pairs": [[
                 { "columns": ["x"] },
-                { "expression": { "start": start, "methods": [] } }
+                { "expression": { "root": root, "methods": [] } }
             ]] }
         } } })
     };

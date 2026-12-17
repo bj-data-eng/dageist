@@ -225,7 +225,7 @@ pub fn fit(
         ));
     }
     if let Some(context) = slot.context {
-        let insertion_point = InsertionPoint::new(context, After::Start);
+        let insertion_point = InsertionPoint::new(context, After::Root);
         let found = match candidate {
             Candidate::Field(_) => match dageist_catalog::entry("polars.col") {
                 Some(column) => offer(
@@ -250,9 +250,9 @@ pub fn fit(
         // expression.
         verdict = match (verdict, found) {
             (_, refused @ Verdict::Refused(_)) => Some(refused),
-            (Some(Verdict::Allowed(argument)), Verdict::Allowed(start)) => Some(Verdict::Allowed(
-                argument.ending_as(start.can_end().clone()),
-            )),
+            (Some(Verdict::Allowed(argument)), Verdict::Allowed(root)) => {
+                Some(Verdict::Allowed(argument.ending_as(root.can_end().clone())))
+            }
             (_, allowed @ Verdict::Allowed(_)) => Some(allowed),
         };
     }

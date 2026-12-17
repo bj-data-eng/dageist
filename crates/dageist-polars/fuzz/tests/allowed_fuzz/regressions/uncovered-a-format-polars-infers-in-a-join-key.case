@@ -1,2 +1,2 @@
-{"a":"Date","b":"Date","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"left_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[{"entry":"Expr.str.to_date","arguments":{}}]}}]},"right_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["key"]}}},"methods":[]}}]}}}}]}
+{"a":"Date","b":"Date","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"left_on":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["g"]}}},"methods":[{"entry":"Expr.str.to_date","arguments":{}}]}}]},"right_on":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["key"]}}},"methods":[]}}]}}}}]}

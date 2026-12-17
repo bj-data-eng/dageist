@@ -159,11 +159,11 @@ pub(super) fn grouped(
     methods: Vec<(&str, Vec<(&'static str, Argument)>)>,
     finish: (&str, Vec<(&'static str, Argument)>),
 ) -> Result<LazyFrame, BuildError> {
-    let start = entry("LazyFrame.group_by");
-    let Build::Grouping(start_build) = builder_for(start) else {
+    let root = entry("LazyFrame.group_by");
+    let Build::Grouping(start_build) = builder_for(root) else {
         panic!("group_by starts a chain");
     };
-    let mut group = start_build(frame, &arguments(start, given)?)?;
+    let mut group = start_build(frame, &arguments(root, given)?)?;
     for (id, given) in methods {
         let method = entry(id);
         let Build::GroupedStep(build) = builder_for(method) else {

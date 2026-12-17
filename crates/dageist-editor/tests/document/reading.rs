@@ -182,7 +182,7 @@ fn an_unknown_field_of_a_call_an_expression_or_a_first_call_is_refused() {
     assert!(matches!(refusal.cause(), Cause::UnknownField(field) if field == "x"));
     assert_location(&refusal, 0, Some("s"), &[]);
 
-    let in_expression = json!({ "expression": { "start": col_call("a"), "methods": [], "x": 1 } });
+    let in_expression = json!({ "expression": { "root": col_call("a"), "methods": [], "x": 1 } });
     let refusal = refused_steps(vec![step(
         "s",
         "LazyFrame.select",
@@ -196,7 +196,7 @@ fn an_unknown_field_of_a_call_an_expression_or_a_first_call_is_refused() {
         &[parameter("exprs"), Segment::Item(0)],
     );
 
-    let in_input = json!({ "expression": { "start": { "input": "a", "x": 1 }, "methods": [] } });
+    let in_input = json!({ "expression": { "root": { "input": "a", "x": 1 }, "methods": [] } });
     let refusal = refused_steps(vec![step(
         "s",
         "LazyFrame.select",
@@ -207,7 +207,7 @@ fn an_unknown_field_of_a_call_an_expression_or_a_first_call_is_refused() {
         &refusal,
         0,
         Some("s"),
-        &[parameter("exprs"), Segment::Item(0), Segment::Start],
+        &[parameter("exprs"), Segment::Item(0), Segment::Root],
     );
 }
 
@@ -296,8 +296,8 @@ fn a_step_must_call_a_method_of_a_lazy_frame() {
 fn an_expression_must_begin_with_a_function_or_a_when() {
     // A frame step and an expression method cannot begin an expression.
     for name in ["LazyFrame.sort", "Expr.shift", "Then.otherwise"] {
-        let start = call(name, json!({}));
-        let refusal = refused_steps(vec![sort_by(many(vec![expression_from(start, vec![])]))]);
+        let root = call(name, json!({}));
+        let refusal = refused_steps(vec![sort_by(many(vec![expression_from(root, vec![])]))]);
         assert!(
             matches!(refusal.cause(), Cause::WrongPosition { entry, .. } if *entry == name),
             "{name}: {refusal}"
@@ -306,7 +306,7 @@ fn an_expression_must_begin_with_a_function_or_a_when() {
             &refusal,
             0,
             Some("s"),
-            &[parameter("by"), Segment::Item(0), Segment::Start],
+            &[parameter("by"), Segment::Item(0), Segment::Root],
         );
     }
 }
@@ -346,11 +346,11 @@ fn a_function_in_a_wrong_position_says_what_it_applies_to() {
 
 /// A condition of `methods` after `when(a)`, as a `by` argument.
 fn when_then(methods: Vec<Json>) -> Json {
-    let start = call(
+    let root = call(
         "polars.when",
         json!({ "predicates": many(vec![field("a")]) }),
     );
-    sort_by(many(vec![expression_from(start, methods)]))
+    sort_by(many(vec![expression_from(root, methods)]))
 }
 
 fn statement(value: Json) -> Json {
@@ -476,7 +476,7 @@ fn a_condition_that_ends_without_its_then_is_refused() {
         &refusal,
         0,
         Some("s"),
-        &[parameter("by"), Segment::Item(0), Segment::Start],
+        &[parameter("by"), Segment::Item(0), Segment::Root],
     );
 
     let methods = vec![
@@ -654,8 +654,8 @@ fn an_argument_wrong_inside_an_expression_is_found_through_the_methods() {
     );
 
     // And through the first call of an expression inside a pair's value.
-    let start = call("polars.col", json!({ "name": { "string": "a" } }));
-    let refusal = refused_steps(vec![add_x(expression_from(start, vec![]))]);
+    let root = call("polars.col", json!({ "name": { "string": "a" } }));
+    let refusal = refused_steps(vec![add_x(expression_from(root, vec![]))]);
     assert_location(
         &refusal,
         0,
@@ -663,7 +663,7 @@ fn an_argument_wrong_inside_an_expression_is_found_through_the_methods() {
         &[
             parameter("named_exprs"),
             Segment::Value(0),
-            Segment::Start,
+            Segment::Root,
             parameter("name"),
         ],
     );
@@ -808,7 +808,7 @@ fn a_dtype_is_read_as_python_polars_spells_it() {
         &[
             parameter("by"),
             Segment::Item(0),
-            Segment::Start,
+            Segment::Root,
             parameter("dtype"),
         ],
     );

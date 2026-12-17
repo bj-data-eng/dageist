@@ -206,7 +206,7 @@ pub(super) fn with_method(expression: &Value, entry: &str, arguments: Value) -> 
         .cloned()
         .unwrap_or_default();
     methods.push(call(entry, arguments));
-    expression_from(expression["expression"]["start"].clone(), methods)
+    expression_from(expression["expression"]["root"].clone(), methods)
 }
 
 /// The literal 1.

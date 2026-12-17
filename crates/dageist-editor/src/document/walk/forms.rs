@@ -295,11 +295,11 @@ impl Walker<'_> {
 /// as `pl.lit` of one with no links.
 fn number_written(value: &Value) -> Option<String> {
     let value = match value {
-        Value::Expression(expression) => match expression.start() {
-            dageist_engine_contract::Start::Call(start)
-                if start.entry_id() == "polars.lit" && expression.methods().is_empty() =>
+        Value::Expression(expression) => match expression.root() {
+            dageist_engine_contract::Root::Call(root)
+                if root.entry_id() == "polars.lit" && expression.methods().is_empty() =>
             {
-                start.argument("value")?
+                root.argument("value")?
             }
             _ => return None,
         },

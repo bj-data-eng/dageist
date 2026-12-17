@@ -431,7 +431,7 @@ pub(super) fn given(
     expression_context: ExpressionContext,
     what: &str,
 ) -> Result<(Value, Vec<Value>), String> {
-    let start = match form {
+    let root = match form {
         Form::Literal => {
             let class = column
                 .class
@@ -456,7 +456,7 @@ pub(super) fn given(
         }
         _ => column_call(&column.name),
     };
-    Ok((start, form.methods()))
+    Ok((root, form.methods()))
 }
 
 /// The string a window is written as, which the key reads: a count of rows for an integer of 32 or
@@ -471,7 +471,7 @@ fn window_of(key: &Column) -> String {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut methods) = given(
+    let (root, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
@@ -501,7 +501,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert("window_size".to_owned(), json!({ "duration": text }));
     }
     methods.push(call(spec.call.method.id(), Value::Object(arguments)));
-    Ok(expression_from(start, methods))
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.

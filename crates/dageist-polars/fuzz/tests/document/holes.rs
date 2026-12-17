@@ -69,7 +69,7 @@ fn a_step_with_a_hole_is_incomplete_at_the_hole_and_walked_up_to_it() {
             Segment::Item(0),
             Segment::Method(0),
             parameter("n"),
-            Segment::Start
+            Segment::Root
         ]
     );
     assert_eq!(location.step_id().map(|id| id.as_str()), Some("first"));

@@ -161,7 +161,7 @@ pub fn wrap(
             entry.id().as_str()
         ))));
     };
-    let insertion_point = InsertionPoint::new(expression.context(), After::Start);
+    let insertion_point = InsertionPoint::new(expression.context(), After::Root);
     let given = [(parameter.name(), dtype)];
     let verdict = offer(
         entry,
@@ -181,7 +181,7 @@ pub fn wrap(
     // give a `Boolean`, which the tables say of a value of its dtype in that position.
     let inside = InsertionPoint::new(
         Context::inside(expression.context().outer(), nested),
-        After::Start,
+        After::Root,
     );
     let held = match shape {
         Shape::Many => match dageist_catalog::entry("polars.col") {
@@ -214,7 +214,7 @@ pub fn wraps(
 ) -> Result<Vec<Offer>, EngineError> {
     dageist_catalog::entries()
         .iter()
-        .filter(|entry| CallPosition::Start.accepts(entry))
+        .filter(|entry| CallPosition::Root.accepts(entry))
         .map(|entry| {
             Ok(Offer {
                 entry,

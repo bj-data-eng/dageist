@@ -22,9 +22,9 @@ pub(crate) fn word(choice: &str) -> Value {
     json!({ "choice": choice })
 }
 
-/// Appends `then` after the expression `start` gives.
-pub(crate) fn after(start: &Value, then: Vec<Value>) -> Value {
-    let mut with_methods = start.clone();
+/// Appends `then` after the expression `root` gives.
+pub(crate) fn after(root: &Value, then: Vec<Value>) -> Value {
+    let mut with_methods = root.clone();
     with_methods["expression"]["methods"]
         .as_array_mut()
         .expect("methods")

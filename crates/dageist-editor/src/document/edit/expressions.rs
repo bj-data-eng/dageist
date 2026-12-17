@@ -12,26 +12,26 @@ use super::super::error::{CallPosition, Location, Segment};
 use super::super::model::{Document, admitted_entry, check_position, checked_expression};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::path::{Fault, Leaf};
-use super::starting::{method_call, start_calls, wrapping_calls};
+use super::starting::{method_call, root_calls, wrapping_calls};
 use super::steps::entry_named;
-use dageist_engine_contract::{Expression, Start, Value};
+use dageist_engine_contract::{Expression, Root, Value};
 
 impl Document {
     /// The document with the expression at `expression` made again from
-    /// `start`, with the methods it had.
+    /// `root`, with the methods it had.
     ///
     /// Picking a column, an input or a hole to begin with is this edit. To
-    /// begin with a function, see [`start_with`](Self::start_with), which
+    /// begin with a function, see [`set_root_function`](Self::set_root_function), which
     /// also makes the methods of a `pl.when` expression.
     ///
     /// # Errors
     ///
     /// When the `Location` names no expression, or the model refuses the result:
-    /// `start` is a call that cannot stand there, or the methods that stay
+    /// `root` is a call that cannot stand there, or the methods that stay
     /// do not follow it, as those of a `pl.when` expression follow only `when`.
-    pub fn set_start(&self, expression: &Location, start: Start) -> Result<Self, EditError> {
+    pub fn set_root(&self, expression: &Location, root: Root) -> Result<Self, EditError> {
         self.with_expression(expression, expression.path().len(), &|held| {
-            checked_expression(start.clone(), held.methods().to_vec()).map_err(Fault::refused)
+            checked_expression(root.clone(), held.methods().to_vec()).map_err(Fault::refused)
         })
     }
 
@@ -50,15 +50,15 @@ impl Document {
     /// When the `Location` names no expression, `entry` is not in the catalogue or
     /// is not a function that begins an expression, or the model refuses the
     /// result.
-    pub fn start_with(&self, expression: &Location, entry: &str) -> Result<Self, EditError> {
+    pub fn set_root_function(&self, expression: &Location, entry: &str) -> Result<Self, EditError> {
         let entry = entry_named(entry, expression)?;
-        check_position(CallPosition::Start, entry).map_err(|cause| {
+        check_position(CallPosition::Root, entry).map_err(|cause| {
             EditError::new(
-                expression.clone().then(Segment::Start),
+                expression.clone().then(Segment::Root),
                 EditProblem::Refused(cause),
             )
         })?;
-        let (start, methods) = start_calls(entry).map_err(|fault| fault.at(expression))?;
+        let (root, methods) = root_calls(entry).map_err(|fault| fault.at(expression))?;
         self.with_expression(expression, expression.path().len(), &|held| {
             let mut all = methods.clone();
             all.extend(
@@ -67,7 +67,7 @@ impl Document {
                     .filter(|method| matches!(admitted_entry(method).kind(), EntryKind::Expression))
                     .cloned(),
             );
-            checked_expression(Start::Call(start.clone()), all).map_err(Fault::refused)
+            checked_expression(Root::Call(root.clone()), all).map_err(Fault::refused)
         })
     }
 
@@ -80,7 +80,7 @@ impl Document {
     /// takes of an expression, as [`allowed::wrapped_parameter`](crate::allowed::wrapped_parameter)
     /// says: the one item of its list of values, or its first argument, such as the `year` of
     /// `polars.date`. The other expressions the function must be given are added as holes, as
-    /// [`start_with`](Self::start_with) makes them, and `polars.when` also gets the `then` and
+    /// [`set_root_function`](Self::set_root_function) makes them, and `polars.when` also gets the `then` and
     /// `otherwise` it needs, which come before the methods that were kept. What dtype the
     /// function can take there is for the report to say; see
     /// [`allowed::wrap`](crate::allowed::wrap).
@@ -95,9 +95,9 @@ impl Document {
     pub fn wrap_expression(&self, location: &Location, entry: &str) -> Result<Self, EditError> {
         let (expression, through) = wrapped_through(location)?;
         let entry = entry_named(entry, location)?;
-        check_position(CallPosition::Start, entry).map_err(|cause| {
+        check_position(CallPosition::Root, entry).map_err(|cause| {
             EditError::new(
-                expression.clone().then(Segment::Start),
+                expression.clone().then(Segment::Root),
                 EditProblem::Refused(cause),
             )
         })?;
@@ -107,9 +107,9 @@ impl Document {
                 return Err(Fault::beyond(1, EditProblem::Nothing));
             }
             let expression =
-                checked_expression(held.start().clone(), held.methods()[..kept].to_vec())
+                checked_expression(held.root().clone(), held.methods()[..kept].to_vec())
                     .map_err(Fault::refused)?;
-            let Some((start, mut methods)) = wrapping_calls(entry, expression)? else {
+            let Some((root, mut methods)) = wrapping_calls(entry, expression)? else {
                 return Err(Fault::beyond(
                     1,
                     EditProblem::TakesNoExpression {
@@ -118,7 +118,7 @@ impl Document {
                 ));
             };
             methods.extend(held.methods()[kept..].iter().cloned());
-            checked_expression(Start::Call(start), methods).map_err(Fault::refused)
+            checked_expression(Root::Call(root), methods).map_err(Fault::refused)
         })
     }
 
@@ -162,7 +162,7 @@ impl Document {
                 }));
             }
             methods.insert(at, call.clone());
-            checked_expression(held.start().clone(), methods).map_err(Fault::refused)
+            checked_expression(held.root().clone(), methods).map_err(Fault::refused)
         })
     }
 
@@ -202,7 +202,7 @@ impl Document {
             if let Some(slot) = methods.get_mut(at) {
                 *slot = made;
             }
-            checked_expression(held.start().clone(), methods).map_err(Fault::refused)
+            checked_expression(held.root().clone(), methods).map_err(Fault::refused)
         })
     }
 
@@ -220,7 +220,7 @@ impl Document {
             }
             let mut methods = held.methods().to_vec();
             methods.remove(at);
-            checked_expression(held.start().clone(), methods).map_err(Fault::refused)
+            checked_expression(held.root().clone(), methods).map_err(Fault::refused)
         })
     }
 
@@ -245,7 +245,7 @@ impl Document {
             let mut methods = held.methods().to_vec();
             let moved = methods.remove(at);
             methods.insert(to, moved);
-            checked_expression(held.start().clone(), methods).map_err(Fault::refused)
+            checked_expression(held.root().clone(), methods).map_err(Fault::refused)
         })
     }
 
@@ -274,7 +274,7 @@ impl Document {
 /// The `Location` of the expression whose first call or method `location` is, and the index of the
 /// method, which is `None` for the first call.
 fn wrapped_through(location: &Location) -> Result<(Location, Option<usize>), EditError> {
-    if let Some((Segment::Start, before)) = location.path().split_last() {
+    if let Some((Segment::Root, before)) = location.path().split_last() {
         let mut expression = Location::of_step(
             location.step_index().unwrap_or_default(),
             location.step_id().cloned(),

@@ -12,7 +12,7 @@ use dageist_catalog::Comparison;
 
 use super::model::Step;
 use super::wording::{field_alone, value_python};
-use dageist_engine_contract::{Expression, Given, Start, Value};
+use dageist_engine_contract::{Expression, Given, Root, Value};
 
 /// How many names a list names before it says how many there are instead.
 const NAMED: usize = 3;
@@ -186,13 +186,13 @@ impl Say<'_> {
         if !expression.methods().is_empty() {
             return self.phrase(SummaryPhrase::Worked);
         }
-        match expression.start() {
-            Start::Hole => self.phrase(SummaryPhrase::Value),
-            Start::Input(name) => name.clone(),
-            Start::Call(start) => match start.entry_id() {
+        match expression.root() {
+            Root::Hole => self.phrase(SummaryPhrase::Value),
+            Root::Input(name) => name.clone(),
+            Root::Call(root) => match root.entry_id() {
                 "polars.col" => field_alone(expression)
                     .map_or_else(|| self.phrase(SummaryPhrase::Worked), str::to_owned),
-                "polars.lit" => start
+                "polars.lit" => root
                     .argument("value")
                     .and_then(value_python)
                     .unwrap_or_else(|| self.phrase(SummaryPhrase::Worked)),
@@ -230,14 +230,12 @@ impl Say<'_> {
         let Some(sign) = Comparison::of_entry(method.entry_id()) else {
             return self.phrase(SummaryPhrase::Worked);
         };
-        let field = match expression.start() {
-            Start::Hole => self.phrase(SummaryPhrase::Field),
-            Start::Call(start) if start.entry_id() == "polars.col" => {
-                match start.argument("name") {
-                    Some(Value::Columns(names)) if names.len() == 1 => self.listed(names),
-                    _ => return self.phrase(SummaryPhrase::Worked),
-                }
-            }
+        let field = match expression.root() {
+            Root::Hole => self.phrase(SummaryPhrase::Field),
+            Root::Call(root) if root.entry_id() == "polars.col" => match root.argument("name") {
+                Some(Value::Columns(names)) if names.len() == 1 => self.listed(names),
+                _ => return self.phrase(SummaryPhrase::Worked),
+            },
             _ => return self.phrase(SummaryPhrase::Worked),
         };
         match method.argument("other") {

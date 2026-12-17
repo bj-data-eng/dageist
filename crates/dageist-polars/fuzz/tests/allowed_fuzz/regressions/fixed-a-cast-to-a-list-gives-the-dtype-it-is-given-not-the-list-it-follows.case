@@ -1,2 +1,2 @@
-{"a":"Array(Date, 2)","b":"Date","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.arr.unique","arguments":{}},{"entry":"Expr.cast","arguments":{"dtype":{"dtype":"List(Int64)"}}}]}}]}}}}]}
+{"a":"Array(Date, 2)","b":"Date","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.arr.unique","arguments":{}},{"entry":"Expr.cast","arguments":{"dtype":{"dtype":"List(Int64)"}}}]}}]}}}}]}

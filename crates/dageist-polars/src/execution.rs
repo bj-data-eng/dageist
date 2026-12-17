@@ -9,8 +9,8 @@ use dageist_engine_contract::polars::{QueryError, QuestionContext, TemporalDtype
 use dageist_engine_contract::{
     AllowedStep, BuildError, Call, Change, ColumnChange, ColumnValues, Counted, DocumentExecution,
     DocumentGate, DocumentMode, Dtype, EngineError, Expression, ExpressionDtypes, InputBinding,
-    Inputs, Location, NativeOutcome, NativeStep, OperationResult, RequestContext, Resolution, Rule,
-    RunCause, Segment, Start, StepDecision, StepId, StepRefusal, StepRows, Value, WalkTurn,
+    Inputs, Location, NativeOutcome, NativeStep, OperationResult, RequestContext, Resolution, Root,
+    Rule, RunCause, Segment, StepDecision, StepId, StepRefusal, StepRows, Value, WalkTurn,
 };
 use polars::prelude::{
     DataFrame, DataType, Expr, Field, IdxSize, IntoLazy, LazyFrame, PolarsError,
@@ -440,7 +440,7 @@ fn is_a_list_alone(inputs: &Inputs, value: &Value) -> bool {
         value,
         Value::Expression(expression)
             if expression.methods().is_empty()
-                && matches!(expression.start(), Start::Input(name)
+                && matches!(expression.root(), Root::Input(name)
                     if matches!(inputs.get(name), Some(InputBinding::List(_))))
     )
 }
@@ -509,7 +509,7 @@ const GROUPED_END: &str = "a `LazyGroupBy` method such as `agg` to end the step"
 /// What a step is, where another call stands.
 const FRAME_METHOD: &str = "a `LazyFrame` method";
 /// What an expression begins with, where another call stands.
-const EXPRESSION_START: &str =
+const EXPRESSION_ROOT: &str =
     "a function that starts an expression, such as `polars.col` or `polars.when`";
 /// What follows the function an expression begins with, where another call stands.
 const EXPRESSION_METHOD: &str =
@@ -959,38 +959,38 @@ impl Builder<'_> {
             .cloned()
             .fold(self.base.clone(), Location::then);
         let from_element = matches!(
-            expression.start(),
-            Start::Call(call) if dageist_catalog::entry(call.entry_id())
+            expression.root(),
+            Root::Call(call) if dageist_catalog::entry(call.entry_id())
                 .and_then(GroupValues::of) == Some(GroupValues::Reads)
         );
-        self.path.push(Segment::Start);
-        let mut state = match expression.start() {
-            Start::Input(name) => {
+        self.path.push(Segment::Root);
+        let mut state = match expression.root() {
+            Root::Input(name) => {
                 match literal(self.engine, self.inputs, name).map_err(Stop::Engine)? {
                     Some(literal) => Built::Expr(literal),
                     None => return self.stop(RunCause::UnknownInput(name.clone())),
                 }
             }
             // A step with a hole is not built.
-            Start::Hole => {
+            Root::Hole => {
                 return Err(Stop::Located {
                     path: self.path.clone(),
                     cause: None,
                 });
             }
-            Start::Call(call) => {
+            Root::Call(call) => {
                 let (entry, build) = self.operation(call)?;
                 self.allowed_in_context(entry)?;
                 let arguments = self.arguments(call, entry)?;
                 match build {
                     Build::Function(build) => Built::Expr(self.built(build(&arguments))?),
                     Build::Condition(build) => Built::Condition(self.built(build(&arguments))?),
-                    _ => return self.out_of_order(EXPRESSION_START, entry),
+                    _ => return self.out_of_order(EXPRESSION_ROOT, entry),
                 }
             }
         };
         self.path.pop();
-        let start = self.traced(&state, from_element);
+        let root = self.traced(&state, from_element);
         let mut methods = Vec::with_capacity(expression.methods().len());
         for (at, method) in expression.methods().iter().enumerate() {
             self.path.push(Segment::Method(at));
@@ -1117,10 +1117,10 @@ impl Builder<'_> {
             self.path.pop();
             methods.push(self.traced(&state, from_element));
         }
-        if let (Some(start), true) = (start, self.probe.is_some()) {
+        if let (Some(root), true) = (root, self.probe.is_some()) {
             self.traces.push(ExpressionDtypes::new(
                 location,
-                start.observed(),
+                root.observed(),
                 methods
                     .into_iter()
                     .flatten()
@@ -1310,7 +1310,7 @@ impl Builder<'_> {
     /// for that method; at the step otherwise, with Polars' reason for it.
     fn polars_refusal(&self, error: PolarsError) -> StepRefusal {
         for trace in &self.traces {
-            let refused = std::iter::once((Segment::Start, trace.start()))
+            let refused = std::iter::once((Segment::Root, trace.root()))
                 .chain(
                     trace
                         .methods()
@@ -1435,23 +1435,23 @@ mod tests {
                 },
             )
         };
-        let selected = |start, methods| {
+        let selected = |root, methods| {
             Call::from_parts(
                 "LazyFrame.select",
                 vec![Given::new(
                     "exprs",
                     Value::Many(vec![Value::Expression(Expression::from_parts(
-                        start, methods,
+                        root, methods,
                     ))]),
                 )],
             )
         };
         let unknown = selected(
-            Start::Call(Call::from_parts("polars.unknown_test_call", Vec::new())),
+            Root::Call(Call::from_parts("polars.unknown_test_call", Vec::new())),
             Vec::new(),
         );
         let wrong_condition = selected(
-            Start::Input("value".to_owned()),
+            Root::Input("value".to_owned()),
             vec![Call::from_parts("When.then", Vec::new())],
         );
         let wrong_position = Call::from_parts(
@@ -1459,11 +1459,11 @@ mod tests {
             vec![Given::new("not_a_parameter", Value::Float(f64::NAN))],
         );
         let malformed_nested = Value::Expression(Expression::from_parts(
-            Start::Call(Call::from_parts("polars.unknown_test_call", Vec::new())),
+            Root::Call(Call::from_parts("polars.unknown_test_call", Vec::new())),
             Vec::new(),
         ));
         let non_finite_sibling = selected(
-            Start::Input("value".to_owned()),
+            Root::Input("value".to_owned()),
             vec![Call::from_parts(
                 "Expr.is_close",
                 vec![
@@ -1595,10 +1595,10 @@ mod tests {
 
     #[test]
     fn counted_builder_queries_distinguish_rejections_from_cancellation() {
-        let expression = |start, methods| Value::Expression(Expression::from_parts(start, methods));
+        let expression = |root, methods| Value::Expression(Expression::from_parts(root, methods));
         let literal = |string: &str| {
             expression(
-                Start::Call(Call::from_parts(
+                Root::Call(Call::from_parts(
                     "polars.lit",
                     vec![Given::new("value", Value::String(string.to_owned()))],
                 )),
@@ -1624,7 +1624,7 @@ mod tests {
                 vec![Given::new(
                     "exprs",
                     Value::Many(vec![expression(
-                        Start::Call(Call::from_parts(
+                        Root::Call(Call::from_parts(
                             "polars.col",
                             vec![Given::new("name", Value::Columns(vec!["a".to_owned()]))],
                         )),

@@ -4,25 +4,25 @@ import type { EntryView } from '@dageist/host';
 import { decodeOffers, decodeOptions } from '@dageist/host';
 
 import offersConditionFixture from '../../../host/fixtures/offers-condition.json';
-import offersStartFixture from '../../../host/fixtures/offers-start.json';
+import offersRootFixture from '../../../host/fixtures/offers-root.json';
 import offersValueFixture from '../../../host/fixtures/offers-value.json';
 import optionsFixture from '../../../host/fixtures/options.json';
 import { allowedAt } from '../../../host/test-support/grid';
 import {
   FUNCTIONS,
-  STARTS,
+  ROOTS,
   catalogue,
   compare,
   entryOf,
   findGaps,
   grid,
 } from '../../test-support/grid-gaps';
-import type { Start } from '../../test-support/grid-gaps';
-import { HOLE_START, expressionFrom } from '../../test-support/expressions';
+import type { Root } from '../../test-support/grid-gaps';
+import { HOLE_ROOT, expressionFrom } from '../../test-support/expressions';
 import { isDrawn } from '../../test-support/insertionPoints';
 import { sorted } from '../../test-support/sorted';
 import { stepOptionParameters } from './catalogue';
-import { expressionBodyOf, listsOf, startWordOf } from './words';
+import { expressionBodyOf, listsOf, rootWordOf } from './words';
 import type { Catalogue } from './catalogue';
 import { settingOf } from './controls';
 import type { Gap } from './limits';
@@ -35,7 +35,7 @@ import { GAPS } from './limits';
 // expectations are written from what the editor draws and what the grid means, not from what it
 // prints.
 /** The run over the grid the host wrote. */
-const found = findGaps(grid, catalogue, STARTS, grid.contexts);
+const found = findGaps(grid, catalogue, ROOTS, grid.contexts);
 
 describe('the positions the engine was asked about', () => {
   it('are every context, and for each of them the beginning of an expression, each dtype in three shapes, and each state of a condition', () => {
@@ -72,7 +72,7 @@ describe('the positions the engine was asked about', () => {
 
   it('are the same where the host wrote the offers at three of them', () => {
     // The offers the engine gave at a position, which `offers_at` writes, allow what the grid does.
-    for (const fixture of [offersStartFixture, offersValueFixture, offersConditionFixture]) {
+    for (const fixture of [offersRootFixture, offersValueFixture, offersConditionFixture]) {
       const offered = decodeOffers(fixture);
       const at = grid.contexts.findIndex(
         (context) =>
@@ -96,15 +96,13 @@ describe('the positions the engine was asked about', () => {
  * and shape `shape`.
  */
 function leadsTo(kind: string, dtype: string, shape: 'one' | 'many' | 'counted'): boolean {
-  return (
-    STARTS.find((start) => start.kind === kind)?.leads({ kind: 'value', dtype, shape }) ?? false
-  );
+  return ROOTS.find((root) => root.kind === kind)?.leads({ kind: 'value', dtype, shape }) ?? false;
 }
 
 describe('what the expressions that are run begin with', () => {
   it('are a column, a connected value, a connected list, a literal of each kind a document holds, and each function an expression begins with', () => {
-    expect(STARTS.map((start) => start.kind)).toEqual([
-      'field',
+    expect(ROOTS.map((root) => root.kind)).toEqual([
+      'column',
       'connectedValue',
       'connectedList',
       'typedInteger',
@@ -122,7 +120,7 @@ describe('what the expressions that are run begin with', () => {
   });
 
   it('are read from the node the host reports, where there is one to read', () => {
-    expect(STARTS.map((start) => start.name).slice(0, 3)).toEqual([
+    expect(ROOTS.map((root) => root.name).slice(0, 3)).toEqual([
       'document_id',
       'as_of',
       'holidays',
@@ -155,8 +153,8 @@ describe('what the expressions that are run begin with', () => {
   it('lead to the positions of one value for a connected value and a literal, of many for a column, and of a count for a list', () => {
     expect(leadsTo('connectedValue', 'Int32', 'one')).toBe(true);
     expect(leadsTo('connectedValue', 'Int32', 'many')).toBe(false);
-    expect(leadsTo('field', 'Int32', 'many')).toBe(true);
-    expect(leadsTo('field', 'Int32', 'one')).toBe(false);
+    expect(leadsTo('column', 'Int32', 'many')).toBe(true);
+    expect(leadsTo('column', 'Int32', 'one')).toBe(false);
     // A list is the values of another table: a count of its own, and not the rows of this one.
     expect(leadsTo('connectedList', 'Int32', 'counted')).toBe(true);
     expect(leadsTo('connectedList', 'Int32', 'many')).toBe(false);
@@ -168,12 +166,12 @@ describe('the literals an expression begins with', () => {
   it('are drawn by a word that lists the literals, so that a value can be retyped where it stands', () => {
     // A literal with methods after it has no other word to be retyped by: what an expression
     // begins with is changed by the word it is drawn with.
-    const typed = STARTS.filter((start) => start.kind.startsWith('typed'));
+    const typed = ROOTS.filter((root) => root.kind.startsWith('typed'));
     expect(typed).toHaveLength(5);
     for (const start of typed) {
       const body = expressionBodyOf(start.expression);
       expect(body.body, start.kind).toBe('typed');
-      expect(listsOf(startWordOf(body)), start.kind).toContain('values');
+      expect(listsOf(rootWordOf(body)), start.kind).toContain('values');
     }
   });
 });
@@ -193,7 +191,7 @@ describe('the grid, run through the functions the components call', () => {
 
   it('finds that a method can be added after whatever an expression begins with, for a connected input and a literal are drawn so that one can', () => {
     expect(
-      [...found.gaps.values()].filter((gap) => gap.cover.kind === 'start').map((gap) => gap.cover),
+      [...found.gaps.values()].filter((gap) => gap.cover.kind === 'root').map((gap) => gap.cover),
     ).toEqual([]);
   });
 
@@ -245,21 +243,21 @@ describe('a gap that is found and not declared, or declared and not found', () =
   it('fails the check where the editor has no way to add after what an expression begins with and the gap is not declared', () => {
     // An expression that begins with a hole, no value picked, is drawn as a word that no method
     // can follow.
-    const unpicked: Start = {
+    const unpicked: Root = {
       kind: 'connectedValue',
       name: 'nothing',
-      expression: expressionFrom(HOLE_START),
+      expression: expressionFrom(HOLE_ROOT),
       leads: (after) => after.kind === 'value' && after.shape === 'one',
     };
-    const run = findGaps(grid, catalogue, [...STARTS, unpicked], grid.contexts);
+    const run = findGaps(grid, catalogue, [...ROOTS, unpicked], grid.contexts);
 
-    expect(compare(run, GAPS)).toEqual({ undeclared: ['start connectedValue'], stale: [] });
+    expect(compare(run, GAPS)).toEqual({ undeclared: ['root connectedValue'], stale: [] });
   });
 
   it('fails the check where a gap is declared that the editor has drawn, such as a method after a column', () => {
-    const extra: Gap = { cover: { kind: 'start', start: 'field' }, reason: 'wrongly declared' };
+    const extra: Gap = { cover: { kind: 'root', root: 'column' }, reason: 'wrongly declared' };
 
-    expect(compare(found, [...GAPS, extra])).toEqual({ undeclared: [], stale: ['start field'] });
+    expect(compare(found, [...GAPS, extra])).toEqual({ undeclared: [], stale: ['root column'] });
   });
 
   it('fails the check where a gap is declared for an entry the editor offers, such as a method', () => {
@@ -314,7 +312,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
       ...catalogue,
       entries: new Map([...catalogue.entries].filter(([id]) => id !== 'LazyFrame.filter')),
     };
-    const run = findGaps(grid, sparse, STARTS, grid.contexts);
+    const run = findGaps(grid, sparse, ROOTS, grid.contexts);
 
     // The five of the filter position, which are not drawn.
     expect([...run.gaps.values()].filter((gap) => gap.cover.kind === 'context')).toHaveLength(5);
@@ -329,7 +327,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
       ...catalogue,
       entries: new Map([...catalogue.entries, ['Expr.abs', orphan]]),
     };
-    const run = findGaps(grid, orphaned, STARTS, grid.contexts);
+    const run = findGaps(grid, orphaned, ROOTS, grid.contexts);
 
     expect(run.gaps.has('entry Expr.abs')).toBe(true);
     expect(run.gaps.get('entry Expr.abs')?.cells).toBeGreaterThan(100);
@@ -362,7 +360,7 @@ describe('a gap that is found and not declared, or declared and not found', () =
       ...catalogue,
       entries: new Map([...catalogue.entries, ['Expr.filter', nested]]),
     };
-    const run = findGaps(grid, odd, STARTS, grid.contexts);
+    const run = findGaps(grid, odd, ROOTS, grid.contexts);
 
     expect(run.gaps.has('parameterKind one of pairs')).toBe(true);
   });

@@ -142,7 +142,7 @@ fn an_aggregate_that_does_not_aggregate_is_reported_as_a_list_for_each_group() {
             .find(|expression| expression.location() == &location)
             .unwrap_or_else(|| panic!("no expression at {location}"));
         let resolved = if methods == 0 {
-            expression.start()
+            expression.root()
         } else {
             &expression.methods()[methods - 1]
         };
@@ -184,7 +184,7 @@ fn a_key_read_in_an_aggregate_is_no_second_column_of_its_name_in_what_the_report
         group.outcome()
     );
     for expression in group.expressions() {
-        for resolved in std::iter::once(expression.start()).chain(expression.methods()) {
+        for resolved in std::iter::once(expression.root()).chain(expression.methods()) {
             assert!(
                 !matches!(resolved, Resolution::Refused(_)),
                 "{} says {resolved:?}",
@@ -219,7 +219,7 @@ fn what_is_still_to_be_picked_in_a_call_after_group_by_makes_the_step_incomplete
                 Segment::Method(0),
                 parameter("named_aggs"),
                 Segment::Value(0),
-                Segment::Start
+                Segment::Root
             ]
         )
     );

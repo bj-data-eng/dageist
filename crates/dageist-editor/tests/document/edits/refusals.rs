@@ -5,7 +5,7 @@ use dageist_editor::allowed::Literal;
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::{
     Cause, Document, EditProblem, Thing, ValueKind, Wanted, checked_call, checked_expression,
-    field_expression, field_start, literal_expression,
+    column_root, field_expression, literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Expression, RequestContext, Segment, TimeZonePolicy, Value};
@@ -133,14 +133,14 @@ fn a_location_that_names_another_type_of_part_than_the_edit_needs_is_refused() {
     let questions = QuestionContext::new(fixture_engine(), &request);
     let document = document();
     // An argument cannot be set at the first call of an expression, which is no argument.
-    let start = inside(
+    let root = inside(
         0,
         "first",
-        vec![parameter("exprs"), Segment::Item(0), Segment::Start],
+        vec![parameter("exprs"), Segment::Item(0), Segment::Root],
     );
     assert_refused(
-        document.set_argument(&start, Value::Integer(1)),
-        &start,
+        document.set_argument(&root, Value::Integer(1)),
+        &root,
         |problem| matches!(problem, EditProblem::WrongLocation { .. }),
     );
     // A step is no argument, and no method.
@@ -280,7 +280,7 @@ fn a_step_nested_deeper_than_a_document_may_be_written_is_refused_at_the_step() 
         )
         .expect("a call");
         deep =
-            checked_expression(field_start("a").expect("a"), vec![shift]).expect("an expression");
+            checked_expression(column_root("a").expect("a"), vec![shift]).expect("an expression");
     }
     let item = inside(0, "first", vec![parameter("exprs"), Segment::Item(0)]);
     assert_refused(

@@ -144,7 +144,7 @@ describe('the report of running the document-timing steps', () => {
           { kind: 'value', index: 0 },
         ],
       },
-      start: { kind: 'dtype', dtype: 'Datetime(us)' },
+      root: { kind: 'dtype', dtype: 'Datetime(us)' },
       methods: [
         { kind: 'dtype', dtype: 'Duration(us)' },
         { kind: 'dtype', dtype: 'Int64' },
@@ -153,13 +153,13 @@ describe('the report of running the document-timing steps', () => {
   });
 
   it('says a condition has no dtype until it has its then, and element has none outside a pivot', () => {
-    expect(expressionAt(stepNamed(run, 'a_days'), FIRST_VALUE).start).toEqual({
+    expect(expressionAt(stepNamed(run, 'a_days'), FIRST_VALUE).root).toEqual({
       kind: 'unfinished',
     });
     const aggregate = expressionAt(stepNamed(run, 'pivot'), [
       { kind: 'parameter', name: 'aggregate_function' },
     ]);
-    expect(aggregate.start).toEqual({ kind: 'noContext' });
+    expect(aggregate.root).toEqual({ kind: 'noContext' });
     expect(aggregate.methods).toEqual([{ kind: 'noContext' }]);
   });
 
@@ -194,7 +194,7 @@ describe('the report of running the document-timing steps', () => {
     const walked = stepNamed(run, 'holiday_count').walk.expressions[0];
     expect(stepNamed(run, 'holiday_count').walk.notKnown).toBeNull();
     expect(walked?.calls[0]).toEqual({
-      follows: { kind: 'start' },
+      follows: { kind: 'root' },
       verdict: { kind: 'allowed', result: 'Date', shape: 'counted', ending: { kind: 'allowed' } },
     });
     expect(walked?.calls[1]?.follows).toEqual({ kind: 'value', dtype: 'Date', shape: 'counted' });
@@ -347,7 +347,7 @@ describe('the report of a document with a step that holds something still to be 
           { kind: 'value', index: 0 },
           { kind: 'method', index: 0 },
           { kind: 'parameter', name: 'n' },
-          { kind: 'start' },
+          { kind: 'root' },
         ],
       },
     });
@@ -386,10 +386,10 @@ describe('the report built by hand for the variants no document gives together',
         path: [
           { kind: 'parameter', name: 'named_exprs' },
           { kind: 'key', index: 1 },
-          { kind: 'start' },
+          { kind: 'root' },
         ],
       },
-      start: { kind: 'several', dtypes: ['Int64', 'String'] },
+      root: { kind: 'several', dtypes: ['Int64', 'String'] },
       methods: [{ kind: 'refused', reason: 'no' }],
     });
   });
@@ -493,7 +493,7 @@ describe('the report built by hand for the variants no document gives together',
     expect(outcome.status === 'refused' && outcome.location).toEqual({
       stepIndex: 1,
       stepId: 'build',
-      path: [{ kind: 'start' }],
+      path: [{ kind: 'root' }],
     });
   });
 });
@@ -549,8 +549,8 @@ describe('a report that is not what the host sends', () => {
       ).path,
     ).toBe('$.steps[4].walk.expressions[0].context.outer');
     expect(
-      refusal(replaced(report, ['steps', 4, 'expressions', 0, 'start'], { kind: 'maybe' })).path,
-    ).toBe('$.steps[4].expressions[0].start.kind');
+      refusal(replaced(report, ['steps', 4, 'expressions', 0, 'root'], { kind: 'maybe' })).path,
+    ).toBe('$.steps[4].expressions[0].root.kind');
   });
 
   it('is refused where a part of a refusal or its case is not a string or null', () => {

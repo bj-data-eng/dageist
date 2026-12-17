@@ -43,7 +43,7 @@ fn read(graph: &Graph, reference: &Reference) -> String {
 fn slot(graph: &Graph, node: &NodeId, slot: &Slot) -> String {
     let node = name(graph, node);
     match slot {
-        Slot::Start => format!("the start of {node}"),
+        Slot::Table => format!("the start of {node}"),
         Slot::Input(input) => format!("the input {} of {node}", short(input.as_str())),
         Slot::Written => node,
     }
@@ -223,7 +223,7 @@ mod tests {
             (
                 Edit::Connect {
                     node: id(TIMING),
-                    slot: Slot::Start,
+                    slot: Slot::Table,
                     from: Reference::Table {
                         node: id(DOCUMENTS),
                     },
@@ -284,7 +284,7 @@ mod tests {
             },
             Edit::Connect {
                 node: id(TIMING),
-                slot: Slot::Start,
+                slot: Slot::Table,
                 from: Reference::Table {
                     node: id(DOCUMENTS),
                 },
@@ -304,7 +304,7 @@ mod tests {
             (
                 Edit::Disconnect {
                     node: id(TIMING),
-                    slot: Slot::Start,
+                    slot: Slot::Table,
                 },
                 "Disconnect the start of Document timing",
             ),

@@ -235,7 +235,7 @@ fn an_added_step_holds_its_first_hole_where_something_is_still_to_be_picked() {
         Some(vec![
             parameter("predicates"),
             dageist_engine_contract::Segment::Item(0),
-            dageist_engine_contract::Segment::Start,
+            dageist_engine_contract::Segment::Root,
         ])
     );
 }
@@ -247,7 +247,7 @@ fn an_entry_that_is_no_step_is_refused_and_so_is_one_the_catalogue_lacks() {
     let not_a_step = refused(empty().add_step(0, "Expr.abs", &frame));
     assert!(matches!(
         not_a_step.problem(),
-        EditProblem::NoStart { entry: "Expr.abs" }
+        EditProblem::NotAStep { entry: "Expr.abs" }
     ));
     let unknown = refused(empty().add_step(0, "LazyFrame.fly", &frame));
     assert!(matches!(unknown.problem(), EditProblem::UnknownEntry(id) if id == "LazyFrame.fly"));

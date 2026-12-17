@@ -36,7 +36,7 @@ use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
 use dageist_engine_contract::Stage as TableStage;
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, Location, Segment, Start, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Expression, Location, Root, Segment, StepId, TimeZonePolicy, Value,
 };
 use dageist_polars::polars_types::try_to_polars_dtype;
 use dageist_polars_fuzz::entry_of;
@@ -48,7 +48,7 @@ use super::frames::Frames;
 use super::frames::stand_in_column;
 use super::literal::{
     LiteralCause, call_with_columns, class_of, expression_with_columns, located_operands,
-    operand_causes, starts_from_a_literal,
+    operand_causes, root_is_a_literal,
 };
 use super::observe::{
     Observed, Refusal, SCHEMA_SAYS, Stage, Tables, is_the_targets_own, observe, observe_checked,
@@ -958,10 +958,10 @@ fn operands(call: &Call) -> Vec<(&str, &Expression)> {
 /// The calls of an expression, and of the expressions inside it, as far as
 /// `found` says, which is asked of each.
 fn any_call(expression: &Expression, found: &dyn Fn(&Call) -> bool) -> bool {
-    let calls = std::iter::once(expression.start())
-        .filter_map(|start| match start {
-            Start::Call(call) => Some(call),
-            Start::Input(_) | Start::Hole => None,
+    let calls = std::iter::once(expression.root())
+        .filter_map(|root| match root {
+            Root::Call(call) => Some(call),
+            Root::Input(_) | Root::Hole => None,
         })
         .chain(expression.methods());
     calls.into_iter().any(|call| {
@@ -1059,7 +1059,7 @@ fn writes_digits_alone(call: &Call) -> bool {
 /// group formatted with a format of digits alone, and nothing else that takes a value away: the
 /// string parses as a number, which the sample's does not.
 fn is_a_date_written_as_digits(expression: &Expression, at: usize) -> bool {
-    matches!(expression.start(), Start::Call(start) if is(start, "polars.element"))
+    matches!(expression.root(), Root::Call(root) if is(root, "polars.element"))
         && at >= 1
         && keeps_each_value(&expression.methods()[1..at])
         && expression
@@ -1082,7 +1082,7 @@ fn is_a_string_of_the_numbers_of_a_group(
     let Some(Value::Columns(values)) = step.argument("values") else {
         return false;
     };
-    matches!(expression.start(), Start::Call(start) if is(start, "polars.element"))
+    matches!(expression.root(), Root::Call(root) if is(root, "polars.element"))
         && at >= 1
         // What stands between keeps each value as it is and takes none away.
         && keeps_each_value(&expression.methods()[1..at])
@@ -1122,7 +1122,7 @@ fn leaves_nulls_of_a_column_of_nulls(
     let Some(Value::Columns(values)) = step.argument("values") else {
         return false;
     };
-    matches!(expression.start(), Start::Call(start) if is(start, "polars.element"))
+    matches!(expression.root(), Root::Call(root) if is(root, "polars.element"))
         && upto > 0
         && !values.is_empty()
         && values.iter().all(|name| {
@@ -1183,8 +1183,8 @@ fn gives_a_null_of_integers(
 /// Whether `expression` is the null literal and no more.
 fn is_the_bare_null_literal(expression: &Expression) -> bool {
     expression.methods().is_empty()
-        && matches!(expression.start(), Start::Call(start)
-            if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
+        && matches!(expression.root(), Root::Call(root)
+            if is(root, "polars.lit") && matches!(root.argument("value"), Some(Value::Boolean(None))))
 }
 
 /// Whether `call` is `and`, `or` or `xor`.
@@ -1204,7 +1204,7 @@ fn class_after(
         .iter()
         .find(|traced| traced.location == *location)?;
     match done.checked_sub(1) {
-        None => traced.start,
+        None => traced.root,
         Some(last) => traced.methods.get(last).copied().flatten(),
     }
 }
@@ -1266,16 +1266,16 @@ fn expressions_inside<'a>(
     found: &mut Vec<(Location, &'a Expression)>,
 ) {
     found.push((location.clone(), expression));
-    let start = match expression.start() {
-        Start::Call(call) => Some((call, location.clone().then(Segment::Start))),
-        Start::Input(_) | Start::Hole => None,
+    let root = match expression.root() {
+        Root::Call(call) => Some((call, location.clone().then(Segment::Root))),
+        Root::Input(_) | Root::Hole => None,
     };
     let methods = expression
         .methods()
         .iter()
         .enumerate()
         .map(|(at, method)| (method, location.clone().then(Segment::Method(at))));
-    for (call, call_at) in start.into_iter().chain(methods) {
+    for (call, call_at) in root.into_iter().chain(methods) {
         for (_, held_at, inside) in located_operands(call, &call_at) {
             expressions_inside(inside, &held_at, found);
         }
@@ -1353,9 +1353,9 @@ const AN_INVALID_COUNT: &str = "invalid value of 'k' in top_k: ";
 /// the parentheses of an invalid value of `k`, which is below zero.
 fn count_named(reason: &str) -> Option<i64> {
     let between = |open: char, close: char| -> Option<i64> {
-        let start = reason.rfind(open)? + 1;
-        let end = start + reason[start..].find(close)?;
-        reason[start..end].trim().parse().ok()
+        let root = reason.rfind(open)? + 1;
+        let end = root + reason[root..].find(close)?;
+        reason[root..end].trim().parse().ok()
     };
     if reason.starts_with(AN_INVALID_COUNT) {
         between('(', ')').filter(|count| *count < 0)
@@ -1389,7 +1389,7 @@ fn parameters_given_the_count(call: &Call, named: i64) -> Vec<&'static str> {
         .filter(|parameter| {
             matches!(call.argument(parameter), Some(Value::Expression(count))
             if count.methods().is_empty()
-                && matches!(count.start(), Start::Call(literal) if integer_of(literal) == Some(named)))
+                && matches!(count.root(), Root::Call(literal) if integer_of(literal) == Some(named)))
         })
         .collect()
 }
@@ -1529,7 +1529,7 @@ fn reached_by_an_explode(holder: &Expression, reach: Reach) -> bool {
         .into_iter()
         .any(|at| match reach {
             Reach::Whole => true,
-            Reach::Start => false,
+            Reach::Root => false,
             Reach::Operand(j) => j > at,
             Reach::At(k) => k >= at,
         })
@@ -1543,10 +1543,10 @@ fn wholly_single(expression: &Expression, upto: usize, literals: bool) -> bool {
     if let Some(last) = methods.iter().rposition(is_one_value) {
         return methods[last + 1..].iter().all(is_single);
     }
-    match expression.start() {
-        Start::Call(start) if is(start, "polars.lit") => literals && methods.iter().all(is_single),
-        Start::Call(start) if is(start, "polars.when") => {
-            is_single(start) && methods.iter().all(is_single)
+    match expression.root() {
+        Root::Call(root) if is(root, "polars.lit") => literals && methods.iter().all(is_single),
+        Root::Call(root) if is(root, "polars.when") => {
+            is_single(root) && methods.iter().all(is_single)
         }
         _ => false,
     }
@@ -1569,7 +1569,7 @@ fn is_single(call: &Call) -> bool {
 fn gives_one_value_of_literals(expression: &Expression, upto: usize) -> bool {
     let methods = &expression.methods()[..upto.min(expression.methods().len())];
     wholly_single(expression, upto, true)
-        || (matches!(expression.start(), Start::Call(start) if is_a_value_of_literals_alone(start))
+        || (matches!(expression.root(), Root::Call(root) if is_a_value_of_literals_alone(root))
             && methods.iter().all(is_single))
 }
 
@@ -1616,9 +1616,9 @@ const FUNCTIONS_OF_LITERALS: [&str; 27] = [
 
 /// Whether the first call `start` makes one value of literals alone: one of the
 /// [`FUNCTIONS_OF_LITERALS`] that is given no column and no group's values.
-fn is_a_value_of_literals_alone(start: &Call) -> bool {
-    FUNCTIONS_OF_LITERALS.contains(&start.entry_id())
-        && !operands(start).into_iter().any(|(_, operand)| {
+fn is_a_value_of_literals_alone(root: &Call) -> bool {
+    FUNCTIONS_OF_LITERALS.contains(&root.entry_id())
+        && !operands(root).into_iter().any(|(_, operand)| {
             any_call(operand, &|call| {
                 is(call, "polars.col") || is(call, "polars.element")
             })
@@ -1630,7 +1630,7 @@ fn is_a_value_of_literals_alone(start: &Call) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Reach {
     Whole,
-    Start,
+    Root,
     /// Inside the arguments of the method.
     Operand(usize),
     /// At the call of the method itself.
@@ -1713,15 +1713,15 @@ fn locate<'a>(case: &'a Case, location: &Location) -> Locus<'a> {
             (Node::Value(Value::Pairs(pairs)), Segment::Value(at)) => {
                 pairs.get(*at).map(|(_, entry)| entry)
             }
-            (Node::Expression(expression), Segment::Start) => {
+            (Node::Expression(expression), Segment::Root) => {
                 locus.expression = Some(expression);
                 locus.index = None;
                 if let Some(last) = locus.reach.last_mut() {
-                    *last = Reach::Start;
+                    *last = Reach::Root;
                 }
-                node = match expression.start() {
-                    Start::Call(call) => Node::Call(call),
-                    Start::Input(_) | Start::Hole => return locus,
+                node = match expression.root() {
+                    Root::Call(call) => Node::Call(call),
+                    Root::Input(_) | Root::Hole => return locus,
                 };
                 continue;
             }
@@ -1807,16 +1807,16 @@ fn keys(case: &Case, joins: bool) -> Vec<(Location, &Expression)> {
         location: &Location,
         found: &mut Vec<(Location, &'a Expression)>,
     ) {
-        let starts = match expression.start() {
-            Start::Call(call) => Some((call, location.clone().then(Segment::Start))),
-            Start::Input(_) | Start::Hole => None,
+        let roots = match expression.root() {
+            Root::Call(call) => Some((call, location.clone().then(Segment::Root))),
+            Root::Input(_) | Root::Hole => None,
         };
         let methods = expression
             .methods()
             .iter()
             .enumerate()
             .map(|(at, method)| (method, location.clone().then(Segment::Method(at))));
-        for (call, at) in starts.into_iter().chain(methods) {
+        for (call, at) in roots.into_iter().chain(methods) {
             let held = located_operands(call, &at);
             if is(call, "Expr.over") {
                 found.extend(
@@ -1870,9 +1870,9 @@ fn integer_columns() -> [(polars::prelude::DataType, i128, i128, bool); 10] {
 /// for the columns that cannot hold it, but for none of `UInt128` and not for the column of its own
 /// dtype, and one above what `Int128` holds, which only a literal of `UInt128` is, for the unsigned
 /// columns of 8 to 64 bits. Any other dtype is kept.
-fn is_decided_for_a_column(frames: &Frames, start: &Call) -> bool {
+fn is_decided_for_a_column(frames: &Frames, root: &Call) -> bool {
     use polars::prelude::{AnyValue, DataType as D};
-    if !is(start, "polars.lit") {
+    if !is(root, "polars.lit") {
         return false;
     }
     let float_is_decided = |value: f64, narrow: bool| {
@@ -1890,8 +1890,8 @@ fn is_decided_for_a_column(frames: &Frames, start: &Call) -> bool {
                         || !(*lowest..=*highest).contains(&(value.floor() as i128)))
             })
     };
-    let Some(dtype) = start.argument("dtype") else {
-        return match start.argument("value") {
+    let Some(dtype) = root.argument("dtype") else {
+        return match root.argument("value") {
             Some(Value::Integer(number)) => {
                 integer_columns()
                     .iter()
@@ -1911,7 +1911,7 @@ fn is_decided_for_a_column(frames: &Frames, start: &Call) -> bool {
     else {
         return false;
     };
-    let Ok(literal) = checked_expression(Start::Call(start.clone()), Vec::new()) else {
+    let Ok(literal) = checked_expression(Root::Call(root.clone()), Vec::new()) else {
         return false;
     };
     let Ok(call) = checked_call(
@@ -1980,30 +1980,30 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
     ];
     let is_null = |expression: &Expression| {
         expression.methods().is_empty()
-            && matches!(expression.start(), Start::Call(start)
-                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
+            && matches!(expression.root(), Root::Call(root)
+                if is(root, "polars.lit") && matches!(root.argument("value"), Some(Value::Boolean(None))))
     };
     // An integer below zero bounds an interval of what is unsigned, as a count is, in a way that
     // Polars decides at once, and so folds the interval, which the document does not decide.
     let is_below_zero = |expression: &Expression| {
         expression.methods().is_empty()
-            && matches!(expression.start(), Start::Call(start)
-                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Integer(number)) if *number < 0))
+            && matches!(expression.root(), Root::Call(root)
+                if is(root, "polars.lit") && matches!(root.argument("value"), Some(Value::Integer(number)) if *number < 0))
     };
     // A literal that Polars decides a comparison of missing values with, for a column of some
     // integer dtype, while it coerces the types, as it decides a comparison with a null: a float
     // with a fractional part, or an integer that the dtype cannot hold, as the literal is cast to
     // its dtype and rounded by Polars. Which literals those are is `is_decided_for_a_column`'s.
-    let is_decided_for_some_column = |start: &Call| is_decided_for_a_column(frames, start);
+    let is_decided_for_some_column = |root: &Call| is_decided_for_a_column(frames, root);
     let is_such_a_literal_alone = |expression: &Expression| {
         expression.methods().is_empty()
-            && matches!(expression.start(), Start::Call(start) if is_decided_for_some_column(start))
+            && matches!(expression.root(), Root::Call(root) if is_decided_for_some_column(root))
     };
     let compares = |expression: &Expression| {
-        let null_start = matches!(expression.start(), Start::Call(start)
-            if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))));
-        let number_start =
-            matches!(expression.start(), Start::Call(start) if is_decided_for_some_column(start));
+        let null_root = matches!(expression.root(), Root::Call(root)
+            if is(root, "polars.lit") && matches!(root.argument("value"), Some(Value::Boolean(None))));
+        let number_root =
+            matches!(expression.root(), Root::Call(root) if is_decided_for_some_column(root));
         expression.methods().iter().enumerate().any(|(at, method)| {
             let id = method.entry_id();
             // `is_between` compares each of its bounds with what it follows, so a bound that is
@@ -2012,7 +2012,7 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
             // folds for the dtype Null and not always for another, which the document does not
             // decide.
             (comparisons.contains(&id)
-                && null_start
+                && null_root
                 && expression.methods()[..at]
                     .iter()
                     .all(|before| is(before, "Expr.cast")))
@@ -2032,7 +2032,7 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
                         && operands(method)
                             .into_iter()
                             .any(|(_, operand)| is_such_a_literal_alone(operand)))
-                        || (number_start
+                        || (number_root
                             && at == 0
                             && operands(method).into_iter().any(|(name, operand)| {
                                 name == "other"
@@ -2041,10 +2041,10 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
         })
     };
     fn walk(expression: &Expression, compares: &dyn Fn(&Expression) -> bool) -> bool {
-        let calls = std::iter::once(expression.start())
-            .filter_map(|start| match start {
-                Start::Call(call) => Some(call),
-                Start::Input(_) | Start::Hole => None,
+        let calls = std::iter::once(expression.root())
+            .filter_map(|root| match root {
+                Root::Call(call) => Some(call),
+                Root::Input(_) | Root::Hole => None,
             })
             .chain(expression.methods());
         compares(expression)
@@ -2059,10 +2059,10 @@ fn holds_a_null_comparison(key: &Expression, frames: &Frames) -> bool {
 
 /// Whether an `over` has, before it in its expression, another window.
 fn window_over_a_window(expression: &Expression) -> bool {
-    let calls: Vec<&Call> = std::iter::once(expression.start())
-        .filter_map(|start| match start {
-            Start::Call(call) => Some(call),
-            Start::Input(_) | Start::Hole => None,
+    let calls: Vec<&Call> = std::iter::once(expression.root())
+        .filter_map(|root| match root {
+            Root::Call(call) => Some(call),
+            Root::Input(_) | Root::Hole => None,
         })
         .chain(expression.methods())
         .collect();
@@ -2165,8 +2165,8 @@ fn effect(call: &Call) -> Effect {
 fn shift_amount(method: &Call) -> Option<i64> {
     match method.argument("n") {
         None => Some(1),
-        Some(Value::Expression(n)) if n.methods().is_empty() => match n.start() {
-            Start::Call(start) if is(start, "polars.lit") => match start.argument("value") {
+        Some(Value::Expression(n)) if n.methods().is_empty() => match n.root() {
+            Root::Call(root) if is(root, "polars.lit") => match root.argument("value") {
                 Some(Value::Integer(rows)) => Some(*rows),
                 _ => None,
             },
@@ -2182,8 +2182,8 @@ fn shift_amount(method: &Call) -> Option<i64> {
 fn filled_with(method: &Call) -> Cell {
     match method.argument("fill_value") {
         None => Cell::Null,
-        Some(Value::Expression(fill)) if fill.methods().is_empty() => match fill.start() {
-            Start::Call(start) if is(start, "polars.lit") => match start.argument("value") {
+        Some(Value::Expression(fill)) if fill.methods().is_empty() => match fill.root() {
+            Root::Call(root) if is(root, "polars.lit") => match root.argument("value") {
                 Some(Value::Boolean(None)) => Cell::Null,
                 Some(_) => Cell::Value,
                 None => Cell::Unknown,
@@ -2240,11 +2240,11 @@ fn rows_after(
 ) -> Option<Vec<Cell>> {
     // An expression that begins with one column of the sample has the rows it holds, a value or a
     // null in each; any other first call is the sample's number of rows, of nothing known.
-    let mut rows: Vec<Cell> = if receiver && starts_from_a_null_literal(expression) {
+    let mut rows: Vec<Cell> = if receiver && root_is_a_null_literal(expression) {
         vec![Cell::Null]
     } else if let Some(made) = rows_made(frames, expression) {
         made
-    } else if starts_from_a_value_literal(expression) {
+    } else if root_is_a_value_literal(expression) {
         // A literal is one value, whatever the sample's rows are.
         vec![Cell::Value]
     } else {
@@ -2380,11 +2380,11 @@ fn carried(frames: &Frames, rows: &[Cell], method: &Call) -> Vec<Cell> {
 
 /// Whether the expression begins with a literal that holds a value, a number, a string or a
 /// Boolean, and not a null.
-fn starts_from_a_value_literal(expression: &Expression) -> bool {
-    matches!(expression.start(), Start::Call(start)
-    if is(start, "polars.lit")
+fn root_is_a_value_literal(expression: &Expression) -> bool {
+    matches!(expression.root(), Root::Call(root)
+    if is(root, "polars.lit")
         && matches!(
-            start.argument("value"),
+            root.argument("value"),
             Some(Value::Integer(_) | Value::Float(_) | Value::String(_) | Value::Boolean(Some(_)))
         ))
 }
@@ -2392,9 +2392,9 @@ fn starts_from_a_value_literal(expression: &Expression) -> bool {
 /// Whether `expression` is the null literal, which is one null that every row meets, filled for
 /// NaN as its first call: that fill keeps the null of what it follows whatever it is given, so
 /// the rows are nulls, which are the sample's only where a column of `Null` is the first call.
-fn starts_from_a_null_literal(expression: &Expression) -> bool {
-    matches!(expression.start(), Start::Call(start)
-        if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None))))
+fn root_is_a_null_literal(expression: &Expression) -> bool {
+    matches!(expression.root(), Root::Call(root)
+        if is(root, "polars.lit") && matches!(root.argument("value"), Some(Value::Boolean(None))))
         && expression
             .methods()
             .first()
@@ -2427,30 +2427,30 @@ fn receiver_nulls_stay(frames: &Frames, rows: &[Cell], method: &Call) -> Vec<Cel
 /// each row. A count since the Unix epoch keeps the nulls of the rows it counts. `None` for any
 /// other first call, or where a part is not a column or a numeric literal.
 fn rows_made(frames: &Frames, expression: &Expression) -> Option<Vec<Cell>> {
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         return None;
     };
-    if is(start, "polars.from_epoch") {
-        return match start.argument("column") {
+    if is(root, "polars.from_epoch") {
+        return match root.argument("column") {
             Some(Value::Expression(counted)) => {
                 rows_after(frames, counted, counted.methods().len(), false)
             }
             _ => None,
         };
     }
-    if !(is(start, "polars.date") || is(start, "polars.time") || is(start, "polars.datetime")) {
+    if !(is(root, "polars.date") || is(root, "polars.time") || is(root, "polars.datetime")) {
         return None;
     }
     let mut rows = vec![Cell::Value; SAMPLE_ROWS];
     for part in PARTS_OF_A_DATE {
-        let Some(given) = start.argument(part) else {
+        let Some(given) = root.argument(part) else {
             continue;
         };
         let Value::Expression(part) = given else {
             return None;
         };
         let cells: Vec<Cell> = if part.methods().is_empty()
-            && matches!(part.start(), Start::Call(call)
+            && matches!(part.root(), Root::Call(call)
                 if is(call, "polars.lit")
                     && matches!(call.argument("value"), Some(Value::Integer(_) | Value::Float(_))))
         {
@@ -2486,8 +2486,8 @@ fn rows_made(frames: &Frames, expression: &Expression) -> Option<Vec<Cell>> {
 
 /// The name of the one column `expression` begins with, when it begins with one.
 fn starting_column(expression: &Expression) -> Option<&str> {
-    match expression.start() {
-        Start::Call(start) if is(start, "polars.col") => match start.argument("name") {
+    match expression.root() {
+        Root::Call(root) if is(root, "polars.col") => match root.argument("name") {
             Some(Value::Columns(names)) => match names.as_slice() {
                 [name] => Some(name),
                 _ => None,
@@ -2517,14 +2517,14 @@ fn leaves_only_nulls(
 /// Whether `expression` begins with a function that makes a value of what it is given, as the ones
 /// that make a `Date`, a `Datetime` or a `Duration` do, and what it is given reads no column and no
 /// group's values: the value is made of literals alone.
-fn starts_from_a_function_of_literals(expression: &Expression) -> bool {
-    matches!(expression.start(), Start::Call(start)
-    if entry_of(start).applies() == dageist_catalog::Applies::Function
-        && !is(start, "polars.col")
-        && !is(start, "polars.lit")
-        && !is(start, "polars.element")
-        && !operands(start).is_empty()
-        && !operands(start).into_iter().any(|(_, operand)| {
+fn root_is_a_function_of_literals(expression: &Expression) -> bool {
+    matches!(expression.root(), Root::Call(root)
+    if entry_of(root).applies() == dageist_catalog::Applies::Function
+        && !is(root, "polars.col")
+        && !is(root, "polars.lit")
+        && !is(root, "polars.element")
+        && !operands(root).is_empty()
+        && !operands(root).into_iter().any(|(_, operand)| {
             any_call(operand, &|call| is(call, "polars.col") || is(call, "polars.element"))
         }))
 }
@@ -2534,7 +2534,7 @@ fn starts_from_a_function_of_literals(expression: &Expression) -> bool {
 /// kernels are no cause. A select that Polars refuses is no proof.
 fn converts_when_selected(frames: &Frames, expression: &Expression, upto: usize) -> bool {
     let Ok(part) = checked_expression(
-        expression.start().clone(),
+        expression.root().clone(),
         expression.methods()[..upto.min(expression.methods().len())].to_vec(),
     ) else {
         return false;
@@ -2579,7 +2579,7 @@ fn gives_only_nulls(frames: &Frames, expression: &Expression, upto: usize) -> bo
         return false;
     }
     let Ok(part) = checked_expression(
-        expression.start().clone(),
+        expression.root().clone(),
         expression.methods()[..upto.min(expression.methods().len())].to_vec(),
     ) else {
         return false;
@@ -2650,8 +2650,8 @@ fn call_without(call: &Call, undo: Undo<'_>) -> Option<Call> {
 
 /// `expression` with the arguments `undo` names undone.
 fn expression_without(expression: &Expression, undo: Undo<'_>) -> Option<Expression> {
-    let start = match expression.start() {
-        Start::Call(call) => Start::Call(call_without(call, undo)?),
+    let root = match expression.root() {
+        Root::Call(call) => Root::Call(call_without(call, undo)?),
         other => other.clone(),
     };
     let methods = expression
@@ -2659,7 +2659,7 @@ fn expression_without(expression: &Expression, undo: Undo<'_>) -> Option<Express
         .iter()
         .map(|method| call_without(method, undo))
         .collect::<Option<Vec<_>>>()?;
-    checked_expression(start, methods).ok()
+    checked_expression(root, methods).ok()
 }
 
 /// The step with `change` made of its call and of each call after it in a group by, which gives
@@ -2707,7 +2707,7 @@ fn a_null_literal() -> Option<Expression> {
         vec![("value", Value::Boolean(None))],
     )
     .ok()?;
-    checked_expression(Start::Call(literal), Vec::new()).ok()
+    checked_expression(Root::Call(literal), Vec::new()).ok()
 }
 
 /// Whether `parameter` of the call is a value that Polars casts to the dtype of what the call
@@ -2783,8 +2783,8 @@ fn expression_changed(
     expression: &Expression,
     change: &dyn Fn(&Call) -> Option<Call>,
 ) -> Option<Expression> {
-    let start = match expression.start() {
-        Start::Call(call) => Start::Call(call_changed(call, change)?),
+    let root = match expression.root() {
+        Root::Call(call) => Root::Call(call_changed(call, change)?),
         other => other.clone(),
     };
     let methods = expression
@@ -2792,7 +2792,7 @@ fn expression_changed(
         .iter()
         .map(|method| call_changed(method, change))
         .collect::<Option<Vec<_>>>()?;
-    checked_expression(start, methods).ok()
+    checked_expression(root, methods).ok()
 }
 
 /// The case with every call that `change` gives another call made into it, the same in all else.
@@ -2878,7 +2878,7 @@ fn an_integer(number: i64) -> Option<Expression> {
         vec![("value", Value::Integer(number))],
     )
     .ok()?;
-    checked_expression(Start::Call(literal), Vec::new()).ok()
+    checked_expression(Root::Call(literal), Vec::new()).ok()
 }
 
 /// The integer 1 as a literal, which every count casts without a failure.
@@ -3114,7 +3114,7 @@ fn is_given_a_part_of_a_date(call: &Call) -> bool {
 /// The case with each part that a call is given made the number 1.
 fn case_with_ones_as_the_parts(case: &Case) -> Option<Case> {
     let one = checked_expression(
-        Start::Call(
+        Root::Call(
             checked_call(
                 dageist_catalog::entry("polars.lit")?,
                 vec![("value", Value::Integer(1))],
@@ -3167,10 +3167,10 @@ fn is_a_failed_cast_of_a_string(reason: &str) -> bool {
 /// Whether the expression is a string literal, as `"1"` is, and nothing more.
 fn is_a_string_literal(expression: &Expression) -> bool {
     expression.methods().is_empty()
-        && matches!(expression.start(), Start::Call(start)
-            if is(start, "polars.lit")
-                && (matches!(start.argument("value"), Some(Value::String(_)))
-                    || matches!(start.argument("dtype"), Some(Value::Dtype(dtype)) if dtype.to_string() == "String")))
+        && matches!(expression.root(), Root::Call(root)
+            if is(root, "polars.lit")
+                && (matches!(root.argument("value"), Some(Value::String(_)))
+                    || matches!(root.argument("dtype"), Some(Value::Dtype(dtype)) if dtype.to_string() == "String")))
 }
 
 /// Whether the call is given parts that are each a literal, one of them a string literal, as `"1"`
@@ -3182,7 +3182,7 @@ fn is_given_only_literals_one_a_string(call: &Call) -> bool {
     let literal = |expression: &Expression| {
         is_a_string_literal(expression)
             || (expression.methods().is_empty()
-                && matches!(expression.start(), Start::Call(start) if is(start, "polars.lit")))
+                && matches!(expression.root(), Root::Call(root) if is(root, "polars.lit")))
     };
     let mut string_given = false;
     is_given_a_part_of_a_date(call)
@@ -3203,7 +3203,7 @@ fn is_given_only_literals_one_a_string(call: &Call) -> bool {
 /// and the other parts as they are.
 fn case_with_the_string_components_as(case: &Case, value: Value) -> Option<Case> {
     let literal = checked_expression(
-        Start::Call(
+        Root::Call(
             checked_call(
                 dageist_catalog::entry("polars.lit")?,
                 vec![("value", value)],
@@ -3256,7 +3256,7 @@ fn refused_for_a_string_component_as_x(case: &Case, reason: fn(&str) -> bool) ->
 /// The case with each part that a call is given made the literal `value`.
 fn case_with_the_parts_as(case: &Case, value: Value) -> Option<Case> {
     let literal = checked_expression(
-        Start::Call(
+        Root::Call(
             checked_call(
                 dageist_catalog::entry("polars.lit")?,
                 vec![("value", value)],
@@ -3402,12 +3402,12 @@ const A_VALUE_OF_ANOTHER_LENGTH: &str = "does not match string column length";
 fn holds_a_replacement_of_a_literal(expression: &Expression) -> bool {
     let replaces =
         |method: &Call| is(method, "Expr.str.replace") || is(method, "Expr.str.replace_all");
-    let starts_from_a_string = starts_from_a_string_of_literals(expression);
-    (starts_from_a_string && expression.methods().iter().any(replaces))
-        || std::iter::once(expression.start())
-            .filter_map(|start| match start {
-                Start::Call(call) => Some(call),
-                Start::Input(_) | Start::Hole => None,
+    let root_is_a_string = root_is_a_string_of_literals(expression);
+    (root_is_a_string && expression.methods().iter().any(replaces))
+        || std::iter::once(expression.root())
+            .filter_map(|root| match root {
+                Root::Call(call) => Some(call),
+                Root::Input(_) | Root::Hole => None,
             })
             .chain(expression.methods())
             .any(|call| {
@@ -3484,8 +3484,8 @@ fn call_with_columns_cut_for(
     }
     fn expression_of_columns(expression: &Expression, replacing: &Replacing) -> Option<Expression> {
         let replaced = (replacing.is_it)(expression);
-        let start = if replaced && replacing.literal_string {
-            Start::Call(
+        let root = if replaced && replacing.literal_string {
+            Root::Call(
                 checked_call(
                     dageist_catalog::entry("polars.lit")?,
                     vec![("value", Value::String((replacing.column_of)(expression)))],
@@ -3493,7 +3493,7 @@ fn call_with_columns_cut_for(
                 .ok()?,
             )
         } else if replaced {
-            Start::Call(
+            Root::Call(
                 checked_call(
                     dageist_catalog::entry("polars.col")?,
                     vec![(
@@ -3504,8 +3504,8 @@ fn call_with_columns_cut_for(
                 .ok()?,
             )
         } else {
-            match expression.start() {
-                Start::Call(start) => Start::Call(call_replaced(start, replacing)?),
+            match expression.root() {
+                Root::Call(root) => Root::Call(call_replaced(root, replacing)?),
                 other => other.clone(),
             }
         };
@@ -3528,7 +3528,7 @@ fn call_with_columns_cut_for(
                 break;
             }
         }
-        checked_expression(start, methods).ok()
+        checked_expression(root, methods).ok()
     }
     fn call_replaced(call: &Call, replacing: &Replacing) -> Option<Call> {
         let given = call
@@ -3555,8 +3555,8 @@ fn call_with_columns_cut_for(
 /// which give one value and write it as a string, so a string column stands in for the expression
 /// from there. Zero for any other expression.
 fn string_made_of_literals(expression: &Expression) -> usize {
-    match expression.start() {
-        Start::Call(start) if is(start, "polars.struct") => expression
+    match expression.root() {
+        Root::Call(root) if is(root, "polars.struct") => expression
             .methods()
             .iter()
             .position(|method| is(method, "Expr.struct.json_encode"))
@@ -3568,15 +3568,15 @@ fn string_made_of_literals(expression: &Expression) -> usize {
 
 /// Whether the expression begins with a string literal, or with a struct of literals that it writes
 /// as a string.
-fn starts_from_a_string_of_literals(expression: &Expression) -> bool {
-    matches!(expression.start(), Start::Call(start) if is(start, "polars.lit"))
+fn root_is_a_string_of_literals(expression: &Expression) -> bool {
+    matches!(expression.root(), Root::Call(root) if is(root, "polars.lit"))
         || string_made_of_literals(expression) > 0
 }
 
 /// Whether the expression itself, and not an expression it holds, begins with a literal and
 /// replaces.
 fn holds_a_replacement_of_a_literal_alone(expression: &Expression) -> bool {
-    starts_from_a_string_of_literals(expression)
+    root_is_a_string_of_literals(expression)
         && expression
             .methods()
             .iter()
@@ -3643,7 +3643,7 @@ fn a_string_literal() -> Option<Expression> {
         vec![("value", Value::String("x".to_owned()))],
     )
     .ok()?;
-    checked_expression(Start::Call(literal), Vec::new()).ok()
+    checked_expression(Root::Call(literal), Vec::new()).ok()
 }
 
 /// The case with the value of each replacement of every match made a string literal.
@@ -3844,7 +3844,7 @@ fn is_a_clip_bounded_by_an_aggregate(call: &Call) -> bool {
 /// Whether the expression is a column and nothing else, which holds the sample's rows.
 fn is_a_bare_column(expression: &Expression) -> bool {
     expression.methods().is_empty()
-        && matches!(expression.start(), Start::Call(call) if is(call, "polars.col"))
+        && matches!(expression.root(), Root::Call(call) if is(call, "polars.col"))
 }
 
 /// The parameters of the call that hold an expression that is not a bare column: one that may hold
@@ -4088,10 +4088,10 @@ fn refused_for_lengths_without_explodes(case: &Case) -> Option<bool> {
 fn holds_a_fold_before_a_method(expression: &Expression) -> bool {
     let count = expression.methods().len();
     (0..count.saturating_sub(1)).any(|at| is_a_fold_at(expression, at))
-        || std::iter::once(expression.start())
-            .filter_map(|start| match start {
-                Start::Call(call) => Some(call),
-                Start::Input(_) | Start::Hole => None,
+        || std::iter::once(expression.root())
+            .filter_map(|root| match root {
+                Root::Call(call) => Some(call),
+                Root::Input(_) | Root::Hole => None,
             })
             .chain(expression.methods())
             .any(|call| {
@@ -4111,8 +4111,8 @@ fn is_a_fold_at(expression: &Expression, at: usize) -> bool {
     compares_with_a_null(method)
         || (at == 0
             && carries_nulls(method.entry_id())
-            && matches!(expression.start(), Start::Call(start)
-                if is(start, "polars.lit") && matches!(start.argument("value"), Some(Value::Boolean(None)))))
+            && matches!(expression.root(), Root::Call(root)
+                if is(root, "polars.lit") && matches!(root.argument("value"), Some(Value::Boolean(None)))))
 }
 
 /// The call with every method that Polars folds into a null left out, in the call and in the
@@ -4133,8 +4133,8 @@ fn call_without_folds(call: &Call) -> Option<Call> {
     }
     fn expression(held: &Expression) -> Option<Expression> {
         // A fold whose receiver is the null literal leaves the other operand in its place.
-        let (start, rest) = match (held.start(), held.methods().first()) {
-            (Start::Call(_), Some(first))
+        let (root, rest) = match (held.root(), held.methods().first()) {
+            (Root::Call(_), Some(first))
                 if is_a_fold_at(held, 0) && !compares_with_a_null(first) =>
             {
                 let others = operands(first);
@@ -4144,10 +4144,10 @@ fn call_without_folds(call: &Call) -> Option<Call> {
                 let other = expression(other)?;
                 let mut methods = other.methods().to_vec();
                 methods.extend(held.methods()[1..].iter().cloned());
-                (other.start().clone(), methods)
+                (other.root().clone(), methods)
             }
-            (Start::Call(start), _) => (
-                Start::Call(call_without_folds(start)?),
+            (Root::Call(start), _) => (
+                Root::Call(call_without_folds(start)?),
                 held.methods().to_vec(),
             ),
             (other, _) => (other.clone(), held.methods().to_vec()),
@@ -4157,7 +4157,7 @@ fn call_without_folds(call: &Call) -> Option<Call> {
             .filter(|method| !compares_with_a_null(method))
             .map(call_without_folds)
             .collect::<Option<Vec<_>>>()?;
-        checked_expression(start, methods).ok()
+        checked_expression(root, methods).ok()
     }
     let given = call
         .arguments()
@@ -4216,7 +4216,7 @@ fn literal_causes<'a>(case: &'a Case, refused: &Refused, pivot: bool) -> Vec<Lit
         }
     };
     if let (Some(expression), Some(location)) = (locus.expression, locus.locations.last())
-        && starts_from_a_literal(expression)
+        && root_is_a_literal(expression)
     {
         add(LiteralCause {
             location: location.clone(),
@@ -4232,7 +4232,7 @@ fn literal_causes<'a>(case: &'a Case, refused: &Refused, pivot: bool) -> Vec<Lit
         for ((holder, reach), location) in
             locus.inside.iter().zip(&locus.reach).zip(&locus.locations)
         {
-            if matches!(reach, Reach::Operand(_)) && starts_from_a_literal(holder) {
+            if matches!(reach, Reach::Operand(_)) && root_is_a_literal(holder) {
                 add(LiteralCause {
                     location: location.clone(),
                     expression: holder,
@@ -4448,7 +4448,7 @@ fn call_on_stand_ins(call: &Call) -> Option<Call> {
                     vec![("name", Value::Columns(vec![stand_in_column(*next)]))],
                 )
                 .ok()?;
-                Value::Expression(checked_expression(Start::Call(name), Vec::new()).ok()?)
+                Value::Expression(checked_expression(Root::Call(name), Vec::new()).ok()?)
             }
             Value::Many(items) => Value::Many(
                 items
@@ -4486,13 +4486,13 @@ fn refused_on_columns_as_a_select(case: &Case, refused: &Refused) -> bool {
     ) else {
         return false;
     };
-    let Ok(start) = checked_call(
+    let Ok(root) = checked_call(
         dageist_catalog::entry("polars.col").expect("an entry"),
         vec![("name", Value::Columns(vec![stand_in_column(0)]))],
     ) else {
         return false;
     };
-    let Ok(expression) = checked_expression(Start::Call(start), vec![on_columns]) else {
+    let Ok(expression) = checked_expression(Root::Call(root), vec![on_columns]) else {
         return false;
     };
     let step = &case.document.steps()[0];
@@ -4799,9 +4799,9 @@ fn applies(
             }) && locus.expression.zip(locus.index).is_some_and(
                 |(expression, at)| {
                     at == 0
-                        && matches!(expression.start(), Start::Call(start)
-                        if is(start, "polars.lit")
-                            && matches!(start.argument("value"), Some(Value::Boolean(None))))
+                        && matches!(expression.root(), Root::Call(root)
+                        if is(root, "polars.lit")
+                            && matches!(root.argument("value"), Some(Value::Boolean(None))))
                 },
             );
             let matching = if by_values {
@@ -4906,14 +4906,14 @@ fn applies(
                                 || is(call, "Expr.skew")
                                 || is(call, "Expr.kurtosis"))
                                 && locus.expression.zip(locus.index).is_some_and(|(expression, at)| {
-                                    starts_from_a_literal(expression)
+                                    root_is_a_literal(expression)
                                         || expression.methods()[..at].iter().any(compares_with_a_null)
                                         || locus.locations.last().is_some_and(|held| {
                                             gives_a_null_of_integers(
                                                 prediction, expression, held, at,
                                             )
                                         })
-                                        || (starts_from_a_function_of_literals(expression)
+                                        || (root_is_a_function_of_literals(expression)
                                             && converts_when_selected(&frames, expression, at + 1))
                                         // The string of a count or an index, which parses as it.
                                         || (is_a_failed_cast_of_a_string(&refused.reason)
@@ -5214,8 +5214,8 @@ fn applies(
                         // A drop of nulls or of NaNs before the call in its expression, or in what the
                         // first call of the expression is given, which the first call is made of.
                         expression.methods()[..at].iter().any(is_a_drop)
-                            || matches!(expression.start(), Start::Call(start)
-                            if operands(start)
+                            || matches!(expression.root(), Root::Call(root)
+                            if operands(root)
                                 .into_iter()
                                 .any(|(_, given)| any_call(given, &is_a_drop)))
                     })
@@ -5414,10 +5414,10 @@ fn says_an_open_number_does_not_cast_without_a_loss(reason: &str) -> bool {
 /// Whether the expression is a null literal with no dtype, which every dtype takes.
 fn is_a_null_literal(expression: &Expression) -> bool {
     expression.methods().is_empty()
-        && matches!(expression.start(), Start::Call(start)
-            if start.entry_id() == "polars.lit"
-                && matches!(start.argument("value"), Some(Value::Boolean(None)))
-                && start.argument("dtype").is_none())
+        && matches!(expression.root(), Root::Call(root)
+            if root.entry_id() == "polars.lit"
+                && matches!(root.argument("value"), Some(Value::Boolean(None)))
+                && root.argument("dtype").is_none())
 }
 
 /// Whether the call is an `index_of` given an element that is not a null with no dtype.
@@ -5487,7 +5487,7 @@ fn case_with_true_predicates(case: &Case) -> Option<Case> {
             return None;
         }
         let truth = checked_expression(
-            Start::Call(
+            Root::Call(
                 checked_call(
                     dageist_catalog::entry("polars.lit")?,
                     vec![("value", Value::Boolean(Some(true)))],
@@ -5717,7 +5717,7 @@ fn case_with_heads_for_arrays(case: &Case, named: i64) -> Option<Case> {
             return None;
         }
         let count = checked_expression(
-            Start::Call(
+            Root::Call(
                 checked_call(
                     dageist_catalog::entry("polars.lit")?,
                     vec![("value", Value::Integer(named))],
@@ -5774,7 +5774,7 @@ fn case_with_typed_null_elements(case: &Case) -> Option<Case> {
             ],
         )
         .ok()?;
-        let element = checked_expression(Start::Call(null), Vec::new()).ok()?;
+        let element = checked_expression(Root::Call(null), Vec::new()).ok()?;
         let given: Vec<(&str, Value)> = call
             .arguments()
             .iter()
@@ -5920,7 +5920,7 @@ fn is_null_in_every_group(case: &Case, location: &Location) -> bool {
         .cloned()
         .chain(std::iter::once(not_null))
         .collect();
-    let control = checked_expression(predicate.start().clone(), methods)
+    let control = checked_expression(predicate.root().clone(), methods)
         .ok()
         .and_then(|tested| {
             let agg = checked_call(
@@ -6222,15 +6222,15 @@ mod tests {
         call("polars.lit", vec![("value", Value::Boolean(None))])
     }
 
-    fn expression_from(start: Call, methods: &[&str]) -> Expression {
+    fn expression_from(root: Call, methods: &[&str]) -> Expression {
         expression_of(
-            start,
+            root,
             methods.iter().map(|id| call(id, Vec::new())).collect(),
         )
     }
 
-    fn expression_of(start: Call, methods: Vec<Call>) -> Expression {
-        checked_expression(Start::Call(start), methods).expect("a chain")
+    fn expression_of(root: Call, methods: Vec<Call>) -> Expression {
+        checked_expression(Root::Call(root), methods).expect("a chain")
     }
 
     fn many(items: Vec<Expression>) -> Value {
@@ -6524,11 +6524,11 @@ mod tests {
         )
         .expect("a kept case");
         let text = String::from_utf8(bytes).expect("text");
-        let listed = r#""new":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"Int64"}}},"methods":[]}}"#;
+        let listed = r#""new":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"Int64"}}},"methods":[]}}"#;
         let given = text.replace(
             listed,
             &format!(
-                r#"{listed},"default":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"integer":2}},"dtype":{{"dtype":"Int64"}}}}}},"methods":[]}}}}"#
+                r#"{listed},"default":{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{{"integer":2}},"dtype":{{"dtype":"Int64"}}}}}},"methods":[]}}}}"#
             ),
         );
         assert_ne!(given, text, "a default was added");
@@ -6581,8 +6581,8 @@ mod tests {
         }
         // The first value of a date is no null, so a having is not given a date as a null.
         let dates = Case::decode(
-            br#"{"a":"Date","b":"Date","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{}},"methods":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.first","arguments":{}}]}}]}}},{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Date","b":"Date","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{}},"methods":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["h"]}}},"methods":[{"entry":"Expr.first","arguments":{}}]}}]}}},{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         assert!(!excused_by(&dates).contains(&Limit::AHavingPredicateOfNulls));
@@ -6601,8 +6601,8 @@ mod tests {
         // A key that drops the nulls it reads, where the order of the groups is kept, is refused
         // by Polars for lengths that differ, which the same key alone in a select is not.
         let case = Case::decode(
-            br#"{"a":"Date","b":"Date","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.drop_nulls","arguments":{}}]}}]},"maintain_order":{"boolean":true}}},"methods":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
+            br#"{"a":"Date","b":"Date","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.drop_nulls","arguments":{}}]}}]},"maintain_order":{"boolean":true}}},"methods":[{"entry":"LazyGroupBy.agg","arguments":{}}]}]}"#,
         )
         .expect("a case");
         assert_eq!(excused_by(&case), Vec::<Limit>::new());
@@ -7748,7 +7748,7 @@ mod tests {
         functions.sort_unstable();
         assert_eq!(functions, FUNCTIONS_OF_LITERALS);
         // The value is of literals alone where no column is given to the function.
-        let part = |start: Call| Value::Expression(expression_of(start, Vec::new()));
+        let part = |root: Call| Value::Expression(expression_of(root, Vec::new()));
         let one = || call("polars.lit", vec![("value", Value::Integer(1))]);
         let of_literals = call("polars.datetime", vec![("year", part(one()))]);
         let of_a_column = call("polars.datetime", vec![("year", part(column("a")))]);
@@ -7976,7 +7976,7 @@ mod tests {
         assert_eq!(
             tables_refuse(
                 &selected,
-                at(&[parameter("exprs"), Segment::Item(0), Segment::Start]),
+                at(&[parameter("exprs"), Segment::Item(0), Segment::Root]),
                 Some(TableStage::Schema),
                 reason
             ),
@@ -8115,9 +8115,9 @@ mod tests {
         // `true.first() <= (null != true) > b` and the same from a column: the rule that a join's
         // key is elementwise is refused for what the key holds, which no literal first call, null
         // comparison or aggregate in it explains.
-        let key = |start: Call| {
+        let key = |root: Call| {
             expression_of(
-                start,
+                root,
                 vec![
                     call("Expr.first", Vec::new()),
                     compared_with(
@@ -8132,16 +8132,16 @@ mod tests {
             )
         };
         let rule = "key-is-elementwise";
-        for start in [literal(), column("f")] {
-            let case = join(key(start), expression_from(column("rf"), &[]));
+        for root in [literal(), column("f")] {
+            let case = join(key(root), expression_from(column("rf"), &[]));
             let location = at(&[parameter("left_on"), Segment::Item(0)]);
             assert_eq!(rule_refuses(&case, location, rule, "a rule"), vec![]);
         }
     }
     /// A join key that is a null literal of `Null` with a running count: Polars allows the key because it is
     /// wholly one value, and a column of `Null` as the key is not elementwise.
-    const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Null"}}},"methods":[{"entry":"Expr.cum_count","arguments":{"reverse":{"boolean":true}}}]}}]},"nulls_equal":{"boolean":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
+    const A_KEY_OF_ONE_LITERAL: &str = r#"{"a":"Int16","b":"Datetime(us)","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null},"dtype":{"dtype":"Null"}}},"methods":[{"entry":"Expr.cum_count","arguments":{"reverse":{"boolean":true}}}]}}]},"nulls_equal":{"boolean":false},"build_side":{"choice":"prefer_left"}}}}]}"#;
 
     #[test]
     fn a_case_that_two_limits_explain_is_excused_by_both() {
@@ -8156,8 +8156,8 @@ mod tests {
     }
 
     /// The window that explodes, alone: its groups are fewer than the rows.
-    const AN_EXPLODE_ALONE: &str = r#"{"a":"Date","b":"Date","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.first","arguments":{}},{"entry":"Expr.over","arguments":{"partition_by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}]},"mapping_strategy":{"choice":"explode"}}}]}}]}}}}]}"#;
+    const AN_EXPLODE_ALONE: &str = r#"{"a":"Date","b":"Date","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.first","arguments":{}},{"entry":"Expr.over","arguments":{"partition_by":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}]},"mapping_strategy":{"choice":"explode"}}}]}}]}}}}]}"#;
 
     #[test]
     fn a_lengths_refusal_that_remains_without_the_explode_is_the_rows_and_not_the_explode() {
@@ -10822,7 +10822,7 @@ mod tests {
             excused_by_kept("uncovered-a-shift-that-leaves-nulls--a-moment-made-of-text.case"),
             vec![Limit::AShiftThatLeavesNulls]
         );
-        let at_the_root = || at(&[parameter("exprs"), Segment::Item(0), Segment::Start]);
+        let at_the_root = || at(&[parameter("exprs"), Segment::Item(0), Segment::Root]);
         let said = "casting from Time to Datetime('μs') not supported; consider using `dt.combine`";
         // A column of numbers holds a `Time` in each row that has no null: nothing excused.
         assert_eq!(
@@ -10861,7 +10861,7 @@ mod tests {
             excused_by_kept("uncovered-a-shift-that-leaves-nulls--a-drop-of-only-nulls.case"),
             vec![Limit::AShiftThatLeavesNulls]
         );
-        let at_the_root = || at(&[parameter("exprs"), Segment::Item(0), Segment::Start]);
+        let at_the_root = || at(&[parameter("exprs"), Segment::Item(0), Segment::Root]);
         let said = "casting from Time to Datetime('μs') not supported; consider using `dt.combine`";
         let dropped = |part: &str| {
             counting(expression_of(
@@ -10896,7 +10896,7 @@ mod tests {
             ),
             vec![Limit::AShiftThatLeavesNulls]
         );
-        let at_the_root = || at(&[parameter("exprs"), Segment::Item(0), Segment::Start]);
+        let at_the_root = || at(&[parameter("exprs"), Segment::Item(0), Segment::Root]);
         let said =
             "casting from string to datetime is not supported. It was removed in Polars 2.0.";
         let sliced = |offset: Expression| {
@@ -10932,30 +10932,30 @@ mod tests {
         // leave only nulls whatever the column holds.
         let shift = || call("Expr.shift", Vec::new());
         let last = || call("Expr.last", Vec::new());
-        let excused = |start: &str, methods: Vec<Call>| {
+        let excused = |root: &str, methods: Vec<Call>| {
             let at = methods.len();
             let mut all = methods;
             all.push(compared_with("Expr.lt", expression_from(column("g"), &[])));
             tables_refuse(
-                &select(vec![expression_of(column(start), all)]),
+                &select(vec![expression_of(column(root), all)]),
                 method_location_of("exprs", 0, at),
                 ROWS,
                 "no",
             )
         };
-        for start in ["a", "b"] {
+        for root in ["a", "b"] {
             assert_eq!(
-                excused(start, vec![shift(), last()]),
+                excused(root, vec![shift(), last()]),
                 vec![Limit::AShiftThatLeavesNulls],
-                "{start}"
+                "{root}"
             );
         }
-        for start in ["f", "k", "g", "h", "u"] {
-            assert_eq!(excused(start, vec![shift(), last()]), vec![], "{start}");
+        for root in ["f", "k", "g", "h", "u"] {
+            assert_eq!(excused(root, vec![shift(), last()]), vec![], "{root}");
             assert_eq!(
-                excused(start, vec![shift(), shift(), shift(), last()]),
+                excused(root, vec![shift(), shift(), shift(), last()]),
                 vec![Limit::AShiftThatLeavesNulls],
-                "{start}"
+                "{root}"
             );
         }
         // After an aggregate there is one value, which a shift moves away.
@@ -11105,12 +11105,12 @@ mod tests {
 
     /// The tables refuse `lt` against the string column `g` after `methods` on the column `start`,
     /// and Polars allows the step: which limits excuse it.
-    fn excused_after(start: &str, methods: Vec<Call>) -> Vec<Limit> {
+    fn excused_after(root: &str, methods: Vec<Call>) -> Vec<Limit> {
         let at = methods.len();
         let mut all = methods;
         all.push(compared_with("Expr.lt", expression_from(column("g"), &[])));
         tables_refuse(
-            &select(vec![expression_of(column(start), all)]),
+            &select(vec![expression_of(column(root), all)]),
             method_location_of("exprs", 0, at),
             ROWS,
             "no",
@@ -12556,7 +12556,7 @@ mod tests {
         };
         let sum_with_null = || compared_with("Expr.add", expression_from(null(), &[]));
         let at_the_root =
-            |item: usize| at(&[parameter("exprs"), Segment::Item(item), Segment::Start]);
+            |item: usize| at(&[parameter("exprs"), Segment::Item(item), Segment::Root]);
         let asked = |items: Vec<Expression>, item: usize| {
             slugs(refused_by_the_tables_at(
                 &select(items),
@@ -12789,9 +12789,9 @@ mod tests {
     const NOT_A_FORMAT: &str =
         "'polars' is not a valid `to_string` format for date dtype expressions";
 
-    fn written_with(id: &str, start: Call, format: &str) -> Case {
+    fn written_with(id: &str, root: Call, format: &str) -> Case {
         let write = call(id, vec![("format", Value::String(format.to_owned()))]);
-        select(vec![expression_of(start, vec![write])])
+        select(vec![expression_of(root, vec![write])])
     }
 
     /// The integer 1 as a literal of `Time`.
@@ -14079,8 +14079,8 @@ mod tests {
             .map(|entry| format!(r#"{{"entry":"{entry}","arguments":{{}}}}"#))
             .collect();
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":3}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"boolean":null}}}}}},"methods":[{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":4}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{{"boolean":null}}}}}},"methods":[{}]}}}}]}}}}}}}}]}}"#,
             then.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")

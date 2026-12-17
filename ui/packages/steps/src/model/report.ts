@@ -39,7 +39,7 @@ import { valuesLine } from './values';
  */
 export interface ExpressionDtypes {
   /** The dtype after what the expression begins with. */
-  readonly source: string | null;
+  readonly root: string | null;
   /** The dtype after each method, in order. */
   readonly methods: ReadonlyArray<string | null>;
   /**
@@ -140,7 +140,7 @@ function expressionDtypesOf(report: StepReportView): ReadonlyMap<string, Express
   const found = new Map<string, ExpressionDtypes>();
   for (const expression of report.expressions) {
     found.set(pathKey(pathOf(expression.location)), {
-      source: dtypeOf(expression.start),
+      root: dtypeOf(expression.root),
       methods: expression.methods.map(dtypeOf),
       insertionPoints: [],
       fields: [],
@@ -155,7 +155,7 @@ function expressionDtypesOf(report: StepReportView): ReadonlyMap<string, Express
     walked.add(key);
     const held = found.get(key);
     found.set(key, {
-      source: held?.source ?? null,
+      root: held?.root ?? null,
       methods: held?.methods ?? [],
       insertionPoints: expression.insertionPoints,
       fields: expression.fields,
@@ -172,7 +172,7 @@ function expressionDtypesOf(report: StepReportView): ReadonlyMap<string, Express
  */
 export function methodHint(dtypes: ExpressionDtypes | undefined, index: number): string | null {
   if (dtypes === undefined) return null;
-  const input = index === 0 ? dtypes.source : (dtypes.methods[index - 1] ?? null);
+  const input = index === 0 ? dtypes.root : (dtypes.methods[index - 1] ?? null);
   if (input !== null) return `${input} → ${dtypes.methods[index] ?? 'does not fit'}`;
   const after = dtypes.insertionPoints[index]?.after;
   if (after?.kind !== 'value') return null;

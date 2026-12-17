@@ -12,7 +12,7 @@ use super::VERSION;
 use super::error::{CallPosition, Cause, DocumentRefusal, ReadError, Segment};
 use super::json::{Json, Number};
 use super::model::{Document, Step, check_position, checked_call, checked_expression};
-use dageist_engine_contract::{Call, Expression, Start, StepId, Value};
+use dageist_engine_contract::{Call, Expression, Root, StepId, Value};
 use dageist_engine_contract::{DocumentDtype, TimeZonePolicy};
 
 impl Document {
@@ -27,7 +27,7 @@ impl Document {
     /// An argument is an object of one key, which says what it is: `expression`,
     /// `columns`, `integer`, `float`, `string`, `boolean`, `choice`, `dtype`,
     /// `duration`, `table`, `path`, `pairs` or `many`. An expression is
-    /// `{ "start": <call or { "input": "<name>" }>, "methods": [<call>, …] }`.
+    /// `{ "root": <call or { "input": "<name>" }>, "methods": [<call>, …] }`.
     ///
     /// # Errors
     ///
@@ -266,9 +266,9 @@ fn read_pair(
 }
 
 fn read_expression(json: &Json, policy: TimeZonePolicy) -> Result<Expression, DocumentRefusal> {
-    let fields = object("an expression", json, &["start", "methods"])?;
-    let start = read_start(field(fields, "start")?, policy)
-        .map_err(|refusal| refusal.under(Segment::Start))?;
+    let fields = object("an expression", json, &["root", "methods"])?;
+    let root = read_root(field(fields, "root")?, policy)
+        .map_err(|refusal| refusal.under(Segment::Root))?;
     let methods = array("methods", field(fields, "methods")?)?
         .iter()
         .enumerate()
@@ -277,18 +277,18 @@ fn read_expression(json: &Json, policy: TimeZonePolicy) -> Result<Expression, Do
                 .map_err(|refusal| refusal.under(Segment::Method(at)))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    checked_expression(start, methods)
+    checked_expression(root, methods)
 }
 
-/// A `Start` is a call, `{ "input": "<name>" }`, or `{ "hole": null }`.
-fn read_start(json: &Json, policy: TimeZonePolicy) -> Result<Start, DocumentRefusal> {
+/// A `Root` is a call, `{ "input": "<name>" }`, or `{ "hole": null }`.
+fn read_root(json: &Json, policy: TimeZonePolicy) -> Result<Root, DocumentRefusal> {
     if let Json::Object(fields) = json
         && find(fields, "hole").is_some()
         && find(fields, "entry").is_none()
     {
         let fields = object("a hole", json, &["hole"])?;
         return match field(fields, "hole")? {
-            Json::Null => Ok(Start::Hole),
+            Json::Null => Ok(Root::Hole),
             other => Err(shape("hole", "null", other)),
         };
     }
@@ -298,7 +298,7 @@ fn read_start(json: &Json, policy: TimeZonePolicy) -> Result<Start, DocumentRefu
     {
         let fields = object("an input", json, &["input"])?;
         let name = string("input", field(fields, "input")?)?;
-        return Ok(Start::Input(name.to_owned()));
+        return Ok(Root::Input(name.to_owned()));
     }
-    read_call(json, CallPosition::Start, policy).map(Start::Call)
+    read_call(json, CallPosition::Root, policy).map(Root::Call)
 }

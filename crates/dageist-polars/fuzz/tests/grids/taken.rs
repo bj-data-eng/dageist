@@ -18,7 +18,7 @@ use dageist_catalog::{Applies, Counting, Dtypes, Entry, Kind, Parameter};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
 use dageist_engine_contract::DocumentDtype;
-use dageist_engine_contract::{Call, Expression, Inputs, Start, StepId, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, Expression, Inputs, Root, StepId, TimeZonePolicy, Value};
 use dageist_engine_contract::{RefusalSource, Rule};
 use dageist_fuzz::grid::{Choices, Grid, Judged, Known, Pattern};
 use dageist_polars::polars_types::{from_polars_dtype, from_polars_schema};
@@ -88,8 +88,8 @@ fn number(value: i64) -> Call {
     call("polars.lit", vec![("value", Value::Integer(value))])
 }
 
-fn expression_from(start: Call, methods: Vec<Call>) -> Expression {
-    checked_expression(Start::Call(start), methods).expect("an expression")
+fn expression_from(root: Call, methods: Vec<Call>) -> Expression {
+    checked_expression(Root::Call(root), methods).expect("an expression")
 }
 
 /// One value that stands for a value of a dtype: the first value of a column, or a number.
@@ -102,7 +102,7 @@ fn one_value(column_name: Option<&str>) -> Expression {
 
 /// `expression` with one value taken of it: its first value, by `head(1)`.
 fn taken(expression: &Expression) -> Expression {
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         panic!("a start")
     };
     let mut methods = expression.methods().to_vec();
@@ -113,7 +113,7 @@ fn taken(expression: &Expression) -> Expression {
             Value::Expression(expression_from(number(1), Vec::new())),
         )],
     ));
-    checked_expression(Start::Call(start.clone()), methods).expect("an expression")
+    checked_expression(Root::Call(root.clone()), methods).expect("an expression")
 }
 
 /// The window over `k` that ends the expression, whose values are a value for each row of a group
@@ -326,9 +326,9 @@ fn check(
             fill: Found::Unbuildable(why),
         };
     }
-    let is_a_start = entry.applies() == Applies::Function;
+    let is_a_root = entry.applies() == Applies::Function;
     let mut why = String::from("no receiver and filler gave a call that Polars runs");
-    let receivers: Vec<Option<&str>> = if is_a_start {
+    let receivers: Vec<Option<&str>> = if is_a_root {
         vec![None]
     } else {
         receivers_of(entry).into_iter().map(Some).collect()
@@ -368,21 +368,21 @@ fn check(
                 // The rows of the receiver, which a sort ranks by the key, in the window where the
                 // cell asks for them; the fill of a shift is one value, and so is the receiver of
                 // the call that is its fill.
-                let mut methods = if is_a_start || (windowed && rows) {
+                let mut methods = if is_a_root || (windowed && rows) {
                     Vec::new()
                 } else {
                     vec![call("Expr.first", Vec::new())]
                 };
-                let start = if is_a_start {
-                    Start::Call(called)
+                let root = if is_a_root {
+                    Root::Call(called)
                 } else {
                     methods.push(called);
-                    Start::Call(column(receiver?))
+                    Root::Call(column(receiver?))
                 };
                 if windowed {
                     methods.push(over(strategy));
                 }
-                checked_expression(start, methods).ok()
+                checked_expression(root, methods).ok()
             };
             let build =
                 |given: &Expression| -> Option<Document> { make(given, true).map(document_of) };
@@ -403,7 +403,7 @@ fn check(
                     )
                     .ok()?,
                 );
-                checked_expression(control.start().clone(), methods)
+                checked_expression(control.root().clone(), methods)
                     .ok()
                     .map(document_of)
             };
@@ -611,7 +611,7 @@ fn parameters() -> Choices<Param> {
         .keep_unless(|_, param| left_out_as_nested(param))
         .keep_unless(|_, param| left_out_as_a_list_of_strings(param));
     let functions = axes::entries("function", Applies::Function);
-    let starts = functions.iter().flat_map(|(_, &entry)| {
+    let roots = functions.iter().flat_map(|(_, &entry)| {
         entry
             .parameters()
             .iter()
@@ -619,7 +619,7 @@ fn parameters() -> Choices<Param> {
             .map(|parameter| Param { entry, parameter })
             .map(|param| (param.label(), param))
     });
-    methods.and(Choices::of("parameter", starts))
+    methods.and(Choices::of("parameter", roots))
 }
 
 fn eligible_parameters() -> Choices<Param> {

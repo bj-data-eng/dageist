@@ -747,7 +747,7 @@ pub(super) fn judge(
         {
             Ending::Allowed
         } else if boolean_needed || matches!(ends, Outcome::Refused(_)) {
-            Ending::NotKnown(Unknown::TheStartsDtype)
+            Ending::NotKnown(Unknown::TheFunctionsDtype)
         } else {
             Ending::Allowed
         }

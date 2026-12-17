@@ -152,12 +152,12 @@ impl MethodStart {
 /// What a new step of an entry is given: the arguments it is added with, and, for a step that
 /// groups, the calls after `group_by` that it cannot be built without.
 #[derive(Debug, Clone, PartialEq)]
-pub struct StepStart {
+pub struct StepEntry {
     arguments: Vec<(&'static str, Setting)>,
     methods: Vec<MethodStart>,
 }
 
-impl StepStart {
+impl StepEntry {
     /// The parameters the step is added with, by Python's name, each with what it
     /// is set to. A parameter that is not among them is not given: it holds its
     /// default.
@@ -224,11 +224,11 @@ impl Setting {
 /// keeps the rows of the left table that have no match, which Polars does not
 /// unless it is asked, and a pivot's cells hold their first value.
 #[must_use]
-pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
+pub fn step_entry(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepEntry> {
     if entry.applies() != Applies::Frame {
         return None;
     }
-    let start_of = |name: &'static str| {
+    let setting_of = |name: &'static str| {
         entry
             .parameters()
             .iter()
@@ -252,17 +252,17 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
         "LazyFrame.filter" | "LazyFrame.remove" => {
             vec![("predicates", Setting::List(vec![Setting::started_test()]))]
         }
-        "LazyFrame.sort" => vec![start_of("by")?],
-        "LazyFrame.top_k" | "LazyFrame.bottom_k" => vec![start_of("k")?, start_of("by")?],
+        "LazyFrame.sort" => vec![setting_of("by")?],
+        "LazyFrame.top_k" | "LazyFrame.bottom_k" => vec![setting_of("k")?, setting_of("by")?],
         "LazyFrame.select" | "LazyFrame.select_seq" => vec![(
             "exprs",
             Setting::List(frame.columns.iter().cloned().map(Setting::Field).collect()),
         )],
-        "LazyFrame.rename" => vec![start_of("mapping")?],
+        "LazyFrame.rename" => vec![setting_of("mapping")?],
         "LazyFrame.join" => vec![
             ("other", first_table()),
-            start_of("left_on")?,
-            start_of("right_on")?,
+            setting_of("left_on")?,
+            setting_of("right_on")?,
             ("how", Setting::Word(JOIN_HOW.to_owned())),
         ],
         "LazyFrame.pivot" => vec![
@@ -273,19 +273,19 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
             ("aggregate_function", Setting::Element(PIVOT_AGGREGATE)),
         ],
         "LazyFrame.group_by" => {
-            return Some(StepStart {
-                arguments: vec![start_of("by")?],
+            return Some(StepEntry {
+                arguments: vec![setting_of("by")?],
                 methods: vec![start_method(catalog_entry(GROUP_FINISH)?)?],
             });
         }
-        "LazyFrame.drop" | "LazyFrame.explode" => vec![start_of("columns")?],
-        "LazyFrame.cast" => vec![start_of("dtypes")?],
-        "LazyFrame.fill_nan" => vec![start_of("value")?],
-        "LazyFrame.quantile" => vec![start_of("quantile")?],
+        "LazyFrame.drop" | "LazyFrame.explode" => vec![setting_of("columns")?],
+        "LazyFrame.cast" => vec![setting_of("dtypes")?],
+        "LazyFrame.fill_nan" => vec![setting_of("value")?],
+        "LazyFrame.quantile" => vec![setting_of("quantile")?],
         "LazyFrame.fill_null" => vec![("strategy", Setting::Word(FILL_BY.to_owned()))],
-        "LazyFrame.slice" => vec![start_of("offset")?],
-        "LazyFrame.gather_every" => vec![start_of("n")?],
-        "LazyFrame.gather" => vec![start_of("indices")?],
+        "LazyFrame.slice" => vec![setting_of("offset")?],
+        "LazyFrame.gather_every" => vec![setting_of("n")?],
+        "LazyFrame.gather" => vec![setting_of("indices")?],
         // What Polars does with each of these as it is: five rows, every column, the rows as
         // they are, a count from zero, and one value of every column, with a `ddof` of one for the
         // spread; a shift of one row, a table with no row, and each row that differs once.
@@ -314,7 +314,7 @@ pub fn start_step(entry: &Entry, frame: &StepFrame<'_>) -> Option<StepStart> {
         | "LazyFrame.with_row_index" => Vec::new(),
         _ => return None,
     };
-    Some(StepStart {
+    Some(StepEntry {
         arguments,
         methods: Vec::new(),
     })

@@ -189,21 +189,21 @@ fn value_alternatives(value: &Value) -> Vec<Value> {
 
 fn expression_alternatives(expression: &Expression) -> Vec<Expression> {
     let mut found = Vec::new();
-    let start = expression.start();
+    let root = expression.root();
     let methods = expression.methods();
     if !methods.is_empty() {
-        found.extend(checked_expression(start.clone(), Vec::new()).ok());
+        found.extend(checked_expression(root.clone(), Vec::new()).ok());
     }
     for at in 0..methods.len() {
         let mut without = methods.to_vec();
         without.remove(at);
-        found.extend(checked_expression(start.clone(), without).ok());
+        found.extend(checked_expression(root.clone(), without).ok());
     }
-    if let dageist_engine_contract::Start::Call(call) = start {
+    if let dageist_engine_contract::Root::Call(call) = root {
         for changed in call_alternatives(call) {
             found.extend(
                 checked_expression(
-                    dageist_engine_contract::Start::Call(changed),
+                    dageist_engine_contract::Root::Call(changed),
                     methods.to_vec(),
                 )
                 .ok(),
@@ -214,7 +214,7 @@ fn expression_alternatives(expression: &Expression) -> Vec<Expression> {
         for changed in call_alternatives(&methods[at]) {
             let mut with = methods.to_vec();
             with[at] = changed;
-            found.extend(checked_expression(start.clone(), with).ok());
+            found.extend(checked_expression(root.clone(), with).ok());
         }
     }
     found

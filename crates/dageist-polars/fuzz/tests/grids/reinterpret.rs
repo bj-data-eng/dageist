@@ -294,14 +294,14 @@ fn engines() -> Choices<Engine> {
 
 /// What a call follows: a column in a form, or a numeric literal.
 #[derive(Debug, Clone)]
-enum Start {
+enum Receiver {
     /// A column of the world, as `Form` gives it.
     Column(Column, Form),
     /// A numeric literal, given the dtype `word` where it has one.
     Number(Written, Option<&'static str>),
 }
 
-impl Start {
+impl Receiver {
     /// The column of the world the table of the cell holds, which a pivot reads the values of.
     fn column(&self) -> Column {
         match self {
@@ -319,7 +319,7 @@ impl Start {
 /// What a cell asks: one call of `reinterpret` after a base expression, in a context.
 #[derive(Debug, Clone)]
 struct Spec {
-    start: Start,
+    receiver: Receiver,
     /// The methods between the base expression and the call.
     between: Vec<Value>,
     call: Given,
@@ -328,21 +328,21 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut methods) = match &spec.start {
-        Start::Column(held, form) => {
+    let (receiver, mut methods) = match &spec.receiver {
+        Receiver::Column(held, form) => {
             given(held, *form, spec.expression_context, "as the receiver")?
         }
-        Start::Number(number, word) => (number.call(*word), Vec::new()),
+        Receiver::Number(number, word) => (number.call(*word), Vec::new()),
     };
     methods.extend(spec.between.iter().cloned());
     methods.push(call(ID, Value::Object(spec.call.arguments())));
-    Ok(expression_from(start, methods))
+    Ok(expression_from(receiver, methods))
 }
 
 /// The case of the cell: the expression in its context, on the table of the column it reads.
 fn case_of(spec: &Spec) -> Result<Case, String> {
     let held = expression(spec)?;
-    let receiver = spec.start.column();
+    let receiver = spec.receiver.column();
     let working = World::get().of(&[receiver.label.as_str()]);
     match spec.expression_context {
         ExpressionContext::Context(context) => contexts::at(context, held, working),
@@ -394,7 +394,7 @@ fn question() -> Question {
 /// One cell of the grids.
 #[derive(Default)]
 struct Point {
-    start: Option<Start>,
+    receiver: Option<Receiver>,
     between: Vec<Value>,
     /// Whether the methods between the base expression and the call leave the literal's dtype
     /// unresolved.
@@ -407,7 +407,7 @@ struct Point {
 impl Point {
     fn spec(&self) -> Result<Spec, String> {
         Ok(Spec {
-            start: self.start.clone().ok_or("no start")?,
+            receiver: self.receiver.clone().ok_or("no receiver")?,
             between: self.between.clone(),
             call: self.call.clone().ok_or("no call")?,
             expression_context: self.expression_context.unwrap_or_else(select),
@@ -430,7 +430,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
         question.walk_counts = refused_by_the_first_rule;
     } else if spec
         .as_ref()
-        .is_ok_and(|spec| spec.start.is_open() && point.keeps_open)
+        .is_ok_and(|spec| spec.receiver.is_open() && point.keeps_open)
     {
         question.walk_counts = refused_by_the_open_number_rule;
     }
@@ -501,7 +501,7 @@ fn forms_grid() -> Verdicts<Outcome> {
             },
         )
         .axis(receivers(), |point, (held, form)| {
-            point.start = Some(Start::Column(held.clone(), *form));
+            point.receiver = Some(Receiver::Column(held.clone(), *form));
         })
         .axis(forms("call"), |point, call| point.call = Some(call.clone()))
         .axis(engines(), |point, engine| point.engine = Some(*engine))
@@ -611,7 +611,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
             },
         )
         .axis(context_receivers(), |point, held| {
-            point.start = Some(Start::Column(held.clone(), Form::Column));
+            point.receiver = Some(Receiver::Column(held.clone(), Form::Column));
         })
         .axis(
             Choices::of(
@@ -624,7 +624,7 @@ fn contexts_grid() -> Verdicts<Outcome> {
                  every form in a select",
             ),
             |point, form| {
-                if let Some(Start::Column(_, held_form)) = &mut point.start {
+                if let Some(Receiver::Column(_, held_form)) = &mut point.receiver {
                     *held_form = *form;
                 }
             },
@@ -820,7 +820,7 @@ fn numbers_grid() -> Verdicts<Outcome> {
             |point, expression_context| point.expression_context = Some(*expression_context),
         )
         .axis(numbers(), |point, number| {
-            point.start = Some(Start::Number(number.clone(), None));
+            point.receiver = Some(Receiver::Number(number.clone(), None));
         })
         .axis(
             Choices::of(
@@ -828,7 +828,7 @@ fn numbers_grid() -> Verdicts<Outcome> {
                 [("without a dtype", false), ("as its own dtype", true)],
             ),
             |point, typed| {
-                if let Some(Start::Number(number, word)) = &mut point.start {
+                if let Some(Receiver::Number(number, word)) = &mut point.receiver {
                     *word = typed.then_some(match number {
                         Written::Float(_) => "Float64",
                         _ => "Int64",
@@ -837,7 +837,7 @@ fn numbers_grid() -> Verdicts<Outcome> {
             },
         )
         .axis(betweens(), |point, between| {
-            let Some(Start::Number(number, _)) = &point.start else {
+            let Some(Receiver::Number(number, _)) = &point.receiver else {
                 unreachable!("the axis of the numbers is applied before the axis of what follows");
             };
             let word = literals::falls_back_to(number)

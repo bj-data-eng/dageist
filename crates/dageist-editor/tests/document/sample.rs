@@ -456,7 +456,7 @@ fn a_window_key_that_is_one_value_or_in_a_join_is_refused_before_the_call_that_g
                     "{entry} {location} {form}"
                 );
                 assert!(
-                    refused.stands_at(&[parameter(argument), Segment::Item(0), Segment::Start]),
+                    refused.stands_at(&[parameter(argument), Segment::Item(0), Segment::Root]),
                     "{entry} {location} {form}: {:?}",
                     refused.path
                 );

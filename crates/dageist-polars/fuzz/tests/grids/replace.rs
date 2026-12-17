@@ -346,7 +346,7 @@ fn replacement(spec: &Spec) -> Result<Value, String> {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let start = match spec.form {
+    let root = match spec.form {
         Form::Literal => {
             let class = spec
                 .receiver
@@ -380,7 +380,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     if spec.aggregate {
         methods.push(call("Expr.max", json!({})));
     }
-    Ok(expression_from(start, methods))
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the receiver and any other

@@ -1,7 +1,7 @@
 {
   "kind": "transform",
   "name": "Document timing",
-  "start": {
+  "table": {
     "kind": "table",
     "node": "00000000-0000-7000-8000-000000000001"
   },

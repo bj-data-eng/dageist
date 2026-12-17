@@ -110,9 +110,9 @@ pub(crate) fn with_gaps() -> Value {
     )
 }
 
-/// Follows the expression `start` gives with the methods `then`.
-pub(crate) fn after(start: &Value, then: Vec<Value>) -> Value {
-    let mut with_methods = start.clone();
+/// Follows the expression `root` gives with the methods `then`.
+pub(crate) fn after(root: &Value, then: Vec<Value>) -> Value {
+    let mut with_methods = root.clone();
     with_methods["expression"]["methods"]
         .as_array_mut()
         .expect("methods")

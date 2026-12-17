@@ -1,2 +1,2 @@
-{"a":"Float32","b":"Int64","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.index_of","arguments":{"element":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":16777217}}},"methods":[]}}}}]}}]}}}}]}
+{"a":"Float32","b":"Int64","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.index_of","arguments":{"element":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":16777217}}},"methods":[]}}}}]}}]}}}}]}

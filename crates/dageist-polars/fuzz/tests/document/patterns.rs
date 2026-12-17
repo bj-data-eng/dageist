@@ -204,7 +204,7 @@ fn a_replacement_of_a_string_literal_by_many_values_runs_and_polars_refuses_it_f
     // rows too where it does not process them in chunks: the tables, which count a combination
     // refused when the empty table refuses it, measured a column beside it and not a literal.
     let written = selecting(json!({ "expression": {
-        "start": crate::support::string_lit_call("a_b"),
+        "root": crate::support::string_lit_call("a_b"),
         "methods": [call(
             "Expr.str.replace",
             json!({ "pattern": pattern("_"), "value": crate::support::field("owner") }),
@@ -239,7 +239,7 @@ fn a_replacement_of_an_aggregate_by_many_values_is_met_by_each_as_polars_meets_i
     // of each of the seven rows: Polars meets the one with each of the many, for the rows and for
     // a table with no rows, and the rule for the number of values of a replacement has no say.
     let written = selecting(json!({ "expression": {
-        "start": crate::support::col_call("owner"),
+        "root": crate::support::col_call("owner"),
         "methods": [
             call("Expr.first", json!({})),
             call(

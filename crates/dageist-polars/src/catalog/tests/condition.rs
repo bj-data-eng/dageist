@@ -38,7 +38,7 @@ fn conditions(predicates: Vec<Expr>) -> Vec<(&'static str, Argument)> {
 }
 
 /// Begins a condition with entry `polars.when`.
-fn start(given: Vec<(&str, Argument)>) -> Result<Conditional, BuildError> {
+fn root(given: Vec<(&str, Argument)>) -> Result<Conditional, BuildError> {
     let entry = entry("polars.when").expect("an entry");
     let arguments = Arguments::for_entry(entry, given)?;
     match builder_for(entry) {
@@ -77,14 +77,14 @@ fn finish(
 
 /// `when(foo > 2).then(1).otherwise(1 + bar)`, as the documentation writes it.
 fn documented_otherwise() -> Expr {
-    let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
+    let when = root(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let then = method("When.then", when, statement(lit(1))).unwrap();
     finish("Then.otherwise", then, statement(lit(1) + col("bar"))).unwrap()
 }
 
 /// `when(foo > 2).then(1).when(bar > 2).then(4)`: an expression with no `otherwise`.
 fn documented_chained_then() -> Conditional {
-    let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
+    let when = root(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let then = method("When.then", when, statement(lit(1))).unwrap();
     let chained = then_when(then, vec![col("bar").gt(lit(2))]);
     then_chained("ChainedWhen.then", chained, statement(lit(4)))
@@ -128,7 +128,7 @@ fn the_first_condition_that_holds_picks_its_value() {
     // every row holds `foo > 0`, so listing it first gives 1 for all, and listing `foo > 2`
     // first gives 2 where that holds (3 and 4) and 1 for the row that only holds `foo > 0`.
     let pick = |first: (i64, i64), second: (i64, i64)| {
-        let when = start(conditions(vec![col("foo").gt(lit(first.0))])).unwrap();
+        let when = root(conditions(vec![col("foo").gt(lit(first.0))])).unwrap();
         let then = method("When.then", when, statement(lit(first.1))).unwrap();
         let chained = then_when(then, vec![col("foo").gt(lit(second.0))]);
         let both = then_chained("ChainedWhen.then", chained, statement(lit(second.1)));
@@ -160,7 +160,7 @@ fn an_expression_ends_in_otherwise_with_the_documented_values() {
 #[test]
 fn a_then_without_otherwise_is_an_expression_that_is_null_where_no_condition_holds() {
     // The documentation: the `otherwise` is optional and defaults to `otherwise(None)`.
-    let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
+    let when = root(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let only = method("When.then", when, statement(col("foo"))).unwrap();
     let expr = only.into_expr().unwrap();
     assert_eq!(dtype_of_frame(&foo_bar(), &expr), DataType::Int64);
@@ -170,7 +170,7 @@ fn a_then_without_otherwise_is_an_expression_that_is_null_where_no_condition_hol
     );
 
     // Likewise an expression: foo = [1, 3, 4] with 10 above 3, bar = [3, 4, 0] with 20 above 3.
-    let when = start(conditions(vec![col("foo").gt(lit(3))])).unwrap();
+    let when = root(conditions(vec![col("foo").gt(lit(3))])).unwrap();
     let first = method("When.then", when, statement(lit(10_i64))).unwrap();
     let chained = then_when(first, vec![col("bar").gt(lit(3))]);
     let both = then_chained("ChainedWhen.then", chained, statement(lit(20_i64)));
@@ -183,7 +183,7 @@ fn a_then_without_otherwise_is_an_expression_that_is_null_where_no_condition_hol
 
 #[test]
 fn a_when_alone_is_not_an_expression() {
-    let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
+    let when = root(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let error = when.clone().into_expr().unwrap_err();
     assert!(
         matches!(
@@ -221,7 +221,7 @@ fn several_predicates_and_constraints_must_all_hold() {
             pairs(vec![(columns(&["bar"]), arg(lit(4_i64)))]),
         ),
     ];
-    let when = start(given).unwrap();
+    let when = root(given).unwrap();
     let then = method("When.then", when, statement(lit(1_i64))).unwrap();
     let expr = finish("Then.otherwise", then, statement(lit(0_i64))).unwrap();
     assert_eq!(
@@ -234,7 +234,7 @@ fn several_predicates_and_constraints_must_all_hold() {
         "constraints",
         pairs(vec![(columns(&["foo"]), arg(lit(3_i64)))]),
     )];
-    let when = start(given).unwrap();
+    let when = root(given).unwrap();
     let then = method("When.then", when, statement(lit(1_i64))).unwrap();
     let expr = finish("Then.otherwise", then, statement(lit(0_i64))).unwrap();
     assert_eq!(
@@ -247,7 +247,7 @@ fn several_predicates_and_constraints_must_all_hold() {
 fn a_further_when_takes_predicates_and_constraints_too() {
     // `when(foo > 3).then(10).when(bar > 3, foo=3).then(20)`: only foo = 3, bar = 4 holds the
     // second condition, and foo = 4 holds the first.
-    let when = start(conditions(vec![col("foo").gt(lit(3))])).unwrap();
+    let when = root(conditions(vec![col("foo").gt(lit(3))])).unwrap();
     let first = method("When.then", when, statement(lit(10_i64))).unwrap();
     let given = vec![
         ("predicates", many(vec![arg(col("bar").gt(lit(3)))])),
@@ -275,7 +275,7 @@ fn a_further_when_takes_predicates_and_constraints_too() {
 #[test]
 fn the_output_is_named_for_the_first_then() {
     // The documentation: the name is taken from the first `then`, not from the conditions.
-    let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
+    let when = root(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let first = method("When.then", when, statement(col("bar"))).unwrap();
     let expr = finish("Then.otherwise", first, statement(col("foo"))).unwrap();
     assert_eq!(names(foo_bar().select([expr])), ["bar"]);
@@ -283,9 +283,9 @@ fn the_output_is_named_for_the_first_then() {
 
 #[test]
 fn a_when_without_a_condition_is_refused_as_python_refuses_it() {
-    let error = start(Vec::new()).unwrap_err();
+    let error = root(Vec::new()).unwrap_err();
     assert!(matches!(error, BuildError::Rejected(_)), "{error}");
-    let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
+    let when = root(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let first = method("When.then", when, statement(lit(1))).unwrap();
     let error = method("Then.when", first, Vec::new()).err().unwrap();
     assert!(matches!(error, BuildError::Rejected(_)), "{error}");
@@ -293,7 +293,7 @@ fn a_when_without_a_condition_is_refused_as_python_refuses_it() {
 
 #[test]
 fn a_then_without_a_value_names_the_parameter() {
-    let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
+    let when = root(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let error = method("When.then", when, Vec::new()).err().unwrap();
     assert!(
         matches!(
@@ -308,7 +308,7 @@ fn a_then_without_a_value_names_the_parameter() {
 
 #[test]
 fn a_method_after_a_state_it_cannot_follow_is_refused_with_the_state_it_needs() {
-    let when = start(conditions(vec![col("foo").gt(lit(2))])).unwrap();
+    let when = root(conditions(vec![col("foo").gt(lit(2))])).unwrap();
     let first = method("When.then", when.clone(), statement(lit(1))).unwrap();
     let chained = then_when(first.clone(), vec![col("bar").gt(lit(2))]);
     let second = then_chained("ChainedWhen.then", chained.clone(), statement(lit(4)));

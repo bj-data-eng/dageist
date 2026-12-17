@@ -7,12 +7,12 @@ pub fn call(entry: &str, arguments: Value) -> Value {
     json!({ "entry": entry, "arguments": arguments })
 }
 
-/// An expression argument whose first call is `start` and whose methods are `methods`.
-pub fn expression_from(start: Value, then: Vec<Value>) -> Value {
-    json!({ "expression": { "start": start, "methods": then } })
+/// An expression argument whose first call is `root` and whose methods are `methods`.
+pub fn expression_from(root: Value, then: Vec<Value>) -> Value {
+    json!({ "expression": { "root": root, "methods": then } })
 }
 
-/// The call `polars.col(name)`, as an expression's `start`.
+/// The call `polars.col(name)`, as an expression's `root`.
 pub fn col_call(name: &str) -> Value {
     call("polars.col", json!({ "name": { "columns": [name] } }))
 }
@@ -27,7 +27,7 @@ pub fn field_then(name: &str, then: Vec<Value>) -> Value {
     expression_from(col_call(name), then)
 }
 
-/// The call `polars.lit("text")`, as an expression's `start`.
+/// The call `polars.lit("text")`, as an expression's `root`.
 pub fn string_lit_call(string: &str) -> Value {
     call("polars.lit", json!({ "value": { "string": string } }))
 }

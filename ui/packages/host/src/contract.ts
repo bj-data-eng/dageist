@@ -396,7 +396,7 @@ export type Takes = 'table' | 'value' | 'list';
  */
 export type SlotView =
   /** The table a transform's steps begin from. */
-  | { readonly kind: 'start' }
+  | { readonly kind: 'table' }
   /** A named input of a transform. */
   | { readonly kind: 'input'; readonly name: string }
   /** The table an output writes. */
@@ -562,7 +562,7 @@ export type SegmentView =
   /** The value of an entry of pairs. */
   | { readonly kind: 'value'; readonly index: number }
   /** What an expression begins with. */
-  | { readonly kind: 'start' }
+  | { readonly kind: 'root' }
   /** A method of an expression, counted from the first one. */
   | { readonly kind: 'method'; readonly index: number };
 
@@ -605,7 +605,7 @@ export type ResolutionView =
 /** The dtype of an expression after what it begins with and after each of its methods. */
 export interface ExpressionDtypesView {
   readonly location: LocationView;
-  readonly start: ResolutionView;
+  readonly root: ResolutionView;
   readonly methods: readonly ResolutionView[];
 }
 
@@ -627,7 +627,7 @@ export type ConditionStateView = (typeof CONDITION_STATES)[number];
 /** What an expression has so far, where a call would follow it. */
 export type AfterView =
   /** No value yet: the call begins an expression. */
-  | { readonly kind: 'start' }
+  | { readonly kind: 'root' }
   /** A value, which an expression method follows. `dtype` is the class of its dtype. */
   | { readonly kind: 'value'; readonly dtype: string; readonly shape: ValueShapeView }
   /** A condition that is not finished. */
@@ -1011,7 +1011,7 @@ export interface GivenView {
 }
 
 /** What an expression begins with. */
-export type StartView =
+export type RootView =
   /** A call of a function that makes an expression, or `polars.when`. */
   | { readonly kind: 'call'; readonly call: CallView }
   /** A connected value or list, by name. */
@@ -1034,7 +1034,7 @@ export type ArgumentView =
   /** An expression: what it begins with, then the methods after it. */
   | {
       readonly kind: 'expression';
-      readonly start: StartView;
+      readonly root: RootView;
       readonly methods: readonly CallView[];
     }
   | { readonly kind: 'columns'; readonly names: readonly string[] }
@@ -1118,7 +1118,7 @@ export const THING_KINDS = [
   'item',
   'key',
   'entryValue',
-  'start',
+  'root',
   'method',
   'expressionWithoutCall',
   'value',
@@ -1161,7 +1161,7 @@ export const PROBLEM_KINDS = [
   'noDefault',
   'outOfRange',
   'unknownEntry',
-  'noStart',
+  'notAStep',
   'takesNoExpression',
   'notAGroup',
   'notACondition',
@@ -1191,7 +1191,7 @@ export type ProblemView =
   /** An entry the catalogue lacks. */
   | { readonly kind: 'unknownEntry'; readonly entry: string }
   /** An entry that adds no step. */
-  | { readonly kind: 'noStart'; readonly entry: string }
+  | { readonly kind: 'notAStep'; readonly entry: string }
   /** A function that takes no expression an expression could be the first value of. */
   | { readonly kind: 'takesNoExpression'; readonly entry: string }
   /**
@@ -1241,15 +1241,15 @@ export type LiteralRequest =
 /** An expression of one word, which an edit puts where an expression stands. */
 export type ExpressionRequest =
   | { readonly kind: 'hole' }
-  | { readonly kind: 'field'; readonly name: string }
+  | { readonly kind: 'column'; readonly name: string }
   | { readonly kind: 'input'; readonly name: string }
   | { readonly kind: 'literal'; readonly literal: LiteralRequest };
 
 /** What an expression begins with, for an edit that changes only that. */
-export type StartRequest =
+export type RootRequest =
   | { readonly kind: 'hole' }
   | { readonly kind: 'input'; readonly name: string }
-  | { readonly kind: 'field'; readonly name: string }
+  | { readonly kind: 'column'; readonly name: string }
   | { readonly kind: 'literal'; readonly literal: LiteralRequest };
 
 /**
@@ -1349,8 +1349,8 @@ export type EditRequest =
   | { readonly kind: 'removeEntry'; readonly entry: EditLocation }
   /** The entry of pairs whose key or value is at `entry` moved to the position `to`. */
   | { readonly kind: 'moveEntry'; readonly entry: EditLocation; readonly to: number }
-  | { readonly kind: 'setStart'; readonly expression: EditLocation; readonly start: StartRequest }
-  | { readonly kind: 'startWith'; readonly expression: EditLocation; readonly entry: string }
+  | { readonly kind: 'setRoot'; readonly expression: EditLocation; readonly root: RootRequest }
+  | { readonly kind: 'setRootFunction'; readonly expression: EditLocation; readonly entry: string }
   /**
    * The expression up to and including the method at `location`, or what it begins with where `location`
    * is that, made the first value of the function `entry`, which the expression begins with
@@ -1415,7 +1415,7 @@ export type LiteralView =
  * an input. What is typed is parsed by the engine instead, which `readTyped` asks.
  */
 export type CandidateRequest =
-  | { readonly kind: 'field'; readonly dtype: string }
+  | { readonly kind: 'column'; readonly dtype: string }
   | { readonly kind: 'input'; readonly dtype: string; readonly list: boolean };
 
 /** The argument a candidate would be given: a parameter of a method that stands at a location. */
@@ -1619,7 +1619,7 @@ export interface StepStartView {
 /** Which steps of the list can be added to a table. Mirrors `StepStartsView` in crates/dageist-tauri/src/offers.rs. */
 export interface StepStartsView {
   /** One for each step that can, ordered by identifier. */
-  readonly starts: readonly StepStartView[];
+  readonly entries: readonly StepStartView[];
 }
 
 /**

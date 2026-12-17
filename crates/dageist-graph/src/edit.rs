@@ -429,7 +429,7 @@ impl Graph {
                 return Err(EditError::NoSuchOutput(reference));
             }
             match &mut body {
-                Body::Transform { start, .. } => *start = Some(reference),
+                Body::Transform { table, .. } => *table = Some(reference),
                 Body::Output { written, .. } => *written = Some(reference),
                 Body::Source { .. } | Body::Parameters { .. } => {
                     return Err(EditError::ReadsNoTable(kind));
@@ -490,7 +490,7 @@ impl Graph {
             slot: slot.clone(),
         };
         match (&mut self.node_mut(node)?.body, slot) {
-            (Body::Transform { start, .. }, Slot::Start) => *start = from,
+            (Body::Transform { table, .. }, Slot::Table) => *table = from,
             (Body::Output { written, .. }, Slot::Written) => *written = from,
             (Body::Transform { inputs, .. }, Slot::Input(name)) => {
                 inputs.get_mut(name).ok_or_else(missing)?.from = from;

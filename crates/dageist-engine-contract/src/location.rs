@@ -59,7 +59,7 @@ pub enum Segment {
     /// The value of an entry of pairs.
     Value(usize),
     /// What an expression begins with.
-    Start,
+    Root,
     /// A method of an expression, counted from the first after what it begins with, or a method
     /// of a step that groups, counted from the first after the call that begins the step. A way
     /// that begins with it, in a location of a step, goes into that method, and one that begins
@@ -156,7 +156,7 @@ impl fmt::Display for Location {
                 Segment::Value(entry) => {
                     write!(formatter, " entry {} value", entry.saturating_add(1))?
                 }
-                Segment::Start => formatter.write_str(", the start")?,
+                Segment::Root => formatter.write_str(", the start")?,
                 Segment::Method(method) => {
                     write!(formatter, ", link {}", method.saturating_add(1))?
                 }

@@ -31,10 +31,10 @@ import {
   inputGroup,
   listedGroups,
   refusalOf,
-  startFunctions,
+  rootFunctions,
   valueGroup,
 } from './engineLists';
-import { markOpening } from './Starts';
+import { markOpening } from './RootFunction';
 import { anyField, counted, fieldOffers, matches, offer, titled } from './offers';
 import { useFieldHint } from './origins';
 import { PositionsContext, useListState, usePositions } from './positions';
@@ -67,7 +67,7 @@ import { findColumn } from './model/frame';
 import { findInput, inputLines } from './model/inputs';
 import { lineIntoNewListAction } from './model/actions';
 import { comparisonOption, comparisonOptions } from './model/catalogue';
-import { NO_POSITIONS, insertionPointRequest, startRequest } from './model/insertionPoint';
+import { NO_POSITIONS, insertionPointRequest, rootRequest } from './model/insertionPoint';
 import {
   HOLE,
   fieldArgument,
@@ -178,10 +178,10 @@ export function ValueSlot({
   const [inserting, setInserting] = useState<HTMLElement | null>(null);
   // What may stand here, as the engine says of the position: the functions an expression may begin
   // with, and which of the columns, inputs and literals fit.
-  const startKnown = positions !== null && positions.length > 0;
-  const startOffers = useOffers(list.open && startKnown ? startRequest(positions) : null);
+  const rootKnown = positions !== null && positions.length > 0;
+  const rootOffers = useOffers(list.open && rootKnown ? rootRequest(positions) : null);
   const slot: FitSlot | null =
-    !startKnown && argument === null ? null : { start: startKnown ? positions : null, argument };
+    !rootKnown && argument === null ? null : { start: rootKnown ? positions : null, argument };
   const fits = useCandidateFits(slot, list.open, frame, node);
   const readings = useReadTyped(
     list.open ? { text: list.typed, typed: { kind: 'expression' }, slot } : null,
@@ -205,7 +205,7 @@ export function ValueSlot({
       },
     };
     // An expression of its own begins with a column, which the engine says may stand here or not.
-    const expressionRefusal = refusalOf(startOffers, 'polars.col');
+    const expressionRefusal = refusalOf(rootOffers, 'polars.col');
     const expressionOffer = offer(
       '…',
       'function',
@@ -229,9 +229,9 @@ export function ValueSlot({
         functions: () =>
           path === null
             ? []
-            : startFunctions(catalogue, startOffers, startKnown, typed, (id) => {
+            : rootFunctions(catalogue, rootOffers, rootKnown, typed, (id) => {
                 markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-                void edits.startWith(path, id);
+                void edits.setRootFunction(path, id);
               }),
       },
     );
@@ -263,7 +263,7 @@ export function ValueSlot({
   const removable = onRemove !== undefined;
   // A method can follow a connected input or a literal that stands in the document.
   const adding =
-    drawing.drawn === 'start' && path !== null ? actionsOf('startWord', removable) : null;
+    drawing.drawn === 'root' && path !== null ? actionsOf('rootWord', removable) : null;
   const word = actionsOf('word', removable);
   const actions = adding ?? word;
   let shown: { label: string; tone: Tone; look: Look; wrong: boolean; lines: string[] };
@@ -402,7 +402,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
             tone={test.column === null ? 'value' : 'column'}
             look={test.column === null ? 'none' : 'plain'}
             wrong={
-              test.column === null || column === null || wrongAt(under(path, { kind: 'start' }))
+              test.column === null || column === null || wrongAt(under(path, { kind: 'root' }))
             }
             openNow={fresh.id === `${step.id}:${pathKey(path)}`}
             names
@@ -415,7 +415,7 @@ function TestBlocks({ test, path, frame, remove, add }: TestBlocksProps): React.
                   frame,
                   typed,
                   anyField((name) => {
-                    void edits.setStart(path, { kind: 'field', name });
+                    void edits.setRoot(path, { kind: 'column', name });
                   }),
                 ),
               ),

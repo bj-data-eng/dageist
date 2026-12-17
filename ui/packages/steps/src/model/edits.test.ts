@@ -22,7 +22,7 @@ describe('what the editor does with a refused edit', () => {
       { kind: 'noDefault' },
       { kind: 'outOfRange', index: 3, len: 2 },
       { kind: 'unknownEntry', entry: 'Expr.nope' },
-      { kind: 'noStart', entry: 'LazyFrame.head' },
+      { kind: 'notAStep', entry: 'LazyFrame.head' },
       { kind: 'takesNoExpression', entry: 'polars.col' },
       { kind: 'notAGroup', entry: null },
       { kind: 'notACondition', entry: 'polars.col' },

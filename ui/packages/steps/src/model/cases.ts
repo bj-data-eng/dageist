@@ -6,7 +6,7 @@
  */
 
 import type { Path, WhenCase, WhenLayout } from './doc';
-import { START_SEGMENT, methodSegment, parameterSegment, under } from './doc';
+import { ROOT_SEGMENT, methodSegment, parameterSegment, under } from './doc';
 import { CONDITION_TESTS } from './catalogue';
 
 /** One case as it is drawn. */
@@ -39,7 +39,7 @@ export function casesOf(layout: WhenLayout): readonly CaseDrawing[] {
 export function testsPathOf(path: Path, held: CaseDrawing): Path {
   const owner =
     held.whenIndex === null
-      ? under(path, START_SEGMENT)
+      ? under(path, ROOT_SEGMENT)
       : under(path, methodSegment(held.whenIndex));
   return under(owner, parameterSegment(CONDITION_TESTS));
 }

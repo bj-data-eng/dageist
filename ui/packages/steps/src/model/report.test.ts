@@ -197,7 +197,7 @@ describe('a step the engine could not run on the rows', () => {
 describe('the dtype the editor shows after each method of an expression', () => {
   it('is the engine’s dtype after what the expression begins with and after each method, with where each stands', () => {
     expect(stepOf(prepared, 'step_index').expressionDtypes.get(pathKey(COLUMN))).toEqual({
-      source: 'String',
+      root: 'String',
       methods: ['UInt32', 'UInt32'],
       // After a string, then after a count, for each row, twice.
       insertionPoints: [
@@ -209,7 +209,7 @@ describe('the dtype the editor shows after each method of an expression', () => 
       fields: [null, null, null],
     });
     expect(stepOf(prepared, 'resolved_day').expressionDtypes.get(pathKey(COLUMN))).toMatchObject({
-      source: 'Datetime(us)',
+      root: 'Datetime(us)',
       methods: ['Date'],
     });
   });
@@ -217,20 +217,20 @@ describe('the dtype the editor shows after each method of an expression', () => 
   it('is the dtype of the condition, for an expression that begins with a when', () => {
     const test: Path = [
       ...COLUMN,
-      { kind: 'start' },
+      { kind: 'root' },
       parameterSegment('predicates'),
       { kind: 'item', index: 0 },
     ];
 
     expect(stepOf(prepared, 'a_days').expressionDtypes.get(pathKey(test))).toMatchObject({
-      source: 'String',
+      root: 'String',
       methods: ['Boolean'],
     });
   });
 
   it('is the dtype of the input an expression begins with, with the methods that follow it', () => {
     expect(stepOf(prepared, 'holiday_count').expressionDtypes.get(pathKey(COLUMN))).toEqual({
-      source: 'Date',
+      root: 'Date',
       methods: ['UInt32'],
       // A list of dates is a count of values of its own; its length is one value.
       insertionPoints: [selectAfter('Date', 'counted'), selectAfter('UInt32', 'one')],
@@ -244,14 +244,14 @@ describe('the dtype the editor shows after each method of an expression', () => 
       stepOf(prepared, 'pivot').expressionDtypes.get(
         pathKey([parameterSegment('aggregate_function')]),
       ),
-    ).toMatchObject({ source: null, methods: [null] });
+    ).toMatchObject({ root: null, methods: [null] });
   });
 
   it('holds the arguments of a method as expressions of their own, by their ways', () => {
     const other: Path = [...COLUMN, methodSegment(0), parameterSegment('other')];
 
     expect(stepOf(prepared, 'days_open').expressionDtypes.get(pathKey(other))).toMatchObject({
-      source: 'Datetime(us)',
+      root: 'Datetime(us)',
       methods: [],
     });
   });
@@ -295,7 +295,7 @@ describe('a refusal', () => {
 
   it('has no dtype for the expression, as a step the tables refuse is not planned', () => {
     expect(stepOf(run, 'total').expressionDtypes.get(pathKey(COLUMN))).toMatchObject({
-      source: null,
+      root: null,
       methods: [],
     });
   });
@@ -310,7 +310,7 @@ describe('a refusal', () => {
 
   it('says a Struct by the fields the walk gives it, not by the dtype the tables measured', () => {
     const expression: ExpressionDtypes = {
-      source: null,
+      root: null,
       methods: [],
       insertionPoints: [selectAfter('Struct(x: Int64, y: String)', 'many')],
       fields: [
@@ -398,7 +398,7 @@ describe('a step with a parameter that is not set', () => {
       ...COLUMN,
       methodSegment(0),
       parameterSegment('n'),
-      { kind: 'start' },
+      { kind: 'root' },
     ]);
   });
 

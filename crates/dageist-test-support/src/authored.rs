@@ -2,7 +2,7 @@
 
 use dageist_editor::allowed::Literal;
 use dageist_editor::catalog::StepFrame;
-use dageist_editor::document::{Document, field_expression, field_start, literal_expression};
+use dageist_editor::document::{Document, column_root, field_expression, literal_expression};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{Location, Segment, Value};
 
@@ -44,7 +44,7 @@ pub fn previous_order(questions: QuestionContext<'_>) -> Document {
             Value::Columns(vec!["previous_order".to_owned()]),
         )
         .expect("the column is named")
-        .set_start(&expression, field_start("ordered_at").expect("a column"))
+        .set_root(&expression, column_root("ordered_at").expect("a column"))
         .expect("the expression starts from a column")
         .insert_method(&expression, 0, "Expr.shift", None, questions)
         .expect("shift is inserted")

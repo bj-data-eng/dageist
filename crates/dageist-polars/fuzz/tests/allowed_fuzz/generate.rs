@@ -23,7 +23,7 @@ use dageist_editor::allowed::{
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
 use dageist_engine_contract::DocumentDtype;
-use dageist_engine_contract::{Call, Expression, Start, StepId, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, Expression, Root, StepId, TimeZonePolicy, Value};
 use dageist_fuzz::generation::Entropy;
 use dageist_polars_fuzz::entry_of;
 use dageist_polars_fuzz::with_questions;
@@ -386,7 +386,7 @@ struct Gen<'a> {
     untyped_numbers: bool,
     /// What the tables said of the function that makes a temporal value that an expression just
     /// began with: how many values it gives, or `None` where they refused it.
-    started: Option<Option<Shape>>,
+    root_shape: Option<Option<Shape>>,
     /// The fields of the struct the call just judged gives, where they are known.
     next_fields: Option<Fields>,
     /// What the function that makes a struct, which an expression just began with, was made of.
@@ -410,7 +410,7 @@ fn entry(id: &str) -> &'static Entry {
 /// The expression of the literal `value`, as a parameter that takes an expression is given one.
 fn literal_of(value: Value) -> Value {
     let literal = checked_expression(
-        Start::Call(call("polars.lit", vec![("value", value)])),
+        Root::Call(call("polars.lit", vec![("value", value)])),
         Vec::new(),
     )
     .expect("a literal");
@@ -420,7 +420,7 @@ fn literal_of(value: Value) -> Value {
 /// The expression of the column `name`.
 fn column_of(name: &str) -> Value {
     let column = checked_expression(
-        Start::Call(call(
+        Root::Call(call(
             "polars.col",
             vec![("name", Value::Columns(vec![name.to_owned()]))],
         )),
@@ -622,7 +622,7 @@ fn arguments(focus: Option<&Focus>) -> Vec<Representative> {
 /// The functions that begin an expression and take expressions, which an expression may begin with
 /// besides a column, a literal, `element` and a condition: the ones that make a `Date`, a `Time`, a
 /// `Datetime`, a `Duration` or a range of them.
-fn function_starts() -> Vec<&'static Entry> {
+fn root_functions() -> Vec<&'static Entry> {
     dageist_catalog::entries()
         .iter()
         .filter(|entry| {
@@ -637,7 +637,7 @@ fn function_starts() -> Vec<&'static Entry> {
 
 /// The name of a function that begins an expression as Polars gives it, which is its identifier
 /// without `polars.`: `date_range`.
-fn start_name(entry: &Entry) -> &str {
+fn root_output_name(entry: &Entry) -> &str {
     let id = entry.id().as_str();
     id.strip_prefix("polars.").unwrap_or(id)
 }
@@ -701,7 +701,7 @@ pub struct Focus {
     /// once.
     steps: Vec<&'static Entry>,
     /// The functions that begin an expression, in the catalogue's order, each once.
-    starts: Vec<&'static Entry>,
+    roots: Vec<&'static Entry>,
 }
 
 impl Focus {
@@ -719,7 +719,7 @@ impl Focus {
     /// and of no step that is drawn for itself in the catalogue, it says which.
     pub fn parse(text: &str) -> Result<Option<Self>, String> {
         let methods = methods();
-        let starts = function_starts();
+        let roots = root_functions();
         let steps = focus_steps();
         let mut chosen: Vec<&'static Entry> = Vec::new();
         for name in text
@@ -741,10 +741,9 @@ impl Focus {
                 .collect();
             let function = name.strip_prefix("polars.").unwrap_or(name);
             named.extend(
-                starts
-                    .iter()
-                    .copied()
-                    .filter(|entry| !function.ends_with('.') && start_name(entry) == function),
+                roots.iter().copied().filter(|entry| {
+                    !function.ends_with('.') && root_output_name(entry) == function
+                }),
             );
             named.extend(steps.iter().copied().filter(|entry| {
                 let id = entry.id().as_str();
@@ -776,7 +775,7 @@ impl Focus {
                 .into_iter()
                 .filter(|entry| chosen.iter().any(|named| named.id() == entry.id()))
                 .collect(),
-            starts: starts
+            roots: roots
                 .into_iter()
                 .filter(|entry| chosen.iter().any(|named| named.id() == entry.id()))
                 .collect(),
@@ -788,7 +787,7 @@ impl Focus {
         self.methods
             .iter()
             .map(|entry| method_name(entry))
-            .chain(self.starts.iter().map(|entry| start_name(entry)))
+            .chain(self.roots.iter().map(|entry| root_output_name(entry)))
             .chain(self.steps.iter().map(|entry| entry.id().as_str()))
             .collect::<Vec<_>>()
             .join(", ")
@@ -799,7 +798,7 @@ impl Focus {
     fn is_on_structs(&self) -> bool {
         self.methods
             .iter()
-            .chain(&self.starts)
+            .chain(&self.roots)
             .any(|entry| makes_or_reads_structs(entry))
     }
 
@@ -813,7 +812,7 @@ impl Focus {
     fn holds(&self, entry: &Entry) -> bool {
         self.methods
             .iter()
-            .chain(&self.starts)
+            .chain(&self.roots)
             .chain(&self.steps)
             .any(|held| held.id() == entry.id())
     }
@@ -838,7 +837,7 @@ impl Focus {
     fn is_in_value(&self, value: &Value) -> bool {
         match value {
             Value::Expression(expression) => {
-                matches!(expression.start(), Start::Call(start) if self.is_in_call(start))
+                matches!(expression.root(), Root::Call(root) if self.is_in_call(root))
                     || expression
                         .methods()
                         .iter()
@@ -916,7 +915,7 @@ pub fn generate(bytes: &[u8], focus: Option<&Focus>) -> Option<Case> {
         host,
         budget: 18,
         untyped_numbers: true,
-        started: None,
+        root_shape: None,
         next_fields: None,
         made_of: Vec::new(),
         following: None,
@@ -1024,7 +1023,7 @@ impl Gen<'_> {
                 others
                     .iter()
                     .map(|name| {
-                        checked_expression(Start::Call(column(name)), Vec::new()).expect("a column")
+                        checked_expression(Root::Call(column(name)), Vec::new()).expect("a column")
                     })
                     .collect(),
             )
@@ -1084,7 +1083,7 @@ impl Gen<'_> {
             Value::Many(expressions.into_iter().map(Value::Expression).collect())
         };
         let key = |name: &str| {
-            checked_expression(Start::Call(column(name)), Vec::new()).expect("a column")
+            checked_expression(Root::Call(column(name)), Vec::new()).expect("a column")
         };
         let (keys, methods) = match host {
             Host::GroupKey => (many(held), vec![call("LazyGroupBy.agg", Vec::new())]),
@@ -1119,7 +1118,7 @@ impl Gen<'_> {
         let columns = ["a", "b", "f", "k", "g", "h"];
         let key = |name: &str| {
             Value::Expression(
-                checked_expression(Start::Call(column(name)), Vec::new()).expect("a column"),
+                checked_expression(Root::Call(column(name)), Vec::new()).expect("a column"),
             )
         };
         let first = self.draw.pick(&columns);
@@ -1226,7 +1225,7 @@ impl Gen<'_> {
                 // value of a share is the grids', and a campaign asks the shares Polars takes.
                 let share = self.draw.pick(&[0.0_f64, 0.25, 0.5, 0.75, 1.0]);
                 let literal = checked_expression(
-                    Start::Call(call("polars.lit", vec![("value", Value::Float(share))])),
+                    Root::Call(call("polars.lit", vec![("value", Value::Float(share))])),
                     Vec::new(),
                 )
                 .expect("a literal");
@@ -1463,29 +1462,29 @@ impl Gen<'_> {
     /// test for a null, which are named as it is; or an expression of its own. Whether it has the
     /// dtype `first` has, where the tables say so.
     fn sibling(&mut self, first: &Built, slots: &mut Vec<Slot>) -> (Expression, bool) {
-        let named = match first.expression.start() {
-            Start::Call(start) if matches!(start.entry_id(), "polars.col" | "polars.lit") => {
-                Some(start.clone())
+        let named = match first.expression.root() {
+            Root::Call(root) if matches!(root.entry_id(), "polars.col" | "polars.lit") => {
+                Some(root.clone())
             }
             _ => None,
         };
         let same_class = first.class.is_some();
         match (self.draw.below(10), named) {
             (0..=2, _) => (first.expression.clone(), same_class),
-            (3..=5, Some(start)) if first.expression.methods().is_empty() => {
+            (3..=5, Some(root)) if first.expression.methods().is_empty() => {
                 let method = if self.draw.chance(50) {
                     "Expr.first"
                 } else {
                     "Expr.last"
                 };
                 let expression =
-                    checked_expression(Start::Call(start), vec![call(method, Vec::new())])
+                    checked_expression(Root::Call(root), vec![call(method, Vec::new())])
                         .expect("a column taken as one value");
                 (expression, same_class)
             }
             (6, Some(start)) => {
                 let expression = checked_expression(
-                    Start::Call(start),
+                    Root::Call(start),
                     first
                         .expression
                         .methods()
@@ -1544,9 +1543,7 @@ impl Gen<'_> {
             })
             .collect();
         if !matches!(entry.applies(), Applies::Expression | Applies::Frame)
-            && !function_starts()
-                .iter()
-                .any(|start| start.id() == entry.id())
+            && !root_functions().iter().any(|root| root.id() == entry.id())
         {
             return Vec::new();
         }
@@ -1806,9 +1803,9 @@ impl Gen<'_> {
     /// An argument for a parameter of a method that follows a value: a column, a literal or a short
     /// expression.
     fn operand(&mut self, slots: &mut Vec<Slot>, depth: usize) -> Built {
-        let single = |start: (Call, Option<Representative>)| Built {
-            expression: checked_expression(Start::Call(start.0), Vec::new()).expect("a start"),
-            class: start.1,
+        let single = |root: (Call, Option<Representative>)| Built {
+            expression: checked_expression(Root::Call(root.0), Vec::new()).expect("a start"),
+            class: root.1,
         };
         if self.host == Host::Pivot || self.host.columns().is_empty() {
             let literal = self.literal();
@@ -1852,7 +1849,7 @@ impl Gen<'_> {
                 _ => None,
             };
             built = Built {
-                expression: checked_expression(built.expression.start().clone(), methods)
+                expression: checked_expression(built.expression.root().clone(), methods)
                     .expect("a chain"),
                 class,
             };
@@ -1894,7 +1891,7 @@ impl Gen<'_> {
             None => call("polars.lit", vec![("value", Value::Boolean(Some(true)))]),
         };
         Built {
-            expression: checked_expression(Start::Call(literal), Vec::new()).expect("a start"),
+            expression: checked_expression(Root::Call(literal), Vec::new()).expect("a start"),
             class: Some(if dtype_value(class).is_some() {
                 class
             } else {
@@ -1946,7 +1943,7 @@ impl Gen<'_> {
         };
         let has_a_dtype = literal.argument("dtype").is_some();
         Built {
-            expression: checked_expression(Start::Call(literal), Vec::new()).expect("a start"),
+            expression: checked_expression(Root::Call(literal), Vec::new()).expect("a start"),
             class: has_a_dtype.then_some(class),
         }
     }
@@ -1962,7 +1959,7 @@ impl Gen<'_> {
         };
         Built {
             expression: checked_expression(
-                Start::Call(call("polars.lit", vec![("value", value)])),
+                Root::Call(call("polars.lit", vec![("value", value)])),
                 Vec::new(),
             )
             .expect("a start"),
@@ -1982,7 +1979,7 @@ impl Gen<'_> {
         let number = self.draw.pick(&[0.0_f64, 0.25, 0.5, 0.9, 1.0]);
         Built {
             expression: checked_expression(
-                Start::Call(call("polars.lit", vec![("value", Value::Float(number))])),
+                Root::Call(call("polars.lit", vec![("value", Value::Float(number))])),
                 Vec::new(),
             )
             .expect("a start"),
@@ -1993,7 +1990,7 @@ impl Gen<'_> {
     // -----------------------------------------------------------------------
     // Expressions
 
-    fn start(
+    fn root(
         &mut self,
         slots: &mut Vec<Slot>,
         host_is_group: bool,
@@ -2002,7 +1999,7 @@ impl Gen<'_> {
         // A focused campaign draws a function in focus that begins an expression, one time in four.
         let focused = self
             .focus
-            .filter(|focus| !focus.starts.is_empty())
+            .filter(|focus| !focus.roots.is_empty())
             .is_some_and(|_| self.draw.chance(FOCUS_PERCENT));
         // The first call of a condition is the third element: whether it is one.
         let choice = if focused {
@@ -2035,16 +2032,16 @@ impl Gen<'_> {
             5 => {
                 // A function that gives a count the arguments decide is drawn only where a focus
                 // names it, as the methods that give one are.
-                let starts = match self.focus {
-                    Some(focus) if !focus.starts.is_empty() => focus.starts.clone(),
-                    _ => function_starts()
+                let roots = match self.focus {
+                    Some(focus) if !focus.roots.is_empty() => focus.roots.clone(),
+                    _ => root_functions()
                         .into_iter()
                         .filter(|entry| !is_held_back(entry))
                         .collect(),
                 };
-                let entry = self.draw.pick(&starts);
-                match self.function_start(entry, slots, depth) {
-                    Some((start, class)) => (start, class, false),
+                let entry = self.draw.pick(&roots);
+                match self.root_function(entry, slots, depth) {
+                    Some((root, class)) => (root, class, false),
                     None => {
                         let (call, class) = self.column();
                         (call, class, false)
@@ -2061,8 +2058,8 @@ impl Gen<'_> {
 
     /// A function that makes a temporal value, given what it needs, with the class of what it gives
     /// where the tables say it. What it gives is for the expression to carry on from, and whether
-    /// the tables allowed the call and how many values it gives are left in `started`.
-    fn function_start(
+    /// the tables allowed the call and how many values it gives are left in `root_shape`.
+    fn root_function(
         &mut self,
         entry: &'static Entry,
         slots: &mut Vec<Slot>,
@@ -2098,8 +2095,8 @@ impl Gen<'_> {
         let one = call.arguments().iter().all(|given| match given.value() {
             Value::Expression(expression) => {
                 expression.methods().is_empty()
-                    && matches!(expression.start(), Start::Call(start)
-                        if start.entry_id() == "polars.lit")
+                    && matches!(expression.root(), Root::Call(root)
+                        if root.entry_id() == "polars.lit")
             }
             _ => true,
         });
@@ -2123,13 +2120,13 @@ impl Gen<'_> {
         let verdict = with_questions(|questions| {
             allowed::offer(
                 entry,
-                &InsertionPoint::new(context, After::Start),
+                &InsertionPoint::new(context, After::Root),
                 &chosen,
                 questions,
             )
         })
         .expect("the in-process offer");
-        self.started = Some(match &verdict {
+        self.root_shape = Some(match &verdict {
             OfferVerdict::Allowed(allowance) => Some(allowance.shape()),
             OfferVerdict::Refused(_) => None,
         });
@@ -2149,7 +2146,7 @@ impl Gen<'_> {
     /// A numeric literal without an explicit dtype.
     fn typed_number(number: i64) -> Expression {
         checked_expression(
-            Start::Call(call("polars.lit", vec![("value", Value::Integer(number))])),
+            Root::Call(call("polars.lit", vec![("value", Value::Integer(number))])),
             Vec::new(),
         )
         .expect("a start")
@@ -2162,7 +2159,7 @@ impl Gen<'_> {
             .iter()
             .map(|(name, number)| (*name, Value::Expression(Self::typed_number(*number))))
             .collect();
-        checked_expression(Start::Call(call(id, given)), Vec::new()).expect("a start")
+        checked_expression(Root::Call(call(id, given)), Vec::new()).expect("a start")
     }
 
     /// What a range or a repeat is given for the parameter `name` that holds an expression: a
@@ -2227,7 +2224,7 @@ impl Gen<'_> {
                         ),
                         1 => typed(
                             checked_expression(
-                                Start::Call(call(
+                                Root::Call(call(
                                     "polars.lit",
                                     vec![("value", Value::String("a".to_owned()))],
                                 )),
@@ -2238,7 +2235,7 @@ impl Gen<'_> {
                         ),
                         2 => typed(
                             checked_expression(
-                                Start::Call(call(
+                                Root::Call(call(
                                     "polars.lit",
                                     vec![("value", Value::Boolean(None))],
                                 )),
@@ -2286,12 +2283,12 @@ impl Gen<'_> {
                 }
             }
             2 => {
-                let (start, class) = self.column();
+                let (root, class) = self.column();
                 Built {
                     // The greatest value of the column, which is no null where the column holds
                     // one: the tables know no null, and the first value of a column may be one.
                     expression: checked_expression(
-                        Start::Call(start),
+                        Root::Call(root),
                         vec![call("Expr.max", Vec::new())],
                     )
                     .expect("a chain"),
@@ -2299,18 +2296,17 @@ impl Gen<'_> {
                 }
             }
             3 => {
-                let (start, class) = self.column();
+                let (root, class) = self.column();
                 Built {
-                    expression: checked_expression(Start::Call(start), Vec::new())
-                        .expect("a start"),
+                    expression: checked_expression(Root::Call(root), Vec::new()).expect("a start"),
                     class,
                 }
             }
             4 => {
-                let (start, class) = self.column();
+                let (root, class) = self.column();
                 Built {
                     expression: checked_expression(
-                        Start::Call(start),
+                        Root::Call(root),
                         vec![call(
                             "Expr.head",
                             vec![("n", Value::Expression(Self::typed_number(2)))],
@@ -2322,7 +2318,7 @@ impl Gen<'_> {
             }
             _ => {
                 let string = checked_expression(
-                    Start::Call(call(
+                    Root::Call(call(
                         "polars.lit",
                         vec![("value", Value::String("1".to_owned()))],
                     )),
@@ -2401,7 +2397,7 @@ impl Gen<'_> {
         let context = Context::from_positions(slots).expect("a position of a step comes first");
         self.budget = self.budget.saturating_sub(1);
         let group = self.host == Host::Pivot;
-        let (start, class, is_condition) = if self.budget == 0 {
+        let (root, class, is_condition) = if self.budget == 0 {
             let (call, class) = if group {
                 (call("polars.element", Vec::new()), Some(self.receiver))
             } else {
@@ -2409,8 +2405,8 @@ impl Gen<'_> {
             };
             (call, class, false)
         } else {
-            self.started = None;
-            self.start(slots, group, depth)
+            self.root_shape = None;
+            self.root(slots, group, depth)
         };
         let mut methods: Vec<Call> = Vec::new();
         let mut cur_class = class;
@@ -2421,35 +2417,35 @@ impl Gen<'_> {
         } else {
             self.next_fields
                 .take()
-                .or_else(|| self.fields_of_start(&start))
+                .or_else(|| self.fields_of_root(&root))
         };
         let mut cur_name = if is_condition {
             None
         } else {
-            output_name_of_start(&start)
+            output_name_of_root(&root)
         };
         let mut shape = Shape::Many;
         let mut alive = true;
         let mut values: Vec<Option<Representative>> = Vec::new();
-        let mut start = start;
+        let mut root = root;
         if is_condition {
             // `when(predicate).then(value)`, further `when`s, then maybe
             // `otherwise(value)`; a condition left at its `then` is one too.
             let mut condition = self.condition(slots, depth, &mut values);
-            start = condition.remove(0);
+            root = condition.remove(0);
             methods = condition;
             cur_class = unify(&values);
-        } else if let Some(started) = self.started.take() {
+        } else if let Some(root_shape) = self.root_shape.take() {
             // A function that makes a temporal value was judged for what it was given.
-            match started {
+            match root_shape {
                 Some(given) => shape = given,
                 None => alive = false,
             }
         } else {
             match with_questions(|questions| {
                 allowed::offer(
-                    entry_of(&start),
-                    &InsertionPoint::new(context, After::Start),
+                    entry_of(&root),
+                    &InsertionPoint::new(context, After::Root),
                     &Chosen::default(),
                     questions,
                 )
@@ -2529,7 +2525,7 @@ impl Gen<'_> {
             cur_class = next.and_then(|(class, _)| class);
         }
         Built {
-            expression: checked_expression(Start::Call(start), methods).unwrap_or_else(|refusal| {
+            expression: checked_expression(Root::Call(root), methods).unwrap_or_else(|refusal| {
                 panic!("the generator built a chain the document refuses: {refusal}")
             }),
             class: cur_class,
@@ -2877,14 +2873,14 @@ impl Gen<'_> {
                 ("Expr.replace" | "Expr.replace_strict", "old") => {
                     let built = self.replaced();
                     replaces_a_literal = built.expression.methods().is_empty()
-                        && matches!(built.expression.start(), Start::Call(start)
-                            if start.entry_id() == "polars.lit");
+                        && matches!(built.expression.root(), Root::Call(root)
+                            if root.entry_id() == "polars.lit");
                     vec![built]
                 }
                 ("Expr.replace" | "Expr.replace_strict", "new") if replaces_a_literal => {
                     let literal = self.literal();
                     vec![Built {
-                        expression: checked_expression(Start::Call(literal.0), Vec::new())
+                        expression: checked_expression(Root::Call(literal.0), Vec::new())
                             .expect("a start"),
                         class: literal.1,
                     }]
@@ -2905,7 +2901,7 @@ impl Gen<'_> {
                         (column(name), self.class_of(name))
                     };
                     vec![Built {
-                        expression: checked_expression(Start::Call(literal), Vec::new())
+                        expression: checked_expression(Root::Call(literal), Vec::new())
                             .expect("a start"),
                         class,
                     }]
@@ -2926,7 +2922,7 @@ impl Gen<'_> {
                         vec![("value", Value::String(string.to_owned()))],
                     );
                     vec![Built {
-                        expression: checked_expression(Start::Call(literal), Vec::new())
+                        expression: checked_expression(Root::Call(literal), Vec::new())
                             .expect("a start"),
                         class: Some(Representative::String),
                     }]
@@ -2947,7 +2943,7 @@ impl Gen<'_> {
                         Some(name) if !self.draw.chance(55) => {
                             vec![Built {
                                 expression: checked_expression(
-                                    Start::Call(column(name)),
+                                    Root::Call(column(name)),
                                     Vec::new(),
                                 )
                                 .expect("a start"),
@@ -2965,7 +2961,7 @@ impl Gen<'_> {
                                 vec![("value", Value::String(string.to_owned()))],
                             );
                             vec![Built {
-                                expression: checked_expression(Start::Call(literal), Vec::new())
+                                expression: checked_expression(Root::Call(literal), Vec::new())
                                     .expect("a start"),
                                 class: Some(Representative::String),
                             }]
@@ -2981,7 +2977,7 @@ impl Gen<'_> {
                         vec![("value", Value::String(string.to_owned()))],
                     );
                     vec![Built {
-                        expression: checked_expression(Start::Call(literal), Vec::new())
+                        expression: checked_expression(Root::Call(literal), Vec::new())
                             .expect("a start"),
                         class: Some(Representative::String),
                     }]
@@ -3097,7 +3093,7 @@ impl Gen<'_> {
                 given.push((
                     "order_by",
                     Value::Many(vec![Value::Expression(
-                        checked_expression(Start::Call(key), Vec::new()).expect("a start"),
+                        checked_expression(Root::Call(key), Vec::new()).expect("a start"),
                     )]),
                 ));
                 dtypes.push(("order_by".to_owned(), Some(Representative::Int64)));
@@ -3368,15 +3364,13 @@ impl Gen<'_> {
         if names.is_empty() || self.draw.chance(40) {
             let literal = self.literal();
             return Built {
-                expression: checked_expression(Start::Call(literal.0), Vec::new())
-                    .expect("a start"),
+                expression: checked_expression(Root::Call(literal.0), Vec::new()).expect("a start"),
                 class: literal.1,
             };
         }
         let name: &str = self.draw.pick(names);
         Built {
-            expression: checked_expression(Start::Call(column(name)), Vec::new())
-                .expect("a column"),
+            expression: checked_expression(Root::Call(column(name)), Vec::new()).expect("a column"),
             class: self.class_of(name).or(Some(Representative::Int64)),
         }
     }
@@ -3400,9 +3394,9 @@ impl Gen<'_> {
 
     /// The fields of the struct that an expression beginning with `start` has, where the first call
     /// is a column or the values of a group that are one.
-    fn fields_of_start(&self, start: &Call) -> Option<Fields> {
-        let set = match start.entry_id() {
-            "polars.col" => match start.argument("name") {
+    fn fields_of_root(&self, root: &Call) -> Option<Fields> {
+        let set = match root.entry_id() {
+            "polars.col" => match root.argument("name") {
                 Some(Value::Columns(names)) => self.column_fields(names.first()?)?,
                 _ => return None,
             },
@@ -3419,11 +3413,11 @@ impl Gen<'_> {
     /// The fields of the struct that `expression` gives, where it is a column or a field of a
     /// column that holds a struct of fields of its own.
     fn fields_of(&self, expression: &Expression) -> Option<Fields> {
-        let Start::Call(start) = expression.start() else {
+        let Root::Call(root) = expression.root() else {
             return None;
         };
-        let mut set = match start.argument("name") {
-            Some(Value::Columns(names)) if start.entry_id() == "polars.col" => {
+        let mut set = match root.argument("name") {
+            Some(Value::Columns(names)) if root.entry_id() == "polars.col" => {
                 self.column_fields(names.first()?)?
             }
             _ => return None,
@@ -3517,7 +3511,7 @@ impl Gen<'_> {
             .filter(|name| self.class_of(name) == Some(Representative::Struct))
             .collect();
         let built = if (in_group || !columns.is_empty()) && self.draw.chance(40) {
-            let (start, set) = if in_group {
+            let (root, set) = if in_group {
                 (
                     call("polars.element", Vec::new()),
                     self.structs
@@ -3547,7 +3541,7 @@ impl Gen<'_> {
                     });
             Built {
                 expression: checked_expression(
-                    Start::Call(start),
+                    Root::Call(root),
                     vec![call(
                         "Expr.struct.field",
                         vec![("name", Value::Field(name))],
@@ -3561,8 +3555,7 @@ impl Gen<'_> {
         } else {
             let literal = self.literal();
             Built {
-                expression: checked_expression(Start::Call(literal.0), Vec::new())
-                    .expect("a start"),
+                expression: checked_expression(Root::Call(literal.0), Vec::new()).expect("a start"),
                 class: literal.1,
             }
         };
@@ -3698,9 +3691,9 @@ fn is_named_by_struct_arguments(id: &str, name: &str) -> bool {
 /// The name the values of an expression beginning with `start` are written under, as Polars names
 /// the output: a column's, the literal's `literal`, and `None` for what an expression does not
 /// name.
-fn output_name_of_start(start: &Call) -> Option<String> {
-    match start.entry_id() {
-        "polars.col" => match start.argument("name") {
+fn output_name_of_root(root: &Call) -> Option<String> {
+    match root.entry_id() {
+        "polars.col" => match root.argument("name") {
             Some(Value::Columns(names)) => names.first().cloned(),
             _ => None,
         },
@@ -3713,10 +3706,10 @@ fn output_name_of_start(start: &Call) -> Option<String> {
 /// it reads, then what the calls of `alias` and of `name` do to it. What a pattern and the column
 /// `keep` finds decide is not told.
 fn output_name_of(expression: &Expression) -> Option<String> {
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         return None;
     };
-    let mut name = output_name_of_start(start);
+    let mut name = output_name_of_root(root);
     for method in expression.methods() {
         let string_argument = |parameter: &str| match method.argument(parameter) {
             Some(Value::String(string)) => Some(string.clone()),
@@ -4407,7 +4400,7 @@ mod tests {
             }
             for (parameter, size) in found {
                 let expression = &size["expression"];
-                let literal = &expression["start"];
+                let literal = &expression["root"];
                 assert!(
                     expression["methods"].as_array().is_some_and(Vec::is_empty)
                         && literal["entry"] == "polars.lit",
@@ -4617,7 +4610,7 @@ mod tests {
                     *found += 1;
                     let expression = &length["expression"];
                     fine = expression["methods"].as_array().is_some_and(Vec::is_empty)
-                        && expression["start"]["entry"] == "polars.lit";
+                        && expression["root"]["entry"] == "polars.lit";
                 }
                 fine && map
                     .values()
@@ -4678,7 +4671,7 @@ mod tests {
                 {
                     *found += 1;
                     let expression = &share["expression"];
-                    let literal = &expression["start"];
+                    let literal = &expression["root"];
                     fine = expression["methods"].as_array().is_some_and(Vec::is_empty)
                         && literal["entry"] == "polars.lit"
                         && literal["arguments"]["dtype"]["dtype"]
@@ -5040,7 +5033,7 @@ mod tests {
                 let then = arguments["other"]["expression"]["methods"]
                     .as_array()
                     .expect("methods");
-                let start = &arguments["other"]["expression"]["start"];
+                let root = &arguments["other"]["expression"]["root"];
                 let imploded = then
                     .last()
                     .is_some_and(|method| method["entry"] == "Expr.implode");
@@ -5052,14 +5045,14 @@ mod tests {
                 let mut named = Vec::new();
                 columns_read(&arguments["other"], &mut named);
                 // Or a literal given the dtype of a list or an array, which is one such value.
-                let typed = start["entry"] == "polars.lit"
-                    && start["arguments"]["dtype"]["dtype"]
+                let typed = root["entry"] == "polars.lit"
+                    && root["arguments"]["dtype"]["dtype"]
                         .as_str()
                         .and_then(Representative::from_name)
                         .is_some_and(Representative::is_nested);
                 // Or the element of a body or of a pivot's aggregate, alone: it stands for the values of
                 // a group or of a list and names no column whose class the header could say.
-                let element = start["entry"] == "polars.element" && then.is_empty();
+                let element = root["entry"] == "polars.element" && then.is_empty();
                 // Or an expression that makes a list or an array of what is neither at some call,
                 // which the generator tracks as the class it gives and no column of the header
                 // says: an allowed row of the tables gives a list or an array for the call on a

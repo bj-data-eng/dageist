@@ -20,7 +20,7 @@ fn preview_of(frame: &DataFrame) -> Vec<(String, Vec<Option<String>>)> {
         .iter()
         .map(|name| {
             format!(
-                r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
+                r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
             )
         })
         .collect();

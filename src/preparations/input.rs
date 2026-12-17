@@ -7,7 +7,7 @@ use std::path::Path;
 use dageist_editor::document::{Document, Report, RowsError, RunError};
 use dageist_engine_contract::polars::QueryError;
 use dageist_engine_contract::{
-    EngineContext, EngineError, GraphEngine, Inputs, Preview, Start, StepId, Value, WorkingRows,
+    EngineContext, EngineError, GraphEngine, Inputs, Preview, Root, StepId, Value, WorkingRows,
 };
 use dageist_graph::{Body, File, NodeId, Reference};
 
@@ -139,7 +139,7 @@ impl<'a> Lineage<'a> {
     fn of(session: &'a Session, target: &NodeId) -> Option<Self> {
         session.document(target)?;
         let graph = session.graph();
-        let mut node = start_of(graph.node(target)?.body())?;
+        let mut node = table_of(graph.node(target)?.body())?;
         let mut ancestors = Vec::new();
         loop {
             let body = graph.node(node)?.body();
@@ -153,7 +153,7 @@ impl<'a> Lineage<'a> {
             if ancestors.len() == MAX_ANCESTORS {
                 return None;
             }
-            let upstream = start_of(body)?;
+            let upstream = table_of(body)?;
             let (document, revision) = session.document(node)?;
             ancestors.push((node, revision, document));
             node = upstream;
@@ -161,10 +161,10 @@ impl<'a> Lineage<'a> {
     }
 }
 
-fn start_of(body: &Body) -> Option<&NodeId> {
+fn table_of(body: &Body) -> Option<&NodeId> {
     match body {
         Body::Transform {
-            start: Some(Reference::Table { node }),
+            table: Some(Reference::Table { node }),
             inputs,
         } if inputs.is_empty() => Some(node),
         _ => None,
@@ -179,7 +179,7 @@ fn simple_column(value: &Value) -> bool {
     let Value::Expression(expression) = value else {
         return false;
     };
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return false;
     };
     expression.methods().is_empty()
@@ -241,7 +241,7 @@ impl fmt::Debug for PreparedInput {
 }
 
 impl PreparedInput {
-    /// Collects at most `row_limit` working rows of the bindings' `start` table.
+    /// Collects at most `row_limit` working rows of the bindings' `table`.
     pub(super) fn load(
         bindings: &Bindings,
         row_limit: usize,
@@ -260,7 +260,7 @@ impl PreparedInput {
     ) -> Result<Option<Self>, QueryError<EngineError>> {
         let Some(working) = context.engine.working_rows(
             context.request,
-            &bindings.start,
+            &bindings.table,
             row_limit,
             should_stop,
         )?
@@ -538,8 +538,8 @@ pub(super) mod tests {
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {
-            start_name: "source".to_owned(),
-            start: context
+            table_name: "source".to_owned(),
+            table: context
                 .engine
                 .scan(context.request, &path, FileFormat::Csv)
                 .expect("the fixture scan"),
@@ -548,7 +548,7 @@ pub(super) mod tests {
         let document = one_step("LazyFrame.reverse");
         let working = context
             .engine
-            .working_rows(context.request, &bindings.start, 2, &|| false)
+            .working_rows(context.request, &bindings.table, 2, &|| false)
             .expect("working rows are read")
             .expect("two working rows");
         let expected = document
@@ -592,8 +592,8 @@ pub(super) mod tests {
         let files = Directory::new();
         let path = files.file("source.csv", "value\n1\n2\n3\n");
         let bindings = Bindings {
-            start_name: "source".to_owned(),
-            start: context
+            table_name: "source".to_owned(),
+            table: context
                 .engine
                 .scan(context.request, &path, FileFormat::Csv)
                 .expect("the fixture scan"),

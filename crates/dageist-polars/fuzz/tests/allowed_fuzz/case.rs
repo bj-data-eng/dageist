@@ -7,7 +7,7 @@
 //! one line above it that says what `a` and `b` are:
 //!
 //! ```text
-//! {"a":"Int64","b":"String","revision":3}
+//! {"a":"Int64","b":"String","revision":4}
 //! {"version":1,"steps":[ … ]}
 //! ```
 //!
@@ -26,7 +26,7 @@ use super::structs::{Fieldset, Structs};
 
 /// The revision of the line above the document. A case of another revision is
 /// refused; there is no migration.
-pub const REVISION: u64 = 3;
+pub const REVISION: u64 = 4;
 
 /// The id of the step a generated case holds. A case holds exactly one step.
 pub const STEP: &str = "s";
@@ -162,7 +162,7 @@ mod tests {
     use super::*;
 
     /// The document `select(a.struct.field("k"))`.
-    const READS_K: &str = r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.struct.field","arguments":{"name":{"field":"k"}}}]}}]}}}}]}"#;
+    const READS_K: &str = r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.struct.field","arguments":{"name":{"field":"k"}}}]}}]}}}}]}"#;
 
     fn text(header: &str) -> String {
         format!("{header}\n{READS_K}")
@@ -171,7 +171,7 @@ mod tests {
     #[test]
     fn a_case_that_names_the_fields_of_its_struct_columns_is_read_and_written_as_it_is() {
         let written = text(
-            r#"{"a":"Struct(x: Int64, y: String)","a_struct":[["k","Int64"],["l","List(String)"],["n",[["p","Boolean"],["q","Datetime(us, UTC)"]]]],"b":"Struct(x: Int64, y: String)","b_struct":[],"revision":3}"#,
+            r#"{"a":"Struct(x: Int64, y: String)","a_struct":[["k","Int64"],["l","List(String)"],["n",[["p","Boolean"],["q","Datetime(us, UTC)"]]]],"b":"Struct(x: Int64, y: String)","b_struct":[],"revision":4}"#,
         );
         let case = Case::decode(written.as_bytes()).expect("a case");
         assert_eq!(case.receiver, Representative::Struct);
@@ -181,14 +181,14 @@ mod tests {
 
     #[test]
     fn a_case_that_names_no_fields_keeps_the_struct_the_tables_measured() {
-        let written = text(r#"{"a":"Struct(x: Int64, y: String)","b":"Int8","revision":3}"#);
+        let written = text(r#"{"a":"Struct(x: Int64, y: String)","b":"Int8","revision":4}"#);
         let case = Case::decode(written.as_bytes()).expect("a case");
         assert_eq!(String::from_utf8(case.encode()).expect("text"), written);
     }
 
     #[test]
     fn fields_named_for_a_column_that_is_no_struct_are_refused_and_the_column_is_named() {
-        let written = text(r#"{"a":"Int64","a_struct":[["k","Int64"]],"b":"Int8","revision":3}"#);
+        let written = text(r#"{"a":"Int64","a_struct":[["k","Int64"]],"b":"Int8","revision":4}"#);
         let refusal = Case::decode(written.as_bytes()).expect_err("a refusal");
         assert!(refusal.to_string().contains("a_struct"), "{refusal}");
     }
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn a_struct_given_one_name_twice_is_refused_and_the_name_is_said() {
         let written = text(
-            r#"{"a":"Struct(x: Int64, y: String)","a_struct":[["k","Int64"],["m","String"],["k","Int8"]],"b":"Int8","revision":3}"#,
+            r#"{"a":"Struct(x: Int64, y: String)","a_struct":[["k","Int64"],["m","String"],["k","Int8"]],"b":"Int8","revision":4}"#,
         );
         let refusal = Case::decode(written.as_bytes()).expect_err("a refusal");
         assert!(refusal.to_string().contains("\"k\""), "{refusal}");
@@ -210,7 +210,7 @@ mod tests {
             r#""Nothing""#,
         ] {
             let written = text(&format!(
-                r#"{{"a":"Struct(x: Int64, y: String)","a_struct":[["k",{kind}]],"b":"Int8","revision":3}}"#
+                r#"{{"a":"Struct(x: Int64, y: String)","a_struct":[["k",{kind}]],"b":"Int8","revision":4}}"#
             ));
             let refusal = Case::decode(written.as_bytes()).expect_err("a refusal");
             assert!(

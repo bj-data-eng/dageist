@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use dageist_engine_contract::{Call, Expression, Location, Start};
+use dageist_engine_contract::{Call, Expression, Location, Root};
 use dageist_fuzz::registry::FuzzManifest;
 use dageist_fuzz::{
     CaseOutcome, CaseTarget, FailureClass, FailureKey, FuzzError, FuzzErrorKind, Generation,
@@ -405,9 +405,9 @@ fn refused_in_memory_where_the_data_leave_fewer(case: &Case, refused: &Refused) 
 /// How many replacements an expression holds, in its own calls and in the expressions its calls are
 /// given, at any depth.
 fn replacements_in(expression: &Expression) -> usize {
-    let calls: Vec<&Call> = match expression.start() {
-        Start::Call(start) => std::iter::once(start).chain(expression.methods()).collect(),
-        Start::Input(_) | Start::Hole => expression.methods().iter().collect(),
+    let calls: Vec<&Call> = match expression.root() {
+        Root::Call(root) => std::iter::once(root).chain(expression.methods()).collect(),
+        Root::Input(_) | Root::Hole => expression.methods().iter().collect(),
     };
     calls
         .iter()
@@ -581,7 +581,7 @@ fn dtype_difference(case: &Case, prediction: &Prediction, observed: &Observed) -
                 _ => None,
             }
         };
-        if let Some(difference) = compare("at the start".to_owned(), expected.start, &seen.start) {
+        if let Some(difference) = compare("at the start".to_owned(), expected.root, &seen.root) {
             return Some(difference);
         }
         for (at, (predicted, found)) in expected.methods.iter().zip(&seen.methods).enumerate() {
@@ -856,7 +856,7 @@ impl CaseTarget for AllowedTarget {
         };
         // What the tables say of the dtypes is checked whatever the verdict.
         let dtype_checked = prediction.expressions.iter().any(|expected| {
-            expected.start.is_some() || expected.methods.iter().any(Option::is_some)
+            expected.root.is_some() || expected.methods.iter().any(Option::is_some)
         });
         // A step that groups that Polars refuses, and that the tables refuse or cannot say, is no
         // expression whose prefixes either gives the dtype of: the walk stops at the refusal and
@@ -1225,7 +1225,7 @@ mod tests {
         if more_after {
             let end = "}}}}]}}]}}}}]}";
             assert!(text.ends_with(end));
-            let method = r#",{"entry":"Expr.replace","arguments":{"old":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["u"]}}},"methods":[]}},"new":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}}}"#;
+            let method = r#",{"entry":"Expr.replace","arguments":{"old":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["u"]}}},"methods":[]}},"new":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}}}"#;
             text.insert_str(text.len() - "]}}]}}}}]}".len(), method);
         }
         Case::decode(text.as_bytes()).expect("a case")
@@ -1281,8 +1281,8 @@ mod tests {
     /// `entry` that draws with replacement and is given `parameter` as `size`.
     fn sample_case(class: &str, entry: &str, parameter: &str, size: &str) -> &'static str {
         let text = format!(
-            r#"{{"a":"{class}","b":"Int8","revision":3}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"{entry}","arguments":{{"{parameter}":{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{size}}}}},"methods":[]}}}},"with_replacement":{{"boolean":true}}}}}}]}}}}]}}}}}}}}]}}"#
+            r#"{{"a":"{class}","b":"Int8","revision":4}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"{entry}","arguments":{{"{parameter}":{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{size}}}}},"methods":[]}}}},"with_replacement":{{"boolean":true}}}}}}]}}}}]}}}}}}}}]}}"#
         );
         Box::leak(text.into_boxed_str())
     }
@@ -1403,22 +1403,22 @@ mod tests {
     /// `f.dt.date()` as a filter: the tables refuse the date part of a `Boolean`,
     /// and Polars refuses the filter, for a predicate that is a `Date`: it never
     /// judged what the tables did.
-    const FILTER_OF_A_DATE_PART_OF_A_BOOLEAN: &str = r#"{"a":"String","b":"Int32","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.dt.date","arguments":{}}]}}]}}}}]}"#;
+    const FILTER_OF_A_DATE_PART_OF_A_BOOLEAN: &str = r#"{"a":"String","b":"Int32","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.dt.date","arguments":{}}]}}]}}}}]}"#;
 
     /// A running sum of a null: refused by the tables and by Polars for it.
-    const RUNNING_SUM_OF_A_NULL: &str = r#"{"a":"Int16","b":"Null","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}}]}}]}}}}]}"#;
+    const RUNNING_SUM_OF_A_NULL: &str = r#"{"a":"Int16","b":"Null","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}}]}}]}}}}]}"#;
 
     /// A filter of the integer 1: the rule that a predicate be a `Boolean` refuses it, and Polars
     /// does for the same reason.
-    const FILTER_OF_A_NUMBER: &str = r#"{"a":"Date","b":"Int8","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}]}}}}]}"#;
+    const FILTER_OF_A_NUMBER: &str = r#"{"a":"Date","b":"Int8","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}]}}}}]}"#;
 
     /// A join on `k == true.min()`: the rule that a key be elementwise refuses it,
     /// and Polars refuses the join for a column that the other table lacks.
-    const JOIN_KEY_OF_A_COLUMN_THE_OTHER_TABLE_LACKS: &str = r#"{"a":"UInt16","b":"Struct(x: Int64, y: String)","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.eq","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"methods":[{"entry":"Expr.min","arguments":{}}]}}}}]}}]}}}}]}"#;
+    const JOIN_KEY_OF_A_COLUMN_THE_OTHER_TABLE_LACKS: &str = r#"{"a":"UInt16","b":"Struct(x: Int64, y: String)","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"on":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.eq","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":true}}},"methods":[{"entry":"Expr.min","arguments":{}}]}}}}]}}]}}}}]}"#;
 
     #[test]
     fn a_refusal_by_both_for_different_reasons_is_counted_apart_from_agreement() {
@@ -1656,8 +1656,8 @@ mod tests {
     /// A join whose two right keys are the one column `key`, beside left keys that Polars gives
     /// different dtypes: `array[f64, 2]` and `array[i64, 2]`, which the tables give the one class
     /// Array. One column of the other table cannot hold both.
-    const TWO_KEYS_OF_DIFFERENT_DTYPES_SHARING_A_COLUMN: &str = r#"{"a":"Array(Int64, 2)","b":"Decimal(10, 2)","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"left_on":{"many":[{"expression":{"start":{"entry":"polars.when","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.le","arguments":{"other":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}}},{"entry":"Expr.erf","arguments":{}},{"entry":"Expr.is_not_null","arguments":{}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.cosh","arguments":{}},{"entry":"Expr.floordiv","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"boolean":null}}},"methods":[]}}}},{"entry":"Expr.sinh","arguments":{}},{"entry":"Expr.truediv","arguments":{"other":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}}}]}}}}]}},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}]},"right_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["key"]}}},"methods":[]}},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["key"]}}},"methods":[]}}]}}}}]}"#;
+    const TWO_KEYS_OF_DIFFERENT_DTYPES_SHARING_A_COLUMN: &str = r#"{"a":"Array(Int64, 2)","b":"Decimal(10, 2)","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"left_on":{"many":[{"expression":{"root":{"entry":"polars.when","arguments":{"predicates":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.le","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}}},{"entry":"Expr.erf","arguments":{}},{"entry":"Expr.is_not_null","arguments":{}}]}}]}}},"methods":[{"entry":"When.then","arguments":{"statement":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.cosh","arguments":{}},{"entry":"Expr.floordiv","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"boolean":null}}},"methods":[]}}}},{"entry":"Expr.sinh","arguments":{}},{"entry":"Expr.truediv","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}}}]}}}}]}},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}]},"right_on":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["key"]}}},"methods":[]}},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["key"]}}},"methods":[]}}]}}}}]}"#;
 
     #[test]
     fn a_join_that_pairs_one_column_with_keys_of_different_dtypes_is_not_a_case_for_the_tables() {
@@ -1676,11 +1676,11 @@ mod tests {
     fn keys_sharing_a_column(first: &str, second: &str) -> &'static str {
         let key = |name: &str| {
             format!(
-                r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
+                r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
             )
         };
         let text = format!(
-            r#"{{"a":"Int32","b":"Date","revision":3}}
+            r#"{{"a":"Int32","b":"Date","revision":4}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.join","arguments":{{"other":{{"table":"other"}},"left_on":{{"many":[{},{}]}},"right_on":{{"many":[{},{}]}}}}}}}}]}}"#,
             key(first),
             key(second),
@@ -1706,10 +1706,10 @@ mod tests {
     #[test]
     fn a_join_that_pairs_one_column_with_keys_of_the_same_dtype_is_still_a_case() {
         // The same two keys, both the column `k`, paired with the one column `key`.
-        let key = r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}"#;
-        let bare = r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["key"]}}},"methods":[]}}"#;
+        let key = r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}"#;
+        let bare = r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["key"]}}},"methods":[]}}"#;
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":3}}
+            r#"{{"a":"Date","b":"Date","revision":4}}
 {{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.join","arguments":{{"other":{{"table":"other"}},"left_on":{{"many":[{key},{key}]}},"right_on":{{"many":[{bare},{bare}]}}}}}}}}]}}"#
         );
         let text: &'static str = Box::leak(text.into_boxed_str());
@@ -1737,12 +1737,12 @@ mod tests {
             .then(Segment::Item(1));
         prediction.expressions.push(Traced {
             location: other.clone(),
-            start: Some(Representative::Boolean),
+            root: Some(Representative::Boolean),
             methods: Vec::new(),
         });
         observed.expressions.push(SeenExpression {
             location: other,
-            start: Seen::Refused("another refusal".to_owned()),
+            root: Seen::Refused("another refusal".to_owned()),
             methods: Vec::new(),
         });
         let difference = dtype_difference(&case, &prediction, &observed).expect("a difference");
@@ -1776,8 +1776,8 @@ mod tests {
     }
     /// `sort(by=k / b.diff(drop))`: the rule refuses a division by a count of two beside rows of
     /// three, and Polars refuses the key too, for it is not dropped: no call makes it one value.
-    const A_COUNT_POLARS_REFUSES: &str = r#"{"a":"Date","b":"Int8","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.truediv","arguments":{"other":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.diff","arguments":{"null_behavior":{"choice":"drop"}}}]}}}}]}}]}}}}]}"#;
+    const A_COUNT_POLARS_REFUSES: &str = r#"{"a":"Date","b":"Int8","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.truediv","arguments":{"other":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.diff","arguments":{"null_behavior":{"choice":"drop"}}}]}}}}]}}]}}}}]}"#;
 
     #[test]
     fn a_count_that_is_one_value_by_chance_is_stricter_by_design() {
@@ -1898,8 +1898,8 @@ mod tests {
     /// The case `select(a.struct.field(name))` on a column `a` of the struct that `fields` write.
     fn reads_a_field(fields: &str, name: &str) -> &'static str {
         let text = format!(
-            r#"{{"a":"Struct(x: Int64, y: String)","a_struct":{fields},"b":"Int8","revision":3}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.struct.field","arguments":{{"name":{{"field":"{name}"}}}}}}]}}}}]}}}}}}}}]}}"#
+            r#"{{"a":"Struct(x: Int64, y: String)","a_struct":{fields},"b":"Int8","revision":4}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.struct.field","arguments":{{"name":{{"field":"{name}"}}}}}}]}}}}]}}}}}}}}]}}"#
         );
         Box::leak(text.into_boxed_str())
     }
@@ -1955,8 +1955,8 @@ mod tests {
 
     /// A join whose right key is a struct made of three columns and renamed so that two of its
     /// fields are named alike, which Polars gives a dtype in its schema that no column can have.
-    const A_KEY_OF_FIELDS_NAMED_ALIKE: &str = r#"{"a":"Array(UInt64, 2)","b":"Float32","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"left_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["key"]}}},"methods":[]}}]},"right_on":{"many":[{"expression":{"start":{"entry":"polars.struct","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["ra"]}}},"methods":[]}},{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"UInt64"}}},"methods":[]}},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["rk"]}}},"methods":[]}}]}}},"methods":[{"entry":"Expr.struct.rename_fields","arguments":{"names":{"many":[{"string":"rk"},{"string":"rk"},{"string":"c"}]}}}]}}]},"how":{"choice":"right"},"nulls_equal":{"boolean":true},"coalesce":{"boolean":null},"force_parallel":{"boolean":false}}}}]}"#;
+    const A_KEY_OF_FIELDS_NAMED_ALIKE: &str = r#"{"a":"Array(UInt64, 2)","b":"Float32","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.join","arguments":{"other":{"table":"other"},"left_on":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["key"]}}},"methods":[]}}]},"right_on":{"many":[{"expression":{"root":{"entry":"polars.struct","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["ra"]}}},"methods":[]}},{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"UInt64"}}},"methods":[]}},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["rk"]}}},"methods":[]}}]}}},"methods":[{"entry":"Expr.struct.rename_fields","arguments":{"names":{"many":[{"string":"rk"},{"string":"rk"},{"string":"c"}]}}}]}}]},"how":{"choice":"right"},"nulls_equal":{"boolean":true},"coalesce":{"boolean":null},"force_parallel":{"boolean":false}}}}]}"#;
 
     #[test]
     fn a_join_key_of_fields_named_alike_is_no_case_for_the_tables_and_ends_no_campaign() {
@@ -2007,8 +2007,8 @@ mod tests {
 
     #[test]
     fn a_struct_column_with_no_fields_is_run_as_a_struct_column_and_is_judged() {
-        let text = r#"{"a":"Struct(x: Int64, y: String)","a_struct":[],"b":"Int8","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.is_null","arguments":{}}]}}]}}}}]}"#;
+        let text = r#"{"a":"Struct(x: Int64, y: String)","a_struct":[],"b":"Int8","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.is_null","arguments":{}}]}}]}}}}]}"#;
         let (outcome, tally) = evaluated_and_tallied(text);
         assert_eq!(
             outcome.kind(),

@@ -2,7 +2,7 @@
 
 use dageist_engine_contract::wire::{ModelError, WireCall, WireLocation, WireStepId};
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, Given, Location, Segment, Start, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Expression, Given, Location, Root, Segment, StepId, TimeZonePolicy, Value,
 };
 use serde_json::{Value as Json, json};
 
@@ -37,7 +37,7 @@ fn authored_call_nodes_keep_duplicate_arguments_and_unset_in_order() {
         {"given":{"parameter":"same"}},
         {"time_zone":{"value":"raw/not-a-canonical-zone"}},
         {"given":{"parameter":""}},
-        {"start_hole":{}},
+        {"root_hole":{}},
         {"expression":{"methods":0}},
         {"given":{"parameter":"expr"}},
         {"call":{"entry_id":"test.unknown","arguments":4}}
@@ -52,7 +52,7 @@ fn authored_call_nodes_keep_duplicate_arguments_and_unset_in_order() {
 #[test]
 fn every_raw_value_variant_round_trips_and_methods_and_pairs_stay_in_order() {
     let inner = Expression::from_parts(
-        Start::Call(Call::from_parts("start", vec![])),
+        Root::Call(Call::from_parts("start", vec![])),
         vec![
             Call::from_parts("z", vec![Given::new("p", Value::Boolean(Some(false)))]),
             Call::from_parts("a", vec![]),
@@ -128,7 +128,7 @@ fn node_records_are_closed_and_nullable_leaves_require_their_field() {
         r#"{"nodes":[{"time_zone":{}}]}"#,
         r#"{"nodes":[{"boolean":{"value":null,"extra":0}}]}"#,
         r#"{"nodes":[{"boolean":{"value":false,"value":null}}]}"#,
-        r#"{"nodes":[{"start_hole":{"extra":0}}]}"#,
+        r#"{"nodes":[{"root_hole":{"extra":0}}]}"#,
         r#"{"nodes":[{"integer":{"value":1}}]}"#,
         r#"{"nodes":[{"call":{"entry_id":"name"}}]}"#,
     ] {
@@ -152,10 +152,10 @@ fn decoding_checks_child_counts_types_and_root() {
             leaf.clone(),
             json!({"call":{"entry_id":"root","arguments":1}}),
         ],
-        vec![leaf.clone(), json!({"start_call":{}})],
+        vec![leaf.clone(), json!({"root_call":{}})],
         vec![root.clone(), json!({"expression":{"methods":0}})],
         vec![
-            json!({"start_input":{"name":"input"}}),
+            json!({"root_input":{"name":"input"}}),
             leaf.clone(),
             json!({"expression":{"methods":1}}),
         ],
@@ -235,7 +235,7 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
         .then(Segment::Item(3))
         .then(Segment::Key(1))
         .then(Segment::Value(2))
-        .then(Segment::Start)
+        .then(Segment::Root)
         .then(Segment::Method(4));
     let step_id_json = serde_json::to_value(WireStepId::from_model(&id)).expect("an ID serializes");
     assert_eq!(step_id_json, json!(" x😀 "));
@@ -254,7 +254,7 @@ fn locations_keep_relative_and_indexed_anchors_and_every_path_segment() {
             {"item":{"index":3}},
             {"key":{"index":1}},
             {"value":{"index":2}},
-            {"start":{}},
+            {"root":{}},
             {"method":{"index":4}}
         ]})
     );
@@ -287,7 +287,7 @@ fn locations_reject_missing_fields_empty_ids_and_ids_without_indexes() {
         r#"{"step_id":null,"path":[]}"#,
         r#"{"step_index":null,"path":[]}"#,
         r#"{"step_index":null,"step_id":null}"#,
-        r#"{"step_index":0,"step_id":null,"path":[{"start":{"unknown":0}}]}"#,
+        r#"{"step_index":0,"step_id":null,"path":[{"root":{"unknown":0}}]}"#,
         r#"{"step_index":0,"step_id":null,"path":[{"method":{"index":0,"index":1}}]}"#,
     ] {
         assert!(

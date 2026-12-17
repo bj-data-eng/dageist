@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use dageist_editor::document::{Document, Report};
 use dageist_engine_contract::{
     ColumnDescription, EngineError, Frame, FrameCache, FrameCacheGeneration, FrameCaching,
-    InputBinding, Inputs, ParkedFrame, Scalar, Start, Value,
+    InputBinding, Inputs, ParkedFrame, Root, Scalar, Value,
 };
 use dageist_graph::{Body, Format, InputKind, InputName, NodeId, ParameterName, Reference};
 
@@ -231,12 +231,12 @@ impl<'a> CacheWalk<'a> {
                 Key::Source { path, .. } => {
                     paths.insert(path);
                 }
-                Key::Transform { start, named, .. } => {
+                Key::Transform { table, named, .. } => {
                     let named_tables = named.iter().filter_map(|(_, input)| match input {
                         NamedDependency::Table(table) => Some(table),
                         NamedDependency::Parameter { .. } => None,
                     });
-                    for table in std::iter::once(start).chain(named_tables) {
+                    for table in std::iter::once(table).chain(named_tables) {
                         if visited.insert(&table.node) {
                             pending.push(&self.predecessors.get(&table.node)?.key);
                         }
@@ -289,7 +289,7 @@ impl<'a> CacheWalk<'a> {
                 ))
             }
             Body::Transform {
-                start: Some(start),
+                table: Some(table),
                 inputs,
             } if inputs.len() <= 16 => {
                 let (document, _) = session.document(node)?;
@@ -297,7 +297,7 @@ impl<'a> CacheWalk<'a> {
                     return None;
                 }
                 let document_weight = debug_weight(document, ENTRY_WEIGHT)?;
-                let (start, mut inherited) = self.dependency(session, start)?;
+                let (table, mut inherited) = self.dependency(session, table)?;
                 let mut named = Vec::with_capacity(inputs.len());
                 for (name, input) in inputs {
                     let (from, weight) =
@@ -314,7 +314,7 @@ impl<'a> CacheWalk<'a> {
                     (
                         Key::Transform {
                             document: document.clone(),
-                            start,
+                            table,
                             named,
                         },
                         weight,
@@ -455,7 +455,7 @@ impl Entry {
     pub(crate) fn restore(&self, key: &Key, output: Frame, workings: &Workings) -> Option<Worked> {
         let bindings = match key {
             Key::Source { .. } => None,
-            Key::Transform { start, named, .. } => {
+            Key::Transform { table, named, .. } => {
                 let mut inputs = Inputs::new();
                 for (name, dependency) in named {
                     match dependency {
@@ -471,8 +471,8 @@ impl Entry {
                     .ok()?;
                 }
                 Some(Bindings {
-                    start_name: start.name.clone(),
-                    start: workings.frame(&start.node)?.clone(),
+                    table_name: table.name.clone(),
+                    table: workings.frame(&table.node)?.clone(),
                     inputs,
                 })
             }
@@ -514,17 +514,17 @@ pub(crate) enum Key {
     },
     Transform {
         document: Document,
-        start: Dependency,
+        table: Dependency,
         named: Vec<(InputName, NamedDependency)>,
     },
 }
 
 impl Key {
     fn predecessors_available(&self, present: &BTreeSet<usize>) -> bool {
-        let Self::Transform { start, named, .. } = self else {
+        let Self::Transform { table, named, .. } = self else {
             return true;
         };
-        present.contains(&start.content.address())
+        present.contains(&table.content.address())
             && named.iter().all(|(_, dependency)| match dependency {
                 NamedDependency::Table(dependency) => {
                     present.contains(&dependency.content.address())
@@ -581,12 +581,12 @@ fn cacheable_value(value: &Value, depth: usize) -> bool {
     };
     match value {
         Value::Expression(expression) => {
-            let start = match expression.start() {
-                Start::Call(start) => Some(start),
-                Start::Input(_) => None,
-                Start::Hole => return false,
+            let table = match expression.root() {
+                Root::Call(table) => Some(table),
+                Root::Input(_) => None,
+                Root::Hole => return false,
             };
-            start.into_iter().chain(expression.methods()).all(|call| {
+            table.into_iter().chain(expression.methods()).all(|call| {
                 matches!(
                     call.entry_id(),
                     "polars.col"

@@ -209,7 +209,7 @@ fn keep_gives_the_name_of_the_first_column_the_expression_reads() {
 
 #[test]
 fn keep_is_refused_of_an_expression_that_reads_no_column() {
-    for start in [
+    for root in [
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         call("polars.len", json!({})),
         call(
@@ -218,13 +218,13 @@ fn keep_is_refused_of_an_expression_that_reads_no_column() {
         ),
     ] {
         let walk = selecting(vec![expression_from(
-            start.clone(),
+            root.clone(),
             vec![nothing("Expr.name.keep")],
         )]);
         assert_eq!(
             rule_of(&walk),
             Some(Rule::NameKeepNeedsAColumn.name()),
-            "{start}"
+            "{root}"
         );
     }
     // What a later call is given is no part of the expression `keep` finds the column in.
@@ -312,7 +312,7 @@ fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
         );
     }
     // What reads no value of a group is still no column to keep, in the same pivot.
-    for start in [
+    for root in [
         call("polars.lit", json!({ "value": { "integer": 1 } })),
         call(
             "polars.int_range",
@@ -320,13 +320,13 @@ fn keep_reads_element_in_a_pivots_aggregate_as_the_values_it_aggregates() {
         ),
     ] {
         let walk = pivoting(expression_from(
-            start.clone(),
+            root.clone(),
             vec![nothing("Expr.first"), nothing("Expr.name.keep")],
         ));
         assert_eq!(
             rule_of(&walk),
             Some(Rule::NameKeepNeedsAColumn.name()),
-            "{start}"
+            "{root}"
         );
     }
 }
@@ -346,8 +346,8 @@ fn the_names_a_select_writes_are_the_names_the_last_call_gives_them() {
 
 /// The names of the first item of a select at its first call and after each call, as the walk gives
 /// them.
-fn all_names(start: Value, methods: Vec<Value>) -> Vec<Option<Vec<String>>> {
-    let walk = selecting(vec![expression_from(start, methods)]);
+fn all_names(root: Value, methods: Vec<Value>) -> Vec<Option<Vec<String>>> {
+    let walk = selecting(vec![expression_from(root, methods)]);
     assert_eq!(rule_of(&walk), None);
     first_item(&walk).names().to_vec()
 }
@@ -368,10 +368,10 @@ fn a_function_that_names_several_columns_gives_each_the_name_a_call_gives_it() {
             }),
         )
     };
-    for start in [two_names(), more_names()] {
+    for root in [two_names(), more_names()] {
         assert_eq!(
             all_names(
-                start.clone(),
+                root.clone(),
                 vec![prefix("p_"), nothing("Expr.name.to_uppercase")]
             ),
             vec![
@@ -383,7 +383,7 @@ fn a_function_that_names_several_columns_gives_each_the_name_a_call_gives_it() {
         // Each keeps the name of its own column, and `alias` writes one name for all of them, which
         // Polars refuses where a step writes two columns of one name.
         assert_eq!(
-            all_names(start.clone(), vec![alias("w"), nothing("Expr.name.keep")]),
+            all_names(root.clone(), vec![alias("w"), nothing("Expr.name.keep")]),
             vec![
                 listed(&["Ab", "k"]),
                 listed(&["w", "w"]),
@@ -391,7 +391,7 @@ fn a_function_that_names_several_columns_gives_each_the_name_a_call_gives_it() {
             ]
         );
         assert_eq!(
-            all_names(start, vec![replace("b", "x", Some(true))]),
+            all_names(root, vec![replace("b", "x", Some(true))]),
             vec![listed(&["Ab", "k"]), listed(&["Ax", "k"])]
         );
     }
@@ -597,12 +597,9 @@ fn a_number() -> Value {
 }
 
 /// The name `keep` gives the expression it ends, or the refusal of the walk.
-fn kept(
-    start: Value,
-    mut methods: Vec<Value>,
-) -> Result<Option<Vec<String>>, Option<&'static str>> {
+fn kept(root: Value, mut methods: Vec<Value>) -> Result<Option<Vec<String>>, Option<&'static str>> {
     methods.push(nothing("Expr.name.keep"));
-    let walk = selecting(vec![expression_from(start, methods)]);
+    let walk = selecting(vec![expression_from(root, methods)]);
     match rule_of(&walk) {
         Some(rule) => Err(Some(rule)),
         None => Ok(first_item(&walk).names().last().cloned().flatten()),

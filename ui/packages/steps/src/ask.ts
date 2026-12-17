@@ -167,7 +167,7 @@ export function useStepStarts(
   return useAsk(
     request,
     async (host, asked) =>
-      new Set((await host.stepStarts(asked)).starts.map((start) => start.entry)),
+      new Set((await host.stepStarts(asked)).entries.map((entry) => entry.entry)),
   );
 }
 
@@ -207,7 +207,7 @@ function useFitsOf(
 export function listedCandidates(frame: Frame, node: NodeView): readonly CandidateRequest[] {
   const found = new Map<string, CandidateRequest>();
   for (const column of frame) {
-    const candidate: CandidateRequest = { kind: 'field', dtype: column.dtype };
+    const candidate: CandidateRequest = { kind: 'column', dtype: column.dtype };
     found.set(candidateKey(candidate), candidate);
   }
   for (const input of node.inputs) {

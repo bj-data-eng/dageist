@@ -185,9 +185,9 @@ def generate(client, spec):
         )
         require(isinstance(node, str), "the added transform has no id")
         view = next(candidate for candidate in graph["nodes"] if candidate["id"] == node)
-        start = next(slot for slot in view["slots"] if slot["slot"]["kind"] == "start")
+        table_slot = next(slot for slot in view["slots"] if slot["slot"]["kind"] == "table")
         require(
-            start["from"] == {"kind": "table", "node": previous},
+            table_slot["from"] == {"kind": "table", "node": previous},
             "the added transform is not connected to the previous node",
         )
         state = client.document(node)
@@ -365,8 +365,8 @@ def resolve_inputs(replies, workspace, files, states, workload, spec):
             id_ = uuid.UUID(node["id"])
             require(node["kind"] == "transform" and id_.version == 7 and str(id_) == node["id"],
                     f"expected a fresh transform UUID for {name}")
-            starts = [slot["from"] for slot in node["slots"] if slot["slot"]["kind"] == "start"]
-            require(starts == [{"kind": "table", "node": previous}], f"wrong input for {name}")
+            table_slots = [slot["from"] for slot in node["slots"] if slot["slot"]["kind"] == "table"]
+            require(table_slots == [{"kind": "table", "node": previous}], f"wrong input for {name}")
             ids[node["id"]] = name
             previous = node["id"]
         require(len(nodes) == spec["transforms"] + 1 and replies["target"] == previous,

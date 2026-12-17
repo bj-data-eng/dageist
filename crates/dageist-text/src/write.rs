@@ -2,7 +2,7 @@
 
 use dageist_catalog::{Entry, Parameter, Shape, Variadic};
 use dageist_editor::document::{Document, Step};
-use dageist_engine_contract::{Call, Expression, Location, Segment, Start, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 use dageist_syntax::{Argument, ArgumentKind, Comment, Expr, ExprKind, KEYWORDS, Link, print};
 
 use crate::error::WriteError;
@@ -369,15 +369,15 @@ fn expression(expression: &Expression, location: &Location) -> Result<Expr, Writ
     if let Some(bare) = bare_literal(expression) {
         return Ok(python(bare));
     }
-    let head = match expression.start() {
-        Start::Hole => Expr::new(ExprKind::Ellipsis),
-        Start::Input(name) => free(name, &under(location, Segment::Start))?,
-        Start::Call(call) => {
+    let head = match expression.root() {
+        Root::Hole => Expr::new(ExprKind::Ellipsis),
+        Root::Input(name) => free(name, &under(location, Segment::Root))?,
+        Root::Call(call) => {
             let (before, attributes) = names::written(names::entry_of(call));
             let mut links: Vec<Link> = attributes.into_iter().map(Link::attribute).collect();
             links.push(Link::call(arguments(
                 call,
-                &under(location, Segment::Start),
+                &under(location, Segment::Root),
             )?));
             Expr::chain(Expr::name(before.unwrap_or(names::POLARS)), links)
         }
@@ -400,7 +400,7 @@ fn expression(expression: &Expression, location: &Location) -> Result<Expr, Writ
 /// it fills by it and `unique` refuses a bare integer as a key, so `lf.fill_null(pl.lit(0))` and
 /// `lf.unique(pl.lit(5))` are not written as Python reads them (issue #408).
 fn bare_literal(expression: &Expression) -> Option<&Value> {
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return None;
     };
     if !expression.methods().is_empty() || call.entry_id() != "polars.lit" {

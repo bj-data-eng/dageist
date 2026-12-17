@@ -81,7 +81,7 @@ fn a_following_node_reads_the_table_of_the_node_it_follows() {
     assert_eq!(
         transform.body(),
         &Body::Transform {
-            start: Some(table("source")),
+            table: Some(table("source")),
             inputs: Default::default(),
         }
     );
@@ -133,7 +133,7 @@ fn a_refused_edit_leaves_the_graph_as_it_was() {
         graph
             .edit(&Edit::Connect {
                 node: id("source"),
-                slot: Slot::Start,
+                slot: Slot::Table,
                 from: table("output"),
             })
             .is_err()
@@ -191,7 +191,7 @@ fn connecting_refuses_a_slot_of_another_kind_than_the_reference_gives() {
     assert_eq!(
         graph.edit(&Edit::Connect {
             node: id("transform"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: Reference::Parameter {
                 node: id("parameters"),
                 name: cutoff,
@@ -211,7 +211,7 @@ fn connecting_refuses_a_cycle_and_reading_itself() {
     assert_eq!(
         graph.edit(&Edit::Connect {
             node: id("transform"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: table("transform-2"),
         }),
         Err(EditError::Cycle {
@@ -222,7 +222,7 @@ fn connecting_refuses_a_cycle_and_reading_itself() {
     assert_eq!(
         graph.edit(&Edit::Connect {
             node: id("transform"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: table("transform"),
         }),
         Err(EditError::Cycle {
@@ -238,18 +238,18 @@ fn connecting_refuses_a_slot_the_node_lacks_and_an_output_its_node_lacks() {
     assert_eq!(
         graph.edit(&Edit::Connect {
             node: id("source"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: table("transform"),
         }),
         Err(EditError::NoSuchSlot {
             node: id("source"),
-            slot: Slot::Start,
+            slot: Slot::Table,
         })
     );
     assert_eq!(
         graph.edit(&Edit::Connect {
             node: id("transform"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: table("output"),
         }),
         Err(EditError::NoSuchOutput(table("output")))
@@ -304,7 +304,7 @@ fn a_new_input_is_named_after_what_feeds_it_and_numbered_apart() {
     assert_eq!(
         names,
         vec![
-            (Slot::Start, InputKind::Table),
+            (Slot::Table, InputKind::Table),
             (
                 Slot::Input(InputName::new("sla_by_step").unwrap()),
                 InputKind::Table
@@ -443,7 +443,7 @@ fn the_order_puts_every_node_after_the_nodes_it_reads() {
         &graph,
         Edit::Connect {
             node: id("transform"),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: table("source"),
         },
     );
@@ -491,7 +491,7 @@ fn readers_name_the_slot_they_read_through() {
     let graph = linear_graph();
     assert_eq!(
         graph.readers(&id("source")),
-        vec![(&id("transform"), Slot::Start)]
+        vec![(&id("transform"), Slot::Table)]
     );
 }
 

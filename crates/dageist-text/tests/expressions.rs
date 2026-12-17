@@ -4,7 +4,7 @@
 //! corpus's expressions are held to what [`write`] gives of the whole document.
 
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Call, Expression, Location, Segment, Start, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Segment, TimeZonePolicy, Value};
 use dageist_text::{write, write_expression};
 
 use dageist_test_support::corpus::timing_steps;
@@ -19,8 +19,8 @@ fn expressions_in<'a>(
     match value {
         Value::Expression(expression) => {
             found.push((expression, location.clone()));
-            if let Start::Call(call) = expression.start() {
-                expressions_of_call(call, &under(Segment::Start), found);
+            if let Root::Call(call) = expression.root() {
+                expressions_of_call(call, &under(Segment::Root), found);
             }
             for (index, method) in expression.methods().iter().enumerate() {
                 expressions_of_call(method, &under(Segment::Method(index)), found);

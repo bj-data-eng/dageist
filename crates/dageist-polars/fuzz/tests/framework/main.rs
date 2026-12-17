@@ -799,9 +799,9 @@ fn the_dtype_the_walk_claims_for_a_first_call_alone_is_held_to_what_polars_resol
     let nanoseconds = dtype(DataType::Datetime(TimeUnit::Nanoseconds, None));
     let mut trace = Traced {
         location: Location::of_step(0, None),
-        start: nanoseconds.clone(),
+        root: nanoseconds.clone(),
         methods: Vec::new(),
-        start_names: None,
+        root_output_names: None,
         method_output_names: Vec::new(),
     };
     // A first call alone: the example of the class is not what Polars resolves, and the dtype in

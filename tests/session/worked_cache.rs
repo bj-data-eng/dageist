@@ -528,9 +528,9 @@ fn set_filter(session: &mut Session, transform: &NodeId, floor: i64) {
 fn set_filter_column(session: &mut Session, transform: &NodeId, column: &str, floor: i64) {
     let document = r#"{"version":1,"steps":[{"id":"floor","call":{
       "entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{
-        "start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},
+        "root":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},
         "methods":[{"entry":"Expr.ge","arguments":{"other":{"expression":{
-          "start":{"entry":"polars.lit","arguments":{"value":{"integer":FLOOR}}},"methods":[]
+          "root":{"entry":"polars.lit","arguments":{"value":{"integer":FLOOR}}},"methods":[]
         }}}}]
       }}]}}
     }}]}"#
@@ -1228,13 +1228,13 @@ fn rewiring_a_named_table_or_editing_a_named_parameter_replans_only_their_consum
         r#"{"version":1,"steps":[
       {"id":"join","call":{"entry":"LazyFrame.join","arguments":{
         "other":{"table":"lookup"},"how":{"choice":"left"},"maintain_order":{"choice":"left"},
-        "left_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},"methods":[]}}]},
-        "right_on":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},"methods":[]}}]}
+        "left_on":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},"methods":[]}}]},
+        "right_on":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["amount"]}}},"methods":[]}}]}
       }}},
       {"id":"filter","call":{"entry":"LazyFrame.filter","arguments":{
         "predicates":{"many":[{"expression":{
-          "start":{"entry":"polars.col","arguments":{"name":{"columns":["cost"]}}},
-          "methods":[{"entry":"Expr.ge","arguments":{"other":{"expression":{"start":{"input":"minimum"},"methods":[]}}}}]
+          "root":{"entry":"polars.col","arguments":{"name":{"columns":["cost"]}}},
+          "methods":[{"entry":"Expr.ge","arguments":{"other":{"expression":{"root":{"input":"minimum"},"methods":[]}}}}]
         }}]}
       }}}
     ]}"#,

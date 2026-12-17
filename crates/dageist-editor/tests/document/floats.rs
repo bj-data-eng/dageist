@@ -5,13 +5,13 @@ use dageist_catalog::entry;
 use dageist_editor::document::{
     Cause, Document, ReadError, Step, SyntaxProblem, checked_call, checked_expression,
 };
-use dageist_engine_contract::{Start, StepId, TimeZonePolicy, Value};
+use dageist_engine_contract::{Root, StepId, TimeZonePolicy, Value};
 
 /// A document with one step, `LazyFrame.select(polars.lit(value))`.
 fn with_literal(value: Value) -> Document {
     let literal =
         checked_call(entry("polars.lit").expect("an entry"), [("value", value)]).expect("a call");
-    let expression = checked_expression(Start::Call(literal), vec![]).expect("an expression");
+    let expression = checked_expression(Root::Call(literal), vec![]).expect("an expression");
     let select = checked_call(
         entry("LazyFrame.select").expect("an entry"),
         [("exprs", Value::Many(vec![Value::Expression(expression)]))],
@@ -29,10 +29,10 @@ fn literal(document: &Document) -> &Value {
     let [Value::Expression(expression)] = items.as_slice() else {
         panic!("one expression");
     };
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         panic!("a call starts it");
     };
-    start.argument("value").expect("a value")
+    root.argument("value").expect("a value")
 }
 
 fn float_of(document: &Document) -> f64 {
@@ -45,7 +45,7 @@ fn float_of(document: &Document) -> f64 {
 /// A document of one step, `LazyFrame.select(polars.lit(<argument>))`, where the
 /// argument is `{"<kind>": <number>}` as written.
 fn text_with(kind: &str, number: &str) -> String {
-    r#"{"version":1,"steps":[{"id":"a","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"KIND":NUMBER}}},"methods":[]}}]}}}}]}"#
+    r#"{"version":1,"steps":[{"id":"a","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"KIND":NUMBER}}},"methods":[]}}]}}}}]}"#
         .replace("KIND", kind)
         .replace("NUMBER", number)
 }

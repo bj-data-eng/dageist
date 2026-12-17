@@ -17,7 +17,7 @@ use dageist_catalog::allowed::{
 };
 use dageist_catalog::fill;
 use dageist_engine_contract::{
-    Call, Dtype, EngineError, Expression, Field, Given, Location, Rule, Schema, Segment, Start,
+    Call, Dtype, EngineError, Expression, Field, Given, Location, Root, Rule, Schema, Segment,
     StepId, Value,
 };
 
@@ -331,7 +331,7 @@ impl Walker<'_> {
                     vec![Given::new("name", Value::Columns(vec![name]))],
                 );
                 Value::Expression(Expression::from_parts(
-                    Start::Call(column),
+                    Root::Call(column),
                     vec![Call::from_parts(method, given.clone())],
                 ))
             })
@@ -387,7 +387,7 @@ impl Walker<'_> {
     /// The column read by name, as the expression the walk of a select begins with.
     fn column_expression(name: &str) -> Expression {
         Expression::from_parts(
-            Start::Call(Call::from_parts(
+            Root::Call(Call::from_parts(
                 "polars.col",
                 vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
             )),
@@ -588,7 +588,7 @@ impl Walker<'_> {
                 given.push(Given::new("strict", strict.clone()));
             }
             let cast = Value::Expression(Expression::from_parts(
-                Start::Call(Call::from_parts(
+                Root::Call(Call::from_parts(
                     "polars.col",
                     vec![Given::new("name", Value::Columns(vec![name.clone()]))],
                 )),
@@ -785,7 +785,7 @@ impl Walker<'_> {
             ),
         ];
         let coalesce = Value::Expression(Expression::from_parts(
-            Start::Call(Call::from_parts("polars.coalesce", given)),
+            Root::Call(Call::from_parts("polars.coalesce", given)),
             Vec::new(),
         ));
         let walk = self.walk_select(&two, vec![coalesce])?;

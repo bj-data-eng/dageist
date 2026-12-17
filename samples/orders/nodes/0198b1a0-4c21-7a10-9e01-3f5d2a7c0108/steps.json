@@ -10,7 +10,7 @@
             "many": [
               {
                 "expression": {
-                  "start": {
+                  "root": {
                     "entry": "polars.col",
                     "arguments": {
                       "name": {

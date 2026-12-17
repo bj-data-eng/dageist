@@ -8,7 +8,7 @@ use dageist_catalog::Reason;
 use dageist_editor::document::{Cause, Document};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Location, RequestContext, Segment, Start, StepId, TimeZonePolicy, Value,
+    Location, RequestContext, Root, Segment, StepId, TimeZonePolicy, Value,
 };
 use dageist_text::{Problem, read, write};
 
@@ -106,7 +106,7 @@ fn an_input_named_by_no_free_python_identifier_is_not_written() {
     let document = read("lf.filter(limit)", TimeZonePolicy::Validate).expect("read");
     assert!(matches!(
         document.steps()[0].call().argument("predicates"),
-        Some(Value::Many(items)) if matches!(&items[..], [Value::Expression(expression)] if expression.start() == &Start::Input("limit".to_owned()))
+        Some(Value::Many(items)) if matches!(&items[..], [Value::Expression(expression)] if expression.root() == &Root::Input("limit".to_owned()))
     ));
     for name in ["pl", "lf", "dg", "None", "class", "two words"] {
         let document = Document::new(vec![
@@ -116,11 +116,11 @@ fn an_input_named_by_no_free_python_identifier_is_not_written() {
                 .clone(),
         ])
         .expect("a document")
-        .set_start(
+        .set_root(
             &Location::of_step(0, Some(StepId::new("filter").expect("a name")))
                 .then(Segment::Parameter("predicates".to_owned()))
                 .then(Segment::Item(0)),
-            Start::Input(name.to_owned()),
+            Root::Input(name.to_owned()),
         )
         .expect("the input is set");
         let error = write(&document).expect_err("not written");
@@ -471,7 +471,7 @@ fn none_where_an_expression_goes_is_refused_and_pl_lit_of_none_is_written_out() 
 fn pairs_before_expressions(key: &str) -> Document {
     let column = |name: &str| {
         format!(
-            r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
+            r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
         )
     };
     let json = format!(
@@ -534,7 +534,7 @@ fn a_dtype_in_a_zone_outside_the_database_is_read_under_the_bypass_only() {
 
 #[test]
 fn pairs_whose_names_repeat_are_written_as_a_dict() {
-    let json = r#"{"version":1,"steps":[{"id":"with_columns","call":{"entry":"LazyFrame.with_columns","arguments":{"named_exprs":{"pairs":[[{"columns":["x"]},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}],[{"columns":["x"]},{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]]}}}}]}"#;
+    let json = r#"{"version":1,"steps":[{"id":"with_columns","call":{"entry":"LazyFrame.with_columns","arguments":{"named_exprs":{"pairs":[[{"columns":["x"]},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}],[{"columns":["x"]},{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]]}}}}]}"#;
     let document = Document::read(json, TimeZonePolicy::Validate).expect("the document reads");
     let text = write(&document).expect("written");
     assert_eq!(

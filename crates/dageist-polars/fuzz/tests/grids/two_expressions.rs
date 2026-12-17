@@ -157,8 +157,8 @@ fn operand_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, methods) = given(column, *form, expression_context, "as an expression")?;
-            Ok(expression_from(start, methods))
+            let (root, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(root, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -370,7 +370,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
         .as_ref()
         .ok()
         .filter(|_| held)
-        .map(dageist_polars_fuzz::judge::exact_start_dtype_difference);
+        .map(dageist_polars_fuzz::judge::exact_root_dtype_difference);
     let judged = question.judge(case);
     match (judged.outcome(), held_to_polars.flatten()) {
         (Outcome::BothAllow, Some(difference)) => Judged::new(Outcome::DtypeDiffers(difference)),

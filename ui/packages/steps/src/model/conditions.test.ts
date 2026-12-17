@@ -18,7 +18,7 @@ import {
   linesPath,
   removalOf,
 } from './conditions';
-import { START_SEGMENT, itemSegment, parameterSegment } from './doc';
+import { ROOT_SEGMENT, itemSegment, parameterSegment } from './doc';
 import type { ExpressionView } from './doc';
 
 /** A test of the column `name` against no value. */
@@ -82,7 +82,7 @@ describe('the groups of a condition', () => {
   it('keep their lines at the parameter exprs of their call, under the first call', () => {
     expect(linesPath([itemSegment(2)])).toEqual([
       itemSegment(2),
-      START_SEGMENT,
+      ROOT_SEGMENT,
       parameterSegment('exprs'),
     ]);
     expect(itemsOf(undefined)).toEqual([]);
@@ -109,7 +109,7 @@ describe('how a condition is laid out', () => {
     expect(layout).toEqual({
       word: 'any',
       held: 'group',
-      within: [itemSegment(0), START_SEGMENT, parameterSegment('exprs')],
+      within: [itemSegment(0), ROOT_SEGMENT, parameterSegment('exprs')],
       lines,
     });
     expect(conditionLayoutOf(list(group(ALL, [test('a')]))).word).toBe('all');

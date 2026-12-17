@@ -161,7 +161,7 @@ pub enum Family {
     /// change the case of and replace part of the name of what it gives.
     Names,
     /// What an expression begins with: `col`, `lit`.
-    Start,
+    Functions,
     /// Conditions: `when`, `then`, `otherwise`.
     Condition,
 }
@@ -192,7 +192,7 @@ impl Family {
         Self::Nulls,
         Self::Conversion,
         Self::Names,
-        Self::Start,
+        Self::Functions,
         Self::Condition,
     ];
 
@@ -223,7 +223,7 @@ impl Family {
             Self::Nulls => "nulls",
             Self::Conversion => "conversion",
             Self::Names => "names",
-            Self::Start => "start",
+            Self::Functions => "functions",
             Self::Condition => "condition",
         }
     }

@@ -1258,7 +1258,7 @@ mod streams {
         };
         use dageist_engine_contract::{
             AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineError,
-            Expression, Field, FileFormat, Given, Inputs, RequestContext, Schema, Start,
+            Expression, Field, FileFormat, Given, Inputs, RequestContext, Root, Schema,
             StepDecision, StepId, Value, WalkTurn,
         };
 
@@ -1314,14 +1314,14 @@ mod streams {
         drop(unequal);
 
         let rhs = Value::Expression(Expression::from_parts(
-            Start::Call(Call::from_parts(
+            Root::Call(Call::from_parts(
                 "polars.lit",
                 vec![Given::new("value", Value::String(literal))],
             )),
             Vec::new(),
         ));
         let comparison = Value::Expression(Expression::from_parts(
-            Start::Call(Call::from_parts(
+            Root::Call(Call::from_parts(
                 "polars.col",
                 vec![Given::new("name", Value::Columns(vec!["text".to_owned()]))],
             )),
@@ -1774,7 +1774,7 @@ mod streams {
         };
         use dageist_engine_contract::{
             Call, Change, ColumnChange, ColumnValues, Counted, Expression, Field, FirstValues,
-            Given, NativeOutcome, Preview, Schema, Start, StepId, StepRows, Value,
+            Given, NativeOutcome, Preview, Root, Schema, StepId, StepRows, Value,
         };
 
         fn collect(
@@ -1926,7 +1926,7 @@ mod streams {
                     "named_exprs",
                     Value::Pairs(vec![(
                         Value::Columns(vec!["b".into()]),
-                        Value::Expression(Expression::from_parts(Start::Call(column), Vec::new())),
+                        Value::Expression(Expression::from_parts(Root::Call(column), Vec::new())),
                     )]),
                 )],
             );

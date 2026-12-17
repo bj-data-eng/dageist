@@ -6,7 +6,7 @@ import { decodeCatalogue } from '@dageist/host';
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import {
-  HOLE_START,
+  HOLE_ROOT,
   bare,
   calls,
   expressionFrom,
@@ -26,7 +26,7 @@ import {
   listsExpressionRow,
   listsOf,
   noAddition,
-  startWordOf,
+  rootWordOf,
   valueDrawing,
 } from './words';
 
@@ -43,10 +43,10 @@ const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 
 /** Every word of the editor that opens a list, in each form it takes. */
 const WORDS: readonly ListedWord[] = [
-  { word: 'chainStart' },
-  { word: 'functionStart', options: true },
-  { word: 'functionStart', options: false },
-  { word: 'typedStart' },
+  { word: 'root' },
+  { word: 'rootFunction', options: true },
+  { word: 'rootFunction', options: false },
+  { word: 'typedRoot' },
   { word: 'method', options: true },
   { word: 'method', options: false },
   { word: 'insertion', wraps: true },
@@ -64,7 +64,7 @@ describe('the groups each kind of word may list', () => {
     for (const word of WORDS) {
       const table = GROUPS_OF_WORD[word.word];
       const lacks: readonly Group[] =
-        (word.word === 'method' || word.word === 'step' || word.word === 'functionStart') &&
+        (word.word === 'method' || word.word === 'step' || word.word === 'rootFunction') &&
         !word.options
           ? ['options']
           : word.word === 'value' && !word.fromPath
@@ -91,17 +91,17 @@ describe('the groups each kind of word may list', () => {
 
 describe('the groups a word lists', () => {
   it('are the functions, inputs and columns for the word an expression begins with', () => {
-    expect(listsOf({ word: 'chainStart' })).toEqual(['functions', 'inputs', 'fields']);
+    expect(listsOf({ word: 'root' })).toEqual(['functions', 'inputs', 'fields']);
   });
 
   it('are the options, where the function has some, then the functions, inputs and columns, for the word a function call begins with', () => {
-    expect(listsOf({ word: 'functionStart', options: true })).toEqual([
+    expect(listsOf({ word: 'rootFunction', options: true })).toEqual([
       'options',
       'functions',
       'inputs',
       'fields',
     ]);
-    expect(listsOf({ word: 'functionStart', options: false })).toEqual([
+    expect(listsOf({ word: 'rootFunction', options: false })).toEqual([
       'functions',
       'inputs',
       'fields',
@@ -110,7 +110,7 @@ describe('the groups a word lists', () => {
 
   it('are the literals first, then the functions, inputs and columns, for the word a literal begins with', () => {
     // The literal is retyped where it stands, so its list offers what a literal is parsed as.
-    expect(listsOf({ word: 'typedStart' })).toEqual(['values', 'functions', 'inputs', 'fields']);
+    expect(listsOf({ word: 'typedRoot' })).toEqual(['values', 'functions', 'inputs', 'fields']);
   });
 
   it('are the options, where the method has some, then the methods, for the name of a method', () => {
@@ -158,9 +158,9 @@ describe('the groups a word lists', () => {
 describe('the groups a kind of word may list', () => {
   it('hold every group the list of a word of that kind lists', () => {
     const words = [
-      { word: 'chainStart' },
-      { word: 'functionStart', options: true },
-      { word: 'functionStart', options: false },
+      { word: 'root' },
+      { word: 'rootFunction', options: true },
+      { word: 'rootFunction', options: false },
       { word: 'method', options: true },
       { word: 'method', options: false },
       { word: 'insertion', wraps: true },
@@ -192,10 +192,10 @@ describe('the adding of a part that has none', () => {
     const word: TakesNoAddition<'word'> = true;
     const entry: TakesNoAddition<'entry'> = true;
     const method: TakesNoAddition<'method'> = false;
-    const chainStart: TakesNoAddition<'chainStart'> = false;
-    const startWord: TakesNoAddition<'startWord'> = false;
+    const root: TakesNoAddition<'root'> = false;
+    const rootWord: TakesNoAddition<'rootWord'> = false;
     const step: TakesNoAddition<'step'> = false;
-    expect([word, entry, method, chainStart, startWord, step]).toEqual([
+    expect([word, entry, method, root, rootWord, step]).toEqual([
       true,
       true,
       false,
@@ -209,7 +209,7 @@ describe('the adding of a part that has none', () => {
 describe('how a slot draws the value it holds', () => {
   it('is as a word for no value, and for a connected input or a numeric or string literal that is not in the document', () => {
     expect(valueDrawing(null, true)).toEqual({ drawn: 'word', shape: { kind: 'unset' } });
-    expect(valueDrawing(expressionFrom(HOLE_START), true)).toEqual({
+    expect(valueDrawing(expressionFrom(HOLE_ROOT), true)).toEqual({
       drawn: 'word',
       shape: { kind: 'unset' },
     });
@@ -227,17 +227,17 @@ describe('how a slot draws the value it holds', () => {
 
   it('is as a word that a method can follow for a connected input, and a numeric or string literal, in the document', () => {
     expect(valueDrawing(expressionFrom(input('as_of')), true)).toEqual({
-      drawn: 'start',
+      drawn: 'root',
       shape: { kind: 'input', name: 'as_of' },
     });
     expect(valueDrawing(expressionFrom(calls(lit({ kind: 'integer', shown: '5' }))), true)).toEqual(
       {
-        drawn: 'start',
+        drawn: 'root',
         shape: { kind: 'literal', shown: '5', isString: false },
       },
     );
     expect(valueDrawing(expressionFrom(calls(lit({ kind: 'string', value: 'a' }))), true)).toEqual({
-      drawn: 'start',
+      drawn: 'root',
       shape: { kind: 'literal', shown: 'a', isString: true },
     });
   });
@@ -296,9 +296,9 @@ describe('how an expression is laid out', () => {
   });
 
   it('is as the word it begins with for a column, an input and no value yet', () => {
-    expect(expressionBodyOf(expressionFrom(calls(col('document_id'))))).toEqual({ body: 'start' });
-    expect(expressionBodyOf(expressionFrom(input('as_of')))).toEqual({ body: 'start' });
-    expect(expressionBodyOf(expressionFrom(HOLE_START))).toEqual({ body: 'start' });
+    expect(expressionBodyOf(expressionFrom(calls(col('document_id'))))).toEqual({ body: 'root' });
+    expect(expressionBodyOf(expressionFrom(input('as_of')))).toEqual({ body: 'root' });
+    expect(expressionBodyOf(expressionFrom(HOLE_ROOT))).toEqual({ body: 'root' });
   });
 
   it('is as the numeric or string literal it begins with, not as the function that holds it', () => {
@@ -321,20 +321,20 @@ describe('the word an expression begins with', () => {
       expressionFrom(calls(lit({ kind: 'integer', shown: '5' })), [bare('Expr.abs')]),
     );
 
-    expect(startWordOf(typed)).toEqual({ word: 'typedStart' });
-    expect(listsOf(startWordOf(typed))).toContain('values');
+    expect(rootWordOf(typed)).toEqual({ word: 'typedRoot' });
+    expect(listsOf(rootWordOf(typed))).toContain('values');
   });
 
   it('is the word that lists the options of a function for an expression that begins with one, where it has some', () => {
     const body = expressionBodyOf(expressionFrom(calls(bare('polars.datetime'))));
 
-    expect(startWordOf(body, true)).toEqual({ word: 'functionStart', options: true });
-    expect(startWordOf(body, false)).toEqual({ word: 'functionStart', options: false });
-    expect(listsOf(startWordOf(body, true))).toEqual(['options', 'functions', 'inputs', 'fields']);
-    expect(listsOf(startWordOf(body, false))).not.toContain('options');
+    expect(rootWordOf(body, true)).toEqual({ word: 'rootFunction', options: true });
+    expect(rootWordOf(body, false)).toEqual({ word: 'rootFunction', options: false });
+    expect(listsOf(rootWordOf(body, true))).toEqual(['options', 'functions', 'inputs', 'fields']);
+    expect(listsOf(rootWordOf(body, false))).not.toContain('options');
     // The options a column or an input has are none, whatever is asked.
-    expect(startWordOf(expressionBodyOf(expressionFrom(calls(col('document_id')))), true)).toEqual({
-      word: 'chainStart',
+    expect(rootWordOf(expressionBodyOf(expressionFrom(calls(col('document_id')))), true)).toEqual({
+      word: 'root',
     });
   });
 
@@ -342,10 +342,10 @@ describe('the word an expression begins with', () => {
     for (const body of [
       expressionBodyOf(expressionFrom(calls(col('document_id')))),
       expressionBodyOf(expressionFrom(input('as_of'))),
-      expressionBodyOf(expressionFrom(HOLE_START)),
+      expressionBodyOf(expressionFrom(HOLE_ROOT)),
     ]) {
-      expect(startWordOf(body)).toEqual({ word: 'chainStart' });
-      expect(listsOf(startWordOf(body))).not.toContain('values');
+      expect(rootWordOf(body)).toEqual({ word: 'root' });
+      expect(listsOf(rootWordOf(body))).not.toContain('values');
     }
   });
 });
@@ -422,7 +422,7 @@ describe('adding a method after the column of a comparison line', () => {
   });
 
   it('is offered where the column is not set, saying so', () => {
-    expect(fieldInsertion(testOf(expressionFrom(HOLE_START, [bare('Expr.eq')])))).toEqual({
+    expect(fieldInsertion(testOf(expressionFrom(HOLE_ROOT, [bare('Expr.eq')])))).toEqual({
       label: 'Add a method after the column',
       at: 0,
     });
@@ -441,13 +441,7 @@ describe('adding a method after the column of a comparison line', () => {
 
 describe('what can be done to a part', () => {
   it('is adding after it and taking it away for what an expression begins with, a method, a step and a line', () => {
-    for (const kind of [
-      'chainStart',
-      'method',
-      'step',
-      'conditionHead',
-      'conditionLine',
-    ] as const) {
+    for (const kind of ['root', 'method', 'step', 'conditionHead', 'conditionLine'] as const) {
       expect(actionsOf(kind), kind).toEqual({ add: true, remove: true });
     }
   });
@@ -458,8 +452,8 @@ describe('what can be done to a part', () => {
   });
 
   it('is adding a method after it, and taking it away where the word is one of several, for a connected input or a literal in the document', () => {
-    expect(actionsOf('startWord', true)).toEqual({ add: true, remove: true });
-    expect(actionsOf('startWord', false)).toEqual({ add: true, remove: false });
+    expect(actionsOf('rootWord', true)).toEqual({ add: true, remove: true });
+    expect(actionsOf('rootWord', false)).toEqual({ add: true, remove: false });
   });
 
   it('is taking it away only for an entry of pairs', () => {

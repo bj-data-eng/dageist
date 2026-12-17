@@ -11,7 +11,7 @@
 import type { InsertionPointView, InsertionPointRequest } from '@dageist/host';
 
 import type { Path } from './doc';
-import { START_SEGMENT, methodSegment, under } from './doc';
+import { ROOT_SEGMENT, methodSegment, under } from './doc';
 import { insertionPointRequest } from './insertionPoint';
 
 /**
@@ -21,7 +21,7 @@ import { insertionPointRequest } from './insertionPoint';
  * the engine reads as the end of the expression to put inside the function.
  */
 export function wrapPathOf(path: Path, at: number): Path {
-  return under(path, at === 0 ? START_SEGMENT : methodSegment(at - 1));
+  return under(path, at === 0 ? ROOT_SEGMENT : methodSegment(at - 1));
 }
 
 /**

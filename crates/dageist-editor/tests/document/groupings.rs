@@ -52,9 +52,9 @@ fn location_of(id: &str, way: Vec<Segment>) -> Location {
 fn a_step_that_groups_is_written_back_exactly() {
     let text = concat!(
         r#"{"version":1,"steps":[{"id":"g","call":{"entry":"LazyFrame.group_by","arguments":{"by":{"many":["#,
-        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}]},"maintain_order":{"boolean":true}}},"#,
+        r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[]}}]},"maintain_order":{"boolean":true}}},"#,
         r#""methods":[{"entry":"LazyGroupBy.having","arguments":{"predicates":{"many":["#,
-        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]}}},"#,
+        r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[]}}]}}},"#,
         r#"{"entry":"LazyGroupBy.len","arguments":{"name":{"string":"rows"}}}]},"#,
         r#"{"id":"s","call":{"entry":"LazyFrame.head","arguments":{}}}]}"#,
     );

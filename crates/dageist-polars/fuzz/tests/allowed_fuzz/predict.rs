@@ -65,7 +65,7 @@ pub enum Verdict {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Traced {
     pub location: Location,
-    pub start: Option<Representative>,
+    pub root: Option<Representative>,
     pub methods: Vec<Option<Representative>>,
 }
 
@@ -78,10 +78,10 @@ pub struct Prediction {
 /// What the walk found the expression to have after its first call and each method: what the next
 /// call follows, which is not what a call offered without an argument's dtype says it gives.
 fn traced(case: &Case, expression: &WalkedExpression) -> Traced {
-    let (start, methods) = ask_polars::claimed_classes(&case.document.steps()[0], expression);
+    let (root, methods) = ask_polars::claimed_classes(&case.document.steps()[0], expression);
     Traced {
         location: expression.location().clone(),
-        start,
+        root,
         methods,
     }
 }

@@ -56,12 +56,12 @@ import {
   inputGroup,
   listedGroups,
   methodGroups,
-  startFunctions,
+  rootFunctions,
   valueGroup,
   wrapFunctions,
 } from './engineLists';
 import { OptionRows, freshKey, optionOffers, useOptionToggle } from './Parameters';
-import { FunctionStart, markOpening, markOpeningAfterWrap } from './Starts';
+import { RootFunction, markOpening, markOpeningAfterWrap } from './RootFunction';
 import { useListState, usePositions } from './positions';
 import type { ExpressionBlocksProps, MethodInsertionProps } from './expressionDrawing';
 import { ConditionBlocks, ValueSlot, useIsWrongAt } from './Values';
@@ -82,7 +82,7 @@ import { addedCase, casesOf, testsPathOf } from './model/cases';
 import { methodOptionParameters } from './model/controls';
 import type { ExpressionView } from './model/doc';
 import {
-  START_SEGMENT,
+  ROOT_SEGMENT,
   expressionOf,
   fieldNameOf,
   givenOf,
@@ -99,7 +99,7 @@ import { assertNever, findColumn } from './model/frame';
 import { findInput, inputLines } from './model/inputs';
 import type { PreparedOffer } from './model/offers';
 import { chosenOptions } from './model/offers';
-import { insertionPointRequest, startRequest, within } from './model/insertionPoint';
+import { insertionPointRequest, rootRequest, within } from './model/insertionPoint';
 import type { ExpressionDtypes } from './model/report';
 import { methodHint } from './model/report';
 import {
@@ -107,13 +107,13 @@ import {
   inputArgument,
   listArgument,
   literalExpression,
-  literalStart,
+  literalRoot,
 } from './model/requests';
-import { START_TONE, startLayoutOf } from './model/starts';
+import { ROOT_FUNCTION_TONE, rootFunctionLayoutOf } from './model/rootFunctions';
 import { movesOf } from './model/moves';
 import type { MoveOffer } from './model/moves';
 import { holdsValue, wrapPathOf, wrapRequest } from './model/wraps';
-import { OFFERED_INPUTS, actionsOf, expressionBodyOf, startWordOf } from './model/words';
+import { OFFERED_INPUTS, actionsOf, expressionBodyOf, rootWordOf } from './model/words';
 
 /** How every drag-and-drop area in the editor is set up. */
 export interface DragSettings {
@@ -652,57 +652,54 @@ export function ExpressionBlocks({
     setInsertion(null);
     setOpensMethods(false);
   }, []);
-  const { start, methods: allMethods } = expression;
+  const { root, methods: allMethods } = expression;
   const expressionBody = expressionBodyOf(expression);
   const when = expressionBody.body === 'when' ? expressionBody.layout : null;
   // The methods of the condition (its `then`, further `when`/`then` pairs and `otherwise`) come
   // first, and the other methods after them.
   const before = when?.before ?? 0;
   const methods = allMethods.slice(before);
-  const startPath = under(path, START_SEGMENT);
-  const startsWrong = wrongAt(startPath);
-  const startCall = start.kind === 'call' ? start.call : null;
-  const name = startCall === null ? null : fieldNameOf(startCall);
-  const startName = name ?? (start.kind === 'input' ? start.name : '');
-  const unset = start.kind === 'hole';
-  const startInput = start.kind === 'input' ? findInput(node, start.name) : null;
+  const rootPath = under(path, ROOT_SEGMENT);
+  const rootWrong = wrongAt(rootPath);
+  const rootCall = root.kind === 'call' ? root.call : null;
+  const name = rootCall === null ? null : fieldNameOf(rootCall);
+  const rootName = name ?? (root.kind === 'input' ? root.name : '');
+  const unset = root.kind === 'hole';
+  const rootInput = root.kind === 'input' ? findInput(node, root.name) : null;
   const column = name === null ? null : findColumn(frame, name);
   // The word the expression begins with, which that first list of methods opens against.
-  const [startWord, setStartWord] = useState<HTMLElement | null>(null);
+  const [rootWord, setRootWord] = useState<HTMLElement | null>(null);
   const adding: Insertion | null =
     insertion ??
-    (opensMethods && startWord !== null ? { at: methods.length, anchor: startWord } : null);
+    (opensMethods && rootWord !== null ? { at: methods.length, anchor: rootWord } : null);
   // What the expression may begin with: the functions, the connected inputs and the columns the
   // engine allows.
-  const startList = useListState();
-  const startKnown = positions.length > 0;
+  const rootList = useListState();
+  const rootKnown = positions.length > 0;
   // A function the expression begins with has options, which are set from the word it is named by.
-  const startEntry = startCall === null ? null : (catalogue.entries.get(startCall.entry) ?? null);
-  const startLayout = startLayoutOf(startEntry);
-  const toggleStartOption = useOptionToggle(startPath);
-  const startOptionsAsked = useOptions(
-    startList.open &&
-      expressionBody.body === 'function' &&
-      startEntry !== null &&
-      startCall !== null
-      ? { entry: startEntry.id, chosen: chosenOptions(startEntry, startCall.arguments) }
+  const rootEntry = rootCall === null ? null : (catalogue.entries.get(rootCall.entry) ?? null);
+  const rootFunctionLayout = rootFunctionLayoutOf(rootEntry);
+  const toggleRootOption = useOptionToggle(rootPath);
+  const rootOptionsAsked = useOptions(
+    rootList.open && expressionBody.body === 'function' && rootEntry !== null && rootCall !== null
+      ? { entry: rootEntry.id, chosen: chosenOptions(rootEntry, rootCall.arguments) }
       : null,
   );
-  const startOffers = useOffers(startList.open && startKnown ? startRequest(positions) : null);
-  const startFits = useCandidateFits(
-    startKnown ? { start: positions, argument: null } : null,
-    startList.open,
+  const rootOffers = useOffers(rootList.open && rootKnown ? rootRequest(positions) : null);
+  const rootFits = useCandidateFits(
+    rootKnown ? { start: positions, argument: null } : null,
+    rootList.open,
     frame,
     node,
   );
   // What is typed into the list of a literal the expression begins with is parsed as the literal
   // it is retyped as.
-  const startReadings = useReadTyped(
-    startList.open && expressionBody.body === 'typed'
+  const rootReadings = useReadTyped(
+    rootList.open && expressionBody.body === 'typed'
       ? {
-          text: startList.typed,
+          text: rootList.typed,
           typed: { kind: 'expression' },
-          slot: startKnown ? { start: positions, argument: null } : null,
+          slot: rootKnown ? { start: positions, argument: null } : null,
         }
       : null,
   );
@@ -713,7 +710,7 @@ export function ExpressionBlocks({
     };
   };
   // An expression is taken away by the word it begins with, and a method is added after it.
-  const expressionActions = actionsOf('chainStart');
+  const expressionActions = actionsOf('root');
   const removeExpression = expressionActions.remove
     ? { label: 'Remove the expression', onPress: onRemove }
     : null;
@@ -722,42 +719,42 @@ export function ExpressionBlocks({
     at: number,
   ): { label: string; onPress: (anchor: HTMLElement) => void } | null =>
     expressionActions.add ? { label, onPress: addAt(at) } : null;
-  const startOffer = (typed: string): OfferGroup[] => {
+  const rootOffer = (typed: string): OfferGroup[] => {
     const rows = {
       frame,
       node,
       typed,
-      fits: startFits,
-      readings: startReadings,
+      fits: rootFits,
+      readings: rootReadings,
       inputs: OFFERED_INPUTS,
       onLiteral: (picked: LiteralView) => {
-        void edits.setStart(path, literalStart(picked));
+        void edits.setRoot(path, literalRoot(picked));
       },
       onInput: (picked: string) => {
-        void edits.setStart(path, { kind: 'input', name: picked });
+        void edits.setRoot(path, { kind: 'input', name: picked });
       },
       onField: (picked: string) => {
-        void edits.setStart(path, { kind: 'field', name: picked });
+        void edits.setRoot(path, { kind: 'column', name: picked });
       },
     };
-    return listedGroups(startWordOf(expressionBody, startLayout.options.length > 0), {
+    return listedGroups(rootWordOf(expressionBody, rootFunctionLayout.options.length > 0), {
       options: () =>
-        startCall === null
+        rootCall === null
           ? []
           : [
               optionOffers(
-                startLayout.options,
-                new Set(startCall.arguments.map((held) => held.parameter)),
+                rootFunctionLayout.options,
+                new Set(rootCall.arguments.map((held) => held.parameter)),
                 typed,
-                toggleStartOption,
-                startOptionsAsked,
+                toggleRootOption,
+                rootOptionsAsked,
               ),
             ],
       values: () => [valueGroup(rows)],
       functions: () =>
-        startFunctions(catalogue, startOffers, startKnown, typed, (id) => {
+        rootFunctions(catalogue, rootOffers, rootKnown, typed, (id) => {
           markOpening(fresh, step.id, path, catalogue.entries.get(id) ?? null);
-          void edits.startWith(path, id);
+          void edits.setRootFunction(path, id);
         }),
       inputs: () => [inputGroup(rows)],
       fields: () => [fieldGroup(rows)],
@@ -822,9 +819,9 @@ export function ExpressionBlocks({
     );
   };
   // The word `element` comes from the catalogue; one it lacks keeps its Polars name and says so.
-  const elementStart = elementEntry(catalogue);
-  const elementWord = elementStart?.name ?? 'element';
-  const elementHint = elementStart?.hint ?? 'not in the catalogue';
+  const elementRoot = elementEntry(catalogue);
+  const elementWord = elementRoot?.name ?? 'element';
+  const elementHint = elementRoot?.hint ?? 'not in the catalogue';
   const [whenWord, thenWord, otherwiseWord] = [
     wordOfCondition(catalogue, 'when'),
     wordOfCondition(catalogue, 'then'),
@@ -833,7 +830,7 @@ export function ExpressionBlocks({
   const lacking = (['when', 'then', 'otherwise'] as const)
     .filter((which) => conditionEntry(catalogue, which) === null)
     .map((which) => conditionId(which));
-  const startSlot = (
+  const rootSlot = (
     label: string,
     tone: Tone,
     look: Look,
@@ -852,15 +849,15 @@ export function ExpressionBlocks({
           label={label}
           tone={tone}
           look={look}
-          wrong={startsWrong}
+          wrong={rootWrong}
           names
           openNow={fresh.id === freshKey(step.id, path)}
-          buttonRef={setStartWord}
+          buttonRef={setRootWord}
           describedAs={describedAs}
           placeholder="Search the functions, inputs and columns"
-          offers={startOffer}
-          onOpenChange={startList.onOpenChange}
-          onType={startList.onType}
+          offers={rootOffer}
+          onOpenChange={rootList.onOpenChange}
+          onType={rootList.onType}
         />
       </Hint>
     </Piece>
@@ -908,7 +905,7 @@ export function ExpressionBlocks({
                       tone="function"
                       look="plain"
                       names
-                      buttonRef={first ? setStartWord : keepNothing}
+                      buttonRef={first ? setRootWord : keepNothing}
                       describedAs={
                         first
                           ? `Function ${text}, which the expression begins with`
@@ -990,9 +987,9 @@ export function ExpressionBlocks({
               label={elementWord}
               tone="function"
               look="plain"
-              wrong={startsWrong || elementStart === null}
+              wrong={rootWrong || elementRoot === null}
               names
-              buttonRef={setStartWord}
+              buttonRef={setRootWord}
               describedAs={`Function ${elementWord}, which the expression begins with`}
               placeholder="Search the functions"
               offers={(typed) => [
@@ -1009,22 +1006,20 @@ export function ExpressionBlocks({
         {methodsDrawn}
       </>
     );
-  } else if (expressionBody.body === 'function' && startCall !== null) {
+  } else if (expressionBody.body === 'function' && rootCall !== null) {
     // A function the editor has no word of its own for is drawn as its name, with what it was given.
     body = (
-      <FunctionStart
-        entry={startEntry}
-        call={startCall}
-        callPath={startPath}
+      <RootFunction
+        entry={rootEntry}
+        call={rootCall}
+        callPath={rootPath}
         frame={frame}
-        name={startSlot(
-          startEntry?.name ?? startCall.entry,
-          START_TONE,
+        name={rootSlot(
+          rootEntry?.name ?? rootCall.entry,
+          ROOT_FUNCTION_TONE,
           'plain',
-          [
-            `${startEntry?.name ?? startCall.entry} · ${startEntry?.hint ?? 'not in the catalogue'}`,
-          ],
-          `Function ${startEntry?.name ?? startCall.entry}, which the expression begins with`,
+          [`${rootEntry?.name ?? rootCall.entry} · ${rootEntry?.hint ?? 'not in the catalogue'}`],
+          `Function ${rootEntry?.name ?? rootCall.entry}, which the expression begins with`,
         )}
         methods={methods.length > 0 ? methodsDrawn : null}
       />
@@ -1033,7 +1028,7 @@ export function ExpressionBlocks({
     // A literal is drawn as the word it is shown by, with its methods after it.
     body = (
       <>
-        {startSlot(
+        {rootSlot(
           expressionBody.shown,
           'value',
           expressionBody.isString ? 'quoted' : 'plain',
@@ -1046,14 +1041,14 @@ export function ExpressionBlocks({
   } else {
     body = (
       <>
-        {startSlot(
-          unset ? 'column' : startName,
-          unset ? 'value' : start.kind === 'input' ? 'input' : 'column',
+        {rootSlot(
+          unset ? 'column' : rootName,
+          unset ? 'value' : root.kind === 'input' ? 'input' : 'column',
           unset ? 'none' : 'plain',
-          startInput === null ? fieldHint(column) : inputLines(startInput),
+          rootInput === null ? fieldHint(column) : inputLines(rootInput),
           unset
             ? 'The column, input or function the expression begins with, not set'
-            : `${start.kind === 'input' ? 'Input' : 'Column'} ${startName}, which the expression begins with`,
+            : `${root.kind === 'input' ? 'Input' : 'Column'} ${rootName}, which the expression begins with`,
         )}
         {methodsDrawn}
       </>

@@ -15,12 +15,12 @@ use super::literals::{
     typed_list_of, widens,
 };
 use super::nulls::{
-    Comparisons, is_a_null, is_not_elementwise, keeps_a_null, root_is_a_temporal_with_a_null_part,
-    starts_from_a_null, with_null_columns_as_literals,
+    Comparisons, is_a_null, is_not_elementwise, keeps_a_null, root_is_a_null,
+    root_is_a_temporal_with_a_null_part, with_null_columns_as_literals,
 };
 use super::output_names::{
-    Root, flattens_its_inputs, name_after, named_by_col, names_after, picks_by_a_pattern,
-    root_through, start_name,
+    RootName, flattens_its_inputs, name_after, named_by_col, names_after, picks_by_a_pattern,
+    root_output_name, root_through,
 };
 use super::structs::{StructInput, width_after};
 use super::time::{Met, incompatible_bounds, is_folded_into_a_literal, range_class, unit_after};
@@ -52,19 +52,19 @@ use dageist_catalog::call::{
 };
 use dageist_catalog::{Applies, Counting};
 use dageist_engine_contract::{
-    Call, Dtype, EngineError, Expression, InputLiteral, Rule, Segment, Start, TimeUnit, Value,
+    Call, Dtype, EngineError, Expression, InputLiteral, Root, Rule, Segment, TimeUnit, Value,
 };
 use std::borrow::Cow;
 
 impl Walker<'_> {
     /// Whether `expression` begins with a call that picks no column of the table, as `nth()` does
     /// and an index that `strict` set to false leaves out does: Polars makes no expression of it.
-    fn starts_from_no_column(&self, expression: &Expression) -> bool {
+    fn root_picks_no_column(&self, expression: &Expression) -> bool {
         matches!(
-            expression.start(),
-            Start::Call(start)
+            expression.root(),
+            Root::Call(root)
                 if matches!(
-                    picked(start, self.read_against(), self.in_a_pivot_aggregate()),
+                    picked(root, self.read_against(), self.in_a_pivot_aggregate()),
                     Some(Picked::Columns(names)) if names.is_empty()
                 )
         )
@@ -107,7 +107,7 @@ impl Walker<'_> {
         // The values of a condition end the predicate where the condition is
         // all the expression is: a method that goes on from it is what ends it.
         let values_end = held == Some(true)
-            && matches!(expression.start(), Start::Call(start) if admitted_entry(start).applies() == Applies::Condition)
+            && matches!(expression.root(), Root::Call(root) if admitted_entry(root).applies() == Applies::Condition)
             && expression
                 .methods()
                 .iter()
@@ -139,34 +139,34 @@ impl Walker<'_> {
         // Whether the expression begins with a connected list, which the words of a refusal then
         // say.
         let from_a_list =
-            matches!(expression.start(), Start::Input(name) if self.is_input_list(name));
+            matches!(expression.root(), Root::Input(name) if self.is_input_list(name));
         let mut calls: Vec<WalkedCall> = Vec::new();
         let mut last_end: Option<Ending> = None;
         let mut cur = Cur::Dead;
-        let mut start_given: Option<String> = None;
+        let mut root_given: Option<String> = None;
         // What a function that finds the supertype of its expressions gives, which is not what the
         // first call itself says: that supertype, and the unit, the zone and the width it has where
         // the expressions agree on one.
-        let mut start_met: Option<Met> = None;
-        let mut start_arguments: Vec<(String, Operand)> = Vec::new();
-        match expression.start() {
-            Start::Call(start) => {
-                self.path.push(Segment::Start);
-                start_arguments = self.arguments(start, values_end)?;
+        let mut root_met: Option<Met> = None;
+        let mut root_arguments: Vec<(String, Operand)> = Vec::new();
+        match expression.root() {
+            Root::Call(root) => {
+                self.path.push(Segment::Root);
+                root_arguments = self.arguments(root, values_end)?;
                 self.path.pop();
             }
-            Start::Input(_) | Start::Hole => {}
+            Root::Input(_) | Root::Hole => {}
         }
         // Whether the first call is a call given what gives no expression that it does not leave
         // out.
-        let start_given_none = matches!(
-            expression.start(),
-            Start::Call(start) if gives_none_given(start, &start_arguments, false)
+        let root_given_none = matches!(
+            expression.root(),
+            Root::Call(root) if gives_none_given(root, &root_arguments, false)
         );
         // The operands as they stand in the call, which a struct pairs with its inputs by position.
-        let all_start_arguments = start_arguments.clone();
-        if !start_given_none && let Start::Call(start) = expression.start() {
-            start_arguments = without_what_is_left_out(start, start_arguments);
+        let all_start_arguments = root_arguments.clone();
+        if !root_given_none && let Root::Call(root) = expression.root() {
+            root_arguments = without_what_is_left_out(root, root_arguments);
         }
         let Some(context) = context else {
             self.blind("the context of the expression is not known");
@@ -185,21 +185,21 @@ impl Walker<'_> {
             });
             return Ok(unsaid);
         };
-        match expression.start() {
-            Start::Call(start) => {
-                self.path.push(Segment::Start);
-                let entry = admitted_entry(start);
+        match expression.root() {
+            Root::Call(root) => {
+                self.path.push(Segment::Root);
+                let entry = admitted_entry(root);
                 let takes_expressions = takes_expressions(entry);
                 let counted_by_arguments = Counting::of(entry, &[]) == Some(Counting::TheArguments);
                 // The two ends of a range of `Datetime` values are in one time zone, as the two
                 // ends of a linear space are: Polars finds no dtype that two zones have in common.
                 let clash = if matches!(
-                    start.entry_id(),
+                    root.entry_id(),
                     "polars.datetime_range" | "polars.linear_space"
                 ) {
-                    self.bounds_clash(&start_arguments)
-                } else if meets_by_supertype(start.entry_id()) {
-                    self.meeting_clash(&start_arguments)
+                    self.bounds_clash(&root_arguments)
+                } else if meets_by_supertype(root.entry_id()) {
+                    self.meeting_clash(&root_arguments)
                 } else {
                     None
                 };
@@ -207,18 +207,18 @@ impl Walker<'_> {
                 // dtype is known, as for a method: the tables are not asked of one that is not, and
                 // Polars may refuse it for its dtype.
                 let class = self
-                    .start_class(start)?
+                    .root_class(root)?
                     .or_else(|| {
-                        range_class(start, &start_arguments, self.questions.time_zone_policy())
+                        range_class(root, &root_arguments, self.questions.time_zone_policy())
                     })
                     .filter(|_| {
                         !takes_expressions
                             || counted_by_arguments
-                            || start_arguments
+                            || root_arguments
                                 .iter()
                                 .all(|(_, operand)| operand.dtype.is_some())
                     });
-                self.blind_to_a_missing_column(start);
+                self.blind_to_a_missing_column(root);
                 // A function that takes expressions is judged for what it is given, and gives as
                 // many values as its widest argument.
                 // A numeric literal without an explicit dtype, alone or through the calls that keep
@@ -226,30 +226,30 @@ impl Walker<'_> {
                 // keeps it open beside the expressions it is combined with, and finds no supertype
                 // of it and a `Datetime`, so the supertype is left not known where the function
                 // finds the supertype of its expressions (#227).
-                let kept_open = |operand: &Operand| meets(start.entry_id()) && operand.open;
-                let given: Vec<(&str, Representative)> = start_arguments
+                let kept_open = |operand: &Operand| meets(root.entry_id()) && operand.open;
+                let given: Vec<(&str, Representative)> = root_arguments
                     .iter()
                     .filter(|(_, operand)| !kept_open(operand))
                     .filter_map(|(name, operand)| operand.dtype.map(|dtype| (name.as_str(), dtype)))
                     .collect();
-                let unclassed: Vec<&str> = start_arguments
+                let unclassed: Vec<&str> = root_arguments
                     .iter()
                     .filter(|(_, operand)| operand.dtype.is_none() || kept_open(operand))
                     .map(|(name, _)| name.as_str())
                     .collect();
-                let (words, _) = option_words(start, entry);
+                let (words, _) = option_words(root, entry);
                 let words: Vec<(&str, &str)> = words
                     .iter()
                     .map(|(name, word)| (name.as_str(), word.as_str()))
                     .collect();
-                let time_zones = time_zones(start, entry);
+                let time_zones = time_zones(root, entry);
                 // The fields of a column that is a struct, which its schema gives, and what a function
                 // that makes a struct is made of.
-                let start_fields = self
-                    .start_dtype(start)
+                let root_fields = self
+                    .root_dtype(root)
                     .and_then(|dtype| Fields::of_dtype(&dtype));
                 let inputs_made: Vec<StructInput> =
-                    self.struct_inputs_made(start, &all_start_arguments);
+                    self.struct_inputs_made(root, &all_start_arguments);
                 let input_names: Vec<Input<'_>> = inputs_made
                     .iter()
                     .map(|input| {
@@ -258,19 +258,19 @@ impl Walker<'_> {
                             .with_width(input.width)
                     })
                     .collect();
-                start_given = inputs_made.first().and_then(|input| input.name.clone());
-                let names = names(start, entry);
-                let numbers = numbers(start, entry);
-                let datetime = datetime_parts(start, entry);
-                let week_mask = week_mask_refused(start, entry);
+                root_given = inputs_made.first().and_then(|input| input.name.clone());
+                let names = names(root, entry);
+                let numbers = numbers(root, entry);
+                let datetime = datetime_parts(root, entry);
+                let week_mask = week_mask_refused(root, entry);
                 let chosen = Chosen::default()
                     .with_datetime(datetime)
                     .with_week_mask(week_mask.as_ref())
-                    .following_fields(start_fields.as_ref())
+                    .following_fields(root_fields.as_ref())
                     .among_others(self.siblings_of_the_item())
                     .of_a_null_literal(
-                        start.entry_id() == "polars.lit"
-                            && matches!(start.argument("value"), Some(Value::Boolean(None))),
+                        root.entry_id() == "polars.lit"
+                            && matches!(root.argument("value"), Some(Value::Boolean(None))),
                     )
                     .with_names(&names)
                     .with_numbers(&numbers)
@@ -290,15 +290,15 @@ impl Walker<'_> {
                                 .as_ref()
                                 .map(|(first, second)| (first.as_str(), second.as_str())),
                         )
-                        .following(self.start_unit(start))
-                        .following_width(self.start_width(start));
+                        .following(self.root_time_unit(root))
+                        .following_width(self.root_width(root));
                     if counted_by_arguments {
                         // A range or a repeat gives as many values as its arguments fix, which is
                         // neither one value nor as many as the table has rows.
                         chosen.giving_shape(Shape::Counted)
-                    } else if gives_one_value(start.entry_id())
-                        || (!ranks_every_row(start.entry_id())
-                            && start_arguments
+                    } else if gives_one_value(root.entry_id())
+                        || (!ranks_every_row(root.entry_id())
+                            && root_arguments
                                 .iter()
                                 .all(|(_, operand)| operand.shape == Shape::One))
                     {
@@ -310,32 +310,32 @@ impl Walker<'_> {
                     chosen
                 };
                 // The first or the last value of the columns named is one value for each of them.
-                let chosen = if is_a_value_of_named_columns(start) {
+                let chosen = if is_a_value_of_named_columns(root) {
                     chosen.giving_one()
                 } else {
                     chosen
                 };
                 let mut verdict = match rule_forbids_a_folded_function_in_a_join_key(context) {
-                    Err(refusal) if is_folded_into_a_literal(start, self.questions)? => {
+                    Err(refusal) if is_folded_into_a_literal(root, self.questions)? => {
                         Verdict::Refused(refusal)
                     }
                     _ => allowed::offer(
                         entry,
-                        &InsertionPoint::new(context, After::Start),
+                        &InsertionPoint::new(context, After::Root),
                         &chosen,
                         self.questions,
                     )?,
                 };
                 // A list literal is typed as Python's constructor of a series types it, which
                 // refuses what it cannot read as one dtype before Polars is asked.
-                if let Some(Err((rule, said))) = typed_list_of(start) {
+                if let Some(Err((rule, said))) = typed_list_of(root) {
                     verdict = Verdict::Refused(rule_refusal_because(rule, &said));
                 }
                 // The holidays are a list of dates, whatever the call is given besides, which
                 // Polars finds when it works out the schema, and the rule says it before the tables,
                 // after a week mask that Python refuses before it asks Polars.
                 if week_mask.is_none()
-                    && let Some(said) = self.holidays_refused(entry, &start_arguments)
+                    && let Some(said) = self.holidays_refused(entry, &root_arguments)
                 {
                     verdict = Verdict::Refused(rule_refusal_because(
                         Rule::HolidaysAreAListOfDates,
@@ -345,10 +345,10 @@ impl Walker<'_> {
                 // A template is read where the call is built, whatever it is given and the rows
                 // hold: a placeholder for each expression and no other brace.
                 if verdict.is_allowed()
-                    && start.entry_id() == "polars.format"
-                    && let Some(Value::String(template)) = start.argument("f_string")
+                    && root.entry_id() == "polars.format"
+                    && let Some(Value::String(template)) = root.argument("f_string")
                 {
-                    let given = match start.argument("args") {
+                    let given = match root.argument("args") {
                         Some(Value::Many(items)) => items.len(),
                         _ => 0,
                     };
@@ -363,9 +363,9 @@ impl Walker<'_> {
                 // which the classes of the tables do not say apart, and none is a numeric literal
                 // without an explicit dtype.
                 if verdict.is_allowed()
-                    && start.entry_id() == "polars.concat_arr"
-                    && (gathers_other_dtypes(&start_arguments)
-                        || self.gathers_other_parts(&start_arguments))
+                    && root.entry_id() == "polars.concat_arr"
+                    && (gathers_other_dtypes(&root_arguments)
+                        || self.gathers_other_parts(&root_arguments))
                 {
                     verdict = Verdict::Refused(rule_refusal(Rule::ConcatArrMeetsOneDtype));
                 }
@@ -374,7 +374,7 @@ impl Walker<'_> {
                 let held_by_condition = (verdict.is_allowed()
                     && Counting::of(entry, &[]) == Some(Counting::TheCondition))
                 .then(|| {
-                    let condition = start_arguments
+                    let condition = root_arguments
                         .iter()
                         .find(|(name, _)| name == "condition")
                         .map(|(_, operand)| operand)
@@ -387,19 +387,19 @@ impl Walker<'_> {
                     most.map_or(Count::NotKnown, Count::AtMost)
                 });
                 let met_in_count =
-                    (verdict.is_allowed() && meets_in_count(start.entry_id())).then(|| {
+                    (verdict.is_allowed() && meets_in_count(root.entry_id())).then(|| {
                         self.meet_all(
-                            start_arguments
+                            root_arguments
                                 .iter()
                                 .filter(|(_, operand)| operand.known && operand.reliable)
                                 .map(|(_, operand)| (operand.shape, operand.count))
                                 // The positions are those of the table's rows, which the keys
                                 // that rank them are as many as.
                                 .chain(
-                                    ranks_every_row(start.entry_id())
+                                    ranks_every_row(root.entry_id())
                                         .then_some((Shape::Many, Count::NotKnown)),
                                 ),
-                            self.is_given_a_list(start, &start_arguments),
+                            self.is_given_a_list(root, &root_arguments),
                         )
                     });
                 // What it gives is a count where the values it gathers are, or the values that hold, and
@@ -410,7 +410,7 @@ impl Walker<'_> {
                     if counted && allowance.shape() != Shape::Counted {
                         verdict = allowed::offer(
                             entry,
-                            &InsertionPoint::new(context, After::Start),
+                            &InsertionPoint::new(context, After::Root),
                             &chosen.giving_shape(Shape::Counted),
                             self.questions,
                         )?;
@@ -420,16 +420,15 @@ impl Walker<'_> {
                 // gives on one dtype of a class, and the unit, the zone and the precision of what
                 // it is given decide it in full.
                 let exact = match &verdict {
-                    Verdict::Allowed(allowance) if meets(start.entry_id()) => self
-                        .gathered_dtype(start.entry_id(), &start_arguments)
+                    Verdict::Allowed(allowance) if meets(root.entry_id()) => self
+                        .gathered_dtype(root.entry_id(), &root_arguments)
                         .or_else(|| {
-                            Met::of_a_width(start.entry_id(), &start_arguments, allowance.result())
+                            Met::of_a_width(root.entry_id(), &root_arguments, allowance.result())
                         })
                         .or_else(|| {
-                            Met::of(start.entry_id(), allowance.result(), &start_arguments)
-                                .and_then(|met| {
-                                    met.dtype(start.entry_id(), &start_arguments, &self.zones)
-                                })
+                            Met::of(root.entry_id(), allowance.result(), &root_arguments).and_then(
+                                |met| met.dtype(root.entry_id(), &root_arguments, &self.zones),
+                            )
                         })
                         // What is gathered into a list or an array that has a unit, a zone or a
                         // precision at some depth is not the one the tables measured, which has
@@ -437,7 +436,7 @@ impl Walker<'_> {
                         .or_else(|| {
                             let result = allowance.result()?;
                             let class = result.class()?;
-                            (matches!(start.entry_id(), "polars.concat_list" | "polars.concat_arr")
+                            (matches!(root.entry_id(), "polars.concat_list" | "polars.concat_arr")
                                 && result.dtype().is_some_and(has_a_part))
                             .then(|| ResultDtype::of_class_alone(class))
                         }),
@@ -449,12 +448,12 @@ impl Walker<'_> {
                 // A range or a repeat reads each argument it takes as one value, and refuses what
                 // no literal arguments make a range of.
                 let made = if counted_by_arguments {
-                    made_by(start, entry, self.questions)?
+                    made_by(root, entry, self.questions)?
                 } else {
                     None
                 };
                 if verdict.is_allowed() && counted_by_arguments {
-                    let refusal = given_other_than_one_value(entry, &start_arguments)
+                    let refusal = given_other_than_one_value(entry, &root_arguments)
                         .and_then(|(parameter, given)| {
                             rule_forbids_a_parameter_given_more_than_one_value(parameter, given)
                                 .err()
@@ -465,7 +464,7 @@ impl Walker<'_> {
                             }
                             let said = match &made {
                                 Some(Made::Refused(said)) => Some(said.clone()),
-                                _ => incompatible_bounds(start, &start_arguments, &|operand| {
+                                _ => incompatible_bounds(root, &root_arguments, &|operand| {
                                     self.dtype_given(operand)
                                 }),
                             }?;
@@ -479,10 +478,10 @@ impl Walker<'_> {
                 // them followed by `first` or `last`, so the call it is made of stands where the
                 // first call does, which the tables of the call after a column say.
                 if verdict.is_allowed()
-                    && is_a_value_of_named_columns(start)
+                    && is_a_value_of_named_columns(root)
                     && let Some(class) = class
                     && let Some(made_of) =
-                        dageist_catalog::entry(if start.entry_id() == "polars.first" {
+                        dageist_catalog::entry(if root.entry_id() == "polars.first" {
                             "Expr.first"
                         } else {
                             "Expr.last"
@@ -507,7 +506,7 @@ impl Walker<'_> {
                 // a list or an array that the class of the tables does not say.
                 if let Verdict::Allowed(allowance) = &verdict
                     && matches!(
-                        start.entry_id(),
+                        root.entry_id(),
                         "polars.row_index"
                             | "polars.ones"
                             | "polars.zeros"
@@ -515,7 +514,7 @@ impl Walker<'_> {
                             | "polars.last"
                             | "polars.nth"
                     )
-                    && let Some(exact) = self.start_dtype(start)
+                    && let Some(exact) = self.root_dtype(root)
                 {
                     verdict = Verdict::Allowed(
                         allowance
@@ -527,24 +526,24 @@ impl Walker<'_> {
                 // Python has no one or zero of, are refused whatever the rows.
                 if !refused_by_a_rule(&verdict)
                     && let Some(Picked::Refused(said)) =
-                        picked(start, self.read_against(), self.in_a_pivot_aggregate())
+                        picked(root, self.read_against(), self.in_a_pivot_aggregate())
                     && let Err(refusal) = rule_forbids_a_column_place_the_table_lacks(&said)
                 {
                     verdict = Verdict::Refused(refusal);
                 }
                 if !refused_by_a_rule(&verdict)
-                    && is_by_index(start.entry_id())
-                    && picked(start, self.read_against(), self.in_a_pivot_aggregate())
+                    && is_by_index(root.entry_id())
+                    && picked(root, self.read_against(), self.in_a_pivot_aggregate())
                         == Some(Picked::ReadsAColumn)
                     && let Err(refusal) = rule_forbids_a_column_read_in_a_pivot()
                 {
                     verdict = Verdict::Refused(refusal);
                 }
                 if !refused_by_a_rule(&verdict)
-                    && matches!(start.entry_id(), "polars.ones" | "polars.zeros")
-                    && let Some(Value::Dtype(dtype)) = start.argument("dtype")
+                    && matches!(root.entry_id(), "polars.ones" | "polars.zeros")
+                    && let Some(Value::Dtype(dtype)) = root.argument("dtype")
                     && let Err(refusal) =
-                        rule_forbids_a_dtype_with_no_one_or_zero(start.entry_id(), dtype.as_dtype())
+                        rule_forbids_a_dtype_with_no_one_or_zero(root.entry_id(), dtype.as_dtype())
                 {
                     verdict = Verdict::Refused(refusal);
                 }
@@ -557,45 +556,45 @@ impl Walker<'_> {
                         if takes_expressions && !unclassed.is_empty() {
                             self.blind(format!(
                                 "the dtype of an argument of `{}` is not known",
-                                start.entry_id()
+                                root.entry_id()
                             ));
                             last_end = None;
                         }
                         // An expansion has a dtype for each column, so whether it
                         // may end is not known, whatever the table measured.
-                        if (Self::names_several(start) || self.picks_other_than_one(start))
+                        if (Self::names_several(root) || self.picks_other_than_one(root))
                             && last_end == Some(Ending::Allowed)
                         {
-                            last_end = Some(Ending::NotKnown(Unknown::TheStartsDtype));
+                            last_end = Some(Ending::NotKnown(Unknown::TheFunctionsDtype));
                         }
                         // The two expressions of a correlation, a covariance and an angle are as
                         // many as one another, or one of them is one value.
-                        if meets(start.entry_id())
+                        if meets(root.entry_id())
                             && unclassed.is_empty()
                             && let Some(reason) =
-                                self.meeting_not_known(start.entry_id(), &start_arguments)
+                                self.meeting_not_known(root.entry_id(), &root_arguments)
                         {
                             self.blind(reason);
                             last_end = None;
                         } else {
-                            start_met = meets(start.entry_id())
+                            root_met = meets(root.entry_id())
                                 .then(|| {
-                                    Met::of(start.entry_id(), allowance.result(), &start_arguments)
+                                    Met::of(root.entry_id(), allowance.result(), &root_arguments)
                                 })
                                 .flatten();
                         }
-                        cur = if start.entry_id() == "polars.when" {
+                        cur = if root.entry_id() == "polars.when" {
                             Cur::Condition {
                                 state: ConditionState::When,
                                 values: Vec::new(),
                                 meeting: self.meet_all(
-                                    start_arguments
+                                    root_arguments
                                         .iter()
                                         .filter(|(_, operand)| operand.known && operand.reliable)
                                         .map(|(_, operand)| (operand.shape, operand.count)),
-                                    self.is_given_a_list(start, &start_arguments),
+                                    self.is_given_a_list(root, &root_arguments),
                                 ),
-                                taken: start_arguments
+                                taken: root_arguments
                                     .iter()
                                     .fold(Taken::default(), |all, (_, operand)| {
                                         all.or(operand.taken)
@@ -603,17 +602,17 @@ impl Walker<'_> {
                                 zones: Vec::new(),
                                 widths: Vec::new(),
                                 structs: Vec::new(),
-                                single: start_arguments.iter().all(|(_, operand)| {
+                                single: root_arguments.iter().all(|(_, operand)| {
                                     !operand.known || operand.shape == Shape::One
                                 }),
                                 values_single: true,
-                                known: start_arguments.iter().all(|(_, operand)| operand.known),
+                                known: root_arguments.iter().all(|(_, operand)| operand.known),
                             }
                         } else {
                             Cur::Value {
-                                dtype: class.or(start_met.as_ref().map(|met| met.class)).or_else(
+                                dtype: class.or(root_met.as_ref().map(|met| met.class)).or_else(
                                     || {
-                                        gives_one_dtype(start.entry_id())
+                                        gives_one_dtype(root.entry_id())
                                             .then(|| {
                                                 allowance.result().and_then(ResultDtype::class)
                                             })
@@ -635,15 +634,15 @@ impl Walker<'_> {
                                 },
                                 // A function that makes a value of what it is given gives one that
                                 // was taken where one of them is.
-                                taken: start_arguments
+                                taken: root_arguments
                                     .iter()
                                     .fold(Taken::default(), |all, (_, operand)| {
                                         all.or(operand.taken)
                                     })
                                     .if_one(allowance.shape())
                                     .or(Taken {
-                                        ranked: ranks_every_row(start.entry_id())
-                                            && start_arguments
+                                        ranked: ranks_every_row(root.entry_id())
+                                            && root_arguments
                                                 .iter()
                                                 .any(|(_, operand)| operand.taken.window),
                                         ..Taken::default()
@@ -653,12 +652,12 @@ impl Walker<'_> {
                     }
                 }
                 calls.push(WalkedCall {
-                    follows: Some(After::Start),
+                    follows: Some(After::Root),
                     verdict: Some(verdict),
                 });
                 self.path.pop();
             }
-            Start::Hole => {
+            Root::Hole => {
                 // No function is picked, so no question is asked of what follows.
                 calls.push(WalkedCall::not_asked());
                 cur = Cur::Value {
@@ -668,14 +667,14 @@ impl Walker<'_> {
                     taken: Taken::default(),
                 };
             }
-            Start::Input(name) => {
+            Root::Input(name) => {
                 cur = Cur::Value {
                     dtype: None,
                     shape: Shape::Many,
                     count: Count::NotKnown,
                     taken: Taken::default(),
                 };
-                let walked_call = self.input_start(name, context, &mut cur, &mut last_end)?;
+                let walked_call = self.input_root(name, context, &mut cur, &mut last_end)?;
                 calls.push(walked_call);
             }
         }
@@ -702,29 +701,29 @@ impl Walker<'_> {
                 .iter()
                 .all(|statement| wholly_single(statement, statement.methods().len(), true));
         let mut widened = false;
-        let mut unit = match expression.start() {
-            Start::Call(start) => self
-                .start_unit(start)
-                .or_else(|| start_met.as_ref().and_then(|met| met.unit)),
+        let mut unit = match expression.root() {
+            Root::Call(root) => self
+                .root_time_unit(root)
+                .or_else(|| root_met.as_ref().and_then(|met| met.unit)),
             _ => None,
         };
-        let mut width = match expression.start() {
-            Start::Call(start) => self
-                .start_width(start)
-                .or_else(|| start_met.as_ref().and_then(|met| met.width)),
+        let mut width = match expression.root() {
+            Root::Call(root) => self
+                .root_width(root)
+                .or_else(|| root_met.as_ref().and_then(|met| met.width)),
             _ => None,
         };
-        let mut zone = match expression.start() {
-            Start::Call(start) => self
-                .start_zone(start)
-                .or_else(|| start_met.as_ref().and_then(|met| met.zone)),
+        let mut zone = match expression.root() {
+            Root::Call(root) => self
+                .root_time_zone(root)
+                .or_else(|| root_met.as_ref().and_then(|met| met.zone)),
             _ => None,
         };
         let mut held_fields: Vec<Option<FieldsAt>> = Vec::new();
-        let mut fields: Option<FieldsAt> = match expression.start() {
-            Start::Call(start) => {
+        let mut fields: Option<FieldsAt> = match expression.root() {
+            Root::Call(root) => {
                 let held = self
-                    .start_dtype(start)
+                    .root_dtype(root)
                     .and_then(|dtype| Fields::of_dtype(&dtype))
                     .or_else(|| {
                         calls.first().and_then(|walked_call| {
@@ -738,61 +737,61 @@ impl Walker<'_> {
         held_fields.push(fields);
         // The name the expression is written under: its first call's, then what a field read or an
         // unnest says. A struct is named as the first value it is made of, as the walk found it.
-        let mut name: Option<String> = match expression.start() {
-            Start::Call(start) if start.entry_id() == "polars.struct" => start_given,
-            start => start_name(start, expression.methods(), self.reading())?,
+        let mut name: Option<String> = match expression.root() {
+            Root::Call(root) if root.entry_id() == "polars.struct" => root_given,
+            root => root_output_name(root, expression.methods(), self.reading())?,
         };
         // The names the expression gives at its first call and after each method, in the order of
         // its calls. A `col` that names several columns gives the name of each, where a pattern
         // gives names the walk does not read, and what follows a pattern gives as many columns as
         // it does.
-        let mut listed: Option<Vec<String>> = match expression.start() {
-            Start::Call(start) if start.entry_id() == "polars.col" => named_by_col(start),
+        let mut listed: Option<Vec<String>> = match expression.root() {
+            Root::Call(root) if root.entry_id() == "polars.col" => named_by_col(root),
             // The columns an index picks are named as the table names them, where it is known.
-            Start::Call(start) if is_by_index(start.entry_id()) => {
-                match picked(start, self.read_against(), self.in_a_pivot_aggregate()) {
+            Root::Call(root) if is_by_index(root.entry_id()) => {
+                match picked(root, self.read_against(), self.in_a_pivot_aggregate()) {
                     Some(Picked::Columns(names)) => Some(names),
                     _ => None,
                 }
             }
             _ => name.clone().map(|held| vec![held]),
         };
-        let mut listed_is_open = picks_by_a_pattern(expression.start())
-            || matches!(expression.start(), Start::Call(start)
-                if is_by_index(start.entry_id()) && listed.is_none());
+        let mut listed_is_open = picks_by_a_pattern(expression.root())
+            || matches!(expression.root(), Root::Call(root)
+                if is_by_index(root.entry_id()) && listed.is_none());
         // What is given what gives no expression, and does not leave it out, gives no column.
-        if start_given_none {
+        if root_given_none {
             listed = Some(Vec::new());
         }
         let mut held_names: Vec<Option<Vec<String>>> = vec![listed.clone()];
         let mut folds_to_a_repeat = false;
         // Whether the first call picks no column, or is a call given what gives no expression that
         // it does not leave out.
-        let start_gives_none = self.starts_from_no_column(expression) || start_given_none;
-        let mut gives_no_expression = start_gives_none;
+        let root_gives_none = self.root_picks_no_column(expression) || root_given_none;
+        let mut gives_no_expression = root_gives_none;
         // Whether what an earlier call was given gives no expression, which makes what follows none
         // as well.
         let mut arguments_gave_none = false;
         // Whether the value the expression has so far is a null: a null literal, a `Datetime` made
         // with a null part, and a condition whose values are all nulls are, and what keeps a null
         // keeps it.
-        let mut null_so_far = starts_from_a_null(expression)
+        let mut null_so_far = root_is_a_null(expression)
             || root_is_a_temporal_with_a_null_part(expression)
-            || (matches!(expression.start(), Start::Call(start)
-                if start.entry_id() == "polars.when")
+            || (matches!(expression.root(), Root::Call(root)
+                if root.entry_id() == "polars.when")
                 && !statements.is_empty()
                 && statements.iter().all(|statement| {
-                    starts_from_a_null(statement) && statement.methods().iter().all(keeps_a_null)
+                    root_is_a_null(statement) && statement.methods().iter().all(keeps_a_null)
                 }));
         // Whether the value the expression has so far is a number that Polars keeps open: a numeric
         // literal without an explicit dtype, or `repeat` of one, and what the calls that keep it so
         // leave of it.
-        let mut open = match expression.start() {
-            Start::Call(start) => {
-                loose_number(start).is_some()
-                    || (start.entry_id() == "polars.repeat"
-                        && start.argument("dtype").is_none()
-                        && start_arguments
+        let mut open = match expression.root() {
+            Root::Call(root) => {
+                loose_number(root).is_some()
+                    || (root.entry_id() == "polars.repeat"
+                        && root.argument("dtype").is_none()
+                        && root_arguments
                             .iter()
                             .any(|(name, operand)| name == "value" && operand.open))
             }
@@ -818,7 +817,7 @@ impl Walker<'_> {
             self.path.push(Segment::Method(at));
             // What follows a first call, or a call given an expression, that gives no expression is
             // none either.
-            if start_gives_none || arguments_gave_none {
+            if root_gives_none || arguments_gave_none {
                 calls.push(WalkedCall::not_asked());
                 held_fields.push(None);
                 held_names.push(None);
@@ -856,8 +855,8 @@ impl Walker<'_> {
             };
             // The first method follows the first call, which is a numeric literal without an
             // explicit dtype when it is one.
-            let receiver_loose = match expression.start() {
-                Start::Call(start) if at == 0 => loose_number(start),
+            let receiver_loose = match expression.root() {
+                Root::Call(root) if at == 0 => loose_number(root),
                 _ => None,
             };
             // A condition whose predicates and values are all one value gives one value whether
@@ -919,15 +918,15 @@ impl Walker<'_> {
                     follows_an_untyped_number: untyped_number,
                     unit,
                     width,
-                    decimal: match expression.start() {
-                        Start::Call(start) if at == 0 => self.start_decimal(start),
+                    decimal: match expression.root() {
+                        Root::Call(root) if at == 0 => self.root_decimal(root),
                         _ => None,
                     },
                     widened,
                     zone,
                     fields,
-                    opaque: match expression.start() {
-                        Start::Call(start) if at == 0 => self.start_opaque(start),
+                    opaque: match expression.root() {
+                        Root::Call(root) if at == 0 => self.root_opaque(root),
                         _ => None,
                     },
                     from_a_list,
@@ -936,7 +935,7 @@ impl Walker<'_> {
                     literal: is_made_of_literals(expression, at),
                     alone: held.is_some(),
                     meets_an_aggregate: expression.methods().get(at + 1).is_some_and(is_one_value),
-                    reads_no_column: root == Root::Absent,
+                    reads_no_column: root == RootName::Absent,
                 },
             )?;
             // An aggregate that directly follows the literal that begins the expression is a value
@@ -945,8 +944,8 @@ impl Walker<'_> {
             // gathers the values of a repeat or of a condition does.
             let settled_by_an_aggregate = at == 0
                 && is_one_value(method)
-                && matches!(expression.start(), Start::Call(start)
-                    if start.entry_id() == "polars.lit");
+                && matches!(expression.root(), Root::Call(root)
+                    if root.entry_id() == "polars.lit");
             let followed_for_lookup = if settled_by_an_aggregate {
                 ForLookup::Typed
             } else {
@@ -1006,7 +1005,7 @@ impl Walker<'_> {
             // A condition is named for its first value as that value is walked, where the walk gives the
             // value a name; where it gives none the name taken at the first call stands.
             if method.entry_id() == "When.then"
-                && matches!(expression.start(), Start::Call(start) if start.entry_id() == "polars.when")
+                && matches!(expression.root(), Root::Call(root) if root.entry_id() == "polars.when")
                 && !gives_no_expression
                 && held_names.len() == 1
                 && let Some((_, value)) = arguments
@@ -1211,8 +1210,8 @@ impl Walker<'_> {
         }
         // The dtype in full of a column, a typed value or a call that gathers expressions, where
         // the expression is no more than it.
-        let full_dtype = match expression.start() {
-            Start::Call(start) if expression.methods().is_empty() => match start.entry_id() {
+        let full_dtype = match expression.root() {
+            Root::Call(root) if expression.methods().is_empty() => match root.entry_id() {
                 "polars.concat_list" | "polars.concat_arr" => {
                     calls.first().and_then(|walked_call| {
                         walked_call
@@ -1223,7 +1222,7 @@ impl Walker<'_> {
                             .cloned()
                     })
                 }
-                _ => self.start_dtype(start).map(Cow::into_owned),
+                _ => self.root_dtype(root).map(Cow::into_owned),
             },
             _ => None,
         };
@@ -1262,8 +1261,8 @@ impl Walker<'_> {
                 ..unsaid
             });
         }
-        let decimal = match expression.start() {
-            Start::Call(start) if expression.methods().is_empty() => self.start_decimal(start),
+        let decimal = match expression.root() {
+            Root::Call(root) if expression.methods().is_empty() => self.root_decimal(root),
             _ => None,
         };
         let full = full_dtype.map(|dtype| self.hold_full(dtype));
@@ -1275,8 +1274,8 @@ impl Walker<'_> {
                 taken,
             } => Operand {
                 dtype,
-                loose: match expression.start() {
-                    Start::Call(start) if expression.methods().is_empty() => loose_number(start),
+                loose: match expression.root() {
+                    Root::Call(root) if expression.methods().is_empty() => loose_number(root),
                     _ => None,
                 },
                 open,
@@ -1367,7 +1366,7 @@ impl Walker<'_> {
     /// Asks the tables about an expression that begins with the connected input
     /// `name`, which the run makes a literal of its dtype. `cur` and `last_end`
     /// are what the expression has afterwards, as for any other first call.
-    fn input_start(
+    fn input_root(
         &mut self,
         name: &str,
         context: Context,
@@ -1389,7 +1388,7 @@ impl Walker<'_> {
             return Ok(WalkedCall::not_asked());
         };
         let verdict = allowed::offer_input(
-            &InsertionPoint::new(context, After::Start),
+            &InsertionPoint::new(context, After::Root),
             class,
             shape,
             self.questions,
@@ -1410,7 +1409,7 @@ impl Walker<'_> {
             }
         }
         Ok(WalkedCall {
-            follows: Some(After::Start),
+            follows: Some(After::Root),
             verdict: Some(verdict),
         })
     }

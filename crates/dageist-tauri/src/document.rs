@@ -24,12 +24,12 @@ use dageist_editor::allowed::{InsertionPoint, Literal};
 use dageist_editor::catalog::StepFrame;
 use dageist_editor::document::RunError;
 use dageist_editor::document::{
-    Document, EditError, EditProblem, Thing, ValueKind, Wanted, field_expression, field_start,
+    Document, EditError, EditProblem, Thing, ValueKind, Wanted, column_root, field_expression,
     literal_expression,
 };
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, DocumentDtype, EngineContext, Expression, GraphEngine, Inputs, Start, TimeZonePolicy,
+    Call, DocumentDtype, EngineContext, Expression, GraphEngine, Inputs, Root, TimeZonePolicy,
     Value,
 };
 use serde::{Deserialize, Serialize};
@@ -59,7 +59,7 @@ pub struct GivenView {
 /// What an expression begins with.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-pub enum StartView {
+pub enum RootView {
     /// A call of a function that makes an expression, or `polars.when`.
     Call { call: CallView },
     /// A connected value or list, by name.
@@ -82,7 +82,7 @@ pub struct EntryView {
 pub enum ArgumentView {
     /// An expression: what it begins with, then its methods, in `methods`.
     Expression {
-        start: StartView,
+        root: RootView,
         methods: Vec<CallView>,
     },
     /// Names of input columns.
@@ -149,12 +149,12 @@ fn call_view(call: &Call) -> CallView {
 
 fn expression_view(expression: &Expression) -> ArgumentView {
     ArgumentView::Expression {
-        start: match expression.start() {
-            Start::Call(call) => StartView::Call {
+        root: match expression.root() {
+            Root::Call(call) => RootView::Call {
                 call: call_view(call),
             },
-            Start::Input(name) => StartView::Input { name: name.clone() },
-            Start::Hole => StartView::Hole,
+            Root::Input(name) => RootView::Input { name: name.clone() },
+            Root::Hole => RootView::Hole,
         },
         methods: expression.methods().iter().map(call_view).collect(),
     }
@@ -262,7 +262,7 @@ pub(crate) enum ExpressionRequest {
     /// An expression still to be picked.
     Hole,
     /// The column called `name`.
-    Field { name: String },
+    Column { name: String },
     /// The connected input called `name`.
     Input { name: String },
     /// A literal.
@@ -273,7 +273,7 @@ impl ExpressionRequest {
     fn expression(&self) -> Result<Expression, ErrorView> {
         match self {
             Self::Hole => Ok(Expression::hole()),
-            Self::Field { name } => field_expression(name.as_str()),
+            Self::Column { name } => field_expression(name.as_str()),
             Self::Input { name } => Ok(Expression::input(name.as_str())),
             Self::Literal { literal } => literal_expression(&literal.literal()),
         }
@@ -284,12 +284,12 @@ impl ExpressionRequest {
 /// What an expression begins with, for an edit that changes only that.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) enum StartRequest {
+pub(crate) enum RootRequest {
     Hole,
     Input {
         name: String,
     },
-    Field {
+    Column {
         name: String,
     },
     /// A literal, which an expression that has methods is retyped by.
@@ -298,15 +298,15 @@ pub(crate) enum StartRequest {
     },
 }
 
-impl StartRequest {
-    fn start(&self) -> Result<Start, ErrorView> {
+impl RootRequest {
+    fn root(&self) -> Result<Root, ErrorView> {
         match self {
-            Self::Hole => Ok(Start::Hole),
-            Self::Input { name } => Ok(Start::Input(name.clone())),
-            Self::Field { name } => field_start(name.as_str())
+            Self::Hole => Ok(Root::Hole),
+            Self::Input { name } => Ok(Root::Input(name.clone())),
+            Self::Column { name } => column_root(name.as_str())
                 .map_err(|refusal| ErrorView::of(ErrorKind::Failed, refusal.to_string())),
             Self::Literal { literal } => literal_expression(&literal.literal())
-                .map(|made| made.start().clone())
+                .map(|made| made.root().clone())
                 .map_err(|refusal| ErrorView::of(ErrorKind::Failed, refusal.to_string())),
         }
     }
@@ -471,12 +471,12 @@ pub(crate) enum EditRequest {
     /// An entry of pairs moved to the position `to`.
     MoveEntry { entry: EditLocation, to: usize },
     /// What an expression begins with, changed.
-    SetStart {
+    SetRoot {
         expression: EditLocation,
-        start: StartRequest,
+        root: RootRequest,
     },
     /// An expression made to begin with a function.
-    StartWith {
+    SetRootFunction {
         expression: EditLocation,
         entry: String,
     },
@@ -600,11 +600,11 @@ impl EditRequest {
             ),
             Self::RemoveEntry { entry } => document.remove_entry(&location(entry)?),
             Self::MoveEntry { entry, to } => document.move_entry(&location(entry)?, *to),
-            Self::SetStart { expression, start } => {
-                document.set_start(&location(expression)?, start.start()?)
+            Self::SetRoot { expression, root } => {
+                document.set_root(&location(expression)?, root.root()?)
             }
-            Self::StartWith { expression, entry } => {
-                document.start_with(&location(expression)?, entry)
+            Self::SetRootFunction { expression, entry } => {
+                document.set_root_function(&location(expression)?, entry)
             }
             Self::WrapExpression {
                 location: at,
@@ -723,7 +723,7 @@ pub(crate) enum ThingView {
     Item,
     Key,
     EntryValue,
-    Start,
+    Root,
     Method,
     ExpressionWithoutCall,
     /// An argument of this kind.
@@ -741,7 +741,7 @@ const fn thing_view(thing: Thing) -> ThingView {
         Thing::Item => ThingView::Item,
         Thing::Key => ThingView::Key,
         Thing::EntryValue => ThingView::EntryValue,
-        Thing::Start => ThingView::Start,
+        Thing::Root => ThingView::Root,
         Thing::Method => ThingView::Method,
         Thing::ExpressionWithoutCall => ThingView::ExpressionWithoutCall,
         Thing::Value(kind) => ThingView::Value {
@@ -760,7 +760,7 @@ impl ThingView {
         "item",
         "key",
         "entryValue",
-        "start",
+        "root",
         "method",
         "expressionWithoutCall",
         "value",
@@ -841,7 +841,7 @@ pub(crate) enum ProblemView {
     /// An entry the catalogue lacks.
     UnknownEntry { entry: String },
     /// An entry that starts no step.
-    NoStart { entry: &'static str },
+    NotAStep { entry: &'static str },
     /// A function with no expression parameter that an expression could be the first argument of.
     TakesNoExpression { entry: &'static str },
     /// An expression or entry that is no group of conditions; `entry` is null for an expression
@@ -871,7 +871,7 @@ impl ProblemView {
         "noDefault",
         "outOfRange",
         "unknownEntry",
-        "noStart",
+        "notAStep",
         "takesNoExpression",
         "notAGroup",
         "notACondition",
@@ -905,7 +905,7 @@ fn problem_view(problem: &EditProblem) -> Result<ProblemView, ErrorView> {
         EditProblem::UnknownEntry(entry) => ProblemView::UnknownEntry {
             entry: entry.clone(),
         },
-        EditProblem::NoStart { entry } => ProblemView::NoStart { entry },
+        EditProblem::NotAStep { entry } => ProblemView::NotAStep { entry },
         EditProblem::TakesNoExpression { entry } => ProblemView::TakesNoExpression { entry },
         EditProblem::NotAGroup { entry } => ProblemView::NotAGroup { entry: *entry },
         EditProblem::NotACondition { entry } => ProblemView::NotACondition { entry: *entry },

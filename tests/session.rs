@@ -435,14 +435,14 @@ const STEPS: &str = r#"{
   "steps": [
     {"id": "join", "call": {"entry": "LazyFrame.join", "arguments": {
       "other": {"table": "customers"},
-      "left_on": {"many": [{"expression": {"start": {"entry": "polars.col", "arguments": {"name": {"columns": ["customer"]}}}, "methods": []}}]},
-      "right_on": {"many": [{"expression": {"start": {"entry": "polars.col", "arguments": {"name": {"columns": ["customer"]}}}, "methods": []}}]},
+      "left_on": {"many": [{"expression": {"root": {"entry": "polars.col", "arguments": {"name": {"columns": ["customer"]}}}, "methods": []}}]},
+      "right_on": {"many": [{"expression": {"root": {"entry": "polars.col", "arguments": {"name": {"columns": ["customer"]}}}, "methods": []}}]},
       "how": {"choice": "left"}, "maintain_order": {"choice": "left"}}}},
     {"id": "large", "call": {"entry": "LazyFrame.with_columns", "arguments": {"named_exprs": {"pairs": [[{"columns": ["large"]},
-      {"expression": {"start": {"entry": "polars.col", "arguments": {"name": {"columns": ["amount"]}}},
-        "methods": [{"entry": "Expr.gt", "arguments": {"other": {"expression": {"start": {"input": "cutoff"}, "methods": []}}}}]}}]]}}}},
+      {"expression": {"root": {"entry": "polars.col", "arguments": {"name": {"columns": ["amount"]}}},
+        "methods": [{"entry": "Expr.gt", "arguments": {"other": {"expression": {"root": {"input": "cutoff"}, "methods": []}}}}]}}]]}}}},
     {"id": "holiday_count", "call": {"entry": "LazyFrame.with_columns", "arguments": {"named_exprs": {"pairs": [[{"columns": ["holiday_count"]},
-      {"expression": {"start": {"input": "holidays"}, "methods": [{"entry": "Expr.len", "arguments": {}}]}}]]}}}}
+      {"expression": {"root": {"input": "holidays"}, "methods": [{"entry": "Expr.len", "arguments": {}}]}}]]}}}}
   ]
 }"#;
 
@@ -540,8 +540,8 @@ fn a_transform_binds_tables_lists_and_values_to_the_names_its_steps_use() {
         .bindings
         .as_ref()
         .unwrap();
-    assert_eq!(bindings.start_name, "Orders");
-    let working = working_rows(&bindings.start);
+    assert_eq!(bindings.table_name, "Orders");
+    let working = working_rows(&bindings.table);
     let working = engine().working_rows_native(&working).unwrap();
     assert_eq!(working.height(), 4);
 }
@@ -628,7 +628,7 @@ fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
     assert_eq!(actual.problems, expected.problems);
     let bindings = actual.bindings.as_ref().unwrap();
     let expected_bindings = expected.bindings.as_ref().unwrap();
-    assert_eq!(bindings.start_name, expected_bindings.start_name);
+    assert_eq!(bindings.table_name, expected_bindings.table_name);
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let named = engine()
         .describe_inputs(&request, &bindings.inputs)
@@ -640,9 +640,9 @@ fn a_target_walk_keeps_its_bindings_and_leaves_other_named_inputs_unread() {
             .describe_inputs(&request, &expected_bindings.inputs)
             .unwrap()
     );
-    let start = working_rows(&bindings.start);
-    let expected_start = working_rows(&expected_bindings.start);
-    assert!(same_rows(&start, &expected_start));
+    let table = working_rows(&bindings.table);
+    let expected_start = working_rows(&expected_bindings.table);
+    assert!(same_rows(&table, &expected_start));
 
     let rows =
         |worked: &dageist::Worked| working_rows(&worked.report.as_ref().unwrap().output().unwrap());

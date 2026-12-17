@@ -4,7 +4,7 @@
 use super::VERSION;
 use super::json::Json;
 use super::model::{Document, Step};
-use dageist_engine_contract::{Call, Expression, Start, Value};
+use dageist_engine_contract::{Call, Expression, Root, Value};
 
 impl Document {
     /// The document as compact JSON text, with each object's fields in the
@@ -87,15 +87,15 @@ fn call_depth(call: &Call, limit: usize) -> Option<usize> {
     })
 }
 
-/// An expression's object, holding its `start` and the array of its methods.
+/// An expression's object, holding its `root` and the array of its methods.
 fn expression_depth(expression: &Expression, limit: usize) -> Option<usize> {
     nested(limit, |left| {
-        let start = match expression.start() {
-            Start::Call(start) => call_depth(start, left)?,
-            Start::Input(_) | Start::Hole => nested(left, |_| Some(0))?,
+        let root = match expression.root() {
+            Root::Call(root) => call_depth(root, left)?,
+            Root::Input(_) | Root::Hole => nested(left, |_| Some(0))?,
         };
         let methods = nested(left, |left| deepest(expression.methods(), left, call_depth))?;
-        Some(start.max(methods))
+        Some(root.max(methods))
     })
 }
 
@@ -153,13 +153,11 @@ fn call(call: &Call) -> Json {
 fn expression(expression: &Expression) -> Json {
     Json::Object(vec![
         entry(
-            "start",
-            match expression.start() {
-                Start::Call(start) => call(start),
-                Start::Input(name) => {
-                    Json::Object(vec![entry("input", Json::String(name.clone()))])
-                }
-                Start::Hole => Json::Object(vec![entry("hole", Json::Null)]),
+            "root",
+            match expression.root() {
+                Root::Call(root) => call(root),
+                Root::Input(name) => Json::Object(vec![entry("input", Json::String(name.clone()))]),
+                Root::Hole => Json::Object(vec![entry("hole", Json::Null)]),
             },
         ),
         entry(

@@ -16,7 +16,7 @@ import type {
   InputView,
   InsertionPointView,
   ParameterView,
-  StartView,
+  RootView,
   StepReportView,
   VerdictView,
   WalkedExpressionView,
@@ -30,7 +30,7 @@ import { controlOf, settingOf } from '../src/model/controls';
 import { linesPath } from '../src/model/conditions';
 import type { ExpressionView, Path } from '../src/model/doc';
 import {
-  START_SEGMENT,
+  ROOT_SEGMENT,
   fieldNameOf,
   itemSegment,
   keySegment,
@@ -41,12 +41,12 @@ import {
   valueSegment,
   whenOf,
 } from '../src/model/doc';
-import type { Cover, Gap, StartKind } from '../src/model/limits';
+import type { Cover, Gap, RootKind } from '../src/model/limits';
 import { FOUND_BY, coverKey } from '../src/model/limits';
-import { methodFamilies, startOffers } from '../src/model/offers';
+import { methodFamilies, rootOffers } from '../src/model/offers';
 import { headNames, offeredSteps } from '../src/model/steps';
 import type { PreparedOffer } from '../src/model/offers';
-import { START } from '../src/model/insertionPoint';
+import { AT_ROOT } from '../src/model/insertionPoint';
 import { prepareRun, sayingOf } from '../src/model/report';
 import type { PreparedStep } from '../src/model/report';
 import { OFFERED_INPUTS, actionsOf, lineDrawing, listsOf, valueDrawing } from '../src/model/words';
@@ -171,19 +171,19 @@ export function argumentFits(control: ParameterControl, value: ArgumentView): st
  * Returns the kind of what an expression begins with that `start` is, which says whether the
  * editor can add a method after it.
  */
-function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind | null {
-  switch (start.kind) {
+function rootKindOf(root: RootView, inputs: readonly InputView[]): RootKind | null {
+  switch (root.kind) {
     case 'hole':
       return null;
     case 'input': {
-      const input = inputs.find((held) => held.name === start.name);
+      const input = inputs.find((held) => held.name === root.name);
       if (input?.kind === 'value') return 'connectedValue';
       return input?.kind === 'list' ? 'connectedList' : null;
     }
     case 'call': {
-      if (fieldNameOf(start.call) !== null) return 'field';
-      if (start.call.entry === 'polars.lit') {
-        switch (start.call.arguments[0]?.value.kind) {
+      if (fieldNameOf(root.call) !== null) return 'column';
+      if (root.call.entry === 'polars.lit') {
+        switch (root.call.arguments[0]?.value.kind) {
           case 'integer':
             return 'typedInteger';
           case 'float':
@@ -201,7 +201,7 @@ function startKindOf(start: StartView, inputs: readonly InputView[]): StartKind 
       return 'function';
     }
     default:
-      return start satisfies never;
+      return root satisfies never;
   }
 }
 
@@ -424,44 +424,44 @@ class Rebuild {
     }
 
     // What the expression begins with, from the list at the position where it begins.
-    const startInsertionPoint: InsertionPointView | null =
-      context === null ? null : { context, after: START };
-    const { start } = expression;
-    switch (start.kind) {
+    const rootInsertionPoint: InsertionPointView | null =
+      context === null ? null : { context, after: AT_ROOT };
+    const { root } = expression;
+    switch (root.kind) {
       case 'hole':
         break;
       case 'input': {
-        const input = this.inputs.find((held) => held.name === start.name);
+        const input = this.inputs.find((held) => held.name === root.name);
         const offered = OFFERED_INPUTS.some((kind) => kind === input?.kind);
         const listed =
-          startInsertionPoint === null ||
-          wordsAt(this.using, startInsertionPoint.context, 'start').some((word) =>
+          rootInsertionPoint === null ||
+          wordsAt(this.using, rootInsertionPoint.context, 'root').some((word) =>
             listsOf(word).includes('inputs'),
           );
         // An input that no list offers, a table, is one the engine refuses to begin an expression
         // with.
         const refused = report.outcome.status === 'refused' ? report.outcome.cause : null;
-        const saidSo = refused?.kind === 'unknownInput' && refused.name === start.name;
+        const saidSo = refused?.kind === 'unknownInput' && refused.name === root.name;
         if ((!offered && !saidSo) || !listed) {
-          this.fail(`${piece} › start`, `no list offers the input ${start.name}`);
+          this.fail(`${piece} › start`, `no list offers the input ${root.name}`);
         }
         break;
       }
       case 'call':
         // What a function that no list begins an expression with is given cannot be set either.
         if (
-          this.startCall(
+          this.rootCall(
             `${piece} › start`,
-            start.call,
-            startInsertionPoint,
+            root.call,
+            rootInsertionPoint,
             calls[0]?.verdict ?? null,
           )
         ) {
-          this.callArguments(`${piece} › start`, start.call, under(path, START_SEGMENT), report);
+          this.callArguments(`${piece} › start`, root.call, under(path, ROOT_SEGMENT), report);
         }
         break;
       default:
-        start satisfies never;
+        root satisfies never;
     }
 
     // A test of a condition is drawn as a line: a column, a comparison and what it is compared
@@ -511,16 +511,16 @@ class Rebuild {
     // draws it.
     const alone: ExpressionView = { ...expression, methods: [] };
     if (!actionsOfSlot(valueDrawing(alone, true), false).add) {
-      const kind = startKindOf(expression.start, this.inputs);
+      const kind = rootKindOf(expression.root, this.inputs);
       if (kind === null) this.fail(piece, 'a method follows a start of no kind');
-      else this.gap({ kind: 'start', start: kind }, piece);
+      else this.gap({ kind: 'root', root: kind }, piece);
     }
   }
 
   /**
    * The first call: its entry is picked from the list at the position where the expression begins.
    */
-  private startCall(
+  private rootCall(
     piece: string,
     call: CallView,
     insertionPoint: InsertionPointView | null,
@@ -536,7 +536,7 @@ class Rebuild {
       this.gap({ kind: 'entry', entry: call.entry }, piece);
       return false;
     }
-    const rows = startOffers(this.using, offersFor(insertionPoint, call.entry, verdict ?? ALLOWED));
+    const rows = rootOffers(this.using, offersFor(insertionPoint, call.entry, verdict ?? ALLOWED));
     return this.rowIsRight(piece, entry, rows, verdict);
   }
 
@@ -666,29 +666,29 @@ export function compareCorpus(
 }
 
 /** The word the census uses for what an expression begins with. */
-function startWord(start: StartView, inputs: readonly InputView[]): string {
-  switch (start.kind) {
+function rootWord(root: RootView, inputs: readonly InputView[]): string {
+  switch (root.kind) {
     case 'hole':
       return 'hole';
     case 'input': {
-      const input = inputs.find((held) => held.name === start.name);
+      const input = inputs.find((held) => held.name === root.name);
       if (input?.kind === 'value') return 'connectedValue';
-      return input?.kind === 'list' ? 'connectedList' : `input ${start.name}`;
+      return input?.kind === 'list' ? 'connectedList' : `input ${root.name}`;
     }
     case 'call': {
-      if (fieldNameOf(start.call) !== null) return 'field';
-      if (start.call.entry === 'polars.lit') {
-        const kind = start.call.arguments[0]?.value.kind;
+      if (fieldNameOf(root.call) !== null) return 'column';
+      if (root.call.entry === 'polars.lit') {
+        const kind = root.call.arguments[0]?.value.kind;
         if (kind === 'integer') return 'typed integer';
         if (kind === 'float') return 'typed float';
         if (kind === 'string') return 'typed string';
         if (kind === 'boolean') return 'typed boolean';
         if (kind === 'many') return 'typed list';
       }
-      return `function ${start.call.entry}`;
+      return `function ${root.call.entry}`;
     }
     default:
-      return start satisfies never;
+      return root satisfies never;
   }
 }
 
@@ -701,7 +701,7 @@ export interface Held {
   /** Every parameter given to a call, as the entry and the parameter. */
   readonly parameters: ReadonlySet<string>;
   /** What each expression begins with, in the words of the census. */
-  readonly starts: ReadonlySet<string>;
+  readonly roots: ReadonlySet<string>;
   /** The contexts the walk places an expression in, as `outer nested` or `outer alone`. */
   readonly contexts: ReadonlySet<string>;
   /** How many calls the documents hold, counting each step, first call and method. */
@@ -717,7 +717,7 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
   const entries = new Set<string>();
   const steps = new Set<string>();
   const parameters = new Set<string>();
-  const starts = new Set<string>();
+  const roots = new Set<string>();
   const contexts = new Set<string>();
   const outcomes = new Set<string>();
   const causes = new Set<string>();
@@ -734,8 +734,8 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
   function inValue(value: ArgumentView): void {
     switch (value.kind) {
       case 'expression': {
-        starts.add(startWord(value.start, inputs));
-        if (value.start.kind === 'call') inCall(value.start.call);
+        roots.add(rootWord(value.root, inputs));
+        if (value.root.kind === 'call') inCall(value.root.call);
         value.methods.forEach(inCall);
         return;
       }
@@ -768,7 +768,7 @@ export function heldBy(documents: readonly CorpusDocument[], inputs: readonly In
       }
     }
   }
-  return { entries, steps, parameters, starts, contexts, calls, outcomes, causes };
+  return { entries, steps, parameters, roots, contexts, calls, outcomes, causes };
 }
 
 /** What the engine and the host list that a corpus is to hold. */
@@ -780,7 +780,7 @@ export interface Wanted {
   /** The contexts of the grid. */
   readonly contexts: ReadonlyArray<{ readonly outer: string; readonly nested: string | null }>;
   /** What an expression begins with, in the census's words. */
-  readonly starts: readonly string[];
+  readonly roots: readonly string[];
   readonly outcomes: readonly string[];
   readonly causes: readonly string[];
 }
@@ -804,8 +804,8 @@ export function missingFrom(held: Held, wanted: Wanted): string[] {
       missing.push(`context ${context.outer} ${context.nested ?? 'alone'}`);
     }
   }
-  for (const start of wanted.starts) {
-    if (!held.starts.has(start)) missing.push(`start ${start}`);
+  for (const start of wanted.roots) {
+    if (!held.roots.has(start)) missing.push(`root ${start}`);
   }
   for (const outcome of wanted.outcomes) {
     if (!held.outcomes.has(outcome)) missing.push(`outcome ${outcome}`);

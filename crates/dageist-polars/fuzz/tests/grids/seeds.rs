@@ -250,7 +250,7 @@ fn key() -> &'static Column {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut methods) = given(
+    let (root, mut methods) = given(
         spec.receiver(),
         Form::Column,
         ExpressionContext::Context(Context::step(Outer::Select)),
@@ -277,7 +277,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert("seed".to_owned(), written.json());
     }
     methods.push(call(spec.method.id(), Value::Object(arguments)));
-    Ok(expression_from(start, methods))
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in a select, on a table of the receiver and the key.

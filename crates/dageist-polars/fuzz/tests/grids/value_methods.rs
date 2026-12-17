@@ -251,7 +251,7 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut methods) = given(
+    let (root, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
@@ -261,16 +261,16 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     if let (Some(name), Some(operand)) = (spec.which.operand(), &spec.operand) {
         let held = match operand {
             Operand::Column(column, form) => {
-                let (start, methods) =
+                let (root, methods) =
                     given(column, *form, spec.expression_context, "as the operand")?;
-                expression_from(start, methods)
+                expression_from(root, methods)
             }
             Operand::Literal(written, word) => written.expression(word.as_deref()),
         };
         arguments.insert(name.to_owned(), held);
     }
     methods.push(call(spec.which.id(), Value::Object(arguments)));
-    Ok(expression_from(start, methods))
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.

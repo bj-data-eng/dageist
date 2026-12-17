@@ -8,13 +8,13 @@ pub fn call(entry: &str, arguments: Value) -> Value {
     json!({ "entry": entry, "arguments": arguments })
 }
 
-/// An expression argument that begins with `start` and continues with the methods `then`.
+/// An expression argument that begins with `root` and continues with the methods `then`.
 #[must_use]
-pub fn expression_from(start: Value, then: Vec<Value>) -> Value {
-    json!({ "expression": { "start": start, "methods": then } })
+pub fn expression_from(root: Value, then: Vec<Value>) -> Value {
+    json!({ "expression": { "root": root, "methods": then } })
 }
 
-/// The expression argument `start` continued with `more` methods after its own.
+/// The expression argument `root` continued with `more` methods after its own.
 ///
 /// # Panics
 ///

@@ -256,7 +256,7 @@ fn the_report_gives_each_expression_its_context_and_what_each_method_follows() {
         ]
     );
     // Polars' own answer is beside it.
-    assert!(matches!(found.start(), Resolution::Dtype(Dtype::Int64)));
+    assert!(matches!(found.root(), Resolution::Dtype(Dtype::Int64)));
 }
 
 #[test]

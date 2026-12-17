@@ -29,7 +29,7 @@
           },
           "aggregate_function": {
             "expression": {
-              "start": {
+              "root": {
                 "entry": "polars.element",
                 "arguments": {}
               },

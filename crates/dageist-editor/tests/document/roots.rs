@@ -67,12 +67,12 @@ fn select_of(items: Vec<Value>, source: &Schema) -> Walk {
         .expect("the fixture supplies schema and questions")
 }
 
-fn selecting(start: Value) -> Walk {
-    select_of(vec![expression_from(start, vec![])], &source())
+fn selecting(root: Value) -> Walk {
+    select_of(vec![expression_from(root, vec![])], &source())
 }
 
-fn selecting_then(start: Value, methods: Vec<Value>) -> Walk {
-    select_of(vec![expression_from(start, methods)], &source())
+fn selecting_then(root: Value, methods: Vec<Value>) -> Walk {
+    select_of(vec![expression_from(root, methods)], &source())
 }
 
 fn item(walk: &Walk, at: usize) -> &WalkedExpression {
@@ -209,7 +209,7 @@ fn an_index_a_column_of_ones_and_one_of_zeros_are_no_key_of_a_join() {
     // each of the three is made with an alias; a function that selects columns by index is not.
     let left = schema([("a", Dtype::Int64), ("k", Dtype::Int64)]);
     let right = schema([("ra", Dtype::Int64), ("rk", Dtype::Int64)]);
-    for (start, rule) in [
+    for (root, rule) in [
         (row_index(None), Some("alias-is-no-join-key")),
         (row_index(Some("k")), Some("alias-is-no-join-key")),
         (
@@ -237,7 +237,7 @@ fn an_index_a_column_of_ones_and_one_of_zeros_are_no_key_of_a_join() {
                 "LazyFrame.join",
                 json!({
                     "other": { "table": "other" },
-                    "left_on": many(vec![expression_from(start.clone(), vec![])]),
+                    "left_on": many(vec![expression_from(root.clone(), vec![])]),
                     "right_on": many(vec![field("rk")]),
                 }),
             )]),
@@ -252,7 +252,7 @@ fn an_index_a_column_of_ones_and_one_of_zeros_are_no_key_of_a_join() {
                 context.questions(),
             )
             .expect("the fixture supplies schema and questions");
-        assert_eq!(rule_of(&walk), rule, "{start}");
+        assert_eq!(rule_of(&walk), rule, "{root}");
     }
 }
 

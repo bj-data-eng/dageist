@@ -103,7 +103,7 @@ fn a_step_that_is_added_is_incomplete_where_something_is_still_to_be_picked() {
             vec![
                 parameter("predicates"),
                 dageist_engine_contract::Segment::Item(0),
-                dageist_engine_contract::Segment::Start,
+                dageist_engine_contract::Segment::Root,
             ]
         )
     );

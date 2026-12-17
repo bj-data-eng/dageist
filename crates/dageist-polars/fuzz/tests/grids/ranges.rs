@@ -477,7 +477,7 @@ fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
         .filter(|(name, _)| only.contains(name))
         .map(|(name, number)| (name, integer_literal(number)))
         .collect();
-    start_of(id, arguments)
+    receiver_of(id, arguments)
 }
 
 /// A `Date` literal: the call that makes one of a year, a month and a day.
@@ -519,7 +519,7 @@ fn interval(text: &str) -> Value {
     json!({ "duration": text })
 }
 
-fn start_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
+fn receiver_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
     let arguments: serde_json::Map<String, Value> = arguments
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value))
@@ -554,27 +554,27 @@ fn counted_by_hand(name: &'static str, call: Value, count: u64) -> Typed {
 }
 
 fn int_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.int_range", arguments)
+    receiver_of("polars.int_range", arguments)
 }
 
 fn date_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.date_range", arguments)
+    receiver_of("polars.date_range", arguments)
 }
 
 fn datetime_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.datetime_range", arguments)
+    receiver_of("polars.datetime_range", arguments)
 }
 
 fn time_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.time_range", arguments)
+    receiver_of("polars.time_range", arguments)
 }
 
 fn linear_space(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.linear_space", arguments)
+    receiver_of("polars.linear_space", arguments)
 }
 
 fn repeat(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.repeat", arguments)
+    receiver_of("polars.repeat", arguments)
 }
 
 /// The ranges of literal arguments that Polars makes, with the edges of each: an empty range, a
@@ -1493,7 +1493,7 @@ fn never_a_range() -> Vec<(&'static str, Value)> {
 #[test]
 fn what_polars_never_makes_a_range_of_is_refused_where_the_step_is_walked() {
     let cases = never_a_range().into_iter().map(|(name, start)| {
-        let entry = start_call(&start);
+        let entry = receiver_call(&start);
         let entry = entry["entry"].as_str().expect("a range function");
         (format!("{entry}: {name}"), start)
     });
@@ -1648,7 +1648,7 @@ fn contexts() -> Choices<RangeContext> {
         }),
         ("a window over the values", |start| {
             select_of(vec![expression_from(
-                start_call(start),
+                receiver_call(start),
                 vec![call(
                     "Expr.over",
                     json!({ "partition_by": many(vec![field("k")]) }),
@@ -1662,18 +1662,18 @@ fn contexts() -> Choices<RangeContext> {
             )
         }),
         ("an aggregate of the values", |start| {
-            select_of(vec![on_start(start, vec![call("Expr.sum", json!({}))])])
+            select_of(vec![on_receiver(start, vec![call("Expr.sum", json!({}))])])
         }),
         ("an aggregate of the values beside a column", |start| {
             select_of(vec![
                 field("k"),
-                on_start(start, vec![call("Expr.sum", json!({}))]),
+                on_receiver(start, vec![call("Expr.sum", json!({}))]),
             ])
         }),
         ("the first value beside the rows", |start| {
             select_of(vec![
                 field("k"),
-                on_start(start, vec![call("Expr.first", json!({}))]),
+                on_receiver(start, vec![call("Expr.first", json!({}))]),
             ])
         }),
         ("a sum of the rows beside the values", |start| {
@@ -1686,12 +1686,12 @@ fn contexts() -> Choices<RangeContext> {
     Choices::of("context", cases)
 }
 
-fn start_call(expression: &Value) -> Value {
-    expression["expression"]["start"].clone()
+fn receiver_call(expression: &Value) -> Value {
+    expression["expression"]["root"].clone()
 }
 
-fn on_start(expression: &Value, methods: Vec<Value>) -> Value {
-    expression_from(start_call(expression), methods)
+fn on_receiver(expression: &Value, methods: Vec<Value>) -> Value {
+    expression_from(receiver_call(expression), methods)
 }
 
 fn with_form(range: &Range, parameter: &str, form: &Value) -> Value {
@@ -1706,7 +1706,7 @@ fn with_form(range: &Range, parameter: &str, form: &Value) -> Value {
             }
         })
         .collect();
-    start_of(range.id, arguments)
+    receiver_of(range.id, arguments)
 }
 
 fn parameter_cases() -> Choices<Value> {
@@ -1714,7 +1714,7 @@ fn parameter_cases() -> Choices<Value> {
     for range in ranges() {
         cases = cases.with(
             format!("{} typed in", range.id),
-            start_of(range.id, range.typed.clone()),
+            receiver_of(range.id, range.typed.clone()),
         );
         for (parameter, column) in &range.parameters {
             for (form, given) in forms(column) {
@@ -1862,7 +1862,7 @@ fn a_range_is_not_sliced_by_a_negative_length_as_polars_refuses_it() {
         )
         .judge(|(start, cut, allowed)| {
             compare(
-                &select_of(vec![on_start(start, vec![cut.clone()])]),
+                &select_of(vec![on_receiver(start, vec![cut.clone()])]),
                 Some(*allowed),
             )
             .second_judge(parity::unwired())
@@ -2005,7 +2005,7 @@ fn slice_grid(
         .judge(|(start, methods, cut)| {
             let mut methods = methods.clone();
             methods.push(cut.clone());
-            compare(&select_of(vec![on_start(start, methods)]), Some(false))
+            compare(&select_of(vec![on_receiver(start, methods)]), Some(false))
                 .second_judge(parity::unwired())
         })
         .assert_agree(&[], cells);
@@ -2019,7 +2019,7 @@ fn a_range_is_not_sliced_by_a_negative_length_after_any_expression_the_engine_of
     // ordering, a shift, a difference, a filter and the values that differ.
     let filter = call(
         "Expr.filter",
-        json!({ "predicates": many(vec![on_start(
+        json!({ "predicates": many(vec![on_receiver(
             &int_range(vec![("start", integer_literal(0)), ("end", integer_literal(10))]),
             vec![call("Expr.gt", json!({ "other": integer_literal(3) }))],
         )]) }),
@@ -2132,7 +2132,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
             "a condition on a range, accumulated",
             then(
                 &when(
-                    on_start(&ten(), vec![with("Expr.gt", "other", integer_literal(3))]),
+                    on_receiver(&ten(), vec![with("Expr.gt", "other", integer_literal(3))]),
                     integer_literal(1),
                     integer_literal(0),
                 ),
@@ -2275,7 +2275,7 @@ fn a_slice_by_a_negative_length_is_refused_of_a_value_with_a_column_and_of_one_w
         controls.push((
             name,
             then(
-                &on_start(
+                &on_receiver(
                     &four(),
                     vec![with(
                         "Expr.add",

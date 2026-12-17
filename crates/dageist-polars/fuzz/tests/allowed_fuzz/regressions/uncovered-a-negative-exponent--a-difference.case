@@ -1,2 +1,2 @@
-{"a":"Date","b":"Date","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.pow","arguments":{"exponent":{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.bitwise_trailing_zeros","arguments":{}},{"entry":"Expr.diff","arguments":{}}]}}}}]}}]}}}}]}
+{"a":"Date","b":"Date","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.pow","arguments":{"exponent":{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["f"]}}},"methods":[{"entry":"Expr.bitwise_trailing_zeros","arguments":{}},{"entry":"Expr.diff","arguments":{}}]}}}}]}}]}}}}]}

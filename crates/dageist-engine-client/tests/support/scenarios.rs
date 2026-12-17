@@ -15,7 +15,7 @@ use dageist_engine_contract::{Dtype, EngineError, Field, Schema};
 
 use dageist_engine_contract::{Call, Given, Location, RunCause, StepId, StepRefusal, Value};
 
-use dageist_engine_contract::{Expression, Segment, Start};
+use dageist_engine_contract::{Expression, Root, Segment};
 
 pub(crate) const COMPATIBILITY: CompatibilityDigest = CompatibilityDigest::from_bytes([0x4c; 32]);
 
@@ -152,7 +152,7 @@ pub(crate) fn amount_schema() -> Schema {
 }
 
 pub(crate) fn multipart_terminal_plan_calls() -> [Call; 2] {
-    let col = Start::Call(Call::from_parts(
+    let col = Root::Call(Call::from_parts(
         "polars.col",
         vec![Given::new(
             "name",
@@ -180,7 +180,7 @@ pub(crate) fn multipart_selected_column() -> String {
 }
 
 pub(crate) fn multipart_select_call(name: &str) -> Call {
-    let col = Start::Call(Call::from_parts(
+    let col = Root::Call(Call::from_parts(
         "polars.col",
         vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
     ));
@@ -352,7 +352,7 @@ impl WorkingDocumentFixture {
         let reverse = Call::from_parts("LazyFrame.reverse", vec![]);
         let head = Call::from_parts("LazyFrame.head", vec![Given::new("n", Value::Integer(2))]);
         let column = |name: &str| {
-            Start::Call(Call::from_parts(
+            Root::Call(Call::from_parts(
                 "polars.col",
                 vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
             ))
@@ -429,7 +429,7 @@ pub(crate) fn working_document_row_error() -> EngineError {
 
 pub(crate) fn working_document_refusal(step: StepId) -> StepRefusal {
     StepRefusal::new(
-        Location::of_step(0, Some(step)).then(Segment::Start),
+        Location::of_step(0, Some(step)).then(Segment::Root),
         RunCause::Planning(Arc::new(EngineError::backend(io::Error::other(
             "column absent was not found",
         )))),

@@ -131,7 +131,7 @@ fn each_method_of_a_select_item_follows_the_value_before_it() {
             at(select, after(Representative::Boolean, Shape::Many)),
         ]
     );
-    assert_eq!(item.calls()[0].follows(), Some(After::Start));
+    assert_eq!(item.calls()[0].follows(), Some(After::Root));
     assert_eq!(
         item.calls()[1].follows(),
         Some(after(Representative::Int64, Shape::Many))
@@ -423,7 +423,7 @@ fn a_function_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() 
     let predicate = expression_at(&walk, &item("predicates", 0));
     assert_eq!(
         predicate.ending(),
-        Some(&Ending::NotKnown(Unknown::TheStartsDtype))
+        Some(&Ending::NotKnown(Unknown::TheFunctionsDtype))
     );
     assert_eq!(predicate.insertion_points(), vec![None]);
     // Names given as a list of the first argument are the same.
@@ -437,7 +437,7 @@ fn a_function_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() 
     );
     assert_eq!(
         expression_at(&walk, &item("predicates", 0)).ending(),
-        Some(&Ending::NotKnown(Unknown::TheStartsDtype))
+        Some(&Ending::NotKnown(Unknown::TheFunctionsDtype))
     );
     // Where no Boolean is needed it is still not known: the dtypes may differ.
     let walk = walk_of(
@@ -451,7 +451,7 @@ fn a_function_that_names_several_columns_has_no_dtype_and_is_not_known_to_end() 
     let key = expression_at(&walk, &item("left_on", 0));
     assert_eq!(
         key.ending(),
-        Some(&Ending::NotKnown(Unknown::TheStartsDtype))
+        Some(&Ending::NotKnown(Unknown::TheFunctionsDtype))
     );
     assert_eq!(key.insertion_points(), vec![None]);
     // One name is as before.
@@ -772,10 +772,10 @@ fn a_comparison_of_a_null_after_a_call_that_is_not_a_step_of_the_plan_is_still_w
     // `and_` and `or_` given no operand are the expression they follow, so Polars meets
     // `null > f` as if they were not there and folds it into a null.
     let rule = Some(RefusalSource::Rule(Rule::KeyIsElementwise));
-    let null_start = || call("polars.lit", json!({ "value": { "boolean": null } }));
+    let null_root = || call("polars.lit", json!({ "value": { "boolean": null } }));
     for identity in ["Expr.and_", "Expr.or_"] {
         let key = expression_from(
-            null_start(),
+            null_root(),
             vec![call(identity, json!({})), compared("Expr.gt", field("f"))],
         );
         assert_eq!(joined_on(key), rule, "{identity}");
@@ -800,7 +800,7 @@ fn a_comparison_of_a_null_after_a_call_that_is_not_a_step_of_the_plan_is_still_w
     assert_eq!(joined_on(key), rule);
     // Given an operand they are a call of their own, which the rule does not see through.
     let key = expression_from(
-        null_start(),
+        null_root(),
         vec![
             call("Expr.and_", json!({ "others": many(vec![field("f")]) })),
             compared("Expr.gt", field("f")),
@@ -815,7 +815,7 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
     // the null again, across calls that are the expression they follow, and a comparison with
     // it folds into a null. An odd number leaves a call that Polars does not fold.
     let rule = Some(RefusalSource::Rule(Rule::KeyIsElementwise));
-    let null_start = || {
+    let null_root = || {
         call(
             "polars.lit",
             json!({ "value": { "boolean": null }, "dtype": { "dtype": "UInt32" } }),
@@ -829,7 +829,7 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
         vec![not(), not(), not(), not(), compared("Expr.eq", field("f"))],
     ] {
         assert_eq!(
-            joined_on(expression_from(null_start(), methods.clone())),
+            joined_on(expression_from(null_root(), methods.clone())),
             rule,
             "{methods:?}"
         );
@@ -845,7 +845,7 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
         ],
     ] {
         assert_eq!(
-            joined_on(expression_from(null_start(), methods.clone())),
+            joined_on(expression_from(null_root(), methods.clone())),
             None,
             "{methods:?}"
         );
@@ -855,7 +855,7 @@ fn a_null_that_two_nots_undo_is_still_the_null_a_comparison_is_given() {
         "k",
         vec![compared(
             "Expr.gt",
-            expression_from(null_start(), vec![not(), not()]),
+            expression_from(null_root(), vec![not(), not()]),
         )],
     );
     assert_eq!(joined_on(key), rule);
@@ -1278,7 +1278,7 @@ fn a_comparison_of_a_null_drops_nothing_that_is_more_than_one_value() {
 }
 
 /// `null > h`, a comparison that leaves a null where a column was.
-fn a_null_compared_with_a_column_start() -> Vec<Value> {
+fn a_null_compared_with_a_column_root() -> Vec<Value> {
     vec![compared("Expr.gt", field("h"))]
 }
 
@@ -1288,7 +1288,7 @@ fn a_comparison_with_a_null_that_follows_one_value_drops_a_null_compared_before_
     // with what that value holds, so `null > h` is not met and Polars allows the key, as it does
     // with a subtraction after it.
     let key = |methods: Vec<Value>| {
-        let mut all = a_null_compared_with_a_column_start();
+        let mut all = a_null_compared_with_a_column_root();
         all.extend(methods);
         all
     };
@@ -1330,7 +1330,7 @@ fn a_comparison_with_a_null_drops_a_null_compared_before_it_only_where_it_follow
         ],
     ];
     for (at, methods) in keys.into_iter().enumerate() {
-        let mut all = a_null_compared_with_a_column_start();
+        let mut all = a_null_compared_with_a_column_root();
         all.extend(methods);
         let key = expression_from(
             call("polars.lit", json!({ "value": { "boolean": null } })),
@@ -1660,7 +1660,7 @@ fn an_expression_that_begins_with_a_connected_value_is_walked_as_a_literal_of_it
     assert_eq!(walk.refusal(), None);
     let walked = expression_at(&walk, &item("exprs", 0));
     let select = Context::step(Outer::Select);
-    assert_eq!(walked.calls()[0].follows(), Some(After::Start));
+    assert_eq!(walked.calls()[0].follows(), Some(After::Root));
     assert!(walked.calls()[0].verdict().is_some_and(|v| v.is_allowed()));
     assert_eq!(
         walked.insertion_points(),

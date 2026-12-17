@@ -71,7 +71,7 @@ pub(crate) fn variants() -> RunView {
             location: LocationView {
                 step_index: Some(1),
                 step_id: Some(id.to_owned()),
-                path: vec![SegmentView::Start],
+                path: vec![SegmentView::Root],
             },
             cause,
             case: Some(CaseView {
@@ -93,7 +93,7 @@ pub(crate) fn variants() -> RunView {
             name: "named_exprs".to_owned(),
         },
         SegmentView::Key { index: 1 },
-        SegmentView::Start,
+        SegmentView::Root,
     ];
     let variants = StepReportView {
         id: "variants".to_owned(),
@@ -134,7 +134,7 @@ pub(crate) fn variants() -> RunView {
         },
         expressions: vec![ExpressionDtypesView {
             location: location(path.clone()),
-            start: ResolutionView::Several {
+            root: ResolutionView::Several {
                 dtypes: vec!["Int64".to_owned(), "String".to_owned()],
             },
             methods: vec![ResolutionView::Refused {

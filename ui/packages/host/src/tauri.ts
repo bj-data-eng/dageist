@@ -141,7 +141,7 @@ export function tauriHost(): Host | null {
     optionOffers: async (entry, chosen) =>
       invokeDecoded('option_offers', decodeOptions, { entry, chosen }),
     stepStarts: async (request) =>
-      invokeDecoded('step_starts', decodeStepStarts, {
+      invokeDecoded('step_entries', decodeStepStarts, {
         columns: request.columns,
         tables: request.tables,
       }),

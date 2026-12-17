@@ -223,7 +223,7 @@ function problemOfKind(kind: string): unknown {
     noDefault: { kind: 'noDefault' },
     outOfRange: { kind: 'outOfRange', index: 5, len: 2 },
     unknownEntry: { kind: 'unknownEntry', entry: 'Expr.nope' },
-    noStart: { kind: 'noStart', entry: 'Expr.abs' },
+    notAStep: { kind: 'notAStep', entry: 'Expr.abs' },
     takesNoExpression: { kind: 'takesNoExpression', entry: 'polars.col' },
     notAGroup: { kind: 'notAGroup', entry: null },
     notACondition: { kind: 'notACondition', entry: 'polars.col' },

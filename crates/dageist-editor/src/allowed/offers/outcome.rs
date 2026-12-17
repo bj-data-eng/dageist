@@ -14,7 +14,7 @@ pub enum Unknown {
     /// A function that begins an expression takes the dtype of a column or of
     /// a literal, which its arguments decide, and the table measured it with one
     /// argument. The dtype of what it gives was not told to [`offer`].
-    TheStartsDtype,
+    TheFunctionsDtype,
     /// A dtype that is needed is not known: the argument that decides what a
     /// method gives is not chosen.
     TheResultsDtype,
@@ -47,7 +47,7 @@ pub enum Unknown {
 impl Unknown {
     /// Every reason, in the order they are listed.
     pub const ALL: [Self; 10] = [
-        Self::TheStartsDtype,
+        Self::TheFunctionsDtype,
         Self::TheResultsDtype,
         Self::TheFieldsOfAStruct,
         Self::AnUnnestAsAKey,
@@ -63,7 +63,7 @@ impl Unknown {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::TheStartsDtype => "the-starts-dtype",
+            Self::TheFunctionsDtype => "the-starts-dtype",
             Self::TheResultsDtype => "the-results-dtype",
             Self::TheFieldsOfAStruct => "the-fields-of-a-struct",
             Self::AnUnnestAsAKey => "an-unnest-as-a-key",
@@ -80,7 +80,7 @@ impl Unknown {
 impl fmt::Display for Unknown {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::TheStartsDtype => "the dtype of the function the expression starts with is not known",
+            Self::TheFunctionsDtype => "the dtype of the function the expression starts with is not known",
             Self::TheResultsDtype => "the dtype the arguments decide is not known",
             Self::TheFieldsOfAStruct => "the fields of the `Struct` are not known, so whether the method reads, drops or renames fields of it is not known",
             Self::AnUnnestAsAKey => "`struct.unnest` in a join key gives a key for each field, and the number of keys of the other table is not known",

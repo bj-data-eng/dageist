@@ -130,7 +130,7 @@ impl Value {
 
 /// What an expression or condition begins with.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Start {
+pub enum Root {
     /// An entry that begins the expression or condition.
     Call(Call),
     /// A connected single value or list, by name.
@@ -142,33 +142,33 @@ pub enum Start {
 /// What an expression begins with, and its methods in order.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Expression {
-    start: Start,
+    root: Root,
     methods: Vec<Call>,
 }
 
 impl Expression {
     /// Holds what the expression begins with and its methods, for the caller's stage validation.
     #[must_use]
-    pub const fn from_parts(start: Start, methods: Vec<Call>) -> Self {
-        Self { start, methods }
+    pub const fn from_parts(root: Root, methods: Vec<Call>) -> Self {
+        Self { root, methods }
     }
 
     /// An expression that begins with a hole and has no methods.
     #[must_use]
     pub const fn hole() -> Self {
-        Self::from_parts(Start::Hole, Vec::new())
+        Self::from_parts(Root::Hole, Vec::new())
     }
 
     /// An expression starting from one named input, with no methods.
     #[must_use]
     pub fn input(name: impl Into<String>) -> Self {
-        Self::from_parts(Start::Input(name.into()), Vec::new())
+        Self::from_parts(Root::Input(name.into()), Vec::new())
     }
 
     /// What the expression begins with.
     #[must_use]
-    pub const fn start(&self) -> &Start {
-        &self.start
+    pub const fn root(&self) -> &Root {
+        &self.root
     }
 
     /// The methods that follow it, in order.
@@ -209,7 +209,7 @@ mod tests {
             Call::from_parts("Then.otherwise", Vec::new()),
         ];
         let expression = Expression::from_parts(
-            Start::Call(Call::from_parts("polars.when", Vec::new())),
+            Root::Call(Call::from_parts("polars.when", Vec::new())),
             methods.clone(),
         );
         let values = Value::Pairs(vec![
@@ -230,16 +230,12 @@ mod tests {
             panic!("a condition");
         };
         assert_eq!(expression.methods(), methods);
-        assert!(
-            matches!(expression.start(), Start::Call(call) if call.entry_id() == "polars.when")
-        );
+        assert!(matches!(expression.root(), Root::Call(call) if call.entry_id() == "polars.when"));
         let Value::Many(items) = &pairs[1].1 else {
             panic!("a list of expressions");
         };
-        assert!(
-            matches!(&items[0], Value::Expression(hole) if matches!(hole.start(), Start::Hole))
-        );
+        assert!(matches!(&items[0], Value::Expression(hole) if matches!(hole.root(), Root::Hole)));
         assert!(matches!(&items[1], Value::Expression(input)
-            if matches!(input.start(), Start::Input(name) if name == "other")));
+            if matches!(input.root(), Root::Input(name) if name == "other")));
     }
 }

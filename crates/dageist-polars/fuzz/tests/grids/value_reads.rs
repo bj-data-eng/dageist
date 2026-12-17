@@ -468,7 +468,7 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (mut start, mut methods) = given(
+    let (mut root, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
@@ -479,17 +479,17 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         Wrap::Struct => 1,
         Wrap::StructOfStruct => 2,
     } {
-        let made = expression_from(start, methods);
-        start = call("polars.struct", json!({ "exprs": many(vec![made]) }));
+        let made = expression_from(root, methods);
+        root = call("polars.struct", json!({ "exprs": many(vec![made]) }));
         methods = Vec::new();
     }
     let mut arguments = spec.arguments.clone();
     if let Some(index) = &spec.index {
         let held = match index {
             Index::Given(Operand::Column(column, form)) => {
-                let (start, methods) =
+                let (root, methods) =
                     given(column, *form, spec.expression_context, "as the index")?;
-                expression_from(start, methods)
+                expression_from(root, methods)
             }
             Index::Given(Operand::Literal(written, word)) => written.expression(word.as_deref()),
             Index::Made(made) => made.expression(),
@@ -498,7 +498,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     }
     methods.push(call(spec.which.id(), Value::Object(arguments)));
     methods.extend(spec.after.iter().cloned());
-    Ok(expression_from(start, methods))
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.

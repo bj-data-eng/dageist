@@ -319,7 +319,7 @@ fn a_column_that_is_no_list_is_not_given_for_the_indices_of_gather() {
     );
 }
 
-fn number_start() -> Value {
+fn number_root() -> Value {
     call("polars.lit", json!({ "value": { "integer": 1 } }))
 }
 
@@ -362,7 +362,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
     );
     // The number stays open through the calls that keep it so, and when it is the value that is
     // joined to an array.
-    let kept_open = || expression_from(number_start(), vec![call("Expr.abs", json!({}))]);
+    let kept_open = || expression_from(number_root(), vec![call("Expr.abs", json!({}))]);
     assert_eq!(
         refused_by(on("whole", "Expr.list.gather", "indices", kept_open())).as_deref(),
         rule
@@ -373,7 +373,7 @@ fn a_numeric_literal_is_no_list_of_indices_no_array_and_no_value_beside_an_array
     );
     assert_eq!(
         refused_by(expression_from(
-            number_start(),
+            number_root(),
             vec![call(
                 "Expr.list.concat",
                 json!({ "other": many(vec![field("two")]) })
@@ -401,7 +401,7 @@ fn a_list_of_structs_that_implode_makes_is_not_walked_as_a_list_of_numbers() {
     // on with a table of three rows in the in-memory and the streaming engine where it names a
     // typed error for the bare struct (#237, #292). The walk gives a list of structs no class, so
     // no rule of the dtypes can refuse it: the walk allows it.
-    let imploded = |start: Value| expression_from(start, vec![call("Expr.implode", json!({}))]);
+    let imploded = |root: Value| expression_from(root, vec![call("Expr.implode", json!({}))]);
     let a_struct =
         |expression: Value| call("polars.struct", json!({ "exprs": many(vec![expression]) }));
     for (name, value) in [

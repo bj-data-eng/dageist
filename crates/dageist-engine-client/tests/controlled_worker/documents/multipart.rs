@@ -308,7 +308,7 @@ fn a_multipart_document_terminal_preserves_the_ordered_report_and_output() {
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0)),
     );
-    assert!(matches!(column.start(), Resolution::Dtype(Dtype::Int64)));
+    assert!(matches!(column.root(), Resolution::Dtype(Dtype::Int64)));
     assert!(column.methods().is_empty() && second.expressions.is_empty());
     assert_eq!(
         client.schema(&context(CALL_BUDGET), &output).unwrap(),

@@ -3,7 +3,7 @@
 use super::{FieldsAt, Operand, WalkedCall, Walker};
 use crate::allowed::Fields;
 use dageist_catalog::allowed::{Opaque, Representative};
-use dageist_engine_contract::{Call, Dtype, Expression, Segment, Start, Value};
+use dageist_engine_contract::{Call, Dtype, Expression, Root, Segment, Value};
 
 /// One value a call of `polars.struct` makes a struct of: the name it writes, its class, the fields
 /// it holds where it is a struct, whether it is a numeric literal without an explicit dtype, and
@@ -18,7 +18,7 @@ pub(super) struct StructInput {
 
 /// The values a call of `polars.struct` makes a struct of, in order, each with the name it is given
 /// where it is one of the named values: those that are listed first, then the named ones.
-pub(super) fn struct_inputs(start: &Call) -> Vec<(Option<String>, &Expression)> {
+pub(super) fn struct_inputs(root: &Call) -> Vec<(Option<String>, &Expression)> {
     fn expressions_of<'a>(value: &'a Value, found: &mut Vec<&'a Expression>) {
         match value {
             Value::Expression(expression) => found.push(expression),
@@ -27,14 +27,14 @@ pub(super) fn struct_inputs(start: &Call) -> Vec<(Option<String>, &Expression)> 
         }
     }
     let mut listed = Vec::new();
-    if let Some(value) = start.argument("exprs") {
+    if let Some(value) = root.argument("exprs") {
         expressions_of(value, &mut listed);
     }
     let mut inputs: Vec<(Option<String>, &Expression)> = listed
         .into_iter()
         .map(|expression| (None, expression))
         .collect();
-    if let Some(Value::Pairs(pairs)) = start.argument("named_exprs") {
+    if let Some(Value::Pairs(pairs)) = root.argument("named_exprs") {
         for (key, value) in pairs {
             if let (Value::Columns(names), Value::Expression(expression)) = (key, value)
                 && let [name] = names.as_slice()
@@ -84,18 +84,18 @@ impl Walker<'_> {
     /// that gives no expression is left out.
     pub(super) fn struct_inputs_made(
         &self,
-        start: &Call,
+        root: &Call,
         operands: &[(String, Operand)],
     ) -> Vec<StructInput> {
         // The fields of the running sum of the values of each row are named as the values are, and
         // are of the dtype that the sum has, which the tables say and the fields here do not.
-        let sums = start.entry_id() == "polars.cum_sum_horizontal";
-        if start.entry_id() != "polars.struct" && !sums {
+        let sums = root.entry_id() == "polars.cum_sum_horizontal";
+        if root.entry_id() != "polars.struct" && !sums {
             return Vec::new();
         }
         let listed = operands.iter().filter(|(name, _)| name == "exprs");
         let named = operands.iter().filter(|(name, _)| name == "named_exprs");
-        struct_inputs(start)
+        struct_inputs(root)
             .into_iter()
             .zip(listed.chain(named))
             // What gives no expression is left out of the values the struct is made of.
@@ -216,8 +216,8 @@ impl Walker<'_> {
 
     /// The precision and the scale of the decimal a first call gives, where its arguments decide
     /// them.
-    pub(super) fn start_decimal(&self, start: &Call) -> Option<(usize, usize)> {
-        match self.start_dtype(start)?.as_ref() {
+    pub(super) fn root_decimal(&self, root: &Call) -> Option<(usize, usize)> {
+        match self.root_dtype(root)?.as_ref() {
             Dtype::Decimal(precision, scale) => Some((*precision, *scale)),
             _ => None,
         }
@@ -225,15 +225,15 @@ impl Walker<'_> {
 
     /// The dtype of no class of the tables a first call gives, where its arguments decide it: the
     /// column of a binary, a categorical or an enum.
-    pub(super) fn start_opaque(&self, start: &Call) -> Option<Opaque> {
-        Opaque::of(self.start_dtype(start)?.as_ref())
+    pub(super) fn root_opaque(&self, root: &Call) -> Option<Opaque> {
+        Opaque::of(self.root_dtype(root)?.as_ref())
     }
 
     /// The dtype of no class of the tables an expression gives, where it is a column of one read as
     /// it is, or taken one value, a first or a last, or some rows, a head or a tail, of it: the calls
     /// that give back the dtype they follow, which is all the walk reads of it.
     pub(super) fn kept_opaque(&self, expression: &Expression) -> Option<Opaque> {
-        let Start::Call(start) = expression.start() else {
+        let Root::Call(root) = expression.root() else {
             return None;
         };
         expression
@@ -245,13 +245,13 @@ impl Walker<'_> {
                     "Expr.first" | "Expr.last" | "Expr.head" | "Expr.tail"
                 )
             })
-            .then(|| self.start_opaque(start))
+            .then(|| self.root_opaque(root))
             .flatten()
     }
 
     /// The width of the array a first call gives, where its arguments decide it.
-    pub(super) fn start_width(&self, start: &Call) -> Option<usize> {
-        match self.start_dtype(start)?.as_ref() {
+    pub(super) fn root_width(&self, root: &Call) -> Option<usize> {
+        match self.root_dtype(root)?.as_ref() {
             Dtype::Array(_, width) => Some(*width),
             _ => None,
         }

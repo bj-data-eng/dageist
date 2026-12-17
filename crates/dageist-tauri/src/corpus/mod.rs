@@ -100,18 +100,18 @@ fn reported(cases: Vec<Case>) -> Vec<Reported> {
 fn planned() -> Vec<(&'static str, Vec<Case>)> {
     let mut planner = expressions::Planner::new(grid::grid());
     let mut coverage = expressions::Coverage::default();
-    let mut starts = expressions::start_cases(&mut planner);
+    let mut roots = expressions::root_cases(&mut planner);
     let (mut methods, functions) = expressions::entry_cases(&mut planner, None, &mut coverage);
     methods.extend(expressions::context_method_cases(&mut planner));
-    starts.extend(functions);
-    starts.extend(expressions::condition_cases(&planner));
-    starts.extend(expressions::context_cases(&planner));
+    roots.extend(functions);
+    roots.extend(expressions::condition_cases(&planner));
+    roots.extend(expressions::context_cases(&planner));
     let parameters = expressions::parameter_cases(&mut planner, &mut coverage);
     let mut refused = refused::cause_cases();
     refused.extend(refused::call_cases(&mut planner));
     refused.extend(refused::rule_cases(&mut planner));
     let mut parts = vec![
-        ("corpus-starts.json", starts),
+        ("corpus-roots.json", roots),
         ("corpus-methods.json", methods),
         ("corpus-parameters.json", parameters),
         ("corpus-steps.json", steps::step_cases()),

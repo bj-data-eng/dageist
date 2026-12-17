@@ -158,7 +158,7 @@ fn width_json(width: Width, source: Source) -> Value {
         (Source::Sum, Width::Null) => {
             let first = null();
             expression_from(
-                first["expression"]["start"].clone(),
+                first["expression"]["root"].clone(),
                 vec![call("Expr.add", json!({ "other": integer_literal(1) }))],
             )
         }

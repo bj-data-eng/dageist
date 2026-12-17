@@ -274,13 +274,13 @@ impl Position {
 struct Reading {
     position: Position,
     /// The function; `None` where it is `polars.col` of the name of the column, as a control.
-    start: Option<Value>,
+    receiver: Option<Value>,
 }
 
 fn readings() -> Choices<Reading> {
-    let at = |position, start| Reading {
+    let at = |position, receiver| Reading {
         position,
-        start: Some(start),
+        receiver: Some(receiver),
     };
     let mut axis = Choices::new("reading");
     for (position, from_the_front, from_the_end) in [
@@ -332,7 +332,7 @@ fn column_by_its_name() -> Choices<Reading> {
             "col(the column's name)",
             Reading {
                 position: Position::Middle,
-                start: None,
+                receiver: None,
             },
         )],
     )
@@ -359,7 +359,7 @@ enum Names {
 }
 
 impl Names {
-    fn start(self, entry: &str, held: &Column) -> Value {
+    fn receiver(self, entry: &str, held: &Column) -> Value {
         let name = held.name.as_str();
         match self {
             Self::Held => of_the_table(entry, &[name]),
@@ -380,7 +380,7 @@ struct Point {
     /// Where the column of the cell stands in the table, and the function that reads that index.
     reading: Option<Reading>,
     /// A function the grid gives whole.
-    start: Option<Value>,
+    receiver: Option<Value>,
     /// The indices `nth` is given, counted from the width of the table, and whether it is strict.
     indices: Option<Vec<At>>,
     strict: Option<Option<bool>>,
@@ -427,9 +427,9 @@ fn working_of(point: &Point) -> DataFrame {
 }
 
 /// The function the cell begins with.
-fn start_of(point: &Point) -> Result<Value, String> {
-    if let Some(start) = &point.start {
-        return Ok(start.clone());
+fn receiver_of(point: &Point) -> Result<Value, String> {
+    if let Some(receiver) = &point.receiver {
+        return Ok(receiver.clone());
     }
     if let Some(indices) = &point.indices {
         let width = working_of(point).width();
@@ -437,17 +437,17 @@ fn start_of(point: &Point) -> Result<Value, String> {
         return Ok(nth(&resolved, point.strict.flatten()));
     }
     if let Some(reading) = &point.reading {
-        return match (&reading.start, &point.held) {
-            (Some(start), _) => Ok(start.clone()),
+        return match (&reading.receiver, &point.held) {
+            (Some(receiver), _) => Ok(receiver.clone()),
             (None, Some(held)) => Ok(column_call(&held.name)),
             (None, None) => Err("no column".to_owned()),
         };
     }
     if let (Some(entry), Some(names)) = (point.of, point.names) {
         let held = point.held.as_ref().ok_or("no column")?;
-        return Ok(names.start(entry, held));
+        return Ok(names.receiver(entry, held));
     }
-    let entry = point.entry.ok_or("no start")?;
+    let entry = point.entry.ok_or("no receiver")?;
     Ok(made_of(
         entry,
         point.count.clone().unwrap_or_else(|| integer_literal(2)),
@@ -456,7 +456,7 @@ fn start_of(point: &Point) -> Result<Value, String> {
 }
 
 fn expression_of(point: &Point) -> Result<Value, String> {
-    Ok(expression_from(start_of(point)?, point.after.clone()))
+    Ok(expression_from(receiver_of(point)?, point.after.clone()))
 }
 
 fn case(point: &Point) -> Result<Case, String> {
@@ -710,7 +710,7 @@ fn index_names() -> Choices<Option<String>> {
 fn row_index_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("named-and-indexed-row-index")
         .axis(index_names(), |point, name| {
-            point.start = Some(row_index(name.as_deref()));
+            point.receiver = Some(row_index(name.as_deref()));
         })
         .axis(followers(true), |point, after| point.after = after.clone())
         .axis(tables(), |point, table| point.table = Some(*table))
@@ -1271,7 +1271,7 @@ fn the_indices_of_nth_are_what_polars_says() {
 // the functions alone, on every table
 
 /// Every function, with each form of its parameters that decides what it gives.
-fn starts() -> Choices<Value> {
+fn receivers() -> Choices<Value> {
     Choices::of(
         "start",
         [
@@ -1323,9 +1323,11 @@ fn starts() -> Choices<Value> {
     )
 }
 
-fn start_verdicts() -> Verdicts<Outcome> {
+fn receiver_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("named-and-indexed-starts-on-every-table")
-        .axis(starts(), |point, start| point.start = Some(start.clone()))
+        .axis(receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone())
+        })
         .axis(followers(false), |point, after| point.after = after.clone())
         .axis(tables(), |point, table| point.table = Some(*table))
         .axis(engine_axis(), |point, engine| point.engine = Some(*engine))
@@ -1334,7 +1336,7 @@ fn start_verdicts() -> Verdicts<Outcome> {
 
 #[test]
 fn every_function_is_what_polars_says_on_every_table() {
-    start_verdicts().assert_agree(&known_starts(), 600);
+    receiver_verdicts().assert_agree(&known_receivers(), 600);
 }
 
 // ---------------------------------------------------------------------------
@@ -1343,7 +1345,7 @@ fn every_function_is_what_polars_says_on_every_table() {
 /// The functions that stand in every context: one of each form that decides what is asked of the
 /// context.
 fn receivers_of_the_contexts() -> Choices<Value> {
-    starts().keep_unless(|label, _| {
+    receivers().keep_unless(|label, _| {
         (!matches!(
             label,
             "row_index()"
@@ -1385,8 +1387,8 @@ fn context_verdicts(
     tables: Choices<Table>,
 ) -> Verdicts<Outcome> {
     Grid::<Point>::new(name)
-        .axis(receivers_of_the_contexts(), |point, start| {
-            point.start = Some(start.clone());
+        .axis(receivers_of_the_contexts(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
         })
         .axis(contexts, |point, context| point.context = Some(*context))
         .axis(followers_in_a_context(), |point, after| {
@@ -1508,14 +1510,14 @@ fn step_verdicts(
             |point, step| point.step = Some(step),
         )
         .axis(
-            starts().keep_unless(|label, _| {
+            receivers().keep_unless(|label, _| {
                 (!matches!(
                     label,
                     "row_index()" | "ones(2)" | "zeros(2, String)" | "first()" | "last()" | "nth(1)" | "nth(0, 2)"
                 ))
                 .then(|| "the step and what stands beside the function decide the names, not the form of a parameter".to_owned())
             }),
-            |point, start| point.start = Some(start.clone()),
+            |point, receiver| point.receiver = Some(receiver.clone()),
         )
         .axis(beside, |point, items| point.beside = items.clone())
         .axis(tables, |point, table| point.table = Some(*table))
@@ -1548,8 +1550,8 @@ fn a_function_beside_items_that_read_no_column_is_named_as_polars_names_it_on_ze
 
 /// The functions of a pivot's aggregate: every function of the tables, and `element()`, which
 /// stands for the values of a cell of the pivot there and in no other context.
-fn pivot_starts() -> Choices<Value> {
-    starts().with("element()", call("polars.element", json!({})))
+fn pivot_receivers() -> Choices<Value> {
+    receivers().with("element()", call("polars.element", json!({})))
 }
 
 /// What follows a function in a pivot's aggregate: no method, or the first value of what it gives,
@@ -1584,8 +1586,8 @@ fn pivot_followers() -> Choices<Vec<Value>> {
 
 fn pivot_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("named-and-indexed-pivot-aggregate")
-        .axis(pivot_starts(), |point, start| {
-            point.start = Some(start.clone());
+        .axis(pivot_receivers(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
         })
         .axis(pivot_followers(), |point, after| point.after = after.clone())
         .axis(
@@ -1695,7 +1697,7 @@ fn step_parameters() -> Choices<Param> {
 /// parameters of a step hold them: `first`, `last`, `nth` at each index of the grid of the indices
 /// counted from the table's width, with `strict` set or not, the index of the rows, and a count of
 /// ones that is the rows.
-fn starts_of_the_steps() -> Choices<Value> {
+fn receivers_of_the_steps() -> Choices<Value> {
     let mut axis = Choices::new("start")
         .with("first()", of_the_table("polars.first", &[]))
         .with("last()", of_the_table("polars.last", &[]))
@@ -1723,8 +1725,8 @@ fn starts_of_the_steps() -> Choices<Value> {
 
 fn step_parameter_verdicts() -> Verdicts<Outcome> {
     Grid::<Point>::new("named-and-indexed-step-parameters")
-        .axis(starts_of_the_steps(), |point, start| {
-            point.start = Some(start.clone());
+        .axis(receivers_of_the_steps(), |point, receiver| {
+            point.receiver = Some(receiver.clone());
         })
         .axis(step_parameters(), |point, param| point.param = Some(*param))
         .axis(tables_of_columns(), |point, table| {
@@ -2056,7 +2058,7 @@ fn with_method(expression: &Value, method: Value) -> Value {
         .cloned()
         .unwrap_or_default();
     methods.push(method);
-    expression_from(expression["expression"]["start"].clone(), methods)
+    expression_from(expression["expression"]["root"].clone(), methods)
 }
 
 /// The inputs as the arguments a function that flattens them takes: `exprs`, one or a list, and
@@ -2435,7 +2437,7 @@ fn what_gives_none_verdicts() -> Verdicts<Outcome> {
                 Ok((None, Some(step))) => point.whole_step = Some(step),
                 Ok((Some(expression), _)) => {
                     let expression = nested(expression, nesting);
-                    point.start = Some(expression["expression"]["start"].clone());
+                    point.receiver = Some(expression["expression"]["root"].clone());
                     point.after = expression["expression"]["methods"]
                         .as_array()
                         .cloned()
@@ -2690,7 +2692,7 @@ const OTHER_THAN_ONE: [&str; 5] = [
     "nth(9, strict=False)",
 ];
 
-fn known_starts() -> Vec<Known<Kind>> {
+fn known_receivers() -> Vec<Known<Kind>> {
     let mut known = known();
     known.push(several_columns(
         Pattern::new().one_of("start", OTHER_THAN_ONE),
@@ -2960,11 +2962,11 @@ fn known_beside(no_column: bool) -> Vec<Known<Kind>> {
             ("ones(2)", "ones that are not the rows"),
         ]
     };
-    for (start, beside) in pairs.iter().copied() {
+    for (receiver, beside) in pairs.iter().copied() {
         known.push(
             Known::new(
                 Kind::PolarsRefusesOnly,
-                Pattern::new().is("start", start).is("beside", beside),
+                Pattern::new().is("start", receiver).is("beside", beside),
                 "the walk checks the names of the items of a select, and of the columns a step adds, only \
                  where a field of a struct writes one of them, so it allows two items that write one \
                  name, which Polars refuses (#161)",
@@ -3093,7 +3095,7 @@ fn known_units() -> Vec<Known<Kind>> {
              which the verdict of `col` holds as the tables measured it, where the column is of \
              another time unit, time zone, precision or scale; `row_index`, `ones`, `zeros`, \
              `first`, `last` and `nth` give the dtype in full, their verdict being built from \
-             `start_dtype`, in `expressions.rs` (#425)",
+             `root_dtype`, in `expressions.rs` (#425)",
         )
         .saying("the walk gives"),
     );
@@ -3103,7 +3105,7 @@ fn known_units() -> Vec<Known<Kind>> {
 /// The functions, by their labels in the grid of the parameters of the steps, that select other
 /// than one column of the table of five columns: none, or several, an index that `strict` set to
 /// false leaves out among them, where the cell is not one that Polars refuses.
-fn starts_of_the_steps_that_pick_other_than_one() -> Vec<String> {
+fn receivers_of_the_steps_that_pick_other_than_one() -> Vec<String> {
     let width = the_table().width();
     let mut labels = Vec::new();
     for (label, indices) in indices_given().iter() {
@@ -3119,7 +3121,7 @@ fn starts_of_the_steps_that_pick_other_than_one() -> Vec<String> {
 /// The functions that select the first column and no other, by their labels in the grid of the
 /// parameters of the steps: `first()` and each index that counts the first column, where the
 /// indices out of bounds are left out.
-fn starts_of_the_steps_that_pick_the_first_column() -> Vec<String> {
+fn receivers_of_the_steps_that_pick_the_first_column() -> Vec<String> {
     let width = the_table().width();
     let mut labels = vec!["first()".to_owned()];
     for (label, indices) in indices_given().iter() {
@@ -3149,9 +3151,10 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
         )
         .saying("the context of the expression is not known"),
     );
-    known.push(several_columns(
-        Pattern::new().one_of("start", starts_of_the_steps_that_pick_other_than_one()),
-    ));
+    known.push(several_columns(Pattern::new().one_of(
+        "start",
+        receivers_of_the_steps_that_pick_other_than_one(),
+    )));
     known.push(a_count_that_is_the_rows(
         Pattern::new().is("start", "ones(len())"),
     ));
@@ -3172,7 +3175,7 @@ fn known_step_parameters() -> Vec<Known<Kind>> {
             Kind::PolarsRefusesOnly,
             Pattern::new()
                 .is("parameter", "LazyFrame.gather(indices)")
-                .one_of("start", starts_of_the_steps_that_pick_the_first_column())
+                .one_of("start", receivers_of_the_steps_that_pick_the_first_column())
                 .is("table", "three rows, a null among them"),
             "the first column holds an integer that is out of bounds of a table of three rows, \
              which Polars refuses as an index out of bounds and the walk cannot know, for the rows \

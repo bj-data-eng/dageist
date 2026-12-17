@@ -33,8 +33,8 @@ export function parameterPin(name: string): string {
 /** Returns the pin of a slot. */
 export function slotPin(slot: SlotView): string {
   switch (slot.kind) {
-    case 'start':
-      return 'start';
+    case 'table':
+      return 'table';
     case 'input':
       return `input:${slot.name}`;
     case 'written':
@@ -122,7 +122,7 @@ export interface CanvasGraph {
 /** Returns what a slot is called beside its pin. */
 function slotLabel(slot: SlotView): string {
   switch (slot.kind) {
-    case 'start':
+    case 'table':
       return 'starts from';
     case 'input':
       return slot.name;

@@ -155,7 +155,7 @@ export function bridgeHost(): Host {
       }),
     optionOffers: async (entry, chosen) => call('option_offers', decodeOptions, { entry, chosen }),
     stepStarts: async (request) =>
-      call('step_starts', decodeStepStarts, { columns: request.columns, tables: request.tables }),
+      call('step_entries', decodeStepStarts, { columns: request.columns, tables: request.tables }),
     openSampleWindow: async (keys) => call('open_sample_window', decodeTable, { keys }),
     openSampleResult: async () => call('open_sample_result', decodeTable),
     fetchTableBlock: async (request: BlockRequest) => {

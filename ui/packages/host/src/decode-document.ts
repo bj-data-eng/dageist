@@ -14,7 +14,7 @@ import type {
   GivenView,
   PairsEntryView,
   ProblemView,
-  StartView,
+  RootView,
   ThingView,
 } from './contract';
 import { THING_KINDS, VALUE_KINDS, WANTED } from './contract';
@@ -54,7 +54,7 @@ function readGiven(value: unknown, path: string): GivenView {
   }))(value, path);
 }
 
-const readStart: Decode<StartView> = readTagged<StartView>('kind', {
+const readRoot: Decode<RootView> = readTagged<RootView>('kind', {
   call: {
     fields: ['call'],
     read: (fields, path) => ({ kind: 'call', call: readField(fields, path, 'call', readCall) }),
@@ -75,10 +75,10 @@ const readPairsEntry: Decode<PairsEntryView> = readRecord(['key', 'value'], (fie
 function readArgumentTagged(): Decode<ArgumentView> {
   return readTagged<ArgumentView>('kind', {
     expression: {
-      fields: ['start', 'methods'],
+      fields: ['root', 'methods'],
       read: (fields, path) => ({
         kind: 'expression',
-        start: readField(fields, path, 'start', readStart),
+        root: readField(fields, path, 'root', readRoot),
         methods: readField(fields, path, 'methods', readList(readCall)),
       }),
     },
@@ -270,10 +270,10 @@ const readProblem: Decode<ProblemView> = readTagged<ProblemView>('kind', {
       entry: readField(fields, path, 'entry', readString),
     }),
   },
-  noStart: {
+  notAStep: {
     fields: ['entry'],
     read: (fields, path) => ({
-      kind: 'noStart',
+      kind: 'notAStep',
       entry: readField(fields, path, 'entry', readString),
     }),
   },

@@ -698,7 +698,7 @@ fn a_key_of_on_is_named_on_each_table_for_what_it_gives_there() {
                 json!({
                     "exprs": {
                         "expression": {
-                            "start": {
+                            "root": {
                                 "entry": "polars.nth",
                                 "arguments": {
                                     "indices": many(vec![json!({ "integer": 5 })]),

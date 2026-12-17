@@ -8,7 +8,7 @@ use dageist_editor::document::{
     Document, DocumentRefusal, Step, checked_call, checked_expression, value_from_literal,
 };
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, Segment, Start, StepId, TimeZonePolicy, Value,
+    Call, DocumentDtype, Expression, Root, Segment, StepId, TimeZonePolicy, Value,
 };
 use dageist_syntax::{
     Argument, ArgumentKind, Chain, Comment, Expr, ExprKind, Link, Literal, LiteralValue, Span,
@@ -807,7 +807,7 @@ fn read_expression(
         Ok((
             expression,
             ExpressionSpans {
-                start: spans::Start::Word(written.span),
+                root: spans::Root::Word(written.span),
                 methods: Vec::new(),
             },
         ))
@@ -838,12 +838,12 @@ fn literal_expression(
     let value = literal_value(Kind::Value(ValueType::Any), value, written)?;
     let call = checked_call(entry, [("value", value)])
         .map_err(|refusal| refused(written.span, refusal))?;
-    let expression = checked_expression(Start::Call(call), Vec::new())
+    let expression = checked_expression(Root::Call(call), Vec::new())
         .map_err(|refusal| refused(written.span, refusal))?;
     Ok((
         expression,
         ExpressionSpans {
-            start: spans::Start::Call(CallSpans {
+            root: spans::Root::Call(CallSpans {
                 name: written.span,
                 parameters: vec![("value", ValueSpans::leaf(written.span))],
             }),
@@ -858,7 +858,7 @@ fn primary_expression(
 ) -> Result<(Expression, ExpressionSpans), ReadError> {
     let groups = groups(&expression.links)?;
     let head = &expression.head;
-    let (start, start_spans, rest, mut class) = match &head.kind {
+    let (root, start_spans, rest, mut class) = match &head.kind {
         ExprKind::Name(name) if name == POLARS || name == DAGEIST => {
             let first = groups
                 .first()
@@ -869,21 +869,21 @@ fn primary_expression(
             let entry = resolve(Owner::Function(module), first)?;
             let (call, spans) = bind(entry, arguments, first.name_span(), policy)?;
             (
-                Start::Call(call),
-                spans::Start::Call(spans),
+                Root::Call(call),
+                spans::Root::Call(spans),
                 &groups[1..],
                 names::class_given(entry),
             )
         }
         ExprKind::Name(name) => (
-            Start::Input(free(name, head.span)?),
-            spans::Start::Word(head.span),
+            Root::Input(free(name, head.span)?),
+            spans::Root::Word(head.span),
             &groups[..],
             "Expr",
         ),
         ExprKind::Ellipsis => (
-            Start::Hole,
-            spans::Start::Word(head.span),
+            Root::Hole,
+            spans::Root::Word(head.span),
             &groups[..],
             "Expr",
         ),
@@ -904,10 +904,10 @@ fn primary_expression(
         link_spans.push(spans);
     }
     let spans = ExpressionSpans {
-        start: start_spans,
+        root: start_spans,
         methods: link_spans,
     };
-    match checked_expression(start, methods) {
+    match checked_expression(root, methods) {
         Ok(expression) => Ok((expression, spans)),
         Err(refusal) => Err(refused(spans.locate(refusal.location().path()), refusal)),
     }

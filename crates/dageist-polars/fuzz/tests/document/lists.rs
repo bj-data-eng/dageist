@@ -791,14 +791,14 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                 continue;
             }
             let namespace = if outer_is_array { "arr" } else { "list" };
-            let mut starts: Vec<(String, Vec<Value>)> = vec![("alone".to_owned(), vec![])];
+            let mut roots: Vec<(String, Vec<Value>)> = vec![("alone".to_owned(), vec![])];
             for name in ["first", "last"] {
-                starts.push((
+                roots.push((
                     format!("{namespace}.{name}"),
                     vec![call(&format!("Expr.{namespace}.{name}"), json!({}))],
                 ));
             }
-            for (start, before) in &starts {
+            for (root, before) in &roots {
                 for (label, method) in &calls {
                     for (context, after) in [
                         (Context::Select, None),
@@ -834,7 +834,7 @@ fn no_receiver_of_two_levels_is_run_into_a_panic_of_polars() {
                         }));
                         if ran.is_err() {
                             panicked
-                                .entry(format!("{start} then {label}"))
+                                .entry(format!("{root} then {label}"))
                                 .or_default()
                                 .push(format!("{column} in {context:?}"));
                         }
@@ -1145,17 +1145,17 @@ fn a_condition_that_holds_twice(inner: &Value, array: &str) -> Value {
 #[test]
 fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
     let array = column_of(Representative::Array(Inner::String));
-    let mut starts: Vec<(String, Vec<Value>)> = Vec::new();
+    let mut roots: Vec<(String, Vec<Value>)> = Vec::new();
     for class in Representative::ALL
         .into_iter()
         .filter(|class| class.is_nested())
     {
-        starts.push((column_of(class), Vec::new()));
+        roots.push((column_of(class), Vec::new()));
     }
     for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
         let namespace = if outer_is_array { "arr" } else { "list" };
         for element in [Inner::Null, Inner::String] {
-            starts.push((
+            roots.push((
                 depth_two_name(prefix, element),
                 vec![call(&format!("Expr.{namespace}.first"), json!({}))],
             ));
@@ -1163,7 +1163,7 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
     }
     let mut panicked: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     let mut asked = 0;
-    for (column, before) in &starts {
+    for (column, before) in &roots {
         for (namespace, name, arguments) in methods() {
             let mut methods = before.clone();
             methods.push(call(&format!("Expr.{namespace}.{name}"), arguments.clone()));
@@ -1233,17 +1233,17 @@ fn a_refused_call_of_lists_or_arrays_is_not_run_into_a_panic_of_polars() {
 #[test]
 fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
     let array = column_of(Representative::Array(Inner::String));
-    let mut starts: Vec<(String, Vec<Value>)> = Vec::new();
+    let mut roots: Vec<(String, Vec<Value>)> = Vec::new();
     for class in Representative::ALL
         .into_iter()
         .filter(|class| class.is_nested())
     {
-        starts.push((column_of(class), Vec::new()));
+        roots.push((column_of(class), Vec::new()));
     }
     for (prefix, outer_is_array) in DEPTH_TWO_KINDS {
         let namespace = if outer_is_array { "arr" } else { "list" };
         for element in [Inner::Null, Inner::String, Inner::Date] {
-            starts.push((
+            roots.push((
                 depth_two_name(prefix, element),
                 vec![call(&format!("Expr.{namespace}.first"), json!({}))],
             ));
@@ -1301,7 +1301,7 @@ fn a_refused_call_after_a_list_or_an_array_is_not_run_into_a_panic_of_polars() {
     }
     let mut found = Vec::new();
     let mut asked = 0;
-    for (column, before) in &starts {
+    for (column, before) in &roots {
         for (label, method) in &methods {
             let mut chained = before.clone();
             chained.push(method.clone());

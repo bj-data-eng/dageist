@@ -464,13 +464,13 @@ fn the_functions_name_their_column_as_python_does() {
             vec![],
         )
     };
-    let start =
+    let root =
         |function: &str, arguments: Value| expression_from(call(function, arguments), vec![]);
     // The indices of a condition are a count, which stands beside one value and not beside the
     // rows.
     let sum = || vec![call("Expr.sum", json!({}))];
     let cases: Vec<(&str, Value, &str, Vec<Value>)> = vec![
-        ("len", start("polars.len", json!({})), "len", vec![]),
+        ("len", root("polars.len", json!({})), "len", vec![]),
         ("the first of a text", format_of("{}", &["a"]), "a", vec![]),
         (
             "a text of no expression",
@@ -480,13 +480,13 @@ fn the_functions_name_their_column_as_python_does() {
         ),
         (
             "the condition",
-            start("polars.arg_where", json!({ "condition": field("f") })),
+            root("polars.arg_where", json!({ "condition": field("f") })),
             "f",
             sum(),
         ),
         (
             "the first of a list",
-            start(
+            root(
                 "polars.concat_list",
                 first_and_more(vec![field("a"), field("x")]),
             ),
@@ -495,7 +495,7 @@ fn the_functions_name_their_column_as_python_does() {
         ),
         (
             "the first of an array",
-            start(
+            root(
                 "polars.concat_arr",
                 first_and_more(vec![field("a"), field("a")]),
             ),
@@ -504,7 +504,7 @@ fn the_functions_name_their_column_as_python_does() {
         ),
         (
             "the first of the keys",
-            start(
+            root(
                 "polars.arg_sort_by",
                 first_and_more(vec![field("a"), field("x")]),
             ),

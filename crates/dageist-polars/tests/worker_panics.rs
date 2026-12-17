@@ -17,7 +17,7 @@ use dageist_engine_contract::wire::CompatibilityDigest;
 use dageist_engine_contract::{
     AllowedStep, Call, DocumentExecution, DocumentGate, DocumentMode, EngineContext, EngineError,
     EngineSettings, Expression, FileFormat, Given, Inputs, NativeOutcome, RefusalSource,
-    RequestContext, RunCause, Segment, Start, StepDecision, StepId, StepRefusal, StepRows,
+    RequestContext, Root, RunCause, Segment, StepDecision, StepId, StepRefusal, StepRows,
     TimeZonePolicy, Value, WalkTurn, WorkingRows,
 };
 use polars::prelude::{ParquetWriter, df};
@@ -65,7 +65,7 @@ fn launch_worker(spill: &SpillRoot, compatibility: CompatibilityDigest) -> Engin
 
 fn integer_literal(number: i64) -> Value {
     Value::Expression(Expression::from_parts(
-        Start::Call(Call::from_parts(
+        Root::Call(Call::from_parts(
             "polars.lit",
             vec![Given::new("value", Value::Integer(number))],
         )),
@@ -75,7 +75,7 @@ fn integer_literal(number: i64) -> Value {
 
 fn column(name: &str, methods: Vec<Call>) -> Value {
     Value::Expression(Expression::from_parts(
-        Start::Call(Call::from_parts(
+        Root::Call(Call::from_parts(
             "polars.col",
             vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
         )),
@@ -387,7 +387,7 @@ fn native_worker_refuses_a_repeat_by_a_count_the_rows_decide_that_polars_panics_
     );
     let repeat = |count: &str| {
         select(Value::Expression(Expression::from_parts(
-            Start::Call(Call::from_parts(
+            Root::Call(Call::from_parts(
                 "polars.repeat",
                 vec![
                     Given::new("value", integer_literal(1)),
@@ -464,8 +464,8 @@ fn native_worker_refuses_a_group_by_of_keys_that_are_not_one_value_where_it_coun
             vec![Given::new("value", Value::Integer(number))],
         )
     };
-    let expression = |start: Call, methods: Vec<Call>| {
-        Value::Expression(Expression::from_parts(Start::Call(start), methods))
+    let expression = |root: Call, methods: Vec<Call>| {
+        Value::Expression(Expression::from_parts(Root::Call(root), methods))
     };
     let range = || {
         Call::from_parts(
@@ -796,7 +796,7 @@ fn native_worker_refuses_a_window_in_a_group_by_that_reads_no_column_and_keeps_a
             "Expr.over",
             json!({ "partition_by": many(vec![integer_literal(2)]) }),
         ));
-        expression_from(input["expression"]["start"].clone(), methods)
+        expression_from(input["expression"]["root"].clone(), methods)
     };
     let rule_of = |name: &str, text: &str| {
         let report = run_document(&running, text);
@@ -914,7 +914,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_at_the_location_o
             "Expr.over",
             json!({ "partition_by": many(vec![integer_literal(2)]) }),
         ));
-        expression_from(input["expression"]["start"].clone(), methods)
+        expression_from(input["expression"]["root"].clone(), methods)
     };
     let refusal_location = |name: &str, text: &str| {
         let report = run_document(&running, text);
@@ -1006,7 +1006,7 @@ fn native_worker_locates_the_refusal_of_a_window_in_a_group_by_at_the_location_o
             call(
                 "LazyGroupBy.having",
                 json!({ "predicates": many(vec![expression_from(
-                    window(integer_literal(1))["expression"]["start"].clone(),
+                    window(integer_literal(1))["expression"]["root"].clone(),
                     {
                         let mut methods = window(integer_literal(1))["expression"]["methods"]
                             .as_array()
@@ -1067,7 +1067,7 @@ fn floor_division(receiver: serde_json::Value, divisor: serde_json::Value) -> St
     use serde_json::json;
 
     let division = expression_from(
-        receiver["expression"]["start"].clone(),
+        receiver["expression"]["root"].clone(),
         vec![call("Expr.floordiv", json!({ "other": divisor }))],
     );
     document(vec![step(
@@ -1340,7 +1340,7 @@ fn native_worker_refuses_a_literal_clipped_by_a_struct_and_keeps_answering() {
     let running = Running::over("clip-struct", table);
     let clipped = |bound: &str, receiver: serde_json::Value, by: &str| {
         let item = expression_from(
-            receiver["expression"]["start"].clone(),
+            receiver["expression"]["root"].clone(),
             vec![call(
                 "Expr.clip",
                 json!({ bound: expression_from(col_call(by), vec![]) }),
@@ -1468,7 +1468,7 @@ fn native_worker_refuses_a_struct_key_filled_with_a_number_and_keeps_answering()
 /// is given to the worker as a walk that allows it would give it.
 fn floor_division_by_a_boolean() -> Call {
     select(Value::Expression(Expression::from_parts(
-        Start::Call(Call::from_parts(
+        Root::Call(Call::from_parts(
             "polars.lit",
             vec![Given::new("value", Value::Float(1.5))],
         )),

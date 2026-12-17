@@ -261,7 +261,7 @@ fn native_observations_preserve_order_counts_nulls_and_refusal_causes() {
                     &Location::of_step(3, None)
                 );
                 assert!(matches!(
-                    recovered.expressions[0].start(),
+                    recovered.expressions[0].root(),
                     Resolution::Several(dtypes) if dtypes == &[Dtype::UInt32, Dtype::String],
                 ));
                 assert!(matches!(

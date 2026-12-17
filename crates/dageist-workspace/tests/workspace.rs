@@ -130,7 +130,7 @@ fn sample(root: &Path) -> (Saved, Nodes) {
         &graph,
         Edit::Connect {
             node: timing.clone(),
-            slot: Slot::Start,
+            slot: Slot::Table,
             from: Reference::Table {
                 node: source.clone(),
             },

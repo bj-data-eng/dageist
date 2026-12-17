@@ -132,7 +132,7 @@ fn clip(point: &Point) -> Result<Value, String> {
     let by = column(held);
     Ok(if point.literal_first.ok_or("no order")? {
         expression_from(
-            literal["expression"]["start"].clone(),
+            literal["expression"]["root"].clone(),
             vec![call("Expr.clip", json!({ bound: by }))],
         )
     } else {

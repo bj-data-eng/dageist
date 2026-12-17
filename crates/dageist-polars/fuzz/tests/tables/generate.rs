@@ -341,7 +341,7 @@ fn companions(
     receiver: Representative,
     argument: Representative,
 ) -> Vec<(&'static str, Argument)> {
-    let own = || expression(scope.start());
+    let own = || expression(scope.root());
     let stands_in = |name: &'static str| argument_expression(entry, name, argument, scope);
     // The value that stands for what replaces the dtype of the receiver, or for its default.
     let value = || {
@@ -439,10 +439,10 @@ fn companions(
         // The format that every dtype of a date or a time takes.
         ("Expr.dt.strftime", _) => vec![("format", Argument::String("iso".to_owned()))],
         // The keys that a sort by must be given, beside the further keys that are tested.
-        ("Expr.sort_by", Some("more_by")) => vec![("by", expressions(vec![scope.start()]))],
+        ("Expr.sort_by", Some("more_by")) => vec![("by", expressions(vec![scope.root()]))],
         // The keys that a top or a bottom by must be given, beside the count that is tested.
         ("Expr.top_k_by" | "Expr.bottom_k_by", Some("k")) => {
-            vec![("by", expressions(vec![scope.start()]))]
+            vec![("by", expressions(vec![scope.root()]))]
         }
         // An index out of bounds is a null, where Polars refuses it as the data decide: a table of
         // no rows has no index at all, so a call that refuses one is executed on none of them.
@@ -519,7 +519,7 @@ fn companions(
             let days = || {
                 method(
                     super::build::entry("Expr.cast"),
-                    scope.start(),
+                    scope.root(),
                     vec![("dtype", Argument::Dtype(DataType::Date))],
                 )
                 .ok()
@@ -534,7 +534,7 @@ fn companions(
         // template of one placeholder beside the one value that is tested, which writes it, as the
         // template of no value is none.
         ("polars.arg_sort_by", Some("more_exprs")) => {
-            vec![("exprs", expression(scope.start()))]
+            vec![("exprs", expression(scope.root()))]
         }
         ("polars.format", Some("args")) => vec![("f_string", Argument::String("{}".to_owned()))],
         ("polars.format", None) => vec![("f_string", Argument::String(String::new()))],
@@ -1075,7 +1075,7 @@ const GROUP: Scope = Scope {
 };
 
 impl Scope {
-    fn start(&self) -> Expr {
+    fn root(&self) -> Expr {
         if self.group {
             element()
         } else {
@@ -1122,7 +1122,7 @@ fn method_on(
         let value = argument_expression(id, parameter, *dtype, scope)?;
         given.push((parameter, argument_for(entry, parameter, value)));
     }
-    method(entry, scope.start(), given)
+    method(entry, scope.root(), given)
 }
 
 /// The function `entry` with its subject a column of the dtype of the receiver, and `extra`.
@@ -1142,7 +1142,7 @@ fn function_on(
     let held = if SCALAR_ONLY.contains(&(id, subject)) {
         argument_expression(id, subject, receiver, scope)?
     } else {
-        scope.start()
+        scope.root()
     };
     given.push((subject, argument_for(entry, subject, held)));
     function(id, given)
@@ -1682,12 +1682,12 @@ fn context_line(
                     vec![
                         ("year", expression(integer(2026))),
                         ("month", expression(integer(1))),
-                        ("day", expression(scope.start())),
+                        ("day", expression(scope.root())),
                     ],
                 ),
-                "polars.time" => function(id, vec![("hour", expression(scope.start()))]),
-                "polars.duration" => function(id, vec![("days", expression(scope.start()))]),
-                "polars.from_epoch" => function(id, vec![("column", expression(scope.start()))]),
+                "polars.time" => function(id, vec![("hour", expression(scope.root()))]),
+                "polars.duration" => function(id, vec![("days", expression(scope.root()))]),
+                "polars.from_epoch" => function(id, vec![("column", expression(scope.root()))]),
                 // A struct of the column, or of the values of a group, which names its one field,
                 // and the running sums of it, which are one.
                 "polars.struct"
@@ -1698,26 +1698,26 @@ fn context_line(
                 | "polars.mean_horizontal"
                 | "polars.min_horizontal"
                 | "polars.sum_horizontal" => {
-                    function(id, vec![("exprs", expressions(vec![scope.start()]))])
+                    function(id, vec![("exprs", expressions(vec![scope.root()]))])
                 }
                 // A function that takes a first expression of its own, of the column.
                 "polars.coalesce" | "polars.concat_str" | "polars.concat_list"
                 | "polars.concat_arr" | "polars.arg_sort_by" => {
-                    function(id, vec![("exprs", expression(scope.start()))])
+                    function(id, vec![("exprs", expression(scope.root()))])
                 }
                 // A string formatted of the column, from a template of one placeholder.
                 "polars.format" => function(
                     id,
                     vec![
                         ("f_string", Argument::String("{}".to_owned())),
-                        ("args", expressions(vec![scope.start()])),
+                        ("args", expressions(vec![scope.root()])),
                     ],
                 ),
                 // The indices where a condition holds, which stands where a count may: the
                 // condition is whether the column, or the values of a group, hold a value.
                 "polars.arg_where" => function(
                     id,
-                    vec![("condition", expression(scope.start().is_not_null()))],
+                    vec![("condition", expression(scope.root().is_not_null()))],
                 ),
                 // The number of rows, which takes nothing.
                 "polars.len" => function(id, Vec::new()),
@@ -1735,7 +1735,7 @@ fn context_line(
                     let dates = || {
                         method(
                             super::build::entry("Expr.cast"),
-                            scope.start(),
+                            scope.root(),
                             vec![("dtype", Argument::Dtype(DataType::Date))],
                         )
                     };
@@ -1750,22 +1750,22 @@ fn context_line(
                 "polars.arctan2" => function(
                     id,
                     vec![
-                        ("y", expression(scope.start())),
-                        ("x", expression(scope.start())),
+                        ("y", expression(scope.root())),
+                        ("x", expression(scope.root())),
                     ],
                 ),
                 "polars.corr" | "polars.cov" => function(
                     id,
                     vec![
-                        ("a", expression(scope.start())),
-                        ("b", expression(scope.start())),
+                        ("a", expression(scope.root())),
+                        ("b", expression(scope.root())),
                     ],
                 ),
                 "polars.rolling_corr" | "polars.rolling_cov" => function(
                     id,
                     vec![
-                        ("a", expression(scope.start())),
-                        ("b", expression(scope.start())),
+                        ("a", expression(scope.root())),
+                        ("b", expression(scope.root())),
                         ("window_size", Argument::Integer(2)),
                     ],
                 ),
@@ -1924,8 +1924,8 @@ fn counted_subject(shape: Shape, boolean: bool, scope: Scope) -> Result<Expr, Bu
     let values = match (boolean, scope.group) {
         (true, false) => column(scope.boolean),
         // The values of a group are of the column it reads, which a test of each makes `Boolean`.
-        (true, true) => method(entry("Expr.is_not_null"), scope.start(), Vec::new())?,
-        (false, _) => scope.start(),
+        (true, true) => method(entry("Expr.is_not_null"), scope.root(), Vec::new())?,
+        (false, _) => scope.root(),
     };
     match shape {
         Shape::Many => Ok(values),

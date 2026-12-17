@@ -11,7 +11,7 @@ import type {
   DocumentStepView,
   EditLocation,
   SegmentView,
-  StartView,
+  RootView,
 } from '@dageist/host';
 
 import { CONDITION_TESTS } from './catalogue';
@@ -44,7 +44,7 @@ export function valueSegment(index: number): SegmentView {
 }
 
 /** The segment that is what an expression begins with. */
-export const START_SEGMENT: SegmentView = { kind: 'start' };
+export const ROOT_SEGMENT: SegmentView = { kind: 'root' };
 
 /** The segment that is the method at `index` of an expression. */
 export function methodSegment(index: number): SegmentView {
@@ -66,8 +66,8 @@ function word(segment: SegmentView): string {
     case 'value':
     case 'method':
       return `${segment.kind}:${String(segment.index)}`;
-    case 'start':
-      return 'start';
+    case 'root':
+      return 'root';
     default:
       return segment satisfies never;
   }
@@ -82,7 +82,7 @@ export function pathKey(path: Path): string {
 export function isWithin(path: Path, prefix: Path): boolean {
   return (
     prefix.length <= path.length &&
-    prefix.every((segment, at) => word(segment) === word(path[at] ?? START_SEGMENT))
+    prefix.every((segment, at) => word(segment) === word(path[at] ?? ROOT_SEGMENT))
   );
 }
 
@@ -136,8 +136,8 @@ function reach(from: Reached, segment: SegmentView): Reached | null {
       if (entry === undefined) return null;
       return { kind: 'argument', argument: segment.kind === 'key' ? entry.key : entry.value };
     }
-    case 'start': {
-      const call = argument.kind === 'expression' ? startCall(argument.start) : null;
+    case 'root': {
+      const call = argument.kind === 'expression' ? rootCall(argument.root) : null;
       return call === null ? null : { kind: 'call', call };
     }
     case 'method': {
@@ -257,25 +257,25 @@ export function listedOf(argument: ArgumentView | undefined): Typed | null {
 /** Returns what an expression is, in the editor's terms. */
 export function shapeOf(expression: ExpressionView): Shape {
   if (expression.methods.length > 0) return { kind: 'expression' };
-  const { start } = expression;
-  switch (start.kind) {
+  const { root } = expression;
+  switch (root.kind) {
     case 'hole':
       return { kind: 'unset' };
     case 'input':
-      return { kind: 'input', name: start.name };
+      return { kind: 'input', name: root.name };
     case 'call': {
-      const name = fieldNameOf(start.call);
+      const name = fieldNameOf(root.call);
       if (name !== null) return { kind: 'column', name };
-      return typedOf(start.call) ?? { kind: 'expression' };
+      return typedOf(root.call) ?? { kind: 'expression' };
     }
     default:
-      return start satisfies never;
+      return root satisfies never;
   }
 }
 
 /** The calls that stand where an expression begins. */
-export function startCall(start: StartView): CallView | null {
-  return start.kind === 'call' ? start.call : null;
+export function rootCall(root: RootView): CallView | null {
+  return root.kind === 'call' ? root.call : null;
 }
 
 /** The method of a condition that gives the value of the first case. */
@@ -321,7 +321,7 @@ export interface WhenLayout {
  * its `otherwise`, which is drawn as the methods it is made of.
  */
 export function whenOf(expression: ExpressionView): WhenLayout | null {
-  const call = startCall(expression.start);
+  const call = rootCall(expression.root);
   if (call?.entry !== 'polars.when') return null;
   const { methods } = expression;
   if (methods[0]?.entry !== THEN) return null;
@@ -370,9 +370,9 @@ export function testOf(
     return null;
   }
   if (comparison.arguments.some((given) => given.parameter !== 'other')) return null;
-  const { start } = expression;
-  if (start.kind === 'input') return null;
-  const column = start.kind === 'hole' ? null : fieldNameOf(start.call);
-  if (start.kind === 'call' && column === null) return null;
+  const { root } = expression;
+  if (root.kind === 'input') return null;
+  const column = root.kind === 'hole' ? null : fieldNameOf(root.call);
+  if (root.kind === 'call' && column === null) return null;
   return { column, comparison, other: givenOf(comparison, 'other') };
 }

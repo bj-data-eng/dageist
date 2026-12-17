@@ -2,7 +2,7 @@
 //! rules and the widths that follow from it, each as the probes of Python Polars 2.2.0 gave it.
 
 use dageist_engine_contract::{
-    Call, DocumentDtype, Dtype, Expression, Given, Start, TimeZonePolicy, Value,
+    Call, DocumentDtype, Dtype, Expression, Given, Root, TimeZonePolicy, Value,
 };
 
 use crate::allowed::{forbids_an_array_cut_of, forbids_constants, width_of_an_array_cut};
@@ -16,13 +16,13 @@ fn literal(number: i64, dtype: Option<Dtype>) -> Expression {
         let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype");
         given.push(Given::new("dtype", Value::Dtype(dtype)));
     }
-    Expression::from_parts(Start::Call(Call::from_parts("polars.lit", given)), vec![])
+    Expression::from_parts(Root::Call(Call::from_parts("polars.lit", given)), vec![])
 }
 
 fn then(expression: Expression, method: Call) -> Expression {
-    let (start, mut methods) = (expression.start().clone(), expression.methods().to_vec());
+    let (root, mut methods) = (expression.root().clone(), expression.methods().to_vec());
     methods.push(method);
-    Expression::from_parts(start, methods)
+    Expression::from_parts(root, methods)
 }
 
 fn method(id: &'static str, parameter: &'static str, other: Expression) -> Call {
@@ -117,8 +117,7 @@ fn what_is_no_constant_integer_is_refused_and_not_a_panic() {
         read(then(literal(2, None), Call::from_parts("Expr.abs", vec![]))),
         Constant::NotConstant
     );
-    let column =
-        Expression::from_parts(Start::Call(Call::from_parts("polars.col", vec![])), vec![]);
+    let column = Expression::from_parts(Root::Call(Call::from_parts("polars.col", vec![])), vec![]);
     assert_eq!(read(column.clone()), Constant::NotConstant);
     // A column on the left of a difference is refused before the right side is read.
     assert_eq!(
@@ -267,7 +266,7 @@ fn an_array_sliced_as_an_array_is_given_constants_and_a_literal_index_is_within_
 fn typed(value: Value, dtype: Dtype) -> Expression {
     let dtype = DocumentDtype::new(dtype, TimeZonePolicy::Validate).expect("a dtype");
     Expression::from_parts(
-        Start::Call(Call::from_parts(
+        Root::Call(Call::from_parts(
             "polars.lit",
             vec![
                 Given::new("value", value),

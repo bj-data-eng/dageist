@@ -186,12 +186,12 @@ pub fn node_view(workspace: &Workspace, node: &str) -> Result<NodeView, ErrorVie
     let engine = workspace.engine_context(&editor_request);
     let snapshot = workspace.worked_snapshot();
     let (bindings, stage) = bindings_cached(&snapshot, &node, engine)?;
-    let columns = engine.engine.columns(engine.request, &bindings.start)?;
+    let columns = engine.engine.columns(engine.request, &bindings.table)?;
     let view = NodeView {
         source: SourceView {
             // The table the steps start from is called as an input would be.
-            name: dageist_graph::InputName::made_from(&bindings.start_name).to_string(),
-            from: origin_view(&Origin::Node(bindings.start_name.clone())),
+            name: dageist_graph::InputName::made_from(&bindings.table_name).to_string(),
+            from: origin_view(&Origin::Node(bindings.table_name.clone())),
             columns: FieldView::of_columns(&columns),
         },
         inputs: inputs_view(&bindings.inputs, engine)?,
@@ -249,7 +249,7 @@ pub fn run_view(
     bindings: &Bindings,
     engine: EngineContext<'_, dyn GraphEngine>,
 ) -> Result<RunView, ErrorView> {
-    let working = working_rows(&bindings.start, engine)?;
+    let working = working_rows(&bindings.table, engine)?;
     let report = document
         .run_on(&bindings.inputs, &working, engine)
         .map_err(ErrorView::from)?;
@@ -309,7 +309,7 @@ pub fn rows_view(
         let view = preview_view(
             document.preview(
                 &bindings.inputs,
-                &working_rows(&bindings.start, engine)?,
+                &working_rows(&bindings.table, engine)?,
                 &step,
                 limit,
                 engine,
@@ -327,12 +327,12 @@ pub fn rows_view(
 
 /// The rows after the step `step` of `document` run with `bindings`, at most `limit` of them.
 fn working_rows(
-    start: &Frame,
+    table: &Frame,
     engine: EngineContext<'_, dyn GraphEngine>,
 ) -> Result<WorkingRows, ErrorView> {
     engine
         .engine
-        .working_rows(engine.request, start, WORKING_ROWS, &|| false)?
+        .working_rows(engine.request, table, WORKING_ROWS, &|| false)?
         .ok_or_else(|| ErrorView::new("the working rows request stopped"))
 }
 
@@ -346,7 +346,7 @@ fn rows_of(
     let step = StepId::new(step).map_err(|error| {
         ErrorView::of(ErrorKind::NoSuchStep, format!("naming the step: {error}"))
     })?;
-    let working = working_rows(&bindings.start, engine)?;
+    let working = working_rows(&bindings.table, engine)?;
     preview_view(
         document.preview(&bindings.inputs, &working, &step, limit, engine),
         &step,

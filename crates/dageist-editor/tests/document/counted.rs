@@ -546,7 +546,7 @@ fn a_window_takes_no_one_value_that_a_method_took_of_one_value_but_the_aggregate
     };
     let search = call(
         "Expr.search_sorted",
-        json!({ "element": { "expression": { "start": call("polars.lit", json!({
+        json!({ "element": { "expression": { "root": call("polars.lit", json!({
             "value": { "integer": 2 }, "dtype": { "dtype": "Int64" } })), "methods": [] } } }),
     );
     for (name, calls) in [
@@ -1240,9 +1240,9 @@ fn untyped_argument(number: Value) -> Value {
     expression_from(untyped(number), Vec::new())
 }
 
-/// The walk of a select of one expression, which begins with `start` and goes on with `methods`.
-fn walk_of_expression(start: Value, methods: Vec<Value>) -> Walk {
-    select_of(vec![expression_from(start, methods)])
+/// The walk of a select of one expression, which begins with `root` and goes on with `methods`.
+fn walk_of_expression(root: Value, methods: Vec<Value>) -> Walk {
+    select_of(vec![expression_from(root, methods)])
 }
 
 /// A condition that gives `then` where `f` holds and `otherwise` where it does not.
@@ -1312,12 +1312,12 @@ fn the_bound_of_a_numeric_literal_without_an_explicit_dtype_is_refused_by_its_ow
                     .is_some_and(|reason| reason.contains("is not known")),
                 "{bound_id} of {number} through a sum"
             );
-            let (start, mut methods) = condition(
+            let (root, mut methods) = condition(
                 untyped_argument(number.clone()),
                 untyped_argument(number.clone()),
             );
             methods.push(bound(bound_id));
-            let of_a_condition = walk_of_expression(start, methods);
+            let of_a_condition = walk_of_expression(root, methods);
             assert!(
                 refused_by_the_bound_rule(&of_a_condition),
                 "{bound_id} of a condition of {number}"
@@ -1366,15 +1366,15 @@ fn the_bound_of_a_number_that_has_a_dtype_is_no_refusal_of_the_rule() {
         ),
     ];
     for bound_id in ["lower_bound", "upper_bound"] {
-        for (name, start, methods) in &cases {
+        for (name, root, methods) in &cases {
             let mut methods = methods.clone();
             methods.push(bound(bound_id));
-            let walk = walk_of_expression(start.clone(), methods);
+            let walk = walk_of_expression(root.clone(), methods);
             assert!(!refused_by_the_bound_rule(&walk), "{bound_id} of {name}");
         }
-        let (start, mut methods) = condition(untyped_argument(json!({ "integer": 1 })), field("a"));
+        let (root, mut methods) = condition(untyped_argument(json!({ "integer": 1 })), field("a"));
         methods.push(bound(bound_id));
-        let walk = walk_of_expression(start, methods);
+        let walk = walk_of_expression(root, methods);
         assert!(
             !refused_by_the_bound_rule(&walk),
             "{bound_id} of a condition that has a column among its values"

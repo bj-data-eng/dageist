@@ -28,16 +28,16 @@ fn walked(written: &str, columns: Schema) -> Walk {
         .expect("the scripted editor questions are answered")
 }
 
-/// The walk of `select(start.reinterpret(arguments))`, the methods in `methods` between `start` and
+/// The walk of `select(root.reinterpret(arguments))`, the methods in `methods` between `root` and
 /// the call.
-fn reinterpreted(start: Value, methods: Vec<Value>, arguments: Value) -> Walk {
+fn reinterpreted(root: Value, methods: Vec<Value>, arguments: Value) -> Walk {
     let mut then = methods;
     then.push(call("Expr.reinterpret", arguments));
     walked(
         &document(vec![step(
             "s",
             "LazyFrame.select",
-            json!({ "exprs": { "many": [expression_from(start, then)] } }),
+            json!({ "exprs": { "many": [expression_from(root, then)] } }),
         )]),
         schema([("n", Dtype::Int64), ("f", Dtype::Float64)]),
     )
@@ -141,11 +141,11 @@ fn a_call_given_signed_or_a_dtype_alone_is_taken_of_a_number() {
 #[test]
 fn a_numeric_literal_without_an_explicit_dtype_is_refused_by_the_rule_of_the_open_numbers() {
     for arguments in [signed(true), signed(false), dtype("Int32"), dtype("UInt64")] {
-        for start in [
+        for root in [
             number(json!({ "integer": 1 }), None),
             number(json!({ "float": 1.5 }), None),
         ] {
-            let walk = reinterpreted(start, Vec::new(), arguments.clone());
+            let walk = reinterpreted(root, Vec::new(), arguments.clone());
             assert_eq!(the_rule_of(&walk).0, OPEN_NUMBER, "{arguments}");
         }
     }

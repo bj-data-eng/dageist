@@ -24,7 +24,7 @@ use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_editor::allowed::After;
 use dageist_editor::document::{Document, Step, StepReport, WalkRefusal};
 use dageist_engine_contract::{
-    Call, ColumnDescription, Expression, Location, Resolution, Segment, Start, Value,
+    Call, ColumnDescription, Expression, Location, Resolution, Root, Segment, Value,
 };
 use serde::Serialize;
 
@@ -102,16 +102,16 @@ fn follow<'a>(
             (Held::Value(Value::Pairs(pairs)), Segment::Value(entry)) => {
                 Held::Value(&pairs.get(*entry)?.1)
             }
-            (Held::Value(Value::Expression(expression)), Segment::Start) => {
+            (Held::Value(Value::Expression(expression)), Segment::Root) => {
                 inside = Some(Inside {
                     expression,
                     location: at.clone(),
                     method: None,
                     depth,
                 });
-                match expression.start() {
-                    Start::Call(call) => Held::Call(call),
-                    Start::Hole | Start::Input(_) => Held::Nothing,
+                match expression.root() {
+                    Root::Call(call) => Held::Call(call),
+                    Root::Hole | Root::Input(_) => Held::Nothing,
                 }
             }
             (Held::Value(Value::Expression(expression)), Segment::Method(method)) => {
@@ -175,15 +175,15 @@ pub(crate) fn case_of(
         Some(inside) if at_the_call => match inside.method {
             _ if at_end => whole(step, inside.expression, &inside.location),
             None => {
-                let start = Expression::from_parts(inside.expression.start().clone(), Vec::new());
+                let root = Expression::from_parts(inside.expression.root().clone(), Vec::new());
                 Some(CaseView {
-                    text: dageist_text::write_expression(&start, &inside.location).ok()?,
+                    text: dageist_text::write_expression(&root, &inside.location).ok()?,
                     dtype: None,
                 })
             }
             Some(method) => {
                 let before = Expression::from_parts(
-                    inside.expression.start().clone(),
+                    inside.expression.root().clone(),
                     inside.expression.methods().get(..method)?.to_vec(),
                 );
                 Some(CaseView {
@@ -227,7 +227,7 @@ fn dtype_after(step: &StepReport, location: &Location, methods: usize) -> Option
         .iter()
         .find(|expression| expression.location() == location)
         .and_then(|expression| match methods {
-            0 => Some(expression.start()),
+            0 => Some(expression.root()),
             _ => expression.methods().get(methods - 1),
         })
         .and_then(|resolution| match resolution {
@@ -258,7 +258,7 @@ fn dtype_after(step: &StepReport, location: &Location, methods: usize) -> Option
                     ),
             ),
             After::Value { dtype, .. } => Some(dtype.name().to_owned()),
-            After::Start | After::Condition(_) => None,
+            After::Root | After::Condition(_) => None,
         }
     })
 }
@@ -304,7 +304,7 @@ mod tests {
     }
 
     fn column(name: &str, then: &[Json]) -> Json {
-        json!({ "expression": { "start": {
+        json!({ "expression": { "root": {
             "entry": "polars.col",
             "arguments": { "name": { "columns": [name] } }
         }, "methods": then } })
@@ -449,7 +449,7 @@ mod tests {
         // `pl.element()` stands only in a pivot's aggregate, and nothing comes before it.
         let refused = document(&adds(
             "each",
-            &json!({ "expression": { "start": method("polars.element"), "methods": [] } }),
+            &json!({ "expression": { "root": method("polars.element"), "methods": [] } }),
         ));
         let expected = json!({ "text": "pl.element()", "dtype": null });
         assert_eq!(cases(&refused), (expected.clone(), expected));
@@ -558,14 +558,14 @@ mod tests {
                 "{location}"
             );
         };
-        let start = vec![
+        let root = vec![
             Segment::Parameter("named_exprs".to_owned()),
             Segment::Value(0),
-            Segment::Start,
+            Segment::Root,
             Segment::Parameter("name".to_owned()),
         ];
-        named("name", at(start.clone()));
-        named("name", at([start, vec![Segment::Item(0)]].concat()));
+        named("name", at(root.clone()));
+        named("name", at([root, vec![Segment::Item(0)]].concat()));
         named(
             "named_exprs",
             at(vec![

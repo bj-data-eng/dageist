@@ -67,7 +67,7 @@ fn strings(items: &[Option<&str>]) -> Value {
 /// of nulls alone is without it a list of `Null`, which Polars refuses; `None` is a null.
 fn listed(items: &[Option<&str>]) -> Value {
     let mut held = strings(items);
-    held["expression"]["start"]["arguments"]["dtype"] = json!({ "dtype": "List(String)" });
+    held["expression"]["root"]["arguments"]["dtype"] = json!({ "dtype": "List(String)" });
     held
 }
 

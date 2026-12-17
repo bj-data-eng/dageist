@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Call, EngineContext, Inputs, ListOrigin, Start, Value};
+use dageist_engine_contract::{Call, EngineContext, Inputs, ListOrigin, Root, Value};
 use dageist_engine_contract::{Dtype, RequestContext, Scalar, ScalarValue};
 use dageist_polars::polars_types::try_to_polars_dtype;
 use polars::prelude::{Column, DataFrame, IntoLazy, NamedFrom, Series};
@@ -106,8 +106,8 @@ fn classes_named(document: &Document) -> (BTreeSet<Representative>, BTreeSet<Rep
                 }
             }
             Value::Expression(expression) => {
-                if let Start::Call(start) = expression.start() {
-                    in_call(start, names);
+                if let Root::Call(root) = expression.root() {
+                    in_call(root, names);
                 }
                 expression
                     .methods()

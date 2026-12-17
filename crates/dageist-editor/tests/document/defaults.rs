@@ -31,7 +31,7 @@ fn words(location: &Location) -> String {
             Segment::Item(at) => format!("item {at}"),
             Segment::Key(at) => format!("key {at}"),
             Segment::Value(at) => format!("value {at}"),
-            Segment::Start => "start".to_owned(),
+            Segment::Root => "start".to_owned(),
             Segment::Method(at) => format!("link {at}"),
         })
         .collect::<Vec<_>>()

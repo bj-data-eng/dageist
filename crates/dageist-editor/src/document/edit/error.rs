@@ -111,7 +111,7 @@ pub enum EditProblem {
     UnknownEntry(String),
     /// An entry that is a method of a lazy frame but cannot be added as a step:
     /// the engine holds no initial settings for a new step of it.
-    NoStart {
+    NotAStep {
         /// The entry's identifier.
         entry: &'static str,
     },
@@ -189,7 +189,7 @@ impl fmt::Display for EditProblem {
                 write!(formatter, "index {index} is out of bounds for length {len}")
             }
             Self::UnknownEntry(entry) => write!(formatter, "the catalogue has no entry `{entry}`"),
-            Self::NoStart { entry } => write!(formatter, "`{entry}` cannot start a step"),
+            Self::NotAStep { entry } => write!(formatter, "`{entry}` cannot start a step"),
             Self::TakesNoExpression { entry } => {
                 write!(
                     formatter,
@@ -343,7 +343,7 @@ pub enum Thing {
     /// The value of an entry of pairs.
     EntryValue,
     /// The first call of an expression.
-    Start,
+    Root,
     /// A method of an expression, or a call after `group_by` in a step that groups.
     Method,
     /// An expression that begins with no call: a hole, or a connected input.
@@ -361,7 +361,7 @@ impl Thing {
             Segment::Item(_) => Self::Item,
             Segment::Key(_) => Self::Key,
             Segment::Value(_) => Self::EntryValue,
-            Segment::Start => Self::Start,
+            Segment::Root => Self::Root,
             Segment::Method(_) => Self::Method,
         }
     }
@@ -381,7 +381,7 @@ impl fmt::Display for Thing {
             Self::Item => "an item of a list",
             Self::Key => "a key of a dict",
             Self::EntryValue => "a value of a dict",
-            Self::Start => "the function an expression starts with",
+            Self::Root => "the function an expression starts with",
             Self::Method => "a method of an expression",
             Self::ExpressionWithoutCall => "an expression that starts with no function",
             Self::Value(kind) => kind.words(),

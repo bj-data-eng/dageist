@@ -4667,7 +4667,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.all_horizontal"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[starred("exprs", EXPRESSION).with_at_least_one()],
         laziness: Laziness::Lazy,
@@ -4675,7 +4675,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.any_horizontal"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[starred("exprs", EXPRESSION).with_at_least_one()],
         laziness: Laziness::Lazy,
@@ -4683,7 +4683,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.arctan2"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("y", EXPRESSION, Shape::One),
@@ -4694,7 +4694,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.arg_sort_by"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("exprs", EXPRESSION, Shape::One),
@@ -4723,7 +4723,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.arg_where"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("condition", Kind::Expression(BOOLEAN), Shape::One),
@@ -4734,7 +4734,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.business_day_count"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("start", EXPRESSION, Shape::One),
@@ -4749,7 +4749,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.coalesce"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("exprs", EXPRESSION, Shape::One),
@@ -4761,7 +4761,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.col"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("name", Kind::Column, Shape::One),
@@ -4772,7 +4772,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.concat_arr"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("exprs", EXPRESSION, Shape::One),
@@ -4783,7 +4783,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.concat_list"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("exprs", EXPRESSION, Shape::One),
@@ -4794,7 +4794,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.concat_str"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("exprs", EXPRESSION, Shape::One),
@@ -4813,7 +4813,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.corr"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("a", EXPRESSION, Shape::One),
@@ -4833,7 +4833,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.cov"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("a", EXPRESSION, Shape::One),
@@ -4846,7 +4846,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.cum_sum_horizontal"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[starred("exprs", EXPRESSION).with_at_least_one()],
         laziness: Laziness::Lazy,
@@ -4854,7 +4854,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.date"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("year", EXPRESSION, Shape::One),
@@ -4866,7 +4866,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.date_range"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("start", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
@@ -4880,7 +4880,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.datetime"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("year", EXPRESSION, Shape::One),
@@ -4901,7 +4901,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.datetime_range"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("start", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
@@ -4919,7 +4919,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.duration"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             optional("weeks", EXPRESSION, Shape::One, "None").keyword_only(),
@@ -4937,7 +4937,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.element"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -4945,7 +4945,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.first"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             // Python reads the names of columns, which it then takes the first value of; the
@@ -4958,7 +4958,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.format"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("f_string", Kind::Value(ValueType::String), Shape::One),
@@ -4969,7 +4969,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.from_epoch"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("column", EXPRESSION, Shape::One),
@@ -4980,7 +4980,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.int_range"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             optional("start", EXPRESSION, Shape::One, "0").reading_one_value(OneValue::Scalar),
@@ -4994,7 +4994,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.last"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             // As `polars.first`'s `columns`: the last value of the columns named.
@@ -5005,7 +5005,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.len"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[],
         laziness: Laziness::Lazy,
@@ -5013,7 +5013,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.linear_space"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("start", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
@@ -5027,7 +5027,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.lit"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("value", Kind::Value(ValueType::AnyOrList), Shape::One),
@@ -5039,7 +5039,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.max_horizontal"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[starred("exprs", EXPRESSION).with_at_least_one()],
         laziness: Laziness::Lazy,
@@ -5047,7 +5047,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.mean_horizontal"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             starred("exprs", EXPRESSION).with_at_least_one(),
@@ -5058,7 +5058,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.min_horizontal"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[starred("exprs", EXPRESSION).with_at_least_one()],
         laziness: Laziness::Lazy,
@@ -5066,7 +5066,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.nth"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             starred("indices", Kind::Value(ValueType::Integer)),
@@ -5077,7 +5077,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.ones"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
@@ -5089,7 +5089,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.repeat"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("value", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),
@@ -5102,7 +5102,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.rolling_corr"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("a", EXPRESSION, Shape::One),
@@ -5115,7 +5115,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.rolling_cov"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("a", EXPRESSION, Shape::One),
@@ -5129,7 +5129,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.row_index"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[optional(
             "name",
@@ -5142,7 +5142,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.struct"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             starred("exprs", EXPRESSION).with_at_least_one(),
@@ -5162,7 +5162,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.sum_horizontal"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             starred("exprs", EXPRESSION).with_at_least_one(),
@@ -5173,7 +5173,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.time"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             optional("hour", EXPRESSION, Shape::One, "None"),
@@ -5186,7 +5186,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.time_range"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             optional("start", EXPRESSION, Shape::One, "None").reading_one_value(OneValue::Scalar),
@@ -5208,7 +5208,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         id: EntryId("polars.zeros"),
-        family: Family::Start,
+        family: Family::Functions,
         accepts: &[],
         parameters: &[
             required("n", EXPRESSION, Shape::One).reading_one_value(OneValue::Scalar),

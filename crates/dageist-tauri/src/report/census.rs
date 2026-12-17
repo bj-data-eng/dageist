@@ -35,7 +35,7 @@ use dageist_engine_contract::EngineError;
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Change, DocumentDtype, Location, Rule, Stage, Start, TimeZonePolicy, Value as Held,
+    Change, DocumentDtype, Location, Root, Rule, Stage, TimeZonePolicy, Value as Held,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -311,7 +311,7 @@ fn inputs() -> Vec<InputView> {
 
 /// What an expression that begins with the input is, in the editor's words: a table is no first
 /// call, because a step brings it in whole and no expression reads it.
-const fn input_start(input: &InputView) -> Option<&'static str> {
+const fn input_root(input: &InputView) -> Option<&'static str> {
     match input {
         InputView::Table { .. } => None,
         InputView::Value { .. } => Some("connectedValue"),
@@ -726,7 +726,7 @@ fn parameter_forms() -> Vec<Value> {
 
 fn afters() -> Vec<After> {
     every_variant!(After;
-        Start => [After::Start],
+        Root => [After::Root],
         Value => [After::Value { dtype: Representative::ALL[0], shape: Shape::One }],
         Condition => [After::Condition(ConditionState::When)],
     )
@@ -806,7 +806,7 @@ fn problems() -> Vec<ProblemView> {
         NoDefault => [ProblemView::NoDefault],
         OutOfRange => [ProblemView::OutOfRange { index: 0, len: 0 }],
         UnknownEntry => [ProblemView::UnknownEntry { entry: String::new() }],
-        NoStart => [ProblemView::NoStart { entry: "" }],
+        NotAStep => [ProblemView::NotAStep { entry: "" }],
         TakesNoExpression => [ProblemView::TakesNoExpression { entry: "" }],
         NotAGroup => [ProblemView::NotAGroup { entry: None }],
         NotACondition => [ProblemView::NotACondition { entry: None }],
@@ -825,7 +825,7 @@ fn things() -> Vec<ThingView> {
         Item => [ThingView::Item],
         Key => [ThingView::Key],
         EntryValue => [ThingView::EntryValue],
-        Start => [ThingView::Start],
+        Root => [ThingView::Root],
         Method => [ThingView::Method],
         ExpressionWithoutCall => [ThingView::ExpressionWithoutCall],
         Value => [ThingView::Value { of: ValueKindView::Expression }],
@@ -865,16 +865,16 @@ fn edit_answers() -> Vec<&'static str> {
 }
 
 /// What an expression in a document begins with, as the editor names the kinds of first call.
-fn starts(typed_values: &[Value]) -> Vec<Value> {
-    every_variant!(Start;
+fn roots(typed_values: &[Value]) -> Vec<Value> {
+    every_variant!(Root;
         Call => {
             // A column, a numeric, string or Boolean literal, or another function that begins an
             // expression.
-            let mut called = vec![json!({ "kind": "field" })];
+            let mut called = vec![json!({ "kind": "column" })];
             called.extend(
                 typed_values
                     .iter()
-                    .map(|value| json!({ "kind": "typed", "literal": value["literal"] })),
+                    .map(|value| json!({ "kind": "literal", "literal": value["literal"] })),
             );
             called.extend(
                 dageist_catalog::entries()
@@ -889,7 +889,7 @@ fn starts(typed_values: &[Value]) -> Vec<Value> {
         },
         Input => inputs()
             .iter()
-            .filter_map(input_start)
+            .filter_map(input_root)
             .map(|kind| json!({ "kind": kind })),
         Hole => [json!({ "kind": "hole" })],
     )
@@ -901,7 +901,7 @@ pub(crate) fn census() -> Value {
     let questions = QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
     let typed_values = typed_values(questions);
     json!({
-        "starts": starts(&typed_values),
+        "roots": roots(&typed_values),
         "typedValues": typed_values,
         "typedReadings": typed_readings(questions),
         "parameterKinds": kinds().into_iter().map(kind_word).collect::<Vec<_>>(),

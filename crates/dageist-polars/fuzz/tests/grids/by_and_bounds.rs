@@ -209,8 +209,8 @@ struct Spec {
 fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
     match given_as {
         Given::Operand(Operand::Column(column, form)) => {
-            let (start, methods) = given(column, *form, spec.expression_context, "as the operand")?;
-            Ok(expression_from(start, methods))
+            let (root, methods) = given(column, *form, spec.expression_context, "as the operand")?;
+            Ok(expression_from(root, methods))
         }
         Given::Operand(Operand::Literal(written, word)) => Ok(written.expression(word.as_deref())),
         Given::OfReceiver => {
@@ -221,13 +221,13 @@ fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
             match own {
                 Some(literal) => Ok(literal.expression()),
                 None => {
-                    let (start, methods) = given(
+                    let (root, methods) = given(
                         &spec.receiver,
                         Form::OneValue,
                         spec.expression_context,
                         "as the element",
                     )?;
-                    Ok(expression_from(start, methods))
+                    Ok(expression_from(root, methods))
                 }
             }
         }
@@ -236,7 +236,7 @@ fn operand_expression(spec: &Spec, given_as: &Given) -> Result<Value, String> {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut methods) = given(
+    let (root, mut methods) = given(
         &spec.receiver,
         spec.form,
         spec.expression_context,
@@ -256,7 +256,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert((*name).to_owned(), held);
     }
     methods.push(call(spec.which.id(), Value::Object(arguments)));
-    Ok(expression_from(start, methods))
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.

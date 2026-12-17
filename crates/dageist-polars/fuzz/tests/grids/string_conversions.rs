@@ -476,7 +476,7 @@ fn receiver_of(spec: &Spec) -> Result<(Value, Vec<Value>), String> {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut methods) = receiver_of(spec)?;
+    let (root, mut methods) = receiver_of(spec)?;
     let mut arguments = spec.arguments.clone();
     if let Some((base, form)) = &spec.base {
         let (base_start, base_methods) =
@@ -484,7 +484,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert("base".to_owned(), expression_from(base_start, base_methods));
     }
     methods.push(call(spec.method.id, Value::Object(arguments)));
-    Ok(expression_from(start, methods))
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on a table of the columns the cell holds.

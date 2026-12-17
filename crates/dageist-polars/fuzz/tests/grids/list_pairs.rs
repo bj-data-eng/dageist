@@ -204,8 +204,8 @@ impl From<Operand> for Held {
 fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<Value, String> {
     match held {
         Held::Column(column, form) => {
-            let (start, methods) = given(column, *form, expression_context, "as an expression")?;
-            Ok(expression_from(start, methods))
+            let (root, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(root, methods))
         }
         Held::Literal(written, word) => Ok(written.expression(word.as_deref())),
         Held::Typed(list, word) => Ok(list.expression(word.as_deref())),
@@ -217,17 +217,17 @@ fn expression_of(held: &Held, expression_context: ExpressionContext) -> Result<V
             )],
         )),
         Held::Built(column, wrap) => {
-            let (start, methods) =
+            let (root, methods) =
                 given(column, Form::Column, expression_context, "as an expression")?;
-            Ok(gathered(expression_from(start, methods), *wrap))
+            Ok(gathered(expression_from(root, methods), *wrap))
         }
         Held::Structed(column, wrap) => {
-            let (start, methods) =
+            let (root, methods) =
                 given(column, Form::Column, expression_context, "as an expression")?;
             let record = expression_from(
                 call(
                     "polars.struct",
-                    json!({ "exprs": many(vec![expression_from(start, methods)]) }),
+                    json!({ "exprs": many(vec![expression_from(root, methods)]) }),
                 ),
                 Vec::new(),
             );
@@ -281,7 +281,7 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let start = expression_of(&spec.receiver, spec.expression_context)?;
+    let root = expression_of(&spec.receiver, spec.expression_context)?;
     let mut held = Vec::new();
     for other in &spec.others {
         held.push(expression_of(other, spec.expression_context)?);
@@ -296,7 +296,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         arguments.insert("null_on_oob".to_owned(), doc::boolean(set));
     }
     Ok(then(
-        start,
+        root,
         [call(spec.which.id(), Value::Object(arguments))],
     ))
 }

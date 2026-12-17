@@ -504,7 +504,7 @@ fn literal(number: &Written, typed: bool) -> Value {
 /// The expression the literal makes, unresolved or with an explicit dtype.
 fn expression(number: &Written, chosen: &CellExpression, typed: bool) -> Value {
     let own = || expression_from(literal(number, typed), vec![]);
-    let start = match chosen.form {
+    let root = match chosen.form {
         Form::Alone => literal(number, typed),
         Form::Repeated => call(
             "polars.repeat",
@@ -554,7 +554,7 @@ fn expression(number: &Written, chosen: &CellExpression, typed: bool) -> Value {
             return then(condition, chosen.calls.iter().cloned());
         }
     };
-    expression_from(start, chosen.calls.clone())
+    expression_from(root, chosen.calls.clone())
 }
 
 fn case_of(point: &Point) -> Result<Case, String> {

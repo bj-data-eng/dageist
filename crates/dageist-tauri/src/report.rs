@@ -166,7 +166,7 @@ pub(crate) enum SegmentView {
     /// The value of an entry of pairs.
     Value { index: usize },
     /// The first call of an expression.
-    Start,
+    Root,
     /// A method of an expression, counted from the first after its first call.
     Method { index: usize },
 }
@@ -177,7 +177,7 @@ fn segment_view(segment: &Segment) -> SegmentView {
         Segment::Item(index) => SegmentView::Item { index: *index },
         Segment::Key(index) => SegmentView::Key { index: *index },
         Segment::Value(index) => SegmentView::Value { index: *index },
-        Segment::Start => SegmentView::Start,
+        Segment::Root => SegmentView::Root,
         Segment::Method(index) => SegmentView::Method { index: *index },
     }
 }
@@ -218,7 +218,7 @@ impl EditLocation {
                 SegmentView::Item { index } => Segment::Item(*index),
                 SegmentView::Key { index } => Segment::Key(*index),
                 SegmentView::Value { index } => Segment::Value(*index),
-                SegmentView::Start => Segment::Start,
+                SegmentView::Root => Segment::Root,
                 SegmentView::Method { index } => Segment::Method(*index),
             })
         }))
@@ -270,14 +270,14 @@ fn resolution_view(resolution: &Resolution) -> ResolutionView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 struct ExpressionDtypesView {
     location: LocationView,
-    start: ResolutionView,
+    root: ResolutionView,
     methods: Vec<ResolutionView>,
 }
 
 fn expression_dtypes_view(expression: &ExpressionDtypes) -> ExpressionDtypesView {
     ExpressionDtypesView {
         location: location_view(expression.location()),
-        start: resolution_view(expression.start()),
+        root: resolution_view(expression.root()),
         methods: expression.methods().iter().map(resolution_view).collect(),
     }
 }
@@ -325,7 +325,7 @@ const fn condition_state_view(state: ConditionState) -> ConditionStateView {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub(crate) enum AfterView {
     /// No value yet: the call begins an expression.
-    Start,
+    Root,
     /// A value of a dtype class, which an expression method follows.
     Value {
         /// The class of the dtype, as the tables name it.
@@ -338,7 +338,7 @@ pub(crate) enum AfterView {
 
 pub(crate) const fn after_view(after: After) -> AfterView {
     match after {
-        After::Start => AfterView::Start,
+        After::Root => AfterView::Root,
         After::Value { dtype, shape } => AfterView::Value {
             dtype: dtype.name(),
             shape: shape_view(shape),

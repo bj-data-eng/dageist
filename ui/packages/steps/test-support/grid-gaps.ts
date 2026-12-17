@@ -33,9 +33,9 @@ import { indexCatalogue } from '../src/model/catalogue';
 import type { Catalogue } from '../src/model/catalogue';
 import { offersFields, settingOf } from '../src/model/controls';
 import type { ExpressionView } from '../src/model/doc';
-import type { Cover, Gap, StartKind } from '../src/model/limits';
+import type { Cover, Gap, RootKind } from '../src/model/limits';
 import { FOUND_BY, coverKey } from '../src/model/limits';
-import { methodFamilies, startOffers } from '../src/model/offers';
+import { methodFamilies, rootOffers } from '../src/model/offers';
 import { valueDrawing } from '../src/model/words';
 import { bare, calls, expressionFrom, col, input, lit } from './expressions';
 import { actionsOfSlot, canPick, isDrawn, routeOf, wordsAt } from './insertionPoints';
@@ -47,8 +47,8 @@ export const grid = decodeGrid(gridFixture);
 const node = decodeNode(nodeInputsFixture);
 
 /** What an expression begins with, and which positions of the grid it leads to. */
-export interface Start {
-  readonly kind: StartKind;
+export interface Root {
+  readonly kind: RootKind;
   readonly name: string;
   readonly expression: ExpressionView;
   /**
@@ -76,7 +76,7 @@ function valueAfter(
  * each with the class of dtype the engine gave it and the string typed to make it.
  */
 const TYPED: ReadonlyMap<
-  StartKind,
+  RootKind,
   { readonly literal: LiteralView; readonly dtypes: ReadonlySet<string> }
 > = typedReadings();
 
@@ -85,10 +85,10 @@ const TYPED: ReadonlyMap<
  * begin with.
  */
 function typedReadings(): ReadonlyMap<
-  StartKind,
+  RootKind,
   { readonly literal: LiteralView; readonly dtypes: ReadonlySet<string> }
 > {
-  const made = new Map<StartKind, { literal: LiteralView; dtypes: Set<string> }>();
+  const made = new Map<RootKind, { literal: LiteralView; dtypes: Set<string> }>();
   const fixtures: unknown[] = [
     typedIntegerFixture,
     typedExpressionFixture,
@@ -100,7 +100,7 @@ function typedReadings(): ReadonlyMap<
   for (const fixture of fixtures) {
     for (const reading of decodeReadings(fixture).readings) {
       if (reading.kind !== 'read' || reading.dtype === null) continue;
-      const kind = typedStartOf(reading.literal);
+      const kind = typedRootOf(reading.literal);
       const held = made.get(kind) ?? { literal: reading.literal, dtypes: new Set<string>() };
       held.dtypes.add(reading.dtype);
       made.set(kind, held);
@@ -110,7 +110,7 @@ function typedReadings(): ReadonlyMap<
 }
 
 /** Returns the kind a numeric, string, Boolean or list literal makes an expression begin with. */
-function typedStartOf(literal: LiteralView): StartKind {
+function typedRootOf(literal: LiteralView): RootKind {
   switch (literal.kind) {
     case 'integer':
       return 'typedInteger';
@@ -148,7 +148,7 @@ function argumentOf(literal: LiteralView): ArgumentView {
  * Returns what an expression begins with that holds what was typed as `kind` parses, which the
  * host's parsings say.
  */
-function typedStart(kind: StartKind): Start {
+function typedRoot(kind: RootKind): Root {
   const found = TYPED.get(kind);
   if (found === undefined) throw new Error(`the host wrote no reading of ${kind}`);
   const { literal, dtypes } = found;
@@ -184,9 +184,9 @@ export const FUNCTIONS = [...catalogue.entries.values()].filter(
  * Every kind of what an expression begins with that the editor has, as an expression with no
  * method after it.
  */
-export const STARTS: readonly Start[] = [
+export const ROOTS: readonly Root[] = [
   {
-    kind: 'field',
+    kind: 'column',
     name: FIELD.name,
     expression: expressionFrom(calls(col(FIELD.name))),
     leads: valueAfter(null, 'many'),
@@ -204,13 +204,13 @@ export const STARTS: readonly Start[] = [
     // The values of another table: a count of their own, and not the rows of this one.
     leads: valueAfter(null, 'counted'),
   },
-  typedStart('typedInteger'),
-  typedStart('typedFloat'),
-  typedStart('typedString'),
-  typedStart('typedBoolean'),
-  typedStart('typedList'),
+  typedRoot('typedInteger'),
+  typedRoot('typedFloat'),
+  typedRoot('typedString'),
+  typedRoot('typedBoolean'),
+  typedRoot('typedList'),
   // What a function gives is the engine's to say, so a function leads to every value position.
-  ...FUNCTIONS.map((entry): Start => ({
+  ...FUNCTIONS.map((entry): Root => ({
     kind: 'function',
     name: entry.id,
     expression: expressionFrom(calls(bare(entry.id))),
@@ -270,7 +270,7 @@ export function undrawnKind(parameter: ParameterView): string {
 export function findGaps(
   over: Grid,
   using: Catalogue,
-  starts: readonly Start[],
+  roots: readonly Root[],
   contexts: readonly ContextView[],
 ): Found {
   const gaps = new Map<string, { cover: Cover; cells: number }>();
@@ -284,7 +284,7 @@ export function findGaps(
   // allows there: its cells are run and counted, and not asked entry by entry.
   const undrawn = new Set<ContextView>();
   for (const context of contexts) {
-    if (wordsAt(using, context, 'start').length === 0) {
+    if (wordsAt(using, context, 'root').length === 0) {
       note({ kind: 'context', outer: context.outer, nested: context.nested });
       undrawn.add(context);
     }
@@ -295,7 +295,7 @@ export function findGaps(
       cells += over.afters.length;
       continue;
     }
-    const startsHere = allowedAt(over, at, 0);
+    const rootsHere = allowedAt(over, at, 0);
     for (const [kind, after] of over.afters.entries()) {
       cells += 1;
       const allowed = allowedAt(over, at, kind);
@@ -311,15 +311,15 @@ export function findGaps(
       // A function the editor declares no expression can begin with has a row that is disabled
       // with the editor's reason, which is no way to pick it.
       const functions = new Set(
-        startOffers(using, view).flatMap((row) => (row.stoppedBy === null ? [row.id] : [])),
+        rootOffers(using, view).flatMap((row) => (row.stoppedBy === null ? [row.id] : [])),
       );
 
       // Whatever an expression begins with that leads here must have a way to add what the engine
       // allows after it.
-      const leading = after.kind === 'start' ? [] : starts.filter((start) => start.leads(after));
-      for (const start of leading) {
-        if (!actionsOfSlot(valueDrawing(start.expression, true), false).add) {
-          note({ kind: 'start', start: start.kind });
+      const leading = after.kind === 'root' ? [] : roots.filter((root) => root.leads(after));
+      for (const root of leading) {
+        if (!actionsOfSlot(valueDrawing(root.expression, true), false).add) {
+          note({ kind: 'root', root: root.kind });
         }
       }
 
@@ -339,7 +339,7 @@ export function findGaps(
           reached = functions.has(id);
         }
         // A method made with `when` is there only where the expression can begin with `when`.
-        if (reached && route.route === 'with') reached = startsHere.includes('polars.when');
+        if (reached && route.route === 'with') reached = rootsHere.includes('polars.when');
         if (!reached) note({ kind: 'entry', entry: id });
       }
     }

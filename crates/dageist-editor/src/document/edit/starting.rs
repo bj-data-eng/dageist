@@ -9,7 +9,7 @@
 //! report says it must be given.
 
 use crate::allowed::{self, InsertionPoint};
-use crate::catalog::{self, Setting, StepFrame, StepStart};
+use crate::catalog::{self, Setting, StepEntry, StepFrame};
 use dageist_catalog::{Entry, Kind, KindName, Parameter, ParameterDefault, Shape};
 use dageist_engine_contract::BuildError;
 use dageist_engine_contract::polars::QuestionContext;
@@ -21,7 +21,7 @@ use super::super::model::{
 };
 use super::error::EditProblem;
 use super::path::{Fault, with_given};
-use dageist_engine_contract::{Call, Expression, Start, Value};
+use dageist_engine_contract::{Call, Expression, Root, Value};
 
 /// What `kind` takes of an expression, for a setting that stands for one.
 const ANY_EXPRESSION: Kind = Kind::Expression(&[]);
@@ -67,7 +67,7 @@ fn value_of(
         Setting::Element(method) => {
             let element = checked_call(function("polars.element")?, [])?;
             let method = checked_call(function(&format!("Expr.{method}"))?, [])?;
-            Value::Expression(checked_expression(Start::Call(element), vec![method])?)
+            Value::Expression(checked_expression(Root::Call(element), vec![method])?)
         }
         Setting::Comparison {
             entry,
@@ -82,7 +82,7 @@ fn value_of(
             let method = checked_call(function(entry)?, [("other", other)])?;
             let mut methods = field.methods().to_vec();
             methods.push(method);
-            Value::Expression(checked_expression(field.start().clone(), methods)?)
+            Value::Expression(checked_expression(field.root().clone(), methods)?)
         }
         Setting::List(items) => Value::Many(
             items
@@ -139,8 +139,8 @@ fn parameter_value(
 
 /// The call a new step of `entry` is added as, on `frame`.
 pub(super) fn step_call(entry: &'static Entry, frame: &StepFrame<'_>) -> Result<Call, Fault> {
-    let start = started(entry, frame)?;
-    call_of(entry, start.arguments())
+    let step_entry = started(entry, frame)?;
+    call_of(entry, step_entry.arguments())
 }
 
 /// The calls a new step of `entry` is added with after its call, on `frame`: no call, except for
@@ -163,12 +163,12 @@ pub(super) fn step_methods(
 /// swapped for `entry`: what `from` had is kept for the parameters `entry` has of the same name,
 /// `Kind` and shape, and every other parameter is set as the catalogue says.
 pub(super) fn group_call(entry: &'static Entry, from: Option<&Call>) -> Result<Call, Fault> {
-    let start = catalog::start_method(entry).ok_or_else(|| {
-        Fault::here(EditProblem::NoStart {
+    let method_start = catalog::start_method(entry).ok_or_else(|| {
+        Fault::here(EditProblem::NotAStep {
             entry: entry.id().as_str(),
         })
     })?;
-    let mut call = call_of(entry, start.arguments())?;
+    let mut call = call_of(entry, method_start.arguments())?;
     if let Some(old) = from {
         let old_entry = admitted_entry(old);
         for held in old.arguments() {
@@ -193,9 +193,9 @@ pub(super) fn group_call(entry: &'static Entry, from: Option<&Call>) -> Result<C
     Ok(call)
 }
 
-fn started(entry: &'static Entry, frame: &StepFrame<'_>) -> Result<StepStart, Fault> {
-    catalog::start_step(entry, frame).ok_or_else(|| {
-        Fault::here(EditProblem::NoStart {
+fn started(entry: &'static Entry, frame: &StepFrame<'_>) -> Result<StepEntry, Fault> {
+    catalog::step_entry(entry, frame).ok_or_else(|| {
+        Fault::here(EditProblem::NotAStep {
             entry: entry.id().as_str(),
         })
     })
@@ -242,7 +242,7 @@ fn unfilled(parameter: &Parameter) -> Value {
 fn is_unpicked(value: &Value) -> bool {
     match value {
         Value::Expression(expression) => {
-            matches!(expression.start(), Start::Hole) && expression.methods().is_empty()
+            matches!(expression.root(), Root::Hole) && expression.methods().is_empty()
         }
         Value::Many(items) => items.iter().all(is_unpicked),
         _ => false,
@@ -371,7 +371,7 @@ pub(super) fn method_call(
 /// methods that complete what it begins: no method, except for `polars.when`,
 /// which is a condition and is added with a test, and is completed by a `then` and an
 /// `otherwise` that are still to be picked.
-pub(super) fn start_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fault> {
+pub(super) fn root_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fault> {
     let mut given: Vec<(&'static str, Value)> = Vec::new();
     for parameter in entry.parameters() {
         if parameter.default() == ParameterDefault::Required
@@ -395,12 +395,12 @@ pub(super) fn start_calls(entry: &'static Entry) -> Result<(Call, Vec<Call>), Fa
             );
         }
     }
-    let start = checked_call(entry, given).map_err(Fault::refused)?;
-    Ok((start, methods))
+    let root = checked_call(entry, given).map_err(Fault::refused)?;
+    Ok((root, methods))
 }
 
 /// The call of the function `entry` as the first call of an expression that holds `expression` as its
-/// first value, and the methods that complete what it begins, as [`start_calls`] gives them.
+/// first value, and the methods that complete what it begins, as [`root_calls`] gives them.
 /// `expression` is the one item of the list the first parameter that takes an expression holds, or its
 /// one value; the other parameters the function must be given are added as holes. `None` where
 /// the function has no such parameter.
@@ -411,10 +411,10 @@ pub(super) fn wrapping_calls(
     let Some(first) = allowed::wrapped_parameter(entry) else {
         return Ok(None);
     };
-    let (start, methods) = start_calls(entry)?;
+    let (root, methods) = root_calls(entry)?;
     let held = in_shape(Value::Expression(expression), first.shape());
     Ok(Some((
-        with_given(&start, first.name(), Some(held))?,
+        with_given(&root, first.name(), Some(held))?,
         methods,
     )))
 }

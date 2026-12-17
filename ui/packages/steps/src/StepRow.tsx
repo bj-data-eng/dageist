@@ -99,7 +99,7 @@ export const STEP_GROUP = 'steps';
  * Says why the step of `entry` cannot be picked yet, or `null` when it can: the engine has not said
  * the form it is added in, or has none to say.
  */
-function startReason(
+function stepEntryReason(
   catalogue: Catalogue,
   entry: string,
   starts: Asked<ReadonlySet<string>>,
@@ -139,7 +139,7 @@ export function stepOffers(
             if (starts.state === 'ready' && starts.answer.has(entry)) onPick(entry);
           },
           // Two steps can share their words, so each row is known by its step's identifier.
-          { id: `step:${entry}`, look: 'verb', reason: startReason(catalogue, entry, starts) },
+          { id: `step:${entry}`, look: 'verb', reason: stepEntryReason(catalogue, entry, starts) },
         ),
       );
   // The steps with a head written for them come first; the rest of the catalogue's steps follow.

@@ -321,7 +321,7 @@ impl WireNativeStep {
 #[serde(deny_unknown_fields)]
 pub struct WireExpressionDtypes {
     location: WireLocation,
-    start: WireResolution,
+    root: WireResolution,
     methods: Vec<WireResolution>,
 }
 
@@ -329,7 +329,7 @@ impl WireExpressionDtypes {
     fn from_model(expression: &ExpressionDtypes) -> Result<Self, ModelError> {
         Ok(Self {
             location: WireLocation::from_model(expression.location())?,
-            start: WireResolution::from_model(expression.start())?,
+            root: WireResolution::from_model(expression.root())?,
             methods: expression
                 .methods()
                 .iter()
@@ -341,7 +341,7 @@ impl WireExpressionDtypes {
     fn into_model(self) -> Result<ExpressionDtypes, ModelError> {
         Ok(ExpressionDtypes::new(
             self.location.into_model()?,
-            self.start.into_model()?,
+            self.root.into_model()?,
             self.methods
                 .into_iter()
                 .map(WireResolution::into_model)

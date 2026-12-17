@@ -697,7 +697,7 @@ struct Spec {
 
 /// The expression the cell asks.
 fn expression(spec: &Spec) -> Result<Value, String> {
-    let (start, mut methods) = given(
+    let (root, mut methods) = given(
         &spec.receiver.column,
         spec.form,
         spec.expression_context,
@@ -708,7 +708,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
         Value::Object(spec.boolean_parameters.arguments()),
     ));
     methods.extend(spec.after.iter().cloned());
-    Ok(expression_from(start, methods))
+    Ok(expression_from(root, methods))
 }
 
 /// The case of the cell: the expression in its context, on the table of the receiver.

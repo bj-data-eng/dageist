@@ -116,7 +116,7 @@ fn gives(dtype: Representative, shape: Shape) -> Option<InsertionPoint> {
 }
 
 /// The function `entry` given the arguments `named`, each of them the column its name says.
-fn starting(entry: &str, named: &[(&str, &str)], more: Value) -> Value {
+fn function_root(entry: &str, named: &[(&str, &str)], more: Value) -> Value {
     let mut arguments = more;
     for (parameter, column) in named {
         arguments[*parameter] = field(column);
@@ -149,7 +149,7 @@ fn typed(value: Value, dtype: &str) -> Value {
 #[test]
 fn a_correlation_and_a_covariance_of_two_columns_are_one_float() {
     for entry in ["polars.corr", "polars.cov"] {
-        let (gave, refused) = walked(starting(entry, &[("a", "a"), ("b", "k")], json!({})));
+        let (gave, refused) = walked(function_root(entry, &[("a", "a"), ("b", "k")], json!({})));
         assert_eq!(refused, None, "{entry}");
         assert_eq!(gave, gives(Representative::Float64, Shape::One), "{entry}");
     }
@@ -167,7 +167,11 @@ fn a_correlation_refuses_a_string_and_two_booleans_but_takes_a_boolean_beside_a_
             ("s", "a", false),
             ("f", "f", false),
         ] {
-            let (_, refused) = walked(starting(entry, &[("a", first), ("b", second)], json!({})));
+            let (_, refused) = walked(function_root(
+                entry,
+                &[("a", first), ("b", second)],
+                json!({}),
+            ));
             assert_eq!(refused.is_none(), taken, "{entry} of {first} and {second}");
         }
     }
@@ -176,7 +180,7 @@ fn a_correlation_refuses_a_string_and_two_booleans_but_takes_a_boolean_beside_a_
 #[test]
 fn a_rolling_statistic_of_two_columns_is_a_float_for_each_row() {
     for entry in ["polars.rolling_corr", "polars.rolling_cov"] {
-        let (gave, refused) = walked(starting(
+        let (gave, refused) = walked(function_root(
             entry,
             &[("a", "a"), ("b", "k")],
             json!({ "window_size": { "integer": 3 } }),
@@ -189,7 +193,11 @@ fn a_rolling_statistic_of_two_columns_is_a_float_for_each_row() {
 #[test]
 fn the_angle_of_two_numbers_is_a_float_for_each_row() {
     for (y, x) in [("a", "k"), ("g", "a"), ("a", "g")] {
-        let (gave, refused) = walked(starting("polars.arctan2", &[("y", y), ("x", x)], json!({})));
+        let (gave, refused) = walked(function_root(
+            "polars.arctan2",
+            &[("y", y), ("x", x)],
+            json!({}),
+        ));
         assert_eq!(refused, None, "{y} over {x}");
         assert_eq!(gave, gives(Representative::Float64, Shape::Many));
     }
@@ -198,7 +206,11 @@ fn the_angle_of_two_numbers_is_a_float_for_each_row() {
 #[test]
 fn the_angle_of_a_struct_is_refused_as_the_height_and_as_the_distance() {
     for (y, x) in [("o", "a"), ("a", "o"), ("o", "o")] {
-        let (_, refused) = walked(starting("polars.arctan2", &[("y", y), ("x", x)], json!({})));
+        let (_, refused) = walked(function_root(
+            "polars.arctan2",
+            &[("y", y), ("x", x)],
+            json!({}),
+        ));
         assert_eq!(
             refused,
             Some(Rule::AngleIsNotOfAStruct.name()),

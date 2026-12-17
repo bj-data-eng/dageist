@@ -700,14 +700,14 @@ fn a_shift_fill_of_a_struct_that_the_walk_knows_no_field_of_names_the_class_alon
 
 #[test]
 fn the_bounds_of_a_linear_space_of_no_dtype_in_common_name_the_dtypes_given() {
-    let space = |start: Value, end: Value| {
+    let space = |root: Value, end: Value| {
         let engine = FixtureEngine::with_range(|_| Ok(RangeCount::Exact(3)));
         let walk = selecting_by(
             &engine,
             expression_from(
                 call(
                     "polars.linear_space",
-                    json!({ "start": start, "end": end, "num_samples": integer_literal(5) }),
+                    json!({ "start": root, "end": end, "num_samples": integer_literal(5) }),
                 ),
                 vec![],
             ),

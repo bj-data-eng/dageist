@@ -6,10 +6,10 @@ use dageist_catalog::Shape as ParameterShape;
 use dageist_catalog::allowed::{Context, Nested, Outer, Position, Representative};
 use dageist_editor::allowed::InsertionPoint;
 use dageist_editor::document::{Document, Step};
-use dageist_editor::document::{checked_call, field_expression, field_start};
+use dageist_editor::document::{checked_call, column_root, field_expression};
 use dageist_engine_contract::RequestContext;
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Call, Expression, Location, Segment, Start, StepId, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Segment, StepId, Value};
 
 use super::arguments::{settle, with_required};
 use super::source::{ON_COLUMNS, OTHER, column_of, right_column_of};
@@ -172,7 +172,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
         return outer;
     };
     // The expression that holds the nested one begins with what the outer position begins with.
-    let base = start_for(context.outer(), values);
+    let base = root_for(context.outer(), values);
     let Hosted { document, at } = outer;
     match nested {
         Nested::PartitionBy | Nested::OrderBy => {
@@ -180,7 +180,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
             let questions =
                 QuestionContext::new(crate::test_support::fixture_engine().as_ref(), &request);
             let (id, parameter) = nested.host();
-            let document = with_start(&document, &at, &base);
+            let document = with_root(&document, &at, &base);
             let document = document
                 .insert_method(&at, 0, id, None, questions)
                 .unwrap_or_else(|error| panic!("{context}: over is not added: {error}"));
@@ -214,10 +214,10 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
         }
         Nested::ConditionPredicate => {
             let document = document
-                .start_with(&at, "polars.when")
+                .set_root_function(&at, "polars.when")
                 .unwrap_or_else(|error| panic!("{context}: when does not start: {error}"));
             let inside = at
-                .then(Segment::Start)
+                .then(Segment::Root)
                 .then(Segment::Parameter("predicates".to_owned()))
                 .then(Segment::Item(0));
             let document = document
@@ -230,7 +230,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
         }
         Nested::ConditionValue => {
             let document = document
-                .start_with(&at, "polars.when")
+                .set_root_function(&at, "polars.when")
                 .unwrap_or_else(|error| panic!("{context}: when does not start: {error}"));
             let inside = at
                 .then(Segment::Method(0))
@@ -245,7 +245,7 @@ pub(super) fn host_in(context: Context, values: Representative) -> Hosted {
 
 /// What an expression begins with.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) enum StartPlan {
+pub(super) enum RootPlan {
     /// A column of the table in `outer`.
     Field(Outer, Representative),
     /// A function that begins an expression, by its entry.
@@ -254,34 +254,34 @@ pub(super) enum StartPlan {
 
 /// What an expression that holds another in `outer` begins with: a pivot's aggregate begins with
 /// `element`, and anything else with the column of `class`.
-fn start_for(outer: Outer, class: Representative) -> StartPlan {
+fn root_for(outer: Outer, class: Representative) -> RootPlan {
     if outer == Outer::PivotAggregate {
-        StartPlan::Function("polars.element")
+        RootPlan::Function("polars.element")
     } else {
-        StartPlan::Field(outer, class)
+        RootPlan::Field(outer, class)
     }
 }
 
 /// What an expression of the class `class` in `outer` begins with.
-pub(super) fn source_of(outer: Outer, class: Representative) -> StartPlan {
-    start_for(outer, class)
+pub(super) fn root_of(outer: Outer, class: Representative) -> RootPlan {
+    root_for(outer, class)
 }
 
 /// The document with the expression at `at` made to begin with `start`, a function given what it
 /// must be given.
-pub(super) fn with_start(document: &Document, at: &Location, start: &StartPlan) -> Document {
-    match start {
-        StartPlan::Field(outer, class) => document
-            .set_start(
+pub(super) fn with_root(document: &Document, at: &Location, root: &RootPlan) -> Document {
+    match root {
+        RootPlan::Field(outer, class) => document
+            .set_root(
                 at,
-                field_start(field_name(*outer, *class)).expect("a field"),
+                column_root(field_name(*outer, *class)).expect("a field"),
             )
             .unwrap_or_else(|error| panic!("a field does not start the expression: {error}")),
-        StartPlan::Function(id) => {
+        RootPlan::Function(id) => {
             let started = document
-                .start_with(at, id)
+                .set_root_function(at, id)
                 .unwrap_or_else(|error| panic!("{id} does not start the expression: {error}"));
-            let call = at.clone().then(Segment::Start);
+            let call = at.clone().then(Segment::Root);
             // The outer position of the expression is where the arguments of its first call stand.
             let outer = context_of(&started, at.step_index().unwrap_or_default(), at.path())
                 .map_or(Outer::Select, |context| context.outer());
@@ -318,9 +318,9 @@ fn descend<'a>(held: Held<'a>, segment: &Segment) -> Option<Held<'a>> {
         (Held::Value(Value::Pairs(entries)), Segment::Value(at)) => {
             Held::Value(&entries.get(*at)?.1)
         }
-        (Held::Value(Value::Expression(expression)), Segment::Start) => match expression.start() {
-            Start::Call(call) => Held::Call(call),
-            Start::Input(_) | Start::Hole => return None,
+        (Held::Value(Value::Expression(expression)), Segment::Root) => match expression.root() {
+            Root::Call(call) => Held::Call(call),
+            Root::Input(_) | Root::Hole => return None,
         },
         (Held::Value(Value::Expression(expression)), Segment::Method(at)) => {
             Held::Call(expression.methods().get(*at)?)
@@ -398,16 +398,16 @@ pub(super) fn filled(document: &Document) -> Document {
             return document;
         };
         let step = &document.steps()[index];
-        // The location of the expression is the way without its last segment, `Start`.
+        // The location of the expression is the way without its last segment, `Root`.
         let way = &path[..path.len() - 1];
         let expression = way.iter().fold(
             Location::of_step(index, Some(step.id().clone())),
             |location, segment| location.then(segment.clone()),
         );
         let context = context_of(&document, index, way);
-        let start = match context {
+        let root = match context {
             Some(context) if context.outer() == Outer::PivotAggregate => {
-                StartPlan::Function("polars.element")
+                RootPlan::Function("polars.element")
             }
             Some(context) => {
                 let wants_boolean = context.nested() == Some(Nested::ConditionPredicate)
@@ -417,10 +417,10 @@ pub(super) fn filled(document: &Document) -> Document {
                 } else {
                     Representative::Int64
                 };
-                StartPlan::Field(context.outer(), class)
+                RootPlan::Field(context.outer(), class)
             }
-            None => StartPlan::Field(Outer::Select, Representative::Int64),
+            None => RootPlan::Field(Outer::Select, Representative::Int64),
         };
-        document = with_start(&document, &expression, &start);
+        document = with_root(&document, &expression, &root);
     }
 }

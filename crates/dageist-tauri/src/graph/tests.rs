@@ -220,7 +220,7 @@ fn the_starting_graph_lists_every_node_after_the_nodes_it_reads() {
     assert_eq!(
         transform["slots"][0],
         json!({
-            "slot": { "kind": "start" },
+            "slot": { "kind": "table" },
             "takes": "table",
             "from": { "kind": "table", "node": DOCUMENTS },
             "fits": [
@@ -269,7 +269,7 @@ fn an_edit_answers_with_the_edited_graph_and_a_refusal_with_why() {
         workspace,
         "edit_graph",
         json!({ "revision": revision, "edit": {
-            "edit": "connect", "node": DOCUMENTS, "slot": { "kind": "start" },
+            "edit": "connect", "node": DOCUMENTS, "slot": { "kind": "table" },
             "from": { "kind": "table", "node": NODE },
         } }),
     )
@@ -818,7 +818,7 @@ fn workspace_with_a_zone_outside_the_database(folder: &std::path::Path) -> NodeI
     let text = json!({ "version": 1, "steps": [{
         "id": "literal",
         "call": { "entry": "LazyFrame.select", "arguments": { "exprs": { "many": [
-            { "expression": { "start": {
+            { "expression": { "root": {
                 "entry": "polars.lit",
                 "arguments": { "value": { "integer": 1 }, "dtype": { "dtype": zone } }
             }, "methods": [] } }
@@ -1472,8 +1472,8 @@ fn two_starts_that_unpack_the_sample_at_once_leave_one_whole_sample() {
                 })
             })
             .collect();
-        for start in starts {
-            start.join().expect("the start ends").expect("unpacked");
+        for root in starts {
+            root.join().expect("the start ends").expect("unpacked");
         }
     });
     let sample = Workspace::sample(&data, 0, crate::test_support::fixture_engine().clone())

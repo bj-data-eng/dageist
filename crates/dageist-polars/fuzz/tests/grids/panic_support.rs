@@ -86,7 +86,7 @@ fn with_method(expression: Value, method: Value) -> Value {
         .cloned()
         .unwrap_or_default();
     methods.push(method);
-    expression_from(expression["expression"]["start"].clone(), methods)
+    expression_from(expression["expression"]["root"].clone(), methods)
 }
 
 /// The expression `expression` made a predicate, by comparing it with 0: Boolean, as a filter, a

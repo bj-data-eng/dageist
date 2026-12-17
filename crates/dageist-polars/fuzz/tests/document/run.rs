@@ -13,7 +13,7 @@ mod tests {
     #[test]
     fn the_editor_retains_a_walk_but_reports_a_hole_before_its_refusal() {
         let bad_pattern = json!({"expression": {
-            "start": {"entry": "polars.lit", "arguments": {"value": {"string": "("}}},
+            "root": {"entry": "polars.lit", "arguments": {"value": {"string": "("}}},
             "methods": []
         }});
         let text = json!({"version": 1, "steps": [
@@ -21,11 +21,11 @@ mod tests {
             {"id": "project", "call": {"entry": "LazyFrame.select", "arguments": {
                 "exprs": {"many": [
                     {"expression": {
-                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["index"]}}},
+                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["index"]}}},
                         "methods": []
                     }},
                     {"expression": {
-                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
+                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
                         "methods": []
                     }}
                 ]}
@@ -33,12 +33,12 @@ mod tests {
             {"id": "select", "call": {"entry": "LazyFrame.select", "arguments": {
                 "exprs": {"many": [
                     {"expression": {
-                        "start": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
+                        "root": {"entry": "polars.col", "arguments": {"name": {"columns": ["a"]}}},
                         "methods": [{"entry": "Expr.str.split", "arguments": {
                             "by": bad_pattern, "literal": {"boolean": false}
                         }}]
                     }},
-                    {"expression": {"start": {"hole": null}, "methods": []}}
+                    {"expression": {"root": {"hole": null}, "methods": []}}
                 ]}
             }}},
             {"id": "blocked", "call": {"entry": "LazyFrame.head", "arguments": {}}}

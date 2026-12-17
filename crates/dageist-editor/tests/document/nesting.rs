@@ -6,7 +6,7 @@ use dageist_catalog::entry;
 use dageist_editor::document::{
     Cause, Document, MAX_NESTING, ReadError, Step, SyntaxProblem, checked_call, checked_expression,
 };
-use dageist_engine_contract::{Call, Expression, Start, StepId, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, Expression, Root, StepId, TimeZonePolicy, Value};
 
 /// One level of nesting an expression is built from.
 #[derive(Clone, Copy, Debug)]
@@ -17,11 +17,11 @@ enum Level {
     Condition,
 }
 
-const LEAF: &str = r#"{"expression":{"start":{"input":"x"},"methods":[]}}"#;
+const LEAF: &str = r#"{"expression":{"root":{"input":"x"},"methods":[]}}"#;
 
 fn literal(string: &str) -> String {
     format!(
-        r#"{{"expression":{{"start":{{"entry":"polars.lit","arguments":{{"value":{{"string":"{string}"}}}}}},"methods":[]}}}}"#
+        r#"{{"expression":{{"root":{{"entry":"polars.lit","arguments":{{"value":{{"string":"{string}"}}}}}},"methods":[]}}}}"#
     )
 }
 
@@ -33,10 +33,10 @@ fn expression_text(levels: &[Level]) -> String {
     let inner = expression_text(inner);
     match level {
         Level::Method => format!(
-            r#"{{"expression":{{"start":{{"input":"x"}},"methods":[{{"entry":"Expr.dt.offset_by","arguments":{{"by":{inner}}}}}]}}}}"#
+            r#"{{"expression":{{"root":{{"input":"x"}},"methods":[{{"entry":"Expr.dt.offset_by","arguments":{{"by":{inner}}}}}]}}}}"#
         ),
         Level::Condition => format!(
-            r#"{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{inner}]}}}}}},"methods":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}"#,
+            r#"{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{inner}]}}}}}},"methods":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}"#,
             literal("y"),
             literal("n")
         ),
@@ -56,26 +56,26 @@ fn call(id: &str, arguments: Vec<(&str, Value)>) -> Call {
 }
 
 fn string_expression(string: &str) -> Value {
-    let start = call(
+    let root = call(
         "polars.lit",
         vec![("value", Value::String(string.to_owned()))],
     );
-    Value::Expression(checked_expression(Start::Call(start), vec![]).expect("an expression"))
+    Value::Expression(checked_expression(Root::Call(root), vec![]).expect("an expression"))
 }
 
 /// The same expression as [`expression_text`], made in code.
 fn expression(levels: &[Level]) -> Expression {
     let Some((level, inner)) = levels.split_first() else {
-        return checked_expression(Start::Input("x".to_owned()), vec![]).expect("an expression");
+        return checked_expression(Root::Input("x".to_owned()), vec![]).expect("an expression");
     };
     let inner = Value::Expression(expression(inner));
     match level {
         Level::Method => checked_expression(
-            Start::Input("x".to_owned()),
+            Root::Input("x".to_owned()),
             vec![call("Expr.dt.offset_by", vec![("by", inner)])],
         ),
         Level::Condition => checked_expression(
-            Start::Call(call(
+            Root::Call(call(
                 "polars.when",
                 vec![("predicates", Value::Many(vec![inner]))],
             )),

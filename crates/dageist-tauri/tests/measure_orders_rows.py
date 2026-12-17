@@ -10,7 +10,7 @@ import polars as pl
 
 
 def column(expression):
-    start = expression["start"]
+    start = expression["root"]
     assert start["entry"] == "polars.col" and set(start["arguments"]) == {"name"}
     name, = start["arguments"]["name"]["columns"]
     return pl.col(name)
@@ -67,7 +67,7 @@ def orders(fixture, spec):
 
     table = transform["inputs"][join_args["other"]["table"]]
     assert table["takes"] == "table"
-    source = scan(transform["start"])
+    source = scan(transform["table"])
     joined = source.join(scan(table["from"]), how="left", maintain_order="none",
                          left_on=operand(left), right_on=operand(right))
 
@@ -86,7 +86,7 @@ def orders(fixture, spec):
     assert operation["entry"] == "Expr.ge"
     parameter = operation["arguments"]["other"]["expression"]
     assert not parameter["methods"]
-    connected = transform["inputs"][parameter["start"]["input"]]
+    connected = transform["inputs"][parameter["root"]["input"]]
     assert connected["takes"] == "value" and connected["from"]["kind"] == "parameter"
     value = records[connected["from"]["node"]]["values"][connected["from"]["name"]]
     assert value["dtype"] == "Int64"

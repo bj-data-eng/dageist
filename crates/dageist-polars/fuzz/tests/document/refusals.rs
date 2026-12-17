@@ -239,7 +239,7 @@ fn a_missing_column_is_refused_at_its_first_call_with_polars_reason() {
     let refusal = refusal_of(&report, "bad");
     assert_eq!(
         refusal.location().path(),
-        [parameter("by"), Segment::Item(1), Segment::Start]
+        [parameter("by"), Segment::Item(1), Segment::Root]
     );
     let RunCause::Planning(reason) = refusal.cause() else {
         panic!("not Polars' reason: {refusal}");
@@ -295,7 +295,7 @@ fn a_missing_column_inside_a_nested_expression_is_found_through_its_methods() {
             Segment::Method(0),
             parameter("partition_by"),
             Segment::Item(0),
-            Segment::Start,
+            Segment::Root,
         ]
     );
     assert!(refusal.to_string().contains("nope"), "{refusal}");
@@ -352,7 +352,7 @@ fn an_input_that_is_not_connected_is_refused_at_the_first_call_of_its_expression
         let refusal = refusal_of(&report, "bad");
         assert_eq!(
             refusal.location().path(),
-            [parameter("named_exprs"), Segment::Value(0), Segment::Start],
+            [parameter("named_exprs"), Segment::Value(0), Segment::Root],
             "{how}"
         );
         assert!(matches!(refusal.cause(), RunCause::UnknownInput(found) if found == name));
@@ -581,7 +581,7 @@ fn element_outside_a_pivots_aggregate_is_refused_at_its_first_call_by_the_rule()
     let refusal = refusal_of(&report, "bad");
     assert_eq!(
         refusal.location().path(),
-        [parameter("named_exprs"), Segment::Value(0), Segment::Start]
+        [parameter("named_exprs"), Segment::Value(0), Segment::Root]
     );
     let RunCause::NotAllowed(not_allowed) = refusal.cause() else {
         panic!("not the rule's reason: {refusal}");
@@ -625,7 +625,7 @@ fn a_joins_right_keys_are_read_against_the_other_table_not_the_one_the_step_star
     let refusal = refusal_of(&report, "join");
     assert_eq!(
         refusal.location().path(),
-        [parameter("right_on"), Segment::Item(0), Segment::Start]
+        [parameter("right_on"), Segment::Item(0), Segment::Root]
     );
     assert!(
         matches!(refusal.cause(), RunCause::Planning(_)),
@@ -636,7 +636,7 @@ fn a_joins_right_keys_are_read_against_the_other_table_not_the_one_the_step_star
     let report = join("step", "step");
     assert_eq!(
         refusal_of(&report, "join").location().path(),
-        [parameter("left_on"), Segment::Item(0), Segment::Start]
+        [parameter("left_on"), Segment::Item(0), Segment::Root]
     );
 }
 

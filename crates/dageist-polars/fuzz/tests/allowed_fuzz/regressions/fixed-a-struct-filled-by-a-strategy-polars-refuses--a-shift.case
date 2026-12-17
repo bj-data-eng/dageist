@@ -1,2 +1,2 @@
-{"a":"Struct(x: Int64, y: String)","b":"Date","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.shift","arguments":{}},{"entry":"Expr.fill_null","arguments":{"strategy":{"choice":"mean"}}}]}}]}}}}]}
+{"a":"Struct(x: Int64, y: String)","b":"Date","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.with_columns","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.shift","arguments":{}},{"entry":"Expr.fill_null","arguments":{"strategy":{"choice":"mean"}}}]}}]}}}}]}

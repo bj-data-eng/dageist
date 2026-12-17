@@ -7,7 +7,7 @@ use dageist_catalog::call::{
 };
 use dageist_catalog::{ArgumentPart, Entry};
 use dageist_engine_contract::{
-    AllowedStep, BuildError, Call, Expression, Location, Segment, Start, Value,
+    AllowedStep, BuildError, Call, Expression, Location, Root, Segment, Value,
 };
 
 #[derive(Debug)]
@@ -107,7 +107,7 @@ pub(super) fn validate(step: &AllowedStep<'_>) -> Result<(), AdmissionError> {
 
 fn group(call: &Call, methods: &[Call]) -> Result<(), AdmissionError> {
     let entry = checked(call, CallPosition::Step)?;
-    let mut stage = GroupStage::from_start(entry);
+    let mut stage = GroupStage::from_step_call(entry);
     for (index, call) in methods.iter().enumerate() {
         let method = |error: AdmissionError| error.under(Segment::Method(index));
         let entry = checked(call, CallPosition::Grouped).map_err(method)?;
@@ -181,14 +181,14 @@ fn checked_value(value: &Value) -> Result<(), AdmissionError> {
 }
 
 fn checked_expression(expression: &Expression) -> Result<(), AdmissionError> {
-    let start = match expression.start() {
-        Start::Input(_) => None,
-        Start::Hole => return Err(AdmissionError::new(Fault::Hole).under(Segment::Start)),
-        Start::Call(call) => {
-            Some(checked(call, CallPosition::Start).map_err(|error| error.under(Segment::Start))?)
+    let root = match expression.root() {
+        Root::Input(_) => None,
+        Root::Hole => return Err(AdmissionError::new(Fault::Hole).under(Segment::Root)),
+        Root::Call(call) => {
+            Some(checked(call, CallPosition::Root).map_err(|error| error.under(Segment::Root))?)
         }
     };
-    let mut stage = ConditionStage::from_start(start);
+    let mut stage = ConditionStage::from_root(root);
     for (index, call) in expression.methods().iter().enumerate() {
         let method = |error: AdmissionError| error.under(Segment::Method(index));
         let entry = checked(call, CallPosition::Method).map_err(method)?;
@@ -205,7 +205,7 @@ fn checked_expression(expression: &Expression) -> Result<(), AdmissionError> {
             .methods()
             .len()
             .checked_sub(1)
-            .map_or(Segment::Start, Segment::Method);
+            .map_or(Segment::Root, Segment::Method);
         return Err(AdmissionError::new(Fault::UnfinishedCondition).under(last));
     }
     Ok(())

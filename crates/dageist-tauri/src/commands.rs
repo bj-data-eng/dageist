@@ -39,7 +39,7 @@ registered! {
     offers::candidate_fits,
     offers::read_typed,
     offers::option_offers,
-    offers::step_starts,
+    offers::step_entries,
     sample_table::open_sample_window,
     sample_table::open_sample_result,
     sample_table::table_block,

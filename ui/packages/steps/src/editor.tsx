@@ -28,7 +28,7 @@ import type {
   FrameRequest,
   Host,
   InsertionPointRequest,
-  StartRequest,
+  RootRequest,
   ValueRequest,
 } from '@dageist/host';
 
@@ -258,8 +258,8 @@ export interface StepRequests {
   readonly removeEntry: (path: Path) => EditRequest;
   /** Moves the entry whose key or value is at `path` to the index `to` among the entries. */
   readonly moveEntry: (path: Path, to: number) => EditRequest;
-  readonly setStart: (path: Path, start: StartRequest) => EditRequest;
-  readonly startWith: (path: Path, entry: string) => EditRequest;
+  readonly setRoot: (path: Path, root: RootRequest) => EditRequest;
+  readonly setRootFunction: (path: Path, entry: string) => EditRequest;
   /**
    * Makes the function `entry` what the expression begins with, with the expression up to the
    * method at `path`, or what it begins with where `path` is that, as its first value, and the
@@ -337,8 +337,12 @@ function requestsOf(at: StepAt): StepRequests {
     }),
     removeEntry: (path) => ({ kind: 'removeEntry', entry: locationOf(at, path) }),
     moveEntry: (path, to) => ({ kind: 'moveEntry', entry: locationOf(at, path), to }),
-    setStart: (path, start) => ({ kind: 'setStart', expression: locationOf(at, path), start }),
-    startWith: (path, entry) => ({ kind: 'startWith', expression: locationOf(at, path), entry }),
+    setRoot: (path, root) => ({ kind: 'setRoot', expression: locationOf(at, path), root }),
+    setRootFunction: (path, entry) => ({
+      kind: 'setRootFunction',
+      expression: locationOf(at, path),
+      entry,
+    }),
     wrapExpression: (path, entry) => ({
       kind: 'wrapExpression',
       location: locationOf(at, path),
@@ -414,8 +418,8 @@ export function useStepEdits(): StepEdits {
         act(drawn, [make.insertEntry(path, index, key, value)]),
       removeEntry: async (path) => act(drawn, [make.removeEntry(path)]),
       moveEntry: async (path, to) => act(drawn, [make.moveEntry(path, to)]),
-      setStart: async (path, start) => act(drawn, [make.setStart(path, start)]),
-      startWith: async (path, entry) => act(drawn, [make.startWith(path, entry)]),
+      setRoot: async (path, root) => act(drawn, [make.setRoot(path, root)]),
+      setRootFunction: async (path, entry) => act(drawn, [make.setRootFunction(path, entry)]),
       wrapExpression: async (path, entry) => act(drawn, [make.wrapExpression(path, entry)]),
       insertMethod: async (path, index, entry, insertionPoint) =>
         act(drawn, [make.insertMethod(path, index, entry, insertionPoint)]),

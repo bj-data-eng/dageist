@@ -21,7 +21,7 @@
         "entry": "LazyFrame.sort",
         "arguments": {
           "by": {"kind": "many", "items": [
-            {"kind": "expression", "expression": {"kind": "field", "name": "order_id"}}
+            {"kind": "expression", "expression": {"kind": "column", "name": "order_id"}}
           ]}
         }
       },

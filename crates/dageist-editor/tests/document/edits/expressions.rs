@@ -7,9 +7,9 @@ use crate::support::{
 };
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{After, InsertionPoint};
-use dageist_editor::document::{Cause, EditProblem, checked_call, field_expression, field_start};
+use dageist_editor::document::{Cause, EditProblem, checked_call, column_root, field_expression};
 use dageist_engine_contract::polars::QuestionContext;
-use dageist_engine_contract::{Expression, RequestContext, Segment, Start};
+use dageist_engine_contract::{Expression, RequestContext, Root, Segment};
 use serde_json::{Value as Json, json};
 
 use super::{assert_steps, hole, inside, parameter, read, refused};
@@ -72,14 +72,14 @@ fn the_first_call_of_an_expression_is_changed_and_its_methods_stay() {
         vec![call("Expr.abs", json!({}))],
     ))]);
     let edited = document
-        .set_start(&item(), field_start("b").expect("b"))
+        .set_root(&item(), column_root("b").expect("b"))
         .expect("set");
     assert_steps(
         &edited,
         vec![select(field_then("b", vec![call("Expr.abs", json!({}))]))],
     );
     let input = document
-        .set_start(&item(), Start::Input("holidays".to_owned()))
+        .set_root(&item(), Root::Input("holidays".to_owned()))
         .expect("set");
     assert_steps(
         &input,
@@ -88,7 +88,7 @@ fn the_first_call_of_an_expression_is_changed_and_its_methods_stay() {
             vec![call("Expr.abs", json!({}))],
         ))],
     );
-    let picked_again = document.set_start(&item(), Start::Hole).expect("set");
+    let picked_again = document.set_root(&item(), Root::Hole).expect("set");
     assert_steps(
         &picked_again,
         vec![select(expression_from(
@@ -102,17 +102,17 @@ fn the_first_call_of_an_expression_is_changed_and_its_methods_stay() {
 fn starting_from_when_makes_the_condition_with_a_test_and_a_then_and_an_otherwise_to_pick() {
     let document = read(vec![select(hole())]);
     let edited = document
-        .start_with(&item(), "polars.when")
+        .set_root_function(&item(), "polars.when")
         .expect("started");
-    let (start, methods) = started_condition();
-    assert_steps(&edited, vec![select(expression_from(start, methods))]);
+    let (root, methods) = started_condition();
+    assert_steps(&edited, vec![select(expression_from(root, methods))]);
 }
 
 #[test]
 fn beginning_with_element_makes_a_first_call_with_no_arguments() {
     let document = read(vec![select(field("a"))]);
     let edited = document
-        .start_with(&item(), "polars.element")
+        .set_root_function(&item(), "polars.element")
         .expect("started");
     assert_steps(
         &edited,
@@ -125,11 +125,11 @@ fn beginning_with_element_makes_a_first_call_with_no_arguments() {
 
 #[test]
 fn beginning_with_another_function_keeps_its_methods_and_drops_those_of_a_condition() {
-    let (start, mut methods) = started_condition();
+    let (root, mut methods) = started_condition();
     methods.push(call("Expr.abs", json!({})));
-    let document = read(vec![select(expression_from(start, methods))]);
+    let document = read(vec![select(expression_from(root, methods))]);
     let edited = document
-        .start_with(&item(), "polars.element")
+        .set_root_function(&item(), "polars.element")
         .expect("started");
     assert_steps(
         &edited,
@@ -142,7 +142,7 @@ fn beginning_with_another_function_keeps_its_methods_and_drops_those_of_a_condit
 
 #[test]
 fn a_method_is_no_first_call_of_an_expression() {
-    let error = refused(read(vec![select(hole())]).start_with(&item(), "Expr.abs"));
+    let error = refused(read(vec![select(hole())]).set_root_function(&item(), "Expr.abs"));
     assert!(matches!(
         error.problem(),
         EditProblem::Refused(Cause::WrongPosition {
@@ -150,7 +150,7 @@ fn a_method_is_no_first_call_of_an_expression() {
             ..
         })
     ));
-    assert_eq!(error.location(), &item().then(Segment::Start));
+    assert_eq!(error.location(), &item().then(Segment::Root));
 }
 
 #[test]
@@ -354,8 +354,8 @@ fn a_method_is_taken_away_and_moved() {
 
 #[test]
 fn a_method_of_a_condition_that_would_be_out_of_order_is_refused_where_it_would_be() {
-    let (start, methods) = started_condition();
-    let document = read(vec![select(expression_from(start, methods))]);
+    let (root, methods) = started_condition();
+    let document = read(vec![select(expression_from(root, methods))]);
     let error = refused(document.remove_method(&method(0)));
     assert!(matches!(
         error.problem(),
@@ -371,8 +371,8 @@ fn a_method_of_a_condition_that_would_be_out_of_order_is_refused_where_it_would_
 fn a_method_cannot_come_before_the_then_of_a_condition_it_follows() {
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
-    let (start, methods) = started_condition();
-    let document = read(vec![select(expression_from(start, methods))]);
+    let (root, methods) = started_condition();
+    let document = read(vec![select(expression_from(root, methods))]);
     let error = refused(document.insert_method(&item(), 0, "Expr.abs", None, questions));
     assert!(matches!(
         error.problem(),
@@ -388,7 +388,7 @@ fn a_hole_that_is_set_to_a_function_call_that_cannot_begin_an_expression_is_refu
     let document = read(vec![select(hole())]);
     let call_of_abs =
         checked_call(dageist_catalog::entry("Expr.abs").expect("abs"), []).expect("a call");
-    let error = refused(document.set_start(&item(), Start::Call(call_of_abs)));
+    let error = refused(document.set_root(&item(), Root::Call(call_of_abs)));
     assert!(matches!(
         error.problem(),
         EditProblem::Refused(Cause::WrongPosition {
@@ -396,7 +396,7 @@ fn a_hole_that_is_set_to_a_function_call_that_cannot_begin_an_expression_is_refu
             ..
         })
     ));
-    assert_eq!(error.location(), &item().then(Segment::Start));
+    assert_eq!(error.location(), &item().then(Segment::Root));
 }
 
 #[test]
@@ -407,9 +407,9 @@ fn the_column_a_test_reads_is_the_first_call_of_its_expression() {
         json!({ "predicates": many(vec![started_test()]) }),
     )]);
     let edited = document
-        .set_start(
+        .set_root(
             &inside(0, "calc", vec![parameter("predicates"), Segment::Item(0)]),
-            field_start("a").expect("a"),
+            column_root("a").expect("a"),
         )
         .expect("set");
     assert_steps(
@@ -462,8 +462,8 @@ fn swapping_a_method_carries_the_argument_into_the_shape_the_new_method_holds() 
 
 #[test]
 fn the_first_call_that_reads_a_column_is_the_first_call_of_the_expression_that_reads_it() {
-    let start = field_start("a").expect("a");
-    assert_eq!(field_expression("a").expect("a").start(), &start);
+    let root = column_root("a").expect("a");
+    assert_eq!(field_expression("a").expect("a").root(), &root);
     // Both take the name as a string, owned or borrowed, as `Expression::input` does.
     assert_eq!(
         field_expression(String::from("a")).expect("a"),
@@ -506,8 +506,8 @@ fn swapping_a_method_in_the_context_the_tables_say_gives_the_new_method_polars_d
 }
 
 /// The `Location` of the first call of the one expression of `calc`.
-fn start() -> dageist_engine_contract::Location {
-    item().then(Segment::Start)
+fn root() -> dageist_engine_contract::Location {
+    item().then(Segment::Root)
 }
 
 #[test]
@@ -547,7 +547,7 @@ fn wrapping_the_first_call_makes_the_first_call_alone_the_first_value() {
         vec![call("Expr.abs", json!({}))],
     ))]);
     let edited = document
-        .wrap_expression(&start(), "polars.coalesce")
+        .wrap_expression(&root(), "polars.coalesce")
         .expect("wrapped");
     assert_steps(
         &edited,
@@ -661,7 +661,7 @@ fn an_expression_inside_a_part_is_wrapped_and_the_wrapped_expression_wraps_again
         vec![],
     ))]);
     // The first value of the `coalesce`, which is an expression of its own.
-    let first = item().then(Segment::Start).then(parameter("exprs"));
+    let first = item().then(Segment::Root).then(parameter("exprs"));
     let edited = document
         .wrap_expression(&first.clone().then(Segment::Method(0)), "polars.from_epoch")
         .expect("wrapped inside the part");
@@ -681,7 +681,7 @@ fn an_expression_inside_a_part_is_wrapped_and_the_wrapped_expression_wraps_again
     );
     // Wrapping the whole expression of the step again puts the `coalesce` inside another.
     let again = edited
-        .wrap_expression(&start(), "polars.concat_str")
+        .wrap_expression(&root(), "polars.concat_str")
         .expect("wrapped again");
     assert_steps(
         &again,
@@ -717,7 +717,7 @@ fn a_function_that_takes_no_expression_cannot_wrap_an_expression() {
 #[test]
 fn a_method_is_no_function_to_wrap_an_expression_in() {
     let document = read(vec![select(field("a"))]);
-    let error = refused(document.wrap_expression(&start(), "Expr.abs"));
+    let error = refused(document.wrap_expression(&root(), "Expr.abs"));
     assert!(matches!(
         error.problem(),
         EditProblem::Refused(Cause::WrongPosition {
@@ -725,8 +725,8 @@ fn a_method_is_no_function_to_wrap_an_expression_in() {
             ..
         })
     ));
-    assert_eq!(error.location(), &start());
-    let unknown = refused(document.wrap_expression(&start(), "polars.nothing"));
+    assert_eq!(error.location(), &root());
+    let unknown = refused(document.wrap_expression(&root(), "polars.nothing"));
     assert!(matches!(unknown.problem(), EditProblem::UnknownEntry(_)));
 }
 
@@ -745,8 +745,8 @@ fn only_a_method_or_a_first_call_is_wrapped_and_a_method_that_is_not_there_is_no
 
 #[test]
 fn a_condition_without_its_otherwise_is_no_expression_to_wrap() {
-    let (start_call, methods) = started_condition();
-    let document = read(vec![select(expression_from(start_call, methods))]);
+    let (root_call, methods) = started_condition();
+    let document = read(vec![select(expression_from(root_call, methods))]);
     // The `then` alone leaves the condition without its `otherwise`.
     let error = refused(document.wrap_expression(&method(0), "polars.coalesce"));
     assert!(matches!(error.problem(), EditProblem::Refused(_)));

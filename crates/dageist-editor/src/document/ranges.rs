@@ -9,7 +9,7 @@ use dageist_engine_contract::polars::{
 };
 
 use dageist_engine_contract::TimeUnit;
-use dageist_engine_contract::{Call, Start, Value};
+use dageist_engine_contract::{Call, Root, Value};
 
 /// What the arguments of a range or a repeat say of it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,16 +89,16 @@ fn integer_literal(value: &Value) -> Option<i64> {
     let Value::Expression(expression) = value else {
         return None;
     };
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         return None;
     };
     if !expression.methods().is_empty()
-        || start.entry_id() != "polars.lit"
-        || start.argument("dtype").is_some()
+        || root.entry_id() != "polars.lit"
+        || root.argument("dtype").is_some()
     {
         return None;
     }
-    match start.argument("value")? {
+    match root.argument("value")? {
         Value::Integer(number) => Some(*number),
         _ => None,
     }
@@ -130,28 +130,28 @@ fn boxed_constant(value: &Value) -> Option<Box<TemporalConstant>> {
     if !expression.methods().is_empty() {
         return None;
     }
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         return None;
     };
-    let constant = match start.entry_id() {
+    let constant = match root.entry_id() {
         "polars.lit" => {
-            let value = start.argument("value")?.literal_value()?;
+            let value = root.argument("value")?.literal_value()?;
             TemporalConstant::Literal {
                 value,
-                dtype: match start.argument("dtype") {
+                dtype: match root.argument("dtype") {
                     Some(Value::Dtype(dtype)) => Some(dtype.as_dtype().clone()),
                     _ => None,
                 },
-                allow_object: boolean(start, "allow_object"),
+                allow_object: boolean(root, "allow_object"),
             }
         }
-        "polars.date" => TemporalConstant::Date(date_parts(start)?),
+        "polars.date" => TemporalConstant::Date(date_parts(root)?),
         "polars.datetime" => TemporalConstant::Datetime {
-            date: date_parts(start)?,
-            time: time_parts(start)?,
-            time_unit: time_unit(start),
-            time_zone: time_zone(start),
-            ambiguous: match choice(start, "ambiguous") {
+            date: date_parts(root)?,
+            time: time_parts(root)?,
+            time_unit: time_unit(root),
+            time_zone: time_zone(root),
+            ambiguous: match choice(root, "ambiguous") {
                 Some("raise") => Some(RangeAmbiguity::Raise),
                 Some("earliest") => Some(RangeAmbiguity::Earliest),
                 Some("latest") => Some(RangeAmbiguity::Latest),
@@ -159,7 +159,7 @@ fn boxed_constant(value: &Value) -> Option<Box<TemporalConstant>> {
                 _ => None,
             },
         },
-        "polars.time" => TemporalConstant::Time(time_parts(start)?),
+        "polars.time" => TemporalConstant::Time(time_parts(root)?),
         _ => return None,
     };
     Some(Box::new(constant))

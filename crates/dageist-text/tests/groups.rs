@@ -15,9 +15,9 @@ fn call(entry: &str, arguments: &str) -> String {
 }
 
 /// An expression that begins with `start` and continues with the methods `then`.
-fn expression_from(start: &str, then: &[String]) -> String {
+fn expression_from(root: &str, then: &[String]) -> String {
     format!(
-        r#"{{"expression":{{"start":{start},"methods":[{}]}}}}"#,
+        r#"{{"expression":{{"root":{root},"methods":[{}]}}}}"#,
         then.join(",")
     )
 }

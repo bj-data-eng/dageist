@@ -876,7 +876,7 @@ fn judge_case(case: &Case, question: &Question) -> (Judged<Outcome>, bool) {
 /// cannot tell, or for a location either gives no dtype of or gives a dtype with a part it does not
 /// know.
 #[must_use]
-pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
+pub fn exact_root_dtype_difference(case: &Case) -> Option<String> {
     let step = &case.document.steps()[0];
     let inputs = case.connections.inputs();
     let walk = with_engine(|context| {
@@ -917,7 +917,7 @@ pub fn exact_start_dtype_difference(case: &Case) -> Option<String> {
         .traces
         .iter()
         .find(|trace| trace.location == *expression.location())?;
-    match &trace.start {
+    match &trace.root {
         ask::Said::Dtype(_, said, _) if *said != claimed => {
             Some(format!("the walk gives {claimed}, Polars plans {said}"))
         }
@@ -986,7 +986,7 @@ pub fn end_dtype_difference(claimed: &str, trace: &ask::Traced) -> Option<String
 /// first call where no method follows it.
 #[must_use]
 pub fn planned_end(trace: &ask::Traced) -> &ask::Said {
-    trace.methods.last().unwrap_or(&trace.start)
+    trace.methods.last().unwrap_or(&trace.root)
 }
 
 /// Where the dtype the walk gives for what the `link`th method after the first call of a step's
@@ -1102,7 +1102,7 @@ fn item_plans_no_column(
             trace
                 .method_output_names
                 .last()
-                .unwrap_or(&trace.start_names)
+                .unwrap_or(&trace.root_output_names)
                 .as_ref()
                 .is_some_and(Vec::is_empty)
         })
@@ -1138,7 +1138,7 @@ fn names_difference(
         else {
             continue;
         };
-        let said = std::iter::once(&trace.start_names).chain(&trace.method_output_names);
+        let said = std::iter::once(&trace.root_output_names).chain(&trace.method_output_names);
         for (at, (walked, said)) in expression.names().iter().zip(said).enumerate() {
             let (Some(walked), Some(said)) = (walked, said) else {
                 continue;
@@ -1180,7 +1180,7 @@ fn names_difference(
                         trace
                             .method_output_names
                             .last()
-                            .unwrap_or(&trace.start_names)
+                            .unwrap_or(&trace.root_output_names)
                             .is_some()
                     }) =>
         {
@@ -1224,8 +1224,8 @@ fn dtype_difference(
                 _ => None,
             }
         };
-        let (start, methods) = ask::claimed_classes(step, expression);
-        if let Some(difference) = differs("at the start".to_owned(), start, &trace.start) {
+        let (root, methods) = ask::claimed_classes(step, expression);
+        if let Some(difference) = differs("at the start".to_owned(), root, &trace.root) {
             return Some(difference);
         }
         for (at, said) in trace.methods.iter().enumerate() {

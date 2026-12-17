@@ -4,16 +4,13 @@
  * of the package's front door.
  */
 
-import type { ArgumentView, CallView, StartView } from '@dageist/host';
+import type { ArgumentView, CallView, RootView } from '@dageist/host';
 
 import type { ExpressionView } from '../src/model/doc';
 
-/** An expression that begins with `start`, followed by the methods `links`. */
-export function expressionFrom(
-  start: StartView,
-  methods: readonly CallView[] = [],
-): ExpressionView {
-  return { kind: 'expression', start, methods };
+/** An expression that begins with `root`, followed by the methods `methods`. */
+export function expressionFrom(root: RootView, methods: readonly CallView[] = []): ExpressionView {
+  return { kind: 'expression', root, methods };
 }
 
 /** A call of `entry` with no arguments. */
@@ -35,14 +32,14 @@ export function lit(value: ArgumentView): CallView {
 }
 
 /** What an expression begins with, where it is a call. */
-export function calls(call: CallView): StartView {
+export function calls(call: CallView): RootView {
   return { kind: 'call', call };
 }
 
 /** What an expression begins with, where it is the connected input called `name`. */
-export function input(name: string): StartView {
+export function input(name: string): RootView {
   return { kind: 'input', name };
 }
 
 /** What an expression begins with, where no value was picked for it. */
-export const HOLE_START: StartView = { kind: 'hole' };
+export const HOLE_ROOT: RootView = { kind: 'hole' };

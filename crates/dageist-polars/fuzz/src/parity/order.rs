@@ -188,8 +188,8 @@ fn sort_keys(arguments: &Value) -> Option<Vec<String>> {
         for item in items {
             let expression = &item["expression"];
             let plain = expression["methods"].as_array().is_some_and(Vec::is_empty)
-                && expression["start"]["entry"] == "polars.col";
-            let names = expression["start"]["arguments"]["name"]["columns"].as_array()?;
+                && expression["root"]["entry"] == "polars.col";
+            let names = expression["root"]["arguments"]["name"]["columns"].as_array()?;
             if !plain {
                 return None;
             }
@@ -285,7 +285,7 @@ fn names_of(columns: &Value, made: Columns) -> Columns {
 /// ones it gives.
 fn column_of(expression: &Value) -> Columns {
     let expression = &expression["expression"];
-    let start = &expression["start"];
+    let root = &expression["root"];
     let methods = expression["methods"]
         .as_array()
         .map_or(&[][..], Vec::as_slice);
@@ -293,15 +293,15 @@ fn column_of(expression: &Value) -> Columns {
         .split_last()
         .map_or((None, &[][..]), |(last, before)| (Some(last), before));
     let last_is_free = last.is_some_and(|method| is_free(method, &UNORDERED_VALUES));
-    let elsewhere = holds_free_call(start) || before.iter().any(holds_free_call);
+    let elsewhere = holds_free_call(root) || before.iter().any(holds_free_call);
     let last_is_drawn = last.is_some_and(|method| {
         method["entry"]
             .as_str()
             .is_some_and(|entry| DRAWN_VALUES.contains(&entry))
     });
     let followed = !(last_is_free && !elsewhere) || last_is_drawn;
-    if start["entry"] == "polars.col"
-        && let Some(names) = start["arguments"]["name"]["columns"].as_array()
+    if root["entry"] == "polars.col"
+        && let Some(names) = root["arguments"]["name"]["columns"].as_array()
         && names.iter().all(Value::is_string)
     {
         return Columns::Named(

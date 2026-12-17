@@ -101,7 +101,7 @@ impl TakesView {
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
 pub enum SlotView {
     /// The table a transform's steps start from.
-    Start,
+    Table,
     /// A named input of a transform.
     Input { name: String },
     /// The table an output writes.
@@ -111,7 +111,7 @@ pub enum SlotView {
 impl SlotView {
     fn of(slot: &Slot) -> Self {
         match slot {
-            Slot::Start => Self::Start,
+            Slot::Table => Self::Table,
             Slot::Input(name) => Self::Input {
                 name: name.as_str().to_owned(),
             },
@@ -121,7 +121,7 @@ impl SlotView {
 
     fn slot(&self) -> Result<Slot, ErrorView> {
         Ok(match self {
-            Self::Start => Slot::Start,
+            Self::Table => Slot::Table,
             Self::Input { name } => Slot::Input(input_name(name)?),
             Self::Written => Slot::Written,
         })

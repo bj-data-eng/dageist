@@ -16,7 +16,7 @@ use crate::allowed::Literal;
 use super::error::{CallPosition, Cause, DocumentRefusal, Location, Segment};
 use super::{MAX_NESTING, write};
 
-use dageist_engine_contract::{Call, Expression, Given, Start, StepId, Value};
+use dageist_engine_contract::{Call, Expression, Given, Root, StepId, Value};
 
 /// A use of `entry` with arguments given by parameter name.
 ///
@@ -75,9 +75,7 @@ fn refused_argument(error: ArgumentError) -> DocumentRefusal {
 
 fn check_nested_expressions(value: &Value) -> Result<(), DocumentRefusal> {
     match value {
-        Value::Expression(expression) => {
-            check_expression(expression.start(), expression.methods())?
-        }
+        Value::Expression(expression) => check_expression(expression.root(), expression.methods())?,
         Value::Many(items) => {
             for (at, item) in items.iter().enumerate() {
                 check_nested_expressions(item).map_err(|error| error.under(Segment::Item(at)))?;
@@ -170,11 +168,11 @@ fn hole_in_value(value: &Value, path: &mut Vec<Segment>) -> bool {
 }
 
 fn hole_in_expression(expression: &Expression, path: &mut Vec<Segment>) -> bool {
-    path.push(Segment::Start);
-    match expression.start() {
-        Start::Hole => return true,
-        Start::Call(start) if hole_in_call(start, path) => return true,
-        Start::Call(_) | Start::Input(_) => {}
+    path.push(Segment::Root);
+    match expression.root() {
+        Root::Hole => return true,
+        Root::Call(root) if hole_in_call(root, path) => return true,
+        Root::Call(_) | Root::Input(_) => {}
     }
     path.pop();
     for (at, method) in expression.methods().iter().enumerate() {
@@ -187,29 +185,29 @@ fn hole_in_expression(expression: &Expression, path: &mut Vec<Segment>) -> bool 
     false
 }
 
-/// The expression that begins with `start` and continues with the methods in `methods`.
+/// The expression that begins with `root` and continues with the methods in `methods`.
 ///
 /// # Errors
 ///
 /// When a call or its arguments are refused, a method of a `pl.when` expression does not
 /// follow what comes before it, or the expression ends in a condition that
-/// still lacks its `then`. The `Location` is `start` or the method.
-pub fn checked_expression(start: Start, methods: Vec<Call>) -> Result<Expression, DocumentRefusal> {
-    check_expression(&start, &methods)?;
-    Ok(Expression::from_parts(start, methods))
+/// still lacks its `then`. The `Location` is `root` or the method.
+pub fn checked_expression(root: Root, methods: Vec<Call>) -> Result<Expression, DocumentRefusal> {
+    check_expression(&root, &methods)?;
+    Ok(Expression::from_parts(root, methods))
 }
 
-fn check_expression(start: &Start, methods: &[Call]) -> Result<(), DocumentRefusal> {
-    let start_entry = match start {
-        Start::Input(_) | Start::Hole => None,
-        Start::Call(call) => {
-            let entry = checked_entry(call).map_err(|error| error.under(Segment::Start))?;
-            check_position(CallPosition::Start, entry)
-                .map_err(|cause| DocumentRefusal::new(cause).under(Segment::Start))?;
+fn check_expression(root: &Root, methods: &[Call]) -> Result<(), DocumentRefusal> {
+    let root_entry = match root {
+        Root::Input(_) | Root::Hole => None,
+        Root::Call(call) => {
+            let entry = checked_entry(call).map_err(|error| error.under(Segment::Root))?;
+            check_position(CallPosition::Root, entry)
+                .map_err(|cause| DocumentRefusal::new(cause).under(Segment::Root))?;
             Some(entry)
         }
     };
-    let mut stage = ConditionStage::from_start(start_entry);
+    let mut stage = ConditionStage::from_root(root_entry);
     for (at, method) in methods.iter().enumerate() {
         let refused = |cause| DocumentRefusal::new(cause).under(Segment::Method(at));
         let entry = checked_entry(method).map_err(|error| error.under(Segment::Method(at)))?;
@@ -226,7 +224,7 @@ fn check_expression(start: &Start, methods: &[Call]) -> Result<(), DocumentRefus
         let last = methods
             .len()
             .checked_sub(1)
-            .map_or(Segment::Start, Segment::Method);
+            .map_or(Segment::Root, Segment::Method);
         return Err(DocumentRefusal::new(Cause::UnfinishedCondition { needs: "then" }).under(last));
     }
     Ok(())
@@ -271,7 +269,7 @@ impl Step {
     ) -> Result<Self, DocumentRefusal> {
         let entry = checked_entry(&call)?;
         check_position(CallPosition::Step, entry).map_err(DocumentRefusal::new)?;
-        let mut stage = GroupStage::from_start(entry);
+        let mut stage = GroupStage::from_step_call(entry);
         for (at, method) in methods.iter().enumerate() {
             let refused = |cause| DocumentRefusal::new(cause).under(Segment::Method(at));
             let entry = checked_entry(method).map_err(|error| error.under(Segment::Method(at)))?;
@@ -364,17 +362,17 @@ impl Document {
     }
 }
 
-/// The `Start` that reads the column called `name`: the call `polars.col(name)`.
+/// The `Root` that reads the column called `name`: the call `polars.col(name)`.
 ///
 /// # Errors
 ///
 /// When the catalogue has no `polars.col`, or refuses its argument.
-pub fn field_start(name: impl Into<String>) -> Result<Start, DocumentRefusal> {
+pub fn column_root(name: impl Into<String>) -> Result<Root, DocumentRefusal> {
     let call = checked_call(
         function("polars.col")?,
         [("name", Value::Columns(vec![name.into()]))],
     )?;
-    Ok(Start::Call(call))
+    Ok(Root::Call(call))
 }
 
 /// An expression that reads the column called `name`: `polars.col(name)`.
@@ -383,7 +381,7 @@ pub fn field_start(name: impl Into<String>) -> Result<Start, DocumentRefusal> {
 ///
 /// When the catalogue has no `polars.col`, or refuses its argument.
 pub fn field_expression(name: impl Into<String>) -> Result<Expression, DocumentRefusal> {
-    checked_expression(field_start(name)?, Vec::new())
+    checked_expression(column_root(name)?, Vec::new())
 }
 
 /// An expression that is `literal`, the same on every row: `polars.lit`,
@@ -401,7 +399,7 @@ pub fn literal_expression(literal: &Literal) -> Result<Expression, DocumentRefus
             value_from_literal(literal, Kind::Value(ValueType::Any)),
         )],
     )?;
-    checked_expression(Start::Call(call), Vec::new())
+    checked_expression(Root::Call(call), Vec::new())
 }
 
 /// The argument for a parameter of `kind` that holds `literal`, as that
@@ -464,7 +462,7 @@ mod tests {
         );
         assert!(root.location().path().is_empty());
 
-        let expression = Expression::from_parts(Start::Call(unknown()), Vec::new());
+        let expression = Expression::from_parts(Root::Call(unknown()), Vec::new());
         let select = Call::from_parts(
             "LazyFrame.select",
             vec![Given::new(
@@ -481,7 +479,7 @@ mod tests {
             &[
                 Segment::Parameter("exprs".to_owned()),
                 Segment::Item(0),
-                Segment::Start,
+                Segment::Root,
             ],
         );
     }

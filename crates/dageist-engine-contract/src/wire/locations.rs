@@ -96,7 +96,7 @@ enum WireSegment {
     Item { index: u64 },
     Key { index: u64 },
     Value { index: u64 },
-    Start {},
+    Root {},
     Method { index: u64 },
 }
 
@@ -113,7 +113,7 @@ impl WireSegment {
             Segment::Value(index) => Self::Value {
                 index: encode_index("path value index", *index)?,
             },
-            Segment::Start => Self::Start {},
+            Segment::Root => Self::Root {},
             Segment::Method(index) => Self::Method {
                 index: encode_index("path link index", *index)?,
             },
@@ -126,7 +126,7 @@ impl WireSegment {
             Self::Item { index } => Segment::Item(decode_index("path item index", index)?),
             Self::Key { index } => Segment::Key(decode_index("path key index", index)?),
             Self::Value { index } => Segment::Value(decode_index("path value index", index)?),
-            Self::Start {} => Segment::Start,
+            Self::Root {} => Segment::Root,
             Self::Method { index } => Segment::Method(decode_index("path link index", index)?),
         })
     }

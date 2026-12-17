@@ -218,7 +218,7 @@ fn made_of(id: &str, text: &str, only: &[&str]) -> Value {
         .filter(|(name, _)| only.contains(name))
         .map(|(name, number)| (name, integer_literal(number)))
         .collect();
-    start_of(id, arguments)
+    root_of(id, arguments)
 }
 
 fn date(text: &str) -> Value {
@@ -253,7 +253,7 @@ fn interval(text: &str) -> Value {
     json!({ "duration": text })
 }
 
-fn start_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
+fn root_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
     let arguments: serde_json::Map<String, Value> = arguments
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value))
@@ -262,27 +262,27 @@ fn start_of(id: &str, arguments: Vec<(&str, Value)>) -> Value {
 }
 
 fn int_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.int_range", arguments)
+    root_of("polars.int_range", arguments)
 }
 
 fn date_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.date_range", arguments)
+    root_of("polars.date_range", arguments)
 }
 
 fn datetime_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.datetime_range", arguments)
+    root_of("polars.datetime_range", arguments)
 }
 
 fn time_range(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.time_range", arguments)
+    root_of("polars.time_range", arguments)
 }
 
 fn linear_space(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.linear_space", arguments)
+    root_of("polars.linear_space", arguments)
 }
 
 fn repeat(arguments: Vec<(&str, Value)>) -> Value {
-    start_of("polars.repeat", arguments)
+    root_of("polars.repeat", arguments)
 }
 
 fn on_column(column: &str, methods: Vec<Value>) -> Value {
@@ -293,12 +293,12 @@ fn head(count: i64) -> Value {
     call("Expr.head", json!({ "n": integer_literal(count) }))
 }
 
-fn start_call(expression: &Value) -> Value {
-    expression["expression"]["start"].clone()
+fn root_call(expression: &Value) -> Value {
+    expression["expression"]["root"].clone()
 }
 
-fn on_start(expression: &Value, methods: Vec<Value>) -> Value {
-    expression_from(start_call(expression), methods)
+fn on_root(expression: &Value, methods: Vec<Value>) -> Value {
+    expression_from(root_call(expression), methods)
 }
 
 fn refused_by(report: &Report, rule: &str) -> bool {
@@ -564,7 +564,7 @@ fn a_join_pairs_the_output_names_of_two_ranges_as_polars_names_them() {
     // where that is a numeric literal or none is given, and what `repeat` gives by its value. A
     // join refuses a pair of names made twice: "joining with repeated key names". A key of a count
     // is not elementwise, so each key goes on to an aggregate of the values, which is one value.
-    let minimum = |start: &Value| on_start(start, vec![call("Expr.arg_min", json!({}))]);
+    let minimum = |start: &Value| on_root(start, vec![call("Expr.arg_min", json!({}))]);
     let first = |name: &str| field_then(name, vec![call("Expr.first", json!({}))]);
     let cases = [
         ("int_range of nothing", int_range(vec![])),
@@ -692,7 +692,7 @@ fn a_range_is_always_lazy_and_never_offers_eager() {
         ));
     }
     for (id, arguments) in arguments {
-        let report = select_of(vec![start_of(id, arguments)]);
+        let report = select_of(vec![root_of(id, arguments)]);
         let Outcome::Refused(refusal) = report.steps()[0].outcome() else {
             panic!(
                 "a step of {id} given `eager` is refused: {:?}",
@@ -819,7 +819,7 @@ fn a_count_of_exactly_one_is_refused_as_every_argument_that_polars_broadcasts_it
     let cases = [
         (
             "an operand",
-            on_start(&four(), vec![call("Expr.add", json!({ "other": one() }))]),
+            on_root(&four(), vec![call("Expr.add", json!({ "other": one() }))]),
         ),
         (
             "a fill",
@@ -881,7 +881,7 @@ fn a_condition_of_identical_branches_drops_its_predicate_only_where_they_are_one
         (
             "a count as the predicate",
             when(
-                on_start(
+                on_root(
                     &four(),
                     vec![call("Expr.gt", json!({ "other": integer_literal(1) }))],
                 ),

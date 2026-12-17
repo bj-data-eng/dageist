@@ -31,13 +31,13 @@ pub(crate) enum Parts {
 /// The spans of an expression: what it begins with, a call or one name, and its methods.
 #[derive(Debug, Clone)]
 pub(crate) struct ExpressionSpans {
-    pub start: Start,
+    pub root: Root,
     pub methods: Vec<CallSpans>,
 }
 
 /// The span of what an expression begins with.
 #[derive(Debug, Clone)]
-pub(crate) enum Start {
+pub(crate) enum Root {
     Call(CallSpans),
     Word(Span),
 }
@@ -93,9 +93,9 @@ impl ExpressionSpans {
     /// The span of what `path` names inside the expression.
     pub(crate) fn locate(&self, path: &[Segment]) -> Span {
         match path.split_first() {
-            Some((Segment::Start, rest)) => match &self.start {
-                Start::Call(call) => call.locate(rest),
-                Start::Word(span) => *span,
+            Some((Segment::Root, rest)) => match &self.root {
+                Root::Call(call) => call.locate(rest),
+                Root::Word(span) => *span,
             },
             Some((Segment::Method(at), rest)) => self
                 .methods
@@ -106,9 +106,9 @@ impl ExpressionSpans {
     }
 
     fn first(&self) -> Span {
-        match &self.start {
-            Start::Call(call) => call.name,
-            Start::Word(span) => *span,
+        match &self.root {
+            Root::Call(call) => call.name,
+            Root::Word(span) => *span,
         }
     }
 }

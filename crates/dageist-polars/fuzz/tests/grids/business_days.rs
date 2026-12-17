@@ -274,8 +274,8 @@ fn days_expression(days: &Days) -> Result<Value, String> {
     match days {
         Days::Open(number) => Ok(integer_literal(*number)),
         Days::Of(held, form) => {
-            let (start, methods) = given(held, *form, select(), "as the number of days")?;
-            Ok(expression_from(start, methods))
+            let (root, methods) = given(held, *form, select(), "as the number of days")?;
+            Ok(expression_from(root, methods))
         }
         Days::TypedNull(held) => {
             let class = held.class.ok_or("the tables have no class of the dtype")?;
@@ -328,8 +328,8 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
             labels.extend(column.clone());
         }
         Some(Holidays::Form(held, form)) => {
-            let (start, methods) = given(held, *form, select(), "as the holidays")?;
-            arguments.insert("holidays".to_owned(), expression_from(start, methods));
+            let (root, methods) = given(held, *form, select(), "as the holidays")?;
+            arguments.insert("holidays".to_owned(), expression_from(root, methods));
             if matches!(form, Form::OneValue | Form::FirstRow) {
                 labels.push(held.label.clone());
             }
@@ -383,14 +383,14 @@ fn expression(point: &Point) -> Result<(Value, Vec<String>), String> {
             let read = |held: &Column| {
                 if pivot { element() } else { column(&held.name) }
             };
-            let start = if pivot {
+            let root = if pivot {
                 element()
             } else {
                 expression_from(receiver_call, receiver_methods)
             };
             arguments.insert(
                 "start".to_owned(),
-                doc::then(start, point.start_methods.clone()),
+                doc::then(root, point.start_methods.clone()),
             );
             arguments.insert(
                 "end".to_owned(),

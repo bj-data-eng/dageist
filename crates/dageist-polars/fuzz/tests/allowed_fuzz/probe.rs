@@ -84,7 +84,7 @@
 use dageist_catalog::allowed::{Representative, without_the_measuring_frame};
 use dageist_editor::document::{Document, Step};
 use dageist_editor::document::{checked_call, checked_expression};
-use dageist_engine_contract::{Call, Expression, Location, Segment, Start, StepId, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Segment, StepId, Value};
 
 use super::case::{Case, STEP};
 use super::frames::{STAND_IN, key_column, stand_in_column};
@@ -216,9 +216,9 @@ fn find<'a>(case: &'a Case, location: &'a Location) -> Option<Found<'a>> {
             (Node::Value(Value::Many(items)), Segment::Item(item)) => enter(items.get(*item)?),
             (Node::Value(Value::Pairs(pairs)), Segment::Key(item)) => enter(&pairs.get(*item)?.0),
             (Node::Value(Value::Pairs(pairs)), Segment::Value(item)) => enter(&pairs.get(*item)?.1),
-            (Node::Expression(expression), Segment::Start) => match expression.start() {
-                Start::Call(call) => Node::Call(call),
-                Start::Input(_) | Start::Hole => return None,
+            (Node::Expression(expression), Segment::Root) => match expression.root() {
+                Root::Call(call) => Node::Call(call),
+                Root::Input(_) | Root::Hole => return None,
             },
             (Node::Expression(expression), Segment::Method(method)) => {
                 Node::Call(expression.methods().get(*method)?)
@@ -253,7 +253,7 @@ fn call(id: &str, given: Vec<(&str, Value)>) -> Option<Call> {
 
 fn literal(integer: i64) -> Option<Expression> {
     let lit = call("polars.lit", vec![("value", Value::Integer(integer))])?;
-    checked_expression(Start::Call(lit), Vec::new()).ok()
+    checked_expression(Root::Call(lit), Vec::new()).ok()
 }
 
 /// The expression through the call that `at` names: the first call, or the methods up to the one;
@@ -261,9 +261,9 @@ fn literal(integer: i64) -> Option<Expression> {
 fn expression_up_to(expression: &Expression, at: Option<&Segment>) -> Option<Expression> {
     match at {
         None => Some(expression.clone()),
-        Some(Segment::Start) => checked_expression(expression.start().clone(), Vec::new()).ok(),
+        Some(Segment::Root) => checked_expression(expression.root().clone(), Vec::new()).ok(),
         Some(Segment::Method(method)) => checked_expression(
-            expression.start().clone(),
+            expression.root().clone(),
             expression.methods().get(..=*method)?.to_vec(),
         )
         .ok(),
@@ -294,7 +294,7 @@ fn condition_of(predicate: Expression) -> Option<Expression> {
         "Then.otherwise",
         vec![("statement", Value::Expression(literal(2)?))],
     )?;
-    checked_expression(Start::Call(when), vec![then, otherwise]).ok()
+    checked_expression(Root::Call(when), vec![then, otherwise]).ok()
 }
 
 /// The document that evaluates `part` where Polars must: in a pivot's own
@@ -633,7 +633,7 @@ fn location_of_the_subexpression(found: &Found, filter: bool) -> Location {
 /// a filter's, as the rule is about.
 fn predicate_probe(found: &Found, rule: &str, predicate: Expression) -> Option<Probe> {
     if rule == "condition-predicate-is-boolean" {
-        let held = location_of_the_subexpression(found, false).then(Segment::Start);
+        let held = location_of_the_subexpression(found, false).then(Segment::Root);
         let inside = held
             .clone()
             .then(Segment::Parameter("predicates".to_owned()))
@@ -667,13 +667,13 @@ fn enclosing_probe(found: &Found) -> Option<Probe> {
     // A predicate of a condition is met by the condition, which its values complete: a condition of
     // literal values with the predicate stands where the expression beginning with the condition's
     // first call would.
-    if matches!(at, Segment::Start)
+    if matches!(at, Segment::Root)
         && matches!(
             found.path.get(consumed + 1),
             Some(Segment::Parameter(name)) if name == "predicates"
         )
     {
-        let started = held.then(Segment::Start);
+        let started = held.then(Segment::Root);
         let inside = started
             .clone()
             .then(Segment::Parameter("predicates".to_owned()))
@@ -705,16 +705,16 @@ fn name_written(expression: &Expression) -> Option<String> {
     if !keeps_its_name {
         return None;
     }
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         return None;
     };
-    match start.entry_id() {
+    match root.entry_id() {
         "polars.lit" => Some("literal".to_owned()),
-        "polars.col" => match start.argument("name") {
+        "polars.col" => match root.argument("name") {
             Some(Value::Columns(names)) if names.len() == 1 => names.first().cloned(),
             _ => None,
         },
-        "polars.struct" => match start.argument("exprs") {
+        "polars.struct" => match root.argument("exprs") {
             Some(Value::Many(items)) => match items.first() {
                 Some(Value::Expression(first)) => name_written(first),
                 _ => None,
@@ -729,26 +729,26 @@ fn name_written(expression: &Expression) -> Option<String> {
 /// write the name the rule says, those of its expressions that no call renames and that are written
 /// under it, and its named inputs of that name.
 fn writers_of_a_name_probe(found: &Found, refused: &Refused) -> Option<Probe> {
-    if !matches!(found.rest, [] | [Segment::Start])
-        || !matches!(found.expression.start(), Start::Call(start)
-        if start.entry_id() == "polars.struct")
+    if !matches!(found.rest, [] | [Segment::Root])
+        || !matches!(found.expression.root(), Root::Call(root)
+        if root.entry_id() == "polars.struct")
     {
         return None;
     }
     let name = refused.reason.split('"').nth(1)?;
-    let Start::Call(start) = found.expression.start() else {
+    let Root::Call(root) = found.expression.root() else {
         return None;
     };
     // Each writer stands as its first call, which gives the name it writes, without the calls that
     // go on from it and that Polars may refuse before it meets the names.
-    let kept: Vec<Value> = match start.argument("exprs")? {
+    let kept: Vec<Value> = match root.argument("exprs")? {
         Value::Many(items) => items
             .iter()
             .filter_map(|item| match item {
                 Value::Expression(expression)
                     if name_written(expression).as_deref() == Some(name) =>
                 {
-                    checked_expression(expression.start().clone(), Vec::new())
+                    checked_expression(expression.root().clone(), Vec::new())
                         .ok()
                         .map(Value::Expression)
                 }
@@ -757,7 +757,7 @@ fn writers_of_a_name_probe(found: &Found, refused: &Refused) -> Option<Probe> {
             .collect(),
         _ => return None,
     };
-    let named: Vec<(Value, Value)> = match start.argument("named_exprs") {
+    let named: Vec<(Value, Value)> = match root.argument("named_exprs") {
         Some(Value::Pairs(pairs)) => pairs
             .iter()
             .filter(|(key, _)| matches!(key, Value::Columns(names) if names.as_slice() == [name.to_owned()]))
@@ -775,10 +775,10 @@ fn writers_of_a_name_probe(found: &Found, refused: &Refused) -> Option<Probe> {
     let only = call("polars.struct", given)?;
     let held = location_of_the_subexpression(found, false);
     Some(Probe {
-        part: checked_expression(Start::Call(only), Vec::new()).ok()?,
+        part: checked_expression(Root::Call(only), Vec::new()).ok()?,
         filter: false,
         before: None,
-        at: vec![held.clone(), held.then(Segment::Start)],
+        at: vec![held.clone(), held.then(Segment::Root)],
     })
 }
 
@@ -895,7 +895,7 @@ fn rolling_window_probe(found: &Found, case: &Case) -> Option<Probe> {
             "polars.col",
             vec![("name", Value::Columns(vec![name.to_owned()]))],
         )?;
-        checked_expression(Start::Call(named), Vec::new()).ok()
+        checked_expression(Root::Call(named), Vec::new()).ok()
     };
     let given: Vec<(&str, Value)> = window
         .arguments()
@@ -910,7 +910,7 @@ fn rolling_window_probe(found: &Found, case: &Case) -> Option<Probe> {
         .collect::<Option<_>>()?;
     let rolling = call(id, given)?;
     let part = checked_expression(
-        Start::Call(call(
+        Root::Call(call(
             "polars.col",
             vec![("name", Value::Columns(vec!["k".to_owned()]))],
         )?),
@@ -936,11 +936,11 @@ fn expression_probe(found: &Found) -> Option<Probe> {
     let held = location_of_the_subexpression(found, false);
     let (at, before) = match found.rest.first() {
         None => (held, None),
-        Some(Segment::Start) => (held.then(Segment::Start), None),
+        Some(Segment::Root) => (held.then(Segment::Root), None),
         Some(Segment::Method(method)) => {
             let methods = found.expression.methods();
             let before = checked_expression(
-                found.expression.start().clone(),
+                found.expression.root().clone(),
                 methods.get(..*method)?.to_vec(),
             )
             .ok()?;
@@ -1081,9 +1081,9 @@ pub fn expression_through_the_refused_call(
     let expression = expression_through(&found)?;
     let last = match expression.methods().last() {
         Some(method) => method.entry_id().to_owned(),
-        None => match expression.start() {
-            Start::Call(start) => start.entry_id().to_owned(),
-            Start::Input(_) | Start::Hole => return None,
+        None => match expression.root() {
+            Root::Call(root) => root.entry_id().to_owned(),
+            Root::Input(_) | Root::Hole => return None,
         },
     };
     Some((expression, last))
@@ -1198,7 +1198,7 @@ fn dtype_given(
         .iter()
         .find(|traced| traced.location == *held)?;
     let (found, said) = match method.checked_sub(1) {
-        None => (&seen.start, traced.start),
+        None => (&seen.root, traced.root),
         Some(before) => (seen.methods.get(before)?, *traced.methods.get(before)?),
     };
     match found {
@@ -1223,7 +1223,7 @@ fn predicted_dtype_reaching(
         .iter()
         .find(|traced| traced.location == *held)?;
     match method.checked_sub(1) {
-        None => traced.start,
+        None => traced.root,
         Some(before) => *traced.methods.get(before)?,
     }
 }
@@ -1331,7 +1331,7 @@ pub fn settle_on_a_value(
         attempts.push((without, vec![class]));
     }
     attempts.into_iter().find_map(|(method_call, classes)| {
-        let part = checked_expression(Start::Call(name.clone()), vec![method_call]).ok()?;
+        let part = checked_expression(Root::Call(name.clone()), vec![method_call]).ok()?;
         let probed = Case {
             receiver: case.receiver,
             argument: case.argument,
@@ -1363,7 +1363,7 @@ pub fn settle_on_a_value(
 /// the tables say. `None` for a refusal of a rule or of a method, for a pivot's aggregate, which
 /// reads no column to stand in, when no argument has a dtype Polars gave, and when Polars allows
 /// the probe, refuses it for another reason or not at the call.
-pub fn settle_a_start_given_columns(
+pub fn settle_a_root_given_columns(
     case: &Case,
     refused: &Refused,
     predicted: &Prediction,
@@ -1373,13 +1373,13 @@ pub fn settle_a_start_given_columns(
         return None;
     }
     let found = find(case, &refused.location)?;
-    if found.in_the_aggregate || !matches!(found.rest, [Segment::Start]) {
+    if found.in_the_aggregate || !matches!(found.rest, [Segment::Root]) {
         return None;
     }
-    let Start::Call(start) = found.expression.start() else {
+    let Root::Call(root) = found.expression.root() else {
         return None;
     };
-    let literals = operand_causes(start, &refused.location, false);
+    let literals = operand_causes(root, &refused.location, false);
     let literal_classes = literals
         .iter()
         .map(|cause| class_of(cause, observed))
@@ -1388,25 +1388,25 @@ pub fn settle_a_start_given_columns(
     let mut attempts: Vec<(Call, Vec<Representative>)> = Vec::new();
     if let Some(classes) = literal_classes {
         let standing: Vec<&Expression> = literals.iter().map(|cause| cause.expression).collect();
-        if let Some(columns) = call_with_columns(start, &standing, 0) {
+        if let Some(columns) = call_with_columns(root, &standing, 0) {
             attempts.push((columns, classes));
         }
     }
     // The columns of the arguments are the second and after, as a call that follows a value has
     // that value for the first.
-    if let Some((columns, classes)) = call_on_columns(start, &refused.location, predicted, observed)
+    if let Some((columns, classes)) = call_on_columns(root, &refused.location, predicted, observed)
     {
         attempts.push((columns, [vec![Representative::Int64], classes].concat()));
     }
     attempts.into_iter().find_map(|(columns, classes)| {
-        let part = checked_expression(Start::Call(columns), Vec::new()).ok()?;
+        let part = checked_expression(Root::Call(columns), Vec::new()).ok()?;
         let probed = Case {
             receiver: case.receiver,
             argument: case.argument,
             structs: case.structs.clone(),
             document: document_of(case, &found, part, false)?,
         };
-        let at = location_of_the_subexpression(&found, false).then(Segment::Start);
+        let at = location_of_the_subexpression(&found, false).then(Segment::Root);
         let tables = Tables::standing(found.on_the_other_table, &classes)?;
         let refusal = refused_as(&probed, tables, refused, &[at])?;
         Some(Settled {
@@ -1450,7 +1450,7 @@ pub fn settle_a_predicate_on_a_value(
         "polars.col",
         vec![("name", Value::Columns(vec![STAND_IN.to_owned()]))],
     )?;
-    let column = checked_expression(Start::Call(name), Vec::new()).ok()?;
+    let column = checked_expression(Root::Call(name), Vec::new()).ok()?;
     let probe = predicate_probe(&found, rule, column)?;
     let probed = Case {
         receiver: case.receiver,
@@ -1485,7 +1485,7 @@ fn call_on_columns(
                     "polars.col",
                     vec![("name", Value::Columns(vec![stand_in_column(*next)]))],
                 )?;
-                Value::Expression(checked_expression(Start::Call(name), Vec::new()).ok()?)
+                Value::Expression(checked_expression(Root::Call(name), Vec::new()).ok()?)
             }
             Value::Many(items) => Value::Many(
                 items
@@ -1578,7 +1578,7 @@ fn join_on(case: &Case, parameter: &str, part: &Expression) -> Option<Document> 
                         vec![("name", Value::Columns(vec![key_column(0)]))],
                     )?;
                     Value::Many(vec![Value::Expression(
-                        checked_expression(Start::Call(bare), Vec::new()).ok()?,
+                        checked_expression(Root::Call(bare), Vec::new()).ok()?,
                     )])
                 }
                 _ => return None,
@@ -1637,7 +1637,7 @@ fn replaced_inside(
     }
     let mut methods = expression.methods().to_vec();
     methods[*method] = call(held.entry_id(), given)?;
-    checked_expression(expression.start().clone(), methods).ok()
+    checked_expression(expression.root().clone(), methods).ok()
 }
 
 /// Asks Polars about the part of a join's key that the tables refused as not elementwise, standing
@@ -1672,7 +1672,7 @@ pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
     let before = match owner {
         Some(Segment::Method(method)) => Some(
             checked_expression(
-                holder.start().clone(),
+                holder.root().clone(),
                 holder.methods().get(..*method)?.to_vec(),
             )
             .ok()?,
@@ -1687,11 +1687,9 @@ pub fn settle_as_a_key(case: &Case, refused: &Refused) -> Option<Settled> {
     let inner_before = match (found.levels.as_slice(), found.rest) {
         ([.., (_, entered), (_, inner)], [Segment::Method(method)]) => {
             let held = found.expression;
-            let cut = checked_expression(
-                held.start().clone(),
-                held.methods().get(..*method)?.to_vec(),
-            )
-            .ok()?;
+            let cut =
+                checked_expression(held.root().clone(), held.methods().get(..*method)?.to_vec())
+                    .ok()?;
             let way = refused.location.path().get(*entered..*inner)?;
             Some(replaced_inside(&part, way, &cut)?)
         }
@@ -1763,7 +1761,7 @@ pub fn settle_on_a_value_as_a_key(
         vec![("name", Value::Columns(vec![STAND_IN.to_owned()]))],
     )?;
     let part = checked_expression(
-        Start::Call(name),
+        Root::Call(name),
         vec![found.expression.methods().get(*method)?.clone()],
     )
     .ok()?;
@@ -1886,9 +1884,9 @@ pub fn settle_in_the_position(
         "polars.col",
         vec![("name", Value::Columns(vec![STAND_IN.to_owned()]))],
     )?;
-    let alone = checked_expression(Start::Call(name.clone()), Vec::new()).ok()?;
+    let alone = checked_expression(Root::Call(name.clone()), Vec::new()).ok()?;
     let part = checked_expression(
-        Start::Call(name),
+        Root::Call(name),
         vec![found.expression.methods().get(*method)?.clone()],
     )
     .ok()?;
@@ -1963,7 +1961,7 @@ fn case_with_values_that_differ(case: &Case) -> Option<Case> {
             .cloned()
             .chain(std::iter::once(fill))
             .collect();
-        let statement = checked_expression(statement.start().clone(), methods).ok()?;
+        let statement = checked_expression(statement.root().clone(), methods).ok()?;
         checked_call(
             dageist_catalog::entry(call.entry_id())?,
             vec![("statement", Value::Expression(statement))],
@@ -2021,14 +2019,14 @@ fn is_refused_for_its_predicate(case: &Case, location: &Location) -> bool {
         .iter()
         .rposition(|segment| matches!(segment, Segment::Parameter(name) if name == "predicates"))
         .filter(|at| matches!(path.get(at + 1), Some(Segment::Item(_))))
-        .filter(|at| *at > 0 && matches!(path[at - 1], Segment::Start | Segment::Method(_)))
+        .filter(|at| *at > 0 && matches!(path[at - 1], Segment::Root | Segment::Method(_)))
     else {
         return false;
     };
     // Made `false`, the branch it guards is dropped and the others are still evaluated, which they
     // would not be after a `true`, whose branch Polars takes whatever follows it.
     let Some(falsity) = call("polars.lit", vec![("value", Value::Boolean(Some(false)))])
-        .and_then(|falsity| checked_expression(Start::Call(falsity), Vec::new()).ok())
+        .and_then(|falsity| checked_expression(Root::Call(falsity), Vec::new()).ok())
     else {
         return false;
     };
@@ -2108,12 +2106,12 @@ fn replaced_deep(
         call(held.entry_id(), given)
     };
     match path {
-        [Segment::Start, Segment::Parameter(name), rest @ ..] => {
-            let Start::Call(start) = expression.start() else {
+        [Segment::Root, Segment::Parameter(name), rest @ ..] => {
+            let Root::Call(root) = expression.root() else {
                 return None;
             };
             checked_expression(
-                Start::Call(rebuilt(start, name, rest)?),
+                Root::Call(rebuilt(root, name, rest)?),
                 expression.methods().to_vec(),
             )
             .ok()
@@ -2122,7 +2120,7 @@ fn replaced_deep(
             let mut methods = expression.methods().to_vec();
             let held = methods.get(*method)?;
             *methods.get_mut(*method)? = rebuilt(held, name, rest)?;
-            checked_expression(expression.start().clone(), methods).ok()
+            checked_expression(expression.root().clone(), methods).ok()
         }
         _ => None,
     }
@@ -2157,7 +2155,7 @@ fn condition_alone(expression: &Expression) -> Option<Expression> {
     {
         let fill = checked_call(dageist_catalog::entry("Expr.forward_fill")?, Vec::new()).ok()?;
         let filled = checked_expression(
-            statement.start().clone(),
+            statement.root().clone(),
             statement
                 .methods()
                 .iter()
@@ -2171,7 +2169,7 @@ fn condition_alone(expression: &Expression) -> Option<Expression> {
             vec![("statement", Value::Expression(filled))],
         )?;
     }
-    checked_expression(expression.start().clone(), methods).ok()
+    checked_expression(expression.root().clone(), methods).ok()
 }
 
 /// `expression` with the expression that `path` leads to, from its first call or one of its methods
@@ -2183,12 +2181,12 @@ fn replaced_through(
 ) -> Option<Expression> {
     match path {
         [Segment::Method(_), Segment::Parameter(_), ..] => replaced_inside(expression, path, with),
-        [Segment::Start, Segment::Parameter(name), rest @ ..] => {
-            let Start::Call(start) = expression.start() else {
+        [Segment::Root, Segment::Parameter(name), rest @ ..] => {
+            let Root::Call(root) = expression.root() else {
                 return None;
             };
             let mut given: Vec<(&str, Value)> = Vec::new();
-            for argument in start.arguments() {
+            for argument in root.arguments() {
                 let value = if argument.parameter() == name {
                     replaced_in_value(argument.value(), rest, with)?
                 } else {
@@ -2197,7 +2195,7 @@ fn replaced_through(
                 given.push((argument.parameter(), value));
             }
             checked_expression(
-                Start::Call(call(start.entry_id(), given)?),
+                Root::Call(call(root.entry_id(), given)?),
                 expression.methods().to_vec(),
             )
             .ok()
@@ -2252,7 +2250,7 @@ pub fn settle_by_evaluating_the_condition(case: &Case, refused: &Refused) -> Opt
     // Made `false` the branch the predicate guards is dropped, and the predicates after it are
     // still evaluated, which a `true` would leave unevaluated where Polars takes its branch.
     let falsity = checked_expression(
-        Start::Call(call(
+        Root::Call(call(
             "polars.lit",
             vec![("value", Value::Boolean(Some(false)))],
         )?),
@@ -2265,7 +2263,7 @@ pub fn settle_by_evaluating_the_condition(case: &Case, refused: &Refused) -> Opt
     // predicate's fault. Made `true` the branch is taken and its value is evaluated, so that case,
     // which is allowed only where the value is no cause, shows the value is fine.
     let truth = checked_expression(
-        Start::Call(call(
+        Root::Call(call(
             "polars.lit",
             vec![("value", Value::Boolean(Some(true)))],
         )?),
@@ -2325,7 +2323,7 @@ pub fn settle_apart(
     observed: &Observed,
 ) -> Option<Settled> {
     settle_on_a_value(case, refused, predicted, observed)
-        .or_else(|| settle_a_start_given_columns(case, refused, predicted, observed))
+        .or_else(|| settle_a_root_given_columns(case, refused, predicted, observed))
         .or_else(|| settle_as_a_key(case, refused))
         .or_else(|| settle_on_a_value_as_a_key(case, refused, predicted, observed))
         .or_else(|| settle_in_the_position(case, refused, predicted, observed))
@@ -2777,13 +2775,13 @@ mod tests {
 
     /// A case that selects the expression `a` followed by the `methods` (calls with no arguments) on
     /// columns of `receiver`.
-    fn case_of_expression(receiver: &str, start: &str, methods: &[&str]) -> Case {
+    fn case_of_expression(receiver: &str, root: &str, methods: &[&str]) -> Case {
         let methods: Vec<String> = methods
             .iter()
             .map(|id| format!("{{\"entry\":\"{id}\",\"arguments\":{{}}}}"))
             .collect();
         let text = format!(
-            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":3}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.select\",\"arguments\":{{\"exprs\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"{start}\"]}}}}}},\"methods\":[{}]}}}}]}}}}}}}}]}}",
+            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":4}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.select\",\"arguments\":{{\"exprs\":{{\"many\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"{root}\"]}}}}}},\"methods\":[{}]}}}}]}}}}}}}}]}}",
             methods.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -3147,8 +3145,8 @@ mod tests {
     }
 
     /// `k.eq(1)` of `Int64`, which Polars allows and the tables are said to refuse.
-    const A_COMPARISON_GIVEN_A_LITERAL_OF_ITS_DTYPE: &str = r#"{"a":"Date","b":"Date","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.eq","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"Int64"}}},"methods":[]}}}}]}}]}}}}]}"#;
+    const A_COMPARISON_GIVEN_A_LITERAL_OF_ITS_DTYPE: &str = r#"{"a":"Date","b":"Date","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["k"]}}},"methods":[{"entry":"Expr.eq","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1},"dtype":{"dtype":"Int64"}}},"methods":[]}}}}]}}]}}}}]}"#;
 
     #[test]
     fn a_call_that_polars_allows_given_a_column_of_the_literals_dtype_settles_nothing() {
@@ -3187,7 +3185,7 @@ mod tests {
     fn join_with_right_key(methods: &[&str]) -> Case {
         let method = methods.join("\",\"arguments\":{}},{\"entry\":\"");
         let text = format!(
-            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":3}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"methods\":[]}}}}]}},\"right_on\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"rk\"]}}}}}},\"methods\":[{{\"entry\":\"{method}\",\"arguments\":{{}}}}]}}}}]}}}}}}}}]}}"
+            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":4}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"many\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"methods\":[]}}}}]}},\"right_on\":{{\"many\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"rk\"]}}}}}},\"methods\":[{{\"entry\":\"{method}\",\"arguments\":{{}}}}]}}}}]}}}}}}}}]}}"
         );
         Case::decode(text.as_bytes()).expect("a case")
     }
@@ -3296,11 +3294,11 @@ mod tests {
             .map(|id| format!("{{\"entry\":\"{id}\",\"arguments\":{{}}}}"))
             .collect();
         let key = format!(
-            "{{\"expression\":{{\"start\":{column},\"methods\":[{{\"entry\":\"Expr.gt\",\"arguments\":{{\"other\":{{\"expression\":{{\"start\":{column},\"methods\":[{}]}}}}}}}}]}}}}",
+            "{{\"expression\":{{\"root\":{column},\"methods\":[{{\"entry\":\"Expr.gt\",\"arguments\":{{\"other\":{{\"expression\":{{\"root\":{column},\"methods\":[{}]}}}}}}}}]}}}}",
             methods.join(",")
         );
         let text = format!(
-            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":3}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"methods\":[]}}}}]}},\"right_on\":{{\"many\":[{key}]}}}}}}}}]}}"
+            "{{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":4}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"LazyFrame.join\",\"arguments\":{{\"other\":{{\"table\":\"other\"}},\"left_on\":{{\"many\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"key\"]}}}}}},\"methods\":[]}}}}]}},\"right_on\":{{\"many\":[{key}]}}}}}}}}]}}"
         );
         Case::decode(text.as_bytes()).expect("a case")
     }
@@ -3399,14 +3397,14 @@ mod tests {
         // The tables refused a count of an integer that Polars allows for an integer column as
         // well, so the literal is no reason, and the part is evaluated and accepted.
         let case = Case::decode(
-            br#"{"a":"Int64","b":"Int64","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.from_epoch","arguments":{"column":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}},"methods":[]}}]}}}}]}"#,
+            br#"{"a":"Int64","b":"Int64","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.from_epoch","arguments":{"column":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}},"methods":[]}}]}}}}]}"#,
         )
         .expect("a case");
         let location = Location::of_step(0, StepId::new("s").ok())
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0))
-            .then(Segment::Start);
+            .then(Segment::Root);
         let refused = Refused {
             source: Source::Polars,
             at: location.to_string(),
@@ -3582,7 +3580,7 @@ mod tests {
     fn a_call_that_polars_allows_as_a_sort_key_on_a_column_settles_nothing() {
         // The running sum of integers is allowed as a sort key, so a mismatch that the tables are
         // said to find in it is not shown there.
-        let text = "{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":3}\n{\"version\":1,\"steps\":[{\"id\":\"s\",\"call\":{\"entry\":\"LazyFrame.sort\",\"arguments\":{\"by\":{\"many\":[{\"expression\":{\"start\":{\"entry\":\"polars.col\",\"arguments\":{\"name\":{\"columns\":[\"a\"]}}},\"methods\":[{\"entry\":\"Expr.cum_sum\",\"arguments\":{}}]}}]}}}}]}";
+        let text = "{\"a\":\"Int64\",\"b\":\"Int64\",\"revision\":4}\n{\"version\":1,\"steps\":[{\"id\":\"s\",\"call\":{\"entry\":\"LazyFrame.sort\",\"arguments\":{\"by\":{\"many\":[{\"expression\":{\"root\":{\"entry\":\"polars.col\",\"arguments\":{\"name\":{\"columns\":[\"a\"]}}},\"methods\":[{\"entry\":\"Expr.cum_sum\",\"arguments\":{}}]}}]}}}}]}";
         let case = Case::decode(text.as_bytes()).expect("a case");
         let location = Location::of_step(0, Some(StepId::new("s").expect("an identifier")))
             .then(Segment::Parameter("by".to_owned()))
@@ -3666,7 +3664,7 @@ mod tests {
             .map(|id| format!("{{\"entry\":\"{id}\",\"arguments\":{{}}}}"))
             .collect();
         let text = format!(
-            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":3}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"{entry}\",\"arguments\":{{\"{parameter}\":{{\"many\":[{{\"expression\":{{\"start\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"a\"]}}}}}},\"methods\":[{}]}}}}]}}}}}}}}]}}",
+            "{{\"a\":\"{receiver}\",\"b\":\"Int64\",\"revision\":4}}\n{{\"version\":1,\"steps\":[{{\"id\":\"s\",\"call\":{{\"entry\":\"{entry}\",\"arguments\":{{\"{parameter}\":{{\"many\":[{{\"expression\":{{\"root\":{{\"entry\":\"polars.col\",\"arguments\":{{\"name\":{{\"columns\":[\"a\"]}}}}}},\"methods\":[{}]}}}}]}}}}}}}}]}}",
             methods.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -3726,8 +3724,8 @@ mod tests {
             .map(|(id, arguments)| format!(r#"{{"entry":"{id}","arguments":{arguments}}}"#))
             .collect();
         let text = format!(
-            r#"{{"a":"{receiver}","b":"Date","revision":3}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.pivot","arguments":{{"on":{{"columns":["h"]}},"on_columns":{{"table":"on_h"}},"values":{{"columns":["a"]}},"aggregate_function":{{"expression":{{"start":{{"entry":"polars.element","arguments":{{}}}},"methods":[{}]}}}}}}}}}}]}}"#,
+            r#"{{"a":"{receiver}","b":"Date","revision":4}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.pivot","arguments":{{"on":{{"columns":["h"]}},"on_columns":{{"table":"on_h"}},"values":{{"columns":["a"]}},"aggregate_function":{{"expression":{{"root":{{"entry":"polars.element","arguments":{{}}}},"methods":[{}]}}}}}}}}}}]}}"#,
             calls.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -3849,15 +3847,15 @@ mod tests {
         // evaluates the second, which is no showing that the first is why it was refused.
         let col = |name: &str| {
             format!(
-                r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
+                r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
             )
         };
-        let predicate = |start: &str, day: String| {
+        let predicate = |root: &str, day: String| {
             format!(
-                r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{start}"]}}}}}},"methods":[{{"entry":"Expr.dt.replace","arguments":{{"day":{day}}}}},{{"entry":"Expr.is_null","arguments":{{}}}}]}}}}"#
+                r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{root}"]}}}}}},"methods":[{{"entry":"Expr.dt.replace","arguments":{{"day":{day}}}}},{{"entry":"Expr.is_null","arguments":{{}}}}]}}}}"#
             )
         };
-        let one = r#"{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}"#
+        let one = r#"{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}"#
             .to_owned();
         let value = |entry: &str| {
             format!(
@@ -3866,8 +3864,8 @@ mod tests {
             )
         };
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":3}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[{},{{"entry":"Then.when","arguments":{{"predicates":{{"many":[{}]}}}}}},{},{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":4}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[{},{{"entry":"Then.when","arguments":{{"predicates":{{"many":[{}]}}}}}},{},{}]}}}}]}}}}}}}}]}}"#,
             predicate("a", one),
             value("When.then"),
             predicate("a", col("g")),
@@ -3878,7 +3876,7 @@ mod tests {
         let location = Location::of_step(0, StepId::new(STEP).ok())
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0))
-            .then(Segment::Start)
+            .then(Segment::Root)
             .then(Segment::Parameter("predicates".to_owned()))
             .then(Segment::Item(0))
             .then(Segment::Method(0));
@@ -3906,12 +3904,12 @@ mod tests {
         // for it, and allowed with it made `false`, which is not that Polars skips it.
         let col = |name: &str| {
             format!(
-                r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
+                r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
             )
         };
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":3}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.filter","arguments":{{"predicates":{{"many":[{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.dt.replace","arguments":{{"day":{}}}}},{{"entry":"Expr.is_null","arguments":{{}}}}]}}}},{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":4}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.filter","arguments":{{"predicates":{{"many":[{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.dt.replace","arguments":{{"day":{}}}}},{{"entry":"Expr.is_null","arguments":{{}}}}]}}}},{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[{{"entry":"When.then","arguments":{{"statement":{}}}}},{{"entry":"Then.otherwise","arguments":{{"statement":{}}}}}]}}}}]}}}}}}}}]}}"#,
             col("g"),
             col("f"),
             col("f"),
@@ -3960,18 +3958,18 @@ mod tests {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/allowed_fuzz/regressions/stricter-a-predicate-that-is-dropped.case");
         let text = std::fs::read_to_string(path).expect("a kept case");
-        let start = text
+        let root = text
             .find(r#",{"entry":"ChainedThen.otherwise""#)
             .expect("an otherwise");
-        let end = text[start..].find("}}}}").expect("its end") + start + "}}}}".len();
-        let without = format!("{}{}", &text[..start], &text[end..]);
+        let end = text[root..].find("}}}}").expect("its end") + root + "}}}}".len();
+        let without = format!("{}{}", &text[..root], &text[end..]);
         let case = Case::decode(without.as_bytes()).expect("a case without an otherwise");
         assert_eq!(settle_by_values_that_differ(&case, &refused), None);
     }
 
     fn col_json(name: &str) -> String {
         format!(
-            r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
+            r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[]}}}}"#
         )
     }
 
@@ -3998,8 +3996,8 @@ mod tests {
                 .map(|id| format!(r#"{{"entry":"{id}","arguments":{{}}}}"#)),
         );
         let text = format!(
-            r#"{{"a":"String","b":"List(Int64)","revision":3}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"many":[{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{predicate}]}}}}}},"methods":[{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"String","b":"List(Int64)","revision":4}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"many":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{predicate}]}}}}}},"methods":[{}]}}}}]}}}}}}}}]}}"#,
             calls.join(",")
         );
         Case::decode(text.as_bytes()).expect("a case")
@@ -4010,7 +4008,7 @@ mod tests {
         let location = Location::of_step(0, StepId::new(STEP).ok())
             .then(Segment::Parameter("by".to_owned()))
             .then(Segment::Item(0))
-            .then(Segment::Start)
+            .then(Segment::Root)
             .then(Segment::Parameter("predicates".to_owned()))
             .then(Segment::Item(0));
         Refused {
@@ -4026,7 +4024,7 @@ mod tests {
     /// A predicate that is no `Boolean` on its own: the string `a` compared with a number, which
     /// Polars refuses when it evaluates the comparison.
     fn a_comparison_of_a_string_with_a_number() -> String {
-        r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.ne","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"methods":[]}}}}]}}"#
+        r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.ne","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"methods":[]}}}}]}}"#
             .to_owned()
     }
 
@@ -4064,10 +4062,10 @@ mod tests {
         // allowed for the fold and not for the first predicate.
         let predicate = |day: String| {
             format!(
-                r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.dt.replace","arguments":{{"day":{day}}}}},{{"entry":"Expr.is_null","arguments":{{}}}}]}}}}"#
+                r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["a"]}}}}}},"methods":[{{"entry":"Expr.dt.replace","arguments":{{"day":{day}}}}},{{"entry":"Expr.is_null","arguments":{{}}}}]}}}}"#
             )
         };
-        let one = r#"{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}"#;
+        let one = r#"{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}"#;
         let value = |entry: &str| {
             format!(
                 r#"{{"entry":"{entry}","arguments":{{"statement":{}}}}}"#,
@@ -4075,8 +4073,8 @@ mod tests {
             )
         };
         let text = format!(
-            r#"{{"a":"Date","b":"Date","revision":3}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[{},{{"entry":"Then.when","arguments":{{"predicates":{{"many":[{}]}}}}}},{},{}]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"Date","b":"Date","revision":4}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.select","arguments":{{"exprs":{{"many":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[{},{{"entry":"Then.when","arguments":{{"predicates":{{"many":[{}]}}}}}},{},{}]}}}}]}}}}}}}}]}}"#,
             predicate(one.to_owned()),
             value("When.then"),
             predicate(col_json("g")),
@@ -4087,7 +4085,7 @@ mod tests {
         let location = Location::of_step(0, StepId::new(STEP).ok())
             .then(Segment::Parameter("exprs".to_owned()))
             .then(Segment::Item(0))
-            .then(Segment::Start)
+            .then(Segment::Root)
             .then(Segment::Parameter("predicates".to_owned()))
             .then(Segment::Item(0));
         let refused = Refused {
@@ -4107,7 +4105,7 @@ mod tests {
         // and the case would be settled as the predicate's fault if the dropping were not seen.
         let to_an_integer = |name: &str| {
             format!(
-                r#"{{"expression":{{"start":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[{{"entry":"Expr.cast","arguments":{{"dtype":{{"dtype":"Int8"}}}}}}]}}}}"#
+                r#"{{"expression":{{"root":{{"entry":"polars.col","arguments":{{"name":{{"columns":["{name}"]}}}}}},"methods":[{{"entry":"Expr.cast","arguments":{{"dtype":{{"dtype":"Int8"}}}}}}]}}}}"#
             )
         };
         let case = sorted_by_a_condition(
@@ -4170,7 +4168,7 @@ mod tests {
     fn a_condition_that_is_refused_for_what_is_not_its_predicate_settles_nothing() {
         // The value is refused whatever the predicate is: the same condition with the predicate
         // made `false` is refused too, so the refusal is no evidence about the predicate.
-        let dt_date_of_string = r#"{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}}]}}"#;
+        let dt_date_of_string = r#"{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[{"entry":"Expr.cum_sum","arguments":{}}]}}"#;
         let case = sorted_by_a_condition(
             &a_comparison_of_a_string_with_a_number(),
             dt_date_of_string,
@@ -4230,8 +4228,8 @@ mod tests {
     fn a_condition_with_no_value_cannot_stand_alone() {
         // `when(p)` of a sort key alone is no expression Polars can run.
         let text = format!(
-            r#"{{"a":"String","b":"List(Int64)","revision":3}}
-{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"many":[{{"expression":{{"start":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[]}}}}]}}}}}}}}]}}"#,
+            r#"{{"a":"String","b":"List(Int64)","revision":4}}
+{{"version":1,"steps":[{{"id":"s","call":{{"entry":"LazyFrame.sort","arguments":{{"by":{{"many":[{{"expression":{{"root":{{"entry":"polars.when","arguments":{{"predicates":{{"many":[{}]}}}}}},"methods":[]}}}}]}}}}}}}}]}}"#,
             a_comparison_of_a_string_with_a_number()
         );
         if let Ok(case) = Case::decode(text.as_bytes()) {
@@ -4248,8 +4246,8 @@ mod tests {
     /// `filter(b.drop_nulls().diff(null_behavior="drop") < 1)`: the count is one value on the
     /// sample's three rows, which a filter's predicate takes, and Polars refuses nothing of it
     /// alone.
-    const A_COUNT_OF_ONE_BY_CHANCE: &str = r#"{"a":"Date","b":"Int8","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.drop_nulls","arguments":{}},{"entry":"Expr.diff","arguments":{"null_behavior":{"choice":"drop"}}},{"entry":"Expr.lt","arguments":{"other":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}}]}}]}}}}]}"#;
+    const A_COUNT_OF_ONE_BY_CHANCE: &str = r#"{"a":"Date","b":"Int8","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.filter","arguments":{"predicates":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.drop_nulls","arguments":{}},{"entry":"Expr.diff","arguments":{"null_behavior":{"choice":"drop"}}},{"entry":"Expr.lt","arguments":{"other":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"integer":1}}},"methods":[]}}}}]}}]}}}}]}"#;
 
     #[test]
     fn a_count_the_rule_refuses_is_settled_by_polars_refusing_the_part_for_its_lengths() {

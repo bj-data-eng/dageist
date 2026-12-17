@@ -111,7 +111,7 @@ impl Predicate {
     /// The expression, which a pivot's aggregate reads from the values of its group.
     fn expression(self, pivot: bool) -> Value {
         let above_one = || call("Expr.gt", json!({ "other": integer_literal(1) }));
-        let (start, mut methods) = if pivot {
+        let (root, mut methods) = if pivot {
             (
                 expression_from(call("polars.element", json!({})), Vec::new()),
                 vec![call("Expr.list.len", json!({}))],
@@ -124,11 +124,11 @@ impl Predicate {
             Self::Aggregate => {
                 methods.push(call("Expr.sum", json!({})));
                 methods.push(above_one());
-                then(start, methods)
+                then(root, methods)
             }
             Self::Column => {
                 methods.push(above_one());
-                then(start, methods)
+                then(root, methods)
             }
         }
     }
@@ -320,7 +320,7 @@ fn first_of_the_lists(pivot: bool) -> Value {
 
 /// The first of a column of numbers, which a pivot's aggregate reads as the lengths of its lists.
 fn first_of_the_numbers(pivot: bool) -> Value {
-    let (start, mut methods) = if pivot {
+    let (root, mut methods) = if pivot {
         (
             expression_from(call("polars.element", json!({})), Vec::new()),
             vec![call("Expr.list.len", json!({}))],
@@ -329,7 +329,7 @@ fn first_of_the_numbers(pivot: bool) -> Value {
         (column("n"), Vec::new())
     };
     methods.push(call("Expr.first", json!({})));
-    then(start, methods)
+    then(root, methods)
 }
 
 /// A condition whose values are typed nulls.

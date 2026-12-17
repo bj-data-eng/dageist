@@ -7,11 +7,10 @@
 use crate::support::fixture_engine;
 use dageist_catalog::{Applies, Entry, Kind, Shape, ValueType, Variadic};
 use dageist_editor::catalog::{self, StepFrame};
-use dageist_editor::document::{Document, EditError, field_start};
+use dageist_editor::document::{Document, EditError, column_root};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, DocumentDtype, Expression, Location, RequestContext, Segment, Start, TimeZonePolicy,
-    Value,
+    Call, DocumentDtype, Expression, Location, RequestContext, Root, Segment, TimeZonePolicy, Value,
 };
 
 use super::{json_of, parameter, step_at};
@@ -44,7 +43,7 @@ fn a_new_step_of_every_entry_that_can_be_added_reads_back_as_itself() {
         .iter()
         .filter(|entry| entry.applies() == Applies::Frame)
     {
-        if catalog::start_step(entry, &frame).is_none() {
+        if catalog::step_entry(entry, &frame).is_none() {
             continue;
         }
         let id = entry.id().as_str();
@@ -68,7 +67,7 @@ fn a_call_of_every_method_of_the_catalogue_can_be_added_and_reads_back_as_itself
     let request = RequestContext::within(std::time::Duration::from_secs(60));
     let questions = QuestionContext::new(fixture_engine(), &request);
     let base = Document::read(
-        r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}]}}}}]}"#, TimeZonePolicy::Validate,
+        r#"{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.select","arguments":{"exprs":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["a"]}}},"methods":[]}}]}}}}]}"#, TimeZonePolicy::Validate,
 )
     .expect("a document");
     let expression = Location::of_step(0, None)
@@ -144,8 +143,8 @@ fn value_locations(value: &Value, location: &Location, locations: &mut Locations
             locations
                 .expressions
                 .push((location.clone(), expression.methods().len()));
-            if let Start::Call(start) = expression.start() {
-                call_locations(start, &location.clone().then(Segment::Start), locations);
+            if let Root::Call(root) = expression.root() {
+                call_locations(root, &location.clone().then(Segment::Root), locations);
             }
             for (at, method) in expression.methods().iter().enumerate() {
                 locations
@@ -193,11 +192,11 @@ fn node_at<'a>(document: &'a Document, location: &Location) -> Option<Node<'a>> 
             (Node::Value(Value::Pairs(pairs)), Segment::Value(at)) => {
                 Node::Value(&pairs.get(*at)?.1)
             }
-            (Node::Value(Value::Expression(expression)), Segment::Start) => {
-                let Start::Call(start) = expression.start() else {
+            (Node::Value(Value::Expression(expression)), Segment::Root) => {
+                let Root::Call(root) = expression.root() else {
                     return None;
                 };
-                Node::Call(start)
+                Node::Call(root)
             }
             (Node::Value(Value::Expression(expression)), Segment::Method(at)) => {
                 Node::Call(expression.methods().get(*at)?)
@@ -262,9 +261,9 @@ fn json_node<'a>(json: &'a mut Json, location: &Location) -> Option<&'a mut Json
             (false, Segment::Item(at)) => node.get_mut("many")?.get_mut(*at)?,
             (false, Segment::Key(at)) => node.get_mut("pairs")?.get_mut(*at)?.get_mut(0)?,
             (false, Segment::Value(at)) => node.get_mut("pairs")?.get_mut(*at)?.get_mut(1)?,
-            (false, Segment::Start) => {
+            (false, Segment::Root) => {
                 in_call = true;
-                node.get_mut("expression")?.get_mut("start")?
+                node.get_mut("expression")?.get_mut("root")?
             }
             (false, Segment::Method(at)) => {
                 in_call = true;
@@ -500,7 +499,7 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
     let locations = locations_of(document);
     let frames: Vec<&'static str> = dageist_catalog::entries()
         .iter()
-        .filter(|entry| catalog::start_step(entry, &frame).is_some())
+        .filter(|entry| catalog::step_entry(entry, &frame).is_some())
         .map(|entry| entry.id().as_str())
         .collect();
     let methods: Vec<&'static str> = dageist_catalog::entries()
@@ -645,20 +644,20 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
         }
         10 => {
             let (expression, _) = dice.pick(&locations.expressions)?.clone();
-            let start = match dice.below(3) {
-                0 => Start::Hole,
-                1 => Start::Input("holidays".to_owned()),
-                _ => field_start("b").ok()?,
+            let root = match dice.below(3) {
+                0 => Root::Hole,
+                1 => Root::Input("holidays".to_owned()),
+                _ => column_root("b").ok()?,
             };
-            let given = start.clone();
+            let given = root.clone();
             Some(attempt(
-                document.set_start(&expression, start),
+                document.set_root(&expression, root),
                 move |after| {
                     let held = expression_at(after, &expression).expect("an expression");
-                    assert_eq!(held.start(), &given);
+                    assert_eq!(held.root(), &given);
                     let kept = expression_at(&before, &expression).expect("an expression");
                     assert_eq!(held.methods(), kept.methods());
-                    assert_only_replaced(&before, after, &expression.clone().then(Segment::Start));
+                    assert_only_replaced(&before, after, &expression.clone().then(Segment::Root));
                 },
             ))
         }
@@ -666,13 +665,13 @@ fn edit_of_kind(dice: &mut Dice, document: &Document, kind: usize) -> Option<Att
             let (expression, _) = dice.pick(&locations.expressions)?.clone();
             let id = ["polars.when", "polars.element"][dice.below(2)];
             Some(attempt(
-                document.start_with(&expression, id),
+                document.set_root_function(&expression, id),
                 move |after| {
                     let held = expression_at(after, &expression).expect("an expression");
-                    let Start::Call(start) = held.start() else {
+                    let Root::Call(root) = held.root() else {
                         panic!("a call starts it");
                     };
-                    assert_eq!(start.entry_id(), id);
+                    assert_eq!(root.entry_id(), id);
                 },
             ))
         }

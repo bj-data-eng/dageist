@@ -1,2 +1,2 @@
-{"a":"Date","b":"Int8","revision":3}
-{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"many":[{"expression":{"start":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.pow","arguments":{"exponent":{"expression":{"start":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"methods":[]}}}}]}}]},"maintain_order":{"boolean":true}}}}]}
+{"a":"Date","b":"Int8","revision":4}
+{"version":1,"steps":[{"id":"s","call":{"entry":"LazyFrame.sort","arguments":{"by":{"many":[{"expression":{"root":{"entry":"polars.col","arguments":{"name":{"columns":["b"]}}},"methods":[{"entry":"Expr.pow","arguments":{"exponent":{"expression":{"root":{"entry":"polars.lit","arguments":{"value":{"float":1.5}}},"methods":[]}}}}]}}]},"maintain_order":{"boolean":true}}}}]}

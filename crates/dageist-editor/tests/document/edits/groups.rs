@@ -207,7 +207,7 @@ fn an_edit_that_leaves_the_grouping_unfinished_or_finished_twice_is_refused_with
     ));
     let error = refused(document.insert_group_call(&step_at(0, "g"), 0, "Expr.sum"));
     assert!(
-        matches!(error.problem(), EditProblem::NoStart { .. }),
+        matches!(error.problem(), EditProblem::NotAStep { .. }),
         "{error}"
     );
     // What is not a call of a step is no `Location` of one.

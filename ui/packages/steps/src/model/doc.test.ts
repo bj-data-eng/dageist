@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ArgumentView, CallView, DocumentView, StartView } from '@dageist/host';
+import type { ArgumentView, CallView, DocumentView, RootView } from '@dageist/host';
 import { decodeDocumentState } from '@dageist/host';
 
 import documentFixture from '../../../host/fixtures/node-document.json';
@@ -16,7 +16,7 @@ import {
   parameterSegment,
   pathKey,
   shapeOf,
-  startCall,
+  rootCall,
   testOf,
   valueSegment,
   whenOf,
@@ -40,9 +40,9 @@ function columnOf(id: string): ExpressionView {
   return expression;
 }
 
-/** An expression that begins with `start`, followed by the methods `links`. */
-function expressionFrom(start: StartView, methods: CallView[] = []): ExpressionView {
-  return { kind: 'expression', start, methods };
+/** An expression that begins with `root`, followed by the methods `methods`. */
+function expressionFrom(root: RootView, methods: CallView[] = []): ExpressionView {
+  return { kind: 'expression', root, methods };
 }
 
 /** A call of `polars.col` that reads `names`. */
@@ -172,8 +172,8 @@ describe('what an expression is, as the editor draws it', () => {
 
 describe('the column a call reads', () => {
   it('is `null` for a call that is not polars.col', () => {
-    expect(startCall({ kind: 'input', name: 'x' })).toBeNull();
-    expect(startCall({ kind: 'hole' })).toBeNull();
+    expect(rootCall({ kind: 'input', name: 'x' })).toBeNull();
+    expect(rootCall({ kind: 'hole' })).toBeNull();
   });
 });
 
@@ -266,12 +266,12 @@ describe('a test of a condition', () => {
 
   it('is not a test when more than one method follows what the expression begins with or the method is not a comparison', () => {
     const eq: CallView = { entry: 'Expr.eq', arguments: [] };
-    const start: StartView = { kind: 'call', call: col('owner') };
+    const root: RootView = { kind: 'call', call: col('owner') };
 
-    expect(testOf(expressionFrom(start, [eq, eq]), comparisons)).toBeNull();
-    expect(testOf(expressionFrom(start, []), comparisons)).toBeNull();
+    expect(testOf(expressionFrom(root, [eq, eq]), comparisons)).toBeNull();
+    expect(testOf(expressionFrom(root, []), comparisons)).toBeNull();
     expect(
-      testOf(expressionFrom(start, [{ entry: 'Expr.cum_sum', arguments: [] }]), comparisons),
+      testOf(expressionFrom(root, [{ entry: 'Expr.cum_sum', arguments: [] }]), comparisons),
     ).toBeNull();
   });
 
@@ -333,7 +333,7 @@ describe('the call a way reaches in a step', () => {
 
     expect(callAt(stepIndex, [...column, methodSegment(0)])?.entry).toBe('Expr.cum_count');
     expect(callAt(stepIndex, [...column, methodSegment(1)])?.entry).toBe('Expr.over');
-    expect(callAt(stepIndex, [...column, { kind: 'start' }])?.entry).toBe('polars.col');
+    expect(callAt(stepIndex, [...column, { kind: 'root' }])?.entry).toBe('polars.col');
   });
 
   it('is a call inside an argument of a method', () => {
@@ -343,7 +343,7 @@ describe('the call a way reaches in a step', () => {
       methodSegment(1),
       parameterSegment('partition_by'),
       itemSegment(0),
-      { kind: 'start' },
+      { kind: 'root' },
     ];
 
     expect(callAt(stepIndex, inside)?.entry).toBe('polars.col');

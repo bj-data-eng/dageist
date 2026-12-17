@@ -4,7 +4,7 @@
 //! to the `Location` is made again with its constructor, so that what an edit
 //! builds is checked as it is built. A `Location` is followed one segment at a
 //! time. A parameter segment goes from a call to the argument it was given; an
-//! item, key or value segment goes into a list or pairs; the `Segment::Start`
+//! item, key or value segment goes into a list or pairs; the `Segment::Root`
 //! and `Segment::Method` segments go from an expression to a call of it.
 
 use super::super::defaults::{items_of, key_offset};
@@ -13,7 +13,7 @@ use super::super::model::{admitted_entry, checked_call, checked_expression};
 use super::error::{EditError, EditProblem, Thing, Wanted};
 use super::starting::default_value;
 use dageist_catalog::Shape;
-use dageist_engine_contract::{Call, Start, Value};
+use dageist_engine_contract::{Call, Root, Value};
 
 /// An edit that could not be made, before it is given the `Location` it was made
 /// at.
@@ -273,8 +273,8 @@ pub(super) fn rebuild_value(
             }
             Ok(Value::Pairs(pairs))
         }
-        (Segment::Start, Value::Expression(expression)) => {
-            let Start::Call(start) = expression.start() else {
+        (Segment::Root, Value::Expression(expression)) => {
+            let Root::Call(root) = expression.root() else {
                 return Err(Fault::beyond(
                     1,
                     EditProblem::DoesNotFit {
@@ -283,8 +283,8 @@ pub(super) fn rebuild_value(
                 )
                 .shifted(at));
             };
-            let start = rebuild_call(start, rest, at + 1, leaf)?;
-            checked_expression(Start::Call(start), expression.methods().to_vec())
+            let root = rebuild_call(root, rest, at + 1, leaf)?;
+            checked_expression(Root::Call(root), expression.methods().to_vec())
                 .map(Value::Expression)
                 .map_err(|refusal| Fault::refused(refusal).shifted(at))
         }
@@ -295,7 +295,7 @@ pub(super) fn rebuild_value(
             if let Some(slot) = methods.get_mut(*index) {
                 *slot = method;
             }
-            checked_expression(expression.start().clone(), methods)
+            checked_expression(expression.root().clone(), methods)
                 .map(Value::Expression)
                 .map_err(|refusal| Fault::refused(refusal).shifted(at))
         }
@@ -315,10 +315,10 @@ fn held_as_the_list(call: &Call, parameter: &str, value: Value) -> Value {
     }
     if let Value::Expression(expression) = &value
         && expression.methods().is_empty()
-        && let Start::Call(start) = expression.start()
-        && start.entry_id() == "polars.lit"
-        && start.argument("dtype").is_none()
-        && let Some(Value::Many(items)) = start.argument("value")
+        && let Root::Call(root) = expression.root()
+        && root.entry_id() == "polars.lit"
+        && root.argument("dtype").is_none()
+        && let Some(Value::Many(items)) = root.argument("value")
         && !items.is_empty()
         && items.iter().all(|item| matches!(item, Value::Integer(_)))
     {

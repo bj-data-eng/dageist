@@ -357,12 +357,12 @@ fn lists() -> Choices<Value> {
                 ),
             );
     }
-    for start in [
+    for root in [
         "a whole number repeated, gathered",
         "a whole number typed in, gathered",
         "a whole number repeated as Int64, gathered",
     ] {
-        axis = after.leave_out(axis, |label| format!("{start}, then {label}"));
+        axis = after.leave_out(axis, |label| format!("{root}, then {label}"));
     }
     forms.of_run(axis)
 }

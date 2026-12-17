@@ -17,7 +17,7 @@ impl Document {
     ///
     /// The step is added as the catalogue says a new step of `entry` is, on a
     /// table of the columns `frame` names and with the tables it names to
-    /// bring in: see [`start_step`](crate::catalog::start_step). What it
+    /// bring in: see [`step_entry`](crate::catalog::step_entry). What it
     /// leaves to be given, an expression is a hole and any other argument is
     /// left out, so the step may be incomplete or refused when it is run. Its
     /// identifier is the entry's name, such as `with_columns`, and a number

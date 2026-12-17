@@ -161,8 +161,8 @@ fn operand_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, methods) = given(column, *form, expression_context, "as an expression")?;
-            Ok(expression_from(start, methods))
+            let (root, methods) = given(column, *form, expression_context, "as an expression")?;
+            Ok(expression_from(root, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }

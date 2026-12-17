@@ -1,5 +1,5 @@
 use dageist_engine_contract::{
-    Call, DocumentDtype, Dtype, Expression, Field, Given, Rule, Start, TimeUnit, TimeZonePolicy,
+    Call, DocumentDtype, Dtype, Expression, Field, Given, Root, Rule, TimeUnit, TimeZonePolicy,
     Value,
 };
 
@@ -18,7 +18,7 @@ fn literal(value: Value, dtype: Option<Dtype>) -> Expression {
         arguments.push(Given::new("dtype", Value::Dtype(dtype)));
     }
     Expression::from_parts(
-        Start::Call(Call::from_parts("polars.lit", arguments)),
+        Root::Call(Call::from_parts("polars.lit", arguments)),
         Vec::new(),
     )
 }

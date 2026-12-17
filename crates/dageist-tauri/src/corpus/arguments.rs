@@ -6,9 +6,9 @@ use dageist_catalog::allowed::{Inner, Outer, Representative};
 use dageist_catalog::{Kind, Parameter, ParameterDefault, Shape, ValueType};
 use dageist_editor::allowed::{self, Literal};
 use dageist_editor::document::Document;
-use dageist_editor::document::{checked_call, checked_expression, field_start, literal_expression};
+use dageist_editor::document::{checked_call, checked_expression, column_root, literal_expression};
 use dageist_engine_contract::DocumentDtype;
-use dageist_engine_contract::{Call, Location, Segment, Start, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, Location, Root, Segment, TimeZonePolicy, Value};
 
 use super::documents::{call_at, entry, field, field_name, hole};
 use super::source::{OTHER, column_of, report};
@@ -79,7 +79,7 @@ pub(super) fn sample_for(parameter: &Parameter, outer: Outer) -> Value {
 fn is_unpicked(value: &Value) -> bool {
     match value {
         Value::Expression(expression) => {
-            matches!(expression.start(), Start::Hole) && expression.methods().is_empty()
+            matches!(expression.root(), Root::Hole) && expression.methods().is_empty()
         }
         Value::Many(items) => !items.is_empty() && items.iter().all(is_unpicked),
         _ => false,
@@ -242,9 +242,9 @@ fn value_of(
         }
         Fill::Field(class) => field(&field_name(outer, class)),
         Fill::First(class) => {
-            let start = field_start(field_name(outer, class)).expect("a field");
+            let root = column_root(field_name(outer, class)).expect("a field");
             let first = checked_call(entry("Expr.first"), []).expect("a call of first");
-            Value::Expression(checked_expression(start, vec![first]).expect("a chain"))
+            Value::Expression(checked_expression(root, vec![first]).expect("a chain"))
         }
     };
     if parameter.shape() == Shape::One {

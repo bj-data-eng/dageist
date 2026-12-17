@@ -10,7 +10,7 @@
 //! that of the list and one more segment. The `Location` of a group, or of a condition, is that of
 //! the expression that holds it.
 
-use dageist_engine_contract::{Call, Expression, Start, Value};
+use dageist_engine_contract::{Call, Expression, Root, Value};
 
 use super::super::error::{Location, Segment};
 use super::super::model::{
@@ -175,7 +175,7 @@ impl Document {
             .map_err(Fault::refused)?;
             let mut methods = held.methods().to_vec();
             methods.splice(after..after, [when, then]);
-            checked_expression(held.start().clone(), named_for_stage(&methods)?)
+            checked_expression(held.root().clone(), named_for_stage(&methods)?)
                 .map_err(Fault::refused)
         })
     }
@@ -202,7 +202,7 @@ impl Document {
             let mut methods = held.methods().to_vec();
             // The `when` of the case is the method just before its `then`.
             methods.drain(then - 1..=then);
-            checked_expression(held.start().clone(), named_for_stage(&methods)?)
+            checked_expression(held.root().clone(), named_for_stage(&methods)?)
                 .map_err(Fault::refused)
         })
     }
@@ -248,7 +248,7 @@ fn group_entry(id: &str, location: &Location) -> Result<&'static Entry, EditErro
             },
         ));
     }
-    check_position(CallPosition::Start, entry)
+    check_position(CallPosition::Root, entry)
         .map_err(|cause| EditError::new(location.clone(), EditProblem::Refused(cause)))?;
     Ok(entry)
 }
@@ -257,7 +257,7 @@ fn group_entry(id: &str, location: &Location) -> Result<&'static Entry, EditErro
 fn grouped_expression(entry: &'static Entry, conditions: Vec<Value>) -> Result<Expression, Fault> {
     let call =
         checked_call(entry, [(CONDITIONS, Value::Many(conditions))]).map_err(Fault::refused)?;
-    checked_expression(Start::Call(call), Vec::new()).map_err(Fault::refused)
+    checked_expression(Root::Call(call), Vec::new()).map_err(Fault::refused)
 }
 
 /// The value that is a group of `entry` holding `conditions`.
@@ -268,7 +268,7 @@ fn grouped(entry: &'static Entry, conditions: Vec<Value>) -> Result<Value, Fault
 /// The conditions a group holds, when `expression` is a group alone: a call of a
 /// function that makes one, and no method after it.
 fn conditions_of(expression: &Expression) -> Result<&[Value], Fault> {
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return Err(Fault::here(EditProblem::NotAGroup { entry: None }));
     };
     let entry = admitted_entry(call).id().as_str();
@@ -284,9 +284,9 @@ fn conditions_of(expression: &Expression) -> Result<&[Value], Fault> {
 
 /// Where the `then` of each case of the condition `expression` is among its methods.
 fn thens_of(expression: &Expression) -> Result<Vec<usize>, Fault> {
-    let entry = match expression.start() {
-        Start::Call(call) => Some(admitted_entry(call).id().as_str()),
-        Start::Hole | Start::Input(_) => None,
+    let entry = match expression.root() {
+        Root::Call(call) => Some(admitted_entry(call).id().as_str()),
+        Root::Hole | Root::Input(_) => None,
     };
     if entry != Some(WHEN) {
         return Err(Fault::here(EditProblem::NotACondition { entry }));

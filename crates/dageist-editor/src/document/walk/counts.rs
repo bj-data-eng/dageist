@@ -16,7 +16,7 @@ use dageist_catalog::allowed::{
 use dageist_catalog::{Applies, AsManyAs, Counting, Entry, Kind};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, Dtype, EngineError, Expression, Refusal, Rule, ScalarValue, Segment, Start, Value,
+    Call, Dtype, EngineError, Expression, Refusal, Root, Rule, ScalarValue, Segment, Value,
 };
 
 impl Walker<'_> {
@@ -275,12 +275,12 @@ impl Walker<'_> {
         if offered.shape() == Shape::One && receiver.0 != Shape::One {
             return Ok((widened, Count::NotKnown));
         }
-        let start = if receiver.0 == Shape::One && widened == Shape::Many {
+        let receiver_shape = if receiver.0 == Shape::One && widened == Shape::Many {
             (Shape::Many, Count::NotKnown)
         } else {
             receiver
         };
-        meets(start)
+        meets(receiver_shape)
     }
 }
 
@@ -483,8 +483,8 @@ pub(super) fn extension_count_unreadable(
             return Ok((*number < 0).then(|| below_nothing(i128::from(*number))));
         }
         Some(Value::Expression(expression)) if expression.methods().is_empty() => {
-            match expression.start() {
-                Start::Call(start) if start.entry_id() == "polars.lit" => start,
+            match expression.root() {
+                Root::Call(root) if root.entry_id() == "polars.lit" => root,
                 _ => return Ok(None),
             }
         }
@@ -581,8 +581,8 @@ fn cut_number(
     let literal = match method.argument(parameter) {
         Some(Value::Integer(number)) => return Ok(Some(CutNumber::Integer(i128::from(*number)))),
         Some(Value::Expression(expression)) if expression.methods().is_empty() => {
-            match expression.start() {
-                Start::Call(start) if start.entry_id() == "polars.lit" => start,
+            match expression.root() {
+                Root::Call(root) if root.entry_id() == "polars.lit" => root,
                 _ => return Ok(None),
             }
         }
@@ -607,13 +607,13 @@ fn integer_literal(method: &Call, parameter: &str) -> Option<i64> {
         Value::Integer(number) => Some(*number),
         Value::Expression(expression)
             if expression.methods().is_empty()
-                && matches!(expression.start(), Start::Call(start)
-                    if start.entry_id() == "polars.lit") =>
+                && matches!(expression.root(), Root::Call(root)
+                    if root.entry_id() == "polars.lit") =>
         {
-            let Start::Call(start) = expression.start() else {
+            let Root::Call(root) = expression.root() else {
                 return None;
             };
-            match start.argument("value")? {
+            match root.argument("value")? {
                 Value::Integer(number) => Some(*number),
                 _ => None,
             }
@@ -627,8 +627,8 @@ fn integer_literal(method: &Call, parameter: &str) -> Option<i64> {
 /// which gives another number or none: 2 given the dtype `Boolean` is `true`, a count of 1.
 fn sampled_integer(method: &Call) -> Option<i64> {
     if let Some(Value::Expression(expression)) = method.argument("n")
-        && let Start::Call(start) = expression.start()
-        && let Some(Value::Dtype(dtype)) = start.argument("dtype")
+        && let Root::Call(root) = expression.root()
+        && let Some(Value::Dtype(dtype)) = root.argument("dtype")
         && !matches!(
             dtype.as_dtype(),
             Dtype::Int8
@@ -1031,7 +1031,7 @@ pub(super) fn imploded(values: Operand) -> Operand {
 /// part of.
 pub(super) fn is_made_of_literals(expression: &Expression, upto: usize) -> bool {
     let methods = &expression.methods()[..upto.min(expression.methods().len())];
-    let Start::Call(start) = expression.start() else {
+    let Root::Call(root) = expression.root() else {
         return false;
     };
     let of_literals = |call: &Call| {
@@ -1039,8 +1039,8 @@ pub(super) fn is_made_of_literals(expression: &Expression, upto: usize) -> bool 
             .into_iter()
             .all(|inside| is_made_of_literals(inside, inside.methods().len()))
     };
-    (start.entry_id() == "polars.lit"
-        || (takes_expressions(admitted_entry(start)) && of_literals(start)))
+    (root.entry_id() == "polars.lit"
+        || (takes_expressions(admitted_entry(root)) && of_literals(root)))
         && methods
             .iter()
             .all(|method| !is_one_value(method) && !is_counting(method) && of_literals(method))
@@ -1199,25 +1199,25 @@ pub(super) fn wholly_single(expression: &Expression, upto: usize, literals: bool
     if let Some(last) = methods.iter().rposition(is_one_value) {
         return methods[last + 1..].iter().all(single);
     }
-    match expression.start() {
-        Start::Call(start) if start.entry_id() == "polars.lit" => {
+    match expression.root() {
+        Root::Call(root) if root.entry_id() == "polars.lit" => {
             literals && methods.iter().all(single)
         }
-        Start::Call(start) if start.entry_id() == "polars.when" => {
+        Root::Call(start) if start.entry_id() == "polars.when" => {
             single(start) && methods.iter().all(single)
         }
         // A range or a repeat is a count of values, and is none of one value whatever it is given.
-        Start::Call(start)
+        Root::Call(start)
             if Counting::of(admitted_entry(start), &[]) == Some(Counting::TheArguments) =>
         {
             false
         }
         // A correlation and a covariance are one value whatever their two expressions are.
-        Start::Call(start) if is_one_value(start) => methods.iter().all(single),
+        Root::Call(start) if is_one_value(start) => methods.iter().all(single),
         // A function that makes a `Datetime` of what it is given is one value where each of them
         // is.
-        Start::Call(start) if takes_expressions(admitted_entry(start)) => {
-            single(start) && methods.iter().all(single)
+        Root::Call(root) if takes_expressions(admitted_entry(root)) => {
+            single(root) && methods.iter().all(single)
         }
         _ => false,
     }

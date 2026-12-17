@@ -18,17 +18,17 @@ import {
 
 import catalogueFixture from '../../../host/fixtures/catalogue.json';
 import fitsArgumentFixture from '../../../host/fixtures/fits-argument.json';
-import fitsStartFixture from '../../../host/fixtures/fits-start.json';
+import fitsRootFixture from '../../../host/fixtures/fits-root.json';
 import offersConditionFixture from '../../../host/fixtures/offers-condition.json';
-import offersStartFixture from '../../../host/fixtures/offers-start.json';
+import offersRootFixture from '../../../host/fixtures/offers-root.json';
 import offersValueFixture from '../../../host/fixtures/offers-value.json';
 import optionsFixture from '../../../host/fixtures/options.json';
 import typedDateFixture from '../../../host/fixtures/typed-date.json';
 import typedExpressionFixture from '../../../host/fixtures/typed-expression.json';
-import typedStartAndArgumentFixture from '../../../host/fixtures/typed-start-and-argument.json';
+import typedRootAndArgumentFixture from '../../../host/fixtures/typed-root-and-argument.json';
 import typedUnreadFixture from '../../../host/fixtures/typed-unread.json';
 import typedIntegerFixture from '../../../host/fixtures/typed-integer.json';
-import wrapsStartFixture from '../../../host/fixtures/wraps-start.json';
+import wrapsRootFixture from '../../../host/fixtures/wraps-root.json';
 import wrapsValueFixture from '../../../host/fixtures/wraps-value.json';
 import { replaced } from '../../../host/test-support/tamper';
 import { indexCatalogue } from './catalogue';
@@ -39,24 +39,24 @@ import {
   prepareOffers,
   prepareOptions,
   prepareReadings,
-  startOffers,
+  rootOffers,
   wrapOffers,
 } from './offers';
 import {
   NO_POSITIONS,
   insertionPointRequest,
   positionsOf,
-  startRequest,
+  rootRequest,
   within,
 } from './insertionPoint';
 
 // The catalogue and the answers the host writes from the engine, as the editor gets them.
 const catalogue = indexCatalogue(decodeCatalogue(catalogueFixture));
 const afterDatetime = decodeOffers(offersValueFixture);
-const atStart = decodeOffers(offersStartFixture);
+const atRoot = decodeOffers(offersRootFixture);
 const afterThen = decodeOffers(offersConditionFixture);
 const wrapsAfterNumbers = decodeWraps(wrapsValueFixture);
-const wrapsAtStart = decodeWraps(wrapsStartFixture);
+const wrapsAtRoot = decodeWraps(wrapsRootFixture);
 
 describe('the methods the engine offers after a timestamp', () => {
   const families = prepareOffers(catalogue, afterDatetime, ['expression']);
@@ -230,23 +230,23 @@ describe('the methods the engine offers after a timestamp', () => {
 
 describe('the calls the engine offers at the beginning of an expression', () => {
   it('are the functions and the methods of a condition, each with who refused it', () => {
-    const families = prepareOffers(catalogue, atStart, ['function', 'condition']);
+    const families = prepareOffers(catalogue, atRoot, ['function', 'condition']);
     expect(families.map((family) => [family.key, family.offers.length])).toEqual([
       ['condition', 7],
-      ['start', 42],
+      ['functions', 42],
     ]);
-    const start = families.find((family) => family.key === 'start')?.offers ?? [];
+    const root = families.find((family) => family.key === 'functions')?.offers ?? [];
     // `element` is allowed only in a `pivot` aggregate, by a rule the engine holds.
-    const element = start.find((offer) => offer.name === 'element');
+    const element = root.find((offer) => offer.name === 'element');
     expect(element?.stoppedBy).toBe('engine');
     expect(element?.reason).toBe(
       '`pl.element()` is allowed only in a `pivot` aggregate. Read a column with `pl.col` elsewhere.',
     );
-    expect(start.find((offer) => offer.name === 'col')).toMatchObject({ reason: null });
+    expect(root.find((offer) => offer.name === 'col')).toMatchObject({ reason: null });
   });
 
   it('are every function an expression begins with, `when` first and the others by the words the catalogue gives them', () => {
-    const rows = startOffers(catalogue, atStart);
+    const rows = rootOffers(catalogue, atRoot);
     const names = rows.map((row) => row.name);
     // `when` begins most expressions that are more than a value, and the rest follow in the
     // catalogue's words.
@@ -279,7 +279,7 @@ describe('the calls the engine offers at the beginning of an expression', () => 
   });
 
   it('carry the engine’s reason for a function it refuses, and none for one it allows', () => {
-    const rows = startOffers(catalogue, atStart);
+    const rows = rootOffers(catalogue, atRoot);
     const named = (name: string) => rows.find((row) => row.name === name);
     expect(named('element')).toMatchObject({
       stoppedBy: 'engine',
@@ -323,7 +323,7 @@ describe('the functions the engine says may hold an expression of integers', () 
     expect(others).toEqual(ordered);
     // The same functions the list where an expression begins offers, so that every one the engine
     // may refuse stays listed.
-    expect(names).toEqual(startOffers(catalogue, atStart).map((row) => row.name));
+    expect(names).toEqual(rootOffers(catalogue, atRoot).map((row) => row.name));
   });
 
   it('carry no reason for a function that may hold the expression', () => {
@@ -352,7 +352,7 @@ describe('the functions the engine says may hold an expression of integers', () 
   });
 
   it('are all refused for the reason the engine gives where there is no value yet', () => {
-    const none = wrapOffers(catalogue, wrapsAtStart);
+    const none = wrapOffers(catalogue, wrapsAtRoot);
     expect(none.length).toBe(rows.length);
     for (const row of none) {
       expect(row, row.name).toMatchObject({
@@ -363,7 +363,7 @@ describe('the functions the engine says may hold an expression of integers', () 
   });
 });
 
-const field = (dtype: string): CandidateRequest => ({ kind: 'field', dtype });
+const field = (dtype: string): CandidateRequest => ({ kind: 'column', dtype });
 const input = (dtype: string, list = false): CandidateRequest => ({ kind: 'input', dtype, list });
 
 describe('the candidates that fit a slot', () => {
@@ -378,7 +378,7 @@ describe('the candidates that fit a slot', () => {
       input('Date', true),
       field('Categorical'),
     ];
-    const fits = prepareFits(candidates, decodeFits(fitsStartFixture), true);
+    const fits = prepareFits(candidates, decodeFits(fitsRootFixture), true);
     const fit = (candidate: CandidateRequest) => fits.get(candidateKey(candidate));
 
     // A predicate is a Boolean: every candidate may stand to be continued, and an integer may not
@@ -515,9 +515,9 @@ describe('where a slot stands', () => {
   });
 
   it('begins an expression with a call that follows no value', () => {
-    expect(startRequest([{ kind: 'outer', name: 'sort' }])).toEqual({
+    expect(rootRequest([{ kind: 'outer', name: 'sort' }])).toEqual({
       positions: [{ kind: 'outer', name: 'sort' }],
-      after: { kind: 'start' },
+      after: { kind: 'root' },
     });
   });
 });
@@ -557,7 +557,7 @@ describe('how the engine parsed typed input', () => {
     // `1.5` typed where it begins a filter's predicate and where it is the argument of `shift`: the
     // call may end an expression and gives a value for each row, and the float and the string may
     // not end a predicate.
-    const readings = prepareReadings(decodeReadings(typedStartAndArgumentFixture), true);
+    const readings = prepareReadings(decodeReadings(typedRootAndArgumentFixture), true);
     expect(readings).toHaveLength(2);
     for (const reading of readings) {
       expect(reading).toMatchObject({

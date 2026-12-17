@@ -1064,7 +1064,7 @@ fn every_finishing_call_with_every_option_over_every_class_is_what_polars_says()
 
 /// A predicate of a group: the expression it begins with, and the call that follows.
 #[derive(Clone)]
-enum Start {
+enum Receiver {
     TheColumn,
     TheFirst,
     Null(Representative),
@@ -1073,7 +1073,7 @@ enum Start {
 
 #[derive(Clone)]
 struct DerivedPredicate {
-    start: Start,
+    receiver: Receiver,
     then: Option<&'static Entry>,
 }
 
@@ -1087,35 +1087,35 @@ enum Predicate {
 
 fn derived_predicates() -> Choices<DerivedPredicate> {
     let calls = axes::entries("predicate", Applies::Expression);
-    let mut starts = vec![
-        ("the values".to_owned(), Start::TheColumn),
-        ("the first".to_owned(), Start::TheFirst),
+    let mut receivers = vec![
+        ("the values".to_owned(), Receiver::TheColumn),
+        ("the first".to_owned(), Receiver::TheFirst),
     ];
     for class in Representative::MEASURED {
         if literals::null_of(class).is_some() {
-            starts.push((format!("a null of {}", class.name()), Start::Null(class)));
+            receivers.push((format!("a null of {}", class.name()), Receiver::Null(class)));
         }
         if literals::one_of(class).is_some() {
-            starts.push((
+            receivers.push((
                 format!("a literal of {}", class.name()),
-                Start::Literal(class),
+                Receiver::Literal(class),
             ));
         }
     }
     let mut axis = Choices::new("predicate");
-    for (start_label, start) in starts {
+    for (receiver_label, receiver) in receivers {
         axis = axis.with(
-            start_label.clone(),
+            receiver_label.clone(),
             DerivedPredicate {
-                start: start.clone(),
+                receiver: receiver.clone(),
                 then: None,
             },
         );
         for (label, entry) in calls.iter() {
             axis = axis.with(
-                format!("{start_label}, {label}"),
+                format!("{receiver_label}, {label}"),
                 DerivedPredicate {
-                    start: start.clone(),
+                    receiver: receiver.clone(),
                     then: Some(entry),
                 },
             );
@@ -1256,13 +1256,13 @@ fn predicates() -> Choices<Predicate> {
         |label, predicate| match predicate {
             Predicate::Named(_) => Err(label.to_owned()),
             Predicate::Derived(predicate) => {
-                let start = match predicate.start {
-                    Start::TheColumn => ("the values", ""),
-                    Start::TheFirst => ("the first", ""),
-                    Start::Null(class) => ("null", axes::kind_of_run(class)),
-                    Start::Literal(class) => ("literal", axes::kind_of_run(class)),
+                let receiver = match predicate.receiver {
+                    Receiver::TheColumn => ("the values", ""),
+                    Receiver::TheFirst => ("the first", ""),
+                    Receiver::Null(class) => ("null", axes::kind_of_run(class)),
+                    Receiver::Literal(class) => ("literal", axes::kind_of_run(class)),
                 };
-                Ok((start, predicate.then.map(axes::behaviour)))
+                Ok((receiver, predicate.then.map(axes::behaviour)))
             }
         },
     )
@@ -1278,23 +1278,23 @@ struct Predicated {
 fn derived_predicate_value(held: &Column, predicate: &DerivedPredicate) -> Result<Value, String> {
     // Polars looks a null of no dtype up in what it is given for ever.
     if matches!(
-        predicate.start,
-        Start::Null(Representative::Null) | Start::Literal(Representative::Null)
+        predicate.receiver,
+        Receiver::Null(Representative::Null) | Receiver::Literal(Representative::Null)
     ) && predicate
         .then
         .is_some_and(|entry| entry.id().as_str() == "Expr.is_in")
     {
         return Err("Polars never ends on a null of no dtype looked up in a value".to_owned());
     }
-    let start = match &predicate.start {
-        Start::TheColumn => column(&held.name),
-        Start::TheFirst => column_then(&held.name, vec![call("Expr.first", json!({}))]),
-        Start::Null(class) => literals::null_of(*class).ok_or("no null")?.expression(),
-        Start::Literal(class) => literals::one_of(*class).ok_or("no literal")?.expression(),
+    let receiver = match &predicate.receiver {
+        Receiver::TheColumn => column(&held.name),
+        Receiver::TheFirst => column_then(&held.name, vec![call("Expr.first", json!({}))]),
+        Receiver::Null(class) => literals::null_of(*class).ok_or("no null")?.expression(),
+        Receiver::Literal(class) => literals::one_of(*class).ok_or("no literal")?.expression(),
     };
     Ok(match predicate.then {
-        Some(entry) => then(start, [called(entry, held)?]),
-        None => start,
+        Some(entry) => then(receiver, [called(entry, held)?]),
+        None => receiver,
     })
 }
 
@@ -1843,7 +1843,7 @@ fn a_column_that_is_not_aggregated_is_a_list_of_its_dtype_for_each_group_and_an_
                 .find(|expression| expression.location() == &location)
                 .unwrap_or_else(|| panic!("{label}: no expression at {location}"));
             match if methods == 0 {
-                expression.start()
+                expression.root()
             } else {
                 &expression.methods()[methods - 1]
             } {

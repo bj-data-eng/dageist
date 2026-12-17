@@ -7,7 +7,7 @@ use dageist_catalog::allowed::{Representative, ResultDtype, dtype_name};
 use dageist_catalog::{Entry, Kind, Role, parses_strings_to_temporal};
 use dageist_engine_contract::polars::QuestionContext;
 use dageist_engine_contract::{
-    Call, Dtype, EngineError, Start, TimeUnit, TimeZonePolicy, Value, resolve_time_zone,
+    Call, Dtype, EngineError, Root, TimeUnit, TimeZonePolicy, Value, resolve_time_zone,
 };
 use std::borrow::Cow;
 
@@ -294,35 +294,35 @@ fn time_unit_word(call: &Call, parameter: &str) -> Option<String> {
 /// The dtype a function that makes a date, a time, a `Datetime` or a `Duration` gives, where its
 /// arguments decide it: the unit and the zone it is given, which Python reads as it builds it,
 /// and the unit a count since 1970 is read in. A zone is read under `policy`.
-pub(super) fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
+pub(super) fn made_dtype(root: &Call, policy: TimeZonePolicy) -> Option<Dtype> {
     let time_zone = |text: &str| {
         resolve_time_zone(text, policy).map(|zone| zone.map(|zone| zone.as_str().to_owned()))
     };
     let unit = |word: &str| TimeUnit::from_ascii(word).unwrap_or(TimeUnit::Microseconds);
-    match start.entry_id() {
+    match root.entry_id() {
         "polars.date" => Some(Dtype::Date),
         // The count of the table's rows is a count of one dtype, and so is the index of each row.
         "polars.len" | "polars.row_index" => Some(Dtype::UInt32),
         // The one or the zero is made the dtype given, `Float64` where there is none.
-        "polars.ones" | "polars.zeros" => Some(match start.argument("dtype") {
+        "polars.ones" | "polars.zeros" => Some(match root.argument("dtype") {
             Some(Value::Dtype(dtype)) => dtype.as_dtype().clone(),
             _ => Dtype::Float64,
         }),
         "polars.time" => Some(Dtype::Time),
         "polars.datetime" => {
-            let unit = unit(&time_unit_word(start, "time_unit").unwrap_or_else(|| "us".to_owned()));
-            let zone = match start.argument("time_zone") {
+            let unit = unit(&time_unit_word(root, "time_unit").unwrap_or_else(|| "us".to_owned()));
+            let zone = match root.argument("time_zone") {
                 Some(Value::TimeZone(Some(text))) => time_zone(text).ok()?,
                 _ => None,
             };
             Some(Dtype::Datetime(unit, zone))
         }
-        "polars.duration" => Some(Dtype::Duration(match time_unit_word(start, "time_unit") {
+        "polars.duration" => Some(Dtype::Duration(match time_unit_word(root, "time_unit") {
             Some(word) => unit(&word),
-            None if start.argument("nanoseconds").is_some() => TimeUnit::Nanoseconds,
+            None if root.argument("nanoseconds").is_some() => TimeUnit::Nanoseconds,
             None => TimeUnit::Microseconds,
         })),
-        "polars.int_range" => Some(match start.argument("dtype") {
+        "polars.int_range" => Some(match root.argument("dtype") {
             Some(Value::Dtype(dtype)) => dtype.as_dtype().clone(),
             _ => Dtype::Int64,
         }),
@@ -332,22 +332,22 @@ pub(super) fn made_dtype(start: &Call, policy: TimeZonePolicy) -> Option<Dtype> 
         // unless it is told: they are known here where the call tells them, and by the bounds
         // otherwise.
         "polars.datetime_range" => {
-            let interval = match start.argument("interval") {
+            let interval = match root.argument("interval") {
                 Some(Value::Duration(text)) => text.as_str(),
                 _ => "1d",
             };
-            let unit = match time_unit_word(start, "time_unit") {
+            let unit = match time_unit_word(root, "time_unit") {
                 Some(word) => unit(&word),
                 None if interval.contains("ns") => TimeUnit::Nanoseconds,
                 None => return None,
             };
-            let zone = match start.argument("time_zone") {
+            let zone = match root.argument("time_zone") {
                 Some(Value::TimeZone(Some(text))) => time_zone(text).ok()?,
                 _ => return None,
             };
             Some(Dtype::Datetime(unit, zone))
         }
-        "polars.from_epoch" => Some(match time_unit_word(start, "time_unit").as_deref() {
+        "polars.from_epoch" => Some(match time_unit_word(root, "time_unit").as_deref() {
             Some("d") => Dtype::Date,
             Some("ns") => Dtype::Datetime(TimeUnit::Nanoseconds, None),
             _ => Dtype::Datetime(TimeUnit::Microseconds, None),
@@ -382,15 +382,15 @@ pub(super) const PARTS_OF_A_LENGTH: [&str; 8] = [
 
 /// Checks the typed-in parts in order, stopping where any is a value Polars cannot fold.
 pub(super) fn all_parts_fold(
-    start: &Call,
+    root: &Call,
     parts: &[&str],
     foldable: impl Fn(&Call) -> Result<bool, EngineError>,
 ) -> Result<bool, EngineError> {
     for part in parts {
-        match start.argument(part) {
+        match root.argument(part) {
             None => {}
             Some(Value::Expression(part)) if part.methods().is_empty() => {
-                let Start::Call(call) = part.start() else {
+                let Root::Call(call) = part.root() else {
                     return Ok(false);
                 };
                 if call.entry_id() != "polars.lit" || !foldable(call)? {
@@ -408,13 +408,13 @@ pub(super) fn all_parts_fold(
 /// The values may stop it, which the document does not decide: a month of 13 is no `Datetime`, and
 /// Polars then keeps the call and refuses it at execution.
 pub(super) fn is_folded_into_a_literal(
-    start: &Call,
+    root: &Call,
     questions: QuestionContext<'_>,
 ) -> Result<bool, EngineError> {
-    let (parts, zoned): (&[&str], bool) = match start.entry_id() {
+    let (parts, zoned): (&[&str], bool) = match root.entry_id() {
         "polars.datetime" => (
             &DATETIME_PARTS,
-            matches!(start.argument("time_zone"), Some(Value::TimeZone(Some(_)))),
+            matches!(root.argument("time_zone"), Some(Value::TimeZone(Some(_)))),
         ),
         "polars.duration" => (&PARTS_OF_A_LENGTH, false),
         _ => return Ok(false),
@@ -422,7 +422,7 @@ pub(super) fn is_folded_into_a_literal(
     if zoned {
         return Ok(false);
     }
-    all_parts_fold(start, parts, |call| {
+    all_parts_fold(root, parts, |call| {
         Ok(matches!(
             call.argument("value"),
             Some(Value::Integer(_) | Value::Float(_))
@@ -436,12 +436,12 @@ pub(super) fn is_folded_into_a_literal(
 /// with its own dtype. Each bound is named as the dtype `given` of it, where the walk holds it, and as
 /// its class where it does not; a literal without an explicit dtype is named so, which is no dtype.
 pub(super) fn incompatible_bounds(
-    start: &Call,
+    root: &Call,
     arguments: &[(String, Operand)],
     given: &dyn Fn(&Operand) -> Option<Dtype>,
 ) -> Option<String> {
     use Representative as R;
-    if start.entry_id() != "polars.linear_space" {
+    if root.entry_id() != "polars.linear_space" {
         return None;
     }
     let operand = |name: &str| {
@@ -507,7 +507,7 @@ pub(super) fn incompatible_bounds(
 /// of, and the `Datetime` values of a range of `Datetime` values, in the zone they are given, read
 /// under `policy`, or that their bounds have.
 pub(super) fn range_class(
-    start: &Call,
+    root: &Call,
     arguments: &[(String, Operand)],
     policy: TimeZonePolicy,
 ) -> Option<Representative> {
@@ -543,8 +543,8 @@ pub(super) fn range_class(
                     }))
         })
     };
-    match start.entry_id() {
-        "polars.repeat" => match start.argument("dtype") {
+    match root.entry_id() {
+        "polars.repeat" => match root.argument("dtype") {
             Some(Value::Dtype(dtype)) => Representative::of(dtype.as_dtype()),
             _ => class_of("value"),
         },
@@ -566,7 +566,7 @@ pub(super) fn range_class(
         },
         "polars.datetime_range" => {
             let zone_given = matches!(
-                start.argument("time_zone"),
+                root.argument("time_zone"),
                 Some(Value::TimeZone(Some(text)))
                     if matches!(resolve_time_zone(text, policy), Ok(Some(_)))
             );
@@ -659,8 +659,8 @@ impl Walker<'_> {
     }
 
     /// The zone of the `Datetime` a first call gives, where its arguments decide it.
-    pub(super) fn start_zone(&mut self, start: &Call) -> Option<Zone> {
-        let zone = match self.start_dtype(start)? {
+    pub(super) fn root_time_zone(&mut self, root: &Call) -> Option<Zone> {
+        let zone = match self.root_dtype(root)? {
             Cow::Owned(Dtype::Datetime(_, zone)) => zone,
             Cow::Borrowed(Dtype::Datetime(_, zone)) => zone.clone(),
             _ => return None,
@@ -791,7 +791,7 @@ impl Walker<'_> {
 
     /// The unit the `Datetime` or the `Duration` a first call gives is counted in, where its
     /// arguments decide it.
-    pub(super) fn start_unit(&self, start: &Call) -> Option<TimeUnit> {
-        unit_of(self.start_dtype(start)?.as_ref())
+    pub(super) fn root_time_unit(&self, root: &Call) -> Option<TimeUnit> {
+        unit_of(self.root_dtype(root)?.as_ref())
     }
 }

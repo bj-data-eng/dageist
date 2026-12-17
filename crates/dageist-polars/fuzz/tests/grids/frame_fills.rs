@@ -348,8 +348,8 @@ fn arguments_of(point: &Point) -> Result<Value, String> {
             for key in keys {
                 items.push(match key {
                     Key::Held(form) => {
-                        let (start, methods) = given(held_column, *form, select(), "as a key")?;
-                        expression_from(start, methods)
+                        let (root, methods) = given(held_column, *form, select(), "as a key")?;
+                        expression_from(root, methods)
                     }
                     Key::BooleanWithoutDtype => Written::Boolean(true).expression(None),
                     Key::Helper => column("n"),
@@ -400,8 +400,8 @@ fn number(number: i64) -> Value {
 fn expression_of(operand: &Operand) -> Result<Value, String> {
     match operand {
         Operand::Column(held, form) => {
-            let (start, methods) = given(held, *form, select(), "as an argument")?;
-            Ok(expression_from(start, methods))
+            let (root, methods) = given(held, *form, select(), "as an argument")?;
+            Ok(expression_from(root, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }

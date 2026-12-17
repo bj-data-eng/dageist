@@ -41,7 +41,7 @@ describe('the graph the application opens on', () => {
   it('gives the transform a pin for the table it begins from and for each input', () => {
     const transform = graph.boxes.find((box) => box.id === TIMING);
     expect(transform?.slots.map((slot) => [slot.pin, slot.label, slot.takes])).toEqual([
-      ['start', 'starts from', 'table'],
+      ['table', 'starts from', 'table'],
       ['input:as_of', 'as_of', 'value'],
       ['input:holidays', 'holidays', 'list'],
       ['input:sla_cutoff', 'sla_cutoff', 'value'],
@@ -78,12 +78,12 @@ describe('a dragged connection', () => {
         source: NAMES,
         sourcePin: 'table',
         target: TIMING,
-        targetPin: 'start',
+        targetPin: 'table',
       }),
     ).toEqual({
       edit: 'connect',
       node: TIMING,
-      slot: { kind: 'start' },
+      slot: { kind: 'table' },
       from: { kind: 'table', node: NAMES },
     });
   });
@@ -96,7 +96,7 @@ describe('a dragged connection', () => {
       targetPin: 'input:as_of',
     };
     expect(connectEdit(graph, value)).toMatchObject({ edit: 'connect' });
-    expect(connectEdit(graph, { ...value, targetPin: 'start' })).toBeNull();
+    expect(connectEdit(graph, { ...value, targetPin: 'table' })).toBeNull();
   });
 
   it('does not connect a table to a list, which is read from a column', () => {
@@ -138,7 +138,7 @@ describe('a dragged connection', () => {
 
   it('is `null` while either end is missing', () => {
     expect(
-      connectEdit(graph, { source: null, sourcePin: null, target: DOCUMENTS, targetPin: 'start' }),
+      connectEdit(graph, { source: null, sourcePin: null, target: DOCUMENTS, targetPin: 'table' }),
     ).toBeNull();
   });
 });

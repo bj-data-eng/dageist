@@ -1,19 +1,17 @@
 //! The documents of expressions: each entry that stands in an expression, in each context and
 //! after each kind of value it stands after, and each way an expression begins.
 
-use dageist_editor::document::{checked_expression, field_start};
+use dageist_editor::document::{checked_expression, column_root};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Outer, Representative, Shape};
 use dageist_editor::allowed::{self, After, InsertionPoint};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Expression, Location, Segment, Start, Value};
+use dageist_engine_contract::{Expression, Location, Root, Segment, Value};
 
 use super::Case;
-use super::documents::{
-    StartPlan, call, field, filled, host_in, source_of, with_method, with_start,
-};
+use super::documents::{RootPlan, call, field, filled, host_in, root_of, with_method, with_root};
 use super::grid::{Cell, Grid};
 use super::parameters::{given_parameters, with_all_parameters};
 use super::reach::{Plan, reach};
@@ -23,7 +21,7 @@ use super::source::{LIST, VALUE, column_of};
 fn class_of(after: After) -> Representative {
     match after {
         After::Value { dtype, .. } => dtype,
-        After::Start | After::Condition(_) => Representative::Int64,
+        After::Root | After::Condition(_) => Representative::Int64,
     }
 }
 
@@ -53,8 +51,8 @@ impl<'a> Planner<'a> {
     /// The document that holds the expression of `plan` in `context`, and its location.
     pub(super) fn expression_from(&self, context: Context, plan: &Plan) -> (Document, Location) {
         let hosted = host_in(context, plan.root);
-        let start = source_of(context.outer(), plan.root);
-        let mut document = with_start(&hosted.document, &hosted.at, &start);
+        let root = root_of(context.outer(), plan.root);
+        let mut document = with_root(&hosted.document, &hosted.at, &root);
         for (at, (id, follows)) in plan.methods.iter().enumerate() {
             document = with_method(
                 &document,
@@ -108,10 +106,10 @@ fn context_words(context: Context) -> String {
 }
 
 /// The document where the function `id` begins the expression in the `context`th context.
-fn function_starts(planner: &Planner<'_>, id: &'static str, context: usize) -> Case {
+fn function_root_case(planner: &Planner<'_>, id: &'static str, context: usize) -> Case {
     let found = planner.grid.contexts[context];
     let hosted = host_in(found, Representative::Int64);
-    let document = with_start(&hosted.document, &hosted.at, &StartPlan::Function(id));
+    let document = with_root(&hosted.document, &hosted.at, &RootPlan::Function(id));
     Case {
         name: format!("{id} starts a chain in {}", context_words(found)),
         document: filled(&document),
@@ -119,10 +117,10 @@ fn function_starts(planner: &Planner<'_>, id: &'static str, context: usize) -> C
 }
 
 /// The first context in which the engine allows the entry numbered `entry` to begin an expression.
-fn first_start(grid: &Grid, entry: usize) -> Option<usize> {
-    let start = grid.after_at(After::Start);
+fn first_root_context(grid: &Grid, entry: usize) -> Option<usize> {
+    let root = grid.after_at(After::Root);
     (0..grid.contexts.len())
-        .find(|context| matches!(grid.cell(*context, start, entry), Cell::Allowed { .. }))
+        .find(|context| matches!(grid.cell(*context, root, entry), Cell::Allowed { .. }))
 }
 
 /// How many contexts and classes a method is tried in, of each of the two kinds, before the walk
@@ -163,7 +161,7 @@ fn needs_arguments(entry: &dageist_catalog::Entry) -> bool {
 fn shape_of(after: After) -> Option<Shape> {
     match after {
         After::Value { shape, .. } => Some(shape),
-        After::Start | After::Condition(_) => None,
+        After::Root | After::Condition(_) => None,
     }
 }
 
@@ -342,17 +340,17 @@ pub(super) fn entry_cases(
                 }
             }
             Applies::Function => {
-                if let Some(context) = first_start(planner.grid, number)
+                if let Some(context) = first_root_context(planner.grid, number)
                     && !["polars.col", "polars.lit"].contains(&id)
                 {
-                    functions.push(function_starts(planner, id, context));
+                    functions.push(function_root_case(planner, id, context));
                 }
             }
             Applies::Condition => {
                 if id == "polars.when"
-                    && let Some(context) = first_start(planner.grid, number)
+                    && let Some(context) = first_root_context(planner.grid, number)
                 {
-                    functions.push(function_starts(planner, id, context));
+                    functions.push(function_root_case(planner, id, context));
                 }
             }
             Applies::Frame | Applies::Grouped => {}
@@ -446,7 +444,7 @@ fn allowed_methods(document: &Document, made: &Made) -> Vec<bool> {
 /// The documents of the ways an expression begins besides a function: a column, a connected value
 /// or list, an integer, float, string or Boolean literal, and an expression still to be picked;
 /// each alone, and with a method after it where the engine allows one.
-pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
+pub(super) fn root_cases(planner: &mut Planner<'_>) -> Vec<Case> {
     let select = Context::step(Outer::Select);
     let context = planner.grid.context_at(select);
     let mut cases = Vec::new();
@@ -470,10 +468,10 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             .map(|(_, entry)| entry.id().as_str())
     };
 
-    let starts: Vec<(&str, Start, After)> = vec![
+    let roots: Vec<(&str, Root, After)> = vec![
         (
             "a field",
-            field_start(super::source::column_of(Representative::Int64)).expect("a field"),
+            column_root(super::source::column_of(Representative::Int64)).expect("a field"),
             After::Value {
                 dtype: Representative::Int64,
                 shape: Shape::Many,
@@ -481,7 +479,7 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
         (
             "a connected value",
-            Start::Input(VALUE.to_owned()),
+            Root::Input(VALUE.to_owned()),
             After::Value {
                 dtype: Representative::Int64,
                 shape: Shape::One,
@@ -489,7 +487,7 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
         ),
         (
             "a connected list",
-            Start::Input(LIST.to_owned()),
+            Root::Input(LIST.to_owned()),
             After::Value {
                 dtype: Representative::String,
                 shape: Shape::Many,
@@ -528,10 +526,10 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
             },
         ),
     ];
-    for (name, start, after) in starts {
+    for (name, root, after) in roots {
         let alone = hosted
             .document
-            .set_start(&hosted.at, start)
+            .set_root(&hosted.at, root)
             .unwrap_or_else(|error| panic!("{name} does not start the chain: {error}"));
         cases.push(Case {
             name: format!("{name} alone"),
@@ -561,8 +559,8 @@ pub(super) fn start_cases(planner: &mut Planner<'_>) -> Vec<Case> {
 }
 
 /// The first call `polars.lit` of an expression, holding the literal `value`.
-fn typed(value: Value) -> Start {
-    Start::Call(call("polars.lit", vec![("value", value)]))
+fn typed(value: Value) -> Root {
+    Root::Call(call("polars.lit", vec![("value", value)]))
 }
 
 /// The documents of conditions: a `when` with every call of a condition the catalogue has, in
@@ -576,7 +574,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let when = |id: &str| call(id, vec![("predicates", tests())]);
     let value = |id: &str| call(id, vec![("statement", field(&integer))]);
     let long = checked_expression(
-        Start::Call(when("polars.when")),
+        Root::Call(when("polars.when")),
         vec![
             value("When.then"),
             when("Then.when"),
@@ -588,7 +586,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     )
     .expect("a condition with every link");
     let short = checked_expression(
-        Start::Call(when("polars.when")),
+        Root::Call(when("polars.when")),
         vec![value("When.then"), value("Then.otherwise")],
     )
     .expect("a condition");
@@ -602,7 +600,7 @@ pub(super) fn condition_cases(planner: &Planner<'_>) -> Vec<Case> {
     let every_parameter = |document: Document| {
         let mut document = with_all_parameters(
             &document,
-            &hosted.at.clone().then(Segment::Start),
+            &hosted.at.clone().then(Segment::Root),
             Outer::Select,
         );
         for (at, method) in long.methods().iter().enumerate() {
@@ -668,8 +666,8 @@ pub(super) fn context_cases(planner: &Planner<'_>) -> Vec<Case> {
         .iter()
         .map(|context| {
             let hosted = host_in(*context, Representative::Int64);
-            let start = source_of(context.outer(), Representative::Int64);
-            let document = with_start(&hosted.document, &hosted.at, &start);
+            let root = root_of(context.outer(), Representative::Int64);
+            let document = with_root(&hosted.document, &hosted.at, &root);
             Case {
                 name: format!("a chain starts in {}", context.name()),
                 document: filled(&document),
@@ -805,17 +803,17 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
             }
             Applies::Function | Applies::Condition => {
                 let hosted = host_in(Context::step(Outer::Select), Representative::Int64);
-                let start = match id {
-                    "polars.col" => field_start(column_of(Representative::Int64)).expect("a field"),
+                let root = match id {
+                    "polars.col" => column_root(column_of(Representative::Int64)).expect("a field"),
                     "polars.lit" => typed(Value::Integer(12)),
                     _ => {
-                        let Some(context) = first_start(planner.grid, number) else {
+                        let Some(context) = first_root_context(planner.grid, number) else {
                             continue;
                         };
                         let hosted = host_in(planner.grid.contexts[context], Representative::Int64);
                         let document =
-                            with_start(&hosted.document, &hosted.at, &StartPlan::Function(id));
-                        let call = hosted.at.then(Segment::Start);
+                            with_root(&hosted.document, &hosted.at, &RootPlan::Function(id));
+                        let call = hosted.at.then(Segment::Root);
                         let outer = planner.grid.contexts[context].outer();
                         let document = with_all_parameters(&filled(&document), &call, outer);
                         for parameter in given_parameters(&document, &call) {
@@ -830,9 +828,9 @@ pub(super) fn parameter_cases(planner: &mut Planner<'_>, coverage: &mut Coverage
                 };
                 let document = hosted
                     .document
-                    .set_start(&hosted.at, start)
+                    .set_root(&hosted.at, root)
                     .expect("the start is put in the step");
-                let call = hosted.at.then(Segment::Start);
+                let call = hosted.at.then(Segment::Root);
                 with_all_parameters(&filled(&document), &call, Outer::Select)
             }
             Applies::Frame | Applies::Grouped => continue,

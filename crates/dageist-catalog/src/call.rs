@@ -3,7 +3,7 @@
 use dageist_engine_contract::limits::{Limit, LimitExceeded};
 use dageist_engine_contract::polars::DurationUse;
 use dageist_engine_contract::{
-    Call, Dtype, Expression, Given, Rule, Segment, Start, TimeUnit, Value,
+    Call, Dtype, Expression, Given, Root, Rule, Segment, TimeUnit, Value,
 };
 
 use crate::allowed::StringListLiteral;
@@ -21,7 +21,7 @@ pub enum CallPosition {
     /// The first call of a step.
     Step,
     /// The function an expression begins with.
-    Start,
+    Root,
     /// A method after the function an expression begins with.
     Method,
     /// A call after a step begins with a `group_by`.
@@ -39,7 +39,7 @@ impl CallPosition {
                     Self::Grouped,
                     EntryKind::GroupedStep | EntryKind::GroupedEnd
                 )
-                | (Self::Start, EntryKind::Function | EntryKind::Condition)
+                | (Self::Root, EntryKind::Function | EntryKind::Condition)
                 | (
                     Self::Method,
                     EntryKind::Expression | EntryKind::ConditionStep | EntryKind::ConditionEnd,
@@ -52,7 +52,7 @@ impl CallPosition {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Step => "a step",
-            Self::Start => "the function an expression starts with",
+            Self::Root => "the function an expression starts with",
             Self::Method => "a method of an expression",
             Self::Grouped => "a method after `group_by`",
         }
@@ -100,7 +100,7 @@ impl ConditionNeed {
 impl ConditionStage {
     /// The stage set by a function or condition call, a connected input, or a hole.
     #[must_use]
-    pub fn from_start(entry: Option<&Entry>) -> Self {
+    pub fn from_root(entry: Option<&Entry>) -> Self {
         if entry.is_some_and(|entry| entry.kind() == EntryKind::Condition) {
             Self::When
         } else {
@@ -172,7 +172,7 @@ pub enum GroupStage {
 impl GroupStage {
     /// The stage set by a call accepted by [`CallPosition::Step`].
     #[must_use]
-    pub fn from_start(entry: &Entry) -> Self {
+    pub fn from_step_call(entry: &Entry) -> Self {
         if entry.kind() == EntryKind::Grouping {
             Self::Grouped
         } else {
@@ -601,7 +601,7 @@ pub fn replacement_lists_refused(call: &Call, entry: &Entry) -> Option<(Rule, St
         if !expression.methods().is_empty() {
             return None;
         }
-        let Start::Call(lit) = expression.start() else {
+        let Root::Call(lit) = expression.root() else {
             return None;
         };
         let items = match lit.argument("value")? {
@@ -715,12 +715,12 @@ fn is_integer_dtype(value: &Value) -> bool {
 /// `Expr::extract_i64`: a literal, a cast of a constant to an integer dtype, and the difference
 /// of two constants; an operator it cannot subtract is unreachable code, and the rest is refused.
 fn constant_of(expression: &Expression) -> Constant {
-    read_constant(expression.start(), expression.methods())
+    read_constant(expression.root(), expression.methods())
 }
 
-fn read_constant(start: &Start, methods: &[Call]) -> Constant {
+fn read_constant(root: &Root, methods: &[Call]) -> Constant {
     let Some((last, before)) = methods.split_last() else {
-        let Start::Call(call) = start else {
+        let Root::Call(call) = root else {
             return Constant::NotConstant;
         };
         if call.entry_id() != "polars.lit" {
@@ -753,11 +753,11 @@ fn read_constant(start: &Start, methods: &[Call]) -> Constant {
     };
     match last.entry_id() {
         "Expr.cast" if last.argument("dtype").is_some_and(is_integer_dtype) => {
-            read_constant(start, before).cast()
+            read_constant(root, before).cast()
         }
         "Expr.sub" => {
-            let Some(left) = read_constant(start, before).integer() else {
-                return read_constant(start, before);
+            let Some(left) = read_constant(root, before).integer() else {
+                return read_constant(root, before);
             };
             match last.argument("other") {
                 // A difference out of the integer range is no constant Polars reads: it subtracts
@@ -801,7 +801,7 @@ fn integer_literal(expression: &Expression) -> Option<i64> {
     if !expression.methods().is_empty() {
         return None;
     }
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return None;
     };
     if call.arguments().len() != 1 {
@@ -819,7 +819,7 @@ fn typed_number(expression: &Expression) -> Option<Part> {
     if !expression.methods().is_empty() {
         return None;
     }
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return None;
     };
     if call.entry_id() != "polars.lit" || call.arguments().len() != 1 {
@@ -960,7 +960,7 @@ fn string_literal(expression: &Expression) -> Option<&String> {
     if !expression.methods().is_empty() {
         return None;
     }
-    let Start::Call(call) = expression.start() else {
+    let Root::Call(call) = expression.root() else {
         return None;
     };
     if call.entry_id() != "polars.lit" || call.arguments().len() != 1 {

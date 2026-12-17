@@ -212,11 +212,11 @@ fn settings(name: &'static str, keys: usize) -> Choices<Setting> {
         .with("one flag, true", Setting::One(true))
         .with("one flag, false", Setting::One(false));
     for length in 0..=keys + 1 {
-        for start in [true, false] {
+        for root in [true, false] {
             let items: Vec<Option<bool>> =
-                (0..length).map(|at| Some((at % 2 == 0) == start)).collect();
+                (0..length).map(|at| Some((at % 2 == 0) == root)).collect();
             axis = axis.with(
-                format!("a list of {length} from {start}"),
+                format!("a list of {length} from {root}"),
                 Setting::Listed(items),
             );
         }
@@ -313,8 +313,8 @@ fn key_expression(
 ) -> Result<Value, String> {
     match operand {
         Operand::Column(column, form) => {
-            let (start, methods) = given(column, *form, expression_context, "as a key")?;
-            Ok(expression_from(start, methods))
+            let (root, methods) = given(column, *form, expression_context, "as a key")?;
+            Ok(expression_from(root, methods))
         }
         Operand::Literal(written, word) => Ok(written.expression(word.as_deref())),
     }
@@ -382,10 +382,10 @@ fn expression(spec: &Spec) -> Result<Value, String> {
     let arguments = Value::Object(arguments(spec)?);
     let held = match &spec.receiver {
         Some(Receiver::Column(held, form)) => {
-            let (start, mut methods) =
+            let (root, mut methods) =
                 given(held, *form, spec.expression_context, "as the receiver")?;
             methods.push(call(spec.which.id(), arguments));
-            expression_from(start, methods)
+            expression_from(root, methods)
         }
         Some(Receiver::List(held)) => expression_from(
             call("polars.concat_list", json!({ "exprs": column(&held.name) })),
@@ -399,7 +399,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
             vec![call(spec.which.id(), arguments)],
         ),
         Some(Receiver::Zoned(held, zone)) => {
-            let (start, mut methods) = given(
+            let (root, mut methods) = given(
                 held,
                 Form::Column,
                 spec.expression_context,
@@ -410,7 +410,7 @@ fn expression(spec: &Spec) -> Result<Value, String> {
                 json!({ "time_zone": { "time_zone": zone } }),
             ));
             methods.push(call(spec.which.id(), arguments));
-            expression_from(start, methods)
+            expression_from(root, methods)
         }
         None => expression_from(call(spec.which.id(), arguments), Vec::new()),
     };
@@ -576,9 +576,7 @@ fn judged(point: &Point, question: &Question) -> Judged<Outcome> {
             Some(Which::TopKBy | Which::BottomKBy) => {
                 dageist_polars_fuzz::judge::exact_method_dtype_difference(case, before)
             }
-            Some(Which::ArgSortBy) => {
-                dageist_polars_fuzz::judge::exact_start_dtype_difference(case)
-            }
+            Some(Which::ArgSortBy) => dageist_polars_fuzz::judge::exact_root_dtype_difference(case),
             _ => None,
         });
     let judged = question.judge(case);

@@ -9,7 +9,7 @@
 
 use dageist_catalog::allowed::Representative;
 use dageist_editor::document::{checked_call, checked_expression};
-use dageist_engine_contract::{Call, Expression, Location, Segment, Start, Value};
+use dageist_engine_contract::{Call, Expression, Location, Root, Segment, Value};
 
 use super::frames::stand_in_column;
 use super::observe::{Observed, Seen};
@@ -20,10 +20,10 @@ fn is(call: &Call, id: &str) -> bool {
 
 /// Whether `expression` begins with a literal, or with a condition whose values are literals, which
 /// the tables did not measure as a first call.
-pub fn starts_from_a_literal(expression: &Expression) -> bool {
-    match expression.start() {
-        Start::Call(start) if is(start, "polars.lit") => true,
-        Start::Call(start) if is(start, "polars.when") => {
+pub fn root_is_a_literal(expression: &Expression) -> bool {
+    match expression.root() {
+        Root::Call(root) if is(root, "polars.lit") => true,
+        Root::Call(root) if is(root, "polars.when") => {
             let values: Vec<&Expression> = expression
                 .methods()
                 .iter()
@@ -33,7 +33,7 @@ pub fn starts_from_a_literal(expression: &Expression) -> bool {
                     _ => None,
                 })
                 .collect();
-            !values.is_empty() && values.iter().all(|value| starts_from_a_literal(value))
+            !values.is_empty() && values.iter().all(|value| root_is_a_literal(value))
         }
         _ => false,
     }
@@ -129,17 +129,17 @@ fn causes_inside<'a>(
     pivot: bool,
     found: &mut Vec<LiteralCause<'a>>,
 ) {
-    let belonging = if starts_from_a_literal(expression) {
+    let belonging = if root_is_a_literal(expression) {
         found.push(LiteralCause {
             location: location.clone(),
             expression,
         });
         methods_of_the_literal(expression)
     } else {
-        if let Start::Call(start) = expression.start() {
+        if let Root::Call(root) = expression.root() {
             found.extend(operand_causes(
-                start,
-                &location.clone().then(Segment::Start),
+                root,
+                &location.clone().then(Segment::Root),
                 pivot,
             ));
         }
@@ -157,8 +157,8 @@ fn causes_inside<'a>(
 /// How many methods of an expression that begins with a literal belong to what stands for the
 /// literal: zero for a literal, and for a condition its values and the predicates between them.
 pub fn methods_of_the_literal(expression: &Expression) -> usize {
-    match expression.start() {
-        Start::Call(start) if is(start, "polars.when") => expression
+    match expression.root() {
+        Root::Call(root) if is(root, "polars.when") => expression
             .methods()
             .iter()
             .take_while(|method| {
@@ -179,7 +179,7 @@ pub fn class_of(cause: &LiteralCause<'_>, observed: &Observed) -> Option<Represe
         .iter()
         .find(|seen| seen.location == cause.location)?;
     let found = match methods_of_the_literal(cause.expression).checked_sub(1) {
-        None => &seen.start,
+        None => &seen.root,
         Some(last) => seen.methods.get(last)?,
     };
     match found {
@@ -240,7 +240,7 @@ pub fn expression_with_columns(
     let replaced = standing
         .iter()
         .position(|stands| std::ptr::eq(*stands, expression));
-    let (start, methods) = match replaced {
+    let (root, methods) = match replaced {
         Some(at) => {
             let column = checked_call(
                 dageist_catalog::entry("polars.col")?,
@@ -248,13 +248,13 @@ pub fn expression_with_columns(
             )
             .ok()?;
             (
-                Start::Call(column),
+                Root::Call(column),
                 &expression.methods()[methods_of_the_literal(expression)..],
             )
         }
         None => (
-            match expression.start() {
-                Start::Call(call) => Start::Call(call_with_columns(call, standing, first)?),
+            match expression.root() {
+                Root::Call(call) => Root::Call(call_with_columns(call, standing, first)?),
                 other => other.clone(),
             },
             expression.methods(),
@@ -264,7 +264,7 @@ pub fn expression_with_columns(
         .iter()
         .map(|method| call_with_columns(method, standing, first))
         .collect::<Option<Vec<_>>>()?;
-    checked_expression(start, methods).ok()
+    checked_expression(root, methods).ok()
 }
 
 #[cfg(test)]
@@ -277,8 +277,8 @@ mod tests {
         checked_call(dageist_catalog::entry(id).expect("an entry"), given).expect("a call")
     }
 
-    fn expression_from(start: Call, methods: Vec<Call>) -> Expression {
-        checked_expression(Start::Call(start), methods).expect("a chain")
+    fn expression_from(root: Call, methods: Vec<Call>) -> Expression {
+        checked_expression(Root::Call(root), methods).expect("a chain")
     }
 
     fn column(name: &str) -> Call {
@@ -334,7 +334,7 @@ mod tests {
                 chained_then(),
             ],
         );
-        assert!(starts_from_a_literal(&condition));
+        assert!(root_is_a_literal(&condition));
         assert_eq!(methods_of_the_literal(&condition), 5);
         let replaced = expression_with_columns(&condition, &[&condition], 0)
             .expect("the condition stands for a column");
@@ -352,7 +352,7 @@ mod tests {
         let at = Location::default();
         let causes = operand_causes(&refused, &at, false);
         assert_eq!(causes.len(), 1);
-        assert!(starts_from_a_literal(causes[0].expression));
+        assert!(root_is_a_literal(causes[0].expression));
         // In a pivot's aggregate every argument was measured.
         assert!(operand_causes(&refused, &at, true).is_empty());
         // A fill value of a shift was measured as a literal, and what it holds goes with it.

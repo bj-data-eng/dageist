@@ -50,7 +50,7 @@
 //! - [`Segment::Item`](dageist_engine_contract::Segment::Item): an item of a list;
 //! - [`Segment::Key`](dageist_engine_contract::Segment::Key) and [`Segment::Value`](dageist_engine_contract::Segment::Value): the key or the value of an entry
 //!   of pairs;
-//! - [`Segment::Start`](dageist_engine_contract::Segment::Start) and [`Segment::Method`](dageist_engine_contract::Segment::Method): the call an expression begins
+//! - [`Segment::Root`](dageist_engine_contract::Segment::Root) and [`Segment::Method`](dageist_engine_contract::Segment::Method): the call an expression begins
 //!   with, and one of the methods after it; and, first in the way into a step that
 //!   groups, [`Segment::Method`](dageist_engine_contract::Segment::Method) is one of the calls after `group_by`, counted from
 //!   the first, and the way after it goes into that call's arguments.
@@ -98,7 +98,7 @@
 //! | The steps | [`add_step`](Document::add_step), [`swap_step`](Document::swap_step), [`remove_step`](Document::remove_step), [`move_step`](Document::move_step) |
 //! | An argument | [`set_argument`](Document::set_argument), [`clear_argument`](Document::clear_argument), [`add_option`](Document::add_option), [`set_for_item`](Document::set_for_item) |
 //! | Lists and pairs | [`insert_item`](Document::insert_item), [`remove_item`](Document::remove_item), [`move_item`](Document::move_item), [`insert_test`](Document::insert_test), [`insert_entry`](Document::insert_entry), [`remove_entry`](Document::remove_entry), [`move_entry`](Document::move_entry) |
-//! | An expression | [`set_start`](Document::set_start), [`start_with`](Document::start_with), [`insert_method`](Document::insert_method), [`swap_method`](Document::swap_method), [`remove_method`](Document::remove_method), [`move_method`](Document::move_method) |
+//! | An expression | [`set_root`](Document::set_root), [`set_root_function`](Document::set_root_function), [`insert_method`](Document::insert_method), [`swap_method`](Document::swap_method), [`remove_method`](Document::remove_method), [`move_method`](Document::move_method) |
 //! | A step that groups | [`insert_group_call`](Document::insert_group_call), [`swap_group_call`](Document::swap_group_call), [`remove_group_call`](Document::remove_group_call) |
 //!
 //! What the engine decides a new part is added with, a step, a method, an option
@@ -136,7 +136,7 @@ pub use error::{Cause, DocumentRefusal, ReadError};
 pub(crate) use json::{NotWritten, WrittenNumber, read_number};
 pub use json::{SyntaxError, SyntaxProblem};
 pub use model::{
-    Document, Step, checked_call, checked_expression, field_expression, field_start,
+    Document, Step, checked_call, checked_expression, column_root, field_expression,
     literal_expression, value_from_literal,
 };
 pub use run::{Outcome, Report, RowsError, RunError, StepReport};

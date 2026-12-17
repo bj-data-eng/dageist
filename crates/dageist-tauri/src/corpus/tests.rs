@@ -13,7 +13,7 @@ use dageist_catalog::Applies;
 use dageist_catalog::allowed::{Context, Representative, Shape};
 use dageist_editor::allowed::{After, Unknown};
 use dageist_editor::document::Document;
-use dageist_engine_contract::{Call, Start, TimeZonePolicy, Value};
+use dageist_engine_contract::{Call, Root, TimeZonePolicy, Value};
 use dageist_engine_contract::{RefusalSource, Rule, Stage};
 use serde_json::Value as Json;
 
@@ -48,12 +48,11 @@ fn numbers_written(value: &Value) -> Vec<f64> {
         Value::Float(number) => vec![*number],
         Value::String(string) => string.trim().parse::<f64>().into_iter().collect(),
         Value::Expression(expression) => {
-            let start = match expression.start() {
-                Start::Call(call) => Some(call),
+            let root = match expression.root() {
+                Root::Call(call) => Some(call),
                 _ => None,
             };
-            start
-                .into_iter()
+            root.into_iter()
                 .chain(expression.methods())
                 .flat_map(|call| call.arguments())
                 .flat_map(|given| numbers_written(given.value()))
@@ -153,8 +152,8 @@ fn calls_of(document: &Document) -> Vec<&Call> {
     fn in_value<'a>(value: &'a Value, found: &mut Vec<&'a Call>) {
         match value {
             Value::Expression(expression) => {
-                if let Start::Call(start) = expression.start() {
-                    in_call(start, found);
+                if let Root::Call(root) = expression.root() {
+                    in_call(root, found);
                 }
                 for method in expression.methods() {
                     in_call(method, found);
@@ -256,16 +255,16 @@ fn every_method_is_held_after_every_shape_of_value_the_engine_allows_it_after() 
 fn every_function_that_begins_an_expression_and_every_call_of_a_condition_is_held_where_the_engine_allows_it()
  {
     let grid = grid();
-    let start = grid.after_at(After::Start);
+    let root = grid.after_at(After::Root);
     for (number, entry) in grid.entries.iter().enumerate() {
         let id = entry.id().as_str();
         let at_start = (0..grid.contexts.len())
-            .any(|context| matches!(grid.cell(context, start, number), Cell::Allowed { .. }));
+            .any(|context| matches!(grid.cell(context, root, number), Cell::Allowed { .. }));
         match entry.applies() {
             Applies::Function | Applies::Condition if at_start => {
                 assert!(
                     held().iter().any(|fact| fact.entry == id
-                        && fact.follows == Follows::Start
+                        && fact.follows == Follows::Root
                         && fact.verdict == Verdict::Allowed),
                     "{id} is not held as a start where the engine allows it"
                 );
@@ -375,20 +374,16 @@ fn every_parameter_the_engine_offers_is_given_in_a_document_that_calls_its_entry
 #[test]
 fn every_way_an_expression_begins_that_the_census_lists_is_held() {
     let census = committed("census.json");
-    let starts: Vec<&Json> = census["starts"]
-        .as_array()
-        .expect("starts")
-        .iter()
-        .collect();
+    let roots: Vec<&Json> = census["roots"].as_array().expect("roots").iter().collect();
     // What the expressions of the corpus's documents begin with, in the census's words.
     let mut found: HashSet<String> = HashSet::new();
     for held in documents() {
-        starts_of(&held.model, &mut found);
+        roots_of(&held.model, &mut found);
     }
-    for start in starts {
-        let word = match start["kind"].as_str().expect("a kind") {
-            "typed" => format!("typed {}", start["literal"].as_str().expect("a literal")),
-            "function" => format!("function {}", start["entry"].as_str().expect("an entry")),
+    for root in roots {
+        let word = match root["kind"].as_str().expect("a kind") {
+            "literal" => format!("typed {}", root["literal"].as_str().expect("a literal")),
+            "function" => format!("function {}", root["entry"].as_str().expect("an entry")),
             other => other.to_owned(),
         };
         assert!(
@@ -399,17 +394,17 @@ fn every_way_an_expression_begins_that_the_census_lists_is_held() {
 }
 
 /// Notes what each expression of `document` begins with, in the census's words.
-fn starts_of(document: &Document, found: &mut HashSet<String>) {
+fn roots_of(document: &Document, found: &mut HashSet<String>) {
     fn in_value(value: &Value, found: &mut HashSet<String>) {
         match value {
             Value::Expression(expression) => {
-                found.insert(match expression.start() {
-                    Start::Hole => "hole".to_owned(),
-                    Start::Input(name) if name == VALUE => "connectedValue".to_owned(),
-                    Start::Input(name) if name == LIST => "connectedList".to_owned(),
-                    Start::Input(name) => format!("input {name}"),
-                    Start::Call(call) => match call.entry_id() {
-                        "polars.col" => "field".to_owned(),
+                found.insert(match expression.root() {
+                    Root::Hole => "hole".to_owned(),
+                    Root::Input(name) if name == VALUE => "connectedValue".to_owned(),
+                    Root::Input(name) if name == LIST => "connectedList".to_owned(),
+                    Root::Input(name) => format!("input {name}"),
+                    Root::Call(call) => match call.entry_id() {
+                        "polars.col" => "column".to_owned(),
                         "polars.lit" => match call.argument("value") {
                             Some(Value::Integer(_)) => "typed integer".to_owned(),
                             Some(Value::Float(_)) => "typed float".to_owned(),
@@ -421,7 +416,7 @@ fn starts_of(document: &Document, found: &mut HashSet<String>) {
                         other => format!("function {other}"),
                     },
                 });
-                if let Start::Call(call) = expression.start() {
+                if let Root::Call(call) = expression.root() {
                     for given in call.arguments() {
                         in_value(given.value(), found);
                     }
@@ -811,7 +806,7 @@ fn what_the_walk_allows_where_the_corpus_puts_a_call_is_what_the_tables_allow_th
     let mut disagree = Vec::new();
     let in_the_expressions: HashSet<&str> = parts()
         .iter()
-        .filter(|part| part.file == "corpus-methods.json" || part.file == "corpus-starts.json")
+        .filter(|part| part.file == "corpus-methods.json" || part.file == "corpus-roots.json")
         .flat_map(|part| &part.documents)
         .map(|held| held.name.as_str())
         .collect();

@@ -46,7 +46,7 @@ import { FOUND_BY, coverKey } from '../src/model/limits';
 import { isChanged, prepareRun, sayingOf } from '../src/model/report';
 import { NULL_DASH, cellText, shownOf } from '../src/model/values';
 import { valueDrawing } from '../src/model/words';
-import { STARTS, grid } from './grid-gaps';
+import { ROOTS, grid } from './grid-gaps';
 import { isDrawn } from './insertionPoints';
 import { sorted } from './sorted';
 
@@ -75,7 +75,7 @@ class Findings {
 }
 
 /** The kind each kind of literal makes an expression begin with, by the words of the census. */
-const TYPED_STARTS: Readonly<Record<string, string>> = {
+const TYPED_ROOTS: Readonly<Record<string, string>> = {
   integer: 'typedInteger',
   float: 'typedFloat',
   string: 'typedString',
@@ -87,8 +87,8 @@ const TYPED_STARTS: Readonly<Record<string, string>> = {
  * Whether the grid test runs an expression that begins with the kind `kind`, and with the entry
  * `entry` where it is a function.
  */
-function runsStart(kind: string, entry: string | null = null): boolean {
-  return STARTS.some((start) => start.kind === kind && (entry === null || start.name === entry));
+function runsRoot(kind: string, entry: string | null = null): boolean {
+  return ROOTS.some((root) => root.kind === kind && (entry === null || root.name === entry));
 }
 
 /** Returns the type of literal the census writes as `word`, or `null` where the contract has no such type. */
@@ -194,39 +194,37 @@ function slotKind(slot: TypedKind): KindView {
 /**
  * Holds the kinds an expression begins with, and the literals, against those the grid test runs.
  */
-function planStarts(census: Census, found: Findings): void {
-  for (const start of census.starts) {
-    switch (start.kind) {
-      case 'field':
+function planRoots(census: Census, found: Findings): void {
+  for (const root of census.roots) {
+    switch (root.kind) {
+      case 'column':
       case 'connectedValue':
       case 'connectedList':
-        if (!runsStart(start.kind)) found.lacks(`start ${start.kind}`);
+        if (!runsRoot(root.kind)) found.lacks(`root ${root.kind}`);
         break;
       case 'hole': {
         // No value picked yet is one word, drawn as a slot to pick from.
         const drawing = valueDrawing(null, true);
         if (drawing.drawn !== 'word' || drawing.shape.kind !== 'unset') {
-          found.lacks('start hole');
+          found.lacks('root hole');
         }
         break;
       }
-      case 'typed': {
-        const kind = Object.hasOwn(TYPED_STARTS, start.literal)
-          ? TYPED_STARTS[start.literal]
-          : null;
-        if (kind === null || kind === undefined || !runsStart(kind)) {
-          found.lacks(`start typed ${start.literal}`);
+      case 'literal': {
+        const kind = Object.hasOwn(TYPED_ROOTS, root.literal) ? TYPED_ROOTS[root.literal] : null;
+        if (kind === null || kind === undefined || !runsRoot(kind)) {
+          found.lacks(`root literal ${root.literal}`);
         }
-        const value = census.typedValues.find((typed) => typed.literal === start.literal);
-        if (value === undefined) found.lacks(`start typed ${start.literal}: no kind of value`);
-        else if (!value.readable) found.gap({ kind: 'typed', literal: start.literal });
+        const value = census.typedValues.find((typed) => typed.literal === root.literal);
+        if (value === undefined) found.lacks(`root literal ${root.literal}: no kind of value`);
+        else if (!value.readable) found.gap({ kind: 'typed', literal: root.literal });
         break;
       }
       case 'function':
-        if (!runsStart('function', start.entry)) found.lacks(`start function ${start.entry}`);
+        if (!runsRoot('function', root.entry)) found.lacks(`root function ${root.entry}`);
         break;
       default:
-        found.lacks(`start ${JSON.stringify(start satisfies never)}`);
+        found.lacks(`root ${JSON.stringify(root satisfies never)}`);
     }
   }
 }
@@ -258,14 +256,12 @@ function heldArgument(literal: string): ArgumentView | null {
  */
 function planTyped(census: Census, found: Findings): void {
   for (const value of census.typedValues) {
-    const kind = Object.hasOwn(TYPED_STARTS, value.literal)
-      ? TYPED_STARTS[value.literal]
-      : undefined;
-    const start = STARTS.find((candidate) => candidate.kind === kind);
-    if (start === undefined || value.dtype === null) {
+    const kind = Object.hasOwn(TYPED_ROOTS, value.literal) ? TYPED_ROOTS[value.literal] : undefined;
+    const root = ROOTS.find((candidate) => candidate.kind === kind);
+    if (root === undefined || value.dtype === null) {
       found.lacks(`typed value ${value.literal}`);
-    } else if (!start.leads({ kind: 'value', dtype: value.dtype, shape: 'one' })) {
-      found.lacks(`typed value ${value.literal}: its start leads nowhere to ${value.dtype}`);
+    } else if (!root.leads({ kind: 'value', dtype: value.dtype, shape: 'one' })) {
+      found.lacks(`typed value ${value.literal}: its root leads nowhere to ${value.dtype}`);
     }
     // A document that holds it must be shown by the words the model gives a literal.
     const held = heldArgument(value.literal);
@@ -278,18 +274,18 @@ function planTyped(census: Census, found: Findings): void {
       found.lacks(`${words}: no control`);
     }
     if (reading.literal === null) continue;
-    const kind = Object.hasOwn(TYPED_STARTS, reading.literal)
-      ? TYPED_STARTS[reading.literal]
+    const kind = Object.hasOwn(TYPED_ROOTS, reading.literal)
+      ? TYPED_ROOTS[reading.literal]
       : undefined;
     if (kind === undefined) {
-      found.lacks(`${words}: no start`);
+      found.lacks(`${words}: no root`);
     } else if (reading.slot.kind === 'expression' && reading.dtype !== null) {
       // A string typed where an expression begins is a first call, which leads to the dtype the
       // host gave it.
       const { dtype } = reading;
-      const start = STARTS.find((candidate) => candidate.kind === kind);
-      if (start === undefined || !start.leads({ kind: 'value', dtype, shape: 'one' })) {
-        found.lacks(`${words}: its start leads nowhere to ${dtype}`);
+      const root = ROOTS.find((candidate) => candidate.kind === kind);
+      if (root === undefined || !root.leads({ kind: 'value', dtype, shape: 'one' })) {
+        found.lacks(`${words}: its root leads nowhere to ${dtype}`);
       }
     }
   }
@@ -404,7 +400,7 @@ function causeOf(cause: string, refusal: unknown, reason: string): unknown {
 
 /** The location of a step the census builds, at what an expression begins with. */
 function locationOf(index: number, id: string): unknown {
-  return { stepIndex: index, stepId: id, path: [{ kind: 'start' }] };
+  return { stepIndex: index, stepId: id, path: [{ kind: 'root' }] };
 }
 
 /**
@@ -768,7 +764,7 @@ function problemOf(kind: string, found: unknown, needs: string): unknown {
     case 'outOfRange':
       return { kind, index: 3, len: 2 };
     case 'unknownEntry':
-    case 'noStart':
+    case 'notAStep':
     case 'takesNoExpression':
       return { kind, entry: 'Expr.a' };
     case 'notAGroup':
@@ -797,7 +793,7 @@ export type DtypeShown = (run: RunView, key: string) => string | null;
 
 /** What the editor shows, as the model prepares the run. */
 const PREPARED_DTYPE: DtypeShown = (run, key) =>
-  prepareRun([], run).steps[0]?.expressionDtypes.get(key)?.source ?? null;
+  prepareRun([], run).steps[0]?.expressionDtypes.get(key)?.root ?? null;
 
 /** Holds how a column changed, how an expression resolved, what a parameter holds by default and how an edit came out against the model's functions. */
 function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): void {
@@ -821,7 +817,7 @@ function planFamilies(census: Census, found: Findings, dtypeShown: DtypeShown): 
       found.lacks(words);
       continue;
     }
-    const expressions = [{ location, start: resolution, methods: [resolution] }];
+    const expressions = [{ location, root: resolution, methods: [resolution] }];
     const run = readOr(found, words, () =>
       decodeRun({ source, steps: [plainStep({ expressions })] }),
     );
@@ -1025,7 +1021,7 @@ function planRows(census: Census, found: Findings): void {
  */
 export function planFor(census: Census, dtypeShown: DtypeShown = PREPARED_DTYPE): Planned {
   const found = new Findings();
-  planStarts(census, found);
+  planRoots(census, found);
   planTyped(census, found);
   planParameters(census, found);
   planInsertionPoints(census, found);

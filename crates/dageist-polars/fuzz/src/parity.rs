@@ -1131,7 +1131,7 @@ fn compare_reports(expected: &Report, found: &Report, leniency: &mut Leniency) -
                 &expected.methods().len(),
                 &found.methods().len(),
             )?;
-            compare_resolutions(expected.start(), found.start())?;
+            compare_resolutions(expected.root(), found.root())?;
             for (expected, found) in expected.methods().iter().zip(found.methods()) {
                 compare_resolutions(expected, found)?;
             }

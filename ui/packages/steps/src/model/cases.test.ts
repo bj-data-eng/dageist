@@ -46,7 +46,7 @@ describe('where the tests of a case are held', () => {
     if (first === undefined || second === undefined) throw new Error('no cases');
     expect(testsPathOf(path, first)).toEqual([
       ...path,
-      { kind: 'start' },
+      { kind: 'root' },
       parameterSegment('predicates'),
     ]);
     expect(testsPathOf(path, second)).toEqual([

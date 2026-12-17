@@ -2640,7 +2640,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
     use dageist_engine_contract::wire::WireNativeStep;
     use dageist_engine_contract::{
         AllowedStep, Call, Change, ColumnChange, DocumentExecution, DocumentGate, DocumentMode,
-        Expression, Field, Given, NativeOutcome, Preview, Resolution, Schema, Segment, Start,
+        Expression, Field, Given, NativeOutcome, Preview, Resolution, Root, Schema, Segment,
         StepDecision, StepId, StepRows, Value, WalkTurn,
     };
 
@@ -2717,7 +2717,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
 
     fn col(name: &str, methods: Vec<Call>) -> Value {
         Value::Expression(Expression::from_parts(
-            Start::Call(Call::from_parts(
+            Root::Call(Call::from_parts(
                 "polars.col",
                 vec![Given::new("name", Value::Columns(vec![name.to_owned()]))],
             )),
@@ -2787,7 +2787,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                     ]
             })
             .expect("the filled expression's exact location");
-        assert!(matches!(trace.start(), Resolution::Dtype(Dtype::Int64)));
+        assert!(matches!(trace.root(), Resolution::Dtype(Dtype::Int64)));
         assert!(matches!(trace.methods(), [Resolution::Dtype(Dtype::Int64)]));
         let observations = steps
             .iter()
@@ -2837,7 +2837,7 @@ fn native_worker_matches_document_modes_and_zero_row_observations() {
                             vec![Given::new(
                                 "value",
                                 Value::Expression(Expression::from_parts(
-                                    Start::Call(Call::from_parts(
+                                    Root::Call(Call::from_parts(
                                         "polars.lit",
                                         vec![Given::new("value", Value::Integer(0))],
                                     )),

@@ -215,7 +215,7 @@ fn ask_step(step: Value) -> Found {
         match expression
             .methods()
             .last()
-            .unwrap_or_else(|| expression.start())
+            .unwrap_or_else(|| expression.root())
         {
             Resolution::Dtype(dtype) => Some(dtype.clone()),
             _ => None,
@@ -242,12 +242,12 @@ fn ask_step(step: Value) -> Found {
     }
 }
 
-/// A select of the one expression that begins with `start` and goes on with the methods `links`.
-fn select_of(start: Value, methods: Vec<Value>) -> Value {
+/// A select of the one expression that begins with `root` and goes on with the methods `links`.
+fn select_of(root: Value, methods: Vec<Value>) -> Value {
     step(
         "s",
         "LazyFrame.select",
-        json!({ "exprs": many(vec![expression_from(start, methods)]) }),
+        json!({ "exprs": many(vec![expression_from(root, methods)]) }),
     )
 }
 

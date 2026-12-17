@@ -74,7 +74,7 @@ describe('the catalogue the host sends', () => {
       'nulls',
       'conversion',
       'names',
-      'start',
+      'functions',
       'condition',
     ]);
   });

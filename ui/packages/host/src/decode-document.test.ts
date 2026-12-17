@@ -99,7 +99,7 @@ describe('the document the host holds for the document-timing node', () => {
     expect(value.methods.map((method) => method.entry)).toEqual(['Expr.shift', 'Expr.over']);
     expect(argumentOf(value.methods[0] ?? shift, 'n')).toEqual({
       kind: 'expression',
-      start: {
+      root: {
         kind: 'call',
         call: {
           entry: 'polars.lit',
@@ -113,7 +113,7 @@ describe('the document the host holds for the document-timing node', () => {
   it('holds a condition as the call it begins with and the methods that finish it', () => {
     const named = argumentOf(callOf(held, 'sla_status'), 'named_exprs');
     const value = named.kind === 'pairs' ? named.entries[0]?.value : undefined;
-    expect(value?.kind === 'expression' && value.start).toMatchObject({
+    expect(value?.kind === 'expression' && value.root).toMatchObject({
       kind: 'call',
       call: { entry: 'polars.when' },
     });
@@ -127,7 +127,7 @@ describe('the document the host holds for the document-timing node', () => {
 function field(name: string): ArgumentView {
   return {
     kind: 'expression',
-    start: {
+    root: {
       kind: 'call',
       call: {
         entry: 'polars.col',

@@ -4,7 +4,7 @@ import censusFixture from '../../../host/fixtures/census.json';
 import methodsFile from '../../../host/fixtures/corpus-methods.json?raw';
 import parametersFile from '../../../host/fixtures/corpus-parameters.json?raw';
 import refusedFile from '../../../host/fixtures/corpus-refused.json?raw';
-import startsFile from '../../../host/fixtures/corpus-starts.json?raw';
+import rootsFile from '../../../host/fixtures/corpus-roots.json?raw';
 import stepsFile from '../../../host/fixtures/corpus-steps.json?raw';
 import type { ArgumentView, CallView, EntryView } from '@dageist/host';
 
@@ -27,7 +27,7 @@ function part(text: string): CorpusPart {
 }
 
 const PARTS = {
-  starts: part(startsFile),
+  roots: part(rootsFile),
   methods: part(methodsFile),
   parameters: part(parametersFile),
   steps: part(stepsFile),
@@ -35,7 +35,7 @@ const PARTS = {
 };
 const DOCUMENTS: readonly CorpusDocument[] = Object.values(PARTS).flatMap((held) => held.documents);
 /** What every document is run with: each file says so, and says the same. */
-const INPUTS = PARTS.starts.inputs;
+const INPUTS = PARTS.roots.inputs;
 const census = decodeCensus(censusFixture);
 
 /** What the engine and the host list that the corpus is to hold, written from the grid, the catalogue and the census. */
@@ -43,19 +43,19 @@ const WANTED: Wanted = {
   expressionEntries: grid.entries,
   catalogue,
   contexts: grid.contexts,
-  starts: census.starts.map((start) => {
-    switch (start.kind) {
-      case 'typed':
-        return `typed ${start.literal}`;
+  roots: census.roots.map((root) => {
+    switch (root.kind) {
+      case 'literal':
+        return `typed ${root.literal}`;
       case 'function':
-        return `function ${start.entry}`;
-      case 'field':
+        return `function ${root.entry}`;
+      case 'column':
       case 'connectedValue':
       case 'connectedList':
       case 'hole':
-        return start.kind;
+        return root.kind;
       default:
-        return start satisfies never;
+        return root satisfies never;
     }
   }),
   outcomes: census.outcomes,
@@ -69,7 +69,7 @@ const found = rebuildCorpus(DOCUMENTS, INPUTS, catalogue);
 
 describe('the corpus the host wrote', () => {
   it('is five files of documents, each with a name that says what it is for', () => {
-    expect(Object.keys(PARTS)).toEqual(['starts', 'methods', 'parameters', 'steps', 'refused']);
+    expect(Object.keys(PARTS)).toEqual(['roots', 'methods', 'parameters', 'steps', 'refused']);
     const names = DOCUMENTS.map((held) => held.name);
     expect(new Set(names).size).toBe(names.length);
     for (const held of Object.values(PARTS)) {
@@ -127,10 +127,10 @@ describe('the corpus, rebuilt through the functions the components call', () => 
   });
 
   it('finds that a method can follow whatever an expression begins with, now that a connected value, a connected list and a literal can have one added', () => {
-    const starts = [...found.gaps.values()].flatMap((gap) =>
-      gap.cover.kind === 'start' ? [gap.cover.start] : [],
+    const roots = [...found.gaps.values()].flatMap((gap) =>
+      gap.cover.kind === 'root' ? [gap.cover.root] : [],
     );
-    expect(starts).toEqual([]);
+    expect(roots).toEqual([]);
   });
 
   it('finds the context of every expression of a step that was run, and the one the walk gives no context', () => {
@@ -162,13 +162,13 @@ function replacedIn(
       case 'expression':
         return {
           ...argument,
-          start:
-            argument.start.kind === 'call'
+          root:
+            argument.root.kind === 'call'
               ? {
                   kind: 'call',
-                  call: replacedIn(argument.start.call, entry, parameter, value),
+                  call: replacedIn(argument.root.call, entry, parameter, value),
                 }
-              : argument.start,
+              : argument.root,
           methods: argument.methods.map((method) => replacedIn(method, entry, parameter, value)),
         };
       case 'many':
@@ -216,7 +216,7 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
     const thinner = without('polars.date_range');
 
     expect(missingFrom(heldBy(thinner, INPUTS), WANTED)).toEqual(
-      expect.arrayContaining(['entry polars.date_range', 'start function polars.date_range']),
+      expect.arrayContaining(['entry polars.date_range', 'root function polars.date_range']),
     );
   });
 
@@ -237,9 +237,9 @@ describe('a corpus that lacks something, or holds what the editor cannot draw', 
   });
 
   it('fails the check where no document begins an expression as the census lists, such as with no value picked', () => {
-    const picked = DOCUMENTS.filter((held) => !heldBy([held], INPUTS).starts.has('hole'));
+    const picked = DOCUMENTS.filter((held) => !heldBy([held], INPUTS).roots.has('hole'));
 
-    expect(missingFrom(heldBy(picked, INPUTS), WANTED)).toContain('start hole');
+    expect(missingFrom(heldBy(picked, INPUTS), WANTED)).toContain('root hole');
   });
 
   it('finds a part of a kind the editor cannot draw, and names the document that holds it', () => {

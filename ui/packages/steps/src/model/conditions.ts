@@ -14,12 +14,12 @@ import type { ArgumentView, CallView } from '@dageist/host';
 
 import type { ExpressionView, Path } from './doc';
 import {
-  START_SEGMENT,
+  ROOT_SEGMENT,
   expressionOf,
   givenOf,
   itemSegment,
   parameterSegment,
-  startCall,
+  rootCall,
 } from './doc';
 
 /** What a group asks of its lines. */
@@ -66,7 +66,7 @@ export interface ConditionGroup {
  * else: a group with a method after it is drawn as the expression it is.
  */
 export function groupOf(expression: ExpressionView): ConditionGroup | null {
-  const call = startCall(expression.start);
+  const call = rootCall(expression.root);
   if (call === null || expression.methods.length > 0) return null;
   const word = groupWordOf(call.entry);
   return word === null ? null : { word, call, lines: givenOf(call, GROUP_LINES) };
@@ -74,7 +74,7 @@ export function groupOf(expression: ExpressionView): ConditionGroup | null {
 
 /** Returns the way from a group to the list of its lines. */
 export function linesPath(group: Path): Path {
-  return [...group, START_SEGMENT, parameterSegment(GROUP_LINES)];
+  return [...group, ROOT_SEGMENT, parameterSegment(GROUP_LINES)];
 }
 
 /** Returns the items of a list of lines, or none where it is not given or is not a list. */
@@ -106,7 +106,7 @@ export function conditionLayoutOf(list: ArgumentView | undefined): ConditionLayo
   return {
     word: group.word,
     held: 'group',
-    within: [itemSegment(0), START_SEGMENT, parameterSegment(GROUP_LINES)],
+    within: [itemSegment(0), ROOT_SEGMENT, parameterSegment(GROUP_LINES)],
     lines: group.lines,
   };
 }
